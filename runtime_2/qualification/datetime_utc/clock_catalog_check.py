@@ -183,4 +183,24 @@ assert install('utc') == utc_generation
 assert json.loads(catalog.read_text()) == selected
 assert scpp('run', utc_only) == b'1969-12-31T23:59:59Z'
 assert scpp('build', caller).strip() == os.fsencode(exe)
+# Installing default fields must leave the clock publisher's private scalar
+# build independent of the catalog defaults and preserve all provider pins.
+fields = stage/'runtime_2/fields'
+fields_generation = execute([php, stage/'publish_fields.php']).decode().strip()
+with_fields = catalog.read_bytes()
+clock_interface = metadata_path.read_bytes()
+assert install('clock') == generation
+assert catalog.read_bytes() == with_fields and metadata_path.read_bytes() == clock_interface
+assert json.loads((fields/'module.json').read_text())['publication'] == fields_generation
+assert json.loads((utc/'module.json').read_text())['publication'] == utc_generation
+assert json.loads(clock_interface)['requires'] == {}
+both = project('datetime-and-default-fields', r'''
+$parts=explode(",", "a,b");
+$sample=microtime();
+$ticks uint64=dt_monotonic_ns();
+dt_sleep_ms(0);
+if (count($parts)!==2 || strlen($sample)<12) {return 1;}
+echo $parts[0],"|",dt_format_iso_utc(-1);
+''')
+assert scpp('run', both) == b'a|1969-12-31T23:59:59Z'
 print('Clock catalog, flavors, PHP time identity, UTC coexistence and independent archive recovery passed')
