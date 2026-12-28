@@ -32,6 +32,11 @@ trait Lowered_Selection
 				$carrier = $this->evaluate_carrier($operand, outer: true);
 				$alternatives[] = [$this->carrier_success($carrier), $this->sentinel_word($carrier)];
 				$slots[$id] = $carrier->slot->payload;
+			} elseif ($operand->checked_result instanceof aggregate_result_type_definition) {
+				// Peer comparison checks the presence of the payload at this operand's position.
+				$carrier = $this->evaluate_carrier($operand, outer: true);
+				$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($carrier), 0]);
+				$slots[$id] = $carrier->slot->payload;
 			} elseif ($type === type_bool::instance()) {
 				// Boolean peers can only match the alternative, never a successful payload.
 				$boolean = $this->comparison_word($operand, $type);

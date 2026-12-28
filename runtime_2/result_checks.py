@@ -44,6 +44,17 @@ function nullable_text_forward(int $mode):result<nullable<string>> {
     try {return nullable_text_reply($mode);}
     finally {echo "F";}
 }
+function nullable_text_sentinel(int $mode):result_or_bool<nullable<string>> {
+    if ($mode === 0) {return false_sentinel;}
+    if ($mode === 1) {return true_sentinel;}
+    if ($mode === 2) {return null;}
+    $payload ?string = $mode === 3 ? "" : "text occupying heap storage beyond the inline extent";
+    return $payload;
+}
+function nullable_text_sentinel_forward(int $mode):result_or_bool<?string> {
+    try {return nullable_text_sentinel($mode);}
+    finally {echo "F";}
+}
 '''
 
 ERROR = 'long authored diagnostic containing a raw\0byte'
@@ -122,6 +133,28 @@ if ($ok || !$reason || is_success($result) || (string)$kept !== "{HEAP}") {{retu
 if ($reason->get_file() !== "app/result_provider.phs") {{return 5;}}
 echo $reason->get_message();
 ''', out='FFFFlong diagnostic from the nullable text producer')
+        case('authored_nullable_text_sentinel', f'''$kept ?string = "prior";
+$f = nullable_text_sentinel_forward(0); $t = nullable_text_sentinel_forward(1);
+$n = nullable_text_sentinel_forward(2); $e = nullable_text_sentinel_forward(3);
+$s = nullable_text_sentinel_forward(4);
+take($kept,$ok) = $f;
+if ($ok || is_success($f) || $f !== false || (string)$kept !== "prior") {{return 1;}}
+take($kept,$ok) = $t;
+if ($ok || is_success($t) || $t !== true || (string)$kept !== "prior") {{return 2;}}
+take($kept,$ok) = $n;
+if (!$ok || !is_success($n) || isset($kept) || $n !== null) {{return 3;}}
+take($kept,$ok) = $e;
+if (!$ok || !is_success($e) || !isset($kept) || (string)$kept !== "") {{return 4;}}
+take($kept,$ok) = $s;
+if (!$ok || (string)$kept !== "{HEAP}" || $s !== nullable_text_reply(2)) {{return 5;}}
+echo "ok";
+''', out='FFFFFok')
+        for label, expr, out in (
+            ('error_first', 'nullable_text_forward(3) === nullable_text_sentinel_forward(1)', 'F'),
+            ('sentinel_first', 'nullable_text_sentinel_forward(1) === nullable_text_forward(3)', 'FF'),
+        ):
+            case('authored_nullable_text_peer_'+label, f'echo {expr};',
+                 code=1, out=out, err='carrier_no_value\n')
         producer = [path.read_text() for path in (work/'authored_text_result'/'gen').glob('llvm-*.ll')]
         joined = '\n'.join(producer)
         assert 'define i64 @fn_authored_text(ptr %out, i64 %p0)' in joined

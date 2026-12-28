@@ -134,6 +134,7 @@ try {
 		'result<nullable<int64>>' => 'authored-result-nullable-int',
 		'result<nullable<string>>' => 'authored-result-nullable-string',
 		'result_or_bool<nullable<int64>>' => 'authored-result-or-bool-nullable-int',
+		'result_or_bool<nullable<string>>' => 'authored-result-or-bool-nullable-string',
 	] as $family => $service) {
 		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
 	}
