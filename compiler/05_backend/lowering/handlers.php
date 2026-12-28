@@ -207,7 +207,13 @@ trait Lowered_Handlers
 	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
-		$role = !$s->handlers && $this->requirements?->provides('protected-exits') ? 'protected-exits' : 'exceptions';
+		$root = $s->handlers && $this->requirements?->provides('authored-root-catch')
+			&& array_all($s->handlers, static fn($handler) => $handler->binding->type_def() === type_registry::exception());
+		$role = match (true) {
+			$root => 'authored-root-catch',
+			!$s->handlers && $this->requirements?->provides('protected-exits') => 'protected-exits',
+			default => 'exceptions',
+		};
 		$this->requirements?->require_at($role, $s);
 		if (!$s->handlers) {
 			$this->scoped(fn() => $this->block_statements($s->body));
@@ -221,12 +227,13 @@ trait Lowered_Handlers
 		$this->function->instructions[] = $dispatch;
 		foreach ($s->handlers as $handler) {
 			$next = $this->label('next_catch');
-			$this->scoped(function () use ($handler, $pending, $done, $next) {
+			$this->scoped(function () use ($handler, $pending, $done, $next, $root) {
 				$type = $handler->binding->type_def();
 				if (self::error_type($type) !== 'exception') Scalar_Lowering::unsupported($handler);
 				$name = $type instanceof shared_record_type_definition ? $type->payload->declaration->name() : '';
 				$slot = $this->locals[spl_object_id($handler->binding)] = $this->native_value_slot('exception');
-				$match = $this->function->define(scalar_opcode::pending_matches, [$pending, $this->string_literal_slot($name), $slot]);
+				$args = $root ? [$pending, $slot] : [$pending, $this->string_literal_slot($name), $slot];
+				$match = $this->function->define(scalar_opcode::pending_matches, $args);
 				$arm = $this->label('catch_body');
 				$this->function->instructions[] = new lowered_branch('ne', $match, 0, $arm, $next);
 				$this->function->instructions[] = $arm;

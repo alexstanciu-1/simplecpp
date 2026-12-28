@@ -77,12 +77,17 @@ fail:
 IR;
 	}
 
-	/** The reporter can inspect the immutable view without an installed canonical text provider. */
-	private function report_root_error(string $write): string
+	private function root_error_declaration(): void
 	{
 		if (!isset($this->globals['root.error.finish'])) {
 			$this->globals['root.error.declaration'] = "declare extern_weak void @root.error.finish(ptr, i1)\n";
 		}
+	}
+
+	/** The reporter can inspect the immutable view without an installed canonical text provider. */
+	private function report_root_error(string $write): string
+	{
+		$this->root_error_declaration();
 		$this->globals['root.error.newline'] = "@root.error.newline = private constant i8 10\n";
 		return <<<IR
 inspect.root:
@@ -113,6 +118,37 @@ IR;
 		$id = '%root.throw.' . $this->next++;
 		return "  $id.owner = load ptr, ptr $slot\n  store ptr null, ptr $slot\n"
 			. self::pack_owner("$id.state", "$id.owner", true) . $this->propagate("$id.state");
+	}
+
+	/** The catch binding keeps a separate strong hold while the pending value can still be rethrown. */
+	private function match_root_error(scalar_place $pending, scalar_place $binding, string $id): string
+	{
+		$this->root_error_declaration();
+		$this->ownership();
+		$state = self::operand($pending);
+		$destination = self::operand($binding);
+		$label = substr($id, 1);
+		$assign = $this->replace_root_error($destination, "$id.owner", "$id.old", true);
+		return <<<IR
+  $id.state = load i64, ptr $state
+  $id.tag = and i64 $id.state, 3
+  $id.owned = icmp eq i64 $id.tag, 1
+  br i1 $id.owned, label %$label.inspect, label %$label.miss
+$label.inspect:
+  $id.raw = and i64 $id.state, -4
+  $id.owner = inttoptr i64 $id.raw to ptr
+  $id.finish.slot = getelementptr %control, ptr $id.owner, i32 0, i32 3
+  $id.finish = load ptr, ptr $id.finish.slot
+  $id.root = icmp eq ptr $id.finish, @root.error.finish
+  br i1 $id.root, label %$label.bind, label %$label.miss
+$label.bind:
+{$assign}  br label %$label.join
+$label.miss:
+  br label %$label.join
+$label.join:
+  $id = phi i64 [1, %$label.bind], [0, %$label.miss]
+
+IR;
 	}
 
 	private function root_error_instruction(scalar_instruction $step, string $id): ?string

@@ -48,6 +48,26 @@ def verify(case, work, module, build):
     try:
         case('authored_root_throw', 'try {echo throw_authored_text();} finally {echo "F";}',
              code=1, out='EPF', err=ERROR+'\n')
+        case('authored_root_catch', '''
+            $held Exception;
+            try {throw_authored_text();}
+            catch (Exception $error) {$held=$error;echo "C";}
+            finally {echo "F";}
+            echo $held->get_message();
+        ''', out='EPCF' + ERROR)
+        case('authored_root_rethrow', '''
+            try {
+                try {throw_authored_text();}
+                catch (Exception $error) {$error=new Exception("new");echo $error->get_message();throw;}
+                finally {echo "F";}
+            } catch (Exception $original) {echo $original->get_message();}
+        ''', out='EPnewF' + ERROR)
+        case('authored_root_catch_guard', '''
+            function checked_guard(int $v):int {return 1/$v;}
+            try {echo checked_guard(0);}
+            catch (Exception $error) {echo "unexpected";}
+            finally {echo "F";}
+        ''', code=1, out='F', err='division_by_zero\n')
         case('authored_root_supersedes', '''
             try {echo "A";throw new Exception("first diagnostic requiring owned heap storage");}
             finally {echo "B";throw new Exception("second diagnostic requiring owned heap storage");}
@@ -185,6 +205,11 @@ return 0;'''
 $kept string = "keep";
 try {{ take($kept) = archived_reply($input); return 99; }}
 finally {{ echo $kept; }}''', 1, out, err, name='installed_text_' + mode)
+        check('''$input string = "propagate";
+$held string = "keep";
+try {take($held) = archived_reply($input); return 99;}
+catch (Exception $error) {echo $error->get_message();}
+finally {echo "|", $held;}''', out='producer' + error + '|keep', name='installed_text_catch')
 
         generation = archive / original.parent.name
         [owned] = generation.glob('*.a')

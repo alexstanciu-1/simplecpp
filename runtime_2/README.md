@@ -71,8 +71,10 @@ Enum membership uses the full input word before narrowing. Synchronous guard fai
 propagate through ordinary calls, including indirect shared returns, and run
 the cleanup actions and finalizers selected by lowering. The managed pilot
 supports thread-confined strong references, word fields and strong member
-slots. Full authored exception objects, typed catches and general record
-delivery are still outside this profile.
+slots. An exact-root `Exception` thrown by authored code can be caught and
+rethrown through the ordinary tagged cleanup path. Catch bindings retain
+the original exception independently of the pending rethrow. Descendant
+matching and general record delivery still require qualification.
 
 For repeated focused checks keep a staged compiler and reuse its build
 directories. Use a fresh verification directory for the integrated runner.

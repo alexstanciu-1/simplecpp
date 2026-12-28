@@ -141,7 +141,7 @@ if __name__ == '__main__':
     parser.add_argument('--sanitize',action='store_true')
     args=parser.parse_args()
     fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
-                                 'nested_record_replace','enum_replace','text_counted_rollback','text_return_loop_copy',
+                                 'nested_record_replace','enum_replace','text_counted_rollback','text_return_loop_copy','authored_root_catch',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',
                                  'filled_release','filled_map_delivery','projected_discard','independent_slots',
                                  'unique_private_one','unique_private_moves','unique_private_replace','nullable_text_map_replace']

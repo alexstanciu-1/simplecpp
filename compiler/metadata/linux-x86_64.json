@@ -107,6 +107,7 @@
     "authored-result-string",
     "authored-result-int",
     "authored-root-throw",
+    "authored-root-catch",
     "storage:i64",
     "storage:u64",
     "storage:fixed-bytes",
