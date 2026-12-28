@@ -1,0 +1,18 @@
+$text = '["original",7]';
+$why ?json_parse_error = null;
+$document json_document = json_document_parse($text, $why);
+$root json_node = json_document_root($document);
+$leaf json_node = json_node_at($root, 0);
+$reader = json_pull_reader_create();
+$opened bool = $reader->start($text, "both.json", 1);
+$array bool = $reader->begin_array();
+$first bool = $reader->next_element();
+$from_reader string = $reader->read_string();
+$from_node string = json_node_string($leaf);
+if (!$opened || !$array || !$first || $from_reader !== $from_node || $from_node !== "original" || $why !== null) { return 1; }
+$second bool = $reader->next_element();
+$value int = $reader->read_integer();
+$end bool = $reader->next_element();
+$done bool = $reader->finish_document();
+if (!$second || $value !== 7 || $end || !$done) { return 2; }
+echo "verified";

@@ -4876,6 +4876,14 @@ final class Preparation
 				if ($call->generic_arguments !== [] && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 				}
+				if (!$static && ($reader = $call->root()->type_availability->json_pull_reader_operation($record, $name)) !== null) {
+					$dot = in_array($call->source()->flavor, [flavor::js, flavor::python], true);
+					if ($call->member_separator !== ($dot ? token_kind::dot : token_kind::member)) {
+						throw new diagnostic($call->source(), $call->byte_start(), 'Native receiver methods use -> in PHP/C++ and . in JS/Python');
+					}
+					$this->runtime_call($call, $reader, $receiver);
+					return;
+				}
 				if (!$static && $call->member_separator === token_kind::member) {
 					$availability = $call->root()->type_availability;
 					$flavor = $call->source()->flavor;

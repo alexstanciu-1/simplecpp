@@ -84,6 +84,51 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Verify the ordinary exports behind the published pull reader methods. */
+	public static function runtime_json_pull_reader(library_package $package): array
+	{
+		$module = 'runtime-json-reader';
+		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON pull reader exports');
+		$reader = Library_Opaque_Record::installed_type('json_pull_reader', $package->nominal_headers);
+		if ($reader === null || $package->records !== ['json_pull_reader'=>['storage'=>Library_Opaque_Record::STORAGE]]) throw $invalid;
+		$text = type_string::instance();
+		$text_result = type_registry::specialize('result', $text);
+		$bool_result = type_registry::specialize('result', type_bool::instance());
+		$word = type_int64::instance();
+		$word_result = type_registry::specialize('result', $word);
+		$create = self::verified_export($package, 'json_pull_reader_create', [], [], $reader, 0, $invalid);
+		$bindings = ['json_pull_reader_create'=>[
+			new runtime_function('json_pull_reader_create', [], $reader, $create->symbol, '', required_module: $module), $create,
+		]];
+		$roles = [
+			'start'=>[[$text, $text, $word], ['text', 'file', 'limit'], $bool_result, 7],
+			'kind'=>[[], [], $text_result, 1],
+			'begin_object'=>[[], [], $bool_result, 1],
+			'begin_array'=>[[], [], $bool_result, 1],
+			'next_property'=>[[], [], $bool_result, 1],
+			'next_element'=>[[], [], $bool_result, 1],
+			'property_name'=>[[], [], $text_result, 1],
+			'read_string'=>[[], [], $text_result, 1],
+			'read_number'=>[[], [], $text_result, 1],
+			'read_integer'=>[[], [], $word_result, 1],
+			'read_boolean'=>[[], [], $bool_result, 1],
+			'read_null'=>[[], [], $bool_result, 1],
+			'finish_document'=>[[], [], $bool_result, 1],
+			'reject'=>[[$text], ['message'], $bool_result, 3],
+		];
+		if (count($package->exports) !== count($roles) + 1) throw $invalid;
+		foreach ($roles as $method => [$arguments, $labels, $result, $borrows]) {
+			$name = 'json_reader_' . $method;
+			$inputs = [$reader, ...$arguments];
+			$export = self::verified_export($package, $name, $inputs, ['reader', ...$labels], $result, $borrows, $invalid);
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
+				const_reference_mask: $borrows, receiver_method: true, required_module: $module, exact_arguments: true,
+				synchronous_reader: true);
+			$bindings[$name] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Verify the document handles, diagnostic output and both parse arities. */
 	public static function runtime_json_document(library_package $package): array
 	{

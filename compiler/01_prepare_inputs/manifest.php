@@ -195,7 +195,7 @@ final class Module_Loader
 					$records[$key] = [$name, $row];
 					if (isset($this->packages[$name]->nominal_headers[$key])) $nominal_headers[$key] = $this->packages[$name]->nominal_headers[$key];
 				}
-				if ($name === 'runtime-json-document') continue;
+				if (in_array($name, ['runtime-json-document', 'runtime-json-reader'], true)) continue;
 				foreach ($this->packages[$name]->exports ?? [] as $key => $function) {
 					if (isset($imports[$key]) || $session->type_availability->runtime_function($key, flavor::php)) throw new \RuntimeException("Conflicting library export: $key");
 					if ($function instanceof library_function && !$function->supports_collections($collection_bindings)) {
@@ -368,9 +368,9 @@ final class Module_Loader
 			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
 			$this->verify_runtime_collections($name, $package);
-			if ($name === 'runtime-json-document'
-				&& ($this->runtime === null || $path !== realpath($this->runtime . '/json-document/module.json'))) {
-				throw new \RuntimeException('Expected an installed Runtime 2 JSON document archive');
+			if (in_array($name, ['runtime-json-document', 'runtime-json-reader'], true)
+				&& ($this->runtime === null || $path !== realpath($this->runtime . '/' . substr($name, 8) . '/module.json'))) {
+				throw new \RuntimeException('Expected an installed Runtime 2 JSON archive: ' . $name);
 			}
 			if ($name === 'runtime-json-structural' && isset($package->records[Library_Inline_Record::JSON_STAGE])
 				&& ($this->runtime === null || $path !== realpath($this->runtime . '/json-structural/module.json'))) {
@@ -453,7 +453,11 @@ final class Module_Loader
 						if (in_array('webview', $modules, true) && isset($installed['webview'])) {
 							$modules = array_values(array_diff($modules, ['ui']));
 						}
-						if (in_array('json', $modules, true) && isset($installed['json-document'])) $modules[] = 'json-document';
+						if (in_array('json', $modules, true)) {
+							foreach (['json-document', 'json-reader'] as $companion) {
+								if (isset($installed[$companion])) $modules[] = $companion;
+							}
+						}
 						if (in_array('datetime', $modules, true) && isset($installed['datetime'])) {
 							$modules[] = 'numeric';
 							if (isset($installed['datetime-date'])) $modules[] = 'datetime-date';
@@ -487,9 +491,19 @@ final class Module_Loader
 
 	public function runtime_json_document_package(): ?library_package
 	{
-		if (($this->packages['runtime-json-document'] ?? null) === null) return null;
-		if (!in_array('json', $this->runtime_requested, true)) throw new \RuntimeException('Runtime 2 JSON documents require runtime::json');
-		return $this->installed_runtime_package('json-document', 'JSON document');
+		return $this->runtime_json_companion('json-document', 'JSON document');
+	}
+
+	public function runtime_json_pull_reader_package(): ?library_package
+	{
+		return $this->runtime_json_companion('json-reader', 'JSON pull reader');
+	}
+
+	private function runtime_json_companion(string $alias, string $label): ?library_package
+	{
+		if (!isset($this->packages['runtime-' . $alias])) return null;
+		if (!in_array('json', $this->runtime_requested, true)) throw new \RuntimeException("Runtime 2 $label requires runtime::json");
+		return $this->installed_runtime_package($alias, $label);
 	}
 
 	public function runtime_json_structural_package(): ?library_package

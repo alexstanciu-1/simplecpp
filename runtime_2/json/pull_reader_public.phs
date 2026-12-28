@@ -1,0 +1,99 @@
+use json_reader_internal\Reader;
+
+struct json_pull_reader {
+    private ?Reader $state;
+
+    public static function create(): json_pull_reader {
+        $handle json_pull_reader;
+        $handle->state = new Reader();
+        return move($handle);
+    }
+
+    public static function owner(const json_pull_reader &$handle): ?Reader { return $handle->state; }
+}
+
+export function json_pull_reader_create(): json_pull_reader { return json_pull_reader::create(); }
+
+export function json_reader_start(const json_pull_reader &$reader, const string &$text, const string &$file, int $limit): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader cannot be restarted"); }
+    return $owner->start($text, $file, $limit);
+}
+
+export function json_reader_kind(const json_pull_reader &$reader): result<string> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->kind();
+}
+
+export function json_reader_begin_object(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->begin(true);
+}
+
+export function json_reader_begin_array(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->begin(false);
+}
+
+export function json_reader_next_property(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->next(true);
+}
+
+export function json_reader_next_element(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->next(false);
+}
+
+export function json_reader_property_name(const json_pull_reader &$reader): result<string> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->property_name();
+}
+
+export function json_reader_read_string(const json_pull_reader &$reader): result<string> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->read_string();
+}
+
+export function json_reader_read_number(const json_pull_reader &$reader): result<string> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->read_number();
+}
+
+export function json_reader_read_integer(const json_pull_reader &$reader): result<int> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->read_integer();
+}
+
+export function json_reader_read_boolean(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->read_boolean();
+}
+
+export function json_reader_read_null(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->read_null();
+}
+
+export function json_reader_finish_document(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->finish_document();
+}
+
+export function json_reader_reject(const json_pull_reader &$reader, const string &$message): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    return $owner->reject($message);
+}

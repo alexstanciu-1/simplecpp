@@ -1,0 +1,92 @@
+$reader = open_reader();
+$alias = $reader;
+$kind string = $alias->kind();
+expect($kind === "object", "object kind");
+$opened bool = $reader->begin_object();
+$property bool = $alias->next_property();
+$name string = $reader->property_name();
+expect($opened && $property && $name === "a", "first property");
+$opened_array bool = $alias->begin_array();
+$element bool = $reader->next_element();
+$raw string = $alias->read_number();
+expect($opened_array && $element && $raw === "1e+009", "original number");
+$second bool = $alias->next_element();
+$flag bool = $reader->read_boolean();
+$third bool = $reader->next_element();
+$null bool = $alias->read_null();
+$fourth bool = $alias->next_element();
+$decoded string = $reader->read_string();
+$end_array bool = $reader->next_element();
+expect($second && !$flag && $third && $null && $fourth && $decoded === "a\0b" && !$end_array, "array traversal");
+$property_b bool = $alias->next_property();
+$name_b string = $reader->property_name();
+$integer int = $alias->read_integer();
+expect($property_b && $name_b === "b" && $integer === -9223372036854775808, "selected integer");
+$property_empty bool = $reader->next_property();
+$open_empty bool = $reader->begin_object();
+$empty bool = $alias->next_property();
+$end_object bool = $reader->next_property();
+$finished bool = $alias->finish_document();
+expect($property_empty && $open_empty && !$empty && !$end_object && $finished, "container close");
+$failed_kind_0 = $reader->kind();
+expect(!is_success($failed_kind_0) && $failed_kind_0->error()->get_message() === "fixture.json: byte 72 at $: no selected JSON value", "completion and owned file");
+
+$fresh = json_pull_reader_create();
+$failed_kind_1 = $fresh->kind();
+expect(!is_success($failed_kind_1) && $failed_kind_1->error()->get_message() === "JSON reader is not initialized", "uninitialized");
+$input = '{"a":0,"\u0061":1}';
+$file = "duplicate.json";
+$ok bool = $fresh->start($input, $file, 3);
+$open bool = $fresh->begin_object();
+$first bool = $fresh->next_property();
+$zero int = $fresh->read_integer();
+$duplicate = $fresh->next_property();
+expect($ok && $open && $first && $zero === 0 && !is_success($duplicate), "decoded duplicate");
+expect($duplicate->error()->get_message() === 'duplicate.json: byte 7 at $["\u0061"]: duplicate object key "\u0061"', "duplicate location");
+$failed_kind_2 = $fresh->kind();
+expect(!is_success($failed_kind_2) && $failed_kind_2->error()->get_message() === 'duplicate.json: byte 15 at $["\u0061"]: JSON reader is failed', "terminal cursor");
+$retry = $fresh->start($input, $file, 2);
+expect(!is_success($retry) && $retry->error()->get_message() === "JSON reader cannot be restarted", "restart denied");
+
+$bounded = json_pull_reader_create();
+$opened_bound bool = $bounded->start("[[]]", "depth.json", 1);
+$outer bool = $bounded->begin_array();
+$child bool = $bounded->next_element();
+$depth = $bounded->begin_array();
+expect($opened_bound && $outer && $child && !is_success($depth)
+    && $depth->error()->get_message() === 'depth.json: byte 1 at $[0]: nesting limit exceeded', "depth limit");
+
+$pending = json_pull_reader_create();
+$pending_started bool = $pending->start(" [0]", "protocol.json", 1);
+$protocol = $pending->next_element();
+expect($pending_started && !is_success($protocol)
+    && $protocol->error()->get_message() === 'protocol.json: byte 0 at $: consume selected value before advancing the matching container', "advance requires begin");
+
+$rejected = json_pull_reader_create();
+$reject_started bool = $rejected->start("99", "schema.json", 1);
+$reject = $rejected->reject("excluded");
+expect($reject_started && !is_success($reject) && $reject->error()->get_message() === 'schema.json: byte 0 at $: excluded', "explicit rejection");
+
+$invalid = json_pull_reader_create();
+$wire = "!?";
+$wire[1] = (byte)255;
+$bad = $invalid->start($wire, "wire.json", 2);
+expect(!is_success($bad) && $bad->error()->get_message() === 'wire.json: byte 1 at $: invalid UTF-8', "whole input UTF-8 before syntax");
+$failed_kind_3 = $invalid->kind();
+expect(!is_success($failed_kind_3) && $failed_kind_3->error()->get_message() === "JSON reader is not initialized", "invalid start leaves no cursor");
+$numeric = json_pull_reader_create();
+$numeric_started bool = $numeric->start(" 1e+", "number.json", 1);
+$number_error = $numeric->read_number();
+$number_terminal = $numeric->kind();
+expect($numeric_started && !is_success($number_error) && !is_success($number_terminal)
+    && $number_error->error()->get_message() === 'number.json: byte 4 at $: invalid exponent'
+    && $number_terminal->error()->get_message() === 'number.json: byte 4 at $: JSON reader is failed', "number scanner position");
+$quoted = json_pull_reader_create();
+$quoted_started bool = $quoted->start('"\q"', "quoted.json", 1);
+$quoted_error = $quoted->read_string();
+$quoted_terminal = $quoted->kind();
+expect($quoted_started && !is_success($quoted_error) && !is_success($quoted_terminal)
+    && $quoted_error->error()->get_message() === 'quoted.json: byte 2 at $: invalid escape sequence'
+    && $quoted_terminal->error()->get_message() === 'quoted.json: byte 3 at $: JSON reader is failed', "string scanner position");
+expect(consume_js(json_pull_reader_create()) && consume_py(json_pull_reader_create()) && consume_cpp(json_pull_reader_create()), "JS, Python and C++ methods");
+echo "verified";
