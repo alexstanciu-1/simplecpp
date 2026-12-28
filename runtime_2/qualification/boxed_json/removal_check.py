@@ -126,6 +126,50 @@ def detached_array(sdk, preview, work, archive):
     print('Decoded arrays reindex and retain array identity in installed Debug and Release.', flush=True)
 
 
+def observe_boxed(sdk, earlier, preview, work, sanitize):
+    fixture = FIXTURE.with_name('observations')
+    project = app(work, 'boxed-observations', (fixture/'main.phs').read_text(), {}, general=True)
+    for name in ('relay.cpp', 'relay.js'):
+        shutil.copyfile(fixture/name, project/name)
+    manifest = project/'module.json'
+    data = json.loads(manifest.read_text())
+    data['sources'] = ['main.phs', 'relay.cpp', 'relay.js']
+    manifest.write_text(json.dumps(data))
+    oracle = work/'observations-preview'
+    oracle.mkdir()
+    reference = native_reference(preview, project, oracle)
+    assert b'receiver|key|true|' in reference and b'replace|false|1|' in reference, reference
+    for mode in ('debug', 'release'):
+        options = ['--release'] if mode == 'release' else []
+        result = check.run([sdk/'scpp', 'run', project, *options])
+        assert (result.stdout, result.stderr) == (reference, b''), result
+        bundle = json.loads((project/f'.scpp/{mode}/compiler/generated/llvm-manifest.json').read_text())
+        assert not any(bundle[key] for key in ('link_inputs','native_sources','support_sources','bindings','helper_calls')), bundle
+
+    source = r'''
+function make(): mixed { echo "once|"; $value mixed=[]; $value["a"]=1; return $value; }
+echo count(make()),"|",empty(make());
+'''
+    temporary = app(work, 'temporary-cardinality', source, {})
+    observe(sdk, temporary, b'once|1|once|false')
+    denies(earlier, temporary, b'count requires a type that supports counting')
+
+    setup = r'$key string="a heap backed string key for observations"; $value mixed=[]; $value[$key]=null;'
+    controls = [
+        ('observe-baseline', setup + 'echo "ok";'),
+        ('observe-active', setup + 'if (count($value)===1 && !empty($value) && $value->has($key)) echo "ok";'),
+    ]
+    baseline = None
+    for name, body in controls:
+        test = fault_program(sdk, work, name, body, {}, b'ok', sanitize)
+        measured = check.rollback.run(test, 0)
+        if baseline is None:
+            baseline = measured
+        else:
+            assert measured == baseline, (measured, baseline)
+    print('Boxed count, empty and has match native PHP/C++/JS. Borrowed observations add zero allocations.', flush=True)
+
+
 def detached_mutator(sdk, earlier, work):
     name = 'boxed-removal-archive'
     source = r'''export function erase_key(mixed &$value, const string &$key): bool { return $value->remove($key); }'''
@@ -180,6 +224,7 @@ def qualify(preview, work, sanitize):
         assert not any(bundle[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls')), bundle
     print('Detached installed Debug and Release match C++ preview for PHP, C++ and JS source calls.', flush=True)
     detached_array(sdk, preview, work, archive)
+    observe_boxed(sdk, earlier, preview, work, sanitize)
 
     temporary = app(work, 'temporary-receiver', r'''
 function view(dynamic $value): result<dynamic> { return $value; }
@@ -201,6 +246,11 @@ echo ((dynamic)view($container))->remove("key"),"|",json_encode($container);
     for name, body, diagnostic in (
         ('array-text', r'$value dynamic=(dynamic)json_decode("[1]"); $value->remove("0");', b'json_array_string_key'),
         ('array-negative', r'$value dynamic=(dynamic)json_decode("[1]"); $value->remove(-1);', b'packed_integer_key_limit'),
+
+        ('count-null', r'$value mixed=null; count($value);', b'boxed_expected_container'),
+        ('empty-null', r'$value dynamic=null; empty($value);', b'invalid_empty_operand'),
+        ('has-scalar', r'$value mixed=1; $value->has("key");', b'boxed_expected_container'),
+        ('has-negative', r'$value dynamic=[]; $value->has(-1);', b'packed_integer_key_limit'),
         ('invalid-key', r'$value mixed=[]; $value->remove("2147483648");', b'packed_integer_key_limit'),
         ('scalar-receiver', r'$value mixed=1; $value->remove("key");', b'boxed_expected_container'),
     ):

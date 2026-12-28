@@ -463,13 +463,27 @@ trait Scalar_Calls
 			});
 			return $this->function->load($out);
 		}
-		if ($site->name === 'has' && $site->receiver !== null && self::box_kind($site->receiver->type_def()) !== null && count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
+		if ($site->name === 'has' && $site->runtime_binding()?->symbol !== 'boxed.has' && $site->receiver !== null && self::box_kind($site->receiver->type_def()) !== null && count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
 			return $this->function->define(scalar_opcode::box_has_index, [$this->reference($site->receiver), $this->value($site->arguments[0])]);
 		}
 		if ($site->cardinality !== null) {
 			$source = $site->arguments[0];
 			$type = $source->type_def();
 			if ($source->member_borrow !== null) return $this->nullable_cardinality($site, $source);
+			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_materialized()) {
+				$out = $this->function->place();
+				$this->scoped(function () use ($site, $source, $out) {
+					$place = $this->box_operand($source);
+					if ($site->cardinality === collection_cardinality::count) {
+						$this->function->store($out, $this->function->define(scalar_opcode::box_size, [$place]));
+					} else {
+						$this->function->instructions[] = new lowered_runtime_call('boxed.empty', '', [
+							new lowered_runtime_argument($place->type, $place),
+						], $out);
+					}
+				});
+				return $this->function->load($out);
+			}
 			if ($site->cardinality === collection_cardinality::empty && $type === type_string::instance()
 				&& $this->requirements?->provides('canonical-string')) {
 				$size = $this->function->place();

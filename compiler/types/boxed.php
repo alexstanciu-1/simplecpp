@@ -613,6 +613,16 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		throw new diagnostic($key->source(), $key->byte_start(), "Private boxed table indexing requires a PHP-flavor $accepted");
 	}
 
+	public function cardinality_result(collection_cardinality $operation): type_definition
+	{
+		return $operation === collection_cardinality::count ? type_int64::instance() : type_bool::instance();
+	}
+
+	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	{
+		throw new \LogicException('Inline scalar profile requires LLVM 2');
+	}
+
 	public function membership_error(type_definition $needle): ?string
 	{
 		return 'Boxed membership requires a container provider';

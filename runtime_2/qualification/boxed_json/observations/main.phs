@@ -1,0 +1,43 @@
+function make_table(): mixed {
+    echo "receiver|";
+    $value mixed=[];
+    $value["a"]=1;
+    $value[0]=null;
+    $value["01"]=false;
+    $value["a\0b"]=0;
+    $value["4294967296"]="";
+    return $value;
+}
+
+function make_key(): string {
+    echo "key|";
+    return "a\0b";
+}
+
+function replace_receiver(mixed &$value): string {
+    echo "replace|";
+    $value=[];
+    $value["after"]=null;
+    return "after";
+}
+
+echo make_table()->has(make_key()),"|";
+$value mixed=make_table();
+echo count($value),"|",$value->has("0"),"|",$value->has(0),"|",$value->has("01"),"|";
+echo $value->has("a\0b"),"|",$value->has("4294967296"),"|",$value->has("absent"),"|";
+echo has_cpp($value,"a"),"|",empty($value),"|",$value->has(replace_receiver($value)),"|",count($value),"|";
+
+$dynamic dynamic=[];
+$dynamic["start"]=null;
+echo has_js($dynamic,"start"),"|",count($dynamic),"|",empty($dynamic),"|";
+$alias=$dynamic;
+$alias->clear();
+echo count($dynamic),"|",empty($alias),"|";
+
+$empty mixed="";
+$zero dynamic="0";
+$nul mixed="\0";
+$heap mixed="a heap backed string that remains intact";
+$null dynamic=null;
+echo empty($empty),"|",empty($zero),"|",empty($nul),"|",empty($heap),"|",$null->has(0),"|",$null->has("absent"),"|";
+echo (string)$heap;

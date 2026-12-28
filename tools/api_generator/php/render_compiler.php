@@ -738,7 +738,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         if ($intrinsics['private_boxed_string_keys'] ?? false) $inlineBoxes['private_string_keys'] = true;
         if ($intrinsics['private_boxed_materialized'] ?? false) $inlineBoxes['private_materialized'] = true;
         if ($intrinsics['private_boxed_json_probe'] ?? false) $inlineBoxes['private_json_probe'] = true;
-        $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false, $inlineBoxes['owned_text'] ?? false);
+        $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false,
+            $inlineBoxes['owned_text'] ?? false, $inlineBoxes['private_materialized'] ?? false);
     }
     $runtimeTypes = [];
     foreach ($definitions as $identity => $definition) $runtimeTypes[$identity] = $definition['class'];
@@ -825,14 +826,15 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     if ($inlineBoxes['private_tables'] ?? false) {
         foreach (array_keys($inlineBoxes['families']) as $family) {
             $runtimeCases[] = "\t\t\t'php:$family:clear' => \$bindings[\$key] ??= new runtime_function('clear', [type_$family::instance()], type_void::instance(), 'clear', '', reference_mask: 1, receiver_method: true),";
-            if ($inlineBoxes['private_materialized'] ?? false) {
-                $keys = array_map(static fn($flavor) => var_export("$flavor:$family:remove", true), ['php', 'cpp', 'js']);
+            if ($inlineBoxes['private_materialized'] ?? false) foreach (['has', 'remove'] as $name) {
+                $keys = array_map(static fn($flavor) => var_export("$flavor:$family:$name", true), ['php', 'cpp', 'js']);
+                $receiverReference = (int)($name === 'remove');
                 $variants = [];
                 foreach (['int64', 'string'] as $keyType) {
-                    $borrow = $keyType === 'string' ? 2 : 0;
-                    $variants[] = "type_$keyType::class => new runtime_function('remove', [type_$family::instance(), type_$keyType::instance()], type_bool::instance(), 'boxed.remove', '', reference_mask: 1, const_reference_mask: $borrow, receiver_method: true, php_exact_inputs: 2, service_name: library_value::BOXED_SERVICE)";
+                    $borrow = (1 - $receiverReference) | ($keyType === 'string' ? 2 : 0);
+                    $variants[] = "type_$keyType::class => new runtime_function('$name', [type_$family::instance(), type_$keyType::instance()], type_bool::instance(), 'boxed.$name', '', reference_mask: $receiverReference, const_reference_mask: $borrow, receiver_method: true, php_exact_inputs: 2, service_name: library_value::BOXED_SERVICE)";
                 }
-                $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => \$bindings['$family:remove'] ??= new runtime_overloads([2 => [" . implode(', ', $variants) . "]], argument_index: 1, receiver_method: true),";
+                $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => \$bindings['$family:$name'] ??= new runtime_overloads([2 => [" . implode(', ', $variants) . "]], argument_index: 1, receiver_method: true),";
             }
         }
     }
