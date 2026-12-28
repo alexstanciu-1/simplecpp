@@ -784,7 +784,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
         $runtimeCases[] = "\t\t\t'$key' => \$bindings[\$key] ??= new regex_callback_function('$name', $input, $table, '{$binding['callbackHeader']}', $countOutput),";
     }
-    foreach ($runtime['collection_transforms'] ?? [] as $name) {
+    foreach (($runtime ?? $intrinsics)['collection_transforms'] ?? [] as $name) {
         $surface = in_array($name, ['array_map', 'array_filter', 'in_array'], true) ? 'php' : 'general';
         $runtimeCases[] = "\t\t\t'$surface:func:$name' => runtime_factory::$name,";
     }

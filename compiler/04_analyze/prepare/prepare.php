@@ -5381,7 +5381,12 @@ final class Preparation
 			$call, $this->symbols, $this->owner, $this->dependencies) ?? Type_Resolution::collection('vector', $type, null) : null;
 		$this->value($source, destination: $destination);
 		$input = $source->type_def();
-		$standard = $input instanceof record_type_definition && $input->application?->origin->standard_family !== null;
+		$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
+		$family = $origin?->standard_family;
+		$standard = $family !== null;
+		if (Generic_Policy::projected_locals() && (!$standard || $origin->root()->type_availability->source_collection !== $family)) {
+			throw new diagnostic($source->source(), $source->byte_start(), 'in_array requires a canonical vector or hash in Runtime 2');
+		}
 		$element = $standard ? $input->application->arguments[0] : ($input instanceof collection_value_source ? $input->iteration_value_type() : null);
 		if ($type !== $element || $type->scalar_kind() === null
 			|| $type->calculation(binary_operator::equal, $type, $call->source()->flavor) !== type_bool::instance()) {

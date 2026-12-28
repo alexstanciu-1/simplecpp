@@ -217,6 +217,7 @@
     "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",
+    "typed-collection-membership",
     "default-reset-scalar-vector",
     "default-reset-scalar-hash",
     "storage:i8",

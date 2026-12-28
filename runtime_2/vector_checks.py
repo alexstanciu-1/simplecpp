@@ -49,6 +49,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
         clean_scalar_vectors(case,work,module)
+        typed_membership(case,work,module,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -121,6 +122,52 @@ echo "ok";
         module.clear()
         module.update(original_module)
         source.unlink()
+
+
+def typed_membership(case, work, module, build):
+    source = work/'app/typed_membership_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text(r'''function needle_text(): string { echo "N"; return "bytes \0 after inline storage limit"; }
+function source_text(): hash<string,string> {
+    echo "S";
+    return ["key-only" => "x", "valid" => "bytes \0 after inline storage limit"];
+}
+function tag(bool $strict): bool { echo "F"; return $strict; }
+function source_flags(): vector<bool> { echo "B"; return [false,true]; }
+function source_reals(): vector<float> { echo "R"; return [1.25,2.5]; }
+function empty_flags(): vector<bool> { echo "E"; return []; }
+function change_flags(vector<bool> &$values): bool { echo "M"; $values[0]=true; return false; }
+''')
+    try:
+        case('authored_typed_membership', r'''if (!in_array(true, source_flags(), tag(false))) {return 1;}
+if (!in_array(false, source_flags(), tag(true))) {return 2;}
+if (in_array(false,[true])) {return 3;}
+if (!in_array(2.5,source_reals(),tag(true))) {return 4;}
+if (!in_array(1.25,source_reals(),tag(false))) {return 5;}
+if (in_array(2.25,source_reals())) {return 6;}
+if (!in_array(needle_text(),source_text(),tag(false))) {return 7;}
+if (!in_array(needle_text(),source_text(),tag(true))) {return 8;}
+if (in_array("key-only",source_text(),tag(false))) {return 9;}
+if (in_array("bytes \0 different",source_text(),tag(true))) {return 10;}
+if (!in_array(-0.0,[0.0],true)) { return 11; }
+if (in_array(true,empty_flags(),tag(true))) { return 12; }
+$flags vector<bool> = [false];
+if (!in_array(true,$flags,change_flags($flags))) { return 13; }
+echo "ok";
+''', out='BFBFRFRFRNSFNSFSFSFEFMok')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+    build('$values vector<float>=[2.0]; echo in_array(2,$values,false);',
+          reject='in_array requires value traversal with a matching comparable scalar needle')
+    build('$values vector<bool>=[true]; echo in_array(false,$values,1);',
+          reject='in_array strict flag requires bool')
+    build('$values fixed_array<byte,1>=[2]; echo in_array((byte)2,$values);',
+          reject='in_array requires a canonical vector or hash in Runtime 2')
+    build('$values vector<bool>=[true]; echo count(array_filter($values));',
+          reject='Unknown function: array_filter')
 
 
 def exercise(case, verify_ir, inject, work, build):
