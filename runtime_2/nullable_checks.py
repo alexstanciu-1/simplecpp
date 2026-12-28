@@ -58,7 +58,7 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         $l Layout; echo layout_sizeof(Layout),"|",layout_alignof(Layout),"|",
             layout_offsetof(Layout,tail),"|",layout_field_sizeof(Layout,text),"|",isset($l->text);
     ''',out='32|8|24|24|false')
-    build('$p buffer<?string>;echo $p->capacity();',reject='buffer-element:nullable_string')
+    case('nullable_text_buffer_empty','$p buffer<?string>;echo $p->capacity();',out='0')
     build('class GlobalText{public static ?string $value=null;}echo isset(GlobalText::$value);',
           reject='Unavailable in runtime_2: globals')
 
