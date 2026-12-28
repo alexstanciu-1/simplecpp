@@ -39,6 +39,14 @@ For a managed result the physical return is void. Place the destination address 
 
 Ordinary exports may borrow a published standard collection as a synchronous readonly input. Identify the application by its standard family and ordered canonical arguments, resolve it against the exact pinned provider and use its ordinary record storage. Revalidate each argument and mode on import. Do not infer identity from record shape or collection capabilities alone. Preserve earlier vector<string> rows and result permissions. Other collection results and writable collection parameters require separate qualification.
 
+The Runtime 2 LLVM profile also publishes `result<vector<string>>` and
+`result_or_false<vector<string>>` as `ordinary-v2` returns. Use the existing
+caller-owned tagged aggregate with its destination address first. The pinned
+collections generation supplies the success payload, including successful
+empty vectors. Only success constructs that payload. The checked alternative
+owns its error, while the false alternative stores the sentinel. Existing
+tagged failure delivery preserves the caller's prior destination.
+
 Verify the canonical string ABI and, for collection signatures, the exact pinned standard collections generation. Resolve each collection role against the consumer's validated declaration. A matching name, user-defined list or native checkout vector cannot substitute for that provider. An incompatible or missing provider must fail before use. For example, PHP flavor admits `export function pick(const vector<string> &$values, int $index): string { return $values[$index]; }` with the qualified standard vector.
 
 Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).

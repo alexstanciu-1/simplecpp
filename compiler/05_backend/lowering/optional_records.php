@@ -236,7 +236,7 @@ trait Lowered_Optional_Records
 			return;
 		}
 		if (!$source->has_direct_signature() || !($source->implementation() instanceof ast_function_declaration
-			|| $source->implementation() instanceof generic_call_binding)) {
+			|| $source->implementation() instanceof generic_call_binding || $source->implementation() instanceof library_function)) {
 			Scalar_Lowering::unsupported($source);
 		}
 		$this->call($source, $result);

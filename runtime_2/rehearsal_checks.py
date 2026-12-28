@@ -352,6 +352,109 @@ def tables(case,verify_ir,inject,work,module,check):
         source.unlink()
 
 
+def ordinary_vector_result_archive(work, module, check, build, save):
+    """Rebind checked results and false sentinels to the consuming collection generation."""
+    import hashlib
+
+    provider = work/'vector result provider'
+    provider.mkdir()
+    save(provider/'module.json', dict(name='vector_results', kind='library', sources=['vector.phs'], general_api=True))
+    (provider/'vector.phs').write_text('''
+export function checked_names(int $mode):result<vector<string>> {
+    if ($mode === 0) {return new Exception("listing failure");}
+    if ($mode === 3) {throw new Exception("propagated");}
+    $list vector<string> = [];
+    if ($mode === 2) {$list[] = "filename with more than twenty four bytes";}
+    return move($list);
+}
+export function false_names(int $mode):result_or_false<vector<string>> {
+    if ($mode === 0) {return false_sentinel;}
+    $list vector<string> = [];
+    if ($mode === 2) {$list[] = "other filename with more than twenty four bytes";}
+    return move($list);
+}
+''')
+    client = '''
+$kept vector<string> = ["keep"];
+$failure = checked_names(0);
+take($kept,$err,$ok) = $failure;
+if ($ok || $kept[0] !== "keep" || !$err || $err->get_message() !== "listing failure") {return 1;}
+$no = false_names(0);
+if ($no !== false || is_success($no)) {return 2;}
+$empty = checked_names(1);
+take($kept,$err,$ok) = $empty;
+if (!$ok || count($kept) !== 0 || $err) {return 3;}
+$alternate = false_names(1);
+if (!(take($empty_vector)=$alternate)) {return 4;}
+if (!empty($empty_vector)) {return 4;}
+$payload = checked_names(2);
+take($kept,$err,$ok) = $payload;
+$other = false_names(2);
+if (!$ok || $err) {return 5;}
+if (!(take($other_names)=$other)) {return 5;}
+$saved vector<string> = ["keep"];
+try {$late = checked_names(3);take($saved,$err,$ok) = $late;}
+catch (Exception $expected) {echo $expected->get_message(),"|",$saved[0],"|";}
+echo $kept[0], "|", $other_names[0];
+'''
+    output = 'propagated|keep|filename with more than twenty four bytes|other filename with more than twenty four bytes'
+    config = work/'config.json'
+    original_config = config.read_bytes()
+    options = json.loads(original_config)
+    original_module = module.copy()
+    try:
+        options['runtime_sources'] = ['collections']
+        save(config, options)
+        report = build('', 'vector_result_package', provider)
+        interface = Path(report['interface'])
+        package = json.loads(interface.read_text())
+        assert list(package['requires']) == ['collections'] and len(package['requires']['collections']) == 64
+        rows = package['functions']
+        assert rows['checked_names']['result'] == 'result<vector<string>>'
+        assert rows['false_names']['result'] == 'result_or_false<vector<string>>'
+        assert all(row['abi'] == 'ordinary-v2' for row in rows.values())
+        relocated = work/'relocated vector result archive'
+        interface.parent.parent.rename(relocated)
+        provider.rename(work/'detached vector result sources')
+        module['dependencies'] = {'vector_results': {'path': '../'+relocated.name}}
+        cold = check(client, out=output, name='vector_result_consumer')
+        warm = check(client, out=output, name='vector_result_consumer')
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        [owned] = (relocated/interface.parent.name).glob('*.a')
+        manifest = json.loads((work/'vector_result_consumer/gen/llvm-manifest.json').read_text())
+        assert str(owned) in manifest['link_inputs']
+        assert [line.split('[',1)[1].split(']')[0] for line in
+                subprocess.check_output(['readelf','-d',product],text=True).splitlines() if '(NEEDED)' in line] == ['libc.so.6']
+        for label, required, reason in (
+            ('wrong', {'collections': '0'*64}, 'Incompatible Runtime 2 collections generation'),
+            ('absent', {}, 'Missing standard collections provider'),
+        ):
+            stale = work/('vector result archive '+label)
+            data = json.dumps(dict(package, requires=required)).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            shutil.copytree(owned.parent, stale/digest)
+            (stale/digest/'interface.json').write_bytes(data)
+            save(stale/'module.json', dict(name='vector_results', kind='archive', publication=digest))
+            module['dependencies']['vector_results']['path'] = '../'+stale.name
+            build(client,'vector_result_consumer',reject=reason)
+            assert product.read_bytes() == initial
+        module['dependencies']['vector_results']['path'] = '../'+relocated.name
+        archive_bytes = owned.read_bytes()
+        try:
+            owned.write_bytes(archive_bytes+b'damaged')
+            build(client,'vector_result_consumer',reject='Missing or stale archive for vector_results')
+        finally:
+            owned.write_bytes(archive_bytes)
+        check(client, out=output, name='vector_result_consumer')
+        assert product.read_bytes() == initial
+    finally:
+        config.write_bytes(original_config)
+        module.clear()
+        module.update(original_module)
+
+
 def ordinary_vector_archive(work, root, module, check, build, save):
     """Use the trusted canonical vector with source and relocated library archives."""
     import hashlib

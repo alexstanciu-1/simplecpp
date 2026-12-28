@@ -196,6 +196,7 @@ managed_packages(check, build, save, work, module)
 import rehearsal_checks
 rehearsal_checks.libraries(work,app,module,check,build,save)
 rehearsal_checks.ordinary_vector_archive(work,root,module,check,build,save)
+rehearsal_checks.ordinary_vector_result_archive(work,module,check,build,save)
 rehearsal_checks.readonly_collection_archive(work,root,module,check,build,save)
 rehearsal_checks.ordinary_record_archive(work,module,check,build,save)
 from result_checks import verify_installed

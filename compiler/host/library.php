@@ -240,9 +240,8 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$requires = $session->library_providers;
-			$collection = static fn(string $identity): bool => library_collection::for_identity($identity) !== null;
-			if ($session->runtime_2 && array_any($exports, static fn(array $row) => $collection($row['result'] ?? '')
-				|| array_any(array_column($row['parameters'] ?? [], 'type'), $collection))) {
+			if ($session->runtime_2 && array_any($exports, static fn(array $row) => library_value::requires_collections($row['result'] ?? '')
+				|| array_any(array_column($row['parameters'] ?? [], 'type'), library_value::requires_collections(...)))) {
 				$requires['collections'] = $session->runtime_collections_generation
 					?? throw new \LogicException('Missing prepared Runtime 2 collections generation');
 				ksort($requires);
