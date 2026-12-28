@@ -409,7 +409,10 @@ def standard(case, verify_ir, inject, work, build):
         $d vector<bool> = [true,false]; foreach($d as &$x){$x=!$x;}echo $d[0],$d[1];
         $e vector<string> = ["a"]; $e[0].="b"; echo $e[0];
     ''',out='6456falsetrueab')
-    ir=bodies(work,'standard_vector',4)
+    bodies(work,'standard_vector',4)
+    # Private descriptors in the independently emitted text provider belong to that unit.
+    units = (path.read_text() for path in (work/'standard_vector'/'gen').glob('llvm-*.ll'))
+    ir, = (unit for unit in units if 'define i32 @main(' in unit)
     integer = [line for line in ir.splitlines() if ' = private constant {%physical, i64, i64}' in line]
     plain = [line for line in ir.splitlines() if ' = private constant %physical {' in line]
     assert sorted(line.split()[0] for line in integer) == [
