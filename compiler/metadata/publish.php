@@ -137,6 +137,8 @@ try {
 		'result<nullable<float64>>' => 'authored-result-nullable-float',
 		'result<nullable<string>>' => 'authored-result-nullable-string',
 		'result<vector<string>>' => 'authored-result-vector-string',
+		'result_or_false<vector<string>>' => 'authored-sentinel-vector-string',
+		'result_or_bool<vector<string>>' => 'authored-sentinel-vector-string',
 		'result_or_bool<nullable<int64>>' => 'authored-result-or-bool-nullable-int',
 		'result_or_bool<nullable<string>>' => 'authored-result-or-bool-nullable-string',
 	] as $family => $service) {

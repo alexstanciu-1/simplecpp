@@ -132,6 +132,7 @@ final class lowered_layout
 	 * @param ?string $checked_result_service Capability for an aggregate using exact-root error ownership.
 	 * @param array<string,true> $root_exception_fields Exact-root owner members in ordinary source records.
 	 * @param ?string $aggregate_transport_service Capability for the prepared aggregate transfer.
+	 * @param ?string $sentinel_result_service Capability for an aggregate using an ordinary alternative word.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -141,7 +142,8 @@ final class lowered_layout
 		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
 		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false,
 		public private(set) bool $nullable_inline_element = false, public private(set) ?string $checked_result_service = null,
-		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null)
+		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null,
+		public private(set) ?string $sentinel_result_service = null)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -713,15 +715,18 @@ final class Lowered_Declarations
 			if (Generic_Policy::projected_locals() && isset($fields['error']) && aggregate_result_type_definition::authored_owner($type)) {
 				$checked_result_service = 'authored-result-owner';
 			}
-			if (Generic_Policy::projected_locals() && isset($fields['error']) && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
-				$checked_result_service = 'authored-result-vector-string';
+			$sentinel_result_service = null;
+			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
+				if ($optional->has_error_alternative()) $checked_result_service = 'authored-result-vector-string';
+				else $sentinel_result_service = 'authored-sentinel-vector-string';
 			}
 			$unique_transport = Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_unique($optional->family, $type)
 				? 'authored-unique-results' : null;
 			if ($unique_transport !== null && isset($fields['error'])) $checked_result_service = $unique_transport;
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
-				checked_result_service: $checked_result_service, aggregate_transport_service: $unique_transport);
+				checked_result_service: $checked_result_service, aggregate_transport_service: $unique_transport,
+				sentinel_result_service: $sentinel_result_service);
 		}
 		$payload = $this->collect_layout($type, $layouts);
 		$reserved = nullable_record_type_definition::reserved_owner($type);

@@ -636,6 +636,89 @@ finally {echo "K",$calls,count($existing),"|",$existing[0];}
         source.unlink()
 
 
+def sentinel_vector_string_results(case, work, module):
+    import json
+    config = work/'config.json'
+    original_config = config.read_bytes()
+    source = work/'app/sentinel_vector_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
+    source.write_text('''function maybe(int $state, int &$calls): result_or_false<vector<string>> {
+    echo "S";
+    ++$calls;
+    if ($state < 0) {return false_sentinel;}
+    $words vector<string> = [];
+    if ($state > 0) {$words=["nonempty result text with shared storage"];}
+    return $words;
+}
+function choose(int $state, int &$calls): result_or_bool<vector<string>> {
+    echo "S";
+    ++$calls;
+    if ($state < -1) {return false_sentinel;}
+    if ($state < 0) {return true_sentinel;}
+    $words vector<string> = [];
+    if ($state > 0) {$words=["nonempty result text with shared storage"];}
+    return $words;
+}
+function relay_false(int $state, int $divisor, int &$calls): result_or_false<vector<string>> {
+    try {return maybe($state,$calls);}
+    finally {echo "F",8/$divisor;}
+}
+function relay_bool(int $state, int $divisor, int &$calls): result_or_bool<vector<string>> {
+    try {return choose($state,$calls);}
+    finally {echo "F",8/$divisor;}
+}
+function flag(bool $value): bool {
+    echo "B";
+    return $value;
+}
+''')
+    setup = '''$calls=0;
+$existing vector<string> = ["preserved"];
+'''
+    try:
+        case('authored_sentinel_vector_string', setup + '''if (!is_success(relay_false(0,2,$calls)) || is_success(relay_false(-1,2,$calls))) {return 1;}
+if (!is_success(relay_bool(0,2,$calls)) || is_success(relay_bool(-1,2,$calls)) || is_success(relay_bool(-2,2,$calls))) {return 2;}
+if (is_success(maybe(-1,$calls)) !== flag(false) || flag(false) !== is_success(choose(-1,$calls)) || is_success(choose(-2,$calls)) !== flag(false)) {return 3;}
+if (is_success(maybe(0,$calls)) !== flag(true) || flag(true) !== is_success(choose(0,$calls)) || is_success(choose(0,$calls)) !== flag(true)) {return 4;}
+if (maybe(-1,$calls) !== false || false !== choose(-2,$calls) || true !== choose(-1,$calls)) {return 12;}
+if (choose(-1,$calls) === false || maybe(0,$calls) === false || true === choose(0,$calls)) {return 13;}
+if (take($existing)=maybe(-1,$calls)) {return 5;}
+if (take($existing)=choose(-1,$calls)) {return 6;}
+if (take($existing)=choose(-2,$calls)) {return 7;}
+if ($existing[0] !== "preserved") {return 8;}
+$r=choose(1,$calls);
+if (!(take($first)=$r)) {return 9;}
+if (!(take($second)=$r)) {return 9;}
+$first[0]="changed";
+if ($second[0] !== "nonempty result text with shared storage") {return 10;}
+if (!(take($existing)=maybe(0,$calls))) {return 11;}
+if (!empty($existing) || $calls!==22) {return 11;}
+echo "ok";
+''',
+             out='SF4SF4SF4SF4SF4SBBSSBSBBSSBSSSSSSSSSSSok')
+        for label, relay in (('false', 'relay_false'), ('bool', 'relay_bool')):
+            case('authored_sentinel_vector_string_cancel_' + label, setup + f'''
+try {{take($existing)={relay}(1,0,$calls);}}
+finally {{echo "K",$calls,$existing[0];}}
+''', 1, 'SFK1preserved', 'division_by_zero\n')
+        for label, value, before in (
+            ('fresh', 'relay_false(-1,2,$calls)', ''),
+            ('stored', '$miss', '$miss=relay_bool(-1,2,$calls);'),
+        ):
+            case('authored_sentinel_vector_string_checked_' + label, setup + before + f'''
+try {{$staged vector<string> = {value}; $existing=$staged;}}
+catch (Exception $failure) {{echo "unexpected";}}
+finally {{echo "K",$calls,$existing[0];}}
+''', 1, 'SF4K1preserved', 'carrier_no_value\n')
+    finally:
+        module.clear()
+        module.update(original_module)
+        config.write_bytes(original_config)
+        source.unlink()
+
+
 def root_value_throws(case, verify_ir, inject, work, module, build):
     source = work/'app/root_value_throw_provider.phs'
     original = module.copy()
