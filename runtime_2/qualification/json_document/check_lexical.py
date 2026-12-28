@@ -245,3 +245,33 @@ prior = entry(-1, 6) + entry(0, 3, b'old', b'7')
 assert run([exe, 'draft', b'{"a":[1,2],"a":false}']) == b'23|11|' + prior
 assert run([exe, 'draft', b'{} trailing']) == b'21|3|' + prior
 print('Draft ordering, exact values and failed replacement passed across the archive boundary')
+
+
+if '--sanitize' in sys.argv[2:]:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from rollback import compile_probe, run as inject
+
+    subject = work/'draft-rollback'
+    subject.mkdir()
+    sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'structure')]
+    for source in sources:
+        shutil.copyfile(repo/'runtime_2/json'/source, subject/source)
+    shutil.copyfile(Path(__file__).with_name('draft_rollback.phs'), subject/'main.phs')
+    (subject/'module.json').write_text(json.dumps({
+        'name': 'draft-rollback', 'sources': [*sources, 'main.phs'], 'general_api': True,
+    }))
+    native = Path(os.fsdecode(run([*command, 'build', subject]).strip()))
+    shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
+    probe_dir = subject/'probe'
+    probe_dir.mkdir()
+    probe = compile_probe(subject, probe_dir, True)
+    total, normal = inject(probe, 0)
+    assert normal == run([native]) == b'0|-20|7'
+    preserved = 0
+    for nth in range(1, total+1):
+        _, output = inject(probe, nth)
+        if output:
+            assert output == b'-10|-20|2', (nth, output)
+            preserved += 1
+    assert 0 < preserved < total
+    print(f'{total} JSON draft allocation failures, {preserved} preserved the old draft, zero live allocations')
