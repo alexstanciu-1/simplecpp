@@ -750,3 +750,25 @@ host wait failure. Its initial frame adapter was transitional.
 To exercise the unchanged eight-mode managed fixture through the ordinary
 launcher, follow the [private staged scheduler installation](../specs/planning/runtime_2_installed_cooperative_archive.md).
 It keeps the compiler grant and its verified archive explicitly selected.
+
+## Installed curl lifecycle
+
+Run the curl publisher with `--activate` in a staged Linux x86-64 SDK with
+the canonical text archive. Applications select the `curl` module through
+their usual runtime module list. The lifecycle slice provides
+`curl_request_init([url])`, `curl_request_close(handle)`, `curl_init([url])`
+and `curl_close(handle)`. General names follow the normal general API
+selection. The package publishes `curl_handle` as an opaque value whose
+copies share the same closed state.
+
+Initialization samples `curl_global_init` once per process, retaining either
+outcome. The URL overload accepts counted string bytes and rejects embedded
+NUL. Close invalidates aliases. A repeated close yields a checked exception
+for the general operation and false for the PHP operation. The verified
+archive selects the system `libcurl.so.4` through the same fixed linker
+policy as the strtotime math library. Exec, options, info, reset, curl
+diagnostic queries, response types and constants remain outside this slice.
+
+Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
+a fresh staged SDK and a new work directory. Its optional third argument
+accepts the native preview executable compiled from the same fixture.

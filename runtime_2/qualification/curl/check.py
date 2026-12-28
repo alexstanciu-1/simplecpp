@@ -1,0 +1,179 @@
+"""Qualify the explicitly staged curl lifecycle. An optional native executable replays the same source."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+stage, work = map(lambda value: Path(value).resolve(), sys.argv[1:3])
+native = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None
+work.mkdir()
+php = os.getenv('PHP', 'php8.5')
+env = dict(os.environ, XDEBUG_MODE='off', LC_ALL='C')
+launch = stage/'scpp'
+catalog = stage/'runtime_2/module.json'
+app = work/'curl app'
+app.mkdir()
+for name in ('module.json', 'main.phs'):
+    shutil.copyfile(here/name, app/name)
+witness = b'curl text option contains NUL|invalid or closed curl handle|verified'
+failure = b'Failed initialization|false|Failed initialization'
+
+
+def execute(*args, expected=0, stderr=b'', extra_env=None):
+    seen = subprocess.run(args, cwd=work, env=env | (extra_env or {}), capture_output=True, timeout=30)
+    assert seen.returncode == expected, (args, seen)
+    if expected:
+        assert stderr in seen.stderr, (args, seen)
+    else:
+        assert stderr == seen.stderr, (args, seen)
+    return seen.stdout
+
+
+def project(name, source, modules=(), general=False, dependency=None):
+    path = work/name
+    path.mkdir()
+    dependencies = {'runtime': {'modules': list(modules)}} if dependency is None else dependency
+    (path/'module.json').write_text(json.dumps({
+        'name':name, 'sources':['main.phs'], 'general_api':general, 'dependencies':dependencies,
+    }))
+    (path/'main.phs').write_text(source)
+    return path
+
+
+def dynamic(exe):
+    return set(re.findall(rb'\(NEEDED\).*?\[(.*?)\]', execute('readelf', '-d', exe)))
+
+
+original = json.loads(catalog.read_bytes())
+assert 'curl' not in original['modules']
+execute(launch, 'check', app, expected=1, stderr=b'Unknown submodule: runtime::curl')
+publisher = stage/'publish_curl.php'
+execute(php, publisher, expected=1, stderr=b'Usage: publish_curl.php --activate')
+generation = execute(php, publisher, '--activate').decode().strip()
+assert json.loads(catalog.read_bytes()) == {**original, 'modules':{**original['modules'], 'curl':'curl'}}
+package = stage/'runtime_2/curl'
+interface = package/generation/'interface.json'
+meta = json.loads(interface.read_bytes())
+assert hashlib.sha256(interface.read_bytes()).hexdigest() == generation
+assert meta['records'] == {'curl_handle': {'storage':'nullable-shared-owner-v3'}}
+assert 'curl-lifecycle-companion' in meta['services']
+assert {key:row['result'] for key,row in meta['functions'].items()} == {
+    'lifecycle_open':'result<curl_handle>', 'lifecycle_open_url':'result<curl_handle>',
+    'lifecycle_php_open':'result_or_false<curl_handle>', 'lifecycle_php_open_url':'result_or_false<curl_handle>',
+    'lifecycle_close':'result<bool_t>', 'lifecycle_php_close':'bool',
+}
+assert {row['abi'] for row in meta['functions'].values()} == {'ordinary-opaque-record-v1'}
+digest, = meta['archives']
+archive = interface.with_name(digest+'.a')
+assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
+undefined = execute('nm', '-u', archive)
+for symbol in (b'curl_global_init', b'curl_easy_strerror', b'pthread_once'):
+    assert b'U ' + symbol in undefined, undefined
+for symbol in (b'curl_easy_init', b'curl_easy_cleanup', b'curl_global_cleanup'):
+    assert b'U ' + symbol not in undefined, undefined
+print('curl lifecycle', generation, digest, flush=True)
+
+source = stage/'curl'
+detached = source.rename(work/'detached authoring source')
+try:
+    with tempfile.TemporaryDirectory(prefix='scpp-curl-hook-') as interposer:
+        hook = Path(interposer)/'capture.so'
+        execute('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
+        hook_env = {'LD_PRELOAD':str(hook)}
+        if native is not None:
+            assert execute(native, 'witness') == witness
+            assert execute(native, 'witness', extra_env=hook_env, stderr=b'global\n') == witness
+            assert execute(native, 'failure', extra_env=hook_env | {'SCOPED_CURL_FAIL':'1'},
+                           stderr=b'global\n') == failure
+        for mode, flags in [('debug', ()), ('release', ('--release',))]:
+            exe = Path(os.fsdecode(execute(launch, 'build', *flags, app).strip()))
+            file = app/'.scpp'/mode/'compiler'/'generated'/'llvm-manifest.json'
+            manifest = json.loads(file.read_bytes())
+            assert list(map(Path, manifest['link_inputs'])) == [archive], manifest
+            assert manifest['runtime_curl_library'] is True and 'runtime_strtotime_math' not in manifest
+            assert not any(manifest.get(key) for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+            assert dynamic(exe) == {b'libcurl.so.4', b'libc.so.6'}
+            assert execute(exe, 'witness', extra_env=hook_env, stderr=b'global\n') == witness
+            assert execute(exe, 'witness', extra_env=hook_env | {'SCOPED_CURL_TRACK':'1'},
+                           stderr=b'global\nowners 6/6\n') == witness
+            assert execute(exe, 'failure', extra_env=hook_env | {'SCOPED_CURL_FAIL':'1'}, stderr=b'global\n') == failure
+            assert execute(launch, 'run', *flags, app, '--', 'witness') == witness
+
+        allocation = project('reserve-failure', r'''
+$handle curl_handle = curl_request_init();
+$alias = $handle;
+try {
+    take($handle, $error, $ok) = curl_request_init("pending");
+    echo "unexpected";
+} finally {
+    if (curl_close($handle) && !curl_close($alias)) { echo "prior"; }
+}
+''', ('curl',), True)
+        exe = Path(os.fsdecode(execute(launch, 'build', allocation).strip()))
+        assert execute(exe, expected=1, stderr=b'global\ndenied\nallocation_failed\nowners 1/1\n',
+                       extra_env=hook_env | {'SCOPED_CURL_TRACK':'1', 'SCOPED_CURL_ALLOC_FAIL':'1'}) == b'prior'
+
+    contents = archive.read_bytes()
+    try:
+        archive.unlink()
+        execute(launch, 'run', app, '--', 'witness', expected=1, stderr=b'Missing or stale archive for runtime-curl')
+        archive.write_bytes(contents[:-1] + bytes([contents[-1] ^ 1]))
+        execute(launch, 'run', '--release', app, '--', 'witness', expected=1,
+                stderr=b'Missing or stale archive for runtime-curl')
+    finally:
+        archive.write_bytes(contents)
+    assert execute(launch, 'run', app, '--', 'witness') == witness
+    facts = stage/'compiler/metadata/curl_lifecycle_library.json'
+    facts_bytes = facts.read_bytes()
+    try:
+        incompatible = dict(json.loads(facts_bytes), soname='libm.so.6')
+        facts.write_text(json.dumps(incompatible))
+        execute(launch, 'build', app, expected=1, stderr=b'Incompatible Runtime 2 curl lifecycle target facts')
+        execute(php, publisher, '--activate', expected=1, stderr=b'Incompatible Runtime 2 curl lifecycle target facts')
+        assert json.loads((package/'module.json').read_bytes())['publication'] == generation
+    finally:
+        facts.write_bytes(facts_bytes)
+    assert execute(launch, 'run', app, '--', 'witness') == witness
+finally:
+    detached.rename(source)
+
+ordinary = project('core', 'echo "core";')
+core_exe = Path(os.fsdecode(execute(launch, 'build', ordinary).strip()))
+assert execute(core_exe) == b'core' and dynamic(core_exe) == {b'libc.so.6'}
+
+controls = [
+    ('no-selection', 'curl_init();', (), False, b'curl_init'),
+    ('general-denied', 'curl_request_init();', ('curl',), False, b'curl_request_init'),
+    ('private-denied', 'curl_native_global_init();', ('curl',), True, b'curl_native_global_init'),
+    ('exec-denied', 'curl_exec(curl_init());', ('curl',), True, b'curl_exec'),
+    ('init-arity', 'curl_init("a", "b");', ('curl',), False, b'Argument count mismatch'),
+    ('close-arity', 'curl_request_close();', ('curl',), True, b'Argument count mismatch'),
+    ('invalid-default', '$handle curl_handle;', ('curl',), False, b'requires an initializer'),
+]
+for name, text, modules, general, error in controls:
+    execute(launch, 'check', project(name, text, modules, general), expected=1, stderr=error)
+
+relocated = work/'detached curl archive'
+shutil.copytree(package, relocated)
+detached_app = project('detached', r'''
+$url string = "not a URL";
+$handle curl_handle = lifecycle_open_url($url);
+$alias = $handle;
+take($valid, $failure, $ok) = lifecycle_close($alias);
+if (!$ok || !$valid || lifecycle_php_close($handle)) { return 1; }
+$bad = "truncated\0suffix";
+take($handle, $failure, $ok) = lifecycle_open_url($bad);
+if ($ok || $failure->get_message() !== "curl text option contains NUL") { return 2; }
+take($handle, $ok) = lifecycle_php_open();
+if (!$ok || !lifecycle_php_close($handle)) { return 3; }
+echo "detached";
+''', dependency={'runtime-curl':{'path':str(relocated)}})
+assert execute(launch, 'run', detached_app) == b'detached'
+print('curl native traces, installed profiles, archive recovery, default denial and detached interface verified')

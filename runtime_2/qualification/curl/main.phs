@@ -1,0 +1,31 @@
+$args = cli_arguments();
+if ($args[1] === "failure") {
+    take($old, $error, $ok) = curl_request_init("first\0tail");
+    if ($ok || $error->get_file() !== "" || $error->get_line() !== 0) { return 11; }
+    echo $error->get_message(), "|", is_success(curl_init()), "|";
+    take($old, $error, $ok) = curl_request_init();
+    if ($ok) { return 12; }
+    echo $error->get_message();
+    return 0;
+}
+$original curl_handle = curl_request_init();
+$alias = $original;
+$call_count = 0;
+function text_once(int &$calls): string { ++$calls; return "\0suffix"; }
+take($original, $error, $ok) = curl_request_init(text_once($call_count));
+if ($ok || $call_count !== 1 || $error->get_file() !== "" || $error->get_line() !== 0) { return 1; }
+echo $error->get_message(), "|";
+take($ok, $error, $success) = curl_request_close($original);
+if (!$success || !$ok) { return 2; }
+take($ok, $error, $success) = curl_request_close($alias);
+if ($success || $error->get_file() !== "" || $error->get_line() !== 0) { return 3; }
+echo $error->get_message(), "|";
+$php curl_handle = curl_init("not a valid URL, with bytes longer than inline text capacity");
+$php_alias = $php;
+take($php, $present) = curl_init("invalid\0tail");
+if ($present || !curl_close($php) || curl_close($php_alias)) { return 5; }
+take($php, $present) = curl_init("");
+if (!$present || !curl_close($php)) { return 6; }
+take($php, $present) = curl_init();
+if (!$present) { return 7; }
+echo "verified";

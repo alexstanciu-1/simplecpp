@@ -93,7 +93,7 @@ trait Lowered_Errors
 			|| $operand->lexical_root()->type_availability->catalog_failures) return false;
 		// Shared bodies can construct a literal root error independently of their binder.
 		if ($this->shared_throw_requirements !== null
-			&& (!$operand->type_def() instanceof type_exception || (!($operand instanceof ast_new_expression) && self::datetime_utc_error($operand) === null)
+			&& (!$operand->type_def() instanceof type_exception || (!($operand instanceof ast_new_expression) && self::originless_error($operand) === null)
 				|| ($operand->arguments && !$operand->arguments[0] instanceof ast_string_expression))) return false;
 		$requirements->need('authored-root-throw');
 		$requirements->need('canonical-string');
@@ -228,7 +228,7 @@ trait Lowered_Errors
 				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
 				else $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
 			});
-		} elseif ($type === 'exception' && $exact && ($binding = self::datetime_utc_error($e)) !== null) {
+		} elseif ($type === 'exception' && $exact && ($binding = self::originless_error($e)) !== null) {
 			$message = $this->string_operand($e->runtime_operands($binding)[0]);
 			$this->function->define(scalar_opcode::error_make, [$slot, $message, $this->string_literal_slot(''), 0]);
 		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
@@ -325,10 +325,10 @@ trait Lowered_Errors
 		$this->function->instructions[] = new lowered_owner_constructed($slot, $drop, $layout->name);
 	}
 
-	/** Only a call prepared by the UTC publisher can supply an originless root error. */
-	private static function datetime_utc_error(ast_expression $source): ?runtime_function
+	/** Only a prepared SDK boundary can supply an originless root error. */
+	private static function originless_error(ast_expression $source): ?runtime_function
 	{
 		$binding = $source instanceof ast_call_expression ? $source->runtime_binding() : null;
-		return $binding instanceof runtime_function && $binding->symbol === 'datetime.utc_error' ? $binding : null;
+		return $binding instanceof runtime_function && in_array($binding->symbol, ['datetime.utc_error', 'exception.originless'], true) ? $binding : null;
 	}
 }

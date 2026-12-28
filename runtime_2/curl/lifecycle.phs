@@ -1,0 +1,66 @@
+class CurlLifecycleState {
+    private bool $closed = false;
+    private string $url = "";
+
+    public function set_url(const string &$url): void { $this->url = $url; }
+
+    public function close(): bool {
+        if ($this->closed) { return false; }
+        $this->url = "";
+        $this->closed = true;
+        return true;
+    }
+}
+
+struct curl_handle {
+    private ?CurlLifecycleState $state;
+
+    public function prepare(): void {
+        $this->state = new CurlLifecycleState();
+    }
+
+    public function set_url(const string &$url): void {
+        if ($this->state !== null) { $this->state->set_url($url); }
+    }
+
+    public static function close_handle(const curl_handle &$handle): bool {
+        return $handle->state !== null && $handle->state->close();
+    }
+}
+
+export function lifecycle_open(): result<curl_handle> {
+    $status = curl_native_global_init();
+    if ($status !== 0) { return curl_lifecycle_failure(curl_native_error($status)); }
+    $handle curl_handle;
+    $handle->prepare();
+    return $handle;
+}
+
+export function lifecycle_open_url(const string &$url): result<curl_handle> {
+    take($handle, $failure, $ok) = lifecycle_open();
+    if (!$ok) { return $failure; }
+    if (str_contains($url, "\0")) { return curl_lifecycle_failure("curl text option contains NUL"); }
+    $handle->set_url($url);
+    return $handle;
+}
+
+export function lifecycle_php_open(): result_or_false<curl_handle> {
+    take($handle, $failure, $ok) = lifecycle_open();
+    if (!$ok) { return false_sentinel; }
+    return $handle;
+}
+
+export function lifecycle_php_open_url(const string &$url): result_or_false<curl_handle> {
+    take($handle, $failure, $ok) = lifecycle_open_url($url);
+    if (!$ok) { return false_sentinel; }
+    return $handle;
+}
+
+export function lifecycle_close(const curl_handle &$handle): result<bool> {
+    if (!curl_handle::close_handle($handle)) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return true;
+}
+
+export function lifecycle_php_close(const curl_handle &$handle): bool {
+    return is_success(lifecycle_close($handle));
+}

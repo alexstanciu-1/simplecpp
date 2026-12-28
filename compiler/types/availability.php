@@ -54,6 +54,8 @@ final class type_availability
 	private array $runtime_regex = [];
 	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
 	private array $runtime_regex_engine = [];
+	private array $runtime_curl_engine = [];
+	private array $runtime_curl = [];
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -196,15 +198,21 @@ final class type_availability
 			$bindings[$name] = [$source, $target];
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
+		$this->bind_nominal_headers('runtime-filesystem', $package);
+		$this->runtime_filesystem = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	/** Attach exactly the canonical declarations used by the package exports. */
+	private function bind_nominal_headers(string $module, library_package $package): void
+	{
 		foreach ($package->nominal_headers as $name => $file) {
 			if (isset($this->records[$name]) && ($this->nominal_headers[$name] ?? null) !== $file) {
 				throw new \RuntimeException("Conflicting library record: $name");
 			}
-			$this->records[$name] = ['runtime-filesystem', $package->records[$name]];
+			$this->records[$name] = [$module, $package->records[$name]];
 			$this->nominal_headers[$name] = $file;
 		}
-		$this->runtime_filesystem = $bindings;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
 	/** Bind the UTC roles and any installed clocks selected by the trusted Runtime 2 catalog. */
@@ -322,6 +330,40 @@ final class type_availability
 	public function publishes_numbered_preg(): bool
 	{
 		return $this->library === 'runtime-regex' && $this->runtime_regex_engine !== [];
+	}
+
+	/** Grant only the authored lifecycle provider access to the libcurl process boundary. */
+	public function bind_runtime_curl_engine(): void
+	{
+		if ($this->library !== 'runtime-curl' || $this->runtime_curl_engine) {
+			throw new \LogicException('Expected an unbound Runtime 2 curl lifecycle publisher');
+		}
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$service = 'curl-lifecycle-companion';
+		$this->runtime_curl_engine = [
+			'func:curl_native_global_init' => new runtime_function('curl_native_global_init', [], $word, 'curl.global_init', '',
+				service_name: $service),
+			'func:curl_native_error' => new runtime_function('curl_native_error', [$word], $text, 'curl.error_text', '',
+				fresh_owner: true, service_name: $service),
+			'func:curl_lifecycle_failure' => new runtime_function('curl_lifecycle_failure', [$text],
+				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
+	}
+
+	/** Publish verified curl lifecycle roles from the selected ordinary archive. */
+	public function bind_runtime_curl(library_package $package): void
+	{
+		$conflict = new \RuntimeException('Conflicting Runtime 2 curl provider');
+		if (!$this->allows('runtime-curl') || $this->runtime_curl) throw $conflict;
+		$bindings = Authored_Roles::runtime_curl($package);
+		foreach ($bindings as $name => $_) {
+			if (isset($this->imports['func:' . $name])) throw $conflict;
+		}
+		$this->bind_nominal_headers('runtime-curl', $package);
+		$this->runtime_curl = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Publish verified regex names and arities from the selected ordinary archive. */
@@ -872,6 +914,8 @@ final class type_availability
 		}
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
+		$curl = $this->runtime_curl[$source->name()] ?? null;
+		if ($curl !== null && $source === $curl[0]) return $curl[1][$arity] ?? null;
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
@@ -904,6 +948,11 @@ final class type_availability
 			return $this->runtime_datetime_clock[$key];
 		}
 		if ($flavor === flavor::php && isset($this->runtime_process_rss[$key])) return $this->runtime_process_rss[$key];
+		if ($flavor === flavor::php && isset($this->runtime_curl_engine[$key])) return $this->runtime_curl_engine[$key];
+		if ($this->runtime_curl && str_starts_with($key, 'func:')) {
+			$curl = $this->runtime_curl[substr($key, 5)] ?? null;
+			if ($curl !== null && ($curl[2] ? $flavor === flavor::php : $this->general_api || $flavor === flavor::cpp)) return $curl[0];
+		}
 		if ($flavor === flavor::php && isset($this->runtime_regex_engine[$key])) return $this->runtime_regex_engine[$key];
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;

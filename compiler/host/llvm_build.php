@@ -67,11 +67,12 @@ final class Llvm_Build
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
 				$text_index = count($libraries) - 1;
 				$group = $config->link_group($libraries);
-				if (isset($manifest['runtime_strtotime_math'])) {
-					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 strtotime math link selection');
-					$math = Llvm2_Target::strtotime_math_library($tools->driver, getcwd());
-					$libraries[] = $math;
-					array_push($group, '-Wl,--push-state,--as-needed', $math, '-Wl,--pop-state');
+				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => $_) {
+					if (!isset($manifest[$marker])) continue;
+					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 system companion link selection');
+					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
+					$libraries[] = $companion;
+					array_push($group, '-Wl,--push-state,--as-needed', $companion, '-Wl,--pop-state');
 				}
 				$inputs = $tools->link_plan($ordered, $libraries, $group);
 				if ($text !== null && $inputs['inputs'][$text_index][1] !== $text['sha256']) {

@@ -621,7 +621,9 @@ trait Lowered_Runtime_Calls
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn->service_name === 'datetime-sleep') $this->requirements?->require_at('datetime-sleep', $site);
-		if ($fn->service_name === 'datetime-strtotime-companion') $this->requirements?->require_at('datetime-strtotime-companion', $site);
+		if (in_array($fn->service_name, ['datetime-strtotime-companion', 'curl-lifecycle-companion'], true)) {
+			$this->requirements?->require_at($fn->service_name, $site);
+		}
 		if ($fn->service_name === 'datetime-clock') $this->requirements?->require_at('datetime-clock', $site);
 		if (in_array($fn->service_name, ['datetime-utc-calendar', 'datetime-local-calendar'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);

@@ -406,7 +406,7 @@ final class library_function extends runtime_function
 		}
 		$result_type = match (true) {
 			$nominal !== null => 'result<' . $nominal->name() . '>',
-			$opaque !== null => 'result_or_false<' . $opaque->name() . '>',
+			$opaque !== null => $fn->return_type_def()->family . '<' . $opaque->name() . '>',
 			default => $result->value,
 		};
 		$row = ['parameters'=>$parameters, 'result'=>$result_type, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
@@ -431,10 +431,12 @@ final class library_function extends runtime_function
 			if (isset($nominal[$payload[1]]) && Library_Opaque_Record::installed_type($payload[1], $nominal) === null) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
 		}
 		$has_opaque = false;
-		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^result_or_false<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
-			$opaque = Library_Opaque_Record::installed_type($payload[1], $nominal);
+		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(result|result_or_false)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
+			$opaque = Library_Opaque_Record::installed_type($payload[2], $nominal);
 			if ($opaque !== null) {
-				$nominal_result = aggregate_result_type_definition::of('result_or_false', $opaque);
+				if ($payload[1] === 'result' && (!defined(type_registry::class . '::AUTHORED_RECORD_RESULTS')
+					|| !type_registry::AUTHORED_RECORD_RESULTS)) throw $invalid;
+				$nominal_result = aggregate_result_type_definition::of($payload[1], $opaque);
 				$has_opaque = true;
 			}
 		}

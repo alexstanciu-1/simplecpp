@@ -27,7 +27,7 @@ final class Library_Opaque_Record
 
 	public static function result(type_definition $type, ?string $owner, bool $runtime_2): ?ast_record_declaration
 	{
-		return $type instanceof aggregate_result_type_definition && $type->family === 'result_or_false'
+		return $type instanceof aggregate_result_type_definition && in_array($type->family, ['result', 'result_or_false'], true)
 			? self::record($type->payload_type, $owner, $runtime_2) : null;
 	}
 

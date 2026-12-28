@@ -1,0 +1,5 @@
+{
+    "name": "runtime-curl",
+    "kind": "library",
+    "sources": ["lifecycle.phs"]
+}

@@ -340,6 +340,43 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-strtotime', synchronous_reader: true), $targets];
 	}
 
+	/** Verify both arities of each opening role and the shared opaque close operand. */
+	public static function runtime_curl(library_package $package): array
+	{
+		$invalid = new \RuntimeException('Incompatible Runtime 2 curl lifecycle exports');
+		$handle = Library_Opaque_Record::installed_type('curl_handle', $package->nominal_headers);
+		$services = ['canonical-string', 'authored-result-record', 'authored-false-inline-record', 'curl-lifecycle-companion'];
+		if ($handle === null || count($package->exports) !== 6
+			|| $package->records !== ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]]
+			|| array_diff($services, $package->services ?? [])) throw $invalid;
+		$text = type_string::instance();
+		$bool = type_bool::instance();
+		$roles = [
+			'curl_request_init'=>[['lifecycle_open', 'lifecycle_open_url'], [$text], ['url'], $handle->record_result(), false],
+			'curl_init'=>[['lifecycle_php_open', 'lifecycle_php_open_url'], [$text], ['url'],
+				aggregate_result_type_definition::of('result_or_false', $handle), true],
+			'curl_request_close'=>[['lifecycle_close'], [$handle], ['handle'], type_registry::specialize('result', $bool), false],
+			'curl_close'=>[['lifecycle_php_close'], [$handle], ['handle'], $bool, true],
+		];
+		$bindings = [];
+		foreach ($roles as $name => [$operations, $inputs, $labels, $result, $php]) {
+			$required = count($operations) === 2 ? 0 : 1;
+			$targets = [];
+			foreach ($operations as $slot => $operation) {
+				$arity = $slot + $required;
+				$export = $package->exports['func:' . $operation] ?? null;
+				if (!$export instanceof library_function || $export->parameters !== array_slice($inputs, 0, $arity)
+					|| $export->parameter_names !== array_slice($labels, 0, $arity) || $export->return_type_def() !== $result
+					|| ($arity === 1 && (!$export->is_const_reference(0) || $export->is_reference(0)))) throw $invalid;
+				$targets[$arity] = $export;
+			}
+			$source = new runtime_function($name, $inputs, $result, $targets[1]->symbol, '', required_parameters: $required,
+				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
+			$bindings[$name] = [$source, $targets, $php];
+		}
+		return $bindings;
+	}
+
 	/** Verify the independently delivered arities of the two PHP RSS aliases.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */

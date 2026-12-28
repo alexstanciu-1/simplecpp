@@ -38,6 +38,7 @@ final class Llvm2_Target
 			$services['authored-sentinel-vector-named-rows'] = 'llvm';
 		}
 		$services['datetime-strtotime-companion'] = 'llvm';
+		$services['curl-lifecycle-companion'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
@@ -167,26 +168,37 @@ final class Llvm2_Target
 		return $facts;
 	}
 
-	/** Resolve only the qualified system math library for the bundled strtotime parser. */
+	/** Installer-owned system DSO plans indexed by private emitted bundle markers. */
+	public const array SYSTEM_COMPANIONS = [
+		'runtime_strtotime_math' => ['datetime-strtotime-companion', 'runtime-datetime-strtotime', 'datetime_strtotime_math', 'libm.so.6', 'strtotime system math'],
+		'runtime_curl_library' => ['curl-lifecycle-companion', 'runtime-curl', 'curl_lifecycle_library', 'libcurl.so.4', 'curl lifecycle'],
+	];
+
 	public static function strtotime_math_library(string $driver, string $directory): string
 	{
-		$source = dirname(__DIR__, 2) . '/metadata/datetime_strtotime_math.json';
-		$math = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
-		if ($math !== [
-			'service'=>'datetime-strtotime-companion', 'target'=>self::facts()['triple'],
-			'soname'=>'libm.so.6', 'elf'=>[2, 1, 3, 62],
-		]) throw new \RuntimeException('Incompatible Runtime 2 strtotime math target facts');
-		$soname = $math['soname'];
-		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $math['target'],
+		return self::system_companion('runtime_strtotime_math', $driver, $directory);
+	}
+
+	/** Resolve a fixed ELF SONAME through the qualified system link driver. */
+	public static function system_companion(string $marker, string $driver, string $directory): string
+	{
+		[$service, , $name, $soname, $label] = self::SYSTEM_COMPANIONS[$marker]
+			?? throw new \RuntimeException('Unknown Runtime 2 system companion');
+		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
+		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
+		if ($facts !== [
+			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, 62],
+		]) throw new \RuntimeException("Incompatible Runtime 2 $label target facts");
+		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $facts['target'],
 			"-print-file-name=$soname"], $directory);
 		$found = trim($result->stdout);
 		$library = $result->exit_code === 0 && str_starts_with($found, '/') ? realpath($found) : false;
 		$header = $library && is_file($library) ? @file_get_contents($library, false, null, 0, 20) : false;
-		[$class, $encoding, $kind, $machine] = $math['elf'];
+		[$class, $encoding, $kind, $machine] = $facts['elf'];
 		if ($header === false || basename($found) !== $soname
 			|| substr($header, 0, 6) !== "\x7fELF" . chr($class) . chr($encoding)
 			|| substr($header, 16, 4) !== pack('vv', $kind, $machine)) {
-			throw new \RuntimeException('Missing qualified Runtime 2 strtotime system math library');
+			throw new \RuntimeException("Missing qualified Runtime 2 $label library");
 		}
 		return $library;
 	}
@@ -511,6 +523,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/mutation.php')
 			. hash_file('sha256', __DIR__ . '/returns.php')
 			. hash_file('sha256', __DIR__ . '/datetime.php')
+			. hash_file('sha256', __DIR__ . '/curl.php')
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
 			. hash_file('sha256', __DIR__ . '/io_stdout.php')

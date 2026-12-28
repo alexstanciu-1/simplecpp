@@ -37,6 +37,7 @@ require_once __DIR__ . '/io_stdout.php';
 require_once __DIR__ . '/regex.php';
 require_once __DIR__ . '/io_stream_owner.php';
 require_once __DIR__ . '/regex_repeat.php';
+require_once __DIR__ . '/curl.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -63,7 +64,7 @@ final class Llvm2_Renderer
 	use Llvm2_Parallel;
 	use Llvm2_Parallel_Each;
 	use Llvm2_Entry;
-	use Llvm2_Datetime;
+	use Llvm2_Datetime, Llvm2_Curl;
 	use Llvm2_Filesystem, Llvm2_Filesystem_Snapshot, Llvm2_Filesystem_Stage;
 	use Llvm2_Filesystem_Scan_Bridge, Llvm2_Filesystem_Copy;
 	use Llvm2_Process_Peak_Rss;
@@ -849,6 +850,9 @@ final class Llvm2_Renderer
 			return $this->regex_repeat($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'curl-lifecycle-companion') {
+			return $this->curl_lifecycle($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.strtotime') return $this->datetime_strtotime($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);
