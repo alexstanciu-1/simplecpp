@@ -123,7 +123,7 @@ trait Lowered_Parallel
 	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
 	{
 		$workers = match (true) {
-			$batch->receiver === null => $batch->runtime_worker_batch ? 2 : 0,
+			$batch->receiver === null => 0,
 			$batch->caller_vector_segment && !$batch->runtime_worker_batch => 1,
 			default => $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)]),
 		};
@@ -139,7 +139,7 @@ trait Lowered_Parallel
 					foreach ($batch->arguments as $entry) {
 						$per_entry_limit = $entry instanceof ast_inline_job && ($entry->arguments[0] ?? null) instanceof ast_job_repetition;
 						$capped = $capped || $per_entry_limit;
-						$this->batch_entry($storage, $output, $entry);
+						$this->batch_entry($storage, $output, $entry, $batch->caller_vector_segment);
 					}
 					$this->function->instructions[] = new lowered_batch_finish($storage, $output, $workers, $capped);
 				});
@@ -149,15 +149,15 @@ trait Lowered_Parallel
 		$jobs = [];
 		$caller_segment = $batch->caller_vector_segment;
 		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call, caller_segment: $caller_segment);
-		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers, threaded: $batch->runtime_worker_batch);
+		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $batch->runtime_worker_batch && $workers === 0 ? 2 : $workers, threaded: $batch->runtime_worker_batch);
 	}
 
 	/** Evaluate a worker's arguments and add its descriptor to the batch. */
-	private function batch_entry(scalar_place $batch, scalar_place $output, ast_call_expression $call): void
+	private function batch_entry(scalar_place $batch, scalar_place $output, ast_call_expression $call, bool $caller_segment): void
 	{
 		if (!$call instanceof ast_inline_job || $call->iteration === null) {
 			$this->function->instructions[] = new lowered_batch_entry($batch, 1, 1);
-			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call)], 0, $batch);
+			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call, caller_segment: $caller_segment)], 0, $batch);
 			return;
 		}
 		$settings = $call->arguments[0];
@@ -174,10 +174,10 @@ trait Lowered_Parallel
 		$index = $this->function->load($position);
 		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $body, $end);
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($index, $call, $batch, $output, $position) {
+		$this->scoped(function () use ($index, $call, $batch, $output, $position, $caller_segment) {
 			$id = spl_object_id($call->iteration);
 			$this->locals[$id] = $position;
-			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call, $index)], 0, $batch);
+			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call, $index, $caller_segment)], 0, $batch);
 			unset($this->locals[$id]);
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 		});

@@ -17,14 +17,15 @@ final class Mt_Provisioning
 		$caller_segment = $batch->root()->type_availability->caller_vector_segment;
 		$fixed_caller_batch = $caller_segment && $batch instanceof ast_parallel_expression
 			&& $batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 1;
+		$repeated = array_any($batch->arguments, static fn(ast_expression $entry): bool => $entry instanceof ast_inline_job && $entry->iteration !== null);
 		$threaded_batch = $caller_segment && $batch->root()->type_availability->runtime_worker_batch
-			&& !$fixed_caller_batch && count($batch->arguments) > 1;
+			&& ($repeated || (!$fixed_caller_batch && count($batch->arguments) > 1));
 		if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
 			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
 		}
 		foreach ($batch->arguments as $launch) {
 			if ($launch instanceof ast_inline_job) {
-				if (($fixed_caller_batch || $threaded_batch) && $launch->iteration !== null) {
+				if ($fixed_caller_batch && !$threaded_batch && $launch->iteration !== null) {
 					self::reject($launch, 'Caller-executed batches require fixed jobs');
 				}
 				if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($launch->iteration !== null

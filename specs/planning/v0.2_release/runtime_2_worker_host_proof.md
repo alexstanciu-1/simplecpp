@@ -101,3 +101,40 @@ configuration lookup. Caps of two or more use the same staged contexts and
 the authored archive. The focused check covers caps 1, 2, 8, 0 and -1, with
 source evaluation counts and the unchanged destination on a rejected cap.
 Runtime-sized entry expansion is a separate lowering path.
+
+## Installed runtime-sized canonical vector batches
+
+The installed profile consumes the common `lowered_batch_create`,
+`lowered_batch_entry`, `lowered_parallel_join` and `lowered_batch_finish`
+operations. Each written entry and actual capture gets a checked, private
+snapshot allocation. Each job allocation remains at one address and holds
+its thunk, zero-initialized two-word result, vector owner addresses,
+coordinates, and captured words. The scope cleanup releases the lists and
+the optional contiguous task table on all exits.
+
+Admission resolves owner addresses against live storage only after every
+snapshot. It walks grants in submission order, rejects bounds before
+endpoints, and compares each nonempty grant against the already resolved
+prefix. Once admitted, the authored `chunk_count` and `partition` functions
+determine balanced contiguous ranges. LLVM serializes the ranges into the
+existing dispatch-table shape and uses the installed pool. The count used
+to allocate that table comes from the same plan. A zero-job, one-job,
+single-chunk, or one-participant batch bypasses worker reservation and wait
+mode selection. On completed batches the error pass clears every tag,
+preserves the first in submission order, and drops later owners before the
+result vector can allocate or publish.
+
+Run `python3 runtime_2/qualification/workers_threaded/check_each.py "$stage"`
+with a fresh staged compiler catalog. Qualification covers a runtime bound,
+runtime per-entry cap, a fixed sibling, serial and both threaded waits,
+zero jobs, late ownership replacement and ordered snapshots. It also checks
+late conflict, bounds, snapshot throw, and joined failure with the prior
+destination preserved. Eleven existing native scenario traces plus an
+all-zero fixture matched unchanged. The same eleven scenarios matched with
+a four-participant cap and real installed workers. The host trace observed
+two starts and matching joins when the three authored chunks dispatched,
+and no starts on cap-one/one-job or admission rejection cases.
+
+The slice retains the existing canonical integer-vector and explicit
+offset/length preparation contract. Two-argument `segment_range` grants,
+other element families, and process-wide pool lifetime are independent.

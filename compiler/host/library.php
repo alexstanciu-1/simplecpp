@@ -139,7 +139,7 @@ final class Library_Build
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
 		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false): array
 	{
-		$worker_source = $worker_loop = null;
+		$worker_source = $worker_loop = $worker_schedule = null;
 		if ($worker_host) {
 			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
 			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
@@ -150,6 +150,7 @@ final class Library_Build
 			require_once __DIR__ . '/../05_backend/emit_llvm_2/worker_binding.php';
 			$worker_source = $session->entry->sources['pool_host.phs']->key;
 			$worker_loop = $session->entry->sources['pool_loop.phs']->key;
+			$worker_schedule = $session->entry->sources['schedule.phs']->key;
 			$session->authorize_worker_lifetime($session->entry->sources['pool_lifetime.phs']);
 		}
 		$date_provider = $session->runtime_2 && $session->entry->name === 'runtime-datetime-date'
@@ -236,6 +237,8 @@ final class Library_Build
 			if ($worker_host) {
 				$host_path = "$dir/" . hash('sha256', $worker_source) . '.ll';
 				$loop_path = "$dir/" . hash('sha256', $worker_loop) . '.ll';
+				$schedule_path = "$dir/" . hash('sha256', $worker_schedule) . '.ll';
+				Llvm2_Worker_Binding::check_schedule(file_get_contents($schedule_path));
 				$stubs = file_get_contents($host_path);
 				$source = Llvm2_Worker_Binding::ir(file_get_contents($loop_path), $stubs, module: $session->entry->name);
 				self::write($host_path, $source);

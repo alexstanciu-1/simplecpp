@@ -403,6 +403,8 @@
     "shift_count_out_of_range": 3,
     "modulo_by_zero": 4,
     "division_by_zero": 5,
+    "each bound must be nonnegative": 180,
+    "Job workers must be positive": 181,
     "Group workers must be positive": 182,
     "SCPP_MT_WAIT must be sleep or active": 183,
     "Private worker startup failed": 184,

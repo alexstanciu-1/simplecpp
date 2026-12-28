@@ -11,6 +11,20 @@ final class Llvm2_Worker_Binding
 	public const string MODULE = 'runtime-worker-probe';
 	public const string JOB = '{ ptr, ptr }';
 
+	public static function schedule_symbol(string $operation): string
+	{
+		return self::worker_function($operation, self::MODULE);
+	}
+
+	/** Verify the private authored arithmetic leaves called by the chunk table adapter. */
+	public static function check_schedule(string $schedule): void
+	{
+		foreach (['chunk_count', 'partition'] as $name) {
+			$symbol = self::schedule_symbol($name);
+			self::checked_text($schedule, "define { i64, i64 } @$symbol(i64 %p0, i64 %p1, i64 %p2)");
+		}
+	}
+
 	public static function dispatch_symbol(): string
 	{
 		return self::worker_function('run_jobs', self::MODULE);

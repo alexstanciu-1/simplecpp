@@ -23,6 +23,7 @@ require_once __DIR__ . '/word_result.php';
 require_once __DIR__ . '/root_error.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/parallel.php';
+require_once __DIR__ . '/parallel_each.php';
 require_once __DIR__ . '/entry.php';
 require_once __DIR__ . '/datetime.php';
 require_once __DIR__ . '/filesystem.php';
@@ -55,6 +56,7 @@ final class Llvm2_Renderer
 	use Llvm2_Composition;
 	use Llvm2_Generators;
 	use Llvm2_Parallel;
+	use Llvm2_Parallel_Each;
 	use Llvm2_Entry;
 	use Llvm2_Datetime;
 	use Llvm2_Filesystem, Llvm2_Filesystem_Snapshot, Llvm2_Filesystem_Stage;
@@ -408,6 +410,7 @@ final class Llvm2_Renderer
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
 		}
+		$text .= $this->each_batch_places($fn->instructions);
 		if ($direct_task) $text .= $this->word_frame_dispatch();
 		$open = true;
 		foreach (Llvm_Structured::instructions($fn->instructions) as $step) {
@@ -511,10 +514,12 @@ final class Llvm2_Renderer
 			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
 			return $this->caller_segment_access($step, $id);
 		}
-		if ($step->op === scalar_opcode::worker_limit) {
+		if (in_array($step->op, [scalar_opcode::worker_limit, scalar_opcode::each_bound], true)) {
 			$cap = self::operand($args[0]);
-			return "  $id = add i64 $cap, 0\n  $id.positive = icmp sgt i64 $id, 0\n"
-				. $this->checked("$id.positive", 'Group workers must be positive');
+			[$comparison, $diagnostic] = $step->op === scalar_opcode::worker_limit
+				? ['sgt', 'Group workers must be positive'] : ['sge', 'each bound must be nonnegative'];
+			return "  $id = add i64 $cap, 0\n  $id.valid = icmp $comparison i64 $id, 0\n"
+				. $this->checked("$id.valid", $diagnostic);
 		}
 		if ((in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
 			&& in_array($args[0]->type, ['text_builder', 'string_parts_builder'], true))
@@ -739,7 +744,12 @@ final class Llvm2_Renderer
 	private function operation(object $step): string
 	{
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
-		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
+		if ($step instanceof lowered_batch_create) return $this->each_batch_create($step);
+		if ($step instanceof lowered_batch_entry) return $this->each_batch_entry($step);
+		if ($step instanceof lowered_batch_finish) return $this->each_batch_finish($step);
+		if ($step instanceof lowered_parallel_join) {
+			return $step->batch ? $this->each_batch_snapshot($step) : $this->caller_vector_join($step);
+		}
 		if ($step instanceof lowered_cursor_open) {
 			$collection = $step->contract->collection_frame();
 			if ($step->arguments || !in_array($step->contract->capture_types, $collection ? [['shared']] : [[], ['i64']], true)) {

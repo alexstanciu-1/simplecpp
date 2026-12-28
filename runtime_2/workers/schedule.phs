@@ -40,3 +40,8 @@ function job_boundary(const buffer<Entry> &$entries, int $unit, int $limit): int
     }
     return $start;
 }
+
+// Physical table construction calls these scalar helpers after the source inputs are staged.
+function chunk_count(int $jobs, int $entry_limit, int $group_limit): int {
+    return smaller($jobs, smaller($entry_limit, $group_limit));
+}

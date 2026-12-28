@@ -629,6 +629,8 @@ IR;
 				// Only the running state rolls back. Preserve a completed attempt.
 				$text .= "  $id = load ptr, ptr %$action->name\n  $id.state = load i8, ptr $id\n"
 					. "  $id.final = and i8 $id.state, 2\n  store i8 $id.final, ptr $id\n";
+			} elseif ($action->destructor === builtin_drop::job_batch) {
+				$text .= $this->each_batch_drop($action->name);
 			} elseif ($action->destructor === builtin_drop::pending) {
 				$text .= "  $id = load i64, ptr %$action->name\n" . $this->discard($id);
 			} else {
