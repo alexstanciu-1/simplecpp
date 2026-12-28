@@ -109,7 +109,7 @@ yes:
 '''.replace('LIMIT',str(limit))
     builders(case, verify_ir, inject, build)
     parts_builders(case, verify_ir, inject, build, module)
-    from result_checks import checked_nullable_int, int32_words, nullable_int_sentinel, scalar_words
+    from result_checks import checked_nullable_int, narrow_words, nullable_int_sentinel, scalar_words
     from result_checks import checked_owner_results, checked_vector_string_results, root_members_and_returns, root_value_throws, unique_results
     from result_checks import false_inline_record_sentinels, nullable_record_sentinels, sentinel_vector_string_results
     from result_checks import verify as authored_results, words as word_results
@@ -124,7 +124,7 @@ yes:
     root_members_and_returns(case,verify_ir,inject,work,root,module,build)
     word_results(case,verify_ir,inject,work,module,build)
     scalar_words(case,verify_ir,inject,work,module,build)
-    int32_words(case,verify_ir,inject,work,module,build)
+    narrow_words(case,verify_ir,inject,work,module,build)
     nullable_int_sentinel(case,work,module,build)
     checked_nullable_int(case,verify_ir,inject,work,module,build)
     from nullable_checks import verify as nullable_text

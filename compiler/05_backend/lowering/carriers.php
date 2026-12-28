@@ -43,6 +43,7 @@ enum lowered_word_result: string
 {
 	case integer = 'result_int64';
 	case int32 = 'result_int32';
+	case uint16 = 'result_uint16';
 	case boolean = 'result_bool_t';
 	case floating = 'result_float64';
 
@@ -51,6 +52,7 @@ enum lowered_word_result: string
 		return match ($this) {
 			self::integer => type_int64::instance(),
 			self::int32 => type_int32::instance(),
+			self::uint16 => type_uint16::instance(),
 			self::boolean => type_bool::instance(),
 			self::floating => type_float64::instance(),
 		};
@@ -61,6 +63,7 @@ enum lowered_word_result: string
 		return match ($this) {
 			self::integer => 'authored-result-int',
 			self::int32 => 'authored-result-int32',
+			self::uint16 => 'authored-result-uint16',
 			self::boolean => 'authored-result-bool',
 			self::floating => 'authored-result-float',
 		};
@@ -74,6 +77,7 @@ enum lowered_word_result: string
 		if (!Generic_Policy::projected_locals()) return null;
 		return match ($payload) {
 			type_int32::instance() => self::int32,
+			type_uint16::instance() => self::uint16,
 			type_bool::instance() => self::boolean,
 			type_float64::instance() => self::floating,
 			default => null,

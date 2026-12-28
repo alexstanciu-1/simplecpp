@@ -167,6 +167,7 @@ enum builtin_drop: string
 	case result_string = 'result_string';
 	case result_int64 = 'result_int64';
 	case result_int32 = 'result_int32';
+	case result_uint16 = 'result_uint16';
 	case exception = 'exception';
 	case pending = 'pending';
 	case mixed = 'mixed';

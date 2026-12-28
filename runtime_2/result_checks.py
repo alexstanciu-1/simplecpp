@@ -1413,8 +1413,8 @@ $held float=1.25; try {take($held)=relay_float(0);} finally {echo $held;}
         source.unlink()
 
 
-def int32_words(case, verify_ir, inject, work, module, build):
-    source = work/'app/checked_int32_provider.phs'
+def narrow_words(case, verify_ir, inject, work, module, build):
+    source = work/'app/checked_narrow_provider.phs'
     original = module.copy()
     module.update(entry='main.phs', sources=['main.phs', source.name],
                   dependencies=dict(runtime=dict(modules=['numeric'])))
@@ -1434,8 +1434,35 @@ function cancel_int32(int $divisor):result<int32> {
     try{return $pending;}
     finally{echo "X";echo 1/$divisor;}
 }
+function make_uint16(int $word):result<uint16> {
+    if ($word === -1) return new Exception("unsigned exponent failed");
+    return (uint16)$word;
+}
+function forward_uint16(int $word):result<uint16> {return make_uint16($word);}
 ''')
     try:
+        case('checked_uint16_values', '''
+$base ?byte=(byte)4;
+$exponent result<uint16>=(uint16)4;
+if ($base ** $exponent !== 256) return 7;
+$held uint16=0;
+take($held,$error,$ok)=forward_uint16(65535);
+if (!$ok || $error || (int)$held!==65535) return 8;
+take($held,$error,$ok)=forward_uint16(-1);
+if ($ok || (int)$held!==65535) return 9;
+echo $error->get_message();
+''', out='unsigned exponent failed')
+        case('checked_uint16_order', '''
+function later():int {echo "late";return 1;}
+$held=0;$failure=forward_uint16(-1);
+try {$held=$failure ** later();}
+finally {echo $held,"|",$failure->error()->get_message();}
+''', 1, '0|unsigned exponent failed', 'carrier_no_value\n')
+        case('checked_uint16_bound', '''
+$held uint16=5;
+try {take($held)=forward_uint16(65536);}
+finally {echo $held;}
+''', 1, '5', 'integer_cast_out_of_range\n')
         # Keep the frozen narrow producer and comparison with result<int>.
         case('checked_int32_values', '''
 function checked_count():result<int> {return 3;}

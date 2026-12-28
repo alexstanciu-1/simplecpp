@@ -164,6 +164,7 @@
     "authored-result-string",
     "authored-result-int",
     "authored-result-int32",
+    "authored-result-uint16",
     "authored-result-bool",
     "authored-result-float",
     "authored-result-nullable-int",
