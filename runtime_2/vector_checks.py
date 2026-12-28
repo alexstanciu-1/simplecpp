@@ -48,6 +48,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from nullable_vector_checks import verify as nullable_vectors
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
+        cursor_extents(case, work)
         clean_scalar_vectors(case,work,module)
         typed_membership(case,work,module,build)
         synchronous_vector_callbacks(case,work,module,build)
@@ -86,6 +87,46 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
             group(case,work,root,build,check)
     finally:
         config.write_bytes(original)
+
+def cursor_extents(case, work):
+    """Keep live extent gates for captured field aliases and private mutations."""
+    label = 'authored_vector_cursor_extents'
+    case(label, """
+struct Owner {public vector<int> $items;}
+function shrink(vector<int> &$items):void {$items->resize(1, 0);}
+function stable(vector<int> $items):Iterator<int> {
+    foreach ($items as $item) {yield $item;}
+}
+function mutating(vector<int> $items):Iterator<int> {
+    foreach ($items as $index => $item) {
+        yield $item;
+        if ($index === 0) {shrink($items);}
+    }
+}
+function live(shared<Owner> $owner):Iterator<int> {
+    foreach ($owner->items as $item) {yield $item;}
+}
+$v vector<int> = [5, 7];
+foreach (stable($v) as $item) {echo $item; shrink($v);}
+echo "|";
+foreach (mutating([5, 7]) as $item) {echo $item;}
+echo "|";
+$owner = new Owner();
+$owner->items = [5, 7];
+foreach (live($owner) as $item) {echo $item; shrink($owner->items);}
+""", out='57|5|5')
+    gen = work / label / 'gen'
+    manifest = json.loads((gen / 'llvm-manifest.json').read_text())
+    text = (gen / manifest['sources']['main.phs']).read_text()
+    for producer, bounds in [('stable', 1), ('mutating', 2), ('live', 2)]:
+        entry = 'define {i64, i64} @fn_Q_cursor_next_' + producer + '('
+        body = text.split(entry, 1)[1].split('\n}', 1)[0]
+        size = '@fn_Q_cursor_operation_' + producer + '_0('
+        item = '@fn_Q_cursor_operation_' + producer + '_1('
+        assert body.count('icmp slt i64') == bounds, (producer, body)
+        assert body.count(size) == bounds and item in body, (producer, body)
+    assert 'RuntimeVector_member_2_at(' in text
+
 
 def clean_scalar_vectors(case, work, module):
     source = work/'app/clean_scalar_vectors_provider.phs'

@@ -454,6 +454,7 @@ final class lowered_generator
 	private ?ast_local_binding $boxed_element = null;
 	private ?ast_local_binding $iteration_key = null;
 	private ?ast_local_binding $temporary_hash_key = null;
+	private bool $snapshot_extent_considered = false;
 	private ?ast_local_binding $record_element = null;
 	private ?lowered_layout $record_element_layout = null;
 
@@ -668,6 +669,10 @@ final class lowered_generator
 	private function word_vector_loop(ast_foreach_statement $s, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations,
 		array &$state, int $live, ?generator_vector_field $field = null): void
 	{
+		$remaining /** uint32 */ = 64;
+		$stable = $this->stable_snapshot_candidate($s, $capture, $declarations)
+			&& $this->snapshot_neutral_states($this->states, 0, $remaining)
+			&& $this->snapshot_neutral_state($state, $remaining);
 		$position = $this->temporary_word();
 		$limit = $this->temporary_word();
 		$state[] = new generator_word_write($position, 0);
@@ -706,7 +711,83 @@ final class lowered_generator
 		$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $iteration);
 		$this->goto_state($state, $test, $inner);
 		$end->state = count($this->states);
+		if ($stable && $this->snapshot_neutral_states($this->states, $body->state, $remaining, $value)) {
+			$this->states[$test->state] = [new generator_test($position, 'slt', $limit, $body, $end)];
+			$this->states[$check->state] = [new generator_jump($body, [])];
+		}
 		unset($this->loop_targets[$id]);
+	}
+
+	/** Limit this proof to the first direct traversal of a canonical private dense snapshot. */
+	private function stable_snapshot_candidate(ast_foreach_statement $loop, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations): bool
+	{
+		if ($this->snapshot_extent_considered || !$this->contract->private_vector
+			|| $capture === null || $capture->mode !== passing_mode::value
+			|| !$loop->source_value instanceof ast_name_expression || $loop->source_value->local_binding() !== $capture
+			|| $loop->limit_call?->name !== 'size' || $loop->item_call?->name !== 'at' || $loop->key_call !== null) return false;
+		$this->snapshot_extent_considered = true;
+		for ($scope = $loop->parent; !$scope instanceof ast_function_body; $scope = $scope->parent) {
+			if (!$scope instanceof ast_block && !$scope instanceof ast_block_statement && !$scope instanceof ast_try_statement) return false;
+		}
+		$type = $capture->type_def();
+		if (!$type instanceof record_type_definition || $type->application?->origin->standard_family !== 'vector'
+			|| $type->application->arguments !== [type_int64::instance()]) return false;
+		$member = $loop->root()->type_availability->collection_projections['vector']['values'] ?? null;
+		$layout = $declarations->collect_layout($type, $this->layouts);
+		return $member !== null && $layout->fields === [$member => 'sequence']
+			&& $layout->buffer_slot($member) === 'i64' && !$layout->sparse_field($member);
+	}
+
+	/** A bounded scan of already lowered effects rejects unknown uses of the captured slot.
+	 * @param list<list<object|int>> $states
+	 */
+	private function snapshot_neutral_states(array $states, int $first /** uint32 */, int &$remaining /** uint32 */,
+		int|generator_word|null $selection = null): bool
+	{
+		for ($i = $first, $end = count($states); $i < $end; ++$i) {
+			if (!$this->snapshot_neutral_state($states[$i], $remaining, $selection)) return false;
+		}
+		return true;
+	}
+
+	/** @param list<object|int> $state */
+	private function snapshot_neutral_state(array $state, int &$remaining /** uint32 */, int|generator_word|null $selection = null): bool
+	{
+		foreach ($state as $step) {
+			if (!$this->snapshot_neutral_step($step, $remaining, $selection)) return false;
+		}
+		return true;
+	}
+
+	/** A finalizer activation is inert. Check its prepared operands at transfers that execute it. */
+	private function snapshot_neutral_step(mixed $step, int &$remaining /** uint32 */, int|generator_word|null $selection = null): bool
+	{
+		if ($remaining === 0) return false;
+		--$remaining;
+		return match (true) {
+			is_int($step), $step instanceof generator_word_slot, $step instanceof lowered_output,
+			$step instanceof generator_guard_activation, $step instanceof generator_finalizer, $step === generator_exit::complete => true,
+			$step instanceof generator_operation => $step === $selection || !in_array(null, $step->arguments, true),
+			$step instanceof generator_word_write => $this->snapshot_neutral_step($step->value, $remaining, $selection),
+			$step instanceof generator_key => $this->snapshot_neutral_step($step->value, $remaining, $selection),
+			$step instanceof generator_word_binary, $step instanceof generator_test =>
+				$this->snapshot_neutral_step($step->left, $remaining, $selection)
+				&& $this->snapshot_neutral_step($step->right, $remaining, $selection),
+			$step instanceof generator_jump => $this->snapshot_neutral_drain($step, $remaining),
+			default => false,
+		};
+	}
+
+	/** An executed cleanup may write through operands even when its activation did not. */
+	private function snapshot_neutral_drain(generator_jump $jump, int &$remaining /** uint32 */): bool
+	{
+		foreach ($jump->drops as $drop) {
+			if ($remaining === 0) return false;
+			--$remaining;
+			if ($drop instanceof lowered_destructor && !$drop->needs_receiver()) continue;
+			if (!$drop instanceof generator_finalizer || in_array(null, $drop->operation->arguments, true)) return false;
+		}
+		return true;
 	}
 
 	/** Copy each produced value to an independent frame slot before advancing.
