@@ -303,6 +303,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) bool $library_alias = false;
 	/** Prepared fact: joined-batch intrinsic, or null for ordinary calls. */
 	public private(set) ?string $mt_operation = null;
+	/** Prepared fact: one checked read-only vector grant executes on the caller. */
+	public private(set) bool $caller_vector_segment = false;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
 	public private(set) ?string $segment_borrow = null;
 
@@ -355,6 +357,12 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->mt_operation = $operation;
 		$this->segment_borrow = $segment_borrow;
 		$this->settle_value($type, null);
+	}
+
+	public function settle_caller_vector_segment(type_definition $result): void
+	{
+		$this->settle_mt('mt_join', $result);
+		$this->caller_vector_segment = true;
 	}
 
 	public function settle_cardinality(collection_cardinality $operation, type_definition $result, bool $project = false): void
@@ -543,6 +551,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->receiver_access = null;
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;
+		$this->caller_vector_segment = false;
 		$this->segment_borrow = null;
 		$this->cardinality = null;
 		$this->project_cardinality = false;
@@ -599,24 +608,10 @@ final class ast_inline_job extends ast_call_expression
 /** A joined group owns its written worker calls, without resolving a function named parallel. */
 final class ast_parallel_expression extends ast_call_expression
 {
-	public private(set) bool $caller_vector_segment = false;
-
 	/** @param ast_expression[] $jobs */
 	public function __construct(int $start, int $end, array $jobs /** list<ast_expression> */, ?ast_expression $workers)
 	{
 		parent::__construct($start, $end, 'parallel', null, $jobs, $workers);
-	}
-
-	public function settle_caller_vector_segment(type_definition $result): void
-	{
-		$this->settle_mt('mt_join', $result);
-		$this->caller_vector_segment = true;
-	}
-
-	public function reset_preparation(): void
-	{
-		parent::reset_preparation();
-		$this->caller_vector_segment = false;
 	}
 }
 

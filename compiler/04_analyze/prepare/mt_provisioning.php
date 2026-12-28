@@ -9,14 +9,9 @@ final class Mt_Provisioning
 	/** Resolve worker targets and range operands against settled contracts. */
 	public static function batch(ast_call_expression $batch, scope $symbols, Dependency_Watches $dependencies, ast_function_body $caller, \Closure $prepare, \Closure $with_index): void
 	{
-		$caller_segment = $batch instanceof ast_parallel_expression && $batch->root()->type_availability->caller_vector_segment;
-		if ($caller_segment) {
-			$job = $batch->arguments[0] ?? null;
-			if ($batch->receiver !== null || count($batch->arguments) !== 1 || !$job instanceof ast_inline_job
-				|| $job->iteration !== null || count(array_keys($job->binding_kinds, 'read', true)) !== 1
-				|| array_diff($job->binding_kinds, ['read', 'value'])) {
-				self::reject($batch, 'This runtime requires one inline job with one read-only vector segment');
-			}
+		$caller_segment = $batch->root()->type_availability->caller_vector_segment;
+		if ($caller_segment && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
+			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
 		}
 		if ($batch->arguments === []) self::reject($batch, 'Expected at least one segment worker');
 		if ($batch instanceof ast_parallel_expression && $batch->receiver !== null) {
@@ -25,6 +20,10 @@ final class Mt_Provisioning
 		}
 		foreach ($batch->arguments as $launch) {
 			if ($launch instanceof ast_inline_job) {
+				if ($caller_segment && ($launch->iteration !== null || count(array_keys($launch->binding_kinds, 'read', true)) !== 1
+					|| array_diff($launch->binding_kinds, ['read', 'value']))) {
+					self::reject($launch, 'This runtime requires one job with one read-only vector segment');
+				}
 				$inputs = [];
 				if (!in_array('write', $launch->binding_kinds, true) && !in_array('read', $launch->binding_kinds, true))
 					self::reject($launch, 'Inline job requires at least one segment binding');
@@ -70,9 +69,13 @@ final class Mt_Provisioning
 			if (!($worker instanceof ast_function_declaration) || $worker->is_async || $worker->returns_reference
 				|| $worker->return_type_def() !== type_int64::instance() || $launch->arguments === [] || count($worker->parameters) !== count($launch->arguments))
 				self::reject($launch, 'Segment worker requires one or more matching segment arguments and an int result');
+			if ($caller_segment && (count($worker->parameters) !== 1 || !($segment = $worker->parameters[0]->type_def()) instanceof segment_type
+				|| !$segment->is_caller_vector_read())) {
+				self::reject($launch, 'Named caller job requires one read_segment<int> parameter');
+			}
 			$conversions = [];
 			foreach ($launch->arguments as $i => $range) {
-				self::grant($range, $prepare, $worker->parameters[$i]->type_def());
+				self::grant($range, $prepare, $worker->parameters[$i]->type_def(), caller_segment: $caller_segment);
 				$conversions[] = value_conversion::identity;
 			}
 			$dependencies->watch_call($symbol, $caller);
@@ -110,7 +113,7 @@ final class Mt_Provisioning
 			}
 			if (count($range->arguments) !== 3) self::reject($range, 'Caller job requires explicit segment offset and length');
 			self::bounds($range, $prepare);
-			$type = new segment_type(type_int64::instance(), true);
+			$type = $expected ?? new segment_type(type_int64::instance(), true);
 			$range->settle_mt('segment', $type);
 			return $type;
 		}

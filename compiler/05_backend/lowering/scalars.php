@@ -308,9 +308,12 @@ final class Scalar_Lowering
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);
+		$segment = ($fn->parameters[0] ?? null)?->type_def();
+		$caller_segment = $fn->root()->type_availability->caller_vector_segment && $parameter_types === ['segment']
+			&& $segment instanceof segment_type && $segment->is_caller_vector_read();
 		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
-			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported);
+			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported, caller_vector_segment: $caller_segment);
 		if ($fn->exported && !$fn->generic_parameters && $library !== null && $signature != self::library_signature($fn)) {
 			throw new \LogicException("Physical signature does not match the library interface for $name");
 		}

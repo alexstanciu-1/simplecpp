@@ -142,7 +142,7 @@ trait Lowered_Parallel
 			}
 		}
 		$jobs = [];
-		$caller_segment = $batch instanceof ast_parallel_expression && $batch->caller_vector_segment;
+		$caller_segment = $batch->caller_vector_segment;
 		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call, caller_segment: $caller_segment);
 		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers);
 	}

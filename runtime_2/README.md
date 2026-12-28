@@ -118,11 +118,13 @@ separate qualification. See the [switch rehearsal](qualification/README.md).
 
 With the canonical collection provider, an unqualified `parallel` block
 can run one inline job with one `read:` segment over a local `vector<int>`
-and optional `value:` inputs of type `int`. All written inputs are evaluated
-in order before borrowing the vector. The grant takes explicit offset and
-length operands. The job indexes or counts the borrowed segment and runs on
-the caller. The ordinary tagged return carries job failure and the successful
-result is published as a fresh `vector<int>`. Invalid grant bounds report
+and optional `value:` inputs of type `int`. A `parallel` block or `mt_join`
+can also call one named worker from the same source program with a single
+`read_segment<int>` parameter and an `int` return. Both forms evaluate their
+written inputs in order before borrowing the vector. The grant takes explicit
+offset and length operands. The job indexes or counts the borrowed segment
+and runs on the caller. The ordinary tagged return carries job failure and
+the successful result is published as a fresh `vector<int>`. Invalid grant bounds report
 `Segment bounds` and invalid indexing inside the grant reports `Segment index`.
 
 General batches and worker-pool transport remain outside this Runtime 2

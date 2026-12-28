@@ -110,7 +110,7 @@ final class Llvm2_Renderer
 			foreach ($fn->closures as $closure) {
 				if (!$closure->signature->caller_vector_segment) continue;
 				$defined[$closure->signature->name] = true;
-				$text .= $this->body($closure);
+				$text .= $this->body($closure, internal: true);
 			}
 		}
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
@@ -197,7 +197,7 @@ final class Llvm2_Renderer
 	}
 
 	/** Consume the structured control flow and its precomputed cleanup edges. */
-	private function body(scalar_function $fn, bool $visible = false): string
+	private function body(scalar_function $fn, bool $visible = false, bool $internal = false): string
 	{
 		$this->function = $fn;
 		$this->records += $fn->layouts;
@@ -205,7 +205,7 @@ final class Llvm2_Renderer
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = $this->result_layout($fn->signature);
 		$linkage = match (true) {
-			$fn->signature->caller_vector_segment => 'internal ',
+			$internal => 'internal ',
 			$visible => 'available_externally ',
 			default => '',
 		};

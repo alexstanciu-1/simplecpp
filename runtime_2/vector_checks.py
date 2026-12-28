@@ -49,6 +49,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
         caller_segments(case,verify_ir,inject,work,build)
+        named_caller_segments(case,verify_ir,inject,work,build,module)
         shared_root_throw(case,verify_ir,work,module)
         collection_names(case,work,build,check,module)
         composition(case,verify_ir,inject,work,build,check)
@@ -198,11 +199,66 @@ def caller_segments(case, verify_ir, inject, work, build):
     verify_ir('caller_segment_commit',1,'3|99',FAILURE,lambda ir:inject(ir,1))
     owner='$items vector<int> = [3];'
     job='job (read: $s=segment($items,0,1)) {return $s[0];}'
-    build(owner+'$out = parallel {'+job+job+'};',reject='requires one inline job with one read-only vector segment')
+    build(owner+'$out = parallel {'+job+job+'};',reject='requires one job with one read-only vector segment')
     build(owner+'$out = parallel {'+job.replace('read:', 'write:')+'};',
-          reject='requires one inline job with one read-only vector segment')
+          reject='requires one job with one read-only vector segment')
     build(owner+'$out = parallel {'+job.replace('return $s[0];', 'echo $s[0]; return 1;')+'};',
           reject='MT safety:')
+
+
+def named_caller_segments(case, verify_ir, inject, work, build, module):
+    worker=work/'app'/'segment_worker.phs'
+    body='''
+        function observe(read_segment<int> $items): int {return $items[0];}
+        function fail_index(read_segment<int> $items): int {return $items[1];}
+    '''
+    source='''
+        $items vector<int> = [4,8];
+        $alias = &$items;
+        $out vector<int> = [99];
+        try {$out = JOIN;} finally {echo $out[0],"|",$items[0],$items[1];}
+    '''
+    previous_sources=module['sources']
+    module['sources']=['main.phs',worker.name]
+    worker.write_text(body)
+    try:
+        cases=[
+            ('parallel','parallel {observe(segment($alias,1,1));}',0,'8|48',''),
+            ('builtin','mt_join(observe(segment($alias,1,1)))',0,'8|48',''),
+            ('bounds','mt_join(observe(segment($alias,2,1)))',1,'99|48','Segment bounds\n'),
+            ('index','mt_join(fail_index(segment($alias,0,1)))',1,'99|48','Segment index\n'),
+            ('empty','mt_join(observe(segment($alias,2,0)))',1,'99|48','Segment index\n'),
+        ]
+        for label,join,status,out,error in cases:
+            case('named_caller_segment_'+label,source.replace('JOIN',join),status,out,error)
+        ir='\n'.join(path.read_text() for path in (work/'named_caller_segment_builtin'/'gen').glob('llvm-*.ll'))
+        assert sum(line.startswith('define { i64, i64 } @fn_observe(ptr ') for line in ir.splitlines())==1
+        assert 'call { i64, i64 } @fn_observe(ptr %view)' in ir
+        assert not any(token in ir for token in ('@pthread','@scpp_segments_join','__cxa_'))
+        verify_ir('named_caller_segment_builtin',1,'99|48',FAILURE,lambda ir:inject(ir,1))
+        build(source.replace('JOIN','mt_join(observe(segment($items,0,1)),observe(segment($alias,1,1)))'),
+              reject='requires one job with one read-only vector segment')
+        build(source.replace('JOIN','observe($items)'),reject='to read_segment<int64>')
+        worker.write_text(body.replace('return $items[0];','echo "unexpected"; return $items[0];'))
+        build(source.replace('JOIN','mt_join(observe(segment($items,0,1)))'),reject='MT safety:')
+        worker.write_text(body.replace('read_segment<int>','segment<int>'))
+        build(source.replace('JOIN','mt_join(observe(segment($items,0,1)))'),
+              reject='MT segments unavailable in this runtime')
+        worker.write_text(body)
+        case('named_caller_segment_discard','''
+            $items vector<int> = [4,8];
+            mt_join(observe(segment($items,1,1)));
+            echo $items[0],$items[1];
+        ''',out='48')
+        library=work/'named_segment_export'
+        library.mkdir()
+        (library/'module.json').write_text(json.dumps(dict(name='segment_export',kind='library',
+                                                          general_api=True,sources=['worker.phs'])))
+        (library/'worker.phs').write_text(body.replace('function observe','export function observe'))
+        build('',name='named_segment_export',project=library,reject='MT segments unavailable in this runtime')
+    finally:
+        module['sources']=previous_sources
+        worker.unlink()
 
 
 def shared_root_throw(case, verify_ir, work, module):

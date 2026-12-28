@@ -4849,7 +4849,7 @@ final class Preparation
 				$this->runtime_call($call, $binding, $receiver);
 				return;
 			}
-			if ($builtin === 'mt_join' && type_registry::HAS_MT_SEGMENTS) {
+			if ($builtin === 'mt_join' && (type_registry::HAS_MT_SEGMENTS || $call->root()->type_availability->caller_vector_segment)) {
 				if ($class !== null) $this->ambiguous_construction($call);
 				$this->joined_batch($call, $initializing);
 				return;

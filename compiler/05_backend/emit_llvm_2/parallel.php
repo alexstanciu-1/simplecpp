@@ -76,6 +76,7 @@ trait Llvm2_Parallel
 		}
 		$inputs = implode(', ', $parameters);
 		$arguments = implode(', ', $args);
+		$this->imports[$this->identity($worker)] = $worker;
 		$target = $this->function_address($worker);
 		$this->globals[$helper] = <<<IR
 define internal $type $helper($inputs) {
