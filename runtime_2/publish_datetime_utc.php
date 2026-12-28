@@ -25,7 +25,7 @@ try {
 		}
 		$output = __DIR__ . '/runtime_2/datetime';
 	}
-	Llvm2_Target::datetime_utc();
+	Llvm2_Target::datetime_local();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
@@ -41,6 +41,7 @@ try {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/datetime/formatter.module.json', $work);
 		$session->type_availability->bind_runtime_datetime_utc_calendar();
+		$session->type_availability->bind_runtime_datetime_local_calendar();
 		$session->type_availability->bind_runtime_datetime_utc_error();
 		return $libraries->publish($session, $work, $output);
 	});

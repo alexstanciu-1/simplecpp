@@ -1,5 +1,6 @@
 {
     "name": "runtime-datetime-utc",
     "kind": "library",
-    "sources": ["utc.phs", "format.phs"]
+    "general_api": true,
+    "sources": ["utc.phs", "format.phs", "local_format.phs"]
 }

@@ -613,7 +613,9 @@ trait Lowered_Runtime_Calls
 		if ($fn->symbol === 'entry.environment') $this->requirements?->require_at('entry-environment', $site);
 		if ($fn->service_name === 'datetime-sleep') $this->requirements?->require_at('datetime-sleep', $site);
 		if ($fn->service_name === 'datetime-clock') $this->requirements?->require_at('datetime-clock', $site);
-		if ($fn->symbol === 'datetime.utc_calendar') $this->requirements?->require_at('datetime-utc-calendar', $site);
+		if (in_array($fn->service_name, ['datetime-utc-calendar', 'datetime-local-calendar'], true)) {
+			$this->requirements?->require_at($fn->service_name, $site);
+		}
 		if (in_array($fn->service_name, ['filesystem-read', 'filesystem-write', 'filesystem-status', 'filesystem-measure', 'filesystem-mutation', 'filesystem-realpath'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}

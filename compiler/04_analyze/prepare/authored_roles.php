@@ -148,7 +148,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify the two fixed UTC targets and their exact ordinary signatures.
+	/** Verify the fixed UTC targets and the host-local formatter signature.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_datetime(library_package $package): array
@@ -157,21 +157,29 @@ final class Authored_Roles
 		$word = type_int64::instance();
 		$parsed = type_registry::specialize('result', $word);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 UTC datetime exports');
-		$services = ['authored-result-int', 'authored-result-string', 'authored-root-throw', 'canonical-string', 'datetime-utc-calendar'];
-		if (count($package->exports) !== 2 || $package->records || $parsed === null
-			|| array_diff($services, $package->services ?? [])) throw $invalid;
-		$operations = [
-			'parse_iso_utc' => [$text, $parsed, true, 'text'],
-			'format_iso_utc' => [$word, $text, false, 'seconds'],
+		$services = [
+			'authored-result-int', 'authored-result-string', 'authored-root-throw', 'canonical-string',
+			'datetime-utc-calendar', 'datetime-local-calendar',
 		];
+		$operations = [
+			'dt_parse_iso_utc' => ['parse_iso_utc', [$text], $parsed, 1, ['text']],
+			'dt_format_iso_utc' => ['format_iso_utc', [$word], $text, 0, ['seconds']],
+			'dt_format' => ['format_local', [$text, $word], $text, 1, ['format', 'seconds']],
+		];
+		if (count($package->exports) !== count($operations) || $package->records || $parsed === null
+			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
-		foreach ($operations as $operation => [$input, $result, $readonly, $parameter]) {
+		foreach ($operations as $name => [$operation, $inputs, $result, $readonly, $parameters]) {
 			$export = $package->exports['func:datetime\\' . $operation] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== [$input] || $export->is_reference(0)
-				|| $export->is_const_reference(0) !== $readonly || $export->return_type_def() !== $result
-				|| $export->parameter_names !== [$parameter]) throw $invalid;
-			$source = new runtime_function('dt_' . $operation, [$input], $result, $export->symbol, '',
-				const_reference_mask: (int)$readonly, required_module: 'runtime-datetime-utc', synchronous_reader: true);
+			if (!$export instanceof library_function || $export->parameters !== $inputs
+				|| $export->return_type_def() !== $result || $export->parameter_names !== $parameters) throw $invalid;
+			foreach ($inputs as $slot => $_) {
+				if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($readonly & (1 << $slot))) {
+					throw $invalid;
+				}
+			}
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
+				const_reference_mask: $readonly, required_module: 'runtime-datetime-utc', synchronous_reader: true);
 			$bindings[] = [$source, $export];
 		}
 		return $bindings;

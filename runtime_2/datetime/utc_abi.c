@@ -21,3 +21,5 @@ CHECK_FIELD(tm_year, 20);
 
 _Static_assert(_Generic(&gmtime_r, struct tm *(*)(const time_t *, struct tm *): 1, default: 0),
 	"Unexpected gmtime_r signature");
+_Static_assert(_Generic(&localtime_r, struct tm *(*)(const time_t *, struct tm *): 1, default: 0),
+	"Unexpected localtime_r signature");

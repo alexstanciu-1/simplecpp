@@ -405,20 +405,27 @@ python3 -B "$repo/runtime_2/qualification/datetime_utc/format_check.py" format-v
 ```
 
 On an existing stage, run `php8.5 publish_datetime_utc.php --activate` to
-publish the verified UTC archive and add its optional catalog entry. An
+publish the verified datetime archive and add its optional catalog entry. An
 application selects it with `"dependencies":{"runtime":{"modules":["datetime"]}}`.
 Datetime selection also enables numeric types. The stage exposes
-`dt_parse_iso_utc` and `dt_format_iso_utc` in C++ flavor. PHP, JavaScript and
-Python flavors require `general_api`. The catalog qualification starts
-with a fresh stage and exercises these rules, native-compatible error
-origin, and archive recovery.
+`dt_parse_iso_utc`, `dt_format_iso_utc` and `dt_format(format, timestamp)`
+in C++ flavor. PHP, JavaScript and Python flavors require `general_api`.
+The [host-local formatter](../specs/datetime_module.md#host-local-behavior)
+borrows the pattern and returns an owned string. Its separate archive member
+uses the host's local calendar through a qualified `localtime_r` boundary.
+The fixed UTC roles retain their independent archive members.
+
+The catalog qualification starts with a fresh stage and exercises these
+rules, fixed offsets and DST, diagnostic origin, archive recovery and
+counted allocation rollback. Add `--sanitize` to instrument the allocation
+probe with ASan and UBSan.
 
 ```bash
 python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
 ```
 
-The shipping catalog still has no datetime entry. Local-time operations
-and timelib remain open Runtime 2 work.
+Datetime remains opt-in in the staged catalog. Current-time local formatting,
+common local parsing and PHP strtotime remain separate Runtime 2 work.
 
 ## Staged datetime clocks
 

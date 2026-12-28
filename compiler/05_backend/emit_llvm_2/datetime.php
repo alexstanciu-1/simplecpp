@@ -6,33 +6,37 @@ namespace scpp\compiler;
 /** Confine Linux calendar and clock objects to private provider boundaries. */
 trait Llvm2_Datetime
 {
-	private function datetime_utc_calendar(lowered_runtime_call $step, string $id): string
+	/** Call the qualified UTC or host-local calendar helper with writable scalar projections. */
+	private function datetime_calendar(lowered_runtime_call $step, string $id): string
 	{
 		$result = $step->result;
+		$local = $step->operation === 'datetime.local_calendar';
+		$service = $local ? 'datetime-local-calendar' : 'datetime-utc-calendar';
 		if (count($step->arguments) !== 7 || $result?->type !== 'i64'
-			|| ($step->declaration[0] ?? null) !== 'datetime-utc-calendar'
-			|| $step->arguments[0]->kind !== 'int') {
-			throw new \LogicException('Unqualified Runtime 2 UTC calendar call');
+			|| ($step->declaration[0] ?? null) !== $service || $step->arguments[0]->kind !== 'int') {
+			throw new \LogicException('Unqualified Runtime 2 calendar call');
 		}
 		$args = ['i64 ' . self::operand($step->arguments[0]->value)];
 		foreach (array_slice($step->arguments, 1) as $argument) {
 			$place = $argument->value;
 			if ($argument->kind !== 'int_ref' || !$place instanceof scalar_place || $place->type !== 'i64') {
-				throw new \LogicException('Unqualified Runtime 2 UTC calendar component');
+				throw new \LogicException('Unqualified Runtime 2 calendar component');
 			}
 			$args[] = 'ptr ' . self::operand($place);
 		}
-		if (!isset($this->globals['datetime.utc_calendar'])) $this->datetime_utc_calendar_helper();
+		$operation = $step->operation;
+		if (!isset($this->globals[$operation])) $this->datetime_calendar_helper($operation, $local);
 		$input = implode(', ', $args);
 		$output = self::operand($result);
-		return "  $id = call i1 @datetime.utc_calendar($input)\n"
+		return "  $id = call i1 @$operation($input)\n"
 			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
 	}
 
-	private function datetime_utc_calendar_helper(): void
+	/** Project the C calendar fields only when host conversion reports success. */
+	private function datetime_calendar_helper(string $operation, bool $local): void
 	{
-		$layout = Llvm2_Target::datetime_utc();
-		$host = $this->external('datetime_gmtime_r');
+		$layout = $local ? Llvm2_Target::datetime_local() : Llvm2_Target::datetime_utc();
+		$host = $this->external($local ? 'datetime_localtime_r' : 'datetime_gmtime_r');
 		$parameters = ['i64 %seconds'];
 		$read = '';
 		foreach ($layout['tm_offsets'] as $name => $offset) {
@@ -43,8 +47,8 @@ trait Llvm2_Datetime
 				. "  store i64 %$name.word, ptr %$name\n";
 		}
 		$arguments = implode(', ', $parameters);
-		$this->globals['datetime.utc_calendar'] = <<<IR
-define internal i1 @datetime.utc_calendar($arguments) {
+		$this->globals[$operation] = <<<IR
+define internal i1 @$operation($arguments) {
 entry:
   %seconds.input = alloca i64, align {$layout['time_t_alignment']}
   %calendar = alloca [{$layout['tm_bytes']} x i8], align {$layout['tm_alignment']}

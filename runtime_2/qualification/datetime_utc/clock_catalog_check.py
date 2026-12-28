@@ -142,7 +142,7 @@ for index, source in enumerate(('time(1)', 'dt_now(1)', 'dt_monotonic_us(1)')):
 for index, source in enumerate((
         r'\datetime_clock_monotonic_nanos($status)', r'\datetime_clock_failure("failure")',
         r'datetime\now_unix_seconds()', 'date("Y")', 'strtotime("today")',
-        'dt_format("Y", 0)', 'dt_parse("today")',
+        'dt_format_now("Y")', 'dt_parse("today")',
 )):
     scpp('check', project(f'closed-{index}', f'$status=0;\n{source};'), b'Unknown function:')
 

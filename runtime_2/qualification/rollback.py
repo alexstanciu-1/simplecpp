@@ -61,10 +61,11 @@ define i32 @main(i32 %argc, ptr %argv) {
 '''
 
 
-def compile_probe(path, dest, sanitize):
+def compile_probe(path, dest, sanitize, provider_units=()):
     units = []
     entries = 0
-    for original in sorted((path/'gen').glob('llvm-*.ll')):
+    application_units = sorted((path/'gen').glob('llvm-*.ll'))
+    for original in [*application_units, *provider_units]:
         text = original.read_text()
         entries += text.count('define i32 @main(')
         text = text.replace('define i32 @main(', 'define i32 @subject(')
@@ -84,9 +85,10 @@ def compile_probe(path, dest, sanitize):
     return exe
 
 
-def run(exe, nth):
-    result = subprocess.run([exe]+['x']*nth, capture_output=True, timeout=10,
-                            env=dict(os.environ,ASAN_OPTIONS='halt_on_error=1:detect_leaks=1'))
+def run(exe, nth, environment=None):
+    env = dict(os.environ if environment is None else environment)
+    env.setdefault('ASAN_OPTIONS', 'halt_on_error=1:detect_leaks=1')
+    result = subprocess.run([exe]+['x']*nth, capture_output=True, timeout=10, env=env)
     log = result.stderr
     if len(log)<16 or log[:-16] != (b'allocation_failed\n' if nth else b''):
         raise AssertionError((nth,result.returncode,result.stdout[:80],log[:500]))

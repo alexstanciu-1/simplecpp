@@ -45,6 +45,17 @@ final class Llvm2_Target
 		return $calendar;
 	}
 
+	/** Match the local calendar's external declaration against the qualified calendar geometry.
+	 * @return array{time_t_bytes:int,time_t_alignment:int,time_t_signed:bool,tm_bytes:int,tm_alignment:int,tm_offsets:array<string,int>}
+	 */
+	public static function datetime_local(): array
+	{
+		if ((self::facts()['external']['datetime_localtime_r'] ?? null) !== ['localtime_r', 'ptr', ['ptr', 'ptr']]) {
+			throw new \RuntimeException('Incompatible runtime_2 local calendar layout');
+		}
+		return self::datetime_utc();
+	}
+
 	/** Match the clock ABI probe and the external declaration used by the private clock archive.
 	 * @return array{realtime:int,monotonic:int,timespec_bytes:int,timespec_alignment:int,seconds_offset:int,nanos_offset:int,interrupted:int}
 	 */

@@ -32,6 +32,7 @@ final class type_availability
 	/** @var array{runtime_function,array<int,library_function>}|null */
 	private ?array $runtime_datetime_date = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
+	private ?runtime_function $runtime_datetime_local_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -265,6 +266,18 @@ final class type_availability
 			array_fill(0, 7, type_int64::instance()), type_bool::instance(), 'datetime.utc_calendar', '',
 			reference_mask: 0x7e, service_name: 'datetime-utc-calendar');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-utc-calendar');
+	}
+
+	/** Admit local calendar projection only during private Runtime 2 publication. */
+	public function bind_runtime_datetime_local_calendar(): void
+	{
+		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_local_calendar !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 local datetime publisher');
+		}
+		$this->runtime_datetime_local_calendar = new runtime_function('datetime_local_calendar',
+			array_fill(0, 7, type_int64::instance()), type_bool::instance(), 'datetime.local_calendar', '',
+			reference_mask: 0x7e, service_name: 'datetime-local-calendar');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-local-calendar');
 	}
 
 	/** Admit checked Linux clock reads only while publishing the private clock archive. */
@@ -585,9 +598,8 @@ final class type_availability
 		if ($flavor === flavor::php && isset($this->runtime_datetime_clock[$key])) {
 			return $this->runtime_datetime_clock[$key];
 		}
-		if ($this->runtime_datetime_utc_calendar !== null && $flavor === flavor::php && $key === 'func:datetime_utc_calendar') {
-			return $this->runtime_datetime_utc_calendar;
-		}
+		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
+		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
 		if ($flavor === flavor::php) {
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,

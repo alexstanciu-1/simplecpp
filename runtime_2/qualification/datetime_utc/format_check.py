@@ -32,14 +32,14 @@ shutil.copytree(published, archive)
 shutil.rmtree(published)
 interface = json.loads((archive/generation/'interface.json').read_text())
 assert {file.suffix for file in archive.rglob('*') if file.is_file()} == {'.a', '.json'}
-assert set(interface['functions']) == {r'datetime\format_iso_utc', r'datetime\parse_iso_utc'}
+assert set(interface['functions']) == {r'datetime\format_iso_utc', r'datetime\parse_iso_utc', r'datetime\format_local'}
 formatter = interface['functions'][r'datetime\format_iso_utc']
 assert (formatter['result'], formatter['abi']) == ('string', 'managed-v1')
 assert formatter['parameters'] == [dict(name='seconds', mode='value', type='int64')]
 assert 'datetime-utc-calendar' in interface['services']
 archive_file, = (archive/generation).glob('*.a')
 symbols = run(['nm', '-u', archive_file])
-assert b' U gmtime_r\n' in symbols and b'__cxa_' not in symbols
+assert b' U gmtime_r\n' in symbols and b' U localtime_r\n' in symbols and b'__cxa_' not in symbols
 
 app = work/'app'
 app.mkdir()
@@ -79,6 +79,8 @@ finally:
 manifest = json.loads((app/'.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
 assert [Path(path) for path in manifest['link_inputs']] == [archive_file]
 assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+linked = run(['nm', '-u', exe])
+assert b'gmtime_r' in linked and b'localtime_r' not in linked
 dynamic = run(['readelf', '-d', exe], cwd=work).decode()
 assert [line.split('[')[-1].split(']')[0] for line in dynamic.splitlines() if 'NEEDED' in line] == ['libc.so.6']
 
@@ -130,7 +132,7 @@ dates = {
 }
 epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
 rng = random.Random(582)
-for _ in range(160):
+for _ in range(0 if '--smoke' in sys.argv[2:] else 160):
     stamp = rng.randint(-62135596800, 253402300799)
     dates[stamp] = (epoch + timedelta(seconds=stamp)).isoformat().replace('+00:00', 'Z')
 for tz in ('UTC0', 'UTC+11'):
