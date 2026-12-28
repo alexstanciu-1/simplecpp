@@ -36,6 +36,11 @@ put.mkdir()
 (put/'module.json').write_text(json.dumps(module))
 shutil.copyfile(here/'put.phs', put/'main.phs')
 
+put_alias = work / 'put-alias'
+put_alias.mkdir()
+(put_alias/'module.json').write_text(json.dumps(module))
+shutil.copyfile(here/'put_alias.phs', put_alias/'main.phs')
+
 def run(command, code=0, stdout=None, error=b''):
     child = subprocess.run(command, cwd=stage, env=env, capture_output=True, timeout=30)
     assert child.returncode == code and (stdout is None or child.stdout == stdout) and child.stderr == error, (
@@ -102,7 +107,6 @@ def verify_write(inputs, archive, row):
     path_literal = json.dumps(str(destination))
     check_source('put-no-module', f'fs_put({path_literal}, "");', 'Unknown function: fs_put', dependencies={})
     check_source('put-no-general', f'fs_put({path_literal}, "");', 'Unknown function: fs_put', general_api=False)
-    check_source('put-alias-held', f'file_put_contents({path_literal}, "");', 'Unknown function: file_put_contents')
     check_source('put-private-intrinsic', f'filesystem_write_bytes({path_literal}, "");',
                  'Unknown function: filesystem_write_bytes')
     check_source('put-private-export', fr'filesystem\write_bytes({path_literal}, "");',
@@ -145,6 +149,46 @@ if (!is_success($result) || $path !== {path_literal} . ".changed" || $calls !== 
     print('Staged fs_put passed exact binary and empty output, failure provenance, and source visibility', flush=True)
 
 
+def verify_php_write(inputs, archive, row):
+    destination = inputs/'php-output'
+    expected = b'A\0B\xff' * 4000
+    launch(put_alias, destination, 'binary', stdout=b'ok:16000|done|16000')
+    assert destination.read_bytes() == expected
+    launch(put_alias, destination, 'nul', stdout=b'false|done|-37')
+    assert destination.read_bytes() == expected
+    for invalid in ('', inputs, inputs/'absent-parent/child'):
+        launch(put_alias, invalid, 'binary', stdout=b'false|done|-37')
+    launch(put_alias, destination, 'empty', stdout=b'ok:0|done|0')
+    assert destination.read_bytes() == b''
+
+    path = json.dumps(str(destination))
+    call = f'file_put_contents({path}, "")'
+    php = work/'put-alias-default'
+    php.mkdir()
+    (php/'module.json').write_text(json.dumps(dict(module, general_api=False)))
+    (php/'main.phs').write_text(f'$value = {call}; take($count, $ok) = $value; '
+                               'if (!$ok || $count !== 0 || $value === false) {return 1;}')
+    launch(php, stdout=b'')
+
+    denial = 'Unknown function: file_put_contents'
+    check_source('put-alias-ambient', call+';', denial, dependencies={}, general_api=False)
+    check_source('put-alias-ordinary', call+';', denial, dependencies={'runtime-filesystem': {'path': str(package)}})
+    check_source('put-alias-arity', 'file_put_contents("unused");', 'Argument count mismatch')
+    check_source('put-alias-private-export', fr'filesystem\write_bytes_or_false({path}, "");',
+                 r'Unknown function: filesystem\write_bytes_or_false')
+    for flavor in ('cpp', 'js', 'py'):
+        check_source('put-alias-denied-'+flavor, call if flavor == 'py' else call+';', denial, suffix=flavor)
+    assert destination.read_bytes() == b''
+
+    generated = put_alias/'.scpp/debug/compiler/generated'
+    manifest = json.loads((generated/'llvm-manifest.json').read_text())
+    assert manifest['link_inputs'] == [str(archive)] and not any(
+        manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    ir = '\n'.join(path.read_text() for path in generated.glob('llvm-*.ll'))
+    assert 'declare { %ir_false_int64, i64 } @' + row['symbol'] + '(ptr %p0, ptr %p1)' in ir
+    print('Staged PHP file_put_contents passed successful zero, ordinary false and PHP-only visibility', flush=True)
+
+
 catalog = stage/'runtime_2/module.json'
 package = stage/'runtime_2/filesystem'
 original_catalog = catalog.read_bytes()
@@ -163,7 +207,7 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 5 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 6 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -174,6 +218,9 @@ def verify_installed():
     assert {'filesystem-write', 'authored-result-int'} <= set(metadata['services'])
     assert put_row['result'] == 'result<int64>' and put_row['abi'] == 'ordinary-v2'
     assert put_row['parameters'] == [*row['parameters'], dict(name='data', mode='readonly_reference', type='string')]
+    put_alias_row = metadata['functions'][r'filesystem\write_bytes_or_false']
+    assert put_alias_row['parameters'] == put_row['parameters']
+    assert put_alias_row['result'] == 'result_or_false<int64>' and put_alias_row['abi'] == 'ordinary-v2'
     assert json.loads(catalog.read_bytes()).get('defaults', []) == json.loads(original_catalog).get('defaults', [])
     archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
@@ -244,6 +291,7 @@ def verify_installed():
         print('General read passed all admitted flavors; file_get_contents is PHP-only', flush=True)
 
         verify_write(inputs, archive, put_row)
+        verify_php_write(inputs, archive, put_alias_row)
 
         generated = program/'.scpp/debug/compiler/generated'
         manifest = json.loads((generated/'llvm-manifest.json').read_text())
@@ -268,12 +316,15 @@ def verify_installed():
             deny(php_alias, 'Missing or stale archive for runtime-filesystem', binary)
             deny(put, 'Missing or stale archive for runtime-filesystem', inputs/'output', 'binary')
             assert (inputs/'output').read_bytes() == b'byte'
+            deny(put_alias, 'Missing or stale archive for runtime-filesystem', inputs/'php-output', 'binary')
+            assert (inputs/'php-output').read_bytes() == b''
         finally:
             archive.write_bytes(archive_bytes)
         launch(program, empty, stdout=b'ok:0:|done|delivered')
         launch(php_alias, empty, stdout=b'ok:0:|done|delivered')
         launch(put, inputs/'output', 'empty', stdout=b'ok:0|done|0')
         assert (inputs/'output').read_bytes() == b''
+        launch(put_alias, inputs/'php-output', 'empty', stdout=b'ok:0|done|0')
 
         invalid = work/'wrong-result'
         shutil.copytree(detached, invalid)
@@ -296,14 +347,14 @@ def verify_installed():
         launch(program, empty, stdout=b'ok:0:|done|delivered')
         verify_queue(inputs)
         if '--sanitize' in sys.argv[2:]:
-            for fixture in (program, php_alias, put):
+            for fixture in (program, php_alias, put, put_alias):
                 subprocess.run([sys.executable, '-B', here/'ownership.py', work, fixture.name],
                                cwd=stage, env=env, check=True, timeout=90)
     finally:
         detached.rename(source)
 
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
-    print('Runtime 2 installed general and PHP filesystem reads and general write passed', flush=True)
+    print('Runtime 2 installed general and PHP filesystem reads and writes passed', flush=True)
 
 
 try:

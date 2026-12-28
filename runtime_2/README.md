@@ -164,7 +164,8 @@ Republish the archive when staging this compiler.
 
 A disposable stage can publish the existing lexical names, general
 `fs_get(path): result<string>`, PHP `file_get_contents(path): result_or_false<string>` and
-general `fs_put(path, data): result<int>` from the same verified archive. Publish canonical text first, then run
+general `fs_put(path, data): result<int>` with PHP's `file_put_contents(path, data): result_or_false<int>`
+from the same verified archive. Publish canonical text first, then run
 `php8.5 publish_filesystem.php` in the stage. The project requests the
 existing `runtime::filesystem` module. PHP, JS and Python also require
 `general_api` to call general names. Use `is_success` or `take` to distinguish a

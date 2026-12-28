@@ -169,7 +169,8 @@ cases = [
     ('directory-read-error', [inputs], 0, 1, 1, b'error:keep:fs_get: cannot read file|done|keep'),
     ('injected-late-read-error', [binary], 2, 1, 2, b'error:keep:fs_get: cannot read file|done|keep'),
 ]
-if fixture == 'put':
+writing = fixture in ('put', 'put-alias')
+if writing:
     target = folder/'output'
     failure = b'fs_put: cannot write complete file|done|-37'
     cases = [
@@ -187,21 +188,23 @@ injections = 0
 protected = 0
 failed_with_open = 0
 for name, args, fault, expected_opens, expected_calls, expected in cases:
-    read_at, write_fault = (0, fault) if fixture == 'put' else (fault, 0)
+    read_at, write_fault = (0, fault) if writing else (fault, 0)
     if fixture == 'php-alias' and expected.startswith(b'error:'):
         expected = b'false|done|keep'
+    if fixture == 'put-alias' and expected.startswith(b'fs_put:'):
+        expected = b'false|done|-37'
     attempts, opened, io_calls, output = observe(args, 0, read_at, write_fault)
     assert (opened, io_calls, output) == (expected_opens, expected_calls, expected), (name, opened, io_calls, output[:100])
-    if fixture == 'put' and name in content:
+    if writing and name in content:
         assert target.read_bytes() == content[name], name
     for fail_at in range(1, attempts+1):
         _, opened, _, output = observe(args, fail_at, read_at, write_fault)
-        kept = b'|done|-37' if fixture == 'put' else b'|done|keep'
+        kept = b'|done|-37' if writing else b'|done|keep'
         allowed = (b'', kept)
         if expected.startswith(b'error:'):
             # Reading an owned error message may fail after the preceding echo operands.
             allowed += (b'error:keep:|done|keep',)
-        assert output in allowed, (name, fail_at, opened, reads, output[:100])
+        assert output in allowed, (name, fail_at, opened, output[:100])
         protected += output.endswith(kept)
         failed_with_open += opened
     injections += attempts

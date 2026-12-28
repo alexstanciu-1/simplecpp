@@ -71,11 +71,14 @@ final class Authored_Roles
 		$text = type_string::instance();
 		$operations = ['basename', 'dirname'];
 		$read_services = ['authored-result-string', 'filesystem-read'];
+		$write_services = ['authored-result-int', 'filesystem-write'];
 		$access = [
 			'fs_get' => ['read_bytes', [$text], type_registry::specialize('result', $text), $read_services],
 			'file_get_contents' => ['read_bytes_or_false', [$text], type_registry::specialize('result_or_false', $text), $read_services],
 			'fs_put' => ['write_bytes', [$text, $text], type_registry::specialize('result', type_int64::instance()),
-				['authored-result-int', 'filesystem-write']],
+				$write_services],
+			'file_put_contents' => ['write_bytes_or_false', [$text, $text],
+				type_registry::specialize('result_or_false', type_int64::instance()), $write_services],
 		];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
@@ -92,7 +95,7 @@ final class Authored_Roles
 		}
 		foreach (array_slice($access, 0, $access_count, true) as $name => [$export, $parameters, $result, $services]) {
 			$target = $package->exports['func:filesystem\\' . $export] ?? null;
-			$operation = $name === 'fs_put' ? 'write' : 'read';
+			$operation = count($parameters) === 2 ? 'write' : 'read';
 			$invalid = new \RuntimeException("Incompatible Runtime 2 filesystem $operation export");
 			if (!($target instanceof library_function) || $result === null || $target->parameters !== $parameters
 				|| $target->return_type_def() !== $result || array_diff($services, $package->services ?? [])) throw $invalid;

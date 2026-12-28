@@ -540,7 +540,7 @@ final class type_availability
 		if ($this->runtime_filesystem) {
 			$name = match ($key) {
 				'func:basename', 'func:dirname' => $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
-				'func:file_get_contents' => $flavor === flavor::php ? 'file_get_contents' : null,
+				'func:file_get_contents', 'func:file_put_contents' => $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
