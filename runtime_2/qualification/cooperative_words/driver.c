@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,6 +73,11 @@ void scpp_r2_word_free(void *memory)
         return;
     }
     assert(!"double or untracked frame retirement");
+}
+
+bool scpp_r2_word_timer_ready(int64_t delay)
+{
+    return delay <= 0;
 }
 
 void scpp_r2_word_timer(void *frame, int64_t delay)

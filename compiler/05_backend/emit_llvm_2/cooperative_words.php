@@ -6,10 +6,22 @@ namespace scpp\compiler;
 /** Qualification-only coroutine lowering over ordinary LLVM 2 control and failure edges. */
 trait Llvm2_Cooperative_Words
 {
+	/** The authored scheduler resumes only one selected transitional frame. */
+	private function cooperative_resume_frame(lowered_runtime_call $step, string $id): string
+	{
+		if ($step->result !== null || count($step->arguments) !== 1 || $step->arguments[0]->kind !== 'int'
+			|| ($step->declaration[0] ?? null) !== 'cooperative-frame-resume') {
+			throw new \LogicException('Unqualified Runtime 2 cooperative frame resume');
+		}
+		$this->globals['cooperative.resume_frame'] = "declare hidden void @scpp_r2_word_resume(ptr)\n";
+		$token = self::operand($step->arguments[0]->value);
+		return "  $id.frame = inttoptr i64 $token to ptr\n  call void @scpp_r2_word_resume(ptr $id.frame)\n";
+	}
+
 	private function word_frame_declarations(): void
 	{
 		$this->globals['cooperative.words'] = <<<'IR'
-%r2.word.promise = type {ptr, i64, i64, i64}
+%r2.word.promise = type {i64, i64, i64, i64}
 declare token @llvm.coro.id(i32, ptr, ptr, ptr)
 declare i1 @llvm.coro.alloc(token)
 declare i64 @llvm.coro.size.i64()
@@ -20,6 +32,7 @@ declare i8 @llvm.coro.suspend(token, i1)
 declare i1 @llvm.coro.end(ptr, i1, token)
 declare hidden ptr @scpp_r2_word_alloc(i64)
 declare hidden void @scpp_r2_word_free(ptr)
+declare hidden i1 @scpp_r2_word_timer_ready(i64)
 declare hidden void @scpp_r2_word_timer(ptr, i64)
 declare hidden void @scpp_r2_word_child(ptr, ptr)
 declare hidden void @scpp_r2_word_complete(ptr, i64, i64)
@@ -98,7 +111,7 @@ IR;
 		$label = 'word.frame.' . $this->next++;
 		if ($step->op === scalar_opcode::timer) {
 			$ms = self::operand($step->arguments[0]);
-			return "  %$label.ready = icmp sle i64 $ms, 0\n"
+			return "  %$label.ready = call i1 @scpp_r2_word_timer_ready(i64 $ms)\n"
 				. "  br i1 %$label.ready, label %$label.resume, label %$label.schedule\n$label.schedule:\n"
 				. $this->word_frame_suspend($label, "@scpp_r2_word_timer(ptr %frame, i64 $ms)");
 		}

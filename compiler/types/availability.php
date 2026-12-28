@@ -29,6 +29,8 @@ final class type_availability
 	private array $runtime_datetime = [];
 	/** @var array<string,runtime_function> Private checked clock endpoints and error constructor. */
 	private array $runtime_datetime_clock = [];
+	/** @var array<string,runtime_function> Private authored scheduler host boundary. */
+	private array $runtime_cooperative_scheduler = [];
 	/** @var array{runtime_function,array<int,library_function>}|null */
 	private ?array $runtime_datetime_date = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
@@ -318,6 +320,23 @@ final class type_availability
 			array_fill(0, 7, type_int64::instance()), type_bool::instance(), 'datetime.local_calendar', '',
 			reference_mask: 0x7e, service_name: 'datetime-local-calendar');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-local-calendar');
+	}
+
+	/** Grant only the word qualification provider access to its primitive shims. */
+	public function bind_runtime_cooperative_scheduler(): void
+	{
+		if ($this->library !== 'runtime-cooperative-scheduler-probe' || !async_task_binding::cooperative_words()
+			|| $this->runtime_cooperative_scheduler) {
+			throw new \LogicException('Expected an unbound cooperative scheduler source proof');
+		}
+		$word = type_int64::instance();
+		$this->runtime_cooperative_scheduler = [
+			'func:scheduler_wait_chunk' => new runtime_function('scheduler_wait_chunk', [$word], type_bool::instance(),
+				'datetime.sleep_chunk', '', service_name: 'datetime-sleep'),
+			'func:scheduler_resume_frame' => new runtime_function('scheduler_resume_frame', [$word], type_void::instance(),
+				'cooperative.resume_frame', '', service_name: 'cooperative-frame-resume'),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-cooperative-scheduler-probe');
 	}
 
 	/** Admit checked Linux clock reads only while publishing the private clock archive. */
@@ -636,6 +655,9 @@ final class type_availability
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
+		}
+		if ($flavor === flavor::php && isset($this->runtime_cooperative_scheduler[$key])) {
+			return $this->runtime_cooperative_scheduler[$key];
 		}
 		if ($flavor === flavor::php && isset($this->runtime_datetime_clock[$key])) {
 			return $this->runtime_datetime_clock[$key];

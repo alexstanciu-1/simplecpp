@@ -1,0 +1,147 @@
+; Transitional frame adapter. The ordinary authored archive owns scheduling policy.
+%promise = type { i64, i64, i64, i64 }
+%activation = type { i64, i64 }
+@active = internal thread_local(localexec) global ptr null
+
+declare ptr @scpp_r2_word_promise(ptr)
+declare void @probe_frame_resume(ptr)
+declare void @scpp_r2_word_destroy(ptr)
+declare void @probe_event(i32)
+declare void @probe_read(i64)
+declare void @probe_invalid(i64) noreturn
+
+declare { i64, i64 } @authored_timer_ready(i64)
+declare { i64, i64 } @authored_arm_timer(ptr, ptr, i64, i64)
+declare { i64, i64 } @authored_queue_child(ptr, ptr, i64, i64)
+declare { i64, i64 } @authored_complete(ptr, i64, ptr, ptr, ptr, i64, i64)
+declare { i64, i64 } @authored_take_terminal(ptr, ptr, ptr)
+declare { i64, i64 } @authored_drive(i64, ptr, ptr, ptr)
+
+define internal i64 @checked({ i64, i64 } %result) {
+  %status = extractvalue { i64, i64 } %result, 1
+  %ok = icmp eq i64 %status, 0
+  br i1 %ok, label %success, label %failed
+success:
+  %value = extractvalue { i64, i64 } %result, 0
+  ret i64 %value
+failed:
+  call void @probe_invalid(i64 %status)
+  unreachable
+}
+
+define internal void @accepted({ i64, i64 } %result) {
+  %value = call i64 @checked({ i64, i64 } %result)
+  %ok = icmp eq i64 %value, 1
+  br i1 %ok, label %done, label %invalid
+done:
+  ret void
+invalid:
+  call void @probe_invalid(i64 1)
+  unreachable
+}
+
+define internal ptr @activation() {
+  %loop = load ptr, ptr @active
+  %present = icmp ne ptr %loop, null
+  br i1 %present, label %done, label %invalid
+done:
+  ret ptr %loop
+invalid:
+  call void @probe_invalid(i64 1)
+  unreachable
+}
+
+define hidden i1 @scpp_r2_word_timer_ready(i64 %delay) {
+  %result = call { i64, i64 } @authored_timer_ready(i64 %delay)
+  %value = call i64 @checked({ i64, i64 } %result)
+  %ready = icmp ne i64 %value, 0
+  ret i1 %ready
+}
+
+define hidden void @scpp_r2_word_timer(ptr %frame, i64 %millis) {
+  %loop = call ptr @activation()
+  %delay = getelementptr %activation, ptr %loop, i32 0, i32 1
+  %token = ptrtoint ptr %frame to i64
+  %result = call { i64, i64 } @authored_arm_timer(ptr %loop, ptr %delay, i64 %token, i64 %millis)
+  call void @accepted({ i64, i64 } %result)
+  call void @probe_event(i32 1)
+  ret void
+}
+
+define hidden void @scpp_r2_word_child(ptr %child, ptr %parent) {
+  %loop = call ptr @activation()
+  %promise = call ptr @scpp_r2_word_promise(ptr %child)
+  %child.token = ptrtoint ptr %child to i64
+  %parent.token = ptrtoint ptr %parent to i64
+  %result = call { i64, i64 } @authored_queue_child(ptr %loop, ptr %promise, i64 %child.token, i64 %parent.token)
+  call void @accepted({ i64, i64 } %result)
+  call void @probe_event(i32 2)
+  ret void
+}
+
+define hidden void @scpp_r2_word_complete(ptr %promise, i64 %value, i64 %failure) {
+  %loop = call ptr @activation()
+  %parent = load i64, ptr %promise
+  %word = getelementptr %promise, ptr %promise, i32 0, i32 1
+  %status = getelementptr %promise, ptr %promise, i32 0, i32 2
+  %done = getelementptr %promise, ptr %promise, i32 0, i32 3
+  %result = call { i64, i64 } @authored_complete(ptr %loop, i64 %parent, ptr %done, ptr %word, ptr %status, i64 %value, i64 %failure)
+  call void @accepted({ i64, i64 } %result)
+  call void @probe_event(i32 3)
+  %has.parent = icmp ne i64 %parent, 0
+  br i1 %has.parent, label %scheduled, label %return
+scheduled:
+  call void @probe_event(i32 4)
+  br label %return
+return:
+  ret void
+}
+
+define hidden { i64, i64 } @scpp_r2_word_read(ptr %frame) {
+  %delivered = alloca i64, align 8
+  %promise = call ptr @scpp_r2_word_promise(ptr %frame)
+  %word.slot = getelementptr %promise, ptr %promise, i32 0, i32 1
+  %status.slot = getelementptr %promise, ptr %promise, i32 0, i32 2
+  %done = getelementptr %promise, ptr %promise, i32 0, i32 3
+  %taken = call { i64, i64 } @authored_take_terminal(ptr %done, ptr %status.slot, ptr %delivered)
+  call void @accepted({ i64, i64 } %taken)
+  %word = load i64, ptr %word.slot
+  %status = load i64, ptr %delivered
+  call void @probe_read(i64 %status)
+  call void @scpp_r2_word_destroy(ptr %frame)
+  %first = insertvalue { i64, i64 } zeroinitializer, i64 %word, 0
+  %result = insertvalue { i64, i64 } %first, i64 %status, 1
+  ret { i64, i64 } %result
+}
+
+define hidden void @scpp_r2_word_resume(ptr %frame) {
+  call void @probe_event(i32 7)
+  call void @probe_frame_resume(ptr %frame)
+  call void @probe_event(i32 8)
+  ret void
+}
+
+define hidden { i64, i64 } @scpp_r2_word_wait(ptr %root) {
+  %loop = alloca %activation, align 8
+  store %activation zeroinitializer, ptr %loop
+  %prev = load ptr, ptr @active
+  store ptr %loop, ptr @active
+  %promise = call ptr @scpp_r2_word_promise(ptr %root)
+  %done = getelementptr %promise, ptr %promise, i32 0, i32 3
+  %delay = getelementptr %activation, ptr %loop, i32 0, i32 1
+  %token = ptrtoint ptr %root to i64
+  call void @probe_event(i32 5)
+  %driven = call { i64, i64 } @authored_drive(i64 %token, ptr %loop, ptr %delay, ptr %done)
+  %outcome = call i64 @checked({ i64, i64 } %driven)
+  store ptr %prev, ptr @active
+  %ok = icmp eq i64 %outcome, 0
+  br i1 %ok, label %deliver, label %blocked
+deliver:
+  call void @probe_event(i32 6)
+  %result = call { i64, i64 } @scpp_r2_word_read(ptr %root)
+  ret { i64, i64 } %result
+blocked:
+  ; This legacy frame cannot yet unwind an in-flight suspension.
+  call void @probe_invalid(i64 %outcome)
+  unreachable
+}

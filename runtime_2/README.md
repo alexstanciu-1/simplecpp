@@ -599,3 +599,9 @@ python3 -B runtime_2/qualification/cooperative_words/check.py "$stage"
 
 Pass `--default-stage PATH` for the additional default-catalog rejection
 check. See the [private layout and driver review](../specs/planning/runtime_2_cooperative_word_frames.md#qualification-profile-review).
+
+The [authored cooperative scheduler proof](../specs/planning/runtime_2_authored_word_scheduler.md)
+uses this private word profile and a separate ordinary Runtime 2 archive.
+It qualifies authored scheduling against the previous split word fixtures and
+checks nested waits, bounded timer requests and the pending frame on permanent
+host wait failure. It still uses a transitional frame adapter.
