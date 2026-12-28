@@ -142,6 +142,19 @@ def verify(stage, work):
     prior_repeated_named = repeated_named_debug.read_bytes()
     build(stage, repeated_named, 'release', pin, repeated_named_exports)
 
+    pattern_order = work / 'pattern_order'
+    pattern_order.mkdir()
+    (pattern_order / 'module.json').write_bytes(manifest.read_bytes())
+    (pattern_order / 'main.phs').write_bytes((HERE / 'pattern_order.phs').read_bytes())
+    column_exports = []
+    for name in ('pattern_order', 'pattern_order_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<vector<vector<string>>>' and row['abi'] == 'ordinary-v2', row
+        column_exports.append(row['symbol'])
+    column_debug, column_program = build(stage, pattern_order, 'debug', pin, column_exports)
+    prior_columns = column_debug.read_bytes()
+    build(stage, pattern_order, 'release', pin, column_exports)
+
     without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
     with replaced(manifest, json.dumps(without_regex).encode()):
         reject(b'regex_test')
@@ -204,6 +217,11 @@ def verify(stage, work):
         assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
         assert repeated_named_debug.read_bytes() == prior_repeated_named
         previous = invoke(repeated_named_program)
+        assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
+        rejected = invoke(stage / 'scpp', 'build', pattern_order)
+        assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
+        assert column_debug.read_bytes() == prior_columns
+        previous = invoke(column_program)
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
     with replaced(engine, engine.read_bytes() + b' '):
         reject(b'Missing or stale archive for runtime-regex')

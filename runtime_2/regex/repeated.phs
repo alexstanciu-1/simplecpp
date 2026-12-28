@@ -64,3 +64,42 @@ export function repeated_from(const string &$pattern, const string &$subject, in
 export function repeated(const string &$pattern, const string &$subject): result_or_false<vector<vector<string>>> {
     return repeated_from($pattern, $subject, 0);
 }
+
+export function pattern_order_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<vector<string>>> {
+    $columns vector<vector<string>> = [];
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    $flags = 0;
+    $hits = 0;
+    try {
+        for (;;) {
+            $status = 0;
+            $offsets = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $count = strlen($offsets) >> 4;
+            if ($count === 0) {break;}
+
+            // A higher capture number can appear on a later hit.
+            $width = count($columns);
+            for (; $width < $count; ++$width) {
+                $column vector<string> = [];
+                $column->resize($hits, "");
+                $columns[] = $column;
+            }
+            for ($index = 0; $index < $width; ++$index) {
+                $columns[$index][] = $index < $count ? capture_text($offsets, $subject, $index << 4) : "";
+            }
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    return move($columns);
+}
+
+export function pattern_order(const string &$pattern, const string &$subject): result_or_false<vector<vector<string>>> {
+    return pattern_order_from($pattern, $subject, 0);
+}

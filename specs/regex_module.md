@@ -13,7 +13,7 @@ the runtime archive. The public operation headers do not require PCRE2 headers.
 | regex_quote, regex_jit_available | Quoted string with an optional delimiter, and boolean capability of the linked PCRE2 engine. |
 | regex_match, regex_match_named | Falseable numbered string vector or string-keyed hash containing both numbered and named captures. A miss yields an empty collection. A successful empty match contains the empty full-match string. |
 | regex_match_all, regex_match_all_named | Falseable vectors of capture rows in match order. The optional byte offset on the capture APIs may count backwards from the end. |
-| regex_match_all_pattern_order | Falseable vector of columns indexed by capture number. Missing values in a column are empty strings. |
+| regex_match_all_pattern_order | Falseable vector indexed by observed capture number. Each column has one value per match in encounter order. Earlier or later missing values are empty strings. A miss yields no columns. |
 | regex_grep, regex_filter | Falseable packed string vector. Grep selects matching subjects. Filter returns rewritten subjects for which a replacement occurred, including identity replacements. |
 | regex_split | Falseable packed string vector. Optional limit and flags select the number of parts and whether to drop empty strings or include captured delimiters. |
 | regex_replace, regex_replace_callback, regex_replace_callback_array | Falseable string. Positional references expand in replacement text. Callback text is literal. A typed callback takes an owned vector of numbered strings. A string-keyed callback hash runs in insertion order on successive results. |

@@ -11,7 +11,9 @@ adds both arities of the general `regex_match` as
 `result_or_false<hash<string,string>>`. The repeated slice adds both
 arities of `regex_match_all` as `result_or_false<vector<vector<string>>>`
 and both arities of `regex_match_all_named` as
-`result_or_false<vector<hash<string,string>>>`.
+`result_or_false<vector<hash<string,string>>>`. The General
+`regex_match_all_pattern_order` row reuses the numbered matrix carrier for
+columns.
 
 The Simple C++ provider owns delimiter pairing, escape and modifier parsing,
 offset validation and checked result publication. A hit commits the
@@ -49,7 +51,11 @@ and resolves every application in the consuming collections generation.
 The named variant takes the same offset snapshots and reads the validated
 name table once on the first hit. It shares the authored repeat progression
 and named-row assembly. The ordinary named matrix requires both the vector
-and hash bindings from the selected collections provider.
+and hash bindings from the selected collections provider. The pattern-order
+variant extends its column inventory when a later match observes a higher
+group, fills earlier cells with empty strings, and appends empty cells where a
+later match lacks a capture. It builds no columns for a miss and discards the
+whole draft on an engine error.
 
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
@@ -65,8 +71,8 @@ these capture cases and byte offsets. An independent native preview witness
 also agrees on named keys, their order, and all values in the named cases.
 Installed controls reject incompatible name-table metadata, a private bridge
 call from the application and a mismatched collections generation. The loader
-still accepts the earlier scalar, single-match numbered and named, and
-repeated numbered packages at their original pins. The repeated fixtures
+still accepts the earlier scalar, numbered and named single-match, and both
+row-oriented repeated packages at their original pins. The repeated fixtures
 agree with the matching native preview operations, including an engine error
 after an earlier hit, ordered name aliases, duplicates, and the difference
 between a miss and an empty match.

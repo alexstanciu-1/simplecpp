@@ -1,0 +1,56 @@
+function trace_columns(const vector<vector<string>> &$columns): string {
+    $trace = "";
+    foreach ($columns as $column) {
+        $trace .= "[";
+        foreach ($column as $cell) {$trace .= $cell . "|";}
+        $trace .= "]";
+    }
+    return $trace;
+}
+
+$columns vector<vector<string>> = [["prior"]];
+take($columns, $ok) = regex_match_all_pattern_order("/(a)?(b)(c)?/", "b abc b");
+if (!$ok || trace_columns($columns) !== "[b|abc|b|][|a||][b|b|b|][|c||]") {return 1;}
+
+take($columns, $ok) = regex_match_all_pattern_order("/(a+)(b)?/", "aa aaa");
+if (!$ok || trace_columns($columns) !== "[aa|aaa|][aa|aaa|]") {return 2;}
+
+take($columns, $ok) = regex_match_all_pattern_order("/(a)|(b)|(c)/", "aa c a");
+if (!$ok || trace_columns($columns) !== "[a|a|c|a|][a|a||a|][||||][||c||]") {return 3;}
+
+take($columns, $ok) = regex_match_all_pattern_order("/((?=a))|a/", "a");
+if (!$ok || trace_columns($columns) !== "[|a|][||]") {return 4;}
+
+take($columns, $ok) = regex_match_all_pattern_order("//", "");
+if (!$ok || trace_columns($columns) !== "[|]") {return 5;}
+take($columns, $ok) = regex_match_all_pattern_order("/(*UTF)/", "é𝄞");
+if (!$ok || trace_columns($columns) !== "[|||]") {return 6;}
+take($columns, $ok) = regex_match_all_pattern_order("/(z)(w)?/", "a");
+if (!$ok || count($columns) !== 0) {return 7;}
+
+take($columns, $ok) = regex_match_all_pattern_order("/(a.)/", "abac", -2);
+if (!$ok || trace_columns($columns) !== "[ac|][ac|]") {return 8;}
+take($columns, $ok) = regex_match_all_pattern_order("/(a.)/", "abac", 1);
+if (!$ok || trace_columns($columns) !== "[ac|][ac|]") {return 9;}
+take($columns, $ok) = regex_match_all_pattern_order("/(a)/", "a", 9);
+if (!$ok || count($columns) !== 0) {return 10;}
+
+$columns = [["prior"], ["kept"]];
+take($columns, $ok) = regex_match_all_pattern_order("/[/", "a", 9);
+if ($ok || trace_columns($columns) !== "[prior|][kept|]") {return 11;}
+take($columns, $ok) = regex_match_all_pattern_order("/(.)/u", "é", 1);
+if ($ok || trace_columns($columns) !== "[prior|][kept|]") {return 12;}
+take($columns, $ok) = regex_match_all_pattern_order("/(*LIMIT_MATCH=100)(a|(?:b+)+$)/", "abbbbbbbbbbbbbbbbbbbbbbbbbb!");
+if ($ok || trace_columns($columns) !== "[prior|][kept|]") {return 13;}
+
+$binary = "a_b";
+$binary[1] = (byte)0;
+take($columns, $ok) = regex_match_all_pattern_order("/(a.b)/", $binary . $binary);
+$binary_column = "[" . $binary . "|" . $binary . "|]";
+if (!$ok || trace_columns($columns) !== $binary_column . $binary_column) {return 14;}
+$saved = $columns;
+$columns[0][0] = "changed";
+if ($saved[0][0] !== $binary || $columns[0][0] !== "changed") {return 15;}
+
+echo "verified";
+return 0;
