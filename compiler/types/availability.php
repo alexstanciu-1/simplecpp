@@ -26,6 +26,7 @@ final class type_availability
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
 	private ?runtime_function $runtime_filesystem_read = null;
+	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function> Installed fields source roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
@@ -168,6 +169,17 @@ final class type_availability
 		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [type_string::instance()],
 			$result, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-read');
+	}
+
+	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
+	public function bind_runtime_datetime_utc_error(): void
+	{
+		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_utc_error !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 datetime publisher');
+		}
+		$this->runtime_datetime_utc_error = new runtime_function('utc_parse_failure', [type_string::instance()],
+			type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-utc-error');
 	}
 
 	/** Bind the installed fields archive only after selecting its pinned collection family. */
@@ -431,6 +443,9 @@ final class type_availability
 		}
 		if ($this->runtime_filesystem_read !== null && $flavor === flavor::php && $key === 'func:filesystem_read_bytes') {
 			return $this->runtime_filesystem_read;
+		}
+		if ($this->runtime_datetime_utc_error !== null && $flavor === flavor::php && $key === 'func:utc_parse_failure') {
+			return $this->runtime_datetime_utc_error;
 		}
 		if ($this->runtime_filesystem) {
 			$name = match ($key) {

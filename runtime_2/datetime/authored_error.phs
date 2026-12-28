@@ -1,0 +1,5 @@
+namespace datetime;
+
+function utc_parse_failure(string $message): result<int> {
+    return new Exception($message);
+}

@@ -135,6 +135,10 @@ trait Lowered_Errors
 				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
 				else $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
 			});
+		} elseif ($type === 'exception' && $exact && $e instanceof ast_call_expression
+			&& ($binding = $e->runtime_binding()) instanceof runtime_function && $binding->symbol === 'datetime.utc_error') {
+			$message = $this->string_operand($e->runtime_operands($binding)[0]);
+			$this->function->define(scalar_opcode::error_make, [$slot, $message, $this->string_literal_slot(''), 0]);
 		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
 			if ($exact && self::string_result_carrier($e->receiver->type_def())) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->runtime_carrier_operand($e->receiver), 1]));
