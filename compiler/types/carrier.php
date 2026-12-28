@@ -793,7 +793,7 @@ final class aggregate_result_type_definition extends result_type_definition
 		return $enum instanceof enum_type_definition && $enum->prepared() && $enum->backing()->integer_fits_int64();
 	}
 
-	/** The staged checked owner result supports copyable strong and weak handles to authored structs. */
+	/** The staged owner result supports copyable strong and weak handles to authored structs. */
 	public static function authored_owner(type_definition $type): bool
 	{
 		return ($type instanceof shared_record_type_definition || $type instanceof weak_record_type_definition)

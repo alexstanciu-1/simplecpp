@@ -590,7 +590,8 @@ final class Type_Resolution
 		$authored_record = $family === 'result' && $record_payload instanceof record_type_definition
 			&& $record_payload->application?->origin->standard_family === null
 			&& defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS;
-		$authored_owner = $family === 'result' && aggregate_result_type_definition::authored_owner($element);
+		$authored_owner = ($family === 'result' || ($family === 'result_or_false' && $element instanceof shared_record_type_definition))
+			&& aggregate_result_type_definition::authored_owner($element);
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
 			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner
 				|| aggregate_result_type_definition::supports_word_enum($family, $element)

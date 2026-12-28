@@ -301,6 +301,26 @@ function relay_observer(shared<OwnerRow> $owner, int $gate):result<weak<OwnerRow
     try {return observe_owner($owner);}
     finally {echo "W",8/$gate;}
 }
+function sentinel_owner(int $id, string $mark):result_or_false<shared<OwnerRow>> {
+    echo $mark;
+    if ($id<0) {return false_sentinel;}
+    if ($id===0) {return null;}
+    return new OwnerRow($id);
+}
+function relay_sentinel_owner(int $id,int $gate):result_or_false<shared<OwnerRow>> {
+    try {return sentinel_owner($id,"P");}
+    finally {echo "F",8/$gate;}
+}
+function sentinel_fallback():shared<OwnerRow> {echo "X";return new OwnerRow(8);}
+function sentinel_bool():bool {echo "B";return false;}
+function sentinel_peer(shared<OwnerRow> $owner,string $mark):result_or_false<shared<OwnerRow>> {
+    echo $mark;
+    return $owner;
+}
+function sentinel_rebind(shared<OwnerRow> &$slot):result_or_false<shared<OwnerRow>> {
+    echo "S";$old=$slot;$slot=new OwnerRow(8);return $old;
+}
+function sentinel_checked_peer():result<shared<OwnerRow>> {echo "E";return new Exception("checked");}
 ''')
     try:
         case('authored_owner_results', '''
@@ -358,7 +378,65 @@ finally {echo "X",$destination->id;}
 ''', out='F4D9X7D7')
         verify_ir('authored_owner_acquisition', 1, 'F4X9D9', 'allocation_failed\n',
                   lambda ir: inject(ir,1) if 'define i64 @fn_owner_reply(' in ir else ir, provider=True)
-        for label, family, kind in (('unique','result','unique'), ('sentinel','result_or_false','shared')):
+        case('authored_sentinel_shared_states', '''
+$destination shared<OwnerRow>=new OwnerRow(9);
+take($destination,$ok)=relay_sentinel_owner(-1,2);
+if ($ok || $destination->id!==9) {return 1;}
+take($destination,$ok)=relay_sentinel_owner(0,2);
+if (!$ok || $destination!==null) {return 2;}
+$live=relay_sentinel_owner(3,2);
+if (!(take($destination)=$live)) {return 3;}
+if (!(take($retained)=$live)) {return 4;}
+if ($destination!==$retained || !is_success($live) || $destination->id!==3) {return 5;}
+echo "ok";
+''', out='PF4PF4D9PF4okD3')
+        case('authored_sentinel_shared_observations', '''
+echo is_success(sentinel_owner(-1,"A")),is_success(sentinel_owner(0,"B")),is_success(sentinel_owner(7,"C"));
+if (sentinel_owner(-1,"D")) {echo "unexpected";}
+if (sentinel_owner(0,"E")) {echo "unexpected";}
+if (sentinel_owner(7,"F")) {echo "yes";}
+echo isset(sentinel_owner(0,"G")),isset(sentinel_owner(7,"H"));
+echo isset(sentinel_owner(-1,"I"));
+''', code=1, out='AfalseBtrueCtrueD7DEFD7yesGfalseHD7trueI', err='carrier_no_value\n')
+        case('authored_sentinel_shared_peer', '''
+echo sentinel_owner(-1,"A") === sentinel_bool(), sentinel_bool() !== sentinel_owner(-1,"C");
+echo sentinel_owner(0,"D") === false;
+echo sentinel_owner(-1,"E") === null, null !== sentinel_owner(-1,"F");
+echo sentinel_owner(0,"G") === null, null === sentinel_owner(7,"H");
+echo sentinel_owner(-1,"I") === sentinel_owner(-1,"J"),sentinel_owner(-1,"K") !== sentinel_owner(0,"L");
+$left shared<OwnerRow>=new OwnerRow(6);
+echo $left === sentinel_rebind($left),":",$left->id;
+echo sentinel_peer($left,"M") === sentinel_rebind($left),":",$left->id;
+''', out='ABtrueBCfalseDfalseEfalseFtrueGtrueHD7falseIJtrueKLtrueSD6true:8MSD8true:8D8')
+        for label, expr, out in (
+            ('left', 'sentinel_checked_peer() === sentinel_owner(-1,"P")', 'E'),
+            ('right', 'sentinel_owner(-1,"P") === sentinel_checked_peer()', 'PE'),
+        ):
+            case('authored_sentinel_shared_checked_peer_' + label, f'echo {expr};',
+                 code=1, out=out, err='carrier_no_value\n')
+        for label, operator in (('coalesce', '??'), ('elvis', '?:')):
+            case('authored_sentinel_shared_' + label, f'''
+$null=sentinel_owner(0,"B") {operator} sentinel_fallback();
+$live=sentinel_owner(7,"C") {operator} sentinel_fallback();
+echo $null->id,$live->id;
+''', out='BXC87D7D8')
+            case('authored_sentinel_shared_' + label + '_false',
+                 f'$failed=sentinel_owner(-1,"A") {operator} sentinel_fallback();',
+                 code=1, out='A', err='carrier_no_value\n')
+        for label, value, out in (('false',-1,'PFK9D9'), ('null',0,'PFK9D9'), ('live',1,'PFD1K9D9')):
+            case('authored_sentinel_shared_cancel_' + label, f'''
+$destination shared<OwnerRow>=new OwnerRow(9);
+try {{take($destination)=relay_sentinel_owner({value},0);}}
+finally {{echo "K",$destination->id;}}
+''', code=1, out=out, err='division_by_zero\n')
+        case('authored_sentinel_shared_acquisition', '''
+$destination shared<OwnerRow>=new OwnerRow(9);
+try {take($destination)=relay_sentinel_owner(7,2);}
+finally {echo "K",$destination->id;}
+''', out='PF4D9K7D7')
+        verify_ir('authored_sentinel_shared_acquisition', 1, 'PF4K9D9', 'allocation_failed\n',
+                  lambda ir: inject(ir,1) if 'define i64 @fn_sentinel_owner(' in ir else ir, provider=True)
+        for label, family, kind in (('unique','result','unique'), ('bool_sentinel','result_or_bool','shared')):
             build(f'function denied():{family}<{kind}<OwnerRow>> {{return new OwnerRow(1);}}',
                   name='deny_authored_owner_' + label, reject='Unavailable runtime specialization')
     finally:
