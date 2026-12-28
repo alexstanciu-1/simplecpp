@@ -1303,6 +1303,11 @@ final class type_availability
 			];
 			$this->runtime_boxed_json_source["func:$inspect"] = new runtime_function($inspect, [$box, $bool], $word,
 				'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof');
+			if ($qualification && inline_box_type_definition::has_private_materialized()) {
+				$remove = 'json_boxed_remove' . $suffix;
+				$this->runtime_boxed_json_source["func:$remove"] = new runtime_function($remove, [$box, $word], $bool,
+					'boxed.json.remove', '', reference_mask: 1, service_name: 'boxed-json-proof');
+			}
 			if ($qualification) continue;
 			$identity = 'json_boxed_identity' . $suffix;
 			$float = 'json_boxed_float' . $suffix;

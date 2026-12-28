@@ -324,6 +324,7 @@ IR;
 				. "  $id.slot = getelementptr %boxed.value, ptr $a, i32 0, i32 2\n  store i64 $id.shape, ptr $id.slot\n",
 			'boxed.json.inspect' => "  $id.bits = icmp ne i64 $b, 0\n"
 				. "  $id.word = call i64 @boxed.json.inspect(ptr $a, i1 $id.bits)\n  store i64 $id.word, ptr $out\n",
+			'boxed.json.remove' => $this->private_boxed_remove($step, $a, $b, $id, $out),
 			'boxed.json.key' => "  $id.word = call i64 @boxed.key.index(ptr $a)\n  store i64 $id.word, ptr $out\n",
 			'boxed.json.identity' => "  $id.value = load %boxed.value, ptr $a\n"
 				. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.value)\n"
@@ -449,6 +450,17 @@ IR;
 			. $this->propagate($state) . "$label.ok:\n";
 	}
 
+	private function private_boxed_remove(lowered_runtime_call $step, string $box, string $key, string $id, string $out): string
+	{
+		if (!inline_box_type_definition::has_private_materialized()) throw new \LogicException('Expected the materialized-table proof profile');
+		$source = $step->arguments[0]->value;
+		$mixed = (int)($source instanceof scalar_place && $source->type === 'mixed');
+		return "  $id.removal = call {i64,i64} @boxed.remove.integer(ptr $box, i1 $mixed, i64 $key)\n"
+			. "  $id.state = extractvalue {i64,i64} $id.removal, 0\n"
+			. $this->private_boxed_check("$id.state", $id)
+			. "  $id.removed = extractvalue {i64,i64} $id.removal, 1\n  store i64 $id.removed, ptr $out\n";
+	}
+
 	private function private_boxed_tables(): void
 	{
 		if (isset($this->globals['boxed.tables'])) return;
@@ -526,6 +538,25 @@ define internal i64 @boxed.json.inspect(ptr %slot, i1 %bits) {
 IR;
 		}
 
+		$materialized_globals = $materialized_commit = $materialized_clear = '';
+		if (inline_box_type_definition::has_private_materialized()) {
+			$this->owner_membership();
+			$marker = $this->owner_key('boxed_table', 'materialized');
+			[$materialized_globals, $materialized_commit, $materialized_clear] =
+				$this->private_materialized_tables($marker, $kind_error, $allocation_error, $key_error);
+			$flavor_inspector = str_replace(
+				'  %kind = shl i64 %shape, 8',
+				<<<IR
+  %owner = call ptr @boxed.table.owner(%boxed.value %value)
+  %marked = call i1 @owner.includes(ptr %owner, ptr $marker)
+  %ordinary = icmp eq i64 %shape, 0
+  %keyed = and i1 %ordinary, %marked
+  %selected = select i1 %keyed, i64 2, i64 %shape
+  %kind = shl i64 %selected, 8
+IR,
+				$flavor_inspector);
+		}
+
 		$this->globals['boxed.tables'] = <<<IR
 %boxed.value = type {i64, i64, i64}
 %boxed.row = type {i64, %boxed.value}
@@ -534,6 +565,7 @@ IR;
 
 $key_operations
 $flavor_inspector
+$materialized_globals
 define internal ptr @boxed.owner(%boxed.value %value) {
   %tag = extractvalue %boxed.value %value, 0
   %table = icmp eq i64 %tag, 4
@@ -789,6 +821,7 @@ commit:
   %table = phi ptr [%new.table, %clone], [%existing, %reuse], [%existing, %move]
   %rows = phi ptr [%new.rows, %clone], [%from, %reuse], [%grown, %move]
   %replacement = phi ptr [%new.owner, %clone], [null, %reuse], [null, %move]
+$materialized_commit
   %row = getelementptr %boxed.row, ptr %rows, i64 %index
   %entry = getelementptr %boxed.row, ptr %row, i32 0, i32 1
   %new.value.owner = call ptr @boxed.owner(%boxed.value %value)
@@ -934,6 +967,7 @@ publish:
   ret i64 0
 in.place:
   %table = getelementptr %control, ptr %owner, i32 1
+$materialized_clear
   call void @boxed.retire(ptr %table)
   ret i64 0
 invalid:
@@ -943,5 +977,109 @@ failed:
 }
 
 IR;
+	}
+
+	/** @return array{string,string,string} */
+	private function private_materialized_tables(string $marker, string $kind_error, string $allocation_error, string $key_error): array
+	{
+		$memmove = '@llvm.memmove.p0.p0.i64';
+		$this->globals['memmove'] ??= "declare void $memmove(ptr, ptr, i64, i1 immarg)\n";
+		$helpers = <<<IR
+@boxed.materialized.members = private constant [2 x ptr] [ptr $marker, ptr null]
+@boxed.materialized = private constant %owner_descriptor {ptr @boxed.finish, ptr @boxed.materialized.members, ptr null}
+
+define internal void @boxed.mark.materialized(ptr %owner, i1 %materialized) {
+  %field = getelementptr %control, ptr %owner, i32 0, i32 3
+  %descriptor = select i1 %materialized, ptr @boxed.materialized, ptr @boxed.descriptor
+  store ptr %descriptor, ptr %field
+  ret void
+}
+
+define internal {i64,i64} @boxed.remove.integer(ptr %slot, i1 %mixed, i64 %key) {
+  %old = load %boxed.value, ptr %slot
+  %shape = extractvalue %boxed.value %old, 2
+  %owner = call ptr @boxed.table.owner(%boxed.value %old)
+  %found.owner = icmp ne ptr %owner, null
+  %ordinary = icmp eq i64 %shape, 0
+  %supported = and i1 %ordinary, %found.owner
+  br i1 %supported, label %validate, label %unsupported
+validate:
+  %bounded = icmp ule i64 %key, 2147483647
+  br i1 %bounded, label %lookup, label %invalid.key
+lookup:
+  %old.table = getelementptr %control, ptr %owner, i32 1
+  %old.size.slot = getelementptr %boxed.table, ptr %old.table, i32 0, i32 1
+  %size = load i64, ptr %old.size.slot
+  %old.rows = load ptr, ptr %old.table
+  %index = call i64 @boxed.find(ptr %old.rows, i64 %size, i64 %key, ptr null)
+  %missing = icmp eq i64 %index, %size
+  br i1 %missing, label %miss, label %prepare
+prepare:
+  %count = load i32, ptr %owner
+  %shared = icmp ugt i32 %count, 1
+  %detach = and i1 %mixed, %shared
+  br i1 %detach, label %reserve, label %drop
+reserve:
+  %old.cap.slot = getelementptr %boxed.table, ptr %old.table, i32 0, i32 2
+  %cap = load i64, ptr %old.cap.slot
+  %new = call ptr @boxed.new(i64 %cap)
+  %denied = icmp eq ptr %new, null
+  br i1 %denied, label %failed, label %clone
+clone:
+  %new.table = getelementptr %control, ptr %new, i32 1
+  %new.rows = load ptr, ptr %new.table
+  call void @boxed.relocate(ptr %new.rows, ptr %old.rows, i64 %size, i1 true)
+  br label %drop
+drop:
+  %table = phi ptr [%old.table, %prepare], [%new.table, %clone]
+  %rows = phi ptr [%old.rows, %prepare], [%new.rows, %clone]
+  %retained = phi ptr [%owner, %prepare], [%new, %clone]
+  %entry = getelementptr %boxed.row, ptr %rows, i64 %index
+  %key.encoded = load i64, ptr %entry
+  %key.owner = call ptr @boxed.key.owner(i64 %key.encoded)
+  call void @release(ptr %key.owner)
+  %value = getelementptr %boxed.row, ptr %entry, i32 0, i32 1
+  call void @boxed.reset(ptr %value)
+  %suffix = getelementptr %boxed.row, ptr %entry, i64 1
+  %new.size = sub i64 %size, 1
+  %tail = sub i64 %new.size, %index
+  %offset = getelementptr %boxed.row, ptr null, i64 %tail
+  %bytes = ptrtoint ptr %offset to i64
+  call void $memmove(ptr %entry, ptr %suffix, i64 %bytes, i1 false)
+  %size.slot = getelementptr %boxed.table, ptr %table, i32 0, i32 1
+  store i64 %new.size, ptr %size.slot
+  call void @boxed.mark.materialized(ptr %retained, i1 true)
+  br i1 %detach, label %publish, label %done
+publish:
+  call void @boxed.publish(ptr %slot, ptr %retained, i64 %shape)
+  call void @release(ptr %owner)
+  br label %done
+done:
+  ret {i64,i64} {i64 0, i64 1}
+miss:
+  ret {i64,i64} zeroinitializer
+failed:
+  ret {i64,i64} {i64 $allocation_error, i64 0}
+unsupported:
+  ret {i64,i64} {i64 $kind_error, i64 0}
+invalid.key:
+  ret {i64,i64} {i64 $key_error, i64 0}
+}
+IR;
+		$commit = <<<IR
+  %known = call i1 @owner.includes(ptr %owner, ptr $marker)
+  %same.index = icmp eq i64 %key, %length
+  %int.key = xor i1 %bytes, true
+  %dense.key = and i1 %same.index, %int.key
+  %keyed = xor i1 %dense.key, true
+  %new.keyed = and i1 %insert, %keyed
+  %ordinary = icmp eq i64 %shape, 0
+  %new.materialized = and i1 %ordinary, %new.keyed
+  %is.materialized = or i1 %known, %new.materialized
+  %has.replacement = icmp ne ptr %replacement, null
+  %committed.owner = select i1 %has.replacement, ptr %replacement, ptr %owner
+  call void @boxed.mark.materialized(ptr %committed.owner, i1 %is.materialized)
+IR;
+		return [$helpers, $commit, '  call void @boxed.mark.materialized(ptr %owner, i1 false)'];
 	}
 }

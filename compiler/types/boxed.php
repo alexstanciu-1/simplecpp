@@ -528,6 +528,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return type_registry::INLINE_BOXED_SCALARS['owned_text'] ?? false;
 	}
 
+	public static function has_private_materialized(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_materialized'] ?? false;
+	}
+
 	public static function has_private_json_probe(): bool
 	{
 		return type_registry::INLINE_BOXED_SCALARS['private_json_probe'] ?? false;
