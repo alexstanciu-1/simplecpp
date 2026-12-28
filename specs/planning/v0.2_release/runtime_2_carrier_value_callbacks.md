@@ -59,3 +59,31 @@ to a local owner. The capability continues to deny the separately scoped
 integer reference callback and closure arguments.
 
 The unchanged frozen replay advances to `Unavailable in runtime_2: closures`.
+
+## Capture-free lexical object defaults
+
+On `61ad96f53`, the frozen replay's first closure denial comes from the
+shared-return arrow in `check_callable_object_defaults`. The arrow remains
+denied if the default object is supplied explicitly. The following
+integer-return block closure also denies because its argument list mixes a
+word with unique and shared owners. The existing all-owner, word-return
+control runs.
+
+The prepared signatures fit the existing lexical entry with fixed
+by-value inputs. A capture-free closure with at least one owner input and an
+integer or shared-owner result uses the ordinary tagged call. It uses no
+environment allocation. The object default still uses the caller's existing
+argument construction and cleanup.
+
+| Reduced case | Native and LLVM stdout |
+| --- | --- |
+| Shared-return arrow with a default, then a supplied owner | `NNXOO` |
+| Mixed inputs, then a failing default constructor | `KNB12ODKNDcallable default failureH` |
+| Frozen object-defaults block | `NNKNBODKNDHOO` |
+
+All three exit 0 with empty stderr. The [staged
+test](../../../runtime_2/scalar_checks.py) verifies the matching direct
+lexical entries and rejects an escaping owner-return lambda and a
+mixed-input lambda with a capture. The frozen replay still denies
+`closures`, now at the weak reference-return arrow in
+`check_closure_owner_reference_results`.

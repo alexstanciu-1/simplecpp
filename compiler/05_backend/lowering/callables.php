@@ -276,7 +276,7 @@ trait Lowered_Closures
 			}
 		}
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
-			&& !$e->type_def()->borrows_receiver && self::lexical_owner_slots($contract, $captures);
+			&& !$e->type_def()->borrows_receiver && self::lexical_owner_slots($e->type_def(), $contract, $captures);
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
@@ -305,8 +305,10 @@ trait Lowered_Closures
 	/** Runtime 2 borrows lexical capture slots or receives staged by-value owner inputs.
 	 * @param list<int|string|scalar_place> $captures
 	 */
-	private static function lexical_owner_slots(scalar_signature $contract, array $captures): bool
+	private static function lexical_owner_slots(lambda_type_definition $type, scalar_signature $contract, array $captures): bool
 	{
+		if (!$type->has_capture && !$contract->void && $contract->owner_payloads !== []
+			&& in_array($contract->output, ['i64', 'shared'], true) && Lowered_Callables::synchronous_named($type->signature)) return true;
 		if (!$contract->void && ($contract->output !== 'i64' || $contract->return_origin !== null)) return false;
 		if ($captures !== []) {
 			return $contract->inputs === []

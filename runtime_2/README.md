@@ -289,6 +289,15 @@ uses the ordinary tagged reference return and observes the caller's slot
 on success. Other reference callback signatures, closure arguments and
 variadic callbacks have separate qualification boundaries.
 
+## Lexical owner closures
+
+A capture-free local closure with fixed by-value `int` and owner inputs can
+use the ordinary direct lexical entry when it has an owner input and returns
+`int` or a shared owner. An omitted object default uses the ordinary argument
+construction path after supplied arguments are evaluated. A failed
+constructor releases earlier staged arguments before propagating the
+failure.
+
 ## Shared Integer conversions
 
 A shared `Integer` function can widen its argument to `int` with

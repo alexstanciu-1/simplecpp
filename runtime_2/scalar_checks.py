@@ -21,6 +21,7 @@ def modules(check, build, module, helper):
     synchronous_named_callables(check, build, helper)
     synchronous_named_callbacks(check, build, helper)
     synchronous_unique_reference_callbacks(check, build, helper)
+    lexical_object_defaults(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
@@ -389,6 +390,70 @@ def synchronous_unique_reference_callbacks(check, build, helper):
                 return $local;
             }
         ''', 'typed_callback_foreign_origin_denied', reject='Reference return must originate in its writable parameter')
+    finally:
+        helper.write_text(original)
+
+
+def lexical_object_defaults(check, build, helper):
+    """Select the direct lexical entry for shared returns and mixed owner inputs."""
+    original = helper.read_text()
+    try:
+        helper.write_text("""
+            struct TrackedArgument {
+                public function __destruct() {echo "D";}
+            }
+            class CallableDefaultBase {public int $n=9;}
+            class CallableDefaultObject extends CallableDefaultBase {
+                public static bool $fail=false;
+                public function __construct() {
+                    echo "N";
+                    if (self::$fail) throw new Exception("callable default failure");
+                }
+                public function __destruct() {echo "O";}
+            }
+            function mark_callable_argument():int {echo "K";return 3;}
+        """)
+        source = """
+            $make=fn(CallableDefaultBase $owner=new CallableDefaultObject()):CallableDefaultBase=>$owner;
+            $first=$make();
+            $second=$make();
+            if ($first===$second || $make($first)!==$first) return 1;
+            $run=function(int $marker, unique<TrackedArgument> $unique,
+                CallableDefaultBase $owner=new CallableDefaultObject()):int {
+                echo "B";
+                return $marker+$owner->n;
+            };
+            $unique unique<TrackedArgument>=new TrackedArgument();
+            if ($run(unique:move($unique),marker:mark_callable_argument())!==12 || $unique!==null) return 2;
+            $unique=new TrackedArgument();
+            CallableDefaultObject::$fail=true;
+            try {
+                $run(unique:move($unique),marker:mark_callable_argument());
+                return 3;
+            } catch (Exception $failure) {
+                if ($failure->get_message()!=="callable default failure" || $unique!==null) return 4;
+                echo "H";
+            }
+        """
+        check(source, out='NNKNBODKNDHOO', name='lexical_object_defaults')
+        folder = helper.parent.parent/'lexical_object_defaults/gen'
+        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+        assert 'define internal i64 @fn_Q_lambda_' in ir
+        assert 'define internal { i64, i64 } @fn_Q_lambda_' in ir
+        assert 'call { i64, i64 } @fn_Q_lambda_' in ir
+        assert '_env = type' not in ir
+        build('''
+            function snapshot():function<CallableDefaultBase(CallableDefaultBase)> {
+                return fn(CallableDefaultBase $owner):CallableDefaultBase=>$owner;
+            }
+        ''', 'escaping_owner_lambda_denied', reject='Unavailable runtime service: closures')
+        build('''
+            $n=1;
+            $apply=function(int $marker, CallableDefaultBase $owner) use ($n):int {
+                return $n+$marker+$owner->n;
+            };
+            echo $apply(4,new CallableDefaultObject());
+        ''', 'capturing_owner_inputs_denied', reject='Unavailable in runtime_2: closures')
     finally:
         helper.write_text(original)
 
