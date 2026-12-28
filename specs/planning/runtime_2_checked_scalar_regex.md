@@ -206,13 +206,16 @@ The ordinary archive signature uses the existing nullable text Element and
 the same synchronous callable layout. The selected package supplies that
 permission and flag constant.
 
-PHP also admits the exact `function<string(vector<regex_offset_capture>)>`
-signature with `PREG_OFFSET_CAPTURE`. It reuses the split row's validated
+PHP also admits exact `function<string(vector<regex_offset_capture>)>` and
+`function<string(hash<regex_offset_capture,string>)>` signatures with
+`PREG_OFFSET_CAPTURE`. Both reuse the split row's validated
 readonly Element and selected collections generation. Offsets are absolute
 bytes in the subject, including UTF input and zero-length matches. An
 unmatched interior capture contains empty text and offset −1. A participating
 empty capture contains its byte position, and trailing unmatched groups are
-omitted. The same row applies to scalar, vector and both keyed subject types.
+omitted. Named rows keep each alias before its first decimal group key, and
+a repeated alias keeps the last participating capture and its byte offset.
+Both rows apply to scalar, vector and keyed subject types.
 
 The provider visits subjects in encounter order and snapshots the input
 collection before invoking user code. The running invocation count stays
@@ -250,7 +253,7 @@ between a miss and an empty match.
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
-| Replacement | Named offset, nullable-offset and boxed callback rows, ordered callback patterns, callback tables, and captured callable profiles beyond the existing synchronous capability. |
+| Replacement | Nullable-offset and boxed callback rows, ordered callback patterns, callback tables, and captured callable profiles beyond the existing synchronous capability. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

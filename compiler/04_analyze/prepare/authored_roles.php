@@ -940,7 +940,7 @@ final class Authored_Roles
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1096,6 +1096,7 @@ final class Authored_Roles
 		if ($count >= 90) $callback_rows[] = Library_Regex_Callback::NAMED;
 		if ($count >= 98) array_push($callback_rows, Library_Regex_Callback::NULLABLE_NUMBERED, Library_Regex_Callback::NULLABLE_NAMED);
 		if ($count >= 102) $callback_rows[] = Library_Regex_Callback::OFFSET_NUMBERED;
+		if ($count >= 106) $callback_rows[] = Library_Regex_Callback::OFFSET_NAMED;
 		$offset = Library_Regex_Offset::installed_element($package->nominal_headers);
 		$labels = ['pattern', 'callback', 'subject', 'limit', 'count', 'flags'];
 		$bindings = [];

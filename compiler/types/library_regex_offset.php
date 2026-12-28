@@ -3,10 +3,11 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** PHP split and callback offsets use one exact nominal Element in the standard vector. */
+/** PHP split and callback offsets use one exact nominal Element in standard collections. */
 final class Library_Regex_Offset
 {
 	public const string NAME = 'regex_offset_capture';
+	public const string HASH = 'hash<regex_offset_capture,string>';
 	public const string VECTOR = 'vector<regex_offset_capture>';
 	public const string RESULT = 'result_or_false<vector<regex_offset_capture>>';
 	public const string SERVICE = 'authored-sentinel-vector-regex-offset';
@@ -66,7 +67,7 @@ final class Library_Regex_Offset
 	public static function installed_result(string $module, string $key, array $nominal): ?aggregate_result_type_definition
 	{
 		if (!self::endpoint($module, $key) || ($element = self::installed_element($nominal)) === null) return null;
-		$vector = library_collection::regex_offset_vector($element);
+		$vector = library_collection::regex_offset_row($element, 'vector');
 		return $vector === null ? null : aggregate_result_type_definition::of('result_or_false', $vector);
 	}
 }

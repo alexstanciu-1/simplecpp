@@ -441,6 +441,7 @@ def verify(stage, work):
         ('nullable', 'function<string(vector<nullable<string>>)>'),
         ('nullable_named', 'function<string(hash<nullable<string>,string>)>'),
         ('offset', 'function<string(vector<regex_offset_capture>)>'),
+        ('offset_named', 'function<string(hash<regex_offset_capture,string>)>'),
     ):
         typed_callback_rows[shape] = []
         for family, result_type in (
@@ -459,6 +460,7 @@ def verify(stage, work):
             ('preg_callback_named', False, named_callback_rows),
             ('preg_callback_nullable', False, typed_callback_rows['nullable'] + typed_callback_rows['nullable_named']),
             ('preg_callback_offset', False, typed_callback_rows['offset']),
+            ('preg_callback_offset_named', False, typed_callback_rows['offset_named']),
         ):
             callback_app = work / name
             callback_app.mkdir()
@@ -470,6 +472,7 @@ def verify(stage, work):
         callback_source = (HERE / 'callback_numbered_failure.phs').read_bytes()
         nullable_source = callback_source.replace(b'vector<string>', b'vector<?string>')
         offset_source = callback_source.replace(b'vector<string>', b'vector<regex_offset_capture>')
+        named_offset_source = callback_source.replace(b'vector<string>', b'hash<regex_offset_capture,string>')
         for name, source, error in (
             ('callback_bad_flags', callback_source, b'capture flags do not match callback row\n'),
             ('offset_callback_wrong_flags', offset_source.replace(b', $count, 256)', b', $count, 768)'),
@@ -477,6 +480,16 @@ def verify(stage, work):
             ('offset_callback_default_flags', offset_source.replace(b', $count, 256)', b', $count)'),
              b'capture flags do not match callback row\n'),
             ('offset_callback_bad_limit', offset_source.replace(b', $count, 256)', b', $count, PREG_OFFSET_CAPTURE)'),
+             b'regex limit must be -1 or nonnegative\n'),
+            ('named_offset_callback_unknown_flag', named_offset_source.replace(b', $count, 256)', b', $count, 257)'),
+             b'capture flags do not match callback row\n'),
+            ('named_offset_callback_nullable_flag', named_offset_source.replace(b', $count, 256)', b', $count, 512)'),
+             b'capture flags do not match callback row\n'),
+            ('named_offset_callback_combined_flags', named_offset_source.replace(b', $count, 256)', b', $count, 768)'),
+             b'capture flags do not match callback row\n'),
+            ('named_offset_callback_default_flags', named_offset_source.replace(b', $count, 256)', b', $count)'),
+             b'capture flags do not match callback row\n'),
+            ('named_offset_callback_bad_limit', named_offset_source.replace(b', $count, 256)', b', $count, PREG_OFFSET_CAPTURE)'),
              b'regex limit must be -1 or nonnegative\n'),
             ('nullable_callback_wrong_flags', nullable_source.replace(b', $count, 256)', b', $count, 768)'),
              b'capture flags do not match callback row\n'),
@@ -515,15 +528,15 @@ def verify(stage, work):
     denied = invoke(stage / 'scpp', 'build', unqualified)
     assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
 
-    nullable_library = work / 'unqualified_nullable_collection'
-    nullable_library.mkdir()
-    (nullable_library / 'module.json').write_text(json.dumps({
-        'name': 'unqualified_nullable_collection', 'kind': 'library', 'sources': ['main.phs'],
+    cell_library = work / 'unqualified_capture_collection'
+    cell_library.mkdir()
+    (cell_library / 'module.json').write_text(json.dumps({
+        'name': 'unqualified_capture_collection', 'kind': 'library', 'sources': ['main.phs'],
         'dependencies': {'runtime': {'modules': ['regex']}},
     }))
-    for shape in ('vector<?string>', 'hash<?string,string>'):
-        (nullable_library / 'main.phs').write_text(f'export function cells(const {shape} &$row): int {{return count($row);}}')
-        denied = invoke(stage / 'scpp', 'build', nullable_library)
+    for shape in ('vector<?string>', 'hash<?string,string>', 'hash<regex_offset_capture,string>'):
+        (cell_library / 'main.phs').write_text(f'export function cells(const {shape} &$row): int {{return count($row);}}')
+        denied = invoke(stage / 'scpp', 'build', cell_library)
         assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
 
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
@@ -655,7 +668,7 @@ def verify(stage, work):
          b'filter_scalar_rule_literal'),
         (b'$rules hash<string,int>; rule_values_int($rules, -1, -1); return 0;', b'rule_values_int'),
         (b'preg_replace_callback("/a/", fn($row) => "x", "a"); return 0;', b'Mixed regex callback rows are unavailable'),
-        (b'$row function<string(hash<regex_offset_capture,string>)>; return 0;',
+        (b'$row function<string(hash<regex_offset_capture,int>)>; return 0;',
          b'Unsupported callback signature component'),
         (b'$row function<string(vector<regex_nullable_offset_capture>)>; return 0;',
          b'Unknown or unsupported type: regex_nullable_offset_capture'),

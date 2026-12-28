@@ -1681,7 +1681,9 @@ final class type_availability
 				'preg_replace_callback_nullable_named_scalar', 'preg_replace_callback_nullable_named_vector',
 				'preg_replace_callback_nullable_named_int_keys', 'preg_replace_callback_nullable_named_string_keys',
 				'preg_replace_callback_offset_scalar', 'preg_replace_callback_offset_vector',
-				'preg_replace_callback_offset_int_keys', 'preg_replace_callback_offset_string_keys' => false,
+				'preg_replace_callback_offset_int_keys', 'preg_replace_callback_offset_string_keys',
+				'preg_replace_callback_offset_named_scalar', 'preg_replace_callback_offset_named_vector',
+				'preg_replace_callback_offset_named_int_keys', 'preg_replace_callback_offset_named_string_keys' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];

@@ -67,16 +67,24 @@ final class library_collection extends type_definition
 	}
 
 	/** Keep the nominal argument from the selected declaration in this exact placeholder. */
-	public static function regex_offset_vector(type_definition $element): ?self
+	public static function regex_offset_row(type_definition $element, string $family): ?self
 	{
 		if (!Library_Regex_Offset::admits($element)) return null;
+		$identity = match ($family) {
+			'vector' => Library_Regex_Offset::VECTOR,
+			'hash' => Library_Regex_Offset::HASH,
+			default => null,
+		};
+		if ($identity === null) return null;
 		static $instances;
 		$instances ??= new \WeakMap();
-		$vector = ($instances[$element] ?? null)?->get();
-		if ($vector !== null) return $vector;
-		$vector = new self(Library_Regex_Offset::VECTOR, 'vector', $element, null);
-		$instances[$element] = \WeakReference::create($vector);
-		return $vector;
+		$rows = $instances[$element] ?? [];
+		$row = ($rows[$family] ?? null)?->get();
+		if ($row !== null) return $row;
+		$row = new self($identity, $family, $element, $family === 'hash' ? type_string::instance() : null);
+		$rows[$family] = \WeakReference::create($row);
+		$instances[$element] = $rows;
+		return $row;
 	}
 
 	public function cpp_type(): string
@@ -91,8 +99,10 @@ final class library_collection extends type_definition
 		$origin = $application->origin;
 		$family = $origin->standard_family;
 		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
-		if ($family === 'vector' && count($application->arguments) === 1
-			&& ($offset = self::regex_offset_vector($application->arguments[0])) !== null) return $offset;
+		$arguments = $application->arguments;
+		if (($family === 'vector' && count($arguments) === 1
+			|| $family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance())
+			&& ($offset = self::regex_offset_row($arguments[0], $family)) !== null) return $offset;
 		$resolved = array_map(static fn(type_definition $argument) => self::authored($argument) ?? $argument, $application->arguments);
 		$identity = $family . '<' . implode(',', array_map(static fn(type_definition $argument) => $argument->name, $resolved)) . '>';
 		$collection = self::for_identity($identity);
@@ -110,14 +120,15 @@ final class Library_Regex_Callback
 	public const string NULLABLE_NUMBERED = 'function<string(vector<nullable<string>>)>';
 	public const string NULLABLE_NAMED = 'function<string(hash<nullable<string>,string>)>';
 	public const string OFFSET_NUMBERED = 'function<string(vector<regex_offset_capture>)>';
+	public const string OFFSET_NAMED = 'function<string(hash<regex_offset_capture,string>)>';
 	private const array ROWS = [
-		self::OFFSET_NUMBERED=>Library_Regex_Offset::VECTOR,
+		self::OFFSET_NUMBERED=>Library_Regex_Offset::VECTOR, self::OFFSET_NAMED=>Library_Regex_Offset::HASH,
 		self::NUMBERED=>'vector<string>', self::NAMED=>'hash<string,string>',
 		self::NULLABLE_NUMBERED=>'vector<nullable<string>>', self::NULLABLE_NAMED=>'hash<nullable<string>,string>',
 	];
 	private const array PREFIXES = [
 		self::NUMBERED=>'', self::NAMED=>'named_', self::NULLABLE_NUMBERED=>'nullable_', self::NULLABLE_NAMED=>'nullable_named_',
-		self::OFFSET_NUMBERED=>'offset_',
+		self::OFFSET_NUMBERED=>'offset_', self::OFFSET_NAMED=>'offset_named_',
 	];
 	private const array SUBJECTS = ['scalar', 'vector', 'int_keys', 'string_keys'];
 
@@ -150,8 +161,11 @@ final class Library_Regex_Callback
 	{
 		$kind = self::ROWS[$identity] ?? null;
 		if ($kind === null) return null;
-		$row = $identity === self::OFFSET_NUMBERED && $offset !== null ? library_collection::regex_offset_vector($offset)
-			: (library_collection::for_identity($kind) ?? library_collection::nullable_regex_row($kind));
+		$row = match ($identity) {
+			self::OFFSET_NUMBERED, self::OFFSET_NAMED => $offset === null ? null
+				: library_collection::regex_offset_row($offset, $identity === self::OFFSET_NAMED ? 'hash' : 'vector'),
+			default => library_collection::for_identity($kind) ?? library_collection::nullable_regex_row($kind),
+		};
 		return $row === null ? null : self::type($row);
 	}
 
@@ -170,6 +184,7 @@ final class Library_Regex_Callback
 		if ($plain === self::ROWS[self::NUMBERED]) return self::NUMBERED;
 		if ($plain === self::ROWS[self::NAMED]) return self::NAMED;
 		if ($plain === self::ROWS[self::OFFSET_NUMBERED]) return self::OFFSET_NUMBERED;
+		if ($plain === self::ROWS[self::OFFSET_NAMED]) return self::OFFSET_NAMED;
 		$application = $type instanceof record_type_definition ? $type->application : null;
 		$origin = $application?->origin;
 		$family = $origin?->standard_family;
@@ -363,7 +378,7 @@ enum library_value: string
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
-				if ($collection?->name === Library_Regex_Offset::VECTOR) return null;
+				if (in_array($collection?->name, [Library_Regex_Offset::VECTOR, Library_Regex_Offset::HASH], true)) return null;
 				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
 					return $writable_collection;
 				}
