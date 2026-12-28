@@ -531,6 +531,12 @@ trait Lowered_Collections
 		$source = $site->receiver;
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
+		if ($carrier instanceof type_nullable_string && carrier_storage::reserved_layout('nullable_string') !== null) {
+			$slot = $source instanceof ast_field_expression ? $this->collection_place($source) : $this->nullable_string_operand($source);
+			$index = $this->value($site->index);
+			$this->function->store($out, $this->function->define(scalar_opcode::string_at, [$this->checked_nullable_text($slot), $index]));
+			return;
+		}
 		[$parameters, $args] = $this->nullable_collection_operands($source, $site->index, false);
 		$read = $type->lower_cpp_index($site->index, $carrier->lower_cpp_borrow('receiver'), 'key');
 		$recipe = new cpp_inline_adapter('nullable_collection_read', $parameters, $site->type_def(), "return $read;", false,
@@ -544,6 +550,13 @@ trait Lowered_Collections
 		$source = $site->receiver;
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
+		if ($site instanceof ast_index_assignment && $carrier instanceof type_nullable_string && carrier_storage::reserved_layout('nullable_string') !== null) {
+			$slot = $this->collection_place($source);
+			$index = $this->value($site->index);
+			$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
+			$this->function->define(scalar_opcode::string_set, [$this->checked_nullable_text($slot), $index, $value]);
+			return;
+		}
 		if (($kind = self::owner_optional($source->type_def())) !== null) {
 			$optional = $this->optional_operand($source, $kind, value_conversion::identity);
 			$index = $site instanceof ast_index_assignment ? $this->hash_key($site->index) : null;

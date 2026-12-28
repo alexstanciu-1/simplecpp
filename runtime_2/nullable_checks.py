@@ -39,6 +39,33 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     case('nullable_text_extract', '''
         $a ?string=null;try{$text string=$a;echo $text;}finally{echo "F";}
     ''',1,'F','carrier_no_value\n')
+    indexing = '''
+        function index():?int {echo "I";return 0;}
+        function replacement():byte {echo "V";return (byte)90;}
+        function make_text():?string {echo "T";return "abc";}
+    '''
+    case('nullable_text_index', indexing + '''
+        $text ?string = "abc";
+        $text[index()] = replacement();
+        echo (int)$text[index()], ":", (int)make_text()[0];
+        $plain string = "ab";
+        $plain[index()] = replacement();
+        echo ":", (int)$plain[index()];
+    ''',out='IVI90:T97IV:I90')
+    case('nullable_text_index_absent', indexing + '''
+        $text ?string = null;
+        $text[index()] = replacement();
+    ''',1,'IV','carrier_no_value\n')
+    case('nullable_text_index_rebind', '''
+        class Box {public ?string $text = "abc";}
+        function replacement(Box &$receiver):byte {
+            $receiver = new Box(); $receiver->text = "new"; return (byte)90;
+        }
+        $original = new Box();
+        $receiver = $original;
+        $receiver->text[0] = replacement($receiver);
+        echo $original->text ?? "absent", "|", $receiver->text ?? "absent";
+    ''',out='Zbc|new')
     case('nullable_text_default_argument', '''
         function pass_text(?string $input=null):?string{return $input;}
         $absent=pass_text();$empty=pass_text("");$present=pass_text("abcdefghijklmnopqrstuvwxyz");

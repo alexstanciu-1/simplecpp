@@ -547,6 +547,14 @@ trait Lowered_String_Output
 		return $place;
 	}
 
+	/** The reserved state is the only representation that cannot be used as ordinary text. */
+	private function checked_nullable_text(scalar_place $slot): scalar_place
+	{
+		$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+		$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
+		return new scalar_place($slot->name, 'string');
+	}
+
 	/** Stabilize a temporary receiver until its checked read completes. */
 	private function string_byte(ast_index_expression $expr): int|string
 	{
@@ -558,8 +566,9 @@ trait Lowered_String_Output
 			}
 		}
 		$conversion = value_conversion::identity;
-		if ($expr->byte_access === byte_index_access::native_member) {
-			$type = $expr->receiver->type_def();
+		$type = $expr->receiver->type_def();
+		if ($expr->byte_access === byte_index_access::native_member
+			&& !($type === type_string::instance() && $this->requirements?->provides('canonical-string'))) {
 			$spelling = $type->lower_cpp_index($expr->index, 'input', 'index');
 			$out = $this->function->place();
 			$this->scoped(function () use ($expr, $type, $spelling, $out, $conversion) {
@@ -584,7 +593,8 @@ trait Lowered_String_Output
 		$index = $this->value($site->index);
 		$type = $site->receiver->type_def();
 		$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
-		if ($site->byte_access === byte_index_access::direct) {
+		if ($site->byte_access === byte_index_access::direct
+			|| ($type === type_string::instance() && $this->requirements?->provides('canonical-string'))) {
 			$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
 			return;
 		}
