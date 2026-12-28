@@ -73,3 +73,17 @@ must fail with the expected diagnostic and return with zero outstanding blocks.
 Use a fixture name and `--smoke` for the first and last failure only. Scope
 the sweep to successful programs whose allocations are all mandatory. This
 supplements the semantic checks that assert exact partial output.
+
+Count current program artifacts from either the replay directory or the staged
+verification directory. This inspects the manifest and checks digests before
+counting. It deliberately omits stale IR, sanitizer rewrites and library
+internals. Aggregate counts sum across programs, including repeated clients.
+Use per-program rows for scaling comparisons. The concrete count identifies
+the compiler's private generic function symbols. Other ordinary method
+definitions still require inspection. Visibility copies are separate from
+owned shared definitions. Text bytes are included in total IR.
+
+```bash
+python3 -B "$q/artifacts.py" "$work/after" "$work/after-artifacts.jsonl"
+python3 -B "$q/artifacts.py" "$work/verification" "$work/suite-artifacts.jsonl"
+```
