@@ -691,7 +691,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
 		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
 		if ($step instanceof lowered_cursor_open) {
-			$vector = $step->contract->private_vector;
+			$vector = $step->contract->vector_frame();
 			if ($step->arguments || !in_array($step->contract->capture_types, $vector ? [['shared']] : [[], ['i64']], true)) {
 				throw new \LogicException('Unsupported cursor capture');
 			}

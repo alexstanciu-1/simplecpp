@@ -22,11 +22,13 @@ final class lowered_cursor_contract
 	public private(set) ?generator_record_collection $record_collection;
 	/** The sole parameter owns a canonical integer-vector snapshot in the LLVM frame. */
 	public private(set) bool $private_vector;
+	/** The sole parameter owns a shared receiver from which traversal pins a vector field. */
+	public private(set) bool $borrowed_vector;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
-		?generator_record_collection $record_collection = null, bool $private_vector = false)
+		?generator_record_collection $record_collection = null, bool $private_vector = false, bool $borrowed_vector = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -39,6 +41,7 @@ final class lowered_cursor_contract
 		}
 		$this->record_collection = $record_collection;
 		$this->private_vector = $private_vector;
+		$this->borrowed_vector = $borrowed_vector;
 	}
 
 	/** METHODS */
@@ -60,6 +63,12 @@ final class lowered_cursor_contract
 	{
 		$kind = $this->capture_types[$position] ?? null;
 		return in_array($kind, ['shared', 'weak', 'unique'], true) ? builtin_drop::from($kind) : null;
+	}
+
+	/** The LLVM cursor owns a snapshot or a shared receiver in either vector mode. */
+	public function vector_frame(): bool
+	{
+		return $this->private_vector || $this->borrowed_vector;
 	}
 
 	/** STATIC METHODS */
@@ -89,20 +98,32 @@ final class lowered_cursor_frame_plan
 			['kind' => 'i32', 'offset' => 0, 'role' => 'resume'],
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
 		];
-		$vector = $producer->contract->private_vector;
+		$vector = $producer->contract->vector_frame();
+		$pin = $producer->contract->borrowed_vector;
 		if ($vector) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
+		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
+		$first_local = count($this->slots);
 		$words = $vector ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
 		$role = !$vector && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
-		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($vector ? 16 : 8) + $i * 8, 'role' => $role];
+		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
 		$this->size = (count($this->slots) - 1) * 8;
 		$this->cleanup = [];
 		foreach ($producer->locals as $slot => $local) {
 			$operation = $local instanceof generator_finalizer ? $local->operation : null;
 			$this->cleanup[] = [
 				'parent' => $producer->parents[$slot],
-				'kind' => $operation === null ? 'destructor' : 'finally',
-				'target' => $operation?->signature->name ?? $local->record,
-				'fields' => array_map(static fn(?generator_word_slot $value): int => $value === null ? 2 : ($vector ? 3 : 2) + $value->index,
+				'kind' => match (true) {
+					$local instanceof generator_owner_slot => 'iteration_pin',
+					$operation === null => 'destructor',
+					default => 'finally',
+				},
+				'target' => $local instanceof generator_owner_slot ? $local->kind->value : ($operation?->signature->name ?? $local->record),
+				'fields' => $local instanceof generator_owner_slot ? [3] : array_map(
+					static fn(generator_owner_slot|generator_word_slot|null $value): int => match (true) {
+						$value === null => 2,
+						$value instanceof generator_owner_slot => 3,
+						default => $first_local + $value->index,
+					},
 					$operation?->arguments ?? []),
 			];
 		}
@@ -156,17 +177,22 @@ final class generator_owner_yield
 /** Address an owning handle retained across suspension and record its release policy. */
 final class generator_owner_slot
 {
+	/** PROPERTIES */
 	public private(set) int $index /** uint32 */;
 	public private(set) builtin_drop $kind;
 	public private(set) bool $parameter;
+	public private(set) bool $iteration_pin;
 
-	public function __construct(int $index /** uint32 */, builtin_drop $kind, bool $parameter = false)
+	/** CONSTRUCTOR */
+	public function __construct(int $index /** uint32 */, builtin_drop $kind, bool $parameter = false, bool $iteration_pin = false)
 	{
 		$this->index = $index;
 		$this->kind = $kind;
 		$this->parameter = $parameter;
+		$this->iteration_pin = $iteration_pin;
 	}
 
+	/** METHODS */
 	public function name(): string
 	{
 		return ($this->parameter ? 'parameter.' : 'owner.') . $this->index;
@@ -709,7 +735,7 @@ final class lowered_generator
 	{
 		$layout = $declarations->collect_layout($capture->type_def()->payload, $this->layouts);
 		if (!$s->item_call && ($layout->fields[$source->field] ?? null) !== 'vector') Scalar_Lowering::unsupported($source);
-		$owner = $this->owner_slots[spl_object_id($s)] = new generator_owner_slot($this->owner_count(), builtin_drop::shared);
+		$owner = $this->owner_slots[spl_object_id($s)] = new generator_owner_slot($this->owner_count(), builtin_drop::shared, iteration_pin: true);
 		$this->parents[] = $parent;
 		$this->locals[] = $owner;
 		$live = count($this->locals);
@@ -1105,19 +1131,23 @@ final class lowered_generator
 		return true;
 	}
 
-	/** Qualify ordinary prepared operations borrowing one owned integer-vector snapshot and word locals. */
-	public function fits_private_vector_frame(): bool
+	/** Qualify prepared operations borrowing an integer-vector snapshot or its pinned shared receiver. */
+	public function fits_integer_vector_frame(): bool
 	{
-		if (!$this->contract->private_vector || $this->contract->capture_types !== ['shared']
+		if (!$this->contract->vector_frame() || $this->contract->capture_types !== ['shared']
 			|| !in_array($this->contract->key_type, [null, 'i64'], true)
-			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || $this->owner_count()
-			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| !in_array($this->contract->value_type, ['i64', 'u8'], true)
+			|| $this->owner_count() !== (int)$this->contract->borrowed_vector || $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
+			if ($this->vector_pin($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
 				|| !$this->vector_operation($local->operation)) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_owner_write && $this->vector_pin($step->target) && $step->activate !== null
+				&& ($this->locals[$step->activate - 1] ?? null) === $step->target
+				&& $step->source instanceof generator_owner_value && $step->source->slot === null && $step->source->require) continue;
 			if ($step instanceof generator_key && !$step->format_integer && $this->vector_word($step->value)) continue;
 			if ($step instanceof generator_word_write && $this->vector_slot($step->slot) && $this->vector_word($step->value)) continue;
 			if ($step instanceof generator_test && $this->vector_word($step->left) && $this->vector_word($step->right)) continue;
@@ -1126,6 +1156,12 @@ final class lowered_generator
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;
+	}
+
+	private function vector_pin(mixed $slot): bool
+	{
+		return $this->contract->borrowed_vector && $slot instanceof generator_owner_slot && !$slot->parameter
+			&& $slot->iteration_pin && $slot->kind === builtin_drop::shared && $slot->index === 0;
 	}
 
 	private function vector_slot(mixed $value): bool
@@ -1149,7 +1185,7 @@ final class lowered_generator
 			|| $signature->output !== 'i64' || $signature->return_origin !== null || $signature->indirect_result() || $signature->shared) return false;
 		foreach ($operation->arguments as $index => $argument) {
 			$kind = $signature->parameter_types[$index] ?? null;
-			if ($argument === null && $kind === 'shared') continue;
+			if ($kind === 'shared' && ($argument === null || $this->vector_pin($argument))) continue;
 			if (!$this->vector_slot($argument) || $kind !== 'i64') return false;
 		}
 		return true;

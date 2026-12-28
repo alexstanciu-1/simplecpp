@@ -150,13 +150,14 @@ final class Lowering_Publication
 							&& ($capture === null || (count($decl->parameters) === 1 && $capture->mode === passing_mode::value
 								&& $capture->type_def() === type_int64::instance()));
 						$capture_type = $capture?->type_def();
-						$private_vector = $unit->requirements->provides('scalar-generator')
-							&& $capture_type instanceof record_type_definition && $capture_type->application?->origin->standard_family === 'vector'
-							&& $capture_type->application->arguments === [type_int64::instance()] && count($decl->parameters) === 1
+						$vector_frame = $unit->requirements->provides('scalar-generator') && count($decl->parameters) === 1
 							&& $capture->mode === passing_mode::value
 							&& in_array($type->iteration_key_type(), [null, type_int64::instance()], true)
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
-						$unit->requirements->require_at(($scalar_frame || $private_vector) ? 'scalar-generator' : 'generator', $decl);
+						$private_vector = $vector_frame && $this->integer_vector($capture_type);
+						$borrowed_vector = $vector_frame && $capture_type instanceof shared_record_type_definition
+							&& $this->has_integer_vector_field($capture_type->payload);
+						$unit->requirements->require_at(($scalar_frame || $private_vector || $borrowed_vector) ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
@@ -195,7 +196,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_vector);
+						}, $value_type, $captures, $record_collection, $private_vector, $borrowed_vector);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
@@ -341,6 +342,19 @@ final class Lowering_Publication
 		}
 	}
 
+	private function integer_vector(?type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
+			&& $type->application->arguments === [type_int64::instance()];
+	}
+
+	/** Only a receiver with a canonical integer-vector field can enter the pinning slice. */
+	private function has_integer_vector_field(record_type_definition $receiver): bool
+	{
+		foreach ($receiver->declaration->fields as $field) if ($this->integer_vector($field->type_def())) return true;
+		return false;
+	}
+
 	/** Publish producer facts before selecting affected caller units.
 	 * @param array<string,bool> $selected
 	 * @param array<string,lowered_cursor_frame_plan> $retained
@@ -359,7 +373,7 @@ final class Lowering_Publication
 				continue;
 			}
 			if (!$symbol->states) $this->lower_cursor($unit, $key, $symbol);
-			if ($symbol->fits_scalar_frame() || $symbol->fits_private_vector_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
+			if ($symbol->fits_scalar_frame() || $symbol->fits_integer_vector_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
 		}
 		ksort($plans, SORT_STRING);
 		foreach ($this->units as $unit) $unit->cursor_plans = $plans;
@@ -396,7 +410,7 @@ final class Lowering_Publication
 			if ($constructor !== null) $constructors[$constructor] = $signature;
 			return $signature;
 		});
-		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame() && !$symbol->fits_private_vector_frame()) {
+		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame() && !$symbol->fits_integer_vector_frame()) {
 			$unit->requirements->require_at('generator', $this->generators[$key]);
 		}
 	}

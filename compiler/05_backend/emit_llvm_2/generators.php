@@ -31,7 +31,12 @@ trait Llvm2_Generators
 			throw new \LogicException('Unqualified scalar cursor layout');
 		}
 		foreach ($plan->slots as $index => $slot) {
-			$kind = $index < 2 ? 'i32' : ($index === 2 && $slot['role'] === 'owned_capture' ? 'ptr' : 'i64');
+			$kind = match (true) {
+				$index < 2 => 'i32',
+				$index === 2 && $slot['role'] === 'owned_capture' => 'ptr',
+				$index === 3 && $slot['role'] === 'iteration_pin' => 'ptr',
+				default => 'i64',
+			};
 			$offset = $index < 2 ? $index * 4 : ($index - 1) * 8;
 			if ($slot['kind'] !== $kind || $slot['offset'] !== $offset) throw new \LogicException('Invalid scalar cursor slot');
 		}
@@ -90,6 +95,11 @@ IR;
 			if ($local instanceof lowered_destructor) {
 				$target = $this->authored_drop($local);
 				$cleanups .= "  call void $target(ptr null)\n";
+			} elseif ($cleanup['kind'] === 'iteration_pin') {
+				$field = $cleanup['fields'][0];
+				$place = "%pin.$index";
+				$cleanups .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
+				$cleanups .= $this->reset_owner($place, "%pin.owner.$index");
 			} else {
 				$signature = $local->operation->signature;
 				$this->imports[$signature->name] = $signature;
@@ -131,8 +141,8 @@ IR;
 	/** Emit resume states and retire the frame capture after the last active cleanup. */
 	private function generator(lowered_generator $generator): string
 	{
-		$vector = $generator->contract->private_vector;
-		if (!$generator->fits_scalar_frame() && !$generator->fits_private_vector_frame()) throw new \LogicException('Invalid cursor frame');
+		$vector = $generator->contract->vector_frame();
+		if (!$generator->fits_scalar_frame() && !$generator->fits_integer_vector_frame()) throw new \LogicException('Invalid cursor frame');
 		$name = $generator->contract->name;
 		$this->cursor_closes[$name] = true;
 		$frame = $this->cursor_frame($name);
@@ -145,8 +155,13 @@ IR;
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 			if (!$vector) $text .= "  %capture = load i64, ptr %input\n";
 		}
+		$first_local = $vector ? 3 : 2;
+		if ($generator->contract->borrowed_vector) {
+			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
+			++$first_local;
+		}
 		for ($slot = 0; $slot < $generator->word_count(); ++$slot) {
-			$field = $slot + ($vector ? 3 : 2);
+			$field = $slot + $first_local;
 			$text .= "  %local.word.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
 		}
 		$text .= "  %resume = load i32, ptr %frame\n  switch i32 %resume, label %closed [\n";
@@ -176,6 +191,10 @@ IR;
 				}
 				if ($step instanceof generator_operation && $step->signature->void) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
+					continue;
+				}
+				if ($step instanceof generator_owner_write) {
+					$text .= $this->cursor_pin_receiver($name, $id, $step->activate);
 					continue;
 				}
 				if ($step instanceof generator_word_write) {
@@ -309,8 +328,11 @@ IR;
 		$layout = $this->result_layout($signature);
 		$call = "%yield.$id";
 		$status = $layout->state($call);
-		$arguments = array_map(static fn(?generator_word_slot $slot): string => $slot === null ? 'ptr %input' : "ptr %local.word.$slot->index",
-			$step->arguments);
+		$arguments = array_map(static fn(generator_owner_slot|generator_word_slot|null $slot): string => match (true) {
+			$slot === null => 'ptr %input',
+			$slot instanceof generator_owner_slot => 'ptr %iteration.pin',
+			default => "ptr %local.word.$slot->index",
+		}, $step->arguments);
 		return "  $call = call {$layout->type()} $target(" . implode(', ', $arguments) . ")\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %computed.fail.$id, label %computed.ok.$id\ncomputed.fail.$id:\n"
 			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
@@ -339,6 +361,20 @@ IR;
 			. "  %ok.$id = icmp eq i64 %status.$id, 0\n"
 			. "  br i1 %ok.$id, label %resume.{$target->state}, label %jump.fail.$id\njump.fail.$id:\n"
 			. $this->cursor_advance_failed($name, $id);
+	}
+
+	/** Check and retain the selected shared receiver before activating its traversal cleanup. */
+	private function cursor_pin_receiver(string $name, string $id, int $active /** uint32 */): string
+	{
+		$this->ownership();
+		$error = self::diagnostic('ownership_empty_access');
+		return "  %pin.owner.$id = load ptr, ptr %input\n"
+			. "  %pin.present.$id = icmp ne ptr %pin.owner.$id, null\n"
+			. "  br i1 %pin.present.$id, label %pin.ok.$id, label %pin.fail.$id\npin.fail.$id:\n"
+			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
+			. $this->cursor_advance_failed($name, $id)
+			. "pin.ok.$id:\n  call void @retain(ptr %pin.owner.$id)\n"
+			. "  store ptr %pin.owner.$id, ptr %iteration.pin\n  store i32 $active, ptr %active\n";
 	}
 
 	/** Retire the capture after lexical drain. Clearing the slot makes later close harmless. */
