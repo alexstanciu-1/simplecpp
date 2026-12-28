@@ -1,0 +1,20 @@
+function step(string &$trace, string $next, string $value): string {
+    $trace .= $next;
+    return $value;
+}
+$args = cli_arguments();
+$trace string = "";
+$destination = str_repeat("old.", 16);
+$alias = $destination;
+$fields vector<string> = ["left;right","a\0b","a'b","q\"w"];
+try {
+    $separator = step($trace, "1", $args[1]);
+    $enclosure = step($trace, "2", $args[2]);
+    $escape = step($trace, "3", $args[3]);
+    $ending = step($trace, "4", "\r\n");
+    $destination = fields\csv_row_full($fields, $separator, $enclosure, $escape, $ending);
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $trace,"|",$destination,"|",$alias;
+}

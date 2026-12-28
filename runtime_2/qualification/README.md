@@ -36,6 +36,15 @@ in a separate output directory to exercise the optional installed source package
 This uses the frozen sources and expected output. Keep this supplemental result
 separate from ordinary collection-only coverage.
 
+Use a fresh stage with target metadata and the text archive to qualify the private CSV
+row formatter. This check publishes the five formatting arities in a disposable
+ordinary archive, detaches its sources and exercises the preview bytes and control
+diagnostics without activating the I/O module.
+
+```bash
+python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
+```
+
 The separate binary64 qualification uses the emitted stream fixture from the
 installed checks. It replaces only the test entry point to supply exact bit
 patterns. The generated writer and its actual provider execute normally.
