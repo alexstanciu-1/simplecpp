@@ -165,7 +165,8 @@ final class lowered_runtime_call implements lowered_operation
 		if ($binding instanceof borrowed_slot_function || $binding instanceof Collection_IO) $binding = $binding->binding;
 		$signature = $binding->physical_signature();
 		if (isset($signature['pack'])) {
-			$this->pack = new lowered_argument_pack($signature['pack'], count($binding->parameters), $parameters);
+			$start = $binding instanceof mysqli_id_slice_binding ? $binding->required_parameters : count($binding->parameters);
+			$this->pack = new lowered_argument_pack($signature['pack'], $start, $parameters);
 		}
 		$this->declaration = [$binding->service_name ?? $binding->name(), $binding->adapter_flavor,
 			$policy_argument === null ? null : $binding->policy_name, $signature['inputs'], $signature['result']];
@@ -277,7 +278,7 @@ trait Lowered_Runtime_Calls
 			$fn = $site->runtime_binding();
 		}
 		if ($fn instanceof library_function || $fn instanceof runtime_byte_operation || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
-		if ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding) return $fn;
+		if ($fn instanceof mysqli_id_slice_binding || ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding)) return $fn;
 		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
@@ -377,6 +378,41 @@ trait Lowered_Runtime_Calls
 		return new lowered_runtime_call($binding->symbol, '', $arguments, $destination, binding: $binding);
 	}
 
+	/** The vector owner is borrowed after all the ordinary operands have run. */
+	private function mysqli_id_slice_call(mysqli_id_slice_binding $binding, ast_call_expression $site,
+		?scalar_place $destination): lowered_runtime_call
+	{
+		$this->requirements?->require_at(mysqli_id_slice_binding::SERVICE, $site);
+		$source = $site->receiver ?? throw new \LogicException('ID slice requires prepared receiver');
+		$stable_receiver = ($site->stable_reads & 1) !== 0;
+		if ($site->conversion(0) & value_conversion::EXTRACT) {
+			$receiver = $this->checked_record_payload($source);
+			if (!$stable_receiver) $receiver = $this->stage_record($receiver);
+		} else {
+			$receiver = $stable_receiver ? $this->record_source($source) : $this->snapshot_record($binding->parameters[0], $source);
+		}
+		$arguments = [new lowered_runtime_argument('mysqli_stmt', $receiver)];
+		foreach (array_slice($site->arguments, 1, null, true) as $index => $argument) {
+			$slot = $index + 1;
+			$type = $binding->parameters[$slot];
+			$conversion = $site->conversion($slot);
+			if ($type === type_string::instance()) {
+				$stable = $index === array_key_last($site->arguments) || (($site->stable_reads ?? 0) & (1 << $slot));
+				$operand = new lowered_runtime_argument('string', $this->reader_string($argument, $conversion, $stable));
+			} elseif ($type === type_null::instance()) {
+				$operand = new lowered_runtime_argument('null', 0);
+			} else {
+				$kind = $type === type_float64::instance() ? 'float64_bits' : 'int';
+				$operand = new lowered_runtime_argument($kind, $this->word_operand($type, $argument, $conversion));
+			}
+			$arguments[$slot] = $operand;
+		}
+		$ids = $this->reference($site->arguments[0]);
+		$arguments[1] = new lowered_runtime_argument('sequence', $this->collection_prefix($ids, $binding->parameters[1]));
+		ksort($arguments);
+		return new lowered_runtime_call($binding->symbol, '', $arguments, $destination, binding: $binding);
+	}
+
 	/** SDK publication and application calls must agree on writable physical arguments. */
 	public static function native_parameter_kind(type_definition $type, runtime_function $fn, int $slot, string $storage): string
 	{
@@ -407,6 +443,9 @@ trait Lowered_Runtime_Calls
 		if ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding
 			&& $site instanceof ast_call_expression) {
 			return $this->mysqli_retained_call($fn, $site, $destination);
+		}
+		if ($fn instanceof mysqli_id_slice_binding && $site instanceof ast_call_expression) {
+			return $this->mysqli_id_slice_call($fn, $site, $destination);
 		}
 		$args = [];
 		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
@@ -652,6 +691,7 @@ trait Lowered_Runtime_Calls
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn->symbol === 'mysqli.retained_stage') $this->requirements?->require_at(mysqli_retained_binding::SERVICE, $site);
+		if ($fn->symbol === 'mysqli.id_slice_execute') $this->requirements?->require_at(mysqli_id_slice_binding::SERVICE, $site);
 		if ($fn->service_name === 'datetime-clock') $this->requirements?->require_at('datetime-clock', $site);
 		if (in_array($fn->service_name, ['datetime-utc-calendar', 'datetime-local-calendar'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);

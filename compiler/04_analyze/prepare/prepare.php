@@ -3836,6 +3836,11 @@ final class Preparation
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 		$availability = $call->root()->type_availability;
 		if ($runtime instanceof runtime_function) $runtime = $this->project_runtime_call($call, $runtime);
+		if ($runtime instanceof mysqli_id_slice_binding) {
+			$parameters = $runtime->parameters;
+			$parameters[1] = $this->runtime_collection($parameters[1], $call);
+			$runtime = $runtime->with_inputs($parameters, $runtime->header);
+		}
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
@@ -4044,7 +4049,9 @@ final class Preparation
 			if ($tail_input) {
 				$this->value($argument);
 				$type = $argument->type_def();
-				if (!isset($runtime->value_tail_types[$type::class])) {
+				if (!isset($runtime->value_tail_types[$type::class])
+					|| ($runtime instanceof mysqli_id_slice_binding && $type === type_null::instance()
+						&& !$argument instanceof ast_keyword_expression)) {
 					throw new diagnostic($argument->source(), $argument->byte_start(), 'Unsupported scalar argument for ' . $call->name);
 				}
 				$tail_types[] = $type;
@@ -4087,9 +4094,16 @@ final class Preparation
 			elseif (!$tail_input && !isset($prepared_rule_operands[$index]) && $argument !== $prepared && $argument !== $prepared_php_callback && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
 				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
 			}
+			if ($runtime instanceof mysqli_id_slice_binding && $slot === $runtime->borrowed_local) {
+				if (!$argument instanceof ast_name_expression || $argument->local_binding() === null) {
+					throw new diagnostic($argument->source(), $argument->byte_start(), 'execute_id_slice requires a named vector<int> local or parameter');
+				}
+				$borrows[] = $argument;
+			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);
 				if (($alias !== null && in_array($runtime->required_module, ['runtime-process', 'runtime-mysqli'], true) && $runtime->receiver_method)
+					|| $runtime instanceof mysqli_id_slice_binding
 					|| ($runtime instanceof borrowed_slot_function && $runtime->binding instanceof mysqli_retained_binding)) {
 					if ($conversions === []) $conversions = array_fill(0, count($operands), value_conversion::identity);
 					$conversions[$index] = value_conversion::EXTRACT | value_conversion::identity;

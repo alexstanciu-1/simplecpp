@@ -525,3 +525,61 @@ int64_t scpp_mysqli_retained_execute(int64_t token, int64_t capture) {
     MYSQL_STMT *stmt = statement(token);
     return mysql_stmt_bind_param(stmt, (MYSQL_BIND *)(uintptr_t)capture) == 0 && mysql_stmt_execute(stmt) == 0;
 }
+
+/* These are the published scalar-tail tag positions, with text already viewed by the caller. */
+enum scpp_mysqli_value_kind { scpp_mysqli_integer, scpp_mysqli_real, scpp_mysqli_text, scpp_mysqli_null };
+
+struct scpp_mysqli_value {
+    uint64_t kind;
+    union { int64_t integer; double real; } number;
+    const char *data;
+    unsigned long count;
+};
+
+_Static_assert(sizeof(struct scpp_mysqli_value) == 32 && offsetof(struct scpp_mysqli_value, number) == 8
+    && offsetof(struct scpp_mysqli_value, data) == 16 && offsetof(struct scpp_mysqli_value, count) == 24,
+    "mysqli private scalar-tail value");
+
+int64_t scpp_mysqli_id_slice_execute(int64_t token, int64_t ids, int64_t offset, int64_t count,
+    const char *types, int64_t tail, int64_t tail_count) {
+    MYSQL_STMT *stmt = statement(token);
+    const size_t total = (size_t)count + (size_t)tail_count;
+    if (!total) return mysql_stmt_execute(stmt) == 0;
+    MYSQL_BIND *bindings = calloc(total, sizeof(*bindings));
+    if (!bindings) return -3;
+    const int64_t *data = (const int64_t *)(uintptr_t)ids;
+    const struct scpp_mysqli_value *values = (const struct scpp_mysqli_value *)(uintptr_t)tail;
+    for (int64_t i = 0; i < count; ++i) {
+        bindings[i].buffer_type = MYSQL_TYPE_LONGLONG;
+        bindings[i].buffer = (void *)(data + offset + i);
+    }
+    int64_t result = -1;
+    for (int64_t i = 0; i < tail_count; ++i) {
+        MYSQL_BIND *bind = &bindings[count + i];
+        const char code = types[i];
+        const struct scpp_mysqli_value *value = &values[i];
+        if (code != 'i' && code != 'd' && code != 's' && code != 'b') {
+            result = -2;
+            goto finished;
+        }
+        if (value->kind == scpp_mysqli_null) {
+            bind->buffer_type = MYSQL_TYPE_NULL;
+        } else if (code == 'i' && value->kind == scpp_mysqli_integer) {
+            bind->buffer_type = MYSQL_TYPE_LONGLONG;
+            bind->buffer = (void *)&value->number.integer;
+        } else if (code == 'd' && value->kind == scpp_mysqli_real) {
+            bind->buffer_type = MYSQL_TYPE_DOUBLE;
+            bind->buffer = (void *)&value->number.real;
+        } else if ((code == 's' || code == 'b') && value->kind == scpp_mysqli_text) {
+            bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
+            bind->buffer = (void *)value->data;
+            bind->buffer_length = value->count;
+        } else {
+            goto finished;
+        }
+    }
+    result = mysql_stmt_bind_param(stmt, bindings) == 0 && mysql_stmt_execute(stmt) == 0;
+finished:
+    free(bindings);
+    return result;
+}

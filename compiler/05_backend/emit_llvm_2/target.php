@@ -58,6 +58,7 @@ final class Llvm2_Target
 		$services['mysqli-connector-companion'] = 'llvm';
 		$services[Runtime_Requirements::MYSQLI_CURSOR] = 'llvm';
 		$services[mysqli_retained_binding::SERVICE] = 'llvm';
+		$services[mysqli_id_slice_binding::SERVICE] = 'llvm';
 		$services['mysqli-query-result'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';

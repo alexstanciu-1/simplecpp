@@ -1,0 +1,6 @@
+// Only the compiler may supply the checked canonical vector view and scalar tail.
+export function db_id_slice_bridge(const mysqli_stmt &$stmt, int $ids, int $size, int $offset, int $count,
+    const string &$types, int $tail, int $tail_count): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner !== null && $owner->execute_id_slice($ids, $size, $offset, $count, $types, $tail, $tail_count);
+}

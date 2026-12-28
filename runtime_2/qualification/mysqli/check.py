@@ -27,6 +27,8 @@ parser.add_argument('--native-cursor-allocation', type=Path)
 parser.add_argument('--native-direct-cursor', type=Path)
 parser.add_argument('--native-direct-locale', type=Path)
 parser.add_argument('--native-retained-slots', type=Path)
+parser.add_argument('--native-id-slice', type=Path)
+parser.add_argument('--prior-retained-slots', type=Path)
 parser.add_argument('--prior-direct-cursors', type=Path)
 parser.add_argument('--prior-prepared-cursors', type=Path)
 parser.add_argument('--prior-prepared-results', type=Path)
@@ -125,6 +127,8 @@ shutil.copyfile(here/'direct_cursor_rows.phs', direct_cursor/'direct.phs')
 direct_locale = app('mysqli direct cursor locale', (here/'direct_cursor_locale.phs').read_text())
 retained = app('mysqli PHP retained slots', (here/'retained_slots.phs').read_text())
 retained_fault = app('mysqli retained slot denial', (here/'retained_slot_denial.phs').read_text())
+id_slice = app('mysqli ID slice', (here/'id_slice.phs').read_text(), sources=['main.phs', 'id_slice_rows.phs'])
+shutil.copyfile(here/'id_slice_rows.phs', id_slice/'id_slice_rows.phs')
 original = json.loads(catalog.read_bytes())
 assert 'mysqli' not in original['modules']
 run(launch, 'check', project, code=1, stderr=b'Unknown submodule: runtime::mysqli')
@@ -153,6 +157,8 @@ assert report['functions']['db_open_typed_cursor']['abi'] == 'ordinary-opaque-re
 assert report['functions']['db_retained_slot_bridge']['abi'] == 'ordinary-opaque-record-v1'
 assert 'mysqli-prepared-cursor-v1' in report['services']
 assert 'mysqli-retained-slot-proof-v1' in report['services']
+assert report['functions']['db_id_slice_bridge']['abi'] == 'ordinary-opaque-record-v1'
+assert 'mysqli-id-slice-v1' in report['services']
 assert 'boxed-table-archive-v1' not in report['services']
 assert 'composed-elements' in report['services']
 assert report['functions']['db_query']['abi'] == 'ordinary-opaque-record-v1'
@@ -257,6 +263,9 @@ try:
     with database() as sock:
         cursor_trace = b'streamed|drained|alias|range|multi|final|counted'
         retained_trace = b'current|binary|rollback|rebind|retry|closed'
+        slice_trace = b'frozen|ordered|released|null|bounds|retry|receiver|diagnostics|retained'
+        if args.native_id_slice:
+            assert run(args.native_id_slice.resolve(), sock) == slice_trace
         if args.native_retained_slots:
             assert run(args.native_retained_slots.resolve(), sock) == retained_trace
         if args.native_direct_locale:
@@ -284,6 +293,7 @@ try:
         if args.native_prepared_allocation:
             prepared_denial(args.native_prepared_allocation.resolve(), sock, native=True)
         for mode in ('debug', 'release'):
+            assert run(build(id_slice, archive, mode), sock) == slice_trace
             assert run(build(retained, archive, mode), sock) == retained_trace
             executable = build(retained_fault, archive, mode)
             for reason, inspections in (('stage', b'2'), ('capture', b'1')):
@@ -365,6 +375,21 @@ echo "detached|typed";
 ''', dependencies={'runtime-mysqli':{'path':str(detached)}})
         assert run(build(detached_cursor, detached/generation/archive.name), sock) == b'detached|typed'
 
+        if args.prior_retained_slots:
+            prior = args.prior_retained_slots.resolve()
+            old = (prior/'module.json').read_bytes()
+            pin = json.loads(old)['publication']
+            shutil.copytree(prior/pin, package/pin, dirs_exist_ok=True)
+            old_report = json.loads((package/pin/'interface.json').read_bytes())
+            old_archive, = old_report['archives']
+            try:
+                selection.write_bytes(old)
+                assert run(build(retained, package/pin/(old_archive + '.a')), sock) == retained_trace
+                run(launch, 'check', id_slice, code=1, stderr=b'Unknown method mysqli_stmt::execute_id_slice')
+            finally:
+                selection.write_bytes(selected)
+
+
         if args.prior_direct_cursors:
             prior = args.prior_direct_cursors.resolve()
             old = (prior/'module.json').read_bytes()
@@ -418,6 +443,10 @@ reject(lambda data: data['services'].remove('mysqli-retained-slot-proof-v1'),
        b'Incompatible Runtime 2 mysqli exports')
 reject(lambda data: data['functions']['db_retained_slot_bridge']['parameters'][2].update(name='address'),
        b'Incompatible Runtime 2 mysqli exports')
+reject(lambda data: data['services'].remove('mysqli-id-slice-v1'),
+       b'Incompatible Runtime 2 mysqli exports')
+reject(lambda data: data['functions']['db_id_slice_bridge']['parameters'][1].update(name='address'),
+       b'Incompatible Runtime 2 mysqli exports')
 damaged = archive.read_bytes()
 try:
     archive.write_bytes(b'changed')
@@ -430,7 +459,7 @@ try:
     run(launch, 'check', project, code=1, stderr=b'archive')
 finally:
     absent.rename(archive)
-build(retained, archive)
+build(id_slice, archive)
 
 for name, text, failure, options in (
     ('private connector', 'db_native_init();', b'Unknown function: db_native_init', {}),
@@ -479,6 +508,26 @@ run(launch, 'check', app('raw archive bridge', raw, dependencies={'runtime-mysql
     code=1, stderr=b'Unknown function: db_retained_slot_bridge')
 run(launch, 'check', app('raw native slot stage', 'db_native_retained_stage();'),
     code=1, stderr=b'Unknown function: db_native_retained_stage')
+
+for name, suffix, diagnostic in (
+    ('ID slice vector literal', '$s->execute_id_slice([1],0,1,"");', b'requires a named vector<int>'),
+    ('ID slice temporary vector', 'function ids(): vector<int> { $v vector<int> = [2]; return $v; } '
+     '$s->execute_id_slice(ids(),0,1,"");', b'requires a named vector<int>'),
+    ('ID slice string vector', '$v vector<string> = ["2"]; $s->execute_id_slice($v,0,1,"");', b'requires vector'),
+    ('ID slice bool tail', '$v vector<int> = [1]; $s->execute_id_slice($v,0,1,"i",false);',
+     b'Unsupported scalar argument for execute_id_slice'),
+    ('ID slice missing format', '$v vector<int> = [1]; $s->execute_id_slice($v,0,1);', b'Argument count mismatch'),
+):
+    run(launch, 'check', app(name, origin + suffix), code=1, stderr=diagnostic)
+build(app('PHP ID slice without general API',
+          origin + '$ids vector<int> = [7]; $s->execute_id_slice($ids,0,1,"");', general_api=False), archive)
+raw_slice = 'db_id_slice_bridge();'
+run(launch, 'check', app('raw catalog ID slice bridge', raw_slice), code=1, stderr=b'Unknown function: db_id_slice_bridge')
+run(launch, 'check', app('raw archive ID slice bridge', raw_slice, dependencies={'runtime-mysqli':{'path':str(package)}}),
+    code=1, stderr=b'Unknown function: db_id_slice_bridge')
+run(launch, 'check', app('raw ID slice host staging', 'db_native_id_slice_execute();'),
+    code=1, stderr=b'Unknown function: db_native_id_slice_execute')
+
 
 php_only = app('mysqli PHP without general API', '''
 $db = new mysqli();
@@ -571,4 +620,4 @@ if args.prior_prepared_cursors:
 
 numeric = app('unrelated numeric client', 'echo 42;', dependencies={'runtime':{'modules':['numeric']}})
 assert run(build(numeric)) == b'42'
-print('mysqli detached results, typed cursors, retained slots, allocation rollback and prior pins verified')
+print('mysqli detached results, typed cursors, retained slots, ID slices and prior pins verified')

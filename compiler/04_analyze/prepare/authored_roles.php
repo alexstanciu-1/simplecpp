@@ -788,7 +788,7 @@ final class Authored_Roles
 			ksort($records);
 			if (!in_array(Runtime_Requirements::MYSQLI_CURSOR, $package->services ?? [], true)) throw $invalid;
 		}
-		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47, 48], true)
+		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47, 48, 49], true)
 			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
 		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
 		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
@@ -866,12 +866,21 @@ final class Authored_Roles
 				receiver_method: true, retains_receiver: false, required_module: 'runtime-mysqli', synchronous_reader: true);
 			$bindings[$name] = [$source, [count($inputs)=>$export]];
 		}
-		if ($count === 48) {
+		if ($count >= 48) {
 			if (!in_array(mysqli_retained_binding::SERVICE, $package->services ?? [], true)) throw $invalid;
 			$bridge = self::verified_export($package, mysqli_retained_binding::BRIDGE,
 				[$stmt, $text, $word, $word, $word], ['stmt', 'types', 'slots', 'count', 'text_view'],
 				type_bool::instance(), 3, $invalid);
 			$bindings['@retained-probe'] = [new mysqli_retained_binding($stmt, $bridge), []];
+		}
+
+		if ($count === 49) {
+			if (!in_array(mysqli_id_slice_binding::SERVICE, $package->services ?? [], true)) throw $invalid;
+			$bridge = self::verified_export($package, mysqli_id_slice_binding::BRIDGE,
+				[$stmt, $word, $word, $word, $word, $text, $word, $word],
+				['stmt', 'ids', 'size', 'offset', 'count', 'types', 'tail', 'tail_count'],
+				type_bool::instance(), 33, $invalid);
+			$bindings['@id-slice'] = [new mysqli_id_slice_binding($stmt, $bridge), []];
 		}
 
 		return $bindings;

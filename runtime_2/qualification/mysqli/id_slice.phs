@@ -1,0 +1,94 @@
+function slice_offset(int &$calls): int { $calls = $calls * 10 + 1; return 0; }
+function slice_count(int &$calls): int { $calls = $calls * 10 + 2; return 1; }
+function slice_type_code(string &$format, int &$calls): string { $calls = $calls * 10 + 3; return $format; }
+function slice_last_tail(vector<int> &$ids, string &$saved, string &$format, int &$calls): string {
+    $calls = $calls * 10 + 4;
+    $ids[0] = 81;
+    $saved = "later";
+    $format = "ii";
+    return "";
+}
+
+function slice_rebind(mysqli_stmt &$stmt, mysqli_stmt $replacement): int {
+    $stmt = $replacement;
+    return 17;
+}
+
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "mysql", 0, $cli[1]);
+$frozen = verify_id_slice($db);
+if ($frozen !== 0) { return $frozen; }
+echo "frozen|";
+
+$empty_ids vector<int> = [];
+$zero mysqli_stmt = $db->prepare("SELECT 17");
+if (!$zero->execute_id_slice($empty_ids,0,0,"")) { return 61; }
+$none mysqli_cursor = $zero->open_typed_cursor(new mysqli_layout("i"));
+if ($none->advance() !== 1 || $none->get_int(0) !== 17 || !$none->close()) { return 62; }
+$nulls mysqli_stmt = $db->prepare("SELECT ?,?,?,?");
+if (!$nulls->execute_id_slice($empty_ids,0,0,"idsb",null,null,null,null)) { return 63; }
+$null_row mysqli_cursor = $nulls->open_typed_cursor(new mysqli_layout("idss"));
+if ($null_row->advance() !== 1 || !$null_row->is_null(0) || !$null_row->is_null(1)
+    || !$null_row->is_null(2) || !$null_row->is_null(3) || !$null_row->close()) { return 64; }
+$ids vector<int> = [-9223372036854775807 - 1, 23, 9223372036854775807];
+$ordered mysqli_stmt = $db->prepare("SELECT ?,?,?");
+$format = "bs";
+$first = "A\0" . chr(255);
+$effects = 0;
+if (!$ordered->execute_id_slice($ids, slice_offset($effects), slice_count($effects), slice_type_code($format,$effects),
+    $first, slice_last_tail($ids,$first,$format,$effects)) || $effects !== 1234) { return 65; }
+$ids->clear();
+$order_result mysqli_cursor = $ordered->open_typed_cursor(new mysqli_layout("iss"));
+if ($order_result->advance() !== 1 || $order_result->get_int(0) !== 81
+    || $order_result->get_string(1) !== ("A\0" . chr(255)) || $order_result->is_null(2)
+    || $order_result->get_string(2) !== "" || !$order_result->close()) { return 66; }
+echo "ordered|released|";
+
+$bounded mysqli_stmt = $db->prepare("SELECT ?,?");
+$bounds vector<int> = [-9223372036854775807 - 1, 9223372036854775807];
+if (!$bounded->execute_id_slice($bounds,0,2,"")) { return 67; }
+if ($bounded->execute_id_slice($bounds,1,9223372036854775807,"") || $bounded->errno !== 1
+    || $bounded->error !== "ID slice out of range") { return 68; }
+$unread = $bounded->open_typed_cursor(new mysqli_layout("ii"));
+if (is_success($unread)) { return 69; }
+if ($bounded->execute_id_slice($bounds,2,0,"iz",1,null) || $bounded->error !== "invalid binding type") { return 70; }
+if ($bounded->execute_id_slice($bounds,2,0,"ii",1,"2") || $bounded->error !== "bound argument type mismatch") { return 71; }
+if ($bounded->execute_id_slice($bounds,2,0,"i\0",1,null) || $bounded->error !== "invalid binding type") { return 72; }
+if ($bounded->execute_id_slice($bounds,2,0,"i",1) || $bounded->error !== "bound argument count mismatch") { return 73; }
+if (!$bounded->execute_id_slice($bounds,0,2,"") || $bounded->errno !== 0) { return 74; }
+$limits mysqli_cursor = $bounded->open_typed_cursor(new mysqli_layout("ii"));
+if ($limits->advance() !== 1 || $limits->get_int(0) !== -9223372036854775807 - 1
+    || $limits->get_int(1) !== 9223372036854775807 || !$limits->close()) { return 75; }
+$first_stmt mysqli_stmt = $db->prepare("SELECT ?");
+$first_alias = $first_stmt;
+$second_stmt mysqli_stmt = $db->prepare("SELECT 23");
+if (!$first_stmt->execute_id_slice($bounds,0,0,"i",slice_rebind($first_stmt,$second_stmt))) { return 76; }
+$original_receiver mysqli_cursor = $first_alias->open_typed_cursor(new mysqli_layout("i"));
+if ($original_receiver->advance() !== 1 || $original_receiver->get_int(0) !== 17 || !$original_receiver->close()) { return 77; }
+if (!$first_stmt->execute_id_slice($empty_ids,0,0,"")) { return 78; }
+$replacement_receiver mysqli_cursor = $first_stmt->open_typed_cursor(new mysqli_layout("i"));
+if ($replacement_receiver->advance() !== 1 || $replacement_receiver->get_int(0) !== 23 || !$replacement_receiver->close()) { return 79; }
+$created = $db->query("CREATE TEMPORARY TABLE scpp_id_slice_ids (id BIGINT PRIMARY KEY)");
+if ($db->errno !== 0 || is_success($created)) { return 80; }
+$write mysqli_stmt = $db->prepare("INSERT INTO scpp_id_slice_ids VALUES (?)");
+if (!$write->execute_id_slice($bounds,0,1,"") || $write->affected_rows !== 1 || $db->affected_rows !== 1) { return 81; }
+if ($write->execute_id_slice($bounds,0,1,"") || $write->errno !== 1062 || $db->errno !== 0
+    || $db->transaction_status()->available) { return 82; }
+$bad_column = $db->query("SELECT scpp_id_slice_missing_column");
+if (is_success($bad_column) || $db->errno !== 1054) { return 83; }
+if ($write->execute_id_slice($bounds,-1,1,"") || $write->errno !== 1 || $db->errno !== 1054) { return 84; }
+if (!$write->execute_id_slice($bounds,1,1,"") || $write->errno !== 0 || $db->errno !== 0
+    || !$db->transaction_status()->available || $db->affected_rows !== 1) { return 85; }
+
+$shared mysqli_stmt = $db->prepare("SELECT ?");
+$bound int = 6;
+if (!$shared->bind_param("i", $bound) || !$shared->execute_id_slice($bounds,0,1,"")) { return 86; }
+$borrowed_value mysqli_cursor = $shared->open_typed_cursor(new mysqli_layout("i"));
+if ($borrowed_value->advance() !== 1 || $borrowed_value->get_int(0) !== -9223372036854775807 - 1
+    || !$borrowed_value->close()) { return 87; }
+$bound = 7;
+if (!$shared->execute()) { return 88; }
+$retained_value mysqli_cursor = $shared->open_typed_cursor(new mysqli_layout("i"));
+if ($retained_value->advance() !== 1 || $retained_value->get_int(0) !== 7 || !$retained_value->close()) { return 89; }
+$db->close();
+echo "null|bounds|retry|receiver|diagnostics|retained";

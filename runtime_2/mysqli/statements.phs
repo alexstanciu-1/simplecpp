@@ -68,6 +68,7 @@ class MySqliStatement {
         if (!$this->ready() || $connection === null) { return false; }
         $retained = $this->retained_slots;
         $capture = $retained === 0 ? 0 : db_native_retained_capture($retained);
+        $executed = 0;
         try {
             // Discard the prior response after the new arguments have been captured.
             $this->pending_rows = false;
@@ -77,14 +78,40 @@ class MySqliStatement {
             }
             $executed = $capture === 0 ? db_native_stmt_execute($this->token)
                 : db_native_retained_execute($this->token, $capture);
-            if ($executed === 0) {
-                $connection->statement_failed();
-                $error = db_native_stmt_errno($this->token);
-                $message = db_native_stmt_error($this->token);
-                return $this->fail($error, move($message));
-            }
         } finally {
             db_native_retained_drop($capture);
+        }
+        return $this->finish_execute($connection, $executed);
+    }
+
+    public function execute_id_slice(int $ids, int $size, int $offset, int $count, const string &$types,
+        int $tail, int $tail_count): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        $this->pending_rows = false;
+        // Newer Connector/C returns CR_STMT_NO_RESULT when there is nothing to discard.
+        if (db_native_stmt_free_checked($this->token) !== 0 && db_native_stmt_errno($this->token) !== 5025) {
+            return $this->finish_execute($connection, 0);
+        }
+        if ($offset < 0 || $count < 0 || $offset > $size || $count > $size - $offset) {
+            return $this->fail(1, "ID slice out of range");
+        }
+        $total = db_native_stmt_param_count($this->token);
+        if (strlen($types) !== $tail_count || $tail_count > $total || $count !== $total - $tail_count) {
+            return $this->fail(1, "bound argument count mismatch");
+        }
+        $executed = db_native_id_slice_execute($this->token, $ids, $offset, $count, $types, $tail, $tail_count);
+        if ($executed === -2) { return $this->fail(1, "invalid binding type"); }
+        if ($executed === -1) { return $this->fail(1, "bound argument type mismatch"); }
+        return $this->finish_execute($connection, $executed);
+    }
+
+    private function finish_execute(MySqliConnection $connection, int $executed): bool {
+        if ($executed === 0) {
+            $connection->statement_failed();
+            $error = db_native_stmt_errno($this->token);
+            $message = db_native_stmt_error($this->token);
+            return $this->fail($error, move($message));
         }
 
         $this->errno = 0;

@@ -1137,3 +1137,20 @@ final class mysqli_retained_binding extends runtime_function
 			service_name: self::SERVICE);
 	}
 }
+
+/** One synchronous ID slice with the preview's exact scalar-tail domain. */
+final class mysqli_id_slice_binding extends runtime_function
+{
+	public const string SERVICE = 'mysqli-id-slice-v1';
+	public const string BRIDGE = 'db_id_slice_bridge';
+
+	public function __construct(type_definition $stmt, library_function $bridge)
+	{
+		$ids = library_collection::for_identity('vector<int64>') ?? throw new \LogicException('Missing canonical integer vector');
+		$word = type_int64::instance();
+		parent::__construct('execute_id_slice', [$stmt, $ids, $word, $word, type_string::instance()],
+			type_bool::instance(), $bridge->symbol, '', const_reference_mask: 19, receiver_method: true, retains_receiver: false,
+			required_module: 'runtime-mysqli', value_tail_types: [type_int64::class=>true, type_float64::class=>true,
+				type_string::class=>true, type_null::class=>true], borrowed_local: 1, synchronous_reader: true, service_name: self::SERVICE);
+	}
+}

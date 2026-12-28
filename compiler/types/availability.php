@@ -764,6 +764,7 @@ final class type_availability
 			'retained_drop'=>[[$word], type_void::instance(), 0, 0],
 			'retained_capture'=>[[$word], $word, 0, 0],
 			'retained_execute'=>[[$word, $word], $word, 0, 0],
+			'id_slice_execute'=>[[$word, $word, $word, $word, $text, $word, $word], $word, 16, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -804,8 +805,9 @@ final class type_availability
 	public function mysqli_member(type_definition $type, string $name, flavor $flavor, string $surface): ?runtime_function
 	{
 		if ($flavor !== flavor::php) return null;
-		if ($surface === 'method' && $name === 'bind_param') {
-			$binding = $this->runtime_mysqli['@retained-probe'][0] ?? null;
+		if ($surface === 'method' && in_array($name, ['bind_param', 'execute_id_slice'], true)) {
+			$key = $name === 'bind_param' ? '@retained-probe' : '@id-slice';
+			$binding = $this->runtime_mysqli[$key][0] ?? null;
 			return ($binding?->parameters[0] ?? null) === $type ? $binding : null;
 		}
 		$operation = $type->name === 'mysqli_stmt' ? match ($surface) {
@@ -1555,8 +1557,9 @@ final class type_availability
 	public function imported(string $key): library_function|library_generic|null
 	{
 		$value = $this->imports[$key] ?? null;
-		return $key === 'func:' . mysqli_retained_binding::BRIDGE && $value instanceof library_function
-			&& $value->symbol === library_function::identity('runtime-mysqli', mysqli_retained_binding::BRIDGE) ? null : $value;
+		return $value instanceof library_function
+			&& in_array($key, ['func:' . mysqli_retained_binding::BRIDGE, 'func:' . mysqli_id_slice_binding::BRIDGE], true)
+			&& $value->symbol === library_function::identity('runtime-mysqli', substr($key, 5)) ? null : $value;
 	}
 
 	/** Supply a prepared PHP variant only for its public source binding and exact output. */

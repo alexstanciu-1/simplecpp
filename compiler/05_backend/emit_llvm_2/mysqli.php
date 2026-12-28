@@ -36,11 +36,9 @@ trait Llvm2_MySqli
 				. "  %used = sub i64 %retained.size, 1\n  %length = select i1 %empty, i64 0, i64 %used\n"
 				. "  store ptr %data, ptr %data_out\n  store i64 %length, ptr %length_out\n  ret void\n}\n";
 		}
-		$this->globals['llvm.stacksave.p0'] = "declare ptr @llvm.stacksave.p0()\n";
-		$this->globals['llvm.stackrestore.p0'] = "declare void @llvm.stackrestore.p0(ptr)\n";
 		$shape = '{i64, ptr}';
 		$count = count($slots);
-		$text = "  $id.stack = call ptr @llvm.stacksave.p0()\n  $id.slots = alloca [$count x $shape], align 8\n";
+		$text = $this->mysqli_argument_pack($id, $shape, $count);
 		foreach ($slots as $i => $slot) {
 			[$code, $allowed] = match ($slot->kind) {
 				'int_ref' => [105, ['i64']],
@@ -56,20 +54,95 @@ trait Llvm2_MySqli
 				. "  $id.address.$i = getelementptr $shape, ptr $id.slots, i64 $i, i32 1\n"
 				. "  store i64 $code, ptr $id.kind.$i\n  store ptr $address, ptr $id.address.$i\n";
 		}
+		$text .= "  $id.pack = ptrtoint ptr $id.slots to i64\n";
+		return $text . $this->mysqli_bridge_call($bridge, $step, $id, [
+			['ptr', self::operand($receiver->value)], ['ptr', self::operand($codes->value)],
+			['i64', "$id.pack"], ['i64', (string)$count], ['i64', "ptrtoint (ptr $text_view to i64)"],
+		]);
+	}
+
+	/** Complete the canonical ID borrow and counted tail after source evaluation. */
+	private function mysqli_id_slice(lowered_runtime_call $step, string $id): string
+	{
+		$bridge = library_function::identity('runtime-mysqli', mysqli_id_slice_binding::BRIDGE);
+		[$receiver, $ids, $offset, $count, $codes] = $step->arguments;
+		$tail = array_slice($step->arguments, 5);
+		$tags = $step->pack?->tags;
+		if ($step->operation !== $bridge || $receiver->kind !== 'mysqli_stmt' || !$ids->value instanceof scalar_place
+			|| $ids->kind !== 'sequence' || $ids->value->buffer !== compact_buffer::slot(type_int64::instance())
+			|| $offset->kind !== 'int' || $count->kind !== 'int' || $codes->kind !== 'string'
+			|| $tags === null || count($tags) !== count($tail)) {
+			throw new \LogicException('Invalid ID slice bridge call');
+		}
+		$width = count($tail);
+		$shape = '{i64, i64, ptr, i64}';
+		$text = $this->view($ids->value, "$id.ids") . $this->mysqli_argument_pack($id, $shape, $width);
+		foreach ($tail as $i => $argument) {
+			$tag = match ($argument->kind) {
+				'int' => 0,
+				'float64_bits' => 1,
+				'string' => 2,
+				'null' => 3,
+				default => throw new \LogicException('Unexpected ID slice tail type'),
+			};
+			if ($tag !== $tags[$i]) throw new \LogicException('Mismatched ID slice scalar-tail tag');
+			$cell = "$id.cell.$i";
+			$bits = '0';
+			$data = 'null';
+			$length = '0';
+			if ($argument->kind === 'string') {
+				if (!$argument->value instanceof scalar_place || $argument->value->type !== 'string') {
+					throw new \LogicException('Expected counted ID slice tail text');
+				}
+				$text .= $this->view($argument->value, $cell)
+					. "  $cell.empty = icmp eq i64 $cell.size, 0\n"
+					. "  $cell.bytes = select i1 $cell.empty, ptr " . $this->literal('') . ", ptr $cell.data\n"
+					. "  $cell.used = sub i64 $cell.size, 1\n"
+					. "  $cell.length = select i1 $cell.empty, i64 0, i64 $cell.used\n";
+				$data = "$cell.bytes";
+				$length = "$cell.length";
+			} elseif ($argument->kind !== 'null') {
+				$bits = self::operand($argument->value);
+			}
+			$text .= "  $cell.addr = getelementptr $shape, ptr $id.slots, i64 $i\n"
+				. "  $cell.kind = getelementptr $shape, ptr $cell.addr, i32 0, i32 0\n"
+				. "  $cell.bits = getelementptr $shape, ptr $cell.addr, i32 0, i32 1\n"
+				. "  $cell.ptr = getelementptr $shape, ptr $cell.addr, i32 0, i32 2\n"
+				. "  $cell.count = getelementptr $shape, ptr $cell.addr, i32 0, i32 3\n"
+				. "  store i64 $tag, ptr $cell.kind\n  store i64 $bits, ptr $cell.bits\n"
+				. "  store ptr $data, ptr $cell.ptr\n  store i64 $length, ptr $cell.count\n";
+		}
+		$text .= "  $id.data = ptrtoint ptr $id.ids.data to i64\n  $id.pack = ptrtoint ptr $id.slots to i64\n";
+		return $text . $this->mysqli_bridge_call($bridge, $step, $id, [
+			['ptr', self::operand($receiver->value)], ['i64', "$id.data"], ['i64', "$id.ids.size"],
+			['i64', self::operand($offset->value)], ['i64', self::operand($count->value)], ['ptr', self::operand($codes->value)],
+			['i64', "$id.pack"], ['i64', (string)$width],
+		]);
+	}
+
+	private function mysqli_argument_pack(string $id, string $shape, int $count): string
+	{
+		$this->globals['llvm.stacksave.p0'] = "declare ptr @llvm.stacksave.p0()\n";
+		$this->globals['llvm.stackrestore.p0'] = "declare void @llvm.stackrestore.p0(ptr)\n";
+		return "  $id.stack = call ptr @llvm.stacksave.p0()\n  $id.slots = alloca [$count x $shape], align 8\n";
+	}
+
+	/** @param list<array{string,string}> $arguments */
+	private function mysqli_bridge_call(string $bridge, lowered_runtime_call $step, string $id, array $arguments): string
+	{
 		$name = '@fn_' . $bridge;
-		$this->globals[$name] = "declare { i64, i64 } $name(ptr, ptr, i64, i64, i64)\n";
-		$owner = self::operand($receiver->value);
-		$types = self::operand($codes->value);
+		$types = implode(', ', array_column($arguments, 0));
+		$operands = implode(', ', array_map(static fn(array $argument): string => implode(' ', $argument), $arguments));
 		$layout = Llvm2_Return::direct(false);
-		$call = "$id.bound";
-		$label = 'bind.retained.' . $this->next++;
-		$text .= "  $id.pack = ptrtoint ptr $id.slots to i64\n"
-			. "  $call = call { i64, i64 } $name(ptr $owner, ptr $types, i64 $id.pack, i64 $count, i64 ptrtoint (ptr $text_view to i64))\n"
+		$this->globals[$name] = "declare {$layout->type()} $name($types)\n";
+		$call = "$id.result";
+		$label = 'mysqli.bridge.' . $this->next++;
+		$text = "  $call = call {$layout->type()} $name($operands)\n"
 			. "  call void @llvm.stackrestore.p0(ptr $id.stack)\n"
 			. $layout->check($call) . "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. $this->propagate($layout->state($call)) . "$label.ok:\n";
 		if ($step->result !== null) {
-			$text .= "  $id.value = extractvalue { i64, i64 } $call, 0\n  store i64 $id.value, ptr " . self::operand($step->result) . "\n";
+			$text .= "  $id.value = extractvalue {$layout->type()} $call, 0\n  store i64 $id.value, ptr " . self::operand($step->result) . "\n";
 		}
 		return $text;
 	}
@@ -96,6 +169,7 @@ trait Llvm2_MySqli
 			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.retained_execute' => [['int', 'int'], 'i64'],
 			'mysqli.stmt_typed_float', 'mysqli.direct_float' => [['int', 'int'], 'double'],
 			'mysqli.retained_stage' => [['string', 'int', 'int', 'int'], 'i64'],
+			'mysqli.id_slice_execute' => [['int', 'int', 'int', 'int', 'string', 'int', 'int'], 'i64'],
 			'mysqli.direct_next' => [['int', 'string', 'int'], 'i64'],
 			'mysqli.stmt_typed_reader' => [['int', 'string', 'int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_bytes' => [['int', 'int', 'int_ref'], 'string'],
@@ -165,7 +239,7 @@ trait Llvm2_MySqli
 			$diagnostic = $step->arguments[array_key_last($step->arguments)]->value;
 			$text .= $this->mysqli_reader_allocation($id, $diagnostic);
 		}
-		if ($step->operation === 'mysqli.stmt_typed_next') {
+		if (in_array($step->operation, ['mysqli.stmt_typed_next', 'mysqli.id_slice_execute'], true)) {
 			$text .= "  $id.allocated = icmp ne i64 $id.result, -3\n"
 				. $this->guard("$id.allocated", 'allocation_failed');
 		}

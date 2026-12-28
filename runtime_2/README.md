@@ -784,6 +784,11 @@ the slots' current values. String bindings support `s` and `b`, including
 empty values and embedded NULs. Mixed slots and packed `db_execute` are
 still outstanding.
 
+The ID-slice generation adds PHP `mysqli_stmt::execute_id_slice` with a
+named `vector<int>`, a checked offset and count, and a scalar tail. It
+borrows the current vector after operand evaluation and continues to
+support prepared typed cursors after the caller releases the vector.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler
