@@ -330,7 +330,9 @@ trait Lowered_Runtime_Calls
 				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& $site->conversion($i) === value_conversion::numeric_floating) continue;
-			if ($fn->name() === 'vector_filled' && $slot === 0 && $type === type_int64::instance()
+			// These providers consume the prepared integer word. A reference still needs matching storage.
+			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& (($fn->name() === 'vector_filled' && $slot === 0) || ($fn->header === '' && $fn->service_name !== null))
 				&& in_array($site->conversion($i), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven], true)) continue;
 			if ($site->conversion($i) !== value_conversion::identity) return null;
 			if (($fn instanceof borrowed_slot_function || $fn instanceof native_abi_function) && $fn->is_reference($slot)) continue;

@@ -125,6 +125,13 @@ def algorithms(case,verify_ir,inject):
         echo str_replace("aa","b","aaaaa"),str_replace("","b","abc");
         echo str_replace(subject:"axc",search:"x",replace:"b"),str_replace("\0","-","a\0b");
     ''',out='truefalsetruetruetruetruebbaabcabca-b')
+    case('text_widened_arguments','''
+        function index(string &$source):byte{echo "F";$source="new";return (byte)0;}
+        function byte_at(string $s,int $i):byte{return $s[$i];}
+        $s="First";echo substr($s,index($s)), $s;
+        $a byte=97;echo chr($a),chr(byte_at("abc",1)),chr("abc"[2]);
+        $n byte=2;echo str_repeat(times:$n,string:"xy");
+    ''',out='FFirstnewabcxyxy')
     case('text_late_change','''
         function change(string &$s):int{$s="xy";return 2;}
         $s="A";echo str_repeat($s,change($s)),$s;
