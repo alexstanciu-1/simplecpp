@@ -127,8 +127,16 @@ and runs on the caller. The ordinary tagged return carries job failure and
 the successful result is published as a fresh `vector<int>`. Invalid grant bounds report
 `Segment bounds` and invalid indexing inside the grant reports `Segment index`.
 
-General batches and worker-pool transport remain outside this Runtime 2
-profile. See the [joined segment contract](../specs/compiler_entry_v0_2.md#parallel-block-expressions).
+A fixed `parallel (workers: 1)` batch can also grant writable `vector<int>`
+slots. Named jobs take one matching segment parameter. Inline jobs can
+combine grants and integer values. After all written inputs are evaluated,
+the caller checks every grant and rejects any nonempty overlap involving
+a writer. Every admitted job finishes before caller cleanup. The caller
+propagates the first failure in submission order or publishes all integer
+results in that order. Completed writes remain visible through failure.
+
+Uncapped multi-job batches, repeated jobs and worker-pool transport remain
+outside this profile. See the [joined segment contract](../specs/compiler_entry_v0_2.md#parallel-block-expressions).
 
 ## Installed JSON scalar encoding
 

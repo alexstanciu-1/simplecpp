@@ -50,6 +50,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         standard(case,verify_ir,inject,work,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
+        fixed_caller_batches(case,verify_ir,inject,work,build)
         shared_root_throw(case,verify_ir,work,module)
         collection_names(case,work,build,check,module)
         composition(case,verify_ir,inject,work,build,check)
@@ -243,7 +244,7 @@ def named_caller_segments(case, verify_ir, inject, work, build, module):
         build(source.replace('JOIN','mt_join(observe(segment($items,0,1)))'),reject='MT safety:')
         worker.write_text(body.replace('read_segment<int>','segment<int>'))
         build(source.replace('JOIN','mt_join(observe(segment($items,0,1)))'),
-              reject='MT segments unavailable in this runtime')
+              reject='Writable vector segments require explicit workers: 1')
         worker.write_text(body)
         case('named_caller_segment_discard','''
             $items vector<int> = [4,8];
@@ -259,6 +260,102 @@ def named_caller_segments(case, verify_ir, inject, work, build, module):
     finally:
         module['sources']=previous_sources
         worker.unlink()
+
+
+def fixed_caller_batches(case, verify_ir, inject, work, build):
+    workers='''
+        function increment(segment<int> $items): int {
+            $items[0]=$items[0]+1;
+            return $items[0];
+        }
+        function observe(read_segment<int> $items): int {return $items[0];}
+        function fail_index(read_segment<int> $items): int {return $items[1];}
+    '''
+    vector='$items vector<int> = [4,8]; $alias=&$items; '
+    wrap=workers+vector+'''
+        $out vector<int> = [99];
+        try {$out = parallel (workers: 1) {JOBS};}
+        finally {echo $items[0],$items[1],"|",$out[0];}
+    '''
+    case('fixed_caller_batch_join',wrap.replace('JOBS',
+         'increment(segment($items,1,1)); increment(segment($alias,0,1));'),out='59|9')
+    case('fixed_caller_batch_overlap',wrap.replace('JOBS',
+         'increment(segment($items,0,1)); observe(segment($alias,0,1));'),
+         1,'48|99','Overlapping read and write segments\n')
+    case('fixed_caller_batch_exclusive',wrap.replace('JOBS',
+         'increment(segment($items,0,1)); increment(segment($alias,0,1));'),
+         1,'48|99','Overlapping exclusive segments\n')
+    case('fixed_caller_batch_bounds',wrap.replace('JOBS',
+         'increment(segment($items,0,1)); observe(segment($alias,2,1));'),
+         1,'48|99','Segment bounds\n')
+    case('fixed_caller_batch_worker_failure',wrap.replace('JOBS',
+         'fail_index(segment($items,0,1)); increment(segment($alias,1,1));'),
+         1,'49|99','Segment index\n')
+    failing_workers=workers+'''
+        function write_then_fail(segment<int> $items):int {
+            $items[0]=$items[0]+1; return $items[1];
+        }
+        function write_then_divide(segment<int> $items):int {
+            $items[0]=$items[0]+1; return 3/($items[0]-9);
+        }
+        $items vector<int> = [4,8,12];
+        try {
+            parallel (workers: 1) {
+                write_then_fail(segment($items,0,1));
+                write_then_divide(segment($items,1,1));
+                increment(segment($items,2,1));
+            };
+        } finally {echo $items[0],$items[1],$items[2];}
+    '''
+    case('fixed_caller_batch_first_failure',failing_workers,1,'5913','Segment index\n')
+    first='write_then_fail(segment($items,0,1));'
+    second='write_then_divide(segment($items,1,1));'
+    static_first=failing_workers.replace(first,'FIRST').replace(second,first).replace('FIRST',second)
+    case('fixed_caller_batch_static_first',static_first,1,'5913','division_by_zero\n')
+    both_owned=failing_workers.replace(second,'write_then_fail(segment($items,1,1));')
+    case('fixed_caller_batch_owned_failures',both_owned,1,'5913','Segment index\n')
+    case('fixed_caller_batch_inline_grants',vector+'''
+        $out=parallel (workers: 1) {
+            job (read: $first=segment($items,0,1), value: $change=5,
+                 write: $second=segment($alias,1,1)) {
+                $second[0]=$first[0]+$change; return $second[0];
+            }
+            job (read: $empty=segment($items,2,0)) {return count($empty);}
+        };
+        echo $out[0],$out[1],"|",$items[0],$items[1];
+    ''',out='90|49')
+    case('fixed_caller_batch_same_job_overlap',vector+'''
+        try {
+            parallel (workers: 1) {
+                job (read: $first=segment($items,0,1), write: $second=segment($alias,0,1)) {
+                    $second[0]=$first[0]+1; return $second[0];
+                }
+            };
+        } finally {echo $items[0],$items[1];}
+    ''',1,'48','Overlapping read and write segments\n')
+    case('fixed_caller_batch_late_backing',workers+'''
+        function rebase(vector<int> &$target):int {echo "S";$target=[5,7,9];return 0;}
+    '''+vector+'''
+        try {
+            parallel (workers: 1) {
+                increment(segment($items,2,1));
+                job (read: $span=segment($alias,2,1), value: $i=rebase($alias)) {return $span[$i];}
+            };
+        } finally {echo count($items),"|",$items[2];}
+    ''',1,'S3|9','Overlapping read and write segments\n')
+
+    verify_ir('fixed_caller_batch_join',1,'59|99',FAILURE,lambda ir:inject(ir,1))
+    ir='\n'.join(path.read_text() for path in (work/'fixed_caller_batch_join'/'gen').glob('llvm-*.ll'))
+    assert not any(token in ir for token in ('@pthread','@scpp_segments_join','__cxa_'))
+    build(workers+vector+'mt_join(increment(segment($items,0,1)),observe(segment($alias,1,1)));',
+          reject='requires one job with one read-only vector segment')
+    build(workers+vector+'parallel (workers: 2) {observe(segment($items,0,1));};',
+          reject='requires one job with one read-only vector segment')
+    build(vector+'''
+        parallel (workers: 1) {
+            job (each: $i in 0 ..< 1, read: $part=segment($items,0,1)) {return $part[0];}
+        };
+    ''',reject='Caller-executed batches require fixed jobs')
 
 
 def shared_root_throw(case, verify_ir, work, module):

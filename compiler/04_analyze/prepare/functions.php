@@ -355,7 +355,7 @@ final class Function_Preparation
 					}
 				} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
 					$caller_segment = !type_registry::HAS_MT_SEGMENTS && $declaration->root()->type_availability->caller_vector_segment
-						&& $parameter->type_reference->name === 'read_segment' && count($declaration->parameters) === 1
+						&& in_array($parameter->type_reference->name, ['segment', 'read_segment'], true) && count($declaration->parameters) === 1
 						&& !$declaration->exported && !$declaration->generic_parameters && !$declaration->returns_reference;
 					if (!type_registry::HAS_MT_SEGMENTS && !$caller_segment) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'MT segments unavailable in this runtime');
@@ -373,8 +373,8 @@ final class Function_Preparation
 					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
 						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
 					$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
-					if ($caller_segment && !$parameter_type->is_caller_vector_read()) {
-						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Caller job requires read_segment<int>');
+					if ($caller_segment && !$parameter_type->is_caller_vector()) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Caller job requires a vector segment of int');
 					}
 				} elseif ($parameter->type_reference->name === 'callback_view' && $parameter->type_reference->first_child !== null) {
 					$flag = $declaration->parameters[0];

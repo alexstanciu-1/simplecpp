@@ -9,19 +9,24 @@ final class Mt_Provisioning
 	/** Resolve worker targets and range operands against settled contracts. */
 	public static function batch(ast_call_expression $batch, scope $symbols, Dependency_Watches $dependencies, ast_function_body $caller, \Closure $prepare, \Closure $with_index): void
 	{
-		$caller_segment = $batch->root()->type_availability->caller_vector_segment;
-		if ($caller_segment && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
-			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
-		}
 		if ($batch->arguments === []) self::reject($batch, 'Expected at least one segment worker');
 		if ($batch instanceof ast_parallel_expression && $batch->receiver !== null) {
 			$prepare($batch->receiver);
 			if ($batch->receiver->type_def() !== type_int64::instance()) self::reject($batch->receiver, 'Group workers requires int');
 		}
+		$caller_segment = $batch->root()->type_availability->caller_vector_segment;
+		$fixed_caller_batch = $caller_segment && $batch instanceof ast_parallel_expression
+			&& $batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 1;
+		if ($caller_segment && !$fixed_caller_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
+			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
+		}
 		foreach ($batch->arguments as $launch) {
 			if ($launch instanceof ast_inline_job) {
-				if ($caller_segment && ($launch->iteration !== null || count(array_keys($launch->binding_kinds, 'read', true)) !== 1
-					|| array_diff($launch->binding_kinds, ['read', 'value']))) {
+				if ($fixed_caller_batch && $launch->iteration !== null) {
+					self::reject($launch, 'Caller-executed batches require fixed jobs');
+				}
+				if ($caller_segment && !$fixed_caller_batch && ($launch->iteration !== null
+					|| count(array_keys($launch->binding_kinds, 'read', true)) !== 1 || array_diff($launch->binding_kinds, ['read', 'value']))) {
 					self::reject($launch, 'This runtime requires one job with one read-only vector segment');
 				}
 				$inputs = [];
@@ -69,9 +74,14 @@ final class Mt_Provisioning
 			if (!($worker instanceof ast_function_declaration) || $worker->is_async || $worker->returns_reference
 				|| $worker->return_type_def() !== type_int64::instance() || $launch->arguments === [] || count($worker->parameters) !== count($launch->arguments))
 				self::reject($launch, 'Segment worker requires one or more matching segment arguments and an int result');
-			if ($caller_segment && (count($worker->parameters) !== 1 || !($segment = $worker->parameters[0]->type_def()) instanceof segment_type
-				|| !$segment->is_caller_vector_read())) {
-				self::reject($launch, 'Named caller job requires one read_segment<int> parameter');
+			if ($caller_segment) {
+				$segment = $worker->parameters[0]->type_def();
+				if (count($worker->parameters) !== 1 || !$segment instanceof segment_type || !$segment->is_caller_vector()) {
+					self::reject($launch, 'Named caller job requires one vector segment of int');
+				}
+				if (!$fixed_caller_batch && !$segment->read_only) {
+					self::reject($launch, 'Writable vector segments require explicit workers: 1');
+				}
 			}
 			$conversions = [];
 			foreach ($launch->arguments as $i => $range) {
@@ -109,11 +119,11 @@ final class Mt_Provisioning
 			if (!$container instanceof record_type_definition || $container->application?->origin->standard_family !== 'vector'
 				|| $container->application->arguments !== [type_int64::instance()] || $owner::class !== ast_name_expression::class
 				|| $owner->local_binding() === null || ast_writable_element::origin($owner->local_binding()) !== null) {
-				self::reject($owner, 'Caller job requires a read segment of a local vector<int>');
+				self::reject($owner, 'Caller job requires a segment of a local vector<int>');
 			}
 			if (count($range->arguments) !== 3) self::reject($range, 'Caller job requires explicit segment offset and length');
 			self::bounds($range, $prepare);
-			$type = $expected ?? new segment_type(type_int64::instance(), true);
+			$type = $expected ?? new segment_type(type_int64::instance(), $read_only);
 			$range->settle_mt('segment', $type);
 			return $type;
 		}

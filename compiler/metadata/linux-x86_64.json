@@ -299,7 +299,9 @@
     "text builder byte length overflow": 61,
     "environment name must not contain NUL": 62,
     "Segment bounds": 63,
-    "Segment index": 64
+    "Segment index": 64,
+    "Overlapping read and write segments": 65,
+    "Overlapping exclusive segments": 66
   },
   "nullable_storage": {
     "nullable_string": {

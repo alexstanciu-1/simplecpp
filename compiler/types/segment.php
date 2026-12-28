@@ -38,10 +38,10 @@ final class segment_type extends type_definition implements python_index_read_ty
 		return 'scpp::mt::segment';
 	}
 
-	/** The caller-executed vector service borrows exact readonly integer slots. */
-	public function is_caller_vector_read(): bool
+	/** The caller-executed vector service borrows exact integer slots. */
+	public function is_caller_vector(): bool
 	{
-		return $this->read_only && $this->key === null && $this->element === type_int64::instance();
+		return $this->key === null && $this->element === type_int64::instance();
 	}
 
 	/** @return string[] */

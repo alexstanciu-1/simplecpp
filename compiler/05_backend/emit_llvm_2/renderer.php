@@ -377,8 +377,9 @@ final class Llvm2_Renderer
 	{
 		$id = '%' . $step->result;
 		$args = $step->arguments;
-		if ($this->function->signature->caller_vector_segment && ($step->op === scalar_opcode::segment_read || $step->op === scalar_opcode::segment_size)) {
-			return $this->caller_segment_read($step, $id);
+		if ($this->function->signature->caller_vector_segment
+			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
+			return $this->caller_segment_access($step, $id);
 		}
 		if (in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
 			&& $args[0]->type === 'text_builder') {
