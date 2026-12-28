@@ -20,7 +20,7 @@ its own approval and qualification.
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
 | Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Other PHP capture profiles and the remaining general regex operations are open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
-| Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. Normal `runtime::io` now selects the detached nominal open and close rows with both PHP and general aliases. Byte and line reads, byte writes, position lookup, seek, rewind, flush, EOF and error state are installed. CSV writing, standard stream wrappers and Unix endpoint I/O remain open. |
+| Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. Normal `runtime::io` now selects the detached nominal open and close rows with both PHP and general aliases. Byte and line reads, byte writes, position lookup, seek, rewind, flush, EOF and error state are installed. All five PHP `fputcsv` arities use the same checked writer. Standard stream wrappers and Unix endpoint I/O remain open. |
 | Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer and boxed operations are open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
@@ -254,6 +254,20 @@ sanitized replay passed. The transfer publication is
 `420bb956b1f77378ebd19cd78e20df260762c71329f59fc83769a53c159ca316`
 and its archive is
 `36ff28ce0f430fcf8375ba271b69efb1f9b85bb2d9403d248bde3277ca51a2a8`.
+
+On `f1d84f14b`, installed PHP `fputcsv` formatted through the shared
+Simple C++ CSV unit and reused the ordinary byte writer. The debug and
+release qualifier checked all five arities, exact binary output, a
+collection snapshot across a later argument mutation, and short, zero
+and failed writes. Each invalid control was diagnosed in order after
+all arguments were evaluated. No write occurred, the prior count
+survived and finally closed the stream once. With provider sources
+detached, the CSV client selected only the I/O archive. The publication
+is `1c27be020ed1e374747496278613012985f658753940c4f4228ddf67ec0a543e`
+and its archive is
+`a2e0e416eb4cf47cc08363e9a6f16964638a5fa8207fae554c2b57b5928a4461`. The previous I/O publication
+still passed the read witness and denied the new role. Restoring the CSV
+publication recovered the CSV build.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
