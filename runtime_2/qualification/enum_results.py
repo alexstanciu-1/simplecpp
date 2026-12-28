@@ -94,7 +94,7 @@ def fixture(work, name, sources):
 
 
 def observe(stage, project, operation='run', arguments=()):
-    command = [stage / 'scpp', operation, project]
+    command = [os.getenv('PHP', 'php'), stage / 'scpp', operation, project]
     if arguments:
         command += ['--', *arguments]
     completed = subprocess.run(command, capture_output=True, timeout=5,
@@ -180,7 +180,7 @@ def verify_recovery(stage, work):
                    'peer.' + extension: producer}
         project = fixture(work, 'recovery_' + extension, sources)
         helper = Path(__file__).with_name('enum_result_recovery.php')
-        checked = subprocess.run(['php', helper, stage, project], capture_output=True, timeout=5,
+        checked = subprocess.run([os.getenv('PHP', 'php'), helper, stage, project], capture_output=True, timeout=5,
                                  env=os.environ | {'XDEBUG_MODE': 'off'})
         assert (checked.returncode, checked.stdout, checked.stderr) == (0, b'', b''), (extension, checked)
         assert observe(stage, project) == (0, b'22', b''), extension
