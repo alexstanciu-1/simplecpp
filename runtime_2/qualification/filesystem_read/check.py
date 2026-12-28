@@ -414,7 +414,12 @@ deny(program, 'Unknown submodule: runtime::filesystem')
 
 # Even a source library with the installation's name has no private read authority.
 spoof = work/'unprivileged-library'
-shutil.copytree(stage/'filesystem', spoof)
+spoof.mkdir()
+publisher = stage/'filesystem'
+spoof_module = json.loads((publisher/'module.json').read_text())
+spoof_module['sources'] = ['read.phs']
+(spoof/'module.json').write_text(json.dumps(spoof_module))
+shutil.copyfile(publisher/'read.phs', spoof/'read.phs')
 reject([compiler, stage/'compiler/main.php', 'build', spoof, facts, work/'spoof-gen', work/'spoof-bin',
         config, '--ir-llvm'], 'Unknown function: filesystem_read_bytes')
 
