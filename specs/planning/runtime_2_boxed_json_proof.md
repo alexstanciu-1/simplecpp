@@ -41,5 +41,16 @@ originless errors. The rollback probe enumerates allocations with previously
 owned output and a nested new value. The ordinary launcher links the proof
 archive and libc. The C++ program serves only as the native comparison.
 
-The two archive exports belong to the proof package. Public JSON roles and the
-remaining shape-aware operations require separate qualification.
+On the opt-in v4 catalog, the installed JSON publisher includes both decoders.
+The ordinary launcher exposes PHP `json_decode` and general
+`json_decode` / `json_decode_mixed` after the project selects `runtime::json`.
+The corresponding scalar-only packages continue to publish their encoder rows.
+The two checked decoder roles require exact readonly text signatures and
+the boxed storage and result services pinned by the archive interface.
+
+[The public qualification](../../runtime_2/qualification/boxed_json/public_check.py)
+runs the same native comparison through those source names in a detached SDK.
+It also checks retained destinations, disabled source visibility, package pins,
+service and type validation, and recovery after restoring a valid generation.
+Structural codecs, `json_decode_as`, and the SDK profile selection retain their
+existing contracts.

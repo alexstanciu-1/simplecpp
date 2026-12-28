@@ -50,14 +50,6 @@ function append_document_entry(?DocumentDraft $draft, int $parent, int $kind,
     return $index;
 }
 
-function consume_space(const string &$input, int &$offset, int $length): void {
-    while ($offset < $length) {
-        $byte = (int)$input[$offset];
-        if ($byte !== 32 && $byte !== 9 && $byte !== 10 && $byte !== 13) { return; }
-        ++$offset;
-    }
-}
-
 // Document failure codes separate structure, number syntax and quoted string syntax.
 // Codes 16–24 are limit, UTF-8, depth, missing value, literal, trailing input,
 // delimiter, duplicate key and missing colon. Number and string reasons start at 30 and 40.
@@ -311,20 +303,6 @@ function document_failure_category(int $status): string {
         16 => "invalid_limit", 17 => "utf8", 18 => "depth", 23 => "duplicate_key",
         46, 47, 48, 49, 50 => "unicode_escape",
         default => "syntax"
-    };
-}
-
-function document_failure_detail(int $status, const string &$duplicate): string {
-    return match ($status) {
-        16 => "max_depth must be 1..256", 17 => "invalid UTF-8", 18 => "nesting limit exceeded",
-        19 => "unexpected character", 20 => "invalid literal", 21 => "trailing non-whitespace after JSON value",
-        22 => "expected comma or container end", 23 => "duplicate object key " . $duplicate, 24 => "expected ':'",
-        31 => "invalid number", 32 => "leading zeros are not allowed", 33 => "invalid fraction", 34 => "invalid exponent",
-        41 => "unexpected end of input", 42 => "expected string", 43 => "control character in string",
-        44 => "unfinished escape sequence", 45 => "invalid escape sequence", 46 => "unfinished unicode escape",
-        47 => "invalid unicode escape", 48 => "expected low surrogate after high surrogate", 49 => "invalid low surrogate",
-        50 => "unexpected low surrogate", 51 => "unterminated string",
-        default => "invalid document status"
     };
 }
 

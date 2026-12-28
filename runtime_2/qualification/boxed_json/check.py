@@ -104,7 +104,7 @@ def compare(preview, launcher, project, work, family):
     print(f'{len(VALUES)+len(MUTATIONS)} debug and {3+len(MUTATIONS)} release cases match native {family} preview', flush=True)
 
 
-def audit(work, project, archive, provider, sanitize, family):
+def audit(work, project, archive, provider, sanitize, family, prior=PRIOR):
     generated = project/'.scpp/debug/compiler/generated'
     manifest = json.loads((generated/'llvm-manifest.json').read_text())
     assert manifest['link_inputs'] == [str(archive)], manifest['link_inputs']
@@ -136,7 +136,7 @@ def audit(work, project, archive, provider, sanitize, family):
         assert failed.returncode == 1 and failed.stderr[:-16] == b'allocation_failed\n', (ordinal, failed)
         attempts, live = struct.unpack('<qq', failed.stderr[-16:])
         assert attempts >= ordinal and live == 0, (ordinal, failed)
-        if failed.stdout == PRIOR:
+        if failed.stdout == prior:
             preserved += 1
     assert preserved > 0, preserved
     print(f'{family}: {total} counted allocation faults leave zero live blocks; {preserved} preserve the decode destination in finally', flush=True)

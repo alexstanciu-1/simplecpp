@@ -161,6 +161,4 @@ export function decode(const string &$input): result<@BOXED_FAMILY@> {
     return \json_boxed_error($message);
 }
 
-export function inspect(@BOXED_FAMILY@ $value, bool $bits): int {
-    return \json_boxed_inspect@BOXED_SUFFIX@($value,$bits);
-}
+@INSPECT@

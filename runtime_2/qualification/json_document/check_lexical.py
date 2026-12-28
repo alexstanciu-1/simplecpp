@@ -26,7 +26,7 @@ provider = work/'source'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps({
     'name': 'json-validator-proof', 'kind': 'library', 'general_api': True,
-    'sources': ['validate.phs', 'number.phs', 'quoted.phs', 'structure.phs'],
+    'sources': ['validate.phs', 'number.phs', 'quoted.phs', 'lexical.phs', 'structure.phs'],
 }))
 source = (repo/'runtime_2/json/document_utf8.phs').read_text()
 (provider/'validate.phs').write_text(source + '''
@@ -55,6 +55,7 @@ export function quoted_witness(const string &$input): string {
     return (string)$reason . "|" . (string)$end . "|" . (string)$error . "|" . (string)strlen($value) . ":" . $value;
 }
 ''')
+shutil.copyfile(repo/'runtime_2/json/document_lexical.phs', provider/'lexical.phs')
 source = (repo/'runtime_2/json/document_structure.phs').read_text()
 (provider/'structure.phs').write_text(source + '''
 export function document_witness(const string &$input, int $depth): string {
@@ -443,7 +444,7 @@ if '--sanitize' in sys.argv[2:]:
     def check_rollback(kind, expected, failure_outputs):
         subject = work/f'{kind}-rollback'
         subject.mkdir()
-        sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'structure')]
+        sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'lexical', 'structure')]
         for source in sources:
             shutil.copyfile(repo/'runtime_2/json'/source, subject/source)
         shutil.copyfile(Path(__file__).with_name(f'{kind}_rollback.phs'), subject/'main.phs')

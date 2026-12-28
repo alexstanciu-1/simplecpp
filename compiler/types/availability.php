@@ -22,10 +22,12 @@ final class type_availability
 	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
 	private ?runtime_overloads $runtime_json = null;
+	/** @var array<string,runtime_function> Verified boxed source names for the opt-in v4 package. */
+	private array $runtime_json_decoders = [];
 	private ?runtime_function $runtime_json_float_format = null;
-	/** @var array<string,runtime_function> Private boxed JSON qualification bindings. */
-	private array $runtime_boxed_json_probe = [];
-	/** @var array<string,library_function> Verified targets indexed by the installed source binding's symbol. */
+	/** @var array<string,runtime_function> Private operations for a trusted boxed JSON source unit. */
+	private array $runtime_boxed_json_source = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified targets indexed by the installed source binding's symbol. */
 	private array $runtime_json_exports = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
@@ -178,8 +180,13 @@ final class type_availability
 		}
 		$variants = $signatures = [];
 		foreach (Authored_Roles::runtime_json($package) as [$source, $target]) {
-			$variants[$source->parameters[0]::class] = $source;
-			$this->runtime_json_exports[$source->symbol] = $target;
+			if ($source->name() === 'json_encode') $variants[$source->parameters[0]::class] = $source;
+			else {
+				$key = 'func:' . $source->name();
+				if (isset($this->imports[$key])) throw new \RuntimeException('Conflicting Runtime 2 JSON provider');
+				$this->runtime_json_decoders[$key] = $source;
+			}
+			$this->runtime_json_exports[$source->symbol] = [$source, $target];
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
 		$this->runtime_json = new runtime_overloads([1=>$variants], required_module: 'runtime-json');
@@ -696,17 +703,18 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	/** The disposable JSON source build alone may construct or inspect marked tables. */
-	public function bind_runtime_boxed_json_probe(): void
+	/** Bind typed table operations only for a trusted decoder publication. */
+	public function bind_runtime_boxed_json_source(bool $qualification = false): void
 	{
-		if ($this->library !== 'boxed-json-proof' || $this->runtime_boxed_json_probe
+		$library = $qualification ? 'boxed-json-proof' : 'runtime-json';
+		if ($this->library !== $library || $this->runtime_boxed_json_source
 			|| !inline_box_type_definition::has_private_json_probe()) {
-			throw new \LogicException('Expected an isolated boxed JSON proof publisher');
+			throw new \LogicException('Expected a trusted boxed JSON publisher');
 		}
 		$word = type_int64::instance();
 		$text = type_string::instance();
 		$bool = type_bool::instance();
-		$this->runtime_boxed_json_probe = [
+		$this->runtime_boxed_json_source = [
 			'func:json_boxed_key' => new runtime_function('json_boxed_key', [$text], $word,
 				'boxed.json.key', '', const_reference_mask: 1, service_name: 'boxed-json-proof'),
 			'func:json_boxed_error' => new runtime_function('json_boxed_error', [$text], type_registry::exception(),
@@ -716,16 +724,16 @@ final class type_availability
 			$mark = 'json_boxed_mark' . $suffix;
 			$inspect = 'json_boxed_inspect' . $suffix;
 			$number = 'json_boxed_number' . $suffix;
-			$this->runtime_boxed_json_probe += [
+			$this->runtime_boxed_json_source += [
 				"func:$mark" => new runtime_function($mark, [$box, $bool], type_void::instance(),
 					'boxed.json.mark', '', reference_mask: 1, service_name: 'boxed-json-proof'),
-				"func:$inspect" => new runtime_function($inspect, [$box, $bool], $word,
-					'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof'),
 				"func:$number" => new runtime_function($number, [$text, $box], $bool,
 					'boxed.json.number', '', reference_mask: 2, const_reference_mask: 1, service_name: 'boxed-json-proof'),
 			];
+			if ($qualification) $this->runtime_boxed_json_source["func:$inspect"] = new runtime_function($inspect, [$box, $bool], $word,
+				'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof');
 		}
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-proof-v1');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-v4|' . $library);
 	}
 
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */
@@ -993,7 +1001,7 @@ final class type_availability
 	public function authored_export(runtime_function $source, int $arity): ?library_function
 	{
 		$json = $this->runtime_json_exports[$source->symbol] ?? null;
-		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
+		if ($json !== null && $arity === 1 && $source === $json[0]) return $json[1];
 		$io = $this->runtime_io[$source->name()] ?? null;
 		if ($io !== null && $source === $io[0]) return $io[1][$arity] ?? null;
 		$filesystem = $this->runtime_filesystem[$source->name()] ?? null;
@@ -1038,11 +1046,13 @@ final class type_availability
 			$binding = private_frontend_binding($key);
 			if ($binding !== null) return $binding;
 		}
-		if ($flavor === flavor::php && isset($this->runtime_boxed_json_probe[$key])) {
-			return $this->runtime_boxed_json_probe[$key];
+		if ($flavor === flavor::php && isset($this->runtime_boxed_json_source[$key])) {
+			return $this->runtime_boxed_json_source[$key];
 		}
 
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
+		if (isset($this->runtime_json_decoders[$key]) && ($this->general_api || $flavor === flavor::cpp
+			|| ($flavor === flavor::php && $key === 'func:json_decode'))) return $this->runtime_json_decoders[$key];
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
 		}
