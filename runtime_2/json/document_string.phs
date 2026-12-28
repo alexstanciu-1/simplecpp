@@ -1,0 +1,97 @@
+namespace json_document_internal;
+
+function read_hex_quad(const string &$input, int &$offset, int $length): int {
+    $value = 0;
+    for ($i = 0; $i < 4; ++$i) {
+        if ($offset === $length) { return -1; }
+        $byte = (int)$input[$offset];
+        ++$offset;
+        $digit = 0;
+        if ($byte >= 48 && $byte <= 57) { $digit = $byte - 48; }
+        else if ($byte >= 65 && $byte <= 70) { $digit = $byte - 55; }
+        else if ($byte >= 97 && $byte <= 102) { $digit = $byte - 87; }
+        else { return -2; }
+        $value = ($value << 4) | $digit;
+    }
+    return $value;
+}
+
+function encode_scalar(int $scalar): string {
+    if ($scalar < 0x80) { return chr($scalar); }
+    $last = 0x80 | ($scalar & 0x3f);
+    if ($scalar < 0x800) { return chr(0xc0 | ($scalar >> 6)) . chr($last); }
+    $before_last = 0x80 | (($scalar >> 6) & 0x3f);
+    if ($scalar < 0x10000) { return chr(0xe0 | ($scalar >> 12)) . chr($before_last) . chr($last); }
+    return chr(0xf0 | ($scalar >> 18)) . chr(0x80 | (($scalar >> 12) & 0x3f)) . chr($before_last) . chr($last);
+}
+
+function quoted_failure(int &$error_offset, int &$reason, int $position, int $code): string {
+    $error_offset = $position;
+    $reason = $code;
+    return "";
+}
+
+// Whole-input UTF-8 validation precedes this operation. Reasons 1–5 are
+// unexpected end, expected string, control byte, unfinished escape and invalid escape.
+// Reasons 6–10 are incomplete/invalid hex, missing/invalid low surrogate, and lone low surrogate.
+// Reason 11 is an unterminated string. The end slot belongs to successful scans only.
+function scan_quoted(const string &$input, int $start, int &$end, int &$error_offset, int &$reason): string {
+    $length = strlen($input);
+    if ($start < 0 || $start >= $length) { return quoted_failure($error_offset, $reason, $start, 1); }
+    if ((int)$input[$start] !== 34) { return quoted_failure($error_offset, $reason, $start, 2); }
+    $offset = $start + 1;
+    $begin = $offset;
+    $decoded string = "";
+    $closed = false;
+    while ($offset < $length) {
+        $byte = (int)$input[$offset];
+        if ($byte < 32) { return quoted_failure($error_offset, $reason, $offset, 3); }
+        if ($byte !== 34 && $byte !== 92) {
+            ++$offset;
+            continue;
+        }
+        if ($offset > $begin) { $decoded .= substr($input, $begin, $offset - $begin); }
+        ++$offset;
+        if ($byte === 34) {
+            $closed = true;
+            break;
+        }
+        if ($offset === $length) { return quoted_failure($error_offset, $reason, $offset, 4); }
+        $escape = (int)$input[$offset];
+        ++$offset;
+        if ($escape === 117) {
+            $scalar = read_hex_quad($input, $offset, $length);
+            if ($scalar === -1) { return quoted_failure($error_offset, $reason, $offset, 6); }
+            if ($scalar === -2) { return quoted_failure($error_offset, $reason, $offset - 1, 7); }
+            if ($scalar >= 0xd800 && $scalar <= 0xdbff) {
+                if ($offset === $length) { return quoted_failure($error_offset, $reason, $offset, 8); }
+                $slash = (int)$input[$offset];
+                ++$offset;
+                if ($slash !== 92 || $offset === $length) { return quoted_failure($error_offset, $reason, $offset, 8); }
+                $u = (int)$input[$offset];
+                ++$offset;
+                if ($u !== 117) { return quoted_failure($error_offset, $reason, $offset, 8); }
+                $low = read_hex_quad($input, $offset, $length);
+                if ($low === -1) { return quoted_failure($error_offset, $reason, $offset, 6); }
+                if ($low === -2) { return quoted_failure($error_offset, $reason, $offset - 1, 7); }
+                if ($low < 0xdc00 || $low > 0xdfff) { return quoted_failure($error_offset, $reason, $offset - 4, 9); }
+                $scalar = 0x10000 + ((($scalar - 0xd800) << 10) | ($low - 0xdc00));
+            } else if ($scalar >= 0xdc00 && $scalar <= 0xdfff) {
+                return quoted_failure($error_offset, $reason, $offset - 4, 10);
+            }
+            $decoded .= encode_scalar($scalar);
+        } else {
+            $decoded_byte = match ($escape) {
+                34, 47, 92 => $escape, 98 => 8, 102 => 12, 110 => 10, 114 => 13, 116 => 9,
+                default => -1
+            };
+            if ($decoded_byte < 0) { return quoted_failure($error_offset, $reason, $offset - 1, 5); }
+            $decoded .= chr($decoded_byte);
+        }
+        $begin = $offset;
+    }
+    if (!$closed) { return quoted_failure($error_offset, $reason, $start, 11); }
+    $end = $offset;
+    $reason = 0;
+    return move($decoded);
+}

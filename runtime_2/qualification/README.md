@@ -48,7 +48,8 @@ python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
 Run the private JSON document lexical check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against
-Python's strict decoder, and verifies raw number spans and syntax offsets.
+Python's strict decoder, and verifies raw number spans, quoted string bytes
+and syntax offsets.
 
 ```bash
 cd "$site"

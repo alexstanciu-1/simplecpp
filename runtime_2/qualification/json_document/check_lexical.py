@@ -25,7 +25,7 @@ def run(args):
 provider = work/'source'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps({
-    'name': 'json-validator-proof', 'kind': 'library', 'sources': ['validate.phs', 'number.phs'],
+    'name': 'json-validator-proof', 'kind': 'library', 'sources': ['validate.phs', 'number.phs', 'quoted.phs'],
 }))
 source = (repo/'runtime_2/json/document_utf8.phs').read_text()
 (provider/'validate.phs').write_text(source + '''
@@ -42,6 +42,16 @@ export function number_witness(const string &$input): string {
     $status = scan_number($input, $start, $end, $error);
     $spelling = $status === 0 ? substr($input, $start, $end - $start) : "";
     return (string)$status . "|" . (string)$end . "|" . (string)$error . "|" . $spelling;
+}
+''')
+source = (repo/'runtime_2/json/document_string.phs').read_text()
+(provider/'quoted.phs').write_text(source + '''
+export function quoted_witness(const string &$input): string {
+    $end = -10;
+    $error = -20;
+    $reason = -30;
+    $value string = scan_quoted($input, 2, $end, $error, $reason);
+    return (string)$reason . "|" . (string)$end . "|" . (string)$error . "|" . (string)strlen($value) . ":" . $value;
 }
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
@@ -65,9 +75,15 @@ if (count($args) === 1) {
          json_document_internal\checked_offset($invalid);
     return 0;
 }
+if ($args[1] === "quoted-nul") {
+    $raw = "v=\"a\0b\"";
+    echo json_document_internal\quoted_witness($raw);
+    return 0;
+}
 for ($i = 2; $i < count($args); ++$i) {
     $value string = $args[$i];
     if ($args[1] === "number") { echo json_document_internal\number_witness($value), "\n"; }
+    else if ($args[1] === "quoted") { echo json_document_internal\quoted_witness($value); }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -134,3 +150,30 @@ assert len(observations) == len(expected)
 for value, observed, wanted in zip(number_cases, observations, expected, strict=True):
     assert observed == wanted, (value, observed, wanted)
 print(f'{len(number_cases)} raw number spellings and syntax offsets passed through the relocated archive')
+
+quoted_cases = []
+expected = []
+samples = ['', 'plain', '\x00\x01\x08\x0c\n\r\t', '"\\/', 'é\u0800\U0010ffff', 'span '*1025 + '\x00tail']
+for _ in range(72):
+    choices = (0, 7, 9, 10, 31, 32, 34, 47, 92, 0x7f, 0x7ff, 0xfffe, 0x1f642, 0x10ffff)
+    samples.append(''.join(chr(rng.choice(choices)) for _ in range(rng.randrange(1, 25))))
+for value in samples:
+    token = json.dumps(value, ensure_ascii=bool(rng.randrange(2))).encode()
+    output = value.encode()
+    quoted_cases.append(b'v=' + token + b',')
+    expected.append(b'0|%d|-20|%d:' % (2 + len(token), len(output)) + output)
+quoted_cases.append(br'v="\/"')
+expected.append(b'0|6|-20|1:/')
+
+for malformed, reason, offset in (
+    (b'', 1, 2), (b'?', 2, 2), (b'"\t"', 3, 3), (b'"text\\', 4, 8), (br'"\q"', 5, 4),
+    (br'"\u13', 6, 7), (br'"\u12X4"', 7, 7), (br'"\uD800', 8, 9), (br'"\uD800"', 8, 10),
+    (br'"\uD800\x"', 8, 11), (br'"\uD800\u0000"', 9, 11), (br'"\uDC00"', 10, 5), (b'"plain', 11, 2),
+):
+    quoted_cases.append(b'v=' + malformed)
+    expected.append(b'%d|-10|%d|0:' % (reason, offset))
+
+observations = run([exe, 'quoted', *quoted_cases])
+assert observations == b''.join(expected), observations
+assert run([exe, 'quoted-nul']) == b'3|-10|4|0:'
+print(f'{len(quoted_cases)} quoted string cases and raw NUL rejection passed through the relocated archive')
