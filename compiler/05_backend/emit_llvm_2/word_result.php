@@ -84,14 +84,11 @@ trait Llvm2_Word_Result
 		}
 	}
 
+	/** Failed reads report a missing value without throwing the stored language error. */
 	private function check_word_result(string $slot, string $id): string
 	{
-		$label = substr($id, 1);
 		return $this->word_result_state($slot, "$id.state")
-			. "  $id.live = icmp eq i64 $id.state, 0\n  br i1 $id.live, label %$label.ok, label %$label.error\n$label.error:\n"
-			. "  $id.tag = and i64 $id.state, 3\n  $id.owned = icmp eq i64 $id.tag, 2\n"
-			. $this->guard("$id.owned", 'carrier_no_value')
-			. self::word_result_owner("$id.state", "$id.owner") . "  call void @retain(ptr $id.owner)\n"
-			. self::throw_result("$id.failure", "$id.state") . $this->propagate("$id.failure") . "$label.ok:\n";
+			. "  $id.live = icmp eq i64 $id.state, 0\n"
+			. $this->guard("$id.live", 'carrier_no_value');
 	}
 }

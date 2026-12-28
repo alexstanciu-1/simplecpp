@@ -1249,19 +1249,21 @@ finally { echo "|", $kept; }
         case('word_result_order', '''
 function later():int { echo "later"; return 2; }
 $kept int = 17;
-try { $kept = forward_word(-1) + later(); }
-finally { echo $kept; }
-''', code=1, out='17', err='ordinary failure\n')
+$failed = forward_word(-1);
+try { $kept = $failed + later(); }
+catch (Exception $error) {echo "unexpected catch";}
+finally { echo $kept, "|", $failed->error()->get_message(); }
+''', code=1, out='17|ordinary failure', err='carrier_no_value\n')
         case('word_result_compare_order', '''
 function later():int { echo "later"; return 2; }
 try { echo forward_word(-1) === later(); }
 finally { echo "done"; }
-''', code=1, out='done', err='ordinary failure\n')
+''', code=1, out='done', err='carrier_no_value\n')
         case('word_result_cast', '''
 $kept int = 17;
 try { $kept = (int)forward_word(-1); }
 finally { echo $kept; }
-''', code=1, out='17', err='ordinary failure\n')
+''', code=1, out='17', err='carrier_no_value\n')
         case('word_result_acquisition', '''
 $kept int = 17;
 try { take($kept) = forward_word(-1); }
@@ -1350,7 +1352,7 @@ echo $first->get_message(),"|",$two->error()->get_message();
             ('float_guard', '$held float=1.25; try {take($held)=relay_float(-1);} finally {echo $held;}',
              'DF1.25', 'division_by_zero\n'),
             ('float_extract', '$held float=1.25; try {$held=(float)relay_float(0);} finally {echo $held;}',
-             'DF1.25', 'floating failed\n'),
+             'DF1.25', 'carrier_no_value\n'),
             ('float_cancel', '$held float=1.25; try {take($held)=cancel_float(0);} finally {echo $held;}',
              'DX1.25', 'division_by_zero\n'),
         ):
@@ -1431,7 +1433,7 @@ finally {{echo $held;}}
 $held int32=5;
 try {$held=(int32)forward_int32(17);}
 finally {echo $held;}
-''', 1, 'F5', 'int32 failed\n')
+''', 1, 'F5', 'carrier_no_value\n')
         case('checked_int32_cancel', '''
 $held int32=5;
 try {take($held)=cancel_int32(0);}
@@ -1529,7 +1531,7 @@ echo $assigned, "|", (string)traced_nullable_word(0,$min);
         for label, expression, trace, diagnostic in (
             ('nullable_absent', 'traced_nullable(null)', 'N', 'carrier_no_value'),
             ('result_absent', 'traced_nullable_word(2,25)', 'R', 'carrier_no_value'),
-            ('result_error', 'traced_nullable_word(1,25)', 'R', error),
+            ('result_error', 'traced_nullable_word(1,25)', 'R', 'carrier_no_value'),
         ):
             case('checked_nullable_int_format_'+label, f"""
 $kept string="previous value stays owned and readable";
@@ -1540,8 +1542,9 @@ finally {{echo $kept;}}
 function later():int {echo "later"; return 1;}
 $kept int=17;$miss=relay_nullable_word(1,null);
 try {$kept=$miss+later();}
+catch (Exception $error) {echo "unexpected catch";}
 finally {echo $kept,":",$miss->error()->get_line();}
-''', 1, '17:2', error+'\n')
+''', 1, '17:2', 'carrier_no_value\n')
         case('checked_nullable_int_empty_handle', 'empty_nullable_error();', 1, '', 'result_requires_real_error\n')
         case('checked_nullable_int_no_error', 'relay_nullable_word(2,25)->error();', 1, '', 'result_no_error\n')
         for mode in (0, 1):
@@ -1680,9 +1683,12 @@ export function archived_word(int $input):result<int> {
     if ($input === -2) { return 1 / ($input + 2); }
     if ($input === -3) {
         try {
-            $value int = archive_error();
-            return $value;
+            throw archive_error()->error();
         } finally { echo "producer"; }
+    }
+    if ($input === -4) {
+        $value int = archive_error();
+        return $value;
     }
     return $input;
 }
@@ -1740,6 +1746,7 @@ return 0;'''
         warm = check(client, out='6', name='installed_word_result')
         assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
         for mode, value, out, err in (('guard', -2, '17', 'division_by_zero\n'),
+                                      ('extract', -4, '17', 'carrier_no_value\n'),
                                       ('propagate', -3, 'producer17', error + '\n')):
             check(f'''$kept int = 17;
 try {{ take($kept) = archived_word({value}); return 99; }}

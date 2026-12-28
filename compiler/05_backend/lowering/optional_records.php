@@ -630,12 +630,13 @@ trait Lowered_Optional_Records
 		return $operand->slot->payload;
 	}
 
-	/** Match checked access to the carrier's extraction contract. Owner and vector results expose errors through take and error(). */
+	/** Match checked access to the selected carrier's extraction contract. */
 	private function require_aggregate_success(lowered_carrier_operand $operand): void
 	{
 		$slot = $operand->slot;
 		$service = $this->function->layouts[$slot->storage->type]->checked_result_service;
-		if ($service !== null && !in_array($service, ['authored-result-owner', 'authored-unique-results', 'authored-result-vector-string'], true)) {
+		if ($service !== null && !in_array($service, ['authored-result-owner', 'authored-unique-results',
+			'authored-result-vector-string', 'authored-result-nullable-int'], true)) {
 			$this->function->instructions[] = new lowered_root_result_error(root_result_error_operation::extract, $slot->error, present: $slot->present);
 		} else $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}
