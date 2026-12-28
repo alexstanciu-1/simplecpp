@@ -236,7 +236,18 @@
     "number_format_too_large": 53,
     "invalid_object_cast": 54,
     "inactive_union_member": 55,
-    "Recursive require_once": 56
+    "Recursive require_once": 56,
+    "coalesce_selected_branch_has_no_usable_value_domain": 57
+  },
+  "nullable_storage": {
+    "nullable_string": {
+      "payload": "string",
+      "kind": "reserved_byte",
+      "size": 24,
+      "alignment": 8,
+      "offset": 23,
+      "null": 255
+    }
   },
   "text": {
     "record": "StringStorage",

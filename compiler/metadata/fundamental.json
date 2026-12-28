@@ -120,7 +120,8 @@
       "operands": "operand_participation",
       "strategies": [
         "integer",
-        "floating"
+        "floating",
+        "string"
       ],
       "alternate": "checked_extraction",
       "write_back": "wrap_after_scalar_operation"

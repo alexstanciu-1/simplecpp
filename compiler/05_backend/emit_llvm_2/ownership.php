@@ -28,6 +28,7 @@ trait Llvm2_Ownership
 	private function member_type(lowered_layout $layout, string $field): string
 	{
 		$kind = $layout->fields[$field];
+		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
 			'shared', 'method' => 'ptr',
@@ -158,6 +159,9 @@ IR;
 			if ($kind === 'sequence' || $kind === 'string') {
 				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
 				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
+			} elseif (isset(type_registry::NULLABLE_STORAGE[$kind])) {
+				$ops = $this->nullable_ops($kind);
+				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
 			} elseif ($kind === 'shared') {
 				$text .= $this->reset_owner("%slot.$i", "%child.$i");
 			} elseif (isset($this->records[$kind])) {
@@ -189,6 +193,9 @@ IR;
 			if ($kind === 'sequence' || $kind === 'string') {
 				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
 				$init = "  call void $ops.init(ptr $slot)\n";
+			} elseif (isset(type_registry::NULLABLE_STORAGE[$kind])) {
+				$ops = $this->nullable_ops($kind);
+				$init = "  call void $ops.init(ptr $slot)\n";
 			} elseif (isset($this->records[$kind])) {
 				$init = $this->empty_members($this->records[$kind], $slot);
 			} else continue;
@@ -214,7 +221,7 @@ IR;
 		if ($layout) {
 			$text .= "  $id.payload = getelementptr %control, ptr $id, i32 1\n";
 			if ($initial) {
-				if (array_intersect(['shared', 'sequence', 'string'], $layout->fields)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
+				if (array_intersect(['shared', 'sequence', 'string', ...array_keys(type_registry::NULLABLE_STORAGE)], $layout->fields)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
 				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $id.payload\n";
 			} else {
 				$text .= "  store $type zeroinitializer, ptr $id.payload\n";
@@ -266,6 +273,7 @@ IR;
 				$text .= "  $id.$i = getelementptr $type, ptr $receiver, i32 0, i32 $i\n";
 				$text .= match ($kind) {
 					'shared' => $this->reset_owner("$id.$i", "$id.child.$i"),
+					'nullable_string' => '  call void ' . $this->nullable_ops($kind) . ".drop(ptr $id.$i)\n",
 					'string' => '  call void ' . $this->text_ops() . ".drop(ptr $id.$i)\n",
 					default => throw new \RuntimeException("runtime_2 unsupported completed member $kind"),
 				};
@@ -301,6 +309,9 @@ IR;
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
 			if ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
+			} elseif ($action->destructor instanceof builtin_drop && isset(type_registry::NULLABLE_STORAGE[$action->destructor->value])) {
+				$ops = $this->nullable_ops($action->destructor->value);
+				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::text || $action->destructor === inline_member_reset::text) {
 				$ops = $this->text_ops();
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";

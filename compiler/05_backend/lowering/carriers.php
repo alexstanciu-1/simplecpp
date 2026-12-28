@@ -100,6 +100,16 @@ enum carrier_storage
 		};
 	}
 
+	/** Read target-owned reserved metadata. Older native SDK catalogs have no such layout.
+	 * @return array{payload:string,kind:string,size:int,alignment:int,offset:int,null:int}|null
+	 */
+	public static function reserved_layout(string $slot): ?array
+	{
+		static $layouts;
+		$layouts ??= defined(type_registry::class . '::NULLABLE_STORAGE') ? type_registry::NULLABLE_STORAGE : [];
+		return $layouts[$slot] ?? null;
+	}
+
 	/** Preserve the existing split ABI, including enum identity and exact narrow integer width. */
 	private static function word_layout(carrier_type_definition $type): string
 	{
@@ -406,7 +416,10 @@ trait Lowered_Carriers
 	private function nullable_string_operand(ast_expression $source): scalar_place
 	{
 		if (($selected = $this->selected_operand($source)) !== null) return $selected;
-		if ($source instanceof ast_name_expression) return $this->reference($source);
+		if ($source instanceof ast_name_expression || (carrier_storage::reserved_layout('nullable_string') !== null
+			&& $source instanceof ast_field_expression && !self::published_field($source))) {
+			return $this->reference($source);
+		}
 		$slot = $this->native_value_slot('nullable_string');
 		$this->write_nullable_string($slot, $source, value_conversion::identity);
 		return $slot;
@@ -586,6 +599,9 @@ trait Lowered_Carriers
 		}
 		$storage = carrier_storage::of($type);
 		if ($storage === carrier_storage::result_integer) return $this->observe_result($source);
+		if ($storage === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
+			return $this->observe_presence($source);
+		}
 		if ($storage === carrier_storage::split) return $this->carrier_presence($this->carrier_operand($source), value_projection::resolve($type) === value_projection::bool_sentinel);
 		if (self::native_nullable_handle_signature($type) || ($type->result_protocol()?->family === 'result' && self::native_scalar_result($type))) {
 			return $this->observe_presence($source);
@@ -680,6 +696,9 @@ trait Lowered_Carriers
 	private function native_carrier_presence(ast_expression $source, ?scalar_place $slot = null, bool $success = false): string
 	{
 		$type = $source->type_def();
+		if (carrier_storage::of($type) === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
+			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->nullable_string_operand($source)]);
+		}
 		$out = $this->function->place();
 		$this->scoped(function () use ($source, $type, $out, $slot, $success) {
 			$slot ??= $this->runtime_carrier_operand($source);
@@ -817,9 +836,50 @@ trait Lowered_Carriers
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 	}
 
+	/** Compare only present, byte-compatible payloads. Null observes the state without copying. */
+	private function nullable_text_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): bool
+	{
+		$left = value_projection::comparison_type($site->left);
+		$right = value_projection::comparison_type($site->right);
+		$text = type_string::instance();
+		$null = type_null::instance();
+		$nullable = static fn(type_definition $type): bool => carrier_storage::of($type) === carrier_storage::nullable_text;
+		if (!$nullable($left) && !$nullable($right)) return false;
+		if ((!$nullable($left) && !in_array($left, [$text, $null], true))
+			|| (!$nullable($right) && !in_array($right, [$text, $null], true))) return false;
+		if ($left === $null || $right === $null) {
+			$presence = fn(ast_expression $operand, type_definition $type) =>
+				$type === $null ? $this->value($operand) : $this->observe_presence($operand);
+			$this->function->instructions[] = new lowered_branch($predicate,
+				$presence($site->left, $left), $presence($site->right, $right), $yes, $no);
+			return true;
+		}
+		$peer = $site->peer_equality;
+		if ($peer?->execution !== $text || $peer->left_conversion !== value_conversion::identity
+			|| $peer->right_conversion !== value_conversion::identity) return false;
+		$states = $slots = [];
+		foreach (['left' => $left, 'right' => $right] as $side => $type) {
+			$operand = $site->$side;
+			if (!$nullable($type)) {
+				$slots[] = $this->comparison_snapshot($operand, $text);
+				continue;
+			}
+			$slot = $this->comparison_snapshot($operand, $type, $peer->$side, $side === 'left' ? $site->right : null);
+			$states[] = [$this->function->define(scalar_opcode::result_present, [$slot]), null];
+			$slots[] = new scalar_place($slot->name, 'string');
+		}
+		if ($this->comparison_states($states, null, $predicate, $yes, $no)) {
+			$word = $this->function->define(scalar_opcode::string_compare, $slots);
+			$this->function->instructions[] = new lowered_branch($predicate, $word, 0, $yes, $no);
+		}
+		return true;
+	}
+
 	/** Compare two-state carriers. Snapshot each operand before its sibling can mutate its slot. */
 	private function carrier_comparison(ast_binary_expression $e, string $predicate, lowered_label $yes, lowered_label $no): bool
 	{
+		if (carrier_storage::reserved_layout('nullable_string') !== null
+			&& $this->nullable_text_comparison($e, $predicate, $yes, $no)) return true;
 		$left = value_projection::comparison_type($e->left);
 		$right = value_projection::comparison_type($e->right);
 		if ((self::owner_optional($left) !== null && $right === type_null::instance()) || (self::owner_optional($right) !== null && $left === type_null::instance())) {

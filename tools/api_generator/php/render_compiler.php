@@ -1047,6 +1047,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind, int $index): string =>
             "case $kind = " . (1 << $index) . ";", array_keys($kinds), array_keys(array_keys($kinds)))),
         '@all_kinds@' => (1 << count($kinds)) - 1,
+        '@nullable_storage@' => var_export($intrinsics['nullable_storage'] ?? [], true),
         '@aggregate_results@' => var_export(!isset($metadata->split_carriers), true),
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',

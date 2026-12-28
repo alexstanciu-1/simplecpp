@@ -161,6 +161,9 @@ trait Lowered_Handlers
 			// All incoming branches now own the saved slot, regardless of how it was acquired.
 			$kind = scalar_return::sequence_transfer;
 		}
+		elseif ($kind === scalar_return::result && carrier_storage::reserved_layout($frame->saved->type) !== null) {
+			$this->function->define(scalar_opcode::collection_move_replace, [$frame->saved, $value]);
+		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->constructs_native_result()) {

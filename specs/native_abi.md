@@ -159,3 +159,28 @@ Dense byte storage uses the target allocation pair and no over-aligned provider.
 #### Runtime 2 canonical text
 
 Use the verified dense byte owner for private string storage. The authored provider uses the same synchronous tagged return ABI as its callers. A trusted catalog failure uses tag 01 with the allocation-independent fallback from R2-3. Literal storage is immutable and does not escape into an owned value without copying. A fresh indirect text result is live only on success. A readonly reference carries the address of a live owner. Bind private roles through the compiler-owned publication and reject incompatible layout, signature, failure or lifetime facts before use.
+
+#### Runtime 2 owned nullable storage
+
+Compiler-owned target metadata describes the physical layout and absent
+state of each published owned nullable specialization. A reserved state
+must be excluded from every valid representation of the present payload,
+including empty, inline and heap states where applicable. A layout can
+use a separate presence field when it cannot supply a reserved state.
+The nullable carrier keeps its source type and ownership contract.
+
+Preparation and common lowering select presence observation, checked
+projection, copy, move, replacement and retirement. A nullable slot owns
+its payload only when present. The nullable operations check presence
+before invoking ordinary payload operations. A fallible copy acquires the
+replacement before retiring the prior destination. An indirect callee
+constructs into fresh caller storage through the ordinary tagged return
+convention. Lowering commits a live destination only after success.
+
+For Linux x86-64, Runtime 2 `nullable<string>` uses the 24-byte canonical
+text layout with alignment eight. Its target metadata reserves `0xFF` at
+byte offset 23. Valid inline tags are `0x80` through `0x97`, and the final
+heap capacity byte has its high bit clear. Present empty text retains its
+normal encoding. Publication verifies that the metadata agrees with the
+canonical text geometry and selects an unused tag. Target fingerprints
+cover the nullable layout.

@@ -497,7 +497,7 @@ trait Scalar_Calls
 			return $this->function->load($out);
 		}
 		if ($callee instanceof runtime_function && count($site->arguments) === 1 && !$site->receiver
-			&& ($text = $site->arguments[0]->type_def()) instanceof scoped_byte_read_type && $text->is_byte_length($callee)) {
+			&& ($text = $this->byte_length_input($site)) !== null && $text->is_byte_length($callee)) {
 			$input = $site->arguments[0];
 			if ($input instanceof ast_string_expression && ($bytes = $input->static_bytes($site->conversion(0))) !== null) {
 				return strlen($bytes);
@@ -507,7 +507,7 @@ trait Scalar_Calls
 			}
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
-				$size = $this->function->define(scalar_opcode::string_size, [$this->string_operand($site->arguments[0])]);
+				$size = $this->function->define(scalar_opcode::string_size, [$this->string_operand($site->arguments[0], $site->conversion(0))]);
 				$this->function->store($result, $size);
 			});
 			return $this->function->load($result);
@@ -873,6 +873,13 @@ trait Scalar_Calls
 			$this->function->define($op, $ordered, $signature, $slot, $indirect);
 			return $this->function->load($slot);
 		}
+		if ($signature->return_origin === null && carrier_storage::reserved_layout($signature->output) !== null) {
+			$fresh = $this->native_value_slot($signature->output);
+			$this->function->define($op, $ordered, $signature, $fresh, $indirect);
+			if ($destination === null) return $fresh;
+			$this->function->define(scalar_opcode::collection_move_replace, [$destination, $fresh]);
+			return $destination->name;
+		}
 		if ($signature->constructs_native_result()) {
 			$fresh = $this->function->place($signature->output);
 			$this->function->define($op, $ordered, $signature, $fresh, $indirect);
@@ -885,6 +892,17 @@ trait Scalar_Calls
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
 		if ($signature->noreturn) $this->function->instructions[] = new lowered_exit(scalar_return::unreachable, 0);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
+	}
+
+	/** A nullable argument uses the ordinary checked conversion selected for this byte read. */
+	private function byte_length_input(ast_call_expression $site): ?scoped_byte_read_type
+	{
+		$type = $site->arguments[0]->type_def();
+		if ($type instanceof scoped_byte_read_type) return $type;
+		$kind = carrier_storage::direct_name($type);
+		if ($kind !== null && carrier_storage::reserved_layout($kind) !== null
+			&& $site->conversion(0) === (value_conversion::EXTRACT | value_conversion::identity)) return $type->operand_payload();
+		return null;
 	}
 
 	/** Finish the qualifier's full expression before the first argument. */

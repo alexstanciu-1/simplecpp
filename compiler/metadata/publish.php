@@ -55,8 +55,33 @@ try {
 			];
 		}
 	}
+	// A managed carrier retains its payload's storage and has a reserved state outside it.
+	$nullable_storage = $facts['nullable_storage'];
+	foreach ($nullable_storage as $slot => $layout) {
+		$keys = ['payload', 'kind', 'size', 'alignment', 'offset', 'null'];
+		requireThat(is_array($layout) && !array_diff($keys, array_keys($layout)), "Incomplete nullable layout $slot");
+		fields((object) $layout, $keys);
+		$text = $facts['text'];
+		// The canonical wide owner fills the final word with capacity on the heap,
+		// whose signed range leaves its high bit clear. Inline counts occupy seven bits.
+		requireThat($slot === 'nullable_string' && $layout['payload'] === 'string'
+			&& $layout['kind'] === 'reserved_byte' && $facts['char_bits'] === 8 && str_starts_with($facts['layout'], 'e-')
+			&& $text['counter_bits'] === 64 && $layout['alignment'] === $facts['pointer_bytes']
+			&& $layout['size'] === 3 * $layout['alignment'] && $layout['offset'] === $layout['size'] - 1
+			&& $text['inline'] === $layout['offset'] && is_int($layout['null'])
+			&& $layout['null'] > (128 | $text['inline']) && $layout['null'] <= 255,
+			"Invalid reserved nullable layout $slot");
+		$families['nullable'] = CARRIER_FAMILIES['nullable'];
+		$carriers[] = $families['nullable'] + [
+			'family' => 'nullable', 'name' => $slot, 'payload' => $layout['payload'], 'header' => '',
+			'presence' => ['value' => 'has_value', 'true' => 'is_true'], 'payload_access' => 'value', 'instance_field' => true,
+			'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+			'homogeneous_coalescing' => true,
+		];
+	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
+		'nullable_storage' => $nullable_storage,
 	] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),

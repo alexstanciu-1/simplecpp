@@ -121,6 +121,11 @@ trait Lowered_Selection
 			}
 			if ($projection !== null && ($right === null || ($right instanceof ast_name_expression && $right->local_binding() !== null)
 				|| $right instanceof ast_integer_expression || $right instanceof ast_float_expression || $right instanceof ast_keyword_expression)) return $from;
+			if (carrier_storage::reserved_layout($from->type) !== null) {
+				$slot = $this->native_value_slot($from->type);
+				$this->function->instructions[] = new lowered_nullable_string_write($slot, $from);
+				return $slot;
+			}
 			return $this->opaque_slot($type, $from);
 		}
 		if (Resolved_Value::is_strong_owner($type)) return $this->owner_snapshot(builtin_drop::shared, $operand);
@@ -496,6 +501,17 @@ trait Lowered_Selection
 	/** Test a materialized value with the type's published truthiness operation. */
 	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode, bool $checked = false): string
 	{
+		$slot = $operand->value;
+		if ($slot instanceof scalar_place && carrier_storage::reserved_layout($slot->type) !== null) {
+			$out = $this->function->place();
+			$this->begin_flow();
+			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->short_selection($present, function () use ($out, $slot) {
+				$payload = new scalar_place($slot->name, 'string');
+				$this->function->store($out, $this->function->define(scalar_opcode::string_truth, [$payload]));
+			}, fn() => $this->function->store($out, 0));
+			return $this->function->load($out);
+		}
 		$recipe = Native_Carrier_Recipes::truth($type, $mode, $checked);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);

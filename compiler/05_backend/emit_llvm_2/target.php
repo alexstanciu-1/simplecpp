@@ -55,6 +55,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/ownership.php')
 			. hash_file('sha256', __DIR__ . '/numeric.php')
 			. hash_file('sha256', __DIR__ . '/text.php')
+			. hash_file('sha256', __DIR__ . '/nullable.php')
 			. hash_file('sha256', __DIR__ . '/managed.php')
 			. hash_file('sha256', __DIR__ . '/composition.php')
 			. hash_file('sha256', __DIR__ . '/descriptors.php')

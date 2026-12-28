@@ -41,20 +41,20 @@ instance-field cleanup. It does not publish `nullable<string>`.
 
 ## Representation decision
 
-Recommend an inline presence word followed by the qualified canonical
-text payload. On the existing x86-64 target that is 32 bytes, aligned to
-eight bytes, with payload at offset 8. Use the existing optional record
-presence convention and canonical text lifetime operations as proofs for
-the constituent parts. Keep the existing source specialization identity
-and describe the Runtime 2 slot through the shared physical layout layer.
-Keep the legacy SDK slot and bridge contract separate.
+Runtime 2 uses the existing 24-byte, eight-byte aligned canonical text
+storage directly. The target catalog supplies a reserved null tag of
+`0xFF` at discriminator offset 23. Inline text tags occupy `0x80..0x97`
+and a valid heap capacity leaves the high bit of the final byte clear.
+The standalone publisher validates the tag and its geometry before
+making `nullable<string>` available. A present payload retains the
+canonical text ABI. The legacy SDK keeps its own layout.
 
-An alternative is an indirect payload with null as the absent state. It
-requires a new owned allocation and matching disposal protocol for a
-present value, including ordinary short text. An in-band sentinel in the
-text storage would instead need proof that it is excluded from canonical
-text states and respected by every byte operation. Neither saves a required
-implementation step for validation and failure rollback. Defer both.
+The first experiment used an optional record containing canonical text.
+That shape would keep a 32-byte slot with a separate presence word.
+Using reserved space in the existing payload preserves instance-field
+size and avoids a second storage mechanism. The common rule requires
+proof of an exact reserved state in the target payload. See the approved
+[owned nullable storage contract](../../native_abi.md#runtime-2-owned-nullable-storage).
 
 The [optional value contract](../../type_use_modifiers.md#optional-values)
 allows inert backing for an absent payload. Zero presence owns no text.
@@ -64,40 +64,24 @@ A consuming transfer clears source ownership. Readonly observation and the
 absence branch perform no payload copy. Checked extraction raises the
 ordinary carrier failure and otherwise copies the selected value.
 
-## First implementation slice
+## Implementation boundaries
 
-1. Publish the managed nullable text specialization through the existing
-   generator after the target validates its distinct storage contract.
-   Preserve generator-owned source conversion/admission and the ordinary
-   capability model. Apply the presence/payload contract in lowering rather
-   than recategorizing it as a word payload.
-2. Connect existing managed carrier operations to LLVM 2. The current
-   `nullable_text` classification selects `nullable_string`, with
-   initialization and cleanup registration, a lowered clear/wrap/assign,
-   presence checks and payload projection. Audit the existing native recipe
-   and scalar dispatch for condition, equality, lazy selection and checked
-   extraction. Shared lowering should provide settled operations and
-   ownership edges without a new legacy SDK dependency.
-3. Qualify locals and instance fields, including physical field placement,
-   initialization and final strong release. Route cleanup through the existing
-   structured guards even on failure. Clear or stage presence as appropriate
-   and use canonical text transfer, rollback and drop.
-4. Qualify synchronous authored calls in both units from one agreed
-   signature. Borrow readonly inputs by slot and give by-value inputs an
-   independently owned snapshot. Return through caller-owned storage with
-   the existing tagged status and publish the completed value only on
-   success. Validate producer and consumer fingerprints. The legacy
-   `scalar_signature::indirect()` recognizes the managed output, while
-   `Llvm2_Return::layout()` has no corresponding nullable-text transport
-   and `Llvm2_Renderer::leave()` has no matching non-buffer result path.
+The compiler-owned target metadata describes the reserved-slot contract.
+The generated standalone catalog publishes the standard managed nullable
+specialization and the validated physical record. Shared lowering uses the
+normal carrier conversion, ownership, comparison, branch and cleanup paths.
+LLVM 2 validates the installed text geometry and operates on the discriminator
+before any normal text operation. Copy into a scratch payload completes
+before the old destination is retired. Consuming transfer resets the source
+to the exact null tag. Return delivery writes once into a fresh caller slot.
+The caller commits a replacement only after the tagged call status succeeds.
 
 Managed globals require separate startup and finalization support. The
 current target qualifies only statically initialized words as globals.
-Collection elements also need presence-aware copy/retire descriptors.
-The existing nested-optional descriptor admits scalar-only fields for
-unconditional transfer. Leave both behind explicit physical capability
-checks, along with installed or foreign nullable-text publication, until
-their own witnesses succeed.
+A future nullable vector or hash payload needs its own qualified reserved
+state or a separate discriminator layout. Collection elements containing
+nullable text also need presence-aware copy/retire descriptors. These are
+independent follow-ups to the initial text-slot qualification.
 
 ## Focused acceptance
 

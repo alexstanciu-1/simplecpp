@@ -13,6 +13,7 @@ require_once __DIR__ . '/managed.php';
 require_once __DIR__ . '/buffers.php';
 require_once __DIR__ . '/mutation.php';
 require_once __DIR__ . '/text.php';
+require_once __DIR__ . '/nullable.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -25,6 +26,7 @@ final class Llvm2_Renderer
 	use Llvm2_Buffers;
 	use Llvm2_Mutation;
 	use Llvm2_Text;
+	use Llvm2_Nullable;
 	use Llvm2_Numeric;
 	use Llvm2_Keys;
 	use Llvm2_Descriptors;
@@ -126,6 +128,10 @@ final class Llvm2_Renderer
 	{
 		$v = self::operand($value);
 		$id = '%exit.' . $this->next++;
+		if ($kind === scalar_return::result && $value instanceof scalar_place && isset(type_registry::NULLABLE_STORAGE[$value->type])) {
+			$ops = $this->nullable_ops($value->type);
+			return "  call void $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
+		}
 		if ($kind === scalar_return::string_transfer || $kind === scalar_return::string) {
 			$ops = $this->text_ops();
 			return "  call void $ops.init(ptr %out)\n"
@@ -195,6 +201,11 @@ final class Llvm2_Renderer
 			}
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
+			}
+			if ($nullable = type_registry::NULLABLE_STORAGE[$place->type] ?? null) {
+				$type = $this->nullable_type($place->type);
+				$text .= "  %$place->name = alloca $type, align {$nullable['alignment']}\n";
+				continue;
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
@@ -317,6 +328,7 @@ final class Llvm2_Renderer
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $layout->read($call, $step->result);
 		}
+		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
@@ -354,7 +366,9 @@ final class Llvm2_Renderer
 				$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 				return "  call void @llvm.memmove.p0.p0.i64(ptr $a, ptr $b, i64 $args[2], i1 false)\n";
 			case scalar_opcode::carrier_checked:
-				return "  $id.live = icmp ne i64 $a, 0\n" . $this->guard("$id.live", 'carrier_no_value')
+			case scalar_opcode::coalesce_checked:
+				return "  $id.live = icmp ne i64 $a, 0\n" . $this->guard("$id.live", $step->op === scalar_opcode::coalesce_checked
+						? 'coalesce_selected_branch_has_no_usable_value_domain' : 'carrier_no_value')
 					. "  $id = add i64 $b, 0\n";
 			case scalar_opcode::owner_present:
 				return "  $id.handle = load ptr, ptr $a\n  $id.live = icmp ne ptr $id.handle, null\n  $id = zext i1 $id.live to i64\n";
@@ -505,6 +519,10 @@ final class Llvm2_Renderer
 				if ($step->terminal && $step->width !== null) return $text;
 			}
 			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $width, i1 false)\n";
+		}
+		if ($step instanceof lowered_nullable_string_write) return $this->nullable_write($step, $id);
+		if ($step instanceof lowered_member_init && isset(type_registry::NULLABLE_STORAGE[$step->slot->type])) {
+			return '  call void ' . $this->nullable_ops($step->slot->type) . ".init(ptr %{$step->slot->name})\n";
 		}
 		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->provider, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);

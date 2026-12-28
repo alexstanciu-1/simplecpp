@@ -291,7 +291,7 @@ final class lowered_layout
 	{
 		foreach ($this->fields as $kind) {
 			// Both lowered_string_transfer and lowered_sequence_assignment allocate on copy.
-			if ($kind === 'string' || $kind === 'sequence' || (type_registry::NATIVE_STORAGE[$kind]['fallible_copy'] ?? false)) return true;
+			if ($kind === 'string' || $kind === 'sequence' || carrier_storage::reserved_layout($kind) !== null || (type_registry::NATIVE_STORAGE[$kind]['fallible_copy'] ?? false)) return true;
 			if (($layouts[$kind]->managed_value ?? false) && $layouts[$kind]->has_fallible_copy($layouts)) return true;
 		}
 		return false;

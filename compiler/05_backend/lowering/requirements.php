@@ -111,6 +111,8 @@ final class Runtime_Requirements
 				return;
 			}
 			if (!compact_buffer::trivial($element) && !isset($layouts[$element])) $this->need("element:$element", $origin);
+		} elseif (($nullable = carrier_storage::reserved_layout($kind)) !== null) {
+			$this->storage($nullable['payload'], $layouts, null, $field);
 		} elseif (str_starts_with($kind, 'bytes_') && $this->provides('storage:fixed-bytes')) {
 			$this->need('storage:fixed-bytes', $origin);
 		} elseif (!isset($layouts[$kind])) {

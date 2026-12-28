@@ -37,6 +37,9 @@ final class type_registry
 	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
 	public const array MODULE_CARRIER_HEADERS = @module_carrier_headers@;
 	public const array RESOURCE_HANDLE_HEADERS = @resource_handle_headers@;
+	/** @var array<string,array{payload:string,kind:string,size:int,alignment:int,offset:int,null:int}> */
+	public const array NULLABLE_STORAGE = @nullable_storage@;
+
 	public const bool HAS_AGGREGATE_RESULTS = @aggregate_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;

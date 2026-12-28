@@ -85,7 +85,7 @@ final class Llvm2_Return
 	{
 		if ($s->shared) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
-		if ($s->string_result() || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
+		if ($s->string_result() || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return self::direct($s->void, $direct_record ?? 'i64');
 	}
 }

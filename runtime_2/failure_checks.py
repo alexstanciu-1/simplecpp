@@ -107,6 +107,8 @@ yes:
   ret ptr %p
 }
 '''.replace('LIMIT',str(limit))
+    from nullable_checks import verify as nullable_text
+    nullable_text(case,verify_ir,inject,work,root,module,check,build)
     from rehearsal_checks import tables
     tables(case,verify_ir,inject,work,module,check)
     from record_checks import verify as records
