@@ -188,6 +188,10 @@ final class Authored_Roles
 			'dt_format_iso_utc' => ['format_iso_utc', [$word], $text, 0, ['seconds']],
 			'dt_format' => ['format_local', [$text, $word], $text, 1, ['format', 'seconds']],
 		];
+		if (isset($package->exports['func:datetime\\format_local_now'])) {
+			$operations['dt_format_now'] = ['format_local_now', [$text], $text, 1, ['format']];
+			$services[] = 'datetime-clock';
+		}
 		if (count($package->exports) !== count($operations) || $package->records || $parsed === null
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

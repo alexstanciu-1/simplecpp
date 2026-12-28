@@ -26,12 +26,15 @@ try {
 		$output = __DIR__ . '/runtime_2/datetime';
 	}
 	Llvm2_Target::datetime_local();
+	Llvm2_Target::datetime_clock();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-fsyntax-only', __DIR__ . '/datetime/utc_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0) {
-		throw new \RuntimeException("Incompatible Runtime 2 UTC host ABI\n" . $probe->stderr);
+	foreach (['utc_abi.c', 'clock_abi.c'] as $probe_source) {
+		$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-fsyntax-only', __DIR__ . '/datetime/' . $probe_source], __DIR__);
+		if ($probe->exit_code !== 0) {
+			throw new \RuntimeException("Incompatible Runtime 2 datetime host ABI ($probe_source)\n" . $probe->stderr);
+		}
 	}
 	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>$clang, 'flags'=>['-O1']]);
 	$facts = "$root/metadata/linux-x86_64.json";
@@ -42,12 +45,15 @@ try {
 		$session = $libraries->session(__DIR__ . '/datetime/formatter.module.json', $work);
 		$session->type_availability->bind_runtime_datetime_utc_calendar();
 		$session->type_availability->bind_runtime_datetime_local_calendar();
+		$session->type_availability->bind_runtime_datetime_local_now();
 		$session->type_availability->bind_runtime_datetime_utc_error();
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load($output, 'runtime-datetime-utc', $generation, Llvm2_Target::abi());
-	Authored_Roles::runtime_datetime($package);
+	if (count(Authored_Roles::runtime_datetime($package)) !== 4) {
+		throw new \RuntimeException('Expected the staged Runtime 2 datetime exports');
+	}
 	if ($activate) {
 		$runtime['modules']['datetime'] = 'datetime';
 		Library_Build::write($manifest, json_encode($runtime, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");

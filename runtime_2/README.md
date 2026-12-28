@@ -495,12 +495,25 @@ On an existing stage, run `php8.5 publish_datetime_utc.php --activate` to
 publish the verified datetime archive and add its optional catalog entry. An
 application selects it with `"dependencies":{"runtime":{"modules":["datetime"]}}`.
 Datetime selection also enables numeric types. The stage exposes
-`dt_parse_iso_utc`, `dt_format_iso_utc` and `dt_format(format, timestamp)`
-in C++ flavor. PHP, JavaScript and Python flavors require `general_api`.
-The [host-local formatter](../specs/datetime_module.md#host-local-behavior)
+`dt_parse_iso_utc`, `dt_format_iso_utc`, `dt_format(format, timestamp)`,
+and `dt_format_now(format)` in C++ flavor. PHP, JavaScript and Python
+flavors require `general_api`. The
+[host-local formatter](../specs/datetime_module.md#host-local-behavior)
 borrows the pattern and returns an owned string. Its separate archive member
 uses the host's local calendar through a qualified `localtime_r` boundary.
 The fixed UTC roles retain their independent archive members.
+
+A separate member implements `dt_format_now`. It evaluates the pattern,
+samples checked realtime once, and calls the existing local formatter.
+The base datetime package supplies the operation. Failed host reads,
+malformed samples, and failed local-calendar conversion use the existing
+Runtime 2 exception path. The
+[Alpha review note](../specs/planning/v0.2_release/runtime_2_datetime_format_now.md)
+records the preview failure-transport differences.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/local_now_check.py" "$stage" "$work"
+```
 
 The catalog qualification starts with a fresh stage and exercises these
 rules, fixed offsets and DST, diagnostic origin, archive recovery and
@@ -511,8 +524,8 @@ probe with ASan and UBSan.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
 ```
 
-Datetime remains opt-in in the staged catalog. Current-time local formatting,
-common local parsing and PHP strtotime remain separate Runtime 2 work.
+Datetime remains opt-in in the staged catalog. Common local parsing
+and PHP strtotime remain separate Runtime 2 work.
 
 ## Staged datetime clocks
 
