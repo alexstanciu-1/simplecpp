@@ -207,11 +207,15 @@
     "negative_string_repeat": 31,
     "string_repeat_too_large": 32,
     "Split requires a nonempty separator": 33,
-    "division_overflow": 34
+    "division_overflow": 34,
+    "Search position must be nonnegative": 35,
+    "Substring count requires a nonempty needle": 36,
+    "Substring count offset outside subject": 37,
+    "Substring count length outside subject": 38
   },
   "text": {
     "record": "StringStorage",
-    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large"],
+    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large", "Search position must be nonnegative", "Substring count requires a nonempty needle", "Substring count offset outside subject", "Substring count length outside subject"],
     "field": "bytes",
     "inline": 23,
     "counter_bits": 64,
@@ -260,6 +264,72 @@
         }
       },
       "string_functions": {
+        "str_replace_first": {
+          "implementation": "replace_once",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "cpp": {"name": "replace_first", "symbol": "r2.replace_once", "header": ""},
+            "js": {"name": "replace", "symbol": "r2.replace_once", "header": ""}
+          },
+          "roles": ["replace_once"]
+        },
+        "strpos": {
+          "implementation": "find_first",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "cpp": {"name": "find", "symbol": "r2.find_first", "header": ""},
+            "js": {"name": "indexOf", "symbol": "r2.index_from", "header": "", "roles": ["find_first", "index_from"]}
+          },
+          "roles": ["find_first", "find_from"],
+          "required_parameters": 2
+        },
+        "strrpos": {
+          "implementation": "find_last",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "cpp": {"name": "rfind", "symbol": "r2.find_last", "header": ""},
+            "js": {"name": "lastIndexOf", "symbol": "r2.index_before", "header": "", "roles": ["find_last", "index_before"]}
+          },
+          "roles": ["find_last", "find_before"],
+          "required_parameters": 2
+        },
+        "pad_start": {
+          "implementation": "pad_left_spaces",
+          "parameters": ["string", "int64", "string"],
+          "result": "string",
+          "adapters": {
+            "cpp": {"name": "pad_start", "symbol": "r2.pad_left_spaces", "header": ""},
+            "js": {"name": "padStart", "symbol": "r2.pad_left_spaces", "header": ""}
+          },
+          "roles": ["pad_left_spaces", "pad_left"],
+          "required_parameters": 2
+        },
+        "pad_end": {
+          "implementation": "pad_right_spaces",
+          "parameters": ["string", "int64", "string"],
+          "result": "string",
+          "adapters": {
+            "cpp": {"name": "pad_end", "symbol": "r2.pad_right_spaces", "header": ""},
+            "js": {"name": "padEnd", "symbol": "r2.pad_right_spaces", "header": ""}
+          },
+          "roles": ["pad_right_spaces", "pad_right"],
+          "required_parameters": 2
+        },
+        "substr_count": {
+          "implementation": "count_all",
+          "parameters": ["string", "string", "int64", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "substr_count", "symbol": "r2.count_all", "header": ""},
+            "cpp": {"name": "count_matches", "symbol": "r2.count_all", "header": ""},
+            "js": {"name": "countMatches", "symbol": "r2.count_all", "header": ""}
+          },
+          "roles": ["count_all", "count_from", "count_range"],
+          "required_parameters": 2
+        },
         "ord": {
           "implementation": "first_byte",
           "parameters": ["string"],
@@ -384,7 +454,9 @@
           "parameters": ["string", "int64", "int64"],
           "result": "string",
           "adapters": {
-            "php": {"name": "substr", "symbol": "r2.slice_tail", "header": ""}
+            "php": {"name": "substr", "symbol": "r2.slice_tail", "header": ""},
+            "cpp": {"name": "substr", "symbol": "r2.slice_tail", "header": ""},
+            "js": {"name": "slice", "symbol": "r2.slice_end", "header": "", "roles": ["slice_tail", "slice_end"]}
           },
           "roles": ["slice_tail", "slice_length"],
           "required_parameters": 2
@@ -394,12 +466,9 @@
           "parameters": ["string", "int64"],
           "result": "string",
           "adapters": {
-            "php": {
-              "name": "str_repeat",
-              "symbol": "r2.repeat_bytes",
-              "header": "",
-              "parameter_names": ["string", "times"]
-            }
+            "php": {"name": "str_repeat", "symbol": "r2.repeat_bytes", "header": "", "parameter_names": ["string", "times"]},
+            "cpp": {"name": "repeat", "symbol": "r2.repeat_bytes", "header": ""},
+            "js": {"name": "repeat", "symbol": "r2.repeat_bytes", "header": ""}
           },
           "roles": ["repeat_bytes"]
         },
@@ -408,7 +477,9 @@
           "parameters": ["string"],
           "result": "string",
           "adapters": {
-            "php": {"name": "strtolower", "symbol": "r2.lower_ascii", "header": ""}
+            "php": {"name": "strtolower", "symbol": "r2.lower_ascii", "header": ""},
+            "cpp": {"name": "to_lower", "symbol": "r2.lower_ascii", "header": ""},
+            "js": {"name": "toLowerCase", "symbol": "r2.lower_ascii", "header": ""}
           },
           "roles": ["lower_ascii"]
         },
@@ -417,7 +488,9 @@
           "parameters": ["string"],
           "result": "string",
           "adapters": {
-            "php": {"name": "strtoupper", "symbol": "r2.upper_ascii", "header": ""}
+            "php": {"name": "strtoupper", "symbol": "r2.upper_ascii", "header": ""},
+            "cpp": {"name": "to_upper", "symbol": "r2.upper_ascii", "header": ""},
+            "js": {"name": "toUpperCase", "symbol": "r2.upper_ascii", "header": ""}
           },
           "roles": ["upper_ascii"]
         },
@@ -444,7 +517,9 @@
           "parameters": ["string", "string"],
           "result": "string",
           "adapters": {
-            "php": {"name": "trim", "symbol": "r2.trim_both", "header": ""}
+            "php": {"name": "trim", "symbol": "r2.trim_both", "header": ""},
+            "cpp": {"name": "trim", "symbol": "r2.ascii_trim_both", "header": "", "parameters": ["string"], "roles": ["ascii_trim_both"]},
+            "js": {"name": "trim", "symbol": "r2.ascii_trim_both", "header": "", "parameters": ["string"], "roles": ["ascii_trim_both"]}
           },
           "roles": ["trim_both", "trim_both_mask"],
           "required_parameters": 1
@@ -454,7 +529,9 @@
           "parameters": ["string", "string"],
           "result": "string",
           "adapters": {
-            "php": {"name": "ltrim", "symbol": "r2.trim_left", "header": ""}
+            "php": {"name": "ltrim", "symbol": "r2.trim_left", "header": ""},
+            "cpp": {"name": "trim_start", "symbol": "r2.ascii_trim_left", "header": "", "parameters": ["string"], "roles": ["ascii_trim_left"]},
+            "js": {"name": "trimStart", "symbol": "r2.ascii_trim_left", "header": "", "parameters": ["string"], "roles": ["ascii_trim_left"]}
           },
           "roles": ["trim_left", "trim_left_mask"],
           "required_parameters": 1
@@ -464,7 +541,9 @@
           "parameters": ["string", "string"],
           "result": "string",
           "adapters": {
-            "php": {"name": "rtrim", "symbol": "r2.trim_right", "header": ""}
+            "php": {"name": "rtrim", "symbol": "r2.trim_right", "header": ""},
+            "cpp": {"name": "trim_end", "symbol": "r2.ascii_trim_right", "header": "", "parameters": ["string"], "roles": ["ascii_trim_right"]},
+            "js": {"name": "trimEnd", "symbol": "r2.ascii_trim_right", "header": "", "parameters": ["string"], "roles": ["ascii_trim_right"]}
           },
           "roles": ["trim_right", "trim_right_mask"],
           "required_parameters": 1
@@ -474,7 +553,9 @@
           "parameters": ["string", "string"],
           "result": "bool_t",
           "adapters": {
-            "php": {"name": "str_starts_with", "symbol": "r2.starts_with", "header": ""}
+            "php": {"name": "str_starts_with", "symbol": "r2.starts_with", "header": ""},
+            "cpp": {"name": "starts_with", "symbol": "r2.starts_with", "header": ""},
+            "js": {"name": "startsWith", "symbol": "r2.starts_with", "header": ""}
           },
           "roles": ["starts_with"]
         },
@@ -483,7 +564,9 @@
           "parameters": ["string", "string"],
           "result": "bool_t",
           "adapters": {
-            "php": {"name": "str_ends_with", "symbol": "r2.ends_with", "header": ""}
+            "php": {"name": "str_ends_with", "symbol": "r2.ends_with", "header": ""},
+            "cpp": {"name": "ends_with", "symbol": "r2.ends_with", "header": ""},
+            "js": {"name": "endsWith", "symbol": "r2.ends_with", "header": ""}
           },
           "roles": ["ends_with"]
         },
@@ -492,7 +575,9 @@
           "parameters": ["string", "string"],
           "result": "bool_t",
           "adapters": {
-            "php": {"name": "str_contains", "symbol": "r2.contains", "header": ""}
+            "php": {"name": "str_contains", "symbol": "r2.contains", "header": ""},
+            "cpp": {"name": "contains", "symbol": "r2.contains", "header": ""},
+            "js": {"name": "includes", "symbol": "r2.contains", "header": ""}
           },
           "roles": ["contains"]
         },
@@ -501,12 +586,9 @@
           "parameters": ["string", "string", "string"],
           "result": "string",
           "adapters": {
-            "php": {
-              "name": "str_replace",
-              "symbol": "r2.replace_all",
-              "header": "",
-              "parameter_names": ["search", "replace", "subject"]
-            }
+            "php": {"name": "str_replace", "symbol": "r2.replace_all", "header": "", "parameter_names": ["search", "replace", "subject"]},
+            "cpp": {"name": "replace_all", "symbol": "r2.replace_every", "header": "", "roles": ["replace_every"]},
+            "js": {"name": "replaceAll", "symbol": "r2.replace_every", "header": "", "roles": ["replace_every"]}
           },
           "roles": ["replace_all"]
         },

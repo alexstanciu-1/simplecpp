@@ -211,10 +211,10 @@ function upper_initial(StringStorage &$out,const StringStorage &$s):void {
     convert_case($out,$s,97,true);
 }
 
-// PHP whitespace includes NUL and vertical tab, but excludes form feed.
-function trim_member(int $b,const StringStorage &$mask,bool $custom):bool {
-    if (!$custom) {
-        return $b===32 || $b===0 || $b===9 || $b===10 || $b===11 || $b===13;
+// PHP includes NUL in its default whitespace. The other member contracts use form feed instead.
+function trim_member(int $b,const StringStorage &$mask,int $extra):bool {
+    if ($extra>=0) {
+        return $b===32 || $b===$extra || $b===9 || $b===10 || $b===11 || $b===13;
     }
     $n=size_of($mask);
     for ($i=0;$i<$n;++$i) {
@@ -223,34 +223,44 @@ function trim_member(int $b,const StringStorage &$mask,bool $custom):bool {
     return false;
 }
 function trim_edges(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask,
-                    bool $custom,bool $left,bool $right):void {
+                    int $extra,bool $left,bool $right):void {
     $start=0;
     $end=size_of($s);
     if ($left) {
-        while ($start<$end && trim_member(read_at($s,$start),$mask,$custom)) {++$start;}
+        while ($start<$end && trim_member(read_at($s,$start),$mask,$extra)) {++$start;}
     }
     if ($right) {
-        while ($end>$start && trim_member(read_at($s,$end-1),$mask,$custom)) {--$end;}
+        while ($end>$start && trim_member(read_at($s,$end-1),$mask,$extra)) {--$end;}
     }
     $out->append($s,$start,$end-$start);
 }
 function trim_both(StringStorage &$out,const StringStorage &$s):void {
-    trim_edges($out,$s,$s,false,true,true);
+    trim_edges($out,$s,$s,0,true,true);
 }
 function trim_left(StringStorage &$out,const StringStorage &$s):void {
-    trim_edges($out,$s,$s,false,true,false);
+    trim_edges($out,$s,$s,0,true,false);
 }
 function trim_right(StringStorage &$out,const StringStorage &$s):void {
-    trim_edges($out,$s,$s,false,false,true);
+    trim_edges($out,$s,$s,0,false,true);
 }
 function trim_both_mask(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask):void {
-    trim_edges($out,$s,$mask,true,true,true);
+    trim_edges($out,$s,$mask,-1,true,true);
 }
 function trim_left_mask(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask):void {
-    trim_edges($out,$s,$mask,true,true,false);
+    trim_edges($out,$s,$mask,-1,true,false);
 }
 function trim_right_mask(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask):void {
-    trim_edges($out,$s,$mask,true,false,true);
+    trim_edges($out,$s,$mask,-1,false,true);
+}
+
+function ascii_trim_both(StringStorage &$out,const StringStorage &$s):void {
+    trim_edges($out,$s,$s,12,true,true);
+}
+function ascii_trim_left(StringStorage &$out,const StringStorage &$s):void {
+    trim_edges($out,$s,$s,12,true,false);
+}
+function ascii_trim_right(StringStorage &$out,const StringStorage &$s):void {
+    trim_edges($out,$s,$s,12,false,true);
 }
 
 function starts_with(const StringStorage &$input,const StringStorage &$pattern):int {
@@ -266,8 +276,8 @@ function contains(const StringStorage &$input,const StringStorage &$pattern):int
     }
     return 0;
 }
-function replace_all(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
-                     const StringStorage &$input):void {
+function replace_matches(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
+                     const StringStorage &$input,bool $first):void {
     $n=size_of($input);
     $width=size_of($pattern);
     $at=0;
@@ -278,9 +288,30 @@ function replace_all(StringStorage &$out,const StringStorage &$pattern,const Str
             $out->append_all($replacement);
             $at=$at+$width;
             $start=$at;
+            if ($first) {break;}
         } else {++$at;}
     }
     $out->append($input,$start,$n-$start);
+}
+
+function replace_all(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
+                     const StringStorage &$input):void {
+    replace_matches($out,$pattern,$replacement,$input,false);
+}
+function replace_every(StringStorage &$out,const StringStorage &$input,const StringStorage &$pattern,
+                       const StringStorage &$replacement):void {
+    replace_matches($out,$pattern,$replacement,$input,false);
+}
+function replace_once(StringStorage &$out,const StringStorage &$input,const StringStorage &$pattern,
+                      const StringStorage &$replacement):void {
+    replace_matches($out,$pattern,$replacement,$input,true);
+}
+
+function slice_end(StringStorage &$out,const StringStorage &$s,int $offset,int $end):void {
+    $n=size_of($s);
+    $first=range_position($n,$offset);
+    $last=range_position($n,$end);
+    if ($last>$first) {$out->append($s,$first,$last-$first);}
 }
 
 // Expand a binary rational as an integer times 10^min(power,0). The common
@@ -467,7 +498,7 @@ function capitalize(StringStorage &$out,const StringStorage &$s,const StringStor
         $b=read_at($s,$i);
         if ($start && $b>=97 && $b<=122) {$b-=32;}
         $out->push((byte)$b);
-        if ($custom) {$start=trim_member($b,$mask,true);}
+        if ($custom) {$start=trim_member($b,$mask,-1);}
         else {$start=$b===32 || ($b>=9 && $b<=13);}
     }
 }
@@ -608,4 +639,100 @@ function decode_form(StringStorage &$out, const StringStorage &$input):void {
 
 function decode_raw(StringStorage &$out, const StringStorage &$input):void {
     decode_url_bytes($out, $input, true);
+}
+
+// C++ positions reject negatives. JavaScript clamps both ends before searching.
+function scan_position(const StringStorage &$input,const StringStorage &$pattern,int $at,
+                       bool $reverse,bool $clamp):int {
+    $n=size_of($input);
+    if ($at<0) {
+        if (!$clamp) {throw new Exception("Search position must be nonnegative");}
+        $at=0;
+    }
+    if ($clamp && $at>$n) {$at=$n;}
+    $last=$n-size_of($pattern);
+    if ($reverse && $at>$last) {$at=$last;}
+    while ($at>=0 && $at<=$last) {
+        if (StringStorage::match_at($input,$pattern,$at)===1) {return $at;}
+        if ($reverse) {--$at;} else {++$at;}
+    }
+    return -1;
+}
+function find_first(const StringStorage &$s,const StringStorage &$pattern):int {
+    return scan_position($s,$pattern,0,false,false);
+}
+function find_last(const StringStorage &$s,const StringStorage &$pattern):int {
+    return scan_position($s,$pattern,size_of($s),true,false);
+}
+function find_from(const StringStorage &$s,const StringStorage &$pattern,int $at):int {
+    return scan_position($s,$pattern,$at,false,false);
+}
+function find_before(const StringStorage &$s,const StringStorage &$pattern,int $at):int {
+    return scan_position($s,$pattern,$at,true,false);
+}
+function index_from(const StringStorage &$s,const StringStorage &$pattern,int $at):int {
+    return scan_position($s,$pattern,$at,false,true);
+}
+function index_before(const StringStorage &$s,const StringStorage &$pattern,int $at):int {
+    return scan_position($s,$pattern,$at,true,true);
+}
+
+function count_window(const StringStorage &$s,const StringStorage &$pattern,int $at,int $length,bool $bounded):int {
+    $step=size_of($pattern);
+    if ($step===0) {throw new Exception("Substring count requires a nonempty needle");}
+    $size=size_of($s);
+    if ($at<0) {$at+=$size;}
+    if ($at<0 || $at>$size) {throw new Exception("Substring count offset outside subject");}
+    $available=$size-$at;
+    if (!$bounded) {$length=$available;}
+    if ($length<0) {$length+=$available;}
+    if ($length<0 || $length>$available) {throw new Exception("Substring count length outside subject");}
+    $last=$at+$length-$step;
+    $matches=0;
+    while ($at<=$last) {
+        if (StringStorage::match_at($s,$pattern,$at)===1) {++$matches;$at+=$step;}
+        else {++$at;}
+    }
+    return $matches;
+}
+function count_all(const StringStorage &$s,const StringStorage &$pattern):int {
+    return count_window($s,$pattern,0,0,false);
+}
+function count_from(const StringStorage &$s,const StringStorage &$pattern,int $at):int {
+    return count_window($s,$pattern,$at,0,false);
+}
+function count_range(const StringStorage &$s,const StringStorage &$pattern,int $at,int $length):int {
+    return count_window($s,$pattern,$at,$length,true);
+}
+
+// Reserve once for all output bytes and the live terminator.
+function padded(StringStorage &$out,const StringStorage &$s,int $width,const StringStorage &$pattern,
+                bool $spaces,bool $left):void {
+    $size=size_of($s);
+    $n=size_of($pattern);
+    if ($width<=$size || (!$spaces && $n===0)) {$out->append_all($s);return;}
+    $out->reserve($width);
+    if (!$left) {$out->append_all($s);}
+    $remaining=$width-$size;
+    while ($remaining>0) {
+        if ($spaces) {$out->push((byte)32);--$remaining;}
+        else {
+            $part=$n<$remaining?$n:$remaining;
+            $out->append($pattern,0,$part);
+            $remaining-=$part;
+        }
+    }
+    if ($left) {$out->append_all($s);}
+}
+function pad_left_spaces(StringStorage &$out,const StringStorage &$s,int $width):void {
+    padded($out,$s,$width,$s,true,true);
+}
+function pad_right_spaces(StringStorage &$out,const StringStorage &$s,int $width):void {
+    padded($out,$s,$width,$s,true,false);
+}
+function pad_left(StringStorage &$out,const StringStorage &$s,int $width,const StringStorage &$pattern):void {
+    padded($out,$s,$width,$pattern,false,true);
+}
+function pad_right(StringStorage &$out,const StringStorage &$s,int $width,const StringStorage &$pattern):void {
+    padded($out,$s,$width,$pattern,false,false);
 }

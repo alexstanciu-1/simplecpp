@@ -38,6 +38,8 @@ def verify(check, build, work, root, sanitized=False, *, module):
     scalar_checks(case)
     from scalar_checks import dense_widths, divisions
     divisions(case,module,work/"app")
+    from text_checks import member_calls
+    member_calls(case,build,module,work/"app")
     dense_widths(case,module,work)
     divide = 'function divide(int $n): int {return 8/$n;} '
     guard = 'class Guard {public int $id; public function __destruct(){echo $this->id;}} '

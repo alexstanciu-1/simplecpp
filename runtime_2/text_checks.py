@@ -290,3 +290,75 @@ def formatter_methods(case,verify_ir,inject):
     ''',out='1abcdefghijklmnopqrstuvwxyz')
     verify_ir('text_method_snapshot',1,'1abcdefghijklmnopqrstuvwxyz','allocation_failed\n',
               lambda text:inject(text,2),provider=True)
+
+
+def member_calls(case, build, module, app):
+    """Match the scalar subset of the original runtime_module member clients."""
+    cpp, js = app/'member.cpp', app/'member.js'
+    cpp.write_text('''
+int check_cpp_members() {
+    string text = "AbAb";
+    string spaced = " Ab ";
+    echo "|trim:", spaced.trim(), ":", spaced.trim_start(), ":", spaced.trim_end();
+    echo "|case:", text.to_lower(), ":", text.to_upper(), ":", text.repeat(2);
+    echo "|match:", (text.contains("Ab") ? 1 : 0), ":", (text.starts_with("Ab") ? 1 : 0), ":", (text.ends_with("Ab") ? 1 : 0);
+    echo "|replace:", text.replace_all("Ab","x"), ":", text.replace_first("Ab","x");
+    echo "|pad:", text.pad_start(6), ":", text.pad_start(6,"xy"), ":", text.pad_end(6), ":", text.pad_end(6,"xy");
+    echo "|pos:", text.find("Ab"), ":", text.find("Ab",1), ":", text.rfind("Ab"), ":", text.rfind("Ab",1);
+    echo "|past:", text.find("",8);
+    echo "|slice:", text.substr(1), ":", text.substr(1,2);
+    echo "|count:", text.count_matches("Ab"), ":", text.count_matches("Ab",1), ":", text.count_matches("Ab",1,2);
+    return 0;
+}
+
+int cpp_negative_position(string text) { return text.find("Ab", -1); }
+''')
+    js.write_text('''
+function check_js_members(): int {
+    let text: string = "AbAb";
+    let spaced: string = " Ab ";
+    echo "|trim:", spaced.trim(), ":", spaced.trimStart(), ":", spaced.trimEnd();
+    echo "|case:", text.toLowerCase(), ":", text.toUpperCase(), ":", text.repeat(2);
+    echo "|match:", (text.includes("Ab") ? 1 : 0), ":", (text.startsWith("Ab") ? 1 : 0), ":", (text.endsWith("Ab") ? 1 : 0);
+    echo "|replace:", text.replaceAll("Ab","x"), ":", text.replace("Ab","x");
+    echo "|pad:", text.padStart(6), ":", text.padStart(6,"xy"), ":", text.padEnd(6), ":", text.padEnd(6,"xy");
+    echo "|pos:", text.indexOf("Ab"), ":", text.indexOf("Ab",1), ":", text.lastIndexOf("Ab"), ":", text.lastIndexOf("Ab",1);
+    echo "|past:", text.indexOf("",8);
+    echo "|slice:", text.slice(1), ":", text.slice(1,2);
+    echo "|count:", text.countMatches("Ab"), ":", text.countMatches("Ab",1), ":", text.countMatches("Ab",1,2);
+    return 0;
+}
+
+function js_negative_position(text: string): int { return text.indexOf("Ab", -1); }
+''')
+    original = module.copy()
+    prefix = ('|trim:Ab:Ab : Ab|case:abab:ABAB:AbAbAbAb|match:1:1:1|replace:xx:xAb'
+              '|pad:  AbAb:xyAbAb:AbAb  :AbAbxy|pos:0:2:2:0')
+    tail = '|count:2:1:0'
+    try:
+        module.update(entry='main.phs',sources=['main.phs',cpp.name,js.name])
+        case('member_calls','check_cpp_members();check_js_members();',
+             out=prefix+'|past:-1|slice:bAb:bA'+tail+prefix+'|past:4|slice:bAb:b'+tail)
+        case('member_failure',r'''
+            echo js_negative_position("x\0Ab");
+            try {echo cpp_negative_position("x\0Ab");} finally {echo "done";}
+        ''',1,'2done','Search position must be nonnegative\n')
+        js.write_text('function trimmed(s:string):string{return s.trim();}')
+        cpp.write_text('string window(string s){return s.substr(-3,-1);}')
+        case('member_edges',r'''
+            echo strlen(trimmed("\0a\0")),trimmed(chr(12)."A".chr(12)),window("abcd");
+            echo strlen(trim("\0a\0")),strlen(trim(chr(12)."A".chr(12)));
+        ''',out='3Abc13')
+        js.write_text('function trimmed(s:string):string{return s.trim("a");}')
+        build('echo trimmed("abc");','member_denied',reject='Argument count mismatch')
+    finally:
+        module.clear()
+        module.update(original)
+        cpp.unlink()
+        js.unlink()
+    case('count_window','''
+        echo substr_count("aaaa","aa"),substr_count("aaaa","aa",-3),substr_count("aaaa","aa",1,-2);
+    ''',out='210')
+    for i,(args,error) in enumerate([('""','requires a nonempty needle'),
+                                      ('"aa",-5','offset outside subject'),('"aa",3,2','length outside subject')]):
+        case(f'count_error{i}',f'echo substr_count("aaaa",{args});',1,'','Substring count '+error+'\n')

@@ -129,3 +129,20 @@ initialized to a 23-byte literal can fail before the first source effect.
 A terminal call from a global constructor would bypass cleanup. Review an
 entry-owned startup list versus a startup failure handoff before adding this
 lifetime to the installed package contract.
+
+### Additional text surface and member calls
+
+The published text service now accepts prepared widening for integer arguments.
+A narrow index that mutates an earlier string argument preserved the earlier
+snapshot. The standalone publisher validates each adapter's accepted arities
+and physical parameter modes. Multiple flavors may name the same operation
+only when the implementation agrees at the selected arity.
+
+The scalar portions of `runtime_module/members.cpp` and `js_members.js`
+matched the existing reference oracle, including C++ length versus JS end,
+negative search positions, past-end empty needles, replacement argument order,
+form-feed versus NUL trim, count windows and padding. Seven executions and one
+intentional invalid trim call passed locally. An independent damaged-package
+and invalid-role replay passed. PHP position results still need result carriers.
+This comparison does not include member split and join. It uses C++ syntax
+as a Simple C++ source flavor and emits only LLVM.

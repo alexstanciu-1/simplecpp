@@ -47,20 +47,23 @@ $signatures = $contract['roles'];
 $calls = [];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
-    $arity = count($binding['parameters']);
-    $required = $binding['required_parameters'] ?? $arity;
-    if (count($binding['roles']) !== $arity - $required + 1) throw new \RuntimeException('Incomplete text call');
-    foreach ($binding['roles'] as $offset => $role) {
-        $count = $required + $offset;
-        $expected = match ($binding['result']) {'string'=>['place'], 'bool_t','int64'=>[]};
-        foreach (array_slice($binding['parameters'], 0, $count) as $param) {
-            $expected[] = match ($param) {'string'=>'view', 'int64'=>'value'};
-        }
-        if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
-        $signatures[$role] = $expected;
-        foreach ($binding['adapters'] as $adapter) {
-            $service = $adapter['symbol'];
-            if (isset($calls[$service][$count])) throw new \RuntimeException("Duplicate text call $service/$count");
+    foreach ($binding['adapters'] as $adapter) {
+        $parameters = $adapter['parameters'] ?? $binding['parameters'];
+        $arity = count($parameters);
+        $required = $adapter['required_parameters'] ?? $binding['required_parameters'] ?? $arity;
+        $roles = $adapter['roles'] ?? $binding['roles'];
+        $service = $adapter['symbol'];
+        if (count($roles) !== $arity - $required + 1) throw new \RuntimeException("Incomplete text call $service");
+        foreach ($roles as $offset => $role) {
+            $count = $required + $offset;
+            $expected = match ($binding['result']) {'string'=>['place'], 'bool_t','int64'=>[]};
+            foreach (array_slice($parameters, 0, $count) as $param) {
+                $expected[] = match ($param) {'string'=>'view', 'int64'=>'value'};
+            }
+            if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
+            $signatures[$role] = $expected;
+            if (isset($calls[$service][$count]) && $calls[$service][$count] !== $role)
+                throw new \RuntimeException("Conflicting text call $service/$count");
             $calls[$service][$count] = $role;
         }
     }
