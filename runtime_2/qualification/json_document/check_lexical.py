@@ -67,8 +67,8 @@ export function draft_witness(const string &$input): string {
     $old string = '{"old":7}';
     $draft ?DocumentDraft = null;
     $error = -20;
-    read_document_draft($old, 128, $error, $draft);
-    $status = read_document_draft($input, 128, $error, $draft);
+    read_document_draft($old, 128, $error, $draft, null);
+    $status = read_document_draft($input, 128, $error, $draft, null);
     $output = (string)$status . "|" . (string)$error . "|";
     if ($draft === null) { return $output . "empty"; }
     for ($i = 0; $i < count($draft->kinds); ++$i) {
@@ -78,6 +78,16 @@ export function draft_witness(const string &$input): string {
             . (string)strlen($key) . ":" . $key . (string)strlen($value) . ":" . $value;
     }
     return move($output);
+}
+
+export function diagnostic_witness(const string &$input): string {
+    $diagnostic = new DocumentDiagnostic();
+    $draft ?DocumentDraft = null;
+    $offset = -20;
+    $status = read_document_draft($input, 128, $offset, $draft, $diagnostic);
+    if ($status === 0) { return "success"; }
+    $detail = document_failure_detail($status, $diagnostic->duplicate);
+    return document_failure_category($status) . "|" . document_failure_message($offset, $diagnostic->path, $detail);
 }
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
@@ -114,6 +124,7 @@ for ($i = 2; $i < count($args); ++$i) {
     else if ($args[1] === "deep") { echo json_document_internal\document_witness($value, 256), "\n"; }
     else if ($args[1] === "limit") { echo json_document_internal\document_witness($value, 257), "\n"; }
     else if ($args[1] === "draft") { echo json_document_internal\draft_witness($value); }
+    else if ($args[1] === "diagnostic") { echo json_document_internal\diagnostic_witness($value), "\n"; }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -245,6 +256,24 @@ prior = entry(-1, 6) + entry(0, 3, b'old', b'7')
 assert run([exe, 'draft', b'{"a":[1,2],"a":false}']) == b'23|11|' + prior
 assert run([exe, 'draft', b'{} trailing']) == b'21|3|' + prior
 print('Draft ordering, exact values and failed replacement passed across the archive boundary')
+
+errors = [
+    (b'null', b'success'),
+    (b'[', b'syntax|<json>: byte 1 at $[0]: unexpected character'),
+    (br'{"outer":[0,{"x":0,"\u0078":1}]}',
+     br'duplicate_key|<json>: byte 19 at $["outer"][1]["\u0078"]: duplicate object key "\u0078"'),
+    (br'{"a\u0000":[true,{"b":"\uD801?"}]}',
+     br'unicode_escape|<json>: byte 30 at $["a\u0000"][1]["b"]: expected low surrogate after high surrogate'),
+    (b'{"object": {"name" 0}}', b"syntax|<json>: byte 19 at $[\"object\"][\"name\"]: expected ':'"),
+    (b'{"outer":[[],1 2]}', b'syntax|<json>: byte 15 at $["outer"]: expected comma or container end'),
+    (b'{"outer": [2,]}', b'syntax|<json>: byte 13 at $["outer"][1]: unexpected character'),
+    (b'{"outer":{} }x', b'syntax|<json>: byte 13 at $: trailing non-whitespace after JSON value'),
+    (b'{"key": [false,\xff]}', b'utf8|<json>: byte 15 at $: invalid UTF-8'),
+]
+observations = run([exe, 'diagnostic', *(text for text, _ in errors)]).splitlines()
+for (text, expected), observed in zip(errors, observations, strict=True):
+    assert observed == expected, (text, observed, expected)
+print(f'{len(errors)} complete document diagnostic paths and messages passed')
 
 
 if '--sanitize' in sys.argv[2:]:
