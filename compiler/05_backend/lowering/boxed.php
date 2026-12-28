@@ -52,6 +52,11 @@ trait Lowered_Boxes
 		$this->scoped(function () use ($predicate, $type, $source, $out) {
 			$kind = self::box_kind($type) ?? Scalar_Lowering::unsupported($source);
 			$box = $this->box_operand($source);
+			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_owned_text()) {
+				$this->function->instructions[] = new lowered_runtime_call('box_kind', '',
+					[new lowered_runtime_argument($kind->value, $box)], $out, box_plan: new lowered_box_plan(kind: $predicate->kind));
+				return;
+			}
 			$recipe = new cpp_inline_adapter('kind_' . $predicate->name(),
 				[new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)], type_bool::instance(),
 				"return input.kind() == scpp::boxed_kind::{$predicate->kind->name};", true, headers: $type->cpp_headers());

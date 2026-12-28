@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Scpp\Api;
 
 /** Project the target's inline transport from the validated ordinary conversion and type plans. */
-function inlineBoxProfile(array $profile, array $definitions, array $conversions, array $kinds): array {
+function inlineBoxProfile(array $profile, array $definitions, array $conversions, array $kinds, bool $ownedText = false): array {
     fields((object)$profile, ['version', 'geometry', 'tags', 'families', 'extraction']);
     requireThat($profile['version'] === 1 && $profile['geometry'] === ['size' => 24, 'alignment' => 8],
         'Unqualified inline box geometry');
@@ -37,15 +37,24 @@ function inlineBoxProfile(array $profile, array $definitions, array $conversions
     }
     requireThat($casts === ['int64' => 'identity', 'bool_t' => 'boolean_integer', 'float64' => 'floating_integer']
         && array_diff_key($tags, $text) === [], 'Missing qualified inline box scalar conversion action');
+    if ($ownedText) {
+        requireThat(($definitions['string']['strategy'] ?? null) === 'string' && ($kinds['string'] ?? null) === 'scalar'
+            && !in_array(5, $tags, true), 'Unqualified owned box text descriptor');
+        $profile['owned_text'] = true;
+        $profile['tags']['string'] = 5;
+        $domain |= 1 << $kindBits['string'];
+        $text['string'] = true;
+    }
     return $profile + ['domain' => $domain, 'casts' => $casts, 'text' => $text];
 }
 
 /** Register the canonical identities only in a catalog that selected the inline scalar profile. */
-function renderInlineBoxTypes(array $families, array &$cases, bool $tables = false): string {
+function renderInlineBoxTypes(array $families, array &$cases, bool $tables = false, bool $ownedText = false): string {
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n";
     foreach (array_keys($families) as $name) {
         $cases[] = "\t\t\t'$name' => type_{$name}::instance(),";
         $interfaces = $tables ? ' implements default_reset_type, iterable_type' : '';
+        if ($ownedText) $interfaces .= ', runtime_kind_type';
         $traversal = $tables ? compilerTraversalMethods([
             'mode' => 'borrow_live_wrapper_physical', 'visibility' => 'compiler_internal',
             'limit_method' => 'iteration_limit', 'next_method' => 'iteration_next',

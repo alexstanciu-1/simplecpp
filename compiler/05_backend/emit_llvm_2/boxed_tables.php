@@ -19,6 +19,15 @@ trait Llvm2_Private_Boxed_Tables
 				$operation = $step->op === scalar_opcode::box_copy ? 'copy' : 'assign';
 				$from = self::operand($step->arguments[1]);
 				return "  call void @boxed.$operation(ptr $slot, ptr $from)\n";
+			case scalar_opcode::box_string:
+				if (!isset($tags['string'])) return null;
+				$this->private_boxed_tables();
+				$source = self::operand($step->arguments[1]);
+				return "  $id = call ptr @boxed.text.make(ptr $source)\n  $id.ok = icmp ne ptr $id, null\n"
+					. $this->guard("$id.ok", 'allocation_failed')
+					. "  $id.word = ptrtoint ptr $id to i64\n"
+					. "  $id.value = insertvalue %boxed.value {i64 {$tags['string']}, i64 0, i64 0}, i64 $id.word, 1\n"
+					. "  store %boxed.value $id.value, ptr $slot\n";
 			case scalar_opcode::box_container:
 				$this->private_boxed_tables();
 				return "  $id = call ptr @boxed.new(i64 0)\n  $id.ok = icmp ne ptr $id, null\n"
@@ -77,6 +86,51 @@ trait Llvm2_Private_Boxed_Tables
 			. "  $id.text = select i1 $id.bytes, ptr $key, ptr null\n", "i64 $id.index, ptr $id.text"];
 	}
 
+	/** Publish a shared immutable canonical string only after checked copy succeeds. */
+	private function private_boxed_text_operations(string $allocate, string $free): string
+	{
+		$key = $this->text_key();
+		$type = $this->buffer_type($key);
+		$ops = $this->buffer_ops($key);
+		$copy = $this->owner_copy($key, $ops);
+		return <<<IR
+@boxed.text.descriptor = private constant %owner_descriptor {ptr @boxed.text.finish, ptr null, ptr null}
+
+define internal void @boxed.text.finish(ptr %text, i1 %complete) {
+  call void $ops.drop(ptr %text)
+  ret void
+}
+
+define internal ptr @boxed.text.make(ptr %source) {
+  %owner = call $allocate(i64 ptrtoint (ptr getelementptr ({%control, $type}, ptr null, i32 1) to i64))
+  %denied = icmp eq ptr %owner, null
+  br i1 %denied, label %failed, label %alignment
+alignment:
+  %word = ptrtoint ptr %owner to i64
+  %low = and i64 %word, 7
+  %aligned = icmp eq i64 %low, 0
+  br i1 %aligned, label %copy, label %free
+copy:
+  %text = getelementptr %control, ptr %owner, i32 1
+  call void $ops.init(ptr %text)
+  %ready = call i1 $copy(ptr %text, ptr %source)
+  br i1 %ready, label %publish, label %drop
+drop:
+  call void $ops.drop(ptr %text)
+  br label %free
+free:
+  call $free(ptr %owner)
+  br label %failed
+publish:
+  store %control {i32 1, i32 1, i32 1, ptr @boxed.text.descriptor}, ptr %owner
+  ret ptr %owner
+failed:
+  ret ptr null
+}
+
+IR;
+	}
+
 	/** The first generation keeps its raw integer row words. The second tags aligned key owners. */
 	private function private_boxed_key_operations(string $allocate, string $free): string
 	{
@@ -93,8 +147,8 @@ define internal i1 @boxed.key.equal(i64 %row, i64 %key, ptr %text) {
 }
 IR;
 		$view = $this->key_view('text');
-		$compare = $this->external('compare');
-		return <<<IR
+		$owned = inline_box_type_definition::has_private_owned_text();
+		$storage = $owned ? $this->private_boxed_text_operations($allocate, $free) : <<<'IR'
 %boxed.key.bytes = type {i64, [0 x i8]}
 @boxed.key.descriptor = private constant %owner_descriptor {ptr @boxed.key.finish, ptr null, ptr null}
 
@@ -102,6 +156,86 @@ define internal void @boxed.key.finish(ptr %payload, i1 %complete) {
   ret void
 }
 
+IR;
+		if ($owned) {
+			$equal = $this->key_operation('equal_text');
+			$comparison = <<<IR
+length:
+  %payload = getelementptr %control, ptr %owner, i32 1
+  %matches = call i64 $equal(ptr %payload, ptr %text)
+  %same.bytes = icmp ne i64 %matches, 0
+  ret i1 %same.bytes
+no:
+  ret i1 false
+
+IR;
+			$make = <<<'IR'
+copy:
+  %owner = call ptr @boxed.text.make(ptr %text)
+  %has.owner = icmp ne ptr %owner, null
+  %word = ptrtoint ptr %owner to i64
+  %tagged = or i64 %word, 1
+  %result = select i1 %has.owner, i64 %tagged, i64 0
+  ret i64 %result
+
+IR;
+		} else {
+			$compare = $this->external('compare');
+			$comparison = <<<IR
+length:
+$view
+  %payload = getelementptr %control, ptr %owner, i32 1
+  %size = load i64, ptr %payload
+  %matches.length = icmp eq i64 %size, %text.n
+  br i1 %matches.length, label %matched, label %no
+matched:
+  br i1 %text.empty, label %yes, label %compare
+compare:
+  %bytes = getelementptr %boxed.key.bytes, ptr %payload, i32 0, i32 1
+  %difference = call $compare(ptr %bytes, ptr %text.data, i64 %size)
+  %same.bytes = icmp eq i32 %difference, 0
+  ret i1 %same.bytes
+no:
+  ret i1 false
+yes:
+  ret i1 true
+
+IR;
+			$make = <<<IR
+copy:
+$view
+  %header = ptrtoint ptr getelementptr ({%control, %boxed.key.bytes}, ptr null, i32 1) to i64
+  %total = add nuw i64 %header, %text.n
+  %owner = call $allocate(i64 %total)
+  %denied = icmp eq ptr %owner, null
+  br i1 %denied, label %failed, label %alignment
+alignment:
+  %word = ptrtoint ptr %owner to i64
+  %low = and i64 %word, 7
+  %aligned = icmp eq i64 %low, 0
+  br i1 %aligned, label %publish, label %invalid
+invalid:
+  call $free(ptr %owner)
+  br label %failed
+publish:
+  store %control {i32 1, i32 1, i32 1, ptr @boxed.key.descriptor}, ptr %owner
+  %payload = getelementptr %control, ptr %owner, i32 1
+  store i64 %text.n, ptr %payload
+  br i1 %text.empty, label %done, label %copy.bytes
+copy.bytes:
+  %bytes = getelementptr %boxed.key.bytes, ptr %payload, i32 0, i32 1
+  call void @llvm.memcpy.p0.p0.i64(ptr %bytes, ptr %text.data, i64 %text.n, i1 false)
+  br label %done
+done:
+  %tagged = or i64 %word, 1
+  ret i64 %tagged
+failed:
+  ret i64 0
+
+IR;
+		}
+		return <<<IR
+$storage
 define internal ptr @boxed.key.owner(i64 %word) {
   %bit = and i64 %word, 1
   %tagged = icmp ne i64 %bit, 0
@@ -158,61 +292,17 @@ select:
   %owner = call ptr @boxed.key.owner(i64 %row)
   %matches.kind = icmp ne ptr %owner, null
   br i1 %matches.kind, label %length, label %no
-length:
-$view
-  %payload = getelementptr %control, ptr %owner, i32 1
-  %size = load i64, ptr %payload
-  %matches.length = icmp eq i64 %size, %text.n
-  br i1 %matches.length, label %matched, label %no
-matched:
-  br i1 %text.empty, label %yes, label %compare
-compare:
-  %bytes = getelementptr %boxed.key.bytes, ptr %payload, i32 0, i32 1
-  %difference = call $compare(ptr %bytes, ptr %text.data, i64 %size)
-  %same.bytes = icmp eq i32 %difference, 0
-  ret i1 %same.bytes
-no:
-  ret i1 false
-yes:
-  ret i1 true
+$comparison
 }
 
-; Key bytes and their control are a single allocation. Nothing borrows the caller's slot after commit.
+; Nothing borrows the caller's slot after commit.
 define internal i64 @boxed.key.make(i64 %key, ptr %text) {
   %is.text = icmp ne ptr %text, null
   br i1 %is.text, label %copy, label %number
 number:
   %encoded = shl i64 %key, 1
   ret i64 %encoded
-copy:
-$view
-  %header = ptrtoint ptr getelementptr ({%control, %boxed.key.bytes}, ptr null, i32 1) to i64
-  %total = add nuw i64 %header, %text.n
-  %owner = call $allocate(i64 %total)
-  %denied = icmp eq ptr %owner, null
-  br i1 %denied, label %failed, label %alignment
-alignment:
-  %word = ptrtoint ptr %owner to i64
-  %low = and i64 %word, 7
-  %aligned = icmp eq i64 %low, 0
-  br i1 %aligned, label %publish, label %invalid
-invalid:
-  call $free(ptr %owner)
-  br label %failed
-publish:
-  store %control {i32 1, i32 1, i32 1, ptr @boxed.key.descriptor}, ptr %owner
-  %payload = getelementptr %control, ptr %owner, i32 1
-  store i64 %text.n, ptr %payload
-  br i1 %text.empty, label %done, label %copy.bytes
-copy.bytes:
-  %bytes = getelementptr %boxed.key.bytes, ptr %payload, i32 0, i32 1
-  call void @llvm.memcpy.p0.p0.i64(ptr %bytes, ptr %text.data, i64 %text.n, i1 false)
-  br label %done
-done:
-  %tagged = or i64 %word, 1
-  ret i64 %tagged
-failed:
-  ret i64 0
+$make
 }
 
 IR;
@@ -224,6 +314,24 @@ IR;
 		$source = $step->arguments[0]->value ?? null;
 		if (!$source instanceof scalar_place || !isset(type_registry::BOXED_STORAGE[$source->type])) return null;
 		$slot = self::operand($source);
+		if ($step->operation === 'box_kind' && ($kind = $step->box_plan?->kind) !== null) {
+			$identity = match ($kind) {
+				value_kind::null => 'null_t',
+				value_kind::boolean => 'bool_t',
+				value_kind::integer => 'int64',
+				value_kind::floating => 'float64',
+				value_kind::string => 'string',
+				default => null,
+			};
+			$tag = type_registry::INLINE_BOXED_SCALARS['tags'][$identity] ?? null;
+			if ($tag === null) return null;
+			$this->private_boxed_tables();
+			$out = self::operand($step->result);
+			return "  $id.value = load %boxed.value, ptr $slot\n  $id.tag = extractvalue %boxed.value $id.value, 0\n"
+				. "  $id.matches = icmp eq i64 $id.tag, $tag\n  $id.word = zext i1 $id.matches to i64\n"
+				. "  store i64 $id.word, ptr $out\n";
+		}
+
 		switch ($step->operation) {
 			case 'clear':
 				$this->private_boxed_tables();
@@ -271,6 +379,31 @@ IR;
 		$allocation_error = self::diagnostic('allocation_failed');
 		$dynamic_error = self::diagnostic('dynamic_requires_container');
 		$key_operations = $this->private_boxed_key_operations($allocate, $free);
+		$tag = type_registry::INLINE_BOXED_SCALARS['tags']['string'] ?? null;
+		$managed = $tag === null ? '%table' : '%managed';
+		$managed_test = $tag === null ? '' : "  %text = icmp eq i64 %tag, $tag\n  %managed = or i1 %table, %text";
+		$key_delivery = $tag === null ? <<<'IR'
+  %key.value = insertvalue %boxed.value {i64 2, i64 0, i64 0}, i64 %key, 1
+  store %boxed.value %key.value, ptr %key.out
+  br label %ready
+IR
+			: <<<IR
+  %key.owner = call ptr @boxed.key.owner(i64 %key)
+  %text = icmp ne ptr %key.owner, null
+  br i1 %text, label %text.key, label %number.key
+text.key:
+  call void @retain(ptr %key.owner)
+  %word = ptrtoint ptr %key.owner to i64
+  %text.value = insertvalue %boxed.value {i64 $tag, i64 0, i64 0}, i64 %word, 1
+  store %boxed.value %text.value, ptr %key.out
+  br label %ready
+number.key:
+  %number = lshr i64 %key, 1
+  %number.value = insertvalue %boxed.value {i64 2, i64 0, i64 0}, i64 %number, 1
+  store %boxed.value %number.value, ptr %key.out
+  br label %ready
+IR;
+
 		$this->globals['boxed.tables'] = <<<IR
 %boxed.value = type {i64, i64, i64}
 %boxed.row = type {i64, %boxed.value}
@@ -280,10 +413,20 @@ IR;
 $key_operations
 define internal ptr @boxed.owner(%boxed.value %value) {
   %tag = extractvalue %boxed.value %value, 0
-  %managed = icmp eq i64 %tag, 4
+  %table = icmp eq i64 %tag, 4
+$managed_test
   %payload = extractvalue %boxed.value %value, 1
   %owner = inttoptr i64 %payload to ptr
-  %selected = select i1 %managed, ptr %owner, ptr null
+  %selected = select i1 $managed, ptr %owner, ptr null
+  ret ptr %selected
+}
+
+define internal ptr @boxed.table.owner(%boxed.value %value) {
+  %tag = extractvalue %boxed.value %value, 0
+  %table = icmp eq i64 %tag, 4
+  %payload = extractvalue %boxed.value %value, 1
+  %owner = inttoptr i64 %payload to ptr
+  %selected = select i1 %table, ptr %owner, ptr null
   ret ptr %selected
 }
 
@@ -444,7 +587,7 @@ define internal i64 @boxed.set(ptr %slot, i1 %mixed, i64 %key, ptr %text, %boxed
   br i1 %valid, label %select, label %bad.key
 select:
   %old = load %boxed.value, ptr %slot
-  %owner = call ptr @boxed.owner(%boxed.value %old)
+  %owner = call ptr @boxed.table.owner(%boxed.value %old)
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %bootstrap, label %lookup
 bootstrap:
@@ -566,7 +709,7 @@ define internal {i64, %boxed.value} @boxed.get(ptr %slot, i64 %key, ptr %text) {
   br i1 %valid, label %select, label %bad.key
 select:
   %value = load %boxed.value, ptr %slot
-  %owner = call ptr @boxed.owner(%boxed.value %value)
+  %owner = call ptr @boxed.table.owner(%boxed.value %value)
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %check.null, label %lookup
 check.null:
@@ -596,7 +739,7 @@ bad.kind:
 
 define internal i64 @boxed.limit(ptr %slot) {
   %value = load %boxed.value, ptr %slot
-  %owner = call ptr @boxed.owner(%boxed.value %value)
+  %owner = call ptr @boxed.table.owner(%boxed.value %value)
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %invalid, label %read
 read:
@@ -610,7 +753,7 @@ invalid:
 
 define internal i64 @boxed.next(ptr %slot, ptr %position, i64 %limit, ptr %value.out, ptr %key.out) {
   %value = load %boxed.value, ptr %slot
-  %owner = call ptr @boxed.owner(%boxed.value %value)
+  %owner = call ptr @boxed.table.owner(%boxed.value %value)
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %invalid, label %test
 test:
@@ -633,11 +776,8 @@ read:
   %keyed = icmp ne ptr %key.out, null
   br i1 %keyed, label %deliver.key, label %ready
 deliver.key:
-  ; Only the integer profile prepares a key destination.
   call void @boxed.reset(ptr %key.out)
-  %key.value = insertvalue %boxed.value {i64 2, i64 0, i64 0}, i64 %key, 1
-  store %boxed.value %key.value, ptr %key.out
-  br label %ready
+$key_delivery
 ready:
   ret i64 1
 done:
@@ -648,7 +788,7 @@ invalid:
 
 define internal i64 @boxed.clear(ptr %slot, i1 %mixed) {
   %value = load %boxed.value, ptr %slot
-  %owner = call ptr @boxed.owner(%boxed.value %value)
+  %owner = call ptr @boxed.table.owner(%boxed.value %value)
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %invalid, label %select
 select:

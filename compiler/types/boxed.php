@@ -523,6 +523,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return type_registry::INLINE_BOXED_SCALARS['private_string_keys'] ?? false;
 	}
 
+	public static function has_private_owned_text(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['owned_text'] ?? false;
+	}
+
 	protected function flavor_mask(ast_node $site): int /** uint8 */
 	{
 		return 0;

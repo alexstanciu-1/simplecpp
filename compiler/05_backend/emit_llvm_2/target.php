@@ -357,7 +357,9 @@ final class Llvm2_Target
 	{
 		$target = hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
 		// The keyed profile changes row-word meaning while keeping the ordinary slot geometry.
-		if (inline_box_type_definition::has_private_string_keys()) {
+		if (inline_box_type_definition::has_private_owned_text()) {
+			$target = hash('sha256', $target . ':boxed-text-v3');
+		} elseif (inline_box_type_definition::has_private_string_keys()) {
 			$target = hash('sha256', $target . ':boxed-string-keys-v2');
 		}
 		return 'runtime_2-' . $target;

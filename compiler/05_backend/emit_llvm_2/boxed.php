@@ -80,6 +80,7 @@ trait Llvm2_Inline_Boxes
 	/** Format an already selected scalar through the installed canonical text provider. @param array<string,int> $tags */
 	private function inline_box_to_string(string $type, string $slot, scalar_place $out, array $tags /** array<string,int> */): string
 	{
+		if (isset($tags['string'])) $this->private_boxed_tables();
 		$id = 'box.text.' . $this->next++;
 		$source = "%$id";
 		$text = "  $source.box = load $type, ptr $slot\n"
@@ -95,6 +96,9 @@ trait Llvm2_Inline_Boxes
 				'int64' => $this->fresh_text($out, 'format_decimal', ["$source.word"]),
 				'float64' => $this->format_word(new lowered_string_format($out, 'binary64', "$id.word"), "$source.fp"),
 				'bool_t' => $this->format_word(new lowered_string_format($out, 'bool', "$id.word"), "$source.bool"),
+				'string' => "  $source.owner = inttoptr i64 $source.word to ptr\n"
+					. "  $source.text = getelementptr %control, ptr $source.owner, i32 1\n"
+					. $this->fresh_text($out, 'append_text', ["$source.text"]),
 			} . "  br label %$id.done\n";
 		}
 		return $text . "  ]\n$id.invalid:\n" . $this->propagate(self::diagnostic('boxed_scalar_kind'))

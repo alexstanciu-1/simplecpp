@@ -733,10 +733,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     $inlineBoxes = null;
     if (isset($intrinsics['inline_boxed_scalars'])) {
         requireThat($runtime === null, 'Inline box profile requires a standalone compiler publication');
-        $inlineBoxes = inlineBoxProfile($intrinsics['inline_boxed_scalars'], $definitions, $conversions, $kinds);
+        $inlineBoxes = inlineBoxProfile($intrinsics['inline_boxed_scalars'], $definitions, $conversions, $kinds, $intrinsics['private_boxed_text'] ?? false);
         if ($intrinsics['private_boxed_tables'] ?? false) $inlineBoxes['private_tables'] = true;
         if ($intrinsics['private_boxed_string_keys'] ?? false) $inlineBoxes['private_string_keys'] = true;
-        $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false);
+        $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false, $inlineBoxes['owned_text'] ?? false);
     }
     $runtimeTypes = [];
     foreach ($definitions as $identity => $definition) $runtimeTypes[$identity] = $definition['class'];
@@ -755,6 +755,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         foreach ($runtime['boxed']['families'] as $box) $runtimeTypes[$box['name']] = $box['name'];
     }
     $runtimeCases = array_merge(compilerJsonCases($runtime, $runtimeTypes), compilerResourceCases($runtime, $runtimeTypes));
+    if ($inlineBoxes['owned_text'] ?? false) {
+        $runtimeCases[] = "\t\t\t'php:func:is_string' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::string),";
+        $runtimeCases[] = "\t\t\t'php:func:is_int' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::integer),";
+    }
     if (isset($runtime['structural_encoder'])) {
         $context = isset($runtimeTypes['mixed']) ? 'type_mixed::instance()' : 'null';
         $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], list_context: $context),";

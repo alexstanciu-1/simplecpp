@@ -1280,7 +1280,8 @@ final class Preparation
 			if ($source->flavor !== flavor::php || $suspended || !$statement->source_value instanceof ast_name_expression) {
 				throw new diagnostic($source, $statement->byte_start(), 'Private boxed table traversal requires a named synchronous PHP-flavor collection');
 			}
-			if (inline_box_type_definition::has_private_string_keys() && $statement->key !== null) {
+			if (inline_box_type_definition::has_private_string_keys() && !inline_box_type_definition::has_private_owned_text()
+				&& $statement->key !== null) {
 				throw new diagnostic($source, $statement->byte_start(), 'Boxed string-key profile currently supports value-only traversal');
 			}
 		}
