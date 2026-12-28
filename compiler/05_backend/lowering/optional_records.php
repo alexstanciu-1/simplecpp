@@ -636,7 +636,8 @@ trait Lowered_Optional_Records
 		$slot = $operand->slot;
 		$service = $this->function->layouts[$slot->storage->type]->checked_result_service;
 		if ($service !== null && !in_array($service, ['authored-result-owner', 'authored-unique-results',
-			'authored-result-vector-string', 'authored-result-nullable-int'], true)) {
+			'authored-result-vector-string', 'authored-result-nullable-int', 'authored-result-nullable-bool',
+			'authored-result-nullable-float', 'authored-result-nullable-string'], true)) {
 			$this->function->instructions[] = new lowered_root_result_error(root_result_error_operation::extract, $slot->error, present: $slot->present);
 		} else $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}

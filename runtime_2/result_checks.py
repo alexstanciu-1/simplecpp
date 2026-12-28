@@ -260,6 +260,21 @@ take($kept,$reason,$ok)=authored_nullable_{scalar}(0);
 if (!$ok || $reason || $kept !== null) return 3;
 echo "ok";
 ''', out='candidate failed|ok')
+        for scalar, failure, diagnostic in (
+            ('string', 'nullable_text_reply(3)', 'long diagnostic from the nullable text producer'),
+            ('bool', 'authored_nullable_bool(2)', 'candidate failed'),
+            ('float', 'authored_nullable_float(2)', 'candidate failed'),
+        ):
+            for operation, read in (
+                ('initialize', f'$value ?{scalar} = $held; echo isset($value);'),
+                ('cast', f'echo ({scalar})$held;'),
+            ):
+                case(f'authored_nullable_{scalar}_failed_{operation}', f'''
+$held = {failure};
+try {{ {read} }}
+catch (Exception $error) {{echo "unexpected catch";}}
+finally {{echo $held->error()->get_message();}}
+''', code=1, out=diagnostic, err='carrier_no_value\n')
         producer = [path.read_text() for path in (work/'authored_text_result'/'gen').glob('llvm-*.ll')]
         joined = '\n'.join(producer)
         assert 'define i64 @fn_authored_text(ptr %out, i64 %p0)' in joined
