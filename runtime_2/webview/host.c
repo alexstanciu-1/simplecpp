@@ -296,6 +296,14 @@ int64_t scpp_webview_host_attach(GtkWidget *window, WebKitWebView *view) {
     return 1;
 }
 
+struct scpp_ui_widget;
+extern GtkWidget *scpp_ui_host_native_window(struct scpp_ui_widget *window);
+
+int64_t scpp_webview_host_attach_ui(struct scpp_ui_widget *window, WebKitWebView *view) {
+    GtkWidget *widget = scpp_ui_host_native_window(window);
+    return widget ? scpp_webview_host_attach(widget, view) : 0;
+}
+
 void scpp_webview_host_load_uri(WebKitWebView *view, const char *uri) {
     webkit_web_view_load_uri(view, uri);
 }

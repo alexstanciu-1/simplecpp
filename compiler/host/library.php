@@ -198,13 +198,13 @@ final class Library_Build
 	 * @return array<string,mixed>
 	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
-		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = [], array $curl_ir = [], ?string $process_ir = null, ?string $unix_ir = null, ?string $fcgi_ir = null, ?string $mysqli_ir = null, ?string $ui_ir = null): array
+		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = [], array $curl_ir = [], ?string $process_ir = null, ?string $unix_ir = null, ?string $fcgi_ir = null, ?string $mysqli_ir = null, ?string $ui_ir = null, ?string $webview_ir = null): array
 	{
 		$worker_source = $worker_loop = $worker_schedule = null;
 		if ($worker_host) {
 			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
 			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
-				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir || $curl_ir !== [] || $process_ir !== null || $unix_ir !== null || $fcgi_ir !== null || $mysqli_ir !== null || $ui_ir !== null
+				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir || $curl_ir !== [] || $process_ir !== null || $unix_ir !== null || $fcgi_ir !== null || $mysqli_ir !== null || $ui_ir !== null || $webview_ir !== null
 				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_lifetime.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
 				throw new \RuntimeException('Expected the trusted Runtime 2 worker publisher');
 			}
@@ -257,6 +257,11 @@ final class Library_Build
 			&& $session->type_availability->runtime_function('func:ui_host_initialize', flavor::php) !== null;
 		if (($ui_ir !== null) !== $ui_provider || ($ui_provider && ($provider !== null || $ui_ir === ''))) {
 			throw new \RuntimeException('Expected private Runtime 2 GTK host support');
+		}
+		$webview_provider = $ui_provider
+			&& $session->type_availability->runtime_function('func:webview_host_stage_html', flavor::php) !== null;
+		if (($webview_ir !== null) !== $webview_provider || ($webview_provider && $webview_ir === '')) {
+			throw new \RuntimeException('Expected private Runtime 2 Webview host support');
 		}
 		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
 			throw new \RuntimeException('Expected an independent LLVM library consumer');
@@ -354,7 +359,8 @@ final class Library_Build
 			}
 			foreach (['date'=>$date_ir, 'strtotime'=>$strtotime_ir, 'curl'=>$curl_ir, 'process'=>$process_ir === null ? [] : ['child'=>$process_ir],
 				'unix'=>$unix_ir === null ? [] : ['endpoint'=>$unix_ir], 'fcgi'=>$fcgi_ir === null ? [] : ['host'=>$fcgi_ir],
-				'mysqli'=>$mysqli_ir === null ? [] : ['lifecycle'=>$mysqli_ir], 'ui'=>$ui_ir === null ? [] : ['host'=>$ui_ir]]
+				'mysqli'=>$mysqli_ir === null ? [] : ['lifecycle'=>$mysqli_ir], 'ui'=>$ui_ir === null ? [] : ['host'=>$ui_ir],
+				'webview'=>$webview_ir === null ? [] : ['host'=>$webview_ir]]
 				as $family => $companions) {
 				foreach ($companions as $name => $contents) {
 					$base = hash('sha256', "private-runtime-2-$family:$name");

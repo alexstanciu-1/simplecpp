@@ -62,6 +62,8 @@ final class type_availability
 	private array $runtime_ui = [];
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
+	/** @var array<string,runtime_function> Private operations for authored Webview state. */
+	private array $runtime_webview_host = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified public file-stream roles. */
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
@@ -483,6 +485,35 @@ final class type_availability
 				service_name: Runtime_Requirements::UI_GTK);
 		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|' . Runtime_Requirements::UI_GTK);
+	}
+
+	/** Confine the WebKit transport to the GTK archive used by the private desktop proof. */
+	public function bind_runtime_webview_host(): void
+	{
+		if ($this->library !== 'runtime-ui' || !$this->runtime_ui_host || $this->runtime_webview_host) {
+			throw new \LogicException('Expected an authorized Runtime 2 Webview proof publisher');
+		}
+		$word = type_int64::instance();
+		$text = type_string::instance();
+		$unit = type_void::instance();
+		$bool = type_bool::instance();
+		foreach ([
+			'stage_website'=>[[], $word, 0], 'stage_html'=>[[], $word, 0], 'stage_folder'=>[[$text], $word, 1],
+			'attach'=>[[$word, $word], $bool, 0], 'drop'=>[[$word], $unit, 0],
+			'load_uri'=>[[$word, $text], $unit, 2], 'load_html'=>[[$word, $text], $unit, 2], 'load_folder'=>[[$word], $unit, 0],
+			'evaluate'=>[[$word, $text], $unit, 2], 'normalize_json'=>[[$text], $text, 1],
+			'error_json'=>[[$text, $text], $text, 3], 'reply'=>[[$word, $word, $word, $text], $unit, 8],
+			'event_take'=>[[$word], $word, 0], 'event_drop'=>[[$word], $unit, 0],
+			'event_kind'=>[[$word], $word, 0], 'event_request'=>[[$word], $word, 0],
+			'event_uri'=>[[$word], $text, 0], 'event_message'=>[[$word], $text, 0],
+			'event_command'=>[[$word], $text, 0], 'event_payload'=>[[$word], $text, 0],
+		] as $role => [$inputs, $result, $borrows]) {
+			$name = "webview_host_$role";
+			$this->runtime_webview_host["func:$name"] = new runtime_function($name, $inputs, $result, "webview.$role", '',
+				const_reference_mask: $borrows, synchronous_reader: true, fresh_owner: $result === $text,
+				service_name: Runtime_Requirements::WEBVIEW_HOST);
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|' . Runtime_Requirements::WEBVIEW_HOST);
 	}
 
 	/** Keep raw request pointers confined to the authored FastCGI provider. */
@@ -1664,6 +1695,7 @@ final class type_availability
 		}
 		if ($flavor === flavor::php && isset($this->runtime_fcgi_host[$key])) return $this->runtime_fcgi_host[$key];
 		if ($flavor === flavor::php && isset($this->runtime_ui_host[$key])) return $this->runtime_ui_host[$key];
+		if ($flavor === flavor::php && isset($this->runtime_webview_host[$key])) return $this->runtime_webview_host[$key];
 		if ($flavor === flavor::php) {
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,

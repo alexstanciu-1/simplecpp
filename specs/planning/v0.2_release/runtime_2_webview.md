@@ -89,3 +89,25 @@ before view attachment. The authored debug and release test substitute also
 checked rejection of an invalid root followed by a successful folder page,
 with the existing replacement and ticket checks. UI event handoff and
 ordinary publication remain open.
+
+## Combined LLVM 2 executable
+
+A private GTK archive compiled both authored owners and their GTK and
+WebKitGTK adapters. Its one proof export was exercised through the staged
+launcher using the extracted Ubuntu libraries and a private display. The
+private archive generation was
+`5b75c585fefdca3450559fb3276572f45ff746ad6b1c492551ebdcd325a5274d`,
+with archive
+`ca5181923bee37a3cc89af9ada65d7ebc2260c77cca05fa3392c88be830cc300`.
+The debug and release executables each linked one archive, the qualified
+desktop libraries and ordinary startup, with no application C++ or fallback.
+
+The executable received a real HTML command, sent a data-only JSON reply,
+observed the renderer's follow-up command, and rejected a second reply to
+the consumed ticket. It replaced the page with a directory app, received a
+command from its loaded script, then loaded an ordinary loopback site.
+Replacing either app page invalidated its outstanding ticket. The website
+disallowed evaluation. View aliases observed close and a delivered event
+retained its view across replacement. The fixture obtains events from the
+private Webview owner and uses the GTK app to pump native work. The ordinary
+shared application event queue and public publication remain open.

@@ -89,3 +89,9 @@ void scpp_ui_host_poll(void) {
     scpp_ui_host_require_owner();
     (void)g_main_context_iteration(NULL, FALSE);
 }
+
+/* The private Webview proof can attach only while this authored window is live. */
+GtkWidget *scpp_ui_host_native_window(struct scpp_ui_widget *window) {
+    scpp_ui_host_require_owner();
+    return window && !window->closed_at ? window->widget : NULL;
+}

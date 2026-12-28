@@ -220,7 +220,7 @@ IR;
 	}
 
 	/** Copy a synchronous counted C view before the lexical owner can release it. */
-	private function fresh_counted_c_text(scalar_place $out, string $id): string
+	private function fresh_counted_c_text(scalar_place $out, string $id, ?string $release = null): string
 	{
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
@@ -236,7 +236,7 @@ IR;
   store {ptr,i64,i64} $id.range, ptr $id.view, align 8
   call void $ops.init(ptr $target)
   $id.state = call i64 $append(ptr $target, ptr $id.view)
-  $id.failed = icmp ne i64 $id.state, 0
+  $release$id.failed = icmp ne i64 $id.state, 0
   br i1 $id.failed, label %$label.fail, label %$label.ok
 $label.fail:
   call void $ops.drop(ptr $target)

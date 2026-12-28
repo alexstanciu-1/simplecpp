@@ -54,6 +54,7 @@ final class Llvm2_Target
 		$services['curl-lifecycle-companion'] = 'llvm';
 		$services[Runtime_Requirements::FCGI_HOST] = 'llvm';
 		$services[Runtime_Requirements::UI_GTK] = 'llvm';
+		$services[Runtime_Requirements::WEBVIEW_HOST] = 'llvm';
 		$services['mysqli-connector-companion'] = 'llvm';
 		$services[Runtime_Requirements::MYSQLI_CURSOR] = 'llvm';
 		$services['mysqli-query-result'] = 'llvm';
@@ -285,6 +286,10 @@ final class Llvm2_Target
 		'runtime_ui_gtk' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gtk3_library', 'libgtk-3.so.0', 'GTK 3'],
 		'runtime_ui_gobject' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gobject_library', 'libgobject-2.0.so.0', 'GObject'],
 		'runtime_ui_glib' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_glib_library', 'libglib-2.0.so.0', 'GLib'],
+		'runtime_webview_webkit' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_webkit_library', 'libwebkit2gtk-4.1.so.0', 'Webview webkit'],
+		'runtime_webview_jsc' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_jsc_library', 'libjavascriptcoregtk-4.1.so.0', 'Webview jsc'],
+		'runtime_webview_json' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_json_library', 'libjson-glib-1.0.so.0', 'Webview json'],
+		'runtime_webview_gio' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_gio_library', 'libgio-2.0.so.0', 'Webview gio'],
 		'runtime_fcgi_library' => [Runtime_Requirements::FCGI_HOST, 'runtime-fcgi', 'fcgi_library', 'libfcgi.so.0', 'FastCGI'],
 		'runtime_curl_library' => ['curl-lifecycle-companion', 'runtime-curl', 'curl_lifecycle_library', 'libcurl.so.4', 'curl lifecycle'],
 		'runtime_mysqli_library' => ['mysqli-connector-companion', 'runtime-mysqli', 'mysqli_connector_library', 'libmariadb.so.3', 'mysqli Connector/C'],
