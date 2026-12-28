@@ -15,15 +15,24 @@ try {
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)) {
 		throw new \RuntimeException('Expected the staged Runtime 2 catalog');
 	}
-	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>'clang', 'flags'=>['-O1']]);
+	$boxed = inline_box_type_definition::has_private_json_probe();
+	$clang = 'clang';
+	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: $boxed);
 	$facts = "$root/metadata/linux-x86_64.json";
 	$work = __DIR__ . '/json-build';
 	$output = "$catalog/json";
 	$config->bind_sdk($facts, $output);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
+	$source = __DIR__ . '/json';
+	if ($boxed) {
+		require_once "$source/boxed_source.php";
+		$source = "$work/boxed-source";
+		Boxed_Json_Source::prepare($source, $clang);
+	}
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $source, $boxed) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		$session = $libraries->session(__DIR__ . '/json', $work);
+		$session = $libraries->session($source, $work);
 		$session->type_availability->bind_runtime_json_float_format();
+		if ($boxed) $session->type_availability->bind_runtime_boxed_json_source();
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));

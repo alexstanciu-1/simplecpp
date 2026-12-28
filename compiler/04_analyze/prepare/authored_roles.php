@@ -37,17 +37,24 @@ final class Authored_Roles
 		return $roles;
 	}
 
-	/** Select only the installed ordinary exports for the admitted PHP JSON overloads.
+	/** Select the installed ordinary exports for the admitted JSON source roles.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_json(library_package $package): array
 	{
 		$roles = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
 		$exports = $roles['runtime-2-json-scalars']['php:func:json_encode'];
+		$decode = $roles['runtime-2-json-boxed'];
 		$result = type_registry::specialize('result', type_string::instance());
 		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON scalar exports');
-		if (count($package->exports) !== count($exports) || $package->records || $result === null
-			|| array_diff(['authored-result-string', 'canonical-string'], $package->services ?? [])) throw $invalid;
+		$invalid_boxed = new \RuntimeException('Incompatible Runtime 2 JSON boxed exports');
+		$services = $package->services ?? [];
+		$boxed = count($package->exports) !== count($exports);
+		if ($package->records || $result === null || array_diff(['authored-result-string', 'canonical-string'], $services)) throw $invalid;
+		if ($boxed && (!library_value::boxed_result_archive(true) || count($package->exports) !== count($exports) + count($decode)
+			|| array_diff([library_value::BOXED_SERVICE, library_value::DYNAMIC_RESULT_SERVICE, library_value::MIXED_RESULT_SERVICE, 'boxed-json-proof'], $services))) {
+			throw $invalid_boxed;
+		}
 		$bindings = [];
 		foreach ($exports as $identity => $name) {
 			$value = library_value::from($identity);
@@ -58,6 +65,18 @@ final class Authored_Roles
 				|| $export->is_const_reference(0) !== $readonly || $export->return_type_def() !== $result) throw $invalid;
 			$source = new runtime_function('json_encode', [$type], $result, $export->symbol, '',
 				const_reference_mask: (int)$readonly, required_module: 'runtime-json', php_exact_inputs: 1, synchronous_reader: true);
+			$bindings[] = [$source, $export];
+		}
+		if ($boxed) foreach ($decode as $name => [$symbol, $identity]) {
+			$export = $package->exports['func:' . $symbol] ?? null;
+			$text = type_string::instance();
+			$result = library_value::from($identity)->canonical();
+			if (!$export instanceof library_function || $export->parameters !== [$text] || $export->is_reference(0)
+				|| !$export->is_const_reference(0) || $export->return_type_def() !== $result) {
+				throw $invalid_boxed;
+			}
+			$source = new runtime_function($name, [$text], $result, $export->symbol, '',
+				const_reference_mask: 1, required_module: 'runtime-json', exact_arguments: true, synchronous_reader: true);
 			$bindings[] = [$source, $export];
 		}
 		return $bindings;

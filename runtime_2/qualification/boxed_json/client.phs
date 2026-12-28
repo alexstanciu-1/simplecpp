@@ -1,0 +1,68 @@
+function render_text(const string &$text): void {
+    echo "S";
+    for ($i=0, $n=strlen($text); $i<$n; ++$i) {echo (int)$text[$i],",";}
+    echo ";";
+}
+
+function render(mixed $value): void {
+    $meta=\json_boxed_probe\inspect($value,false);
+    $tag=$meta & 255;
+    if ($tag === 5) {
+        $text=(string)$value;
+        render_text($text);
+    } else if ($tag === 3) {
+        echo "F",\json_boxed_probe\inspect($value,true),";";
+    } else if ($tag === 2) {
+        echo "I",(int)$value,";";
+    } else if ($tag === 1) {
+        echo "B",\json_boxed_probe\inspect($value,true),";";
+    } else if ($tag === 0) {
+        echo "N;";
+    } else {
+        $shape=$meta >> 8;
+        echo $shape === 1 ? "A[" : ($shape === 2 ? "O[" : "T[");
+        foreach ($value as $key=>$child) {
+            if (is_string($key)) {
+                $text=(string)$key;
+                render_text($text);
+            } else {
+                echo "I",(int)$key,";";
+            }
+            render($child);
+        }
+        echo "]";
+    }
+}
+
+$args=cli_arguments();
+$input string=$args[1];
+$value mixed="prior";
+$finished=false;
+try {
+    $status=\json_boxed_probe\decode($input);
+    $ok=false;
+    $error Exception;
+    take($value,$error,$ok)=$status;
+    $finished=true;
+    if (!$ok) {
+        if ($error->get_file() !== "" || $error->get_line() !== 0) echo "unexpected origin:";
+        echo $error->get_message(),"|";
+    }
+} finally {
+    if (!$finished) {echo "rollback:";render($value);}
+}
+if (count($args) > 2) {
+    $mode string=$args[2];
+    $copy=$value;
+    if ($mode === "copy") $copy[0]=91;
+    else if ($mode === "text") $copy["0"]=91;
+    else if ($mode === "sparse") $copy[8]=91;
+    else if ($mode === "wide-text") $copy["4294967295"]=91;
+    else if ($mode === "nested") {
+        $child=$copy["nested"];
+        $child[0]=91;
+    }
+    render($copy);
+    echo "|";
+}
+render($value);

@@ -103,7 +103,7 @@ trait Lowered_Handlers
 			return $slot;
 		}
 		if ($type === 'string') return $this->string_literal_slot('');
-		if (($type === 'result_string' && $this->authored_text_result())
+		if ($this->authored_inline_result($type)
 			|| lowered_word_result::tryFrom($type) !== null || in_array($type, ['exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);
 		if ($this->function->signature->owner_result()) {
@@ -163,7 +163,7 @@ trait Lowered_Handlers
 			$kind = scalar_return::sequence_transfer;
 		}
 		elseif ($kind === scalar_return::result && (carrier_storage::reserved_layout($frame->saved->type) !== null
-			|| ($frame->saved->type === 'result_string' && $this->authored_text_result())
+			|| $this->authored_inline_result($frame->saved->type)
 			|| $this->authored_word_result($frame->saved->type))) {
 			$this->function->define(scalar_opcode::collection_move_replace, [$frame->saved, $value]);
 		}

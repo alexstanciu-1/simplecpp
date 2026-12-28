@@ -32,7 +32,7 @@ trait Llvm2_Private_Boxed_Tables
 				$this->private_boxed_tables();
 				return "  $id = call ptr @boxed.new(i64 0)\n  $id.ok = icmp ne ptr $id, null\n"
 					. $this->guard("$id.ok", 'allocation_failed')
-					. "  call void @boxed.publish(ptr $slot, ptr $id)\n";
+					. "  call void @boxed.publish(ptr $slot, ptr $id, i64 0)\n";
 			case scalar_opcode::box_set:
 			case scalar_opcode::box_set_index:
 				if ($step->op === scalar_opcode::box_set && !inline_box_type_definition::has_private_string_keys()) return null;
@@ -40,10 +40,11 @@ trait Llvm2_Private_Boxed_Tables
 				[$key_source, $key_args] = $this->private_boxed_key($step, $id);
 				$value = $step->arguments[2];
 				$mixed = (int)($step->arguments[0]->type === 'mixed');
+				$text_key = (int)($step->arguments[1] instanceof scalar_place);
 				$operand = self::operand($value);
 				$input = $value instanceof scalar_place ? "  $id.value = load %boxed.value, ptr $operand\n"
 					: "  $id.value = insertvalue %boxed.value {i64 {$tags['int64']}, i64 0, i64 0}, i64 $operand, 1\n";
-				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, $key_args, %boxed.value $id.value)\n"
+				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, $key_args, %boxed.value $id.value)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case scalar_opcode::box_size:
 				$this->private_boxed_tables();
@@ -308,6 +309,78 @@ $make
 IR;
 	}
 
+	/** The isolated authoring proof receives only existing typed slot operations. */
+	private function private_boxed_json_call(lowered_runtime_call $step, string $id): string
+	{
+		if (!inline_box_type_definition::has_private_json_probe()) throw new \LogicException('Expected the boxed JSON proof profile');
+		$this->private_boxed_tables();
+		$a = self::operand($step->arguments[0]->value);
+		$b = isset($step->arguments[1]) ? self::operand($step->arguments[1]->value) : '';
+		$out = $step->result === null ? '' : self::operand($step->result);
+		return match ($step->operation) {
+			'boxed.json.mark' => "  $id.size = call i64 @boxed.limit(ptr $a)\n"
+				. "  $id.empty = icmp eq i64 $id.size, 0\n" . $this->guard("$id.empty", 'boxed_expected_container')
+				. "  $id.object = icmp ne i64 $b, 0\n  $id.shape = select i1 $id.object, i64 2, i64 1\n"
+				. "  $id.slot = getelementptr %boxed.value, ptr $a, i32 0, i32 2\n  store i64 $id.shape, ptr $id.slot\n",
+			'boxed.json.inspect' => "  $id.bits = icmp ne i64 $b, 0\n"
+				. "  $id.word = call i64 @boxed.json.inspect(ptr $a, i1 $id.bits)\n  store i64 $id.word, ptr $out\n",
+			'boxed.json.key' => "  $id.word = call i64 @boxed.key.index(ptr $a)\n  store i64 $id.word, ptr $out\n",
+			'boxed.json.number' => $this->private_boxed_json_number($a, $b, $id, $out),
+			default => throw new \LogicException('Unqualified boxed JSON proof operation'),
+		};
+	}
+
+	/** The probe fixes libc's private locale ABI without changing the project's locale. */
+	private function private_boxed_json_number(string $source, string $value, string $id, string $out): string
+	{
+		$view = $this->key_view('text');
+		$c = $this->literal('C');
+		$float_tag = type_registry::INLINE_BOXED_SCALARS['tags']['float64'];
+		$this->globals['boxed.json.number'] ??= <<<IR
+declare ptr @newlocale(i32, ptr, ptr)
+declare void @freelocale(ptr)
+declare double @strtod_l(ptr, ptr, ptr)
+
+define internal i64 @boxed.json.number(ptr %text, ptr %out) {
+entry:
+$view
+  br i1 %text.empty, label %absent, label %acquire
+acquire:
+  %locale = call ptr @newlocale(i32 2, ptr $c, ptr null)
+  %failed = icmp eq ptr %locale, null
+  br i1 %failed, label %allocation, label %convert
+allocation:
+  ret i64 -1
+convert:
+  %end = alloca ptr, align 8
+  %value = call double @strtod_l(ptr %text.data, ptr %end, ptr %locale)
+  call void @freelocale(ptr %locale)
+  %stop = load ptr, ptr %end
+  %expected = getelementptr i8, ptr %text.data, i64 %text.n
+  %complete = icmp eq ptr %stop, %expected
+  %bits = bitcast double %value to i64
+  %exponent = and i64 %bits, 9218868437227405312
+  %finite = icmp ne i64 %exponent, 9218868437227405312
+  %valid = and i1 %complete, %finite
+  br i1 %valid, label %present, label %absent
+present:
+  %old = load %boxed.value, ptr %out
+  %owner = call ptr @boxed.owner(%boxed.value %old)
+  %ready = insertvalue %boxed.value {i64 $float_tag, i64 0, i64 0}, i64 %bits, 1
+  store %boxed.value %ready, ptr %out
+  call void @release(ptr %owner)
+  ret i64 1
+absent:
+  ret i64 0
+}
+
+IR;
+		return "  $id.word = call i64 @boxed.json.number(ptr $source, ptr $value)\n"
+			. "  $id.available = icmp sge i64 $id.word, 0\n"
+			. $this->guard("$id.available", 'allocation_failed')
+			. "  store i64 $id.word, ptr $out\n";
+	}
+
 	/** Dispatch only the private table equivalents of prepared boxed calls. */
 	private function private_boxed_call(lowered_runtime_call $step, string $id): ?string
 	{
@@ -404,6 +477,47 @@ number.key:
   br label %ready
 IR;
 
+		$json = inline_box_type_definition::has_private_json_probe();
+		$flavor_checks = $flavor_failures = $flavor_inspector = '';
+		$key_valid = $json ? 'array.format' : 'select';
+		if ($json) {
+			$bad_string = self::diagnostic('json_array_string_key');
+			$bad_index = self::diagnostic('json_array_sparse_key');
+			$flavor_checks = <<<'IR'
+array.format:
+  %array = icmp eq i64 %shape, 1
+  %string.invalid = and i1 %array, %text.key
+  br i1 %string.invalid, label %bad.array.string, label %array.index
+array.index:
+  br i1 %array, label %array.bounds, label %select
+array.bounds:
+  %size = call i64 @boxed.limit(ptr %slot)
+  %dense = icmp ule i64 %key, %size
+  br i1 %dense, label %select, label %bad.array.index
+IR;
+			$flavor_failures = <<<IR
+bad.array.string:
+  ret i64 $bad_string
+bad.array.index:
+  ret i64 $bad_index
+IR;
+			$flavor_inspector = <<<'IR'
+define internal i64 @boxed.json.inspect(ptr %slot, i1 %bits) {
+  %value = load %boxed.value, ptr %slot
+  %tag = extractvalue %boxed.value %value, 0
+  %shape = extractvalue %boxed.value %value, 2
+  %kind = shl i64 %shape, 8
+  %state = or i64 %kind, %tag
+  %word = extractvalue %boxed.value %value, 1
+  %numeric = icmp ule i64 %tag, 3
+  %payload = select i1 %numeric, i64 %word, i64 0
+  %result = select i1 %bits, i64 %payload, i64 %state
+  ret i64 %result
+}
+
+IR;
+		}
+
 		$this->globals['boxed.tables'] = <<<IR
 %boxed.value = type {i64, i64, i64}
 %boxed.row = type {i64, %boxed.value}
@@ -411,6 +525,7 @@ IR;
 @boxed.descriptor = private constant %owner_descriptor {ptr @boxed.finish, ptr null, ptr null}
 
 $key_operations
+$flavor_inspector
 define internal ptr @boxed.owner(%boxed.value %value) {
   %tag = extractvalue %boxed.value %value, 0
   %table = icmp eq i64 %tag, 4
@@ -525,9 +640,10 @@ none:
   ret ptr null
 }
 
-define internal void @boxed.publish(ptr %slot, ptr %owner) {
+define internal void @boxed.publish(ptr %slot, ptr %owner, i64 %shape) {
   %payload = ptrtoint ptr %owner to i64
-  %value = insertvalue %boxed.value {i64 4, i64 0, i64 0}, i64 %payload, 1
+  %base = insertvalue %boxed.value {i64 4, i64 0, i64 0}, i64 %payload, 1
+  %value = insertvalue %boxed.value %base, i64 %shape, 2
   store %boxed.value %value, ptr %slot
   ret void
 }
@@ -580,13 +696,15 @@ done:
 }
 
 ; Return an existing Runtime 2 failure word or commit with no fallible operation left.
-define internal i64 @boxed.set(ptr %slot, i1 %mixed, i64 %key, ptr %text, %boxed.value %value) {
+define internal i64 @boxed.set(ptr %slot, i1 %mixed, i1 %text.key, i64 %key, ptr %text, %boxed.value %value) {
+  %old = load %boxed.value, ptr %slot
+  %shape = extractvalue %boxed.value %old, 2
   %indexed = icmp ule i64 %key, 2147483647
   %bytes = icmp ne ptr %text, null
   %valid = or i1 %indexed, %bytes
-  br i1 %valid, label %select, label %bad.key
+  br i1 %valid, label %$key_valid, label %bad.key
+$flavor_checks
 select:
-  %old = load %boxed.value, ptr %slot
   %owner = call ptr @boxed.table.owner(%boxed.value %old)
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %bootstrap, label %lookup
@@ -683,7 +801,7 @@ put:
   %replaced = icmp ne ptr %replacement, null
   br i1 %replaced, label %publish, label %done
 publish:
-  call void @boxed.publish(ptr %slot, ptr %replacement)
+  call void @boxed.publish(ptr %slot, ptr %replacement, i64 %shape)
   call void @release(ptr %owner)
   br label %done
 done:
@@ -700,6 +818,7 @@ bad.kind:
   ret i64 $kind_error
 bad.dynamic:
   ret i64 $dynamic_error
+$flavor_failures
 }
 
 define internal {i64, %boxed.value} @boxed.get(ptr %slot, i64 %key, ptr %text) {
@@ -801,7 +920,8 @@ prepare:
   %denied = icmp eq ptr %new, null
   br i1 %denied, label %failed, label %publish
 publish:
-  call void @boxed.publish(ptr %slot, ptr %new)
+  %shape = extractvalue %boxed.value %value, 2
+  call void @boxed.publish(ptr %slot, ptr %new, i64 %shape)
   call void @release(ptr %owner)
   ret i64 0
 in.place:

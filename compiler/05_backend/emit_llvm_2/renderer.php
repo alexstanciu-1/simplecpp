@@ -281,8 +281,8 @@ final class Llvm2_Renderer
 			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_string') {
-			$ops = $this->text_result_ops();
+		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+			$ops = $this->indirect_result_ops($value->type);
 			if ($this->function->signature->direct_task_staging()) {
 				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 			}
@@ -419,7 +419,7 @@ final class Llvm2_Renderer
 				?? (lowered_word_result::tryFrom($place->type) === null ? null : '{i64, i64}') ?? match ($place->type) {
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
-				'result_string' => $this->text_result_type(),
+				'result_string', 'result_mixed', 'result_dynamic' => $this->indirect_result_type($place->type),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'text_builder' => $this->buffer_type($this->builder_key()),
 				'string_parts_builder' => $this->parts_builder_type(),
@@ -569,9 +569,9 @@ final class Llvm2_Renderer
 			$out = $step->result;
 			$publish = '';
 			$word_result = lowered_word_result::tryFrom($s->output) !== null;
-			if ($s->output === 'result_string') {
+			if (in_array($s->output, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
 				$out = "$label.payload";
-				$type = $this->text_result_type();
+				$type = $this->indirect_result_type($s->output);
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
 				$publish = "  store i64 $call, ptr $id\n";
 			} elseif ($word_result) {
@@ -591,7 +591,7 @@ final class Llvm2_Renderer
 				. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . ($word_result ? '' : $layout->read($call, $step->result));
 		}
 		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;
-		if (($result = $this->text_result_instruction($step, $id)) !== null) return $result;
+		if (($result = $this->indirect_result_instruction($step, $id)) !== null) return $result;
 		if (($result = $this->word_result_instruction($step, $id)) !== null) return $result;
 		if (($error = $this->root_error_instruction($step, $id)) !== null) return $error;
 		$a = self::operand($args[0] ?? 0);
@@ -896,6 +896,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
+		if ($step instanceof lowered_runtime_call && str_starts_with($step->operation, 'boxed.json.')) {
+			return $this->private_boxed_json_call($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && inline_box_type_definition::has_private_tables()
 			&& ($text = $this->private_boxed_call($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step, $id)) !== null) return $text;

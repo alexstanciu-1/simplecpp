@@ -46,6 +46,11 @@ final class Llvm2_Target
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
 		}
 		if (library_value::boxed_archive(true)) $services[library_value::BOXED_SERVICE] = 'llvm';
+		if (inline_box_type_definition::has_private_json_probe()) {
+			$services['boxed-json-proof'] = 'llvm';
+			$services[library_value::MIXED_RESULT_SERVICE] = 'llvm';
+			$services[library_value::DYNAMIC_RESULT_SERVICE] = 'llvm';
+		}
 		return $services;
 	}
 
@@ -116,6 +121,19 @@ final class Llvm2_Target
 	public static function io_stdio_external(): array
 	{
 		return ['stdout_format_word'=>['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]];
+	}
+
+	/** The isolated table profile's raw mutation guards cannot escape into the v3 ABI. */
+	public static function boxed_json_diagnostics(): array
+	{
+		if (!inline_box_type_definition::has_private_json_probe()) return [];
+		$codes = ['json_array_string_key'=>288, 'json_array_sparse_key'=>289];
+		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics()
+			+ self::io_stdio_output_diagnostic() + self::regex_preg_diagnostics();
+		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
+			throw new \LogicException('Conflicting boxed JSON diagnostics');
+		}
+		return $codes;
 	}
 
 	/** One stdout policy for the whole selected target, including independently published archives. */
@@ -520,7 +538,9 @@ final class Llvm2_Target
 	{
 		$target = hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
 		// The keyed profile changes row-word meaning while keeping the ordinary slot geometry.
-		if (inline_box_type_definition::has_private_owned_text()) {
+		if (inline_box_type_definition::has_private_json_probe()) {
+			$target = hash('sha256', $target . ':boxed-json-proof-v1');
+		} elseif (inline_box_type_definition::has_private_owned_text()) {
 			$target = hash('sha256', $target . ':boxed-text-v3');
 		} elseif (inline_box_type_definition::has_private_string_keys()) {
 			$target = hash('sha256', $target . ':boxed-string-keys-v2');

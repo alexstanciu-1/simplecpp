@@ -17,13 +17,14 @@ try {
 	$profile = $selection[0] ?? '';
 	$word_probe = $profile === '--profile=cooperative-word-v1';
 	$cooperative_words = $word_probe || $installed_async;
-	$boxed_text = $profile === '--profile=private-boxed-text-v3';
+	$boxed_json_probe = $profile === '--profile=private-boxed-json-proof-v1';
+	$boxed_text = $boxed_json_probe || $profile === '--profile=private-boxed-text-v3';
 	$boxed_string_keys = $boxed_text || $profile === '--profile=private-boxed-string-keys-v2';
 	$boxed_tables = $boxed_string_keys || $profile === '--profile=private-boxed-table-v1';
 	$inline_boxes = $boxed_tables || $profile === '--profile=inline-boxed-scalars-v1';
 	requireThat($argc >= 2 && count($selection) <= 1 && (!$selection || $inline_boxes || ($word_probe && !$installed_async))
 		&& str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
-		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1|--profile=inline-boxed-scalars-v1|--profile=private-boxed-table-v1|--profile=private-boxed-string-keys-v2|--profile=private-boxed-text-v3] [--cooperative-async]');
+		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1|--profile=inline-boxed-scalars-v1|--profile=private-boxed-table-v1|--profile=private-boxed-string-keys-v2|--profile=private-boxed-text-v3|--profile=private-boxed-json-proof-v1] [--cooperative-async]');
 	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
@@ -115,6 +116,11 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 		'homogeneous_coalescing' => true, 'checked_payload_operators' => true,
 	];
+	if ($boxed_json_probe) foreach (['mixed', 'dynamic'] as $family) $carriers[] = $families['result'] + [
+		'family' => 'result', 'name' => "result_$family", 'payload' => $family, 'header' => '',
+		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
+		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+	];
 	foreach (['int'=>'int64', 'int32'=>'int32', 'uint16'=>'uint16', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
 		if (!in_array("authored-result-$name", $facts['services'], true)) continue;
 		$carriers[] = $families['result'] + [
@@ -180,7 +186,7 @@ try {
 		'authored_unique_results' => in_array('authored-unique-results', $facts['services'], true),
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage, 'inline_boxed_scalars' => $inline_boxes ? $facts['inline_boxed_scalars'] : null,
-		'private_boxed_tables' => $boxed_tables, 'private_boxed_string_keys' => $boxed_string_keys, 'private_boxed_text' => $boxed_text,
+		'private_boxed_tables' => $boxed_tables, 'private_boxed_string_keys' => $boxed_string_keys, 'private_boxed_text' => $boxed_text, 'private_boxed_json_probe' => $boxed_json_probe,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
 		'text_builders' => [
 			'text_builder' => ['header' => '', 'operations' => $builder['operations']],

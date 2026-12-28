@@ -81,7 +81,7 @@ trait Lowered_Errors
 
 	public static function error_type(type_definition $type): ?string
 	{
-		return carrier_storage::of($type)?->error_slot($type);
+		return self::boxed_result_slot($type) ?? carrier_storage::of($type)?->error_slot($type);
 	}
 
 	/** Selected expressions and statements use the same tagged language-error owner. */
@@ -110,6 +110,20 @@ trait Lowered_Errors
 		if (!$this->write_authored_root_throw($operand)) {
 			$this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]);
 		}
+	}
+
+	public static function boxed_result_slot(type_definition $type): ?string
+	{
+		if (!inline_box_type_definition::has_private_json_probe() || !$type instanceof carrier_type_definition
+			|| $type->family !== 'result' || !$type->payload_type instanceof inline_box_type_definition) return null;
+		return 'result_' . $type->payload_type->name;
+	}
+
+	private function authored_inline_result(?string $slot): bool
+	{
+		return ($slot === 'result_string' && $this->authored_text_result())
+			|| ($slot !== null && in_array($slot, ['result_mixed', 'result_dynamic'], true)
+				&& $this->requirements?->provides($slot === 'result_mixed' ? library_value::MIXED_RESULT_SERVICE : library_value::DYNAMIC_RESULT_SERVICE));
 	}
 
 	private function authored_text_result(): bool
@@ -232,7 +246,7 @@ trait Lowered_Errors
 			$message = $this->string_operand($e->runtime_operands($binding)[0]);
 			$this->function->define(scalar_opcode::error_make, [$slot, $message, $this->string_literal_slot(''), 0]);
 		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
-			if ($exact && self::string_result_carrier($e->receiver->type_def())) {
+			if ($exact && (self::string_result_carrier($e->receiver->type_def()) || self::boxed_result_slot($e->receiver->type_def()) !== null)) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->runtime_carrier_operand($e->receiver), 1]));
 			} elseif ($this->authored_word_result($receiver_slot = self::error_type($e->receiver->type_def()))) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->error_value($e->receiver, $receiver_slot), 1]));
@@ -240,14 +254,17 @@ trait Lowered_Errors
 		} elseif ($same && $e instanceof ast_call_expression && $e->has_direct_signature()
 			&& ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding
 				|| ($e->implementation() instanceof library_function
-					&& (($type === 'result_string' && $this->authored_text_result())
+					&& ($this->authored_inline_result($type)
 						|| $this->authored_word_result($type))))) {
 			$this->call($e, $slot);
-		} elseif ($type === 'result_string' || $word !== null) {
+		} elseif (in_array($type, ['result_string', 'result_mixed', 'result_dynamic'], true) || $word !== null) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
 			} elseif (self::error_type($source) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);
-			elseif ($type === 'result_string' && $source === type_string::instance() && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
+			elseif (in_array($type, ['result_mixed', 'result_dynamic'], true) && ($conversion & value_conversion::WRAP)) {
+				$payload = $this->boxed_input($type === 'result_mixed' ? type_mixed::instance() : type_dynamic::instance(), $e, $conversion & ~value_conversion::WRAP);
+				$this->function->define(scalar_opcode::result_success, [$slot, $payload, 1]);
+			} elseif ($type === 'result_string' && $source === type_string::instance() && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
 				if ($this->authored_text_result()) $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e), (int)!$this->borrowed_string($e)]);
 				else $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e)]);
 			} elseif ($word !== null && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand($word->payload(), $e, $conversion & ~value_conversion::WRAP)]);
@@ -329,6 +346,6 @@ trait Lowered_Errors
 	private static function originless_error(ast_expression $source): ?runtime_function
 	{
 		$binding = $source instanceof ast_call_expression ? $source->runtime_binding() : null;
-		return $binding instanceof runtime_function && in_array($binding->symbol, ['datetime.utc_error', 'exception.originless'], true) ? $binding : null;
+		return $binding instanceof runtime_function && in_array($binding->symbol, ['datetime.utc_error', 'exception.originless', 'boxed.json.error'], true) ? $binding : null;
 	}
 }
