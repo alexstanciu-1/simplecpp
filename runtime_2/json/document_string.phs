@@ -31,7 +31,7 @@ function quoted_failure(int &$error_offset, int &$reason, int $position, int $co
     return "";
 }
 
-// Whole-input UTF-8 validation precedes this operation. Reasons 1–5 are
+// The strict document reader validates raw UTF-8 separately. Reasons 1–5 are
 // unexpected end, expected string, control byte, unfinished escape and invalid escape.
 // Reasons 6–10 are incomplete/invalid hex, missing/invalid low surrogate, and lone low surrogate.
 // Reason 11 is an unterminated string. The end slot belongs to successful scans only.

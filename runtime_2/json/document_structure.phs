@@ -279,24 +279,11 @@ function document_view_integer(DocumentView $view): result<int> {
     $owner = $view->owner;
     if ($owner === null || $owner->kinds[$view->index] !== 3) { return new Exception("json document: expected number"); }
     $text string = $owner->values[$view->index];
-    $negative = (int)$text[0] === 45;
-    $start = $negative ? 1 : 0;
-    $length = strlen($text);
-    if (scan_digit_run($text, $start, $length) !== $length) {
-        return new Exception("json document: expected integer spelling");
-    }
-    // Accumulate negatively so the minimum signed value is representable.
-    $edge = -922337203685477580;
-    $last = $negative ? 8 : 7;
     $value = 0;
-    for ($i = $start; $i < $length; ++$i) {
-        $digit = (int)$text[$i] - 48;
-        if ($value < $edge || ($value === $edge && $digit > $last)) {
-            return new Exception("json document: integer out of range");
-        }
-        $value = $value * 10 - $digit;
-    }
-    return $negative ? $value : -$value;
+    $status = read_signed_integer($text, $value);
+    if ($status === 1) { return new Exception("json document: expected integer spelling"); }
+    if ($status === 2) { return new Exception("json document: integer out of range"); }
+    return $value;
 }
 
 function document_view_boolean(DocumentView $view): result<bool> {
