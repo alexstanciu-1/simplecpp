@@ -230,6 +230,21 @@ final class Llvm2_Target
 		return self::filesystem_snapshot()['open_close_on_exec'];
 	}
 
+	/** Validate the Linux timestamp update and append-only creation boundary. */
+	public static function filesystem_touch(): array
+	{
+		$facts = self::facts();
+		$external = $facts['external'];
+		$touch = $facts['filesystem_touch'] ?? null;
+		if ($touch !== ['no_entry' => 2, 'time_now' => 1073741823, 'time_omit' => 1073741822]
+			|| ($external['filesystem_utimensat'] ?? null) !== ['utimensat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]
+			|| ($external['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
+			|| ($external['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]) {
+			throw new \RuntimeException('Incompatible Runtime 2 filesystem touch facts');
+		}
+		return $touch + self::filesystem_snapshot() + self::datetime_clock();
+	}
+
 	/** Linux mkdir starts at 0777 and leaves the process umask to libc. */
 	public static function filesystem_mkdir_mode(): int
 	{

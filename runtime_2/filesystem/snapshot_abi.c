@@ -3,7 +3,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define FIELD(field,offset,bytes) \
@@ -31,3 +33,10 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&read), ssize_t (*)(int, 
 _Static_assert(__builtin_types_compatible_p(__typeof__(&close), int (*)(int)), "close");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&__errno_location), int *(*)(void)), "errno");
 _Static_assert(sizeof(ssize_t) == 8 && sizeof(size_t) == 8 && (ssize_t)-1 < 0, "read result and request");
+
+_Static_assert(sizeof(struct timespec) == 16 && _Alignof(struct timespec) == 8
+    && offsetof(struct timespec, tv_nsec) == 8 && sizeof(((struct timespec *)0)->tv_nsec) == 8, "timestamp array");
+_Static_assert(ENOENT == 2 && UTIME_NOW == 1073741823 && UTIME_OMIT == 1073741822, "timestamp constants");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&utimensat), int (*)(int, const char *, const struct timespec *, int)), "utimensat");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&fopen), FILE *(*)(const char *, const char *)), "fopen");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&fclose), int (*)(FILE *)), "fclose");

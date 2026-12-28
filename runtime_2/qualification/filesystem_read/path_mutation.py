@@ -97,6 +97,48 @@ FINAL = {'rename-replace': {'b': ('file', b'a', 1)},
  'mixed-serial': {'second': ('dir', 488), 'second/out': ('file', b'binary\x00data', 1)}}
 
 
+
+def verify_touch(work, module, archive, launch):
+    for flavor in ('general', 'php'):
+        app = work / ('touch-' + flavor)
+        app.mkdir()
+        (app / 'module.json').write_text(json.dumps(dict(module, general_api=flavor == 'general')))
+        fixtures = work / ('touch-paths-' + flavor)
+        fixtures.mkdir()
+        original = fixtures / 'original'
+        original.write_bytes(b'old\0contents')
+        directory = fixtures / 'directory'
+        directory.mkdir()
+        link_target = fixtures / 'link-target'
+        link_target.write_bytes(b'linked')
+        link = fixtures / 'link'
+        link.symlink_to(link_target.name)
+        dangling = fixtures / 'dangling'
+        dangling.symlink_to('new-target')
+        atime = 1_604_000_000_123_456_789
+        mtime = 1_605_000_000_987_654_321
+        for path in (original, directory, link_target):
+            os.utime(path, ns=(atime, mtime))
+        touch = 'fs_touch' if flavor == 'general' else 'touch'
+        paths = [original, directory, link, dangling, fixtures / 'created', fixtures / 'missing/entry']
+        args = [json.dumps(str(path)) for path in paths]
+        args.extend([json.dumps(str(original)) + r' . "\0ignored"', '""'])
+        (app / 'main.phs').write_text('\n'.join(f'echo {touch}({arg}) ? "1" : "0";' for arg in args))
+        launch(app, stdout=b'11111000', umask=0o027)
+        for path in (original, directory, link_target):
+            observed = path.stat()
+            assert observed.st_mtime_ns > mtime and observed.st_atime_ns == atime, (path, observed)
+        assert original.read_bytes() == b'old\0contents' and link_target.read_bytes() == b'linked'
+        for path in (fixtures / 'created', fixtures / 'new-target'):
+            assert path.read_bytes() == b'' and stat.S_IMODE(path.stat().st_mode) == 0o640, path
+        assert dangling.is_symlink() and link.is_symlink()
+        assert not (fixtures / 'missing').exists()
+        manifest = json.loads((app / '.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(archive)] and not any(
+            manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    print('Filesystem touch preserves bytes and atime, follows links and respects umask')
+
+
 def verify(work, module, archive, launch, check_source):
     for flavor in ('general', 'php'):
         app = work/('mutation-'+flavor)

@@ -168,6 +168,11 @@
     "errno_alignment": 4,
     "interrupted": 4
   },
+  "filesystem_touch": {
+    "no_entry": 2,
+    "time_now": 1073741823,
+    "time_omit": 1073741822
+  },
   "filesystem_mutation": {
     "mkdir_mode": 511
   },
@@ -339,6 +344,7 @@
     "filesystem_stage_reserve": ["mkostemp", "i32", ["ptr", "i32"]],
     "filesystem_snapshot_errno": ["__errno_location", "ptr", []],
     "filesystem_fstatat": ["fstatat", "i32", ["i32", "ptr", "ptr", "i32"]],
+    "filesystem_utimensat": ["utimensat", "i32", ["i32", "ptr", "ptr", "i32"]],
     "filesystem_rename": ["rename", "i32", ["ptr", "ptr"]],
     "filesystem_mkdir": ["mkdir", "i32", ["ptr", "i32"]],
     "filesystem_rmdir": ["rmdir", "i32", ["ptr"]],

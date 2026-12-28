@@ -264,6 +264,7 @@ IR;
 			'filesystem.rmdir' => 'filesystem_rmdir',
 			'filesystem.remove' => 'filesystem_remove',
 			'filesystem.unlink' => 'filesystem_unlink',
+			'filesystem.touch' => 'filesystem_utimensat',
 			default => throw new \LogicException('Unknown Runtime 2 filesystem mutation'),
 		};
 		$rename = $step->operation === 'filesystem.rename';
@@ -280,7 +281,8 @@ IR;
 			$arguments[] = 'ptr ' . self::operand($path);
 		}
 		if (!isset($this->globals[$step->operation])) {
-			$this->filesystem_mutation_helper($step->operation, $target, $rename);
+			if ($step->operation === 'filesystem.touch') $this->filesystem_touch_helper();
+			else $this->filesystem_mutation_helper($step->operation, $target, $rename);
 		}
 		$input = implode(', ', $arguments);
 		$output = self::operand($result);
@@ -320,6 +322,56 @@ mutate:
   %code = call $host($arguments)
   %ok = icmp eq i32 %code, 0
   ret i1 %ok
+failed:
+  ret i1 false
+}
+
+IR;
+	}
+
+	/** Update mtime alone and use append-mode creation only when the path is missing. */
+	private function filesystem_touch_helper(): void
+	{
+		$this->filesystem_path_helper();
+		$facts = Llvm2_Target::filesystem_touch();
+		$update = $this->external('filesystem_utimensat');
+		$errno = $this->external('filesystem_snapshot_errno');
+		$open = $this->external('filesystem_open');
+		$close = $this->external('filesystem_close');
+		$mode = $this->literal('ab');
+		$bytes = 2 * $facts['timespec_bytes'];
+		$mtime = $facts['timespec_bytes'] + $facts['nanos_offset'];
+		$this->globals['filesystem.touch'] = <<<IR
+define internal i1 @filesystem.touch(ptr %owner) {
+entry:
+  %path = call ptr @filesystem.path(ptr %owner)
+  %valid = icmp ne ptr %path, null
+  br i1 %valid, label %update, label %failed
+update:
+  %times = alloca [$bytes x i8], align {$facts['timespec_alignment']}
+  store [$bytes x i8] zeroinitializer, ptr %times, align {$facts['timespec_alignment']}
+  %atime = getelementptr inbounds i8, ptr %times, i64 {$facts['nanos_offset']}
+  %mtime = getelementptr inbounds i8, ptr %times, i64 $mtime
+  store i64 {$facts['time_omit']}, ptr %atime
+  store i64 {$facts['time_now']}, ptr %mtime
+  %updated = call $update(i32 {$facts['current_directory']}, ptr %path, ptr %times, i32 0)
+  %ok = icmp eq i32 %updated, 0
+  br i1 %ok, label %done, label %inspect
+inspect:
+  %errno = call $errno()
+  %code = load i32, ptr %errno, align {$facts['errno_alignment']}
+  %missing = icmp eq i32 %code, {$facts['no_entry']}
+  br i1 %missing, label %create, label %failed
+create:
+  %file = call $open(ptr %path, ptr $mode)
+  %opened = icmp ne ptr %file, null
+  br i1 %opened, label %close, label %failed
+close:
+  %closed = call $close(ptr %file)
+  %success = icmp eq i32 %closed, 0
+  ret i1 %success
+done:
+  ret i1 true
 failed:
   ret i1 false
 }

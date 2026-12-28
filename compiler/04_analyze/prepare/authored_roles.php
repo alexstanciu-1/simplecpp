@@ -120,9 +120,11 @@ final class Authored_Roles
 		$snapshot_count = count($access);
 		$access['fs_stage'] = ['stage_path', [$text], type_registry::specialize('result', $text),
 			['filesystem-stage', 'authored-result-string']];
+		$stage_count = count($access);
+		$access['fs_touch'] = ['touch', [$text], $bool, ['filesystem-mutation']];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, count($access)];
+		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, count($access)];
 		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
