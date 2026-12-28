@@ -291,6 +291,10 @@ trait Lowered_Elements
 		$storage = $destination ?? $this->iteration_destination($local);
 		$provider = $storage ?? $this->element_descriptor($type);
 		$value = $statement->value;
+		if ($input = self::integer_cast_source($value, $type)) {
+			$this->checked_element($target, $input, $this->element_descriptor($type), $storage, $destination !== null);
+			return;
+		}
 		if ($value instanceof ast_name_expression && $value->type_def() === $type) {
 			$source = $this->reference($value);
 			if ($storage) $source = $this->slot_input($source, $type, $storage);
@@ -395,15 +399,24 @@ trait Lowered_Elements
 			$this->function->instructions[] = new lowered_element($this->integer_element ? element_action::bytes : element_action::copy, $to,
 				$this->locals[spl_object_id($value->local_binding())]);
 		} else {
-			$this->checked_element($to, $value, 'd0');
+			$this->checked_element($to, self::integer_cast_source($value, $target ?? $value->type_def()) ?? $value, 'd0');
 		}
 	}
 
-	private function checked_element(scalar_place $to, ast_expression $value, string $descriptor): void
+	/** Fuse a prepared canonical-to-binder cast with delivery to that same binder. */
+	private static function integer_cast_source(ast_expression $value, type_definition $target): ?ast_expression
+	{
+		return Generic_Policy::projected_locals() && $target instanceof generic_parameter_type
+			&& $value instanceof ast_cast_expression && $value->type_def() === $target
+			&& $value->conversion() === value_conversion::integer_checked && $value->operand->type_def() === type_registry::integer()
+			? $value->operand : null;
+	}
+
+	private function checked_element(scalar_place $to, ast_expression $value, string $descriptor, ?string $storage = null, bool $destination = false): void
 	{
 		$word = $this->function->place();
 		$this->function->store($word, $this->value($value));
-		$this->function->instructions[] = new lowered_element(element_action::checked, $to, $word, $descriptor);
+		$this->function->instructions[] = new lowered_element(element_action::checked, $to, $word, $descriptor, $destination, storage: $storage);
 	}
 
 	/** The enclosing method can use arithmetic and equality on different binders. */

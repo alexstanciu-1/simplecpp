@@ -19,6 +19,7 @@ def modules(check, build, module, helper):
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
     integer_widening(check, build, module, helper)
+    integer_narrowing(check, build, module, helper)
 
 
 def integer_widening(check, build, module, helper):
@@ -80,6 +81,102 @@ def integer_widening(check, build, module, helper):
         module.update(before)
         helper.write_text(original)
         widen.unlink()
+
+
+def integer_narrowing(check, build, module, helper):
+    """Check domains and commit through retained destinations across source units."""
+    import re
+
+    narrow = helper.with_name('integer_narrow.phs')
+    original = helper.read_text()
+    before = module.copy()
+    module.update(
+        dependencies=dict(runtime=dict(modules=['numeric'])),
+        sources=['main.phs', helper.name, narrow.name],
+    )
+    kinds = [
+        ('int8', -128, 127), ('byte', 0, 255),
+        ('int16', -32768, 32767), ('uint16', 0, 65535),
+        ('int32', -2147483648, 2147483647), ('uint32', 0, 4294967295),
+        ('int', -9223372036854775808, 9223372036854775807),
+    ]
+    source = '''
+        function narrow<T>(int $v):T where T:Integer{return (T)$v;}
+        function setv<T>(T &$to,int $v):void where T:Integer{$to=(T)$v;}
+    '''
+    helper.write_text('''
+        function relay<T>(int $v):T where T:Integer{return narrow<T>($v);}
+        function store_relay<T>(T &$to,int $v):void where T:Integer{setv<T>($to,$v);}
+    ''')
+    main = '''
+        class Guard{public function __destruct(){echo 8;}}
+        function operand(int $v):int{echo 9;return $v;}
+    '''
+    failures = []
+    for kind, low, high in kinds[:-1]:
+        for value, update in [
+                (low - 1, f'$old=relay<{kind}>(operand({low - 1}));'),
+                (high + 1, f'store_relay<{kind}>($old,operand({high + 1}));')]:
+            argc = len(failures) + 2
+            main += f'''
+                if(cli_argc()==={argc}){{
+                    $old {kind}=7;
+                    $neighbor byte=19;
+                    try{{$guard=new Guard();{update}echo 1;}}finally{{echo (int)$old,(int)$neighbor;}}
+                    return 3;
+                }}
+            '''
+            failures.append((kind, value, argc))
+    expected = ''
+    for kind, low, high in kinds:
+        item = '$item_' + kind
+        main += f'''
+            {item} {kind}=7;
+            store_relay<{kind}>({item},{low});
+            echo (int){item},(int)relay<{kind}>({high});
+        '''
+        expected += str(low) + str(high)
+    main += 'echo (int)relay<int8>(-1),(int)relay<byte>(255),(int)relay<int>(11);'
+    expected += '-1255'
+    work = helper.parent.parent
+
+    def run(tail, name='integer_narrow'):
+        return check(main, out=expected+tail, name=name)
+
+    def units(name):
+        return sorted(path.read_bytes() for path in (work/name/'gen').glob('llvm-*.ll'))
+
+    try:
+        narrow.write_text(source)
+        native = run('11')
+        ir = b''.join(units('integer_narrow'))
+        assert sorted(re.findall(rb'^define i64 @fn_g\.(\w+)\(', ir, re.M)) == [b'narrow', b'relay', b'setv', b'store_relay']
+        assert not re.search(rb'^define [^@\n]+@fn_Q_0__internal_7_generic_internal_', ir, re.M)
+        setter = re.search(rb'^define i64 @fn_g\.setv\([^\n]*\).*?^\}', ir, re.M|re.S).group()
+        assert b'ptr %slot0' in setter and b'load i64, ptr %slot0' in setter
+        assert b'alloca [' not in setter and b'alloca i8,' not in setter
+        for kind, value, argc in failures:
+            process = subprocess.run([native['executable'], *['x']*(argc - 1)], capture_output=True, timeout=5)
+            assert (process.returncode, process.stdout, process.stderr) == (
+                1, b'98719', b'integer_cast_out_of_range\n'), (kind, value, process)
+        assert not run('11')['linked']
+
+        narrow.write_text(source.replace('return (T)$v;', 'if($v===11)return (T)12;return (T)$v;'))
+        assert run('12')['linked']
+        run('12', 'integer_narrow_clean')
+        assert units('integer_narrow') == units('integer_narrow_clean')
+        narrow.write_text(source.replace('(T)$v', '(T)$missing'))
+        build(main, 'integer_narrow', reject='missing')
+        narrow.write_text(source)
+        run('11')
+        run('11', 'integer_narrow_recovered')
+        assert units('integer_narrow') == units('integer_narrow_recovered')
+        assert not run('11')['linked']
+    finally:
+        module.clear()
+        module.update(before)
+        helper.write_text(original)
+        narrow.unlink()
 
 
 def verify(case):

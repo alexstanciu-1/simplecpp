@@ -772,6 +772,11 @@ final class Element_Contract
 				&& $fn->parameters[$slot]->mode === passing_mode::readonly_reference) continue;
 			if ($forward && $this->collection instanceof buffer_type_definition && $type === type_registry::integer()
 				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->index($argument)) continue;
+			// A Runtime 2 Integer producer can receive a canonical control word through the existing address ABI.
+			if (Generic_Policy::projected_locals() && !$this->collection && $target->return_type_def() === $this->element
+				&& $this->element instanceof generic_parameter_type && $this->element->promises(Generic_Capabilities::INTEGER)
+				&& $type === type_registry::integer() && $fn->parameters[$slot]->type_def() === $type
+				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->expression($argument)) continue;
 			if ($forward && $this->collection instanceof hash_type_definition && $type === $this->collection->key_type) {
 				if (!$this->index($argument)) return false;
 				if ($fn->parameters[$slot]->mode === passing_mode::value) $this->key_snapshot = true;

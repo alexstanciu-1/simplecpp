@@ -105,17 +105,21 @@ IR;
 		return $name;
 	}
 
+	/** Use only the admitted widths for a load or store. The descriptor was checked at binding. */
+	private static function integer_width_switch(string $descriptor, string $id, string $label): string
+	{
+		$text = "  $id.width = load i64, ptr $descriptor\n  switch i64 $id.width, label %$label.invalid [";
+		foreach (self::INTEGER_STRIDES as $bytes) $text .= " i64 $bytes, label %$label.i" . ($bytes * 8);
+		return $text . " ]\n$label.invalid:\n  unreachable\n";
+	}
+
 	/** Read exactly the prepared physical width before extending the logical Integer value. */
 	private static function widen_element(string $to, string $from, string $descriptor, string $id): string
 	{
-		$text = "  $id.width = load i64, ptr $descriptor\n"
-			. "  $id.low.ptr = getelementptr {%physical, i64, i64}, ptr $descriptor, i32 0, i32 1\n"
-			. "  $id.low = load i64, ptr $id.low.ptr\n  $id.signed = icmp slt i64 $id.low, 0\n";
 		$label = substr($id, 1);
-		$text .= "  switch i64 $id.width, label %$label.invalid [";
-		foreach (self::INTEGER_STRIDES as $bytes) $text .= " i64 $bytes, label %$label.i" . ($bytes * 8);
-		// Call binding supplies only validated descriptors. Never read a default full word.
-		$text .= " ]\n$label.invalid:\n  unreachable\n";
+		$text = "  $id.low.ptr = getelementptr {%physical, i64, i64}, ptr $descriptor, i32 0, i32 1\n"
+			. "  $id.low = load i64, ptr $id.low.ptr\n  $id.signed = icmp slt i64 $id.low, 0\n"
+			. self::integer_width_switch($descriptor, $id, $label);
 		foreach (self::INTEGER_STRIDES as $bytes) {
 			$type = 'i' . ($bytes * 8);
 			$part = "$id.$type";
@@ -127,6 +131,35 @@ IR;
 				$value = "$part.word";
 			}
 			$text .= "  store i64 $value, ptr $to\n  br label %$label.done\n";
+		}
+		return $text . "$label.done:\n";
+	}
+
+	/** Validate the logical bounds before writing the caller's physical destination. */
+	private function checked_element(lowered_element $step, string $id): string
+	{
+		$descriptor = "%$step->descriptor";
+		$storage = '%' . ($step->storage ?? $step->descriptor);
+		$label = substr($id, 1);
+		$word = "$id.word";
+		$this->requirements->need('checked-word');
+		$text = "  $word = load i64, ptr %{$step->from->name}\n"
+			. "  $id.low.ptr = getelementptr {%physical, i64, i64}, ptr $descriptor, i32 0, i32 1\n"
+			. "  $id.high.ptr = getelementptr {%physical, i64, i64}, ptr $descriptor, i32 0, i32 2\n"
+			. "  $id.low = load i64, ptr $id.low.ptr\n  $id.high = load i64, ptr $id.high.ptr\n"
+			. "  $id.above = icmp sge i64 $word, $id.low\n  $id.below = icmp sle i64 $word, $id.high\n"
+			. "  $id.valid = and i1 $id.above, $id.below\n"
+			. $this->guard("$id.valid", 'integer_cast_out_of_range')
+			. self::integer_width_switch($storage, $id, $label);
+		foreach (self::INTEGER_STRIDES as $bytes) {
+			$type = 'i' . ($bytes * 8);
+			$text .= "$label.$type:\n";
+			$value = $word;
+			if ($bytes !== 8) {
+				$value = "$id.$type.value";
+				$text .= "  $value = trunc i64 $word to $type\n";
+			}
+			$text .= "  store $type $value, ptr %{$step->to->name}, align 1\n  br label %$label.done\n";
 		}
 		return $text . "$label.done:\n";
 	}
@@ -191,6 +224,7 @@ IR;
 			return "  $id.byte = load i8, ptr $from\n  $id.flag = zext i8 $id.byte to i64\n  store i64 $id.flag, ptr $to\n";
 		}
 		if ($step->action === element_action::widen) return self::widen_element($to, $from, "%$d", $id);
+		if ($step->action === element_action::checked) return $this->checked_element($step, $id);
 		if ($step->action === element_action::commit) return $this->commit_element($step->to, $step->from, $d, $id);
 		$op = match ($step->action) {
 			element_action::copy => 'acquire',

@@ -114,7 +114,7 @@ For the optional matched benchmark only, prepare a separate reference
 from this directory on dev002, pinned to an available CPU. The measurement
 driver builds independent executables. The reference SDK uses libc++.
 
-## Shared Integer widening
+## Shared Integer conversions
 
 A shared `Integer` function can widen its argument to `int` with
 `(int)$x`. The bound descriptor retains the lowered domain minimum and
@@ -122,10 +122,14 @@ maximum after the common physical prefix. Its minimum selects sign or zero
 extension. Equal-width domains retain their own bounds and share the same
 byte-copy callbacks. Forwarding passes the existing descriptor pointer.
 
-The standalone check covers all seven Integer domains, cross-unit forwarding,
-shared body counts and incremental recovery. Checked conversion from `int`
-to a binder and truncation in same-binder arithmetic still require separate
-LLVM 2 operations.
+An explicit `(T)$word` from `int` checks both bounds before touching a
+destination. A successful store uses the width of the retained destination,
+including an addressable local held as a normalized word. A failure uses the
+ordinary cleanup and finally edge, preserving the existing destination.
+
+The standalone checks cover all seven Integer domains, cross-unit forwarding,
+shared body counts and incremental recovery. Same-binder arithmetic still
+needs unchecked truncation support in LLVM 2.
 
 ## Opt-in standard collections
 
