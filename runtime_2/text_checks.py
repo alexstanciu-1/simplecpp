@@ -171,7 +171,8 @@ def fields(case,verify_ir,inject,work,check,build):
         ''',out='4b3a||b1a:b:c2ab:c03ab')
         ir=''.join(p.read_text() for p in (work/'field_split/gen').glob('llvm-*.ll'))
         names=re.findall(r'^define [^@\n]+@fn_(?!g\.)([^ (]+)',ir,re.M)
-        assert sorted(names)==['explode','implode','runtime_hash_next_index'],names
+        assert sorted(names)==['explode','implode','runtime_hash_next_index','str_getcsv'],names
+        csv_fields(case,verify_ir,inject)
         case('field_join','''
             $values vector<string> = ["a","","b"];echo implode(",",$values);
             $s="abcdefghijklmnopqrstuvwxyz";$x=explode("|",$s."|".$s);
@@ -438,3 +439,43 @@ def counted_replacement(case, verify_ir, inject):
     for nth in (1,2):
         verify_ir('text_counted_rollback',1,'4:7','allocation_failed\n',
                   lambda ir:inject(ir,nth),provider=True)
+
+
+def csv_fields(case,verify_ir,inject):
+    # Source-level records from the ordinary collection conformance controls.
+    case('csv_records',r'''
+        function dump(string $input):void {
+            $fields=str_getcsv($input);
+            foreach($fields as $f){echo bin2hex($f),"/";}echo "|";
+        }
+        dump("");dump("\r\n");dump("a\n\n");dump("a\r\n,b\r,c\n,");dump("\"\",,a,,");
+        dump("  \"quoted\" tail, plain  ,a\"b");dump("\t\"a\"\"b\", \"c\r\nd\"");
+        dump("\"a\\\"b\",x");dump("\"unfinished\r\n");dump("\"end\\\n");dump("a\0b,\"c\0d\",");
+        dump(chr(255));dump("\"".str_repeat("a\"\"",40)."\",tail");dump(str_repeat("x,",64));
+    ''',out='/|/|61/|61/62/63//|//61///|71756f746564207461696c/20706c61696e2020/612262/|'
+            '612262/630d0a64/|615c2262/78/|756e66696e69736865640d0a/|656e645c0a/|'
+            '610062/630064//|ff/|'+'6122'*40+'/7461696c/|'+'78/'*64+'/|')
+    case('csv_controls',r'''
+        echo bin2hex(implode("|",str_getcsv("\"a\\\"b\",x",",","\"","")));
+        echo bin2hex(implode("|",str_getcsv("a\0\"b\0c\"","\0")));
+        echo bin2hex(implode("|",str_getcsv("\0a,b\0,c",",","\0")));
+        echo bin2hex(implode("|",str_getcsv("\"a\0\"b\",c",",","\"","\0")));
+        echo implode("|",str_getcsv("A;\"B;B\"",";")),implode("|",str_getcsv("a;'b''c'",";","'"));
+        echo implode("|",str_getcsv("a;'b!'c'",";","'","!")),implode("|",str_getcsv("\"a\"\"b\",c",",","\"","\""));
+        echo implode("|",str_getcsv("  \"x y\" z"," ")),count(str_getcsv(chr(255),chr(255)));
+    ''',out='615c62227c78617c620063612c627c63610022627c63A|B;Ba|b\'ca|b!\'ca"b|c||x y|z2')
+    for index,(controls,error) in enumerate([
+        ('"","","xx"','separator must be one byte'),
+        ('",","","xx"','enclosure must be one byte'),
+        ('",","q","xx"','escape must be empty or one byte')
+    ]):
+        case('csv_invalid_'+str(index),'try{$v=str_getcsv("",'+controls+');}finally{echo "F";}',
+             1,'F','CSV '+error+'\n')
+    case('csv_rollback',r'''
+        $v vector<string>=["old"];
+        try{$v=str_getcsv("a,\"abcdefghijklmnopqrstuvwxyz\",end");}
+        finally{echo count($v),$v[0];}
+    ''',out='3a')
+    def fail_csv(ir):
+        return inject(ir,1) if 'define i64 @fn_str_getcsv(' in ir else ir
+    verify_ir('csv_rollback',1,'1old','allocation_failed\n',fail_csv,provider=True)

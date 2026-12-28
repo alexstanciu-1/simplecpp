@@ -95,7 +95,10 @@ The digest detects damage, assuming a trusted compiler installation.
 
 The supported surface includes string ownership, calls, fields, output,
 length, checked byte reads, truth, comparisons, concatenation and append.
-General exceptions, formatting and managed container elements remain separate.
+Additional checks cover byte writes, scalar formatting, decimal integer parsing,
+substring operations, byte transforms, counted replacement and comparison
+windows. General exceptions and result-bearing string operations still require
+separate qualification. See the [switch rehearsal](qualification/README.md).
 
 ## R2-5 managed dense elements
 
@@ -184,7 +187,8 @@ includes constructing a one-element vector and checking its element.
 
 The internal configuration accepts `"runtime_sources":["collections","fields"]`.
 It adds [ordinary source functions](collections/fields.phs) for PHP separator-first
-`explode` and two-argument `implode` with a string vector. This keeps the text
+`explode`, two-argument `implode` with a string vector and single-record
+`str_getcsv`. This keeps the text
 dependency and these ordinary function definitions out of collection-only
 clients. The extra source can raise catalogued failures. It has no private
 buffer grant. The ordered pair is required. Automatic publication, overloaded

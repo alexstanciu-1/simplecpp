@@ -188,3 +188,14 @@ named arguments, forwarding, case folding, aliasing and a zero match count.
 The prior destination and count survived two injected failures. A provider
 with the output changed to by-value was rejected before publication. Ordinary
 record fields remain invalid as writable arguments to these functions.
+
+### Optional CSV record reader
+
+The opt-in fields module uses the reference CSV algorithm with ordinary
+checked string indexing, substring and collection operations. All 24 PHP
+records from the standard collection controls agreed locally with PHP when
+blank records normalize to one empty field. Six grouped checks cover those
+records, invalid controls and rollback. An injected allocation failure left
+the previous vector intact. The split and join controls still passed after
+the additional definition. Stream operations and automatic registration
+remain outside this profile.

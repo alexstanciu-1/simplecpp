@@ -49,3 +49,86 @@ function implode(string $separator,vector<string> $array):string {
     }
     return move($out);
 }
+
+// Parse a single record. Stream ownership and line acquisition stay with the caller.
+function str_getcsv(string $input,string $separator=",",string $enclosure="\"",string $escape="\\"):vector<string> {
+    if (strlen($separator) !== 1) { throw new Exception("CSV separator must be one byte"); }
+    if (strlen($enclosure) !== 1) { throw new Exception("CSV enclosure must be one byte"); }
+    if (strlen($escape) > 1) { throw new Exception("CSV escape must be empty or one byte"); }
+    $fields vector<string>;
+    $sep = $separator[0];
+    $quote = $enclosure[0];
+    $esc = -1;
+    if (strlen($escape) !== 0 && $escape[0] !== $quote) {
+        $esc = (int)$escape[0];
+    }
+    $length = strlen($input);
+    $n = $length;
+    if ($n > 0 && (int)$input[$n - 1] === 10) { --$n; }
+    if ($n > 0 && (int)$input[$n - 1] === 13) { --$n; }
+    $start = 0;
+    while ($start <= $n) {
+        // Leading whitespace disappears only if it precedes an opening quote.
+        $i = $start;
+        while ($i < $n && $input[$i] !== $sep) {
+            $c = (int)$input[$i];
+            if ($c !== 32 && ($c < 9 || $c > 13)) { break; }
+            ++$i;
+        }
+        if ($i === $n || $input[$i] !== $quote) {
+            $end = $i;
+            if ($i < $n && $input[$i] !== $sep) {
+                while ($end < $n && $input[$end] !== $sep) { ++$end; }
+            }
+            $stop = $end;
+            if ($stop > $start && (int)$input[$stop - 1] === 10) { --$stop; }
+            if ($stop > $start && (int)$input[$stop - 1] === 13) { --$stop; }
+            $fields[] = substr($input, $start, $stop - $start);
+            $start = $end + 1;
+            continue;
+        }
+
+        $field string = "";
+        $run = $i + 1;
+        $cursor = $run;
+        $endQuoted = $n;
+        $close = $length;
+        while (true) {
+            $close = $cursor;
+            while ($close < $n && $input[$close] !== $quote) { ++$close; }
+            if ($close === $n) {
+                // An unterminated field includes the original record ending.
+                $close = $length;
+                break;
+            }
+            // Only the escape run immediately before this quote matters.
+            // These backward scans never overlap, even for dense escapes.
+            $back = $close;
+            while ($back > $cursor && (int)$input[$back - 1] === $esc) { --$back; }
+            if ((($close - $back) & 1) !== 0) {
+                $cursor = $close + 1;
+                continue;
+            }
+            if ($close + 1 === $n || $input[$close + 1] !== $quote) {
+                $endQuoted = $close + 1;
+                while ($endQuoted < $n && $input[$endQuoted] !== $sep) { ++$endQuoted; }
+                break;
+            }
+            // Keep the first of a doubled enclosure and skip the second.
+            $field .= substr($input, $run, $close + 1 - $run);
+            $run = $close + 2;
+            $cursor = $run;
+        }
+        if ($run === $i + 1 && $endQuoted <= $close + 1) {
+            $fields[] = substr($input, $run, $close - $run);
+        } else {
+            $field .= substr($input, $run, $close - $run);
+            if ($endQuoted > $close + 1) {
+                $field .= substr($input, $close + 1, $endQuoted - $close - 1);
+            }
+            $fields[] = move($field);
+        }
+        $start = $endQuoted + 1;
+    }
+    return move($fields);
+}
