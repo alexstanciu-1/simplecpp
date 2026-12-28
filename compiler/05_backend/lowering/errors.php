@@ -139,7 +139,9 @@ trait Lowered_Errors
 			} else $this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($binding, $e, $slot));
 		} elseif ($same && $e instanceof ast_call_expression && $e->has_direct_signature()
 			&& ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding
-				|| ($this->authored_text_result() && $type === 'result_string' && $e->implementation() instanceof library_function))) {
+				|| ($e->implementation() instanceof library_function
+					&& (($type === 'result_string' && $this->authored_text_result())
+						|| ($type === 'result_int64' && $this->authored_word_result()))))) {
 			$this->call($e, $slot);
 		} elseif (in_array($type, ['result_int64', 'result_string'], true)) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {

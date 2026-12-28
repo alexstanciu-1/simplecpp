@@ -304,3 +304,114 @@ finally { echo $kept; }
         module.clear()
         module.update(original)
         source.unlink()
+
+
+def verify_installed_words(check, build, work, module):
+    """Use a relocated ordinary archive for checked word results."""
+    import hashlib
+    import json
+    from pathlib import Path
+    import shutil
+
+    producer = work / 'word-result-library'
+    producer.mkdir()
+    (producer/'module.json').write_text(json.dumps(dict(
+        name='library_word', kind='library', sources=['word.phs'])))
+    (producer/'word.phs').write_text(r'''function archive_error():result<int> {
+    return new Exception("long archived word diagnostic containing a raw\0byte");
+}
+export function archived_word(int $input):result<int> {
+    if ($input === -1) { return archive_error(); }
+    if ($input === -2) { return 1 / ($input + 2); }
+    if ($input === -3) {
+        try {
+            $value int = archive_error();
+            return $value;
+        } finally { echo "producer"; }
+    }
+    return $input;
+}
+''')
+    error = 'long archived word diagnostic containing a raw\0byte'
+    client = r'''$kept int = 17;
+$result = archived_word(input: -1);
+take($kept, $error, $ok) = $result;
+if ($ok || $kept !== 17 || !$error || $error->get_line() !== 2) {return 1;}
+if ($error->get_file() !== "library_word/word.phs"
+    || $result->error()->get_message() !== "long archived word diagnostic containing a raw\0byte") {return 2;}
+archived_word(-1);
+take($kept, $error, $ok) = archived_word(0);
+if (!$ok || $error || $kept !== 0) {return 3;}
+if (archived_word(-9223372036854775807 - 1) !== -9223372036854775807 - 1) {return 4;}
+echo archived_word(4) + 2;
+return 0;'''
+    saved = module.copy()
+    module['dependencies'] = {'library_word': {'path': '../word-result-library'}}
+    try:
+        check(client, out='6', name='source_word_result')
+        report = build('', 'word_result_package', producer)
+        original = Path(report['interface'])
+        metadata = json.loads(original.read_text())
+        row = metadata['functions']['archived_word']
+        assert row['result'] == 'result<int64>' and row['abi'] == 'ordinary-v2'
+        assert row['parameters'] == [dict(name='input', mode='value', type='int64')]
+        assert metadata['target'] == 'Linux-x86_64-lp64-tagged-v1'
+        assert {'authored-result-int', 'canonical-string'} <= set(metadata['services'])
+
+        archive = work / 'relocated word result'
+        original.parent.parent.rename(archive)
+        producer.rename(work / 'detached-word-result-library')
+        assert {file.suffix for file in archive.rglob('*') if file.is_file()} == {'.a', '.json'}
+        module['dependencies']['library_word']['path'] = '../relocated word result'
+        cold = check(client, out='6', name='installed_word_result')
+        warm = check(client, out='6', name='installed_word_result')
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        for mode, value, out, err in (('guard', -2, '17', 'division_by_zero\n'),
+                                      ('propagate', -3, 'producer17', error + '\n')):
+            check(f'''$kept int = 17;
+try {{ take($kept) = archived_word({value}); return 99; }}
+finally {{ echo $kept; }}''', 1, out, err, name='installed_word_' + mode)
+
+        generation = archive / original.parent.name
+        [owned] = generation.glob('*.a')
+        manifest = json.loads((work/'installed_word_result/gen/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(owned)]
+        joined = '\n'.join(path.read_text() for path in (work/'installed_word_result/gen').glob('llvm-*.ll'))
+        assert 'declare { i64, i64 } @' + row['symbol'] + '(i64 %p0)' in joined
+        assert 'call { i64, i64 } @' + row['symbol'] + '(' in joined and 'trunc i64 %call.' in joined
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        contents = owned.read_bytes()
+        try:
+            owned.write_bytes(contents[:-1] + bytes([contents[-1] ^ 1]))
+            build(client, 'installed_word_result', reject='Missing or stale archive for library_word')
+            assert product.read_bytes() == initial
+        finally:
+            owned.write_bytes(contents)
+
+        wrong_row = dict(metadata, functions={'archived_word': dict(row, abi='managed-v1')})
+        wrong_target = dict(metadata, value_abis={'scalar': 'runtime_2-old'})
+        wrong_input = dict(metadata, functions={'archived_word': dict(row, parameters=[
+            dict(name='input', mode='value', type='result<int64>')])})
+        for name, stale, reason in (
+            ('signature', wrong_row, 'Invalid exported signature'),
+            ('value_abi', wrong_target, 'Incompatible canonical value ABI'),
+            ('input', wrong_input, 'Invalid parameter in archived_word'),
+        ):
+            data = json.dumps(stale).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            wrong = work / ('wrong_word_result_' + name)
+            shutil.copytree(generation, wrong/digest)
+            (wrong/digest/'interface.json').write_bytes(data)
+            (wrong/'module.json').write_text(json.dumps(dict(
+                name='library_word', kind='archive', publication=digest)))
+            module['dependencies']['library_word']['path'] = '../'+wrong.name
+            build(client, 'installed_word_result', reject=reason)
+            assert product.read_bytes() == initial
+
+        module['dependencies']['library_word']['path'] = '../relocated word result'
+        check(client, out='6', name='installed_word_result')
+        assert product.read_bytes() == initial
+    finally:
+        module.clear()
+        module.update(saved)

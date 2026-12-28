@@ -185,6 +185,8 @@ rehearsal_checks.libraries(work,app,module,check,build,save)
 from result_checks import verify_installed
 verify_installed(check,build,work,module)
 rehearsal_checks.provider(work,root,check,build)
+from result_checks import verify_installed_words
+verify_installed_words(check,build,work,module)
 for path in work.rglob('program'):
     # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue

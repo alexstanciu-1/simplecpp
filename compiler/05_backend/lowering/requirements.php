@@ -139,7 +139,7 @@ final class Runtime_Requirements
 			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
 		} elseif ($signature->output === 'result_int64' && !$signature->async && $signature->return_origin === null
-			&& !$signature->shared && !$signature->c_linkage && $this->provides('authored-result-int')) {
+			&& !$signature->shared && $this->provides('authored-result-int')) {
 			$this->need('authored-result-int');
 		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		foreach ($signature->parameter_types as $index => $storage) {

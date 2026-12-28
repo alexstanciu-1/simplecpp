@@ -69,6 +69,7 @@ final class Scalar_Lowering
 		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
 		if (($direct = carrier_storage::direct_name($type)) !== null) return $direct;
 		if (carrier_storage::of($type) === carrier_storage::result_text) return 'result_string';
+		if (carrier_storage::of($type) === carrier_storage::result_integer) return 'result_int64';
 		if (carrier_storage::of($type) === carrier_storage::native_scalar) return Scalar_Function_Lowering::native_value_name($type);
 		if (Scalar_Function_Lowering::word_scalar($type)) return 'i64';
 		return Lowered_Declarations::owned_text_storage($type) ?? Lowered_Declarations::integer_word_storage($type)

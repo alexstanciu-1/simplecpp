@@ -31,6 +31,7 @@ enum library_value: string
 	case optional_word = 'nullable<int64>';
 	case optional_bool = 'nullable<bool_t>';
 	case optional_text = 'nullable<string>';
+	case word_result = 'result<int64>';
 	case sentinel_word = 'result_or_false<int64>';
 	case sentinel_text = 'result_or_false<string>';
 	case text_result = 'result<string>';
@@ -45,7 +46,7 @@ enum library_value: string
 			self::bytes_builder, self::parts_builder => $mode === passing_mode::reference || $mode === passing_mode::readonly_reference,
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating => $mode === passing_mode::value,
-			self::sentinel_word, self::sentinel_text, self::text_result => false,
+			self::word_result, self::sentinel_word, self::sentinel_text, self::text_result => false,
 			self::optional_word, self::optional_bool, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -97,7 +98,7 @@ enum library_value: string
 			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
-		if (!$runtime_2 && ($value === self::text_result || $value === self::optional_bool)) return null;
+		if (!$runtime_2 && in_array($value, [self::text_result, self::word_result, self::optional_bool], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
 
@@ -139,6 +140,8 @@ enum library_value: string
 			self::optional_word => type_nullable_int64::instance(),
 			self::optional_bool => type_nullable_bool_t::instance(),
 			self::optional_text => type_nullable_string::instance(),
+			self::word_result => type_registry::specialize('result', type_registry::integer())
+				?? throw new \LogicException('Missing canonical integer result'),
 			self::sentinel_word => type_result_or_false_int64::instance(),
 			self::sentinel_text => type_result_or_false_string::instance(),
 			self::text_result => type_registry::specialize('result', type_string::instance())
@@ -240,7 +243,7 @@ final class library_function extends runtime_function
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
-		if (!$result?->output() || ($result === library_value::text_result && !$runtime_2)
+		if (!$result?->output() || (!$runtime_2 && in_array($result, [library_value::text_result, library_value::word_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
 		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {

@@ -677,6 +677,13 @@ fresh text output and tag, including the owned exact-root failure. Verify
 the target, canonical value ABI and service requirements before importing
 the signature.
 
+A synchronous Runtime 2 ordinary export may return `result<int>` through
+the [tagged result transport](native_abi.md#runtime-2-synchronous-returns-r2-2).
+Its verified package row records `result<int64>` and `ordinary-v2`.
+The producer and the importer use the same direct result pair and distinguish
+an ordinary failed result from propagation before delivery. Whole-result
+input modes remain unavailable.
+
 The initial scope is synchronous scalar code on Linux x86-64. Preserve the
 ordinary signed word and floating bit transports, checked conversions,
 evaluation order and control flow. A computed process exit must fit signed

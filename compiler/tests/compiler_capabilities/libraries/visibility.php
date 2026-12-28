@@ -24,6 +24,7 @@ try {
 		['export function answer(const ?bool &$b): bool { return $b ?? false; }', 'Unsupported export parameter'],
 		['export function answer(const ?string &$s): string { return $s ?? ""; }', null],
 		['export function answer(): result_or_false<int> { return 0; }', null],
+		['export function answer(): result<int> { return 0; }', 'Unsupported export'],
 		['export function answer(): result_or_false<string> { return false_sentinel; }', null],
 		['export function answer(): ?int { return null; }', 'Unsupported export'],
 		['export function answer(?int $n): int { return $n ?? 0; }', 'Unsupported export parameter'],
@@ -75,6 +76,15 @@ try {
 			if ($error === null || !str_contains($e->getMessage(), $error)) throw $e;
 		}
 	}
+	try {
+		library_function::installed('lib', 'answer', [
+			'parameters'=>[], 'result'=>'result<int64>', 'symbol'=>'fn_Q_export_6c6962_616e73776572', 'abi'=>'ordinary-v2',
+		]);
+		throw new LogicException('Admitted a Runtime 2 checked result in the legacy package profile');
+	} catch (RuntimeException $error) {
+		if (!str_contains($error->getMessage(), 'Invalid exported signature')) throw $error;
+	}
+
 	$signature = ['parameters'=>[
 		['name'=>'s', 'mode'=>'readonly_reference', 'type'=>'string'],
 		['name'=>'i', 'mode'=>'value', 'type'=>'int64'],
