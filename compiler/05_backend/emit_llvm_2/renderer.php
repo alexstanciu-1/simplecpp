@@ -794,8 +794,13 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_require || ($step instanceof lowered_object_access && $step->target === null)) {
 			$this->ownership();
 			$access = $step instanceof lowered_object_access;
+			$diagnostic = match (true) {
+				$access => 'invalid_object_cast',
+				$step->callable => 'empty_owner',
+				default => 'ownership_empty_access',
+			};
 			return "  $id = load ptr, ptr %{$step->owner->name}\n  $id.ok = icmp ne ptr $id, null\n"
-				. $this->guard("$id.ok", $access ? 'invalid_object_cast' : 'empty_owner')
+				. $this->guard("$id.ok", $diagnostic)
 				. (!$access && $step->result ? "  %{$step->result->name} = getelementptr %control, ptr $id, i32 1\n" : '');
 		}
 		if ($step instanceof lowered_owner_constructed) {

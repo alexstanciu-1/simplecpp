@@ -7,6 +7,16 @@ def verify(case, verify_ir, inject):
     restricted_unions(case)
     alternatives(case, verify_ir, inject)
     optional_records(case, verify_ir, inject)
+    case('empty_required_shared_argument','''
+        class Base {public int $value=7;}
+        class Derived extends Base {}
+        function use_owner(Base $owner, int $later):int {return $owner->value + $later;}
+        function later():int {echo "L";return 1;}
+        $empty ?Derived;
+        try {echo use_owner(owner:$empty,later:later());}
+        catch (Exception $unexpected) {echo "C";}
+        finally {echo "F";}
+    ''',1,'F','ownership_empty_access\n')
     case('record_direct','''
         struct Entry {public int $a=1;public int $b=2;}
         function make(Entry $v, int $n):Entry{$v->a=8/$n;return $v;}
