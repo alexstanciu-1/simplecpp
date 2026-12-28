@@ -706,11 +706,21 @@ reaping the leader. A completed `process_output` owns both streams, with
 readonly exit status, signal and timeout/stop flags. Results survive closing
 an alias. A failed operation preserves an initialized checked destination.
 
+On the channel-capable generation, `new process_channel(executable, args, cwd)`
+opens a persistent Linux duplex worker with inherited stderr. Its PHP methods
+`renew(timeout_ms)`, `step(wire, sent)` and `close()` are also available as
+general `process_channel_*` functions. Aliases share the deadline and worker.
+Each step accepts a writable byte offset, returns available binary output and
+may make write progress without returning bytes. Timeout, EOF and I/O errors
+close the shared channel. Explicit close and final release retire the worker.
+The compiler-fragment client requires a separate publication.
+
 Earlier process archives remain selectable for their published roles.
 Pass an absolute archive output directory instead of `--activate` to publish
 a detached ordinary archive. Focused qualifiers are
-`runtime_2/qualification/process_shell/check.py` and
-`runtime_2/qualification/process_child/check.py`.
+`runtime_2/qualification/process_shell/check.py`,
+`runtime_2/qualification/process_child/check.py` and
+`runtime_2/qualification/process_channel/check.py`.
 
 ## Public launcher proof
 

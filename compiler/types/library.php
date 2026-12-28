@@ -545,6 +545,7 @@ final class library_function extends runtime_function
 		// the private delivery convention by editing its interface.
 		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
 		if ($result === library_value::unit && !$has_builder
+			&& !self::process_channel_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
 				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])) throw $invalid;
 		if ($module !== 'runtime-fields' && ($has_builder || $result?->canonical($runtime_2) instanceof text_builder_type)) throw $invalid;
@@ -585,6 +586,23 @@ final class library_function extends runtime_function
 	public static function datetime_sleep_endpoint(?string $module, string $name, bool $runtime_2): bool
 	{
 		return $runtime_2 && $module === 'runtime-datetime-clock' && $name === 'datetime\\sleep_millis';
+	}
+
+	/** The channel's two void calls use a checked ordinary return without a value slot. */
+	public static function process_channel_void_endpoint(?string $module, string $key, bool $runtime_2,
+		array $parameters, array $labels, array $modes): bool
+	{
+		$channel = $parameters[0] ?? null;
+		if (!$runtime_2 || $module !== 'runtime-process' || !$channel instanceof record_type_definition
+			|| $channel->name !== 'process_channel' || (!$channel->declaration->archive_opaque
+				&& Library_Opaque_Record::record($channel, $module, true) === null)) return false;
+		return match ($key) {
+			'channel_close' => $parameters === [$channel] && $labels === ['channel']
+				&& $modes === [passing_mode::readonly_reference],
+			'channel_renew' => $parameters === [$channel, type_int64::instance()] && $labels === ['channel', 'timeout_ms']
+				&& $modes === [passing_mode::readonly_reference, passing_mode::value],
+			default => false,
+		};
 	}
 
 	/** Injective and independent of installation directory or backend. */

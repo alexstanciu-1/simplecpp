@@ -143,8 +143,8 @@ struct process_handle {
     public static function owner(const process_handle &$handle): ?ManagedChildState { return $handle->state; }
 }
 
-export function managed_child_start_at(const string &$executable, const vector<string> &$args, const string &$input,
-    int $timeout_ms, const string &$cwd): result<process_handle> {
+function validated_child_arguments(const string &$executable, const vector<string> &$args,
+    int $timeout_ms, const string &$cwd): result<string> {
     if (!str_starts_with($executable, "/") || str_contains($executable, "\0") || $timeout_ms < 0
         || ($cwd !== "" && (!str_starts_with($cwd, "/") || str_contains($cwd, "\0")))) {
         return process_child_failure("process_start: absolute executable/cwd paths without NUL and a nonnegative timeout are required");
@@ -161,16 +161,27 @@ export function managed_child_start_at(const string &$executable, const vector<s
         $wire .= $argument;
         $wire .= "\0";
     }
+    return move($wire);
+}
+
+function child_start_message(int $stage, int $error): string {
+    $operation = match ($stage) {
+        1 => "/stderr", 2 => "/tempfile", 3 => "/stdin", 4 => "/rewind",
+        5 => "/pipe", 6 => "/pipe-duplicate", 7 => "/signal-mask", 8 => "/fork",
+        9 => "/exec", 11 => "/socketpair", 12 => "/socket-duplicate", default => "/clock",
+    };
+    return "process_start" . $operation . ": " . process_child_error_text($error);
+}
+
+export function managed_child_start_at(const string &$executable, const vector<string> &$args, const string &$input,
+    int $timeout_ms, const string &$cwd): result<process_handle> {
+    take($wire, $failure, $ok) = validated_child_arguments($executable, $args, $timeout_ms, $cwd);
+    if (!$ok) { return $failure; }
     $owner = new ManagedChildState();
     $error = 0;
     $stage = $owner->acquire($executable, $cwd, $wire, count($args), $input, $timeout_ms, $error);
     if ($stage !== 0) {
-        $operation = match ($stage) {
-            1 => "/stderr", 2 => "/tempfile", 3 => "/stdin", 4 => "/rewind",
-            5 => "/pipe", 6 => "/pipe-duplicate", 7 => "/signal-mask", 8 => "/fork",
-            9 => "/exec", default => "/clock",
-        };
-        return process_child_failure("process_start" . $operation . ": " . process_child_error_text($error));
+        return process_child_failure(child_start_message($stage, $error));
     }
     $handle process_handle;
     $handle->adopt($owner);

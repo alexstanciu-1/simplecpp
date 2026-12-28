@@ -2805,6 +2805,17 @@ final class Preparation
 			} else {
 				$payload = Type_Resolution::local($syntax->target, $this->symbols, $this->owner, $this->dependencies);
 			}
+			if (($source = $syntax->root()->type_availability->process_channel_operation($payload, 'open', $syntax->source()->flavor)) !== null) {
+				if ($syntax->named !== null || $syntax->unpacked) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Invalid runtime constructor arguments');
+				}
+				$call = new ast_archive_factory_call($syntax->start, $syntax->end, $source->name(), null, $syntax->arguments);
+				$call->attach($syntax);
+				$this->runtime_call($call, $source);
+				$syntax->settle_construction($payload, array_fill(0, count($syntax->arguments), value_conversion::identity));
+				$syntax->settle_archive_factory($call);
+				return;
+			}
 			$factory = $payload instanceof runtime_handle_type ? runtime_functions::resolve($syntax->source()->flavor->name . ':new:' . $payload->name) : null;
 			if ($factory instanceof runtime_function) {
 				$factory = $this->project_runtime_call($syntax, $factory);
@@ -3920,6 +3931,10 @@ final class Preparation
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);
+				if ($alias !== null && $runtime->required_module === 'runtime-process' && $runtime->receiver_method) {
+					if ($conversions === []) $conversions = array_fill(0, count($operands), value_conversion::identity);
+					$conversions[$index] = value_conversion::EXTRACT | value_conversion::identity;
+				}
 			}
 			elseif ($index === 0 && $runtime->receiver_method && $call->receiver !== null) {
 				// Receiver preparation already checked field visibility; expression temporaries own their lifetime.
@@ -4658,6 +4673,11 @@ final class Preparation
 				}
 				if ($call->generic_arguments !== [] && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic method: ' . $name);
+				}
+				if (!$static && $call->member_separator === token_kind::member && in_array($name, ['renew', 'step', 'close'], true)
+					&& ($operation = $call->root()->type_availability->process_channel_operation($record, $name, $call->source()->flavor)) !== null) {
+					$this->runtime_call($call, $operation, $receiver);
+					return;
 				}
 				if ($record instanceof record_type_definition || $record instanceof enum_type_definition) {
 					if ($call->source()->flavor === flavor::cpp && $call->member_separator === token_kind::dot) {

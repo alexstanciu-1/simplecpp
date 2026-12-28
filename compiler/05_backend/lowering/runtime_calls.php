@@ -614,7 +614,7 @@ trait Lowered_Runtime_Calls
 		ksort($args);
 		if ($fn->symbol === 'entry.environment') $this->requirements?->require_at('entry-environment', $site);
 		if (in_array($fn->service_name, ['process-peak-rss', 'process-current-rss', Runtime_Requirements::PROCESS_SHELL,
-			Runtime_Requirements::PROCESS_CHILD, 'regex-pcre2', Runtime_Requirements::REGEX_PREG_NUMBERED, 'boxed-json-proof'], true)) {
+			Runtime_Requirements::PROCESS_CHILD, Runtime_Requirements::PROCESS_CHANNEL, 'regex-pcre2', Runtime_Requirements::REGEX_PREG_NUMBERED, 'boxed-json-proof'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn->service_name === 'io-stdout-byte-sink') $this->requirements?->require_at('io-stdout-byte-sink', $site);

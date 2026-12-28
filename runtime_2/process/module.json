@@ -1,5 +1,5 @@
 {
     "name": "runtime-process",
     "kind": "library",
-    "sources": ["peak.phs", "current.phs", "shell.phs", "managed_child.phs"]
+    "sources": ["peak.phs", "current.phs", "shell.phs", "managed_child.phs", "channel.phs"]
 }

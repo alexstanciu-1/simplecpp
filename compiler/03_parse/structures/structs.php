@@ -543,6 +543,8 @@ final class ast_new_expression extends ast_construction_expression
 	/** PREP FACTS */
 	/** Prepared fact: selected native factory, cleared when the constructor is rebound. */
 	public private(set) ?runtime_function $runtime_factory = null;
+	/** Prepared ordinary archive call borrowing the written constructor arguments. */
+	public private(set) ?ast_archive_factory_call $archive_factory = null;
 
 	/** CONSTRUCTOR */
 	/** @param ast_expression[] $arguments */
@@ -558,10 +560,16 @@ final class ast_new_expression extends ast_construction_expression
 		$this->runtime_factory = $factory;
 	}
 
+	public function settle_archive_factory(ast_archive_factory_call $factory): void
+	{
+		$this->archive_factory = $factory;
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->runtime_factory = null;
+		$this->archive_factory = null;
 	}
 
 	/** @param list<ast_expression> $arguments */

@@ -361,6 +361,9 @@ final class Library_Exports
 	private static function allows_void(ast_function_declaration $fn, bool $runtime_2): bool
 	{
 		if (array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null)) return true;
+		if (library_function::process_channel_void_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2,
+			array_map(static fn($p) => $p->type_def(), $fn->parameters),
+			array_map(static fn($p) => $p->name(), $fn->parameters), array_column($fn->parameters, 'mode'))) return true;
 		$parameter = $fn->parameters[0] ?? null;
 		return library_function::datetime_sleep_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2)
 			&& count($fn->parameters) === 1 && $parameter->name() === 'millis'

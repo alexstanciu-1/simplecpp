@@ -458,7 +458,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** An explicit new with an inline destination follows the same initialization path as a default record. */
 	public function constructs_inline_record(): bool
 	{
-		return $this instanceof ast_struct_default || ($this instanceof ast_new_expression && $this->type_def() instanceof record_type_definition);
+		return $this instanceof ast_struct_default || ($this instanceof ast_new_expression && $this->archive_factory === null && $this->type_def() instanceof record_type_definition);
 	}
 
 	public function member_type(): type_definition

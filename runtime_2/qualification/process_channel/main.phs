@@ -1,0 +1,133 @@
+function retain_only(const process_channel &$channel): string {
+    $channel->renew(1000);
+    $sent = 0;
+    $read = "";
+    while (strlen($read) < 6) { $read .= $channel->step("", $sent); }
+    return move($read);
+}
+
+$cli = cli_arguments();
+$mode string = $cli[1];
+$worker string = $cli[2];
+$cwd string = $cli[3];
+$args vector<string> = ["", 'literal ;$ argv', $cwd];
+$none vector<string> = [];
+$patient vector<string> = ["30"];
+$empty string = "";
+$sent = 0;
+$prior string = "prior";
+
+if ($mode === "retire") {
+    $probe process_channel = new process_channel("/bin/sleep", $patient, "");
+    $alias = $probe;
+    $alias->renew(1);
+    echo "retire";
+    return 0;
+}
+if ($mode === "fork" || $mode === "socketpair" || $mode === "exec") {
+    try {
+        $path = $mode === "exec" ? $cwd . "/missing-program" : $worker;
+        $probe process_channel = new process_channel($path, $args, $cwd);
+        return 2;
+    } catch (Exception $expected) {
+        echo $expected->get_message();
+        return 0;
+    }
+}
+
+if ($mode === "replace") {
+    $channel process_channel = new process_channel("/bin/sleep", $patient, "");
+    $alias = $channel;
+    try {
+        $channel = new process_channel($cwd . "/missing-program", $none, "");
+        return 22;
+    } catch (Exception $expected) {
+        if ($expected->get_message() !== "process_start/exec: No such file or directory") { return 23; }
+    }
+    $channel->renew(1000);
+    $alias->close();
+    try { $channel->renew(1000); return 24; }
+    catch (Exception $expected) {
+        if ($expected->get_message() !== "process_channel: invalid, inherited or closed channel") { return 25; }
+    }
+    echo "prior|closed";
+    return 0;
+}
+if ($mode === "output-allocation") {
+    $large vector<string> = ["", 'literal ;$ argv', $cwd, "large"];
+    $channel process_channel = new process_channel($worker, $large, $cwd);
+    $channel->renew(1000);
+    try { $prior = $channel->step($empty, $sent); }
+    finally { echo $prior; }
+    return 26;
+}
+
+if ($mode === "duplex") {
+    $channel process_channel = new process_channel($worker, $args, $cwd);
+    $alias = $channel;
+    if (retain_only($alias) !== "ready\0") { return 3; }
+    try { $alias->renew(0); return 4; }
+    catch (Exception $expected) {
+        if ($expected->get_message() !== "process_channel: invalid timeout") { return 5; }
+    }
+    try { $alias->renew(2147483648); return 6; }
+    catch (Exception $expected) {
+        if ($expected->get_message() !== "process_channel: invalid timeout") { return 7; }
+    }
+    $sent = -1;
+    try { $prior = $channel->step($empty, $sent); return 8; }
+    catch (Exception $expected) {
+        if ($expected->get_message() !== "process_channel: invalid send offset" || $prior !== "prior" || $sent !== -1) { return 9; }
+    }
+    process_channel_renew($alias, 3000);
+    $sent = 0;
+    $wire string = str_repeat("A\0" . chr(255), 87382);
+    $read = "";
+    while ($sent < strlen($wire) || strlen($read) < strlen($wire)) {
+        $read .= $channel->step($wire, $sent);
+    }
+    if ($read !== $wire || $sent !== strlen($wire)) { return 10; }
+    $alias->close();
+    process_channel_close($channel);
+    try { $prior = process_channel_step($channel, $wire, $sent); return 11; }
+    catch (Exception $expected) {
+        if ($expected->get_message() !== "process_channel: invalid, inherited or closed channel" || $prior !== "prior") { return 12; }
+    }
+    echo "duplex|closed";
+    return 0;
+}
+
+if ($mode === "invalid") {
+    try { $probe process_channel = new process_channel("relative", $none, ""); return 13; }
+    catch (Exception $expected) { echo $expected->get_message(), "|"; }
+    $bad vector<string> = ["a\0b"];
+    try { $probe process_channel = new process_channel($worker, $bad, $cwd); return 14; }
+    catch (Exception $expected) { echo $expected->get_message(); }
+    return 0;
+}
+
+$exe = $mode === "eof" ? "/bin/true" : "/bin/sleep";
+$arguments = $mode === "eof" ? $none : $patient;
+$channel process_channel = process_channel_open($exe, $arguments, "");
+$alias = $channel;
+if ($mode === "progress") {
+    $channel->renew(1000);
+    $output = $alias->step("two", $sent);
+    if ($output !== "" || $sent !== 1) { return 19; }
+    echo "empty|progress";
+    return 0;
+}
+$attempt_wire = $mode === "write-error" ? "wire" : $empty;
+if ($mode !== "unrenewed") { $channel->renew($mode === "timeout" ? 15 : 1000); }
+try {
+    try { $prior = $alias->step($attempt_wire, $sent); return 15; }
+    finally { echo "finally|"; }
+} catch (Exception $expected) {
+    echo $expected->get_message(), "|";
+    if ($prior !== "prior" || $sent !== 0) { return 16; }
+}
+try { $channel->renew(10); return 17; }
+catch (Exception $expected) {
+    if ($expected->get_message() !== "process_channel: invalid, inherited or closed channel") { return 18; }
+}
+echo "rollback|closed";

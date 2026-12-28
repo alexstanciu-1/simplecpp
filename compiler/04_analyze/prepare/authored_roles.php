@@ -563,13 +563,14 @@ final class Authored_Roles
 
 	/** Require the exact ordinary operand layout behind an installed archive role. */
 	private static function verified_export(library_package $package, string $key, array $inputs, array $labels, type_definition $result,
-		int $references, \RuntimeException $invalid): library_function
+		int $references, \RuntimeException $invalid, int $writes = 0): library_function
 	{
 		$export = $package->exports['func:' . $key] ?? null;
 		if (!$export instanceof library_function || $export->parameters !== $inputs || $export->parameter_names !== $labels
 			|| $export->return_type_def() !== $result) throw $invalid;
 		foreach ($inputs as $slot => $_) {
-			if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($references & (1 << $slot))) throw $invalid;
+			if ($export->is_reference($slot) !== (bool)($writes & (1 << $slot))
+				|| $export->is_const_reference($slot) !== (bool)($references & (1 << $slot))) throw $invalid;
 		}
 		return $export;
 	}
@@ -588,7 +589,7 @@ final class Authored_Roles
 		$services = ['process-current-rss', 'process-peak-rss'];
 		if ($exports >= 5) array_push($services, Runtime_Requirements::PROCESS_SHELL, 'canonical-string');
 		$records = [];
-		if ($exports === 12) {
+		if ($exports >= 12) {
 			array_push($services, Runtime_Requirements::PROCESS_CHILD, 'authored-result-record');
 			$records = [
 				'process_handle'=>['storage'=>Library_Opaque_Record::STORAGE],
@@ -598,8 +599,12 @@ final class Authored_Roles
 				]],
 			];
 		}
-		if ($package->records !== $records) throw $exports === 12 ? $invalid_child : $invalid;
-		if (!in_array($exports, [4, 5, 12], true) || array_diff($services, $package->services ?? [])) throw $invalid;
+		if ($exports === 16) {
+			$services[] = Runtime_Requirements::PROCESS_CHANNEL;
+			$records = ['process_channel'=>['storage'=>Library_Opaque_Record::STORAGE]] + $records;
+		}
+		if ($package->records !== $records) throw $exports >= 12 ? $invalid_child : $invalid;
+		if (!in_array($exports, [4, 5, 12, 16], true) || array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name => $operation) {
 			$key = 'func:process\\' . $operation;
@@ -625,12 +630,41 @@ final class Authored_Roles
 				const_reference_mask: 1, required_module: 'runtime-process', synchronous_reader: true);
 			$bindings['shell_exec'] = [$source, [1=>$export]];
 		}
-		if ($exports === 12) {
+		if ($exports >= 12) {
 			$bindings += self::runtime_managed_process($package, $invalid_child);
+		}
+		if ($exports === 16) {
+			$bindings += self::runtime_process_channel($package, $invalid_child);
 		}
 		return $bindings;
 	}
 
+
+	/** Verify the four ordinary channel signatures before binding public spellings. */
+	private static function runtime_process_channel(library_package $package, \RuntimeException $invalid): array
+	{
+		$channel = Library_Opaque_Record::installed_type('process_channel', $package->nominal_headers) ?? throw $invalid;
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$void = type_void::instance();
+		$open = [$text, library_value::strings->canonical(true), $text];
+		$operations = [
+			'open'=>[$open, ['executable', 'args', 'cwd'], $channel, 7, 0],
+			'renew'=>[[$channel, $word], ['channel', 'timeout_ms'], $void, 1, 0],
+			'step'=>[[$channel, $text, $word], ['channel', 'wire', 'sent'], $text, 3, 4],
+			'close'=>[[$channel], ['channel'], $void, 1, 0],
+		];
+		$bindings = [];
+		foreach ($operations as $operation => [$inputs, $labels, $result, $reads, $writes]) {
+			$export = self::verified_export($package, 'channel_' . $operation, $inputs, $labels, $result, $reads, $invalid, $writes);
+			$name = 'process_channel_' . $operation;
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '', reference_mask: $writes,
+				const_reference_mask: $reads, receiver_method: $operation !== 'open', retains_receiver: false,
+				required_module: 'runtime-process', synchronous_reader: true, fresh_owner: $result === $text);
+			$bindings[$name] = [$source, [count($inputs)=>$export], false];
+		}
+		return $bindings;
+	}
 
 	/** Apply the established opaque and managed-inline transports to the child roles. */
 	private static function runtime_managed_process(library_package $package, \RuntimeException $invalid): array

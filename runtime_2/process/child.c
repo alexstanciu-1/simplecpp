@@ -2,11 +2,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -16,7 +18,7 @@ _Static_assert(sizeof(void *) == 8 && sizeof(size_t) == 8 && sizeof(off_t) == 8,
 _Static_assert(sizeof(pid_t) == 4 && sizeof(int) == 4 && sizeof(time_t) == 8, "Linux child host words");
 _Static_assert(SIGKILL == 9 && SIGSTOP == 19 && SIGCHLD == 17, "Linux signals");
 _Static_assert(CLOCK_MONOTONIC == 1, "Linux monotonic observation");
-_Static_assert(ECHILD == 10, "Linux wait ownership status");
+_Static_assert(ECHILD == 10 && EINTR == 4 && EAGAIN == 11, "Linux child status words");
 _Static_assert(sizeof(sigset_t) == 128 && sizeof(siginfo_t) == 128, "glibc signal records");
 
 enum scpp_child_stage {
@@ -30,13 +32,16 @@ enum scpp_child_stage {
     SCPP_CHILD_SIGNAL_MASK,
     SCPP_CHILD_FORK,
     SCPP_CHILD_EXEC,
-    SCPP_CHILD_CLOCK
+    SCPP_CHILD_CLOCK,
+    SCPP_CHILD_SOCKETPAIR,
+    SCPP_CHILD_SOCKET_DUPLICATE
 };
 
 struct scpp_process_child {
     pid_t pid, owner;
     int out, err;
     struct timespec began;
+    char *channel_bytes;
 };
 
 extern char **environ;
@@ -110,7 +115,8 @@ static _Noreturn void exec_child(const char *path, const char *cwd, char *const 
     }
     if (!failure) {
         if (setpgid(0, 0) != 0 || (*cwd && chdir(cwd) != 0) ||
-            dup2(input, STDIN_FILENO) < 0 || dup2(output, STDOUT_FILENO) < 0 || dup2(error, STDERR_FILENO) < 0 ||
+            dup2(input, STDIN_FILENO) < 0 || dup2(output, STDOUT_FILENO) < 0 ||
+            (error >= 0 && dup2(error, STDERR_FILENO) < 0) ||
             sigprocmask(SIG_SETMASK, unblocked, NULL) != 0) {
             failure = errno;
         } else {
@@ -139,12 +145,13 @@ static int launch_report(int fd) {
 static void release_child(struct scpp_process_child *child) {
     close_fd(&child->out);
     close_fd(&child->err);
+    free(child->channel_bytes);
     free(child);
 }
 
 /* The authored input frame contains one terminating NUL for each validated argument. */
-int64_t scpp_child_start(const char *path, const char *cwd, const char *args, size_t args_size,
-    int64_t argc, const char *input_bytes, size_t input_size, int64_t *token, int64_t *error) {
+static int64_t start_child(const char *path, const char *cwd, const char *args, size_t args_size,
+    int64_t argc, const char *input_bytes, size_t input_size, int64_t *token, int64_t *error, int channel) {
     if (argc < 0 || (uint64_t)argc > args_size || (uint64_t)argc > SIZE_MAX / sizeof(char *) - 2) {
         *error = EINVAL;
         return SCPP_CHILD_EXEC;
@@ -171,15 +178,31 @@ int64_t scpp_child_start(const char *path, const char *cwd, const char *args, si
     }
     *child = (struct scpp_process_child){.pid = -1, .owner = getpid(), .out = -1, .err = -1};
     int input = -1, report[2] = {-1, -1};
-    int code;
-    int stage = SCPP_CHILD_STDERR;
-    if ((code = private_file(&child->err))) goto done;
-    stage = SCPP_CHILD_TEMPFILE;
-    if ((code = private_file(&input)) || (code = private_file(&child->out))) goto done;
-    stage = SCPP_CHILD_STDIN;
-    if ((code = write_all(input, input_bytes, input_size))) goto done;
-    stage = SCPP_CHILD_REWIND;
-    if (lseek(input, 0, SEEK_SET) < 0) { code = errno; goto done; }
+    int code, stage;
+    if (channel) {
+        child->channel_bytes = malloc(65537);
+        if (!child->channel_bytes) {
+            release_child(child);
+            free(argv);
+            return -1;
+        }
+        int pair[2];
+        stage = SCPP_CHILD_SOCKETPAIR;
+        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) != 0) { code = errno; goto done; }
+        child->out = pair[0];
+        input = pair[1];
+        stage = SCPP_CHILD_SOCKET_DUPLICATE;
+        if ((code = high_fd(&input))) goto done;
+    } else {
+        stage = SCPP_CHILD_STDERR;
+        if ((code = private_file(&child->err))) goto done;
+        stage = SCPP_CHILD_TEMPFILE;
+        if ((code = private_file(&input)) || (code = private_file(&child->out))) goto done;
+        stage = SCPP_CHILD_STDIN;
+        if ((code = write_all(input, input_bytes, input_size))) goto done;
+        stage = SCPP_CHILD_REWIND;
+        if (lseek(input, 0, SEEK_SET) < 0) { code = errno; goto done; }
+    }
     stage = SCPP_CHILD_PIPE;
     if (pipe2(report, O_CLOEXEC) != 0) { code = errno; goto done; }
     stage = SCPP_CHILD_PIPE_DUPLICATE;
@@ -194,7 +217,7 @@ int64_t scpp_child_start(const char *path, const char *cwd, const char *args, si
     if ((code = pthread_sigmask(SIG_SETMASK, &all, &previous))) goto done;
     const pid_t pid = fork();
     code = errno;
-    if (pid == 0) exec_child(path, cwd, argv, input, child->out, child->err, report[1], &empty, &action);
+    if (pid == 0) exec_child(path, cwd, argv, input, channel ? input : child->out, child->err, report[1], &empty, &action);
     (void)pthread_sigmask(SIG_SETMASK, &previous, NULL);
     stage = SCPP_CHILD_FORK;
     if (pid < 0) goto done;
@@ -226,6 +249,16 @@ done:
         *token = (int64_t)(uintptr_t)child;
     }
     return stage;
+}
+
+int64_t scpp_child_start(const char *path, const char *cwd, const char *args, size_t args_size,
+    int64_t argc, const char *input_bytes, size_t input_size, int64_t *token, int64_t *error) {
+    return start_child(path, cwd, args, args_size, argc, input_bytes, input_size, token, error, 0);
+}
+
+int64_t scpp_channel_start(const char *path, const char *cwd, const char *args, size_t args_size,
+    int64_t argc, int64_t *token, int64_t *error) {
+    return start_child(path, cwd, args, args_size, argc, NULL, 0, token, error, 1);
 }
 
 int64_t scpp_child_owned(const struct scpp_process_child *child) {
@@ -335,4 +368,40 @@ char *scpp_child_capture(const struct scpp_process_child *child, int64_t standar
     copy[size] = 0;
     *bytes = size;
     return copy;
+}
+
+int64_t scpp_channel_now(void) {
+    struct timespec time;
+    if (clock_gettime(CLOCK_MONOTONIC, &time) != 0) return -errno;
+    if (time.tv_sec > (INT64_MAX - time.tv_nsec) / 1000000000) return INT64_MAX;
+    return time.tv_sec * INT64_C(1000000000) + time.tv_nsec;
+}
+
+/* Return readiness in a stable private word, leaving pollfd layout to libc. */
+int64_t scpp_channel_ready(struct scpp_process_child *child, int64_t write_ready, int64_t timeout) {
+    struct pollfd interest = {.fd = child->out, .events = (short)(POLLIN | (write_ready ? POLLOUT : 0))};
+    const int ready = poll(&interest, 1, (int)timeout);
+    if (ready < 0) return errno == EINTR ? 0 : -errno;
+    if (!ready) return 0;
+    return 8 | (interest.revents & (POLLIN | POLLHUP | POLLERR) ? 1 : 0)
+        | (interest.revents & POLLOUT ? 2 : 0) | (interest.revents & POLLNVAL ? 4 : 0);
+}
+
+int64_t scpp_channel_receive(struct scpp_process_child *child) {
+    const ssize_t count = recv(child->out, child->channel_bytes, 65536, MSG_DONTWAIT);
+    if (count < 0) return -errno;
+    child->channel_bytes[count] = 0;
+    return count;
+}
+
+const char *scpp_channel_bytes(const struct scpp_process_child *child) {
+    return child->channel_bytes;
+}
+
+int64_t scpp_channel_send(struct scpp_process_child *child, const char *wire, size_t bytes, int64_t sent) {
+    if (sent < 0 || (uint64_t)sent > bytes) return -EINVAL;
+    size_t remaining = bytes - (size_t)sent;
+    if (remaining > 65536) remaining = 65536;
+    const ssize_t count = send(child->out, wire + sent, remaining, MSG_DONTWAIT | MSG_NOSIGNAL);
+    return count < 0 ? -errno : count;
 }

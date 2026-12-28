@@ -358,7 +358,31 @@ final class type_availability
 		$this->runtime_process_engine['func:process_child_launch'] = new runtime_function('process_child_launch',
 			[$text, $text, $text, $word, $text, $word, $word], $word, 'process.child_launch', '',
 			reference_mask: 96, const_reference_mask: 23, synchronous_reader: true, service_name: $child);
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-children');
+		$channel = Runtime_Requirements::PROCESS_CHANNEL;
+		$this->runtime_process_engine += [
+			'func:process_channel_launch' => new runtime_function('process_channel_launch',
+				[$text, $text, $text, $word, $word, $word], $word, 'process.channel_launch', '',
+				reference_mask: 48, const_reference_mask: 7, synchronous_reader: true, service_name: $channel),
+			'func:process_channel_now' => new runtime_function('process_channel_now', [], $word, 'process.channel_now', '', service_name: $channel),
+			'func:process_channel_ready' => new runtime_function('process_channel_ready', [$word, $word, $word], $word,
+				'process.channel_ready', '', service_name: $channel),
+			'func:process_channel_receive' => new runtime_function('process_channel_receive', [$word], $word,
+				'process.channel_receive', '', service_name: $channel),
+			'func:process_channel_take' => new runtime_function('process_channel_take', [$word, $word], $text,
+				'process.channel_take', '', fresh_owner: true, service_name: $channel),
+			'func:process_channel_send' => new runtime_function('process_channel_send', [$word, $text, $word], $word,
+				'process.channel_send', '', const_reference_mask: 2, synchronous_reader: true, service_name: $channel),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-channel');
+	}
+
+	/** Constructors and members are available on the exact installed PHP channel type. */
+	public function process_channel_operation(type_definition $type, string $operation, flavor $flavor): ?runtime_function
+	{
+		if ($flavor !== flavor::php) return null;
+		$source = $this->runtime_process_usage['process_channel_' . $operation][0] ?? null;
+		$owner = $operation === 'open' ? $source?->return_type_def() : ($source?->parameters[0] ?? null);
+		return $owner === $type ? $source : null;
 	}
 
 	/** Bind the staged PHP process aliases from the verified archive. */

@@ -21,11 +21,18 @@ trait Llvm2_Process_Child
 			'process.child_launch' => ['scpp_child_start', ['string', 'string', 'string', 'int', 'string', 'int_ref', 'int_ref'], 'i64'],
 			'process.child_capture' => ['scpp_child_capture', ['token', 'int', 'int_ref'], 'string'],
 			'process.child_error_text' => ['strerror', ['int'], 'string'],
+			'process.channel_launch' => ['scpp_channel_start', ['string', 'string', 'string', 'int', 'int_ref', 'int_ref'], 'i64'],
+			'process.channel_now' => ['scpp_channel_now', [], 'i64'],
+			'process.channel_ready' => ['scpp_channel_ready', ['token', 'int', 'int'], 'i64'],
+			'process.channel_receive' => ['scpp_channel_receive', ['token'], 'i64'],
+			'process.channel_take' => ['scpp_channel_bytes', ['token', 'int'], 'string'],
+			'process.channel_send' => ['scpp_channel_send', ['token', 'string', 'int'], 'i64'],
 		};
 		[$host, $operands, $output] = $bindings;
 		$out = $step->result;
 		if (count($step->arguments) !== count($operands) || $out?->type !== $output
-			|| ($step->declaration[0] ?? null) !== Runtime_Requirements::PROCESS_CHILD) {
+			|| ($step->declaration[0] ?? null) !== (str_starts_with($step->operation, 'process.channel_')
+				? Runtime_Requirements::PROCESS_CHANNEL : Runtime_Requirements::PROCESS_CHILD)) {
 			throw new \LogicException('Unqualified Runtime 2 process child boundary');
 		}
 		$text = '';
@@ -45,7 +52,7 @@ trait Llvm2_Process_Child
 					. "  $view.ptr = select i1 $view.empty, ptr $empty, ptr $view.data\n";
 				$input[] = "ptr $view.ptr";
 				$types[] = 'ptr';
-				if ($slot === 2 || $slot === 4) {
+				if ($slot === 2 || $slot === 4 || $host === 'scpp_channel_send') {
 					$text .= "  $view.used = sub i64 $view.size, 1\n"
 						. "  $view.count = select i1 $view.empty, i64 0, i64 $view.used\n";
 					$input[] = "i64 $view.count";
@@ -63,6 +70,13 @@ trait Llvm2_Process_Child
 			}
 		}
 		if ($host === 'scpp_child_capture') return $text . $this->process_child_capture($out, $id, $input);
+		if ($host === 'scpp_channel_bytes') {
+			$this->globals[$host] = "declare ptr @$host(ptr)\n";
+			$count = self::operand($step->arguments[1]->value);
+			return $text . "  $id.bytes = call ptr @$host(ptr $id.child)\n"
+				. "  $id.count = add i64 $count, 0\n" . $this->process_child_range($id)
+				. $this->fresh_text($out, 'append_text', ["$id.view"]);
+		}
 		if ($host === 'strerror') {
 			$this->globals['strerror'] = "declare ptr @strerror(i32)\n";
 			$errno = self::operand($step->arguments[0]->value);
@@ -80,7 +94,7 @@ trait Llvm2_Process_Child
 		$this->globals[$host] = "declare $type @$host(" . implode(', ', $types) . ")\n";
 		if ($out === null) return $text . "  call $call\n";
 		$text .= "  $id.result = call $call\n";
-		if ($host === 'scpp_child_start') {
+		if ($host === 'scpp_child_start' || $host === 'scpp_channel_start') {
 			$text .= "  $id.available = icmp sge i64 $id.result, 0\n" . $this->guard("$id.available", 'allocation_failed');
 		}
 		return $text . "  store i64 $id.result, ptr " . self::operand($out) . "\n";

@@ -591,6 +591,15 @@ final class ast_collection_call extends ast_call_expression
 	}
 }
 
+/** The constructor retains ownership of its written operands. */
+final class ast_archive_factory_call extends ast_call_expression
+{
+	/** @param list<ast_expression> $arguments */
+	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
+	{
+	}
+}
+
 /** An inline launch owns its capture-free worker as receiver and caller-side binding expressions as operands. */
 final class ast_inline_job extends ast_call_expression
 {

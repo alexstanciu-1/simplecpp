@@ -77,6 +77,8 @@ records = {
         ['timed_out','bool_t'], ['stopped','bool_t'],
     ]},
 }
+if 'process-channel-posix-v1' in metadata['services']:
+    records = {'process_channel':{'storage':'nullable-shared-owner-v3'}} | records
 assert metadata['records'] == records
 assert metadata['functions']['managed_child_result']['result'] == 'result<process_output>'
 assert metadata['functions']['managed_child_start_at']['abi'] == 'ordinary-opaque-record-v1'

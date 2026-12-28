@@ -289,6 +289,7 @@ trait Lowered_Record_Values
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source, bool $fresh = false): void
 	{
+		if ($source instanceof ast_new_expression) $source = $source->archive_factory ?? $source;
 		if ($source instanceof ast_throw_expression) {
 			$this->write_selected_value($slot, $source);
 			return;
@@ -374,6 +375,7 @@ trait Lowered_Record_Values
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
+		if ($source instanceof ast_new_expression) $source = $source->archive_factory ?? $source;
 		$source = $this->awaited_operand($source);
 		if (self::plain_record_lookup($source)) {
 			$slot = $this->record_slot($source->type_def());
