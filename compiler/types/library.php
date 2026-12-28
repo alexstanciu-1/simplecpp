@@ -68,6 +68,8 @@ final class library_collection extends type_definition
 /** Ordinary interface identities. Collection applications belong to the consuming generation. */
 enum library_value: string
 {
+	public const string BOXED_SERVICE = 'boxed-table-archive-v1';
+
 	case unit = 'void';
 	case bytes_builder = 'text_builder';
 	case parts_builder = 'string_parts_builder';
@@ -75,6 +77,8 @@ enum library_value: string
 	case unsigned_word = 'uint64';
 	case floating = 'float64';
 	case boolean = 'bool';
+	case mixed_box = 'mixed';
+	case dynamic_box = 'dynamic';
 	case optional_word = 'nullable<int64>';
 	case optional_bool = 'nullable<bool_t>';
 	case optional_float = 'nullable<float64>';
@@ -96,10 +100,28 @@ enum library_value: string
 			self::unit, self::unsigned_word => false,
 			self::bytes_builder, self::parts_builder => $mode === passing_mode::reference || $mode === passing_mode::readonly_reference,
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::boolean, self::floating => $mode === passing_mode::value,
+			self::boolean, self::floating, self::dynamic_box => $mode === passing_mode::value,
+			self::mixed_box => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings => false,
 			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
+	}
+
+	public function boxed(): bool
+	{
+		return $this === self::mixed_box || $this === self::dynamic_box;
+	}
+
+	public static function boxed_archive(bool $runtime_2): bool
+	{
+		return $runtime_2 && inline_box_type_definition::has_private_tables();
+	}
+
+	/** @param array<string,mixed> $row An ordinary published or received signature. */
+	public static function uses_boxed_values(array $row): bool
+	{
+		$types = [$row['result'] ?? null, ...array_column(is_array($row['parameters'] ?? null) ? $row['parameters'] : [], 'type')];
+		return array_any($types, static fn($type): bool => is_string($type) && self::tryFrom($type)?->boxed() === true);
 	}
 
 	public function output(): bool
@@ -172,6 +194,7 @@ enum library_value: string
 		}
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
+		if ($value?->boxed() && (!self::boxed_archive($runtime_2) || !$type instanceof inline_box_type_definition)) return null;
 		if (!$runtime_2 && in_array($value, [self::unsigned_word, self::text_result, self::word_result, self::boolean_result, self::optional_bool, self::optional_float], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
@@ -194,6 +217,7 @@ enum library_value: string
 	{
 		$value = self::tryFrom($identity);
 		if ($value) {
+			if ($value->boxed() && !self::boxed_archive($runtime_2)) return null;
 			if (!$runtime_2 && ($value === self::optional_bool || $value === self::optional_float)) return null;
 			return $value->admits($mode) ? $value->canonical($runtime_2) : null;
 		}
@@ -212,6 +236,8 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::unit => type_void::instance(),
+			self::mixed_box, self::dynamic_box => type_registry::resolve($this->value)
+				?? throw new \LogicException('Unpublished boxed archive type'),
 			self::bytes_builder => type_text_builder::instance(),
 			self::parts_builder => type_string_parts_builder::instance(),
 			self::word => type_registry::integer(),
@@ -343,7 +369,8 @@ final class library_function extends runtime_function
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
-		if (!$result?->output() || (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
+		if (!$result?->output() || ($result->boxed() && !library_value::boxed_archive($runtime_2))
+			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
 		if ($result->vector_result_family() !== null && (!$runtime_2
@@ -472,6 +499,14 @@ final class library_package
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*(?:\\\\[a-zA-Z_$][a-zA-Z_$0-9]*)*$/D', $key)
 				|| str_starts_with($key, 'scpp\\native\\') || !is_array($row)) throw new \RuntimeException("Invalid exported signature in $name");
+			if (library_value::uses_boxed_values($row)) {
+				if (!library_value::boxed_archive($runtime_2)) {
+					throw new \RuntimeException("Unavailable Runtime 2 boxed archive values: $name");
+				}
+				if (!is_array($meta['services'] ?? null) || !in_array(library_value::BOXED_SERVICE, $meta['services'], true)) {
+					throw new \RuntimeException("Missing boxed archive requirement: $name");
+				}
+			}
 			if (isset($row['generic'])) {
 				require_once __DIR__ . '/library_generic.php';
 				$exports["func:$key"] = new library_generic($name, $key, $row, $runtime_2);

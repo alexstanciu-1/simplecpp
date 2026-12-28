@@ -1048,6 +1048,11 @@ trait Scalar_Calls
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $target instanceof library_function ? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def());
+			if ($target instanceof library_function && $parameter_type instanceof inline_box_type_definition) {
+				$args[$slot] = $signature->inputs[$slot] === 'snapshot'
+					? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);
+				continue;
+			}
 			// Scoped references select their original slot before any later argument can rebind its owner.
 			if ($target instanceof library_function && $parameter_type instanceof native_snapshot_value && in_array($signature->inputs[$slot] ?? null, ['view', 'place'], true)) {
 				$args[$slot] = $this->collection_place($operand);

@@ -48,7 +48,8 @@ final class Scalar_Lowering
 			$type = $parameter instanceof ast_parameter_declaration ? $parameter->type_def() : $parameter;
 			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
 			$write = $fn instanceof library_function ? $fn->is_reference($i) : $parameter->mode === passing_mode::reference;
-			$inputs[] = $view ? 'view' : ($write ? 'place' : 'value');
+			$inputs[] = $view ? 'view' : ($write ? 'place' : ($type instanceof inline_box_type_definition ? 'snapshot' : 'value'));
+			if ($type instanceof inline_box_type_definition) $types[$i] = $type->name;
 			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
 			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
@@ -67,7 +68,7 @@ final class Scalar_Lowering
 	{
 		if ($type instanceof aggregate_result_type_definition) return Lowered_Declarations::optional_record_name($type);
 		if ($type === type_void::instance()) return 'i64';
-		if ($type instanceof text_builder_type) return $type->name;
+		if ($type instanceof text_builder_type || $type instanceof inline_box_type_definition) return $type->name;
 		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
 		if (($direct = carrier_storage::direct_name($type)) !== null) return $direct;
 		if (carrier_storage::of($type) === carrier_storage::result_text) return 'result_string';

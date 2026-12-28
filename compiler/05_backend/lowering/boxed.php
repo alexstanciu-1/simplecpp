@@ -768,7 +768,8 @@ trait Lowered_Boxes
 			return $this->boxed_binary($operand, $kind);
 		}
 		if (self::buffer_read($operand) || ($operand instanceof ast_call_expression && $operand->has_direct_signature()
-			&& ($operand->implementation() instanceof ast_function_declaration || $operand->implementation() instanceof generic_call_binding))) {
+			&& ($operand->implementation() instanceof ast_function_declaration || $operand->implementation() instanceof generic_call_binding
+				|| ($operand->type_def() instanceof inline_box_type_definition && $operand->implementation() instanceof library_function)))) {
 			$slot = $this->function->place($kind->value);
 			if ($this->construct_shared_result($operand, $slot, $kind)) return $slot;
 			$this->function->define(scalar_opcode::box_null, [$slot]);

@@ -592,6 +592,14 @@ null, bool, int64 and binary64. Pass `--profile=inline-boxed-scalars-v1` to
 The profile qualifies synchronous box transport, explicit int64 and string
 casts, and its PHP output forms. See the [profile and focused checks](../specs/planning/runtime_2_inline_boxed_scalar_profile.md).
 
+The separate `--profile=private-boxed-table-v1` selection also supports
+ordinary Runtime 2 archives with synchronous `mixed` and `dynamic` value
+parameters and results, including writable `mixed` parameters. Publish the
+library using the staged `scpp build`, then use its package as an ordinary
+project dependency. Consumers require the selected table catalog. The bare
+and scalar-only catalogs reject a boxed archive signature. See the
+[qualified operations and rollback witness](../specs/planning/v0.2_release/runtime_2_boxed_table_transaction.md#ordinary-library-archive-publication).
+
 ## Inline scalar cursors
 
 The 16-byte Runtime 2 scalar cursor frame carries two 32-bit state indexes

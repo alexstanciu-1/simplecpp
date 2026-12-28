@@ -61,3 +61,37 @@ cycle reclamation need their own qualification. The existing bare default
 catalog denies boxed types. The scalar-only opt-in continues to deny indexed
 and literal table operations. The staged process invokes ordinary LLVM 2
 application lowering with no alternate C++ application backend.
+
+## Ordinary library archive publication
+
+The explicitly selected table catalog also admits ordinary synchronous free
+function archives with `mixed` and `dynamic` value inputs and returned values,
+and with writable `mixed` arguments. The ordinary-v2 interface encodes the
+canonical family and passing mode. LLVM 2 uses the same caller-owned snapshot
+or original writable slot as an ordinary source call, and a fresh result
+slot with tagged delivery. It retains and retires values through the existing
+table lifecycle. A dynamic value argument keeps its shared identity.
+
+The digest-verified interface requires `boxed-table-archive-v1`. The loader
+accepts those signatures only in the selected table catalog. A correctly
+hashed interface with the service removed and a missing archive both fail
+loading. The existing public launcher builds and consumes detached archives
+without the provider source. Bare and scalar-only catalog selection is
+unchanged.
+
+The focused launcher probe covers scalar results, cross-package table results,
+mixed detachment through a writable argument, shared writes through a
+by-value dynamic argument and same-family nested reads. It counts every
+allocation across the app and the provider. Mixed acquires two blocks before
+detaching, and dynamic acquires one before relocating its rows. Denial
+preserves the prior returned value, insertion order and all existing aliases.
+Run `python3 runtime_2/qualification/boxed_archive.py "$stage" --sanitize`
+with a fresh Runtime 2 stage. That runner creates all three catalog variants.
+
+This archive work leaves string keys and owned strings, tuples, nonempty
+literals, append, multi-level writes, keyed presence and removal, container
+rendering, cross-family conversions, boxed generic/Element contracts,
+boxed fields and result carriers, and dynamic cycle reclamation outside this
+publication. Archive signatures also leave readonly boxed borrows, writable
+dynamic references, generic exports and new void exports outside this
+slice. The broader preview box surface and default selection remain open.

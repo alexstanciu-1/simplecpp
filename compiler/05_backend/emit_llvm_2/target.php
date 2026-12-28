@@ -31,6 +31,7 @@ final class Llvm2_Target
 			$services['inline-boxed-scalars'] = 'llvm';
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
 		}
+		if (library_value::boxed_archive(true)) $services[library_value::BOXED_SERVICE] = 'llvm';
 		return $services;
 	}
 

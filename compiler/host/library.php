@@ -264,6 +264,7 @@ final class Library_Build
 				$objects["$base.o"] = "$base.ll";
 				$bytes_emitted += strlen($contents);
 			}
+			if (array_any($exports, library_value::uses_boxed_values(...))) $requirements[library_value::BOXED_SERVICE] = true;
 			$services = array_keys($requirements);
 			sort($services, SORT_STRING);
 			$rebuilt = $this->archive($dir, $objects);
