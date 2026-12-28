@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 dest=$(realpath -m "${1:?expected a new staging directory}")
 mkdir "$dest"
+install -m 755 runtime_2/scpp "$dest/scpp"
 rsync -a --include='/05_backend/emit_llvm/program.php' --include='/05_backend/emit_llvm/bundle.php' \
   --include='/05_backend/emit_llvm/structured.php' --exclude='/05_backend/emit_llvm/*' \
   --exclude=/generated/ --exclude=/tests/ --exclude=/docs/ --include='*/' --include='*.php' --include='*.json' --exclude='*' compiler/ "$dest/compiler/"

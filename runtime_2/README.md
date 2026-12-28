@@ -241,12 +241,10 @@ map joins, and the complete PHP surface remain separate work.
 
 ## Public launcher proof
 
-A staged Runtime 2 installation can provide its own `scpp` launcher.
-After publishing the compiler catalog and canonical text, return to the
-source checkout and install the launcher in the stage root.
+The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler
+catalog and canonical text before using it.
 
 ```bash
-install -m 755 runtime_2/scpp "$stage/scpp"
 "$stage/scpp" check /path/to/module
 "$stage/scpp" run /path/to/module
 ```
