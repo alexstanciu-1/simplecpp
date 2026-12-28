@@ -101,7 +101,7 @@ final class Llvm2_Target
 	public static function boxed_json_diagnostics(): array
 	{
 		if (!inline_box_type_definition::has_private_json_probe()) return [];
-		$codes = ['json_array_string_key'=>260, 'json_array_sparse_key'=>261];
+		$codes = ['json_array_string_key'=>275, 'json_array_sparse_key'=>276];
 		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::regex_preg_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting boxed JSON diagnostics');
