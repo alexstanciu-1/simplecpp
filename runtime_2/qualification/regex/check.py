@@ -198,10 +198,25 @@ def verify(stage, work):
     prior_preg_named = preg_named_debug.read_bytes()
     build(stage, preg_named, 'release', pin, preg_named_exports)
 
-    for fixture, output in (
-        ('preg_flags_failure', b'prior:77:1'),
-        ('preg_all_flags_failure', b'prior:kept:77:1'),
-        ('preg_named_flags_failure', b'held:77:1'),
+    preg_rows = work / 'preg_rows'
+    preg_rows.mkdir()
+    (preg_rows / 'module.json').write_text(json.dumps(preg_config))
+    (preg_rows / 'main.phs').write_bytes((HERE / 'preg_named_rows.phs').read_bytes())
+    preg_rows_exports = []
+    for name in ('preg_all_named_rows', 'preg_all_named_rows_flags', 'preg_all_named_rows_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+        assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':'vector<hash<string,string>>'}, row
+        preg_rows_exports.append(row['symbol'])
+    build(stage, preg_rows, 'debug', pin, preg_rows_exports)
+    build(stage, preg_rows, 'release', pin, preg_rows_exports)
+
+    plain_flags_error = b'unsupported match flags\n'
+    for fixture, output, error in (
+        ('preg_flags_failure', b'prior:77:1', plain_flags_error),
+        ('preg_all_flags_failure', b'prior:kept:77:1', plain_flags_error),
+        ('preg_named_flags_failure', b'held:77:1', plain_flags_error),
+        ('preg_named_rows_order_failure', b'value:77:1', b'preg_match_all named rows require PREG_SET_ORDER\n'),
     ):
         flags_failure = work / fixture
         flags_failure.mkdir()
@@ -211,7 +226,7 @@ def verify(stage, work):
             result = invoke(stage / 'scpp', 'build', flags_failure, *flags)
             assert result.returncode == 0, result.stderr
             failure = invoke(Path(result.stdout.decode().strip()))
-            assert (failure.returncode, failure.stdout, failure.stderr) == (1, output, b'unsupported match flags\n'), failure
+            assert (failure.returncode, failure.stdout, failure.stderr) == (1, output, error), failure
 
     lookalike = work / 'writable_lookalike'
     lookalike.mkdir()
@@ -222,6 +237,7 @@ def verify(stage, work):
         ('preg_numbered', 'vector<string>'),
         ('preg_all_numbered', 'vector<vector<string>>'),
         ('preg_named', 'hash<string,string>'),
+        ('preg_all_named_rows', 'vector<hash<string,string>>'),
     ):
         (lookalike / 'provider.phs').write_text(
             f'namespace regex;\nexport function {name}(const string &$pattern, const string &$subject, '
@@ -261,7 +277,7 @@ def verify(stage, work):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'preg_match("/a/", "a"); return 0;\n'):
         reject(b'Argument count mismatch')
-    with replaced(main, b'$captures vector<hash<string,string>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+    with replaced(main, b'$captures vector<hash<string,int>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures vector<string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')

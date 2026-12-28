@@ -497,6 +497,7 @@ final class library_function extends runtime_function
 			'regex\\preg_numbered', 'regex\\preg_numbered_flags', 'regex\\preg_numbered_from' => 'vector<string>',
 			'regex\\preg_all_numbered', 'regex\\preg_all_numbered_flags', 'regex\\preg_all_numbered_from' => 'vector<vector<string>>',
 			'regex\\preg_named', 'regex\\preg_named_flags', 'regex\\preg_named_from' => 'hash<string,string>',
+			'regex\\preg_all_named_rows', 'regex\\preg_all_named_rows_flags', 'regex\\preg_all_named_rows_from' => 'vector<hash<string,string>>',
 			default => null,
 		};
 	}

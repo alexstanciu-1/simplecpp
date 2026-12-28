@@ -7,15 +7,19 @@ namespace scpp\compiler;
 trait Llvm2_Regex
 {
 	/** Materialize the non-root diagnostic selected by the authored PHP flag check. */
-	private function regex_require_plain_match_flags(lowered_runtime_call $step, string $id): string
+	private function regex_require_match_order(lowered_runtime_call $step, string $id): string
 	{
 		if ($step->header !== '' || count($step->arguments) !== 1 || $step->result !== null
 			|| ($step->declaration[0] ?? null) !== Runtime_Requirements::REGEX_PREG_NUMBERED) {
 			throw new \LogicException('Invalid PCRE2 PHP flag binding');
 		}
 		$valid = self::operand($step->arguments[0]->value);
-		$code = Llvm2_Target::regex_preg_diagnostics()['unsupported match flags'];
-		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", 'unsupported match flags', $code);
+		$message = match ($step->operation) {
+			'regex.require_plain_match_flags' => 'unsupported match flags',
+			'regex.require_named_rows_order' => 'preg_match_all named rows require PREG_SET_ORDER',
+		};
+		$code = Llvm2_Target::regex_preg_diagnostics()[$message];
+		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);
 	}
 
 	/** Translate only the publisher's normalized pattern body and its two writable outputs. */

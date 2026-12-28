@@ -839,8 +839,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.current_rss_pages') return $this->process_current_rss_pages($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.peak_rss_kib') return $this->process_peak_rss_kib($step, $id);
-		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.require_plain_match_flags') {
-			return $this->regex_require_plain_match_flags($step, $id);
+		if ($step instanceof lowered_runtime_call
+			&& in_array($step->operation, ['regex.require_plain_match_flags', 'regex.require_named_rows_order'], true)) {
+			return $this->regex_require_match_order($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_search') return $this->regex_search($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['regex.pcre2_numbered', 'regex.pcre2_named'], true)) {

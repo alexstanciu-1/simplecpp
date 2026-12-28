@@ -52,6 +52,11 @@ final class type_availability
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
+	private const array REGEX_PREG_VARIANTS = [
+		'hash<string,string>' => 'preg_match_named',
+		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
+	];
+
 	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
 	private array $runtime_regex_engine = [];
 	private array $runtime_curl_engine = [];
@@ -308,6 +313,8 @@ final class type_availability
 		$this->runtime_regex_engine = [
 			'func:regex_require_plain_match_flags' => new runtime_function('regex_require_plain_match_flags', [type_bool::instance()],
 				type_void::instance(), 'regex.require_plain_match_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_named_rows_order' => new runtime_function('regex_require_named_rows_order', [type_bool::instance()],
+				type_void::instance(), 'regex.require_named_rows_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_search' => new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
 				$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_numbered' => new runtime_function('regex_pcre2_numbered', [$text, $text, $word, $word, $word, $word],
@@ -913,11 +920,14 @@ final class type_availability
 		return $this->imports[$key] ?? null;
 	}
 
-	/** Supply the hash-output variant only for the selected PHP preg_match binding. */
-	public function preg_match_named_variant(runtime_function $source): ?runtime_function
+	/** Supply a prepared PHP variant only for its public source binding and exact output. */
+	public function preg_output_variant(runtime_function $source, library_collection $output): ?runtime_function
 	{
-		return $source === ($this->runtime_regex['preg_match'][0] ?? null)
-			? ($this->runtime_regex['preg_match_named'][0] ?? null) : null;
+		$name = $source->name();
+		if ($source !== ($this->runtime_regex[$name][0] ?? null)) return null;
+		$key = self::REGEX_PREG_VARIANTS[$output->name] ?? null;
+		$target = $key !== null ? ($this->runtime_regex[$key][0] ?? null) : null;
+		return $target?->name() === $name ? $target : null;
 	}
 
 	/** Return the selected authored target without exposing its private name through ordinary lookup. */
@@ -945,8 +955,11 @@ final class type_availability
 		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
-		$named_match = $this->runtime_regex['preg_match_named'] ?? null;
-		if ($named_match !== null && $source === $named_match[0]) return $named_match[1][$arity] ?? null;
+		$output = $source->parameters[2] ?? null;
+		if ($output instanceof library_collection && ($role = self::REGEX_PREG_VARIANTS[$output->name] ?? null) !== null) {
+			$named_match = $this->runtime_regex[$role] ?? null;
+			if ($named_match !== null && $source === $named_match[0]) return $named_match[1][$arity] ?? null;
+		}
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -1036,7 +1049,7 @@ final class type_availability
 			$name = substr($key, 5);
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all' => $flavor === flavor::php,
-				'preg_match_named' => false,
+				'preg_match_named', 'preg_match_all_named_rows' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];

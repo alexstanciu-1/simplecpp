@@ -492,7 +492,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
@@ -528,9 +528,14 @@ final class Authored_Roles
 				[$text, $text, library_collection::for_identity('vector<vector<string>>'), $word, $word],
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
 		}
-		if ($count === 21) {
+		if ($count >= 21) {
 			$expected['preg_match_named'] = [[3=>'preg_named', 4=>'preg_named_flags', 5=>'preg_named_from'],
 				[$text, $text, library_collection::for_identity('hash<string,string>'), $word, $word],
+				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
+		}
+		if ($count === 24) {
+			$expected['preg_match_all_named_rows'] = [[3=>'preg_all_named_rows', 4=>'preg_all_named_rows_flags', 5=>'preg_all_named_rows_from'],
+				[$text, $text, library_collection::for_identity('vector<hash<string,string>>'), $word, $word],
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
@@ -538,7 +543,7 @@ final class Authored_Roles
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
 			$writable = match ($name) {
 				'regex_find_span' => 8,
-				'preg_match', 'preg_match_all', 'preg_match_named' => 4,
+				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows' => 4,
 				default => 0,
 			};
 			$targets = [];
@@ -552,7 +557,11 @@ final class Authored_Roles
 				}
 				$targets[$arity] = $export;
 			}
-			$public_name = $name === 'preg_match_named' ? 'preg_match' : $name;
+			$public_name = match ($name) {
+				'preg_match_named' => 'preg_match',
+				'preg_match_all_named_rows' => 'preg_match_all',
+				default => $name,
+			};
 			$source = new runtime_function($public_name, $parameters, $result, end($targets)->symbol, '',
 				required_parameters: array_key_first($operations),
 				reference_mask: $writable, const_reference_mask: 3, required_module: 'runtime-regex',

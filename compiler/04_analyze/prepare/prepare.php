@@ -3755,13 +3755,13 @@ final class Preparation
 			$slots = $call->named->slots;
 		}
 		$operands = $call->runtime_operands($runtime instanceof runtime_function ? $runtime : null);
-		if ($runtime instanceof runtime_function && ($named_match = $availability->preg_match_named_variant($runtime)) !== null) {
+		if ($runtime instanceof runtime_function && in_array($runtime->name(), ['preg_match', 'preg_match_all'], true)) {
 			$index = $slots === null ? 2 : array_search(2, $slots, true);
 			$output = $index === false ? null : ($operands[$index] ?? null);
 			// Select from the declared storage. Prepare the operand later in written order.
 			$local = $output instanceof ast_name_expression && !$output->constant_only ? $this->find_local($output->name) : null;
-			if ($local !== null && library_collection::authored($local->type_def()) === $named_match->parameters[2]) {
-				$runtime = $named_match;
+			if ($local !== null && ($collection = library_collection::authored($local->type_def())) !== null) {
+				$runtime = $availability->preg_output_variant($runtime, $collection) ?? $runtime;
 			}
 		}
 		$prepared ??= $call->receiver;

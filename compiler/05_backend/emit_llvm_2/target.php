@@ -67,7 +67,7 @@ final class Llvm2_Target
 	 * @return array<string,int> */
 	public static function regex_preg_diagnostics(): array
 	{
-		$codes = ['unsupported match flags'=>272];
+		$codes = ['unsupported match flags'=>272, 'preg_match_all named rows require PREG_SET_ORDER'=>273];
 		$target = self::facts()['diagnostics'];
 		if (array_intersect($codes, $target) || array_intersect_key($codes, $target)) {
 			throw new \RuntimeException('Incompatible Runtime 2 preg diagnostics');

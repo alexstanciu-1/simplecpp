@@ -1,0 +1,49 @@
+function key_order(hash<string,string> $row): string {
+    $order = "";
+    foreach ($row as $key => $value) {$order .= $key . ",";}
+    return $order;
+}
+
+function mutate_rows(vector<hash<string,string>> &$rows): int {
+    $rows = [];
+    return PREG_SET_ORDER;
+}
+
+$rows vector<hash<string,string>> = [];
+$count = 77;
+take($count, $ok) = preg_match_all("/(?J)(?<x>a)|(?<x>b)/", "ab", $rows, PREG_SET_ORDER);
+if (!$ok || $count !== 2 || count($rows) !== 2 || key_order($rows[0]) !== "0,x,1," || $rows[0]["x"] !== "a"
+    || key_order($rows[1]) !== "0,x,1,2," || $rows[1]["x"] !== "b" || $rows[1]["1"] !== "") {return 1;}
+
+take($count, $ok) = preg_match_all("/(?J)(?<x>a)(?<x>b)?(?<after>c)/", "ac abc", $rows, PREG_SET_ORDER, 0);
+if (!$ok || $count !== 2 || key_order($rows[0]) !== "0,x,1,2,after,3," || $rows[0]["x"] !== "a"
+    || $rows[0]["2"] !== "" || $rows[1]["x"] !== "b") {return 2;}
+
+take($count, $ok) = preg_match_all("/(?<z>a)?(?<b>b)(?<tail>c)?/", "b abc", $rows, PREG_SET_ORDER);
+if (!$ok || $count !== 2 || key_order($rows[0]) !== "0,z,1,b,2,"
+    || key_order($rows[1]) !== "0,z,1,b,2,tail,3," || $rows[1]["tail"] !== "c") {return 3;}
+
+take($count, $ok) = preg_match_all("/(*UTF)(?<point>)/", "é", $rows, PREG_SET_ORDER);
+if (!$ok || $count !== 2 || key_order($rows[0]) !== "0,point,1," || $rows[1]["point"] !== "") {return 4;}
+take($count, $ok) = preg_match_all("/(?<x>z)/", "a", $rows, PREG_SET_ORDER);
+if (!$ok || $count !== 0 || count($rows) !== 0) {return 5;}
+
+$prior hash<string,string> = [];
+$prior["held"] = "value";
+$rows[] = $prior;
+$count = 77;
+take($count, $ok) = preg_match_all("/[/", "bad", $rows, PREG_SET_ORDER, 9);
+if ($ok || $count !== 77 || count($rows) !== 0) {return 6;}
+$rows[] = $prior;
+take($count, $ok) = preg_match_all("/(*LIMIT_MATCH=100)(?<value>a|(?:b+)+$)/",
+    "abbbbbbbbbbbbbbbbbbbbbbbbbb!", $rows, PREG_SET_ORDER);
+if ($ok || $count !== 77 || count($rows) !== 0) {return 7;}
+
+$prior["subject"] = "ab b";
+$rows[] = $prior;
+take($count, $ok) = preg_match_all(subject: $rows[0]["subject"], matches: $rows,
+    pattern: "/(?<z>a)?(?<b>b)/", flags: mutate_rows($rows), offset: 1);
+if (!$ok || $count !== 2 || key_order($rows[0]) !== "0,z,1,b,2," || $rows[0]["0"] !== "b" || $rows[1]["z"] !== "") {return 8;}
+
+echo "verified";
+return 0;

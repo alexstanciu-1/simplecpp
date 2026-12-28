@@ -1,8 +1,9 @@
 namespace regex;
 
-export function repeated_named_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<hash<string,string>>> {
-    $rows vector<hash<string,string>> = [];
+function collect_named_rows(const string &$pattern, const string &$subject, int $offset, bool $php_order,
+                            vector<hash<string,string>> &$rows): result_or_false<int> {
     $names = "";
+    $aliases hash<string,int> = [];
     $stride = -1;
     $size = strlen($subject);
     $code = 0;
@@ -20,13 +21,21 @@ export function repeated_named_from(const string &$pattern, const string &$subje
             if ($stride < 0) {
                 $names = \regex_pcre2_repeat_names($code, $stride, $status);
                 if ($status !== 0) {return false_sentinel;}
+                if ($php_order) {$aliases = capture_names_by_group($names, 0, $stride);}
             }
-            $row = make_named_row($offsets, $subject, $bytes, $names, 0, $stride);
+            $row = $php_order ? make_php_named_row($offsets, $subject, $bytes, $aliases)
+                : make_named_row($offsets, $subject, $bytes, $names, 0, $stride);
             $rows[] = $row;
         }
     } finally {
         \regex_pcre2_repeat_close($code, $data);
     }
+    return count($rows);
+}
+
+export function repeated_named_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<hash<string,string>>> {
+    $rows vector<hash<string,string>> = [];
+    if (!is_success(collect_named_rows($pattern, $subject, $offset, false, $rows))) {return false_sentinel;}
     return move($rows);
 }
 
