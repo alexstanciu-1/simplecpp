@@ -576,7 +576,7 @@ def installed_preview_forwarding(check, build, work, module):
         assert '@physical.ir_optional_record_Hotel = private constant %physical {i64 64, i64 8' in ir
         assert not check(source, out=out, name=name)['linked']
         installed_root_exception(check, work, leaf_metadata, legacy)
-        installed_nullable_vector(check, work, leaf_metadata, relay_metadata)
+        installed_nullable_vector(check, work, leaf_metadata, relay_metadata, legacy)
     finally:
         module.clear()
         module.update(saved)
@@ -609,7 +609,7 @@ def installed_root_exception(check, work, leaf, legacy):
     assert not check(source, out=out, name=name)['linked']
 
 
-def installed_nullable_vector(check, work, leaf, relay):
+def installed_nullable_vector(check, work, leaf, relay, legacy):
     name = 'installed_nullable_vector'
     config = work/'config.json'
     saved = config.read_bytes()
@@ -649,6 +649,8 @@ def installed_nullable_vector(check, work, leaf, relay):
                 symbol = package['functions'][function]['abi']['symbol']
                 assert f'call i64 @{symbol}(' in caller and symbol not in definitions
         assert not check(source, out=expected, name=name)['linked']
+        check(legacy, code=42, name='installed_full_preview_generics')
+        assert not check(legacy, code=42, name='installed_full_preview_generics')['linked']
     finally:
         config.write_bytes(saved)
 
