@@ -178,6 +178,9 @@ buffer in the provider. The scalar `fs_size` and `fs_mtime` calls and PHP aliase
 `filesize` and `filemtime` reuse this host lookup and return checked signed integers.
 Size accepts regular targets. Modification time uses the signed whole-second
 field and also accepts other successful lookups, including directories.
+The staged rename, mkdir and rmdir roles publish their general and PHP names.
+They delegate entry and directory handling to Linux libc. Mkdir requests 0777
+and leaves initial permissions to the host umask and parent directory policy.
 
 To exercise initial module denial, publication, warm archive recovery, the
 preview pathname oracle, the unchanged queue fixture and sanitizer rollback, run

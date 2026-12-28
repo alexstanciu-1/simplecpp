@@ -79,6 +79,18 @@ final class Llvm2_Target
 		return $status;
 	}
 
+	/** Linux mkdir starts at 0777 and leaves the process umask to libc. */
+	public static function filesystem_mkdir_mode(): int
+	{
+		$facts = self::facts();
+		$mutation = $facts['filesystem_mutation'] ?? null;
+		if ($mutation !== ['mkdir_mode' => 0777]
+			|| ($facts['external']['filesystem_mkdir'] ?? null) !== ['mkdir', 'i32', ['ptr', 'i32']]) {
+			throw new \RuntimeException('Incompatible runtime_2 mkdir target facts');
+		}
+		return $mutation['mkdir_mode'];
+	}
+
 	public static function abi(): string
 	{
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');

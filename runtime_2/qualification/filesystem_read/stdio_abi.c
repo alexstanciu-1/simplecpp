@@ -1,6 +1,7 @@
 #define _GNU_SOURCE 1
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stddef.h>
 
@@ -26,3 +27,9 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(((struct stat *)0)->st_si
 _Static_assert(offsetof(struct stat, st_mtim) + offsetof(struct timespec, tv_sec) == 88, "mtime seconds offset");
 _Static_assert(sizeof(time_t) == 8 && _Alignof(time_t) == 8 && (time_t)-1 < 0, "signed seconds");
 _Static_assert(__builtin_types_compatible_p(__typeof__(((struct stat *)0)->st_mtime), time_t), "exact seconds type");
+
+_Static_assert(__builtin_types_compatible_p(__typeof__(&rename), int (*)(const char *, const char *)), "rename type");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&mkdir), int (*)(const char *, mode_t)), "mkdir type");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&rmdir), int (*)(const char *)), "rmdir type");
+_Static_assert(sizeof(mode_t) == 4 && (mode_t)-1 > 0, "unsigned 32-bit mode_t");
+_Static_assert((S_IRWXU | S_IRWXG | S_IRWXO) == 0777, "preview directory permissions");

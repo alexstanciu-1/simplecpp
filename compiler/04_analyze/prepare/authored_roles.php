@@ -63,7 +63,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select the installed lexical, byte access and status exports.
+	/** Select the installed filesystem exports.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_filesystem(library_package $package): array
@@ -96,9 +96,13 @@ final class Authored_Roles
 			'filesize' => ['size_or_false', [$text], $sentinel, $measure_services],
 			'filemtime' => ['mtime_or_false', [$text], $sentinel, $measure_services],
 		];
+		$measure_count = count($access);
+		foreach (['rename' => [$text, $text], 'mkdir' => [$text], 'rmdir' => [$text]] as $name => $parameters) {
+			$access['fs_' . $name] = [$name, $parameters, $bool, ['filesystem-mutation']];
+		}
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, count($access)], true))
+		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, $measure_count, count($access)], true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
@@ -115,6 +119,7 @@ final class Authored_Roles
 			$operation = match ($services[0]) {
 				'filesystem-status' => 'predicate',
 				'filesystem-measure' => 'metadata',
+				'filesystem-mutation' => 'path mutation',
 				'authored-result-int' => 'write',
 				default => 'read',
 			};

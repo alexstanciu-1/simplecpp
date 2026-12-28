@@ -231,6 +231,76 @@ failed:
 IR;
 	}
 
+	/** The trusted filesystem publisher may issue exactly these pathname mutations. */
+	private function filesystem_mutation(lowered_runtime_call $step, string $id): string
+	{
+		$target = match ($step->operation) {
+			'filesystem.rename' => 'filesystem_rename',
+			'filesystem.mkdir' => 'filesystem_mkdir',
+			'filesystem.rmdir' => 'filesystem_rmdir',
+			default => throw new \LogicException('Unknown Runtime 2 filesystem mutation'),
+		};
+		$rename = $step->operation === 'filesystem.rename';
+		$result = $step->result;
+		if ($result?->type !== 'i64' || count($step->arguments) !== ($rename ? 2 : 1)) {
+			throw new \LogicException('Unqualified Runtime 2 filesystem mutation');
+		}
+		$arguments = [];
+		foreach ($step->arguments as $argument) {
+			$path = $argument->value;
+			if (!$path instanceof scalar_place || $path->type !== 'string') {
+				throw new \LogicException('Unqualified Runtime 2 filesystem mutation path');
+			}
+			$arguments[] = 'ptr ' . self::operand($path);
+		}
+		if (!isset($this->globals[$step->operation])) {
+			$this->filesystem_mutation_helper($step->operation, $target, $rename);
+		}
+		$input = implode(', ', $arguments);
+		$output = self::operand($result);
+		return "  $id = call i1 @{$step->operation}($input)\n"
+			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+	}
+
+	/** Validate the borrowed bytes of every pathname before calling libc. */
+	private function filesystem_mutation_helper(string $operation, string $target, bool $rename): void
+	{
+		$this->filesystem_path_helper();
+		$host = $this->external($target);
+		$parameters = 'ptr %first.owner';
+		$arguments = 'ptr %first';
+		$validation = '';
+		$valid = '%first.valid';
+		if ($rename) {
+			$parameters .= ', ptr %second.owner';
+			$arguments .= ', ptr %second';
+			$validation = <<<IR
+  %second = call ptr @filesystem.path(ptr %second.owner)
+  %second.valid = icmp ne ptr %second, null
+  %paths.valid = and i1 %first.valid, %second.valid
+
+IR;
+			$valid = '%paths.valid';
+		} elseif ($operation === 'filesystem.mkdir') {
+			$arguments .= ', i32 ' . Llvm2_Target::filesystem_mkdir_mode();
+		}
+		$this->globals[$operation] = <<<IR
+define internal i1 @$operation($parameters) {
+entry:
+  %first = call ptr @filesystem.path(ptr %first.owner)
+  %first.valid = icmp ne ptr %first, null
+$validation  br i1 $valid, label %mutate, label %failed
+mutate:
+  %code = call $host($arguments)
+  %ok = icmp eq i32 %code, 0
+  ret i1 %ok
+failed:
+  ret i1 false
+}
+
+IR;
+	}
+
 	/** Reject NUL paths before observing one host status object. */
 	private function filesystem_lookup_helper(array $layout): void
 	{

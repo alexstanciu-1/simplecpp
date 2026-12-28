@@ -1,0 +1,13 @@
+namespace filesystem;
+
+export function rename(const string &$source, const string &$destination): bool {
+    return filesystem_path_rename($source, $destination);
+}
+
+export function mkdir(const string &$path): bool {
+    return filesystem_path_mkdir($path);
+}
+
+export function rmdir(const string &$path): bool {
+    return filesystem_path_rmdir($path);
+}

@@ -135,6 +135,9 @@
     "directory": 16384,
     "symbolic_link": 40960
   },
+  "filesystem_mutation": {
+    "mkdir_mode": 511
+  },
   "services": [
     "authored-result-string",
     "authored-result-int",
@@ -167,6 +170,7 @@
     "filesystem-write",
     "filesystem-status",
     "filesystem-measure",
+    "filesystem-mutation",
     "scalar-globals",
     "checked-word",
     "checked-floor",
@@ -230,6 +234,9 @@
     "filesystem_write": ["fwrite", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_read_error": ["ferror", "i32", ["ptr"]],
     "filesystem_fstatat": ["fstatat", "i32", ["i32", "ptr", "ptr", "i32"]],
+    "filesystem_rename": ["rename", "i32", ["ptr", "ptr"]],
+    "filesystem_mkdir": ["mkdir", "i32", ["ptr", "i32"]],
+    "filesystem_rmdir": ["rmdir", "i32", ["ptr"]],
     "filesystem_close": ["fclose", "i32", ["ptr"]],
     "write": [
       "write",

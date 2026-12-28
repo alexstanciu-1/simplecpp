@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+import path_mutation
+
 here = Path(__file__).resolve().parent
 repo = here.parents[2]
 stage = Path.cwd()
@@ -50,8 +52,8 @@ for name in ('metadata_checked', 'metadata_alias'):
     metadata_fixtures.append(fixture)
 
 
-def run(command, code=0, stdout=None, error=b''):
-    child = subprocess.run(command, cwd=stage, env=env, capture_output=True, timeout=30)
+def run(command, code=0, stdout=None, error=b'', umask=-1):
+    child = subprocess.run(command, cwd=stage, env=env, capture_output=True, timeout=30, umask=umask)
     assert child.returncode == code and (stdout is None or child.stdout == stdout) and child.stderr == error, (
         command, child.returncode, child.stdout[:150], child.stderr[:950])
     return child.stdout
@@ -393,7 +395,7 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 14 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 17 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -407,7 +409,12 @@ def verify_installed():
     put_alias_row = metadata['functions'][r'filesystem\write_bytes_or_false']
     assert put_alias_row['parameters'] == put_row['parameters']
     assert put_alias_row['result'] == 'result_or_false<int64>' and put_alias_row['abi'] == 'ordinary-v2'
-    assert {'filesystem-status', 'filesystem-measure'} <= set(metadata['services'])
+    assert {'filesystem-status', 'filesystem-measure', 'filesystem-mutation'} <= set(metadata['services'])
+    for name in ('rename', 'mkdir', 'rmdir'):
+        mutation = metadata['functions']['filesystem\\' + name]
+        assert mutation['abi'] == 'ordinary-v2' and mutation['result'] == 'bool'
+        expected = ['source', 'destination'] if name == 'rename' else ['path']
+        assert mutation['parameters'] == [dict(name=label, mode='readonly_reference', type='string') for label in expected]
     for name in ('size', 'mtime'):
         for suffix, carrier in (('', 'result<int64>'), ('_or_false', 'result_or_false<int64>')):
             measurement = metadata['functions']['filesystem\\' + name + suffix]
@@ -490,6 +497,7 @@ def verify_installed():
         verify_php_write(inputs, archive, put_alias_row)
         verify_predicates(inputs, archive)
         verify_metadata(inputs, archive)
+        path_mutation.verify(work, module, archive, launch, check_source)
         for fixture in metadata_fixtures:
             launch(fixture, empty, 'size', stdout=b'ok:0|done|0')
 
@@ -546,6 +554,7 @@ def verify_installed():
             for name, result, abi, operation in (
                 (r'filesystem\is_dir', 'int64', 'managed-v1', 'predicate'),
                 (r'filesystem\mtime_or_false', 'result<int64>', 'ordinary-v2', 'metadata'),
+                (r'filesystem\mkdir', 'int64', 'managed-v1', 'path mutation'),
             ):
                 shutil.rmtree(package)
                 malformed = json.loads((installed/generation/'interface.json').read_text())
@@ -573,7 +582,7 @@ def verify_installed():
         detached.rename(source)
 
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
-    print('Runtime 2 installed filesystem byte access and pathname predicates passed', flush=True)
+    print('Runtime 2 installed filesystem qualification passed', flush=True)
 
 
 try:
