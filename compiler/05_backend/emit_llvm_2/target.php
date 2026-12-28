@@ -34,6 +34,19 @@ final class Llvm2_Target
 		return $services;
 	}
 
+	/** The byte-sink experiment borrows the libc process stream for one synchronous write. */
+	public static function io_stdout(): array
+	{
+		$facts = self::facts();
+		$stdout = $facts['io_stdout'] ?? null;
+		if ($stdout !== ['stdout', 'ptr', 8]
+			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
+			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]) {
+			throw new \RuntimeException('Incompatible Runtime 2 stdout byte-sink ABI');
+		}
+		return $stdout;
+	}
+
 	/** Match the emitted LLVM control layout to the versioned target contract. */
 	public static function owner_control(): void
 	{
@@ -328,6 +341,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/datetime.php')
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
+			. hash_file('sha256', __DIR__ . '/io_stdout.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')

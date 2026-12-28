@@ -1,0 +1,5 @@
+{
+    "name": "runtime-io-sink-proof",
+    "kind": "library",
+    "sources": ["sink.phs"]
+}

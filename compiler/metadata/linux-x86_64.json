@@ -223,6 +223,7 @@
     "filesystem-snapshot",
     "filesystem-stage",
     "filesystem-write",
+    "io-stdout-byte-sink",
     "process-peak-rss",
     "process-current-rss",
     "filesystem-scan-bridge",
@@ -305,6 +306,7 @@
     "condition_alignment": 8,
     "online_processors": 84
   },
+  "io_stdout": ["stdout", "ptr", 8],
   "external": {
     "c_string_length": ["strlen", "i64", ["ptr"]],
     "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],

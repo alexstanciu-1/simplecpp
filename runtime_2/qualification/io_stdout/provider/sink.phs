@@ -1,0 +1,7 @@
+namespace io_proof;
+
+export function write_stdout(const string &$bytes): result_or_false<int> {
+    $count = \io_host_stdout_write($bytes);
+    if ($count < 0) { return false_sentinel; }
+    return $count;
+}

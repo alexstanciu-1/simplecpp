@@ -616,6 +616,7 @@ trait Lowered_Runtime_Calls
 		if (in_array($fn->service_name, ['process-peak-rss', 'process-current-rss'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
+		if ($fn->service_name === 'io-stdout-byte-sink') $this->requirements?->require_at('io-stdout-byte-sink', $site);
 		if ($fn->service_name === 'datetime-sleep') $this->requirements?->require_at('datetime-sleep', $site);
 		if ($fn->service_name === 'datetime-clock') $this->requirements?->require_at('datetime-clock', $site);
 		if (in_array($fn->service_name, ['datetime-utc-calendar', 'datetime-local-calendar'], true)) {

@@ -32,6 +32,7 @@ require_once __DIR__ . '/filesystem_snapshot.php';
 require_once __DIR__ . '/filesystem_stage.php';
 require_once __DIR__ . '/process_peak_rss.php';
 require_once __DIR__ . '/process_current_rss.php';
+require_once __DIR__ . '/io_stdout.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -63,6 +64,7 @@ final class Llvm2_Renderer
 	use Llvm2_Filesystem_Scan_Bridge;
 	use Llvm2_Process_Peak_Rss;
 	use Llvm2_Process_Current_Rss;
+	use Llvm2_Io_Stdout;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -837,6 +839,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.read', 'filesystem.realpath', 'filesystem.scan_framed', 'filesystem.snapshot', 'filesystem.stage'], true)) {
 			return $this->filesystem_text_call($step, $id);
 		}
+		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);

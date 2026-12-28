@@ -41,6 +41,7 @@ final class type_availability
 	private array $runtime_process_rss = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Staged PHP RSS aliases. */
 	private array $runtime_process_usage = [];
+	private ?runtime_function $runtime_io_stdout_write = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -247,6 +248,17 @@ final class type_availability
 		}
 		$this->runtime_process_usage = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Only the isolated byte-sink publisher requests this private host operation. */
+	public function bind_runtime_io_stdout_write(): void
+	{
+		if ($this->library !== 'runtime-io-sink-proof' || $this->runtime_io_stdout_write !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 I/O byte-sink publisher');
+		}
+		$this->runtime_io_stdout_write = new runtime_function('io_host_stdout_write', [type_string::instance()],
+			type_int64::instance(), 'io.stdout_write', '', const_reference_mask: 1, synchronous_reader: true,
+			service_name: 'io-stdout-byte-sink');
 	}
 
 	/** Only the installation publisher supplies the private Linux filesystem adapters. */
@@ -697,6 +709,7 @@ final class type_availability
 		if ($flavor === flavor::php && isset($this->runtime_process_rss[$key])) return $this->runtime_process_rss[$key];
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
+		if ($flavor === flavor::php && $key === 'func:io_host_stdout_write') return $this->runtime_io_stdout_write;
 		if ($flavor === flavor::php) {
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,
