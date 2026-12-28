@@ -922,6 +922,14 @@ export function archived_word(int $input):result<int> {
     }
     return $input;
 }
+export function archived_bool(int $input):result<bool> {
+    if ($input === -1) { return new Exception("archived boolean diagnostic"); }
+    if ($input === -2) {
+        $quotient int = 1 / ($input + 2);
+        return $quotient === 0;
+    }
+    return $input !== 0;
+}
 ''')
     error = 'long archived word diagnostic containing a raw\0byte'
     client = r'''$kept int = 17;
@@ -934,6 +942,13 @@ archived_word(-1);
 take($kept, $error, $ok) = archived_word(0);
 if (!$ok || $error || $kept !== 0) {return 3;}
 if (archived_word(-9223372036854775807 - 1) !== -9223372036854775807 - 1) {return 4;}
+$flag bool = true;
+take($flag, $error, $ok) = archived_bool(-1);
+if ($ok || !$flag || !$error || $error->get_message() !== "archived boolean diagnostic") {return 5;}
+take($flag, $error, $ok) = archived_bool(0);
+if (!$ok || $flag || $error) {return 6;}
+take($flag, $error, $ok) = archived_bool(2);
+if (!$ok || !$flag || $error) {return 7;}
 echo archived_word(4) + 2;
 return 0;'''
     saved = module.copy()
@@ -946,8 +961,11 @@ return 0;'''
         row = metadata['functions']['archived_word']
         assert row['result'] == 'result<int64>' and row['abi'] == 'ordinary-v2'
         assert row['parameters'] == [dict(name='input', mode='value', type='int64')]
+        bool_row = metadata['functions']['archived_bool']
+        assert bool_row['result'] == 'result<bool_t>' and bool_row['abi'] == 'ordinary-v2'
+        assert bool_row['parameters'] == row['parameters']
         assert metadata['target'] == 'Linux-x86_64-lp64-tagged-v1'
-        assert {'authored-result-int', 'canonical-string'} <= set(metadata['services'])
+        assert {'authored-result-int', 'authored-result-bool', 'canonical-string'} <= set(metadata['services'])
 
         archive = work / 'relocated word result'
         original.parent.parent.rename(archive)
@@ -962,6 +980,9 @@ return 0;'''
             check(f'''$kept int = 17;
 try {{ take($kept) = archived_word({value}); return 99; }}
 finally {{ echo $kept; }}''', 1, out, err, name='installed_word_' + mode)
+        check('''$kept bool = true;
+try { take($kept) = archived_bool(-2); return 99; }
+finally { echo $kept ? "preserved" : "replaced"; }''', 1, 'preserved', 'division_by_zero\n', name='installed_bool_guard')
 
         generation = archive / original.parent.name
         [owned] = generation.glob('*.a')
@@ -970,6 +991,7 @@ finally {{ echo $kept; }}''', 1, out, err, name='installed_word_' + mode)
         joined = '\n'.join(path.read_text() for path in (work/'installed_word_result/gen').glob('llvm-*.ll'))
         assert 'declare { i64, i64 } @' + row['symbol'] + '(i64 %p0)' in joined
         assert 'call { i64, i64 } @' + row['symbol'] + '(' in joined and 'trunc i64 %call.' in joined
+        assert 'call { i64, i64 } @' + bool_row['symbol'] + '(' in joined
         product = Path(warm['executable'])
         initial = product.read_bytes()
         contents = owned.read_bytes()
@@ -988,6 +1010,8 @@ finally {{ echo $kept; }}''', 1, out, err, name='installed_word_' + mode)
             ('signature', wrong_row, 'Invalid exported signature'),
             ('value_abi', wrong_target, 'Incompatible canonical value ABI'),
             ('input', wrong_input, 'Invalid parameter in archived_word'),
+            ('bool_input', dict(metadata, functions=metadata['functions'] | {'archived_bool': dict(bool_row, parameters=[
+                dict(name='input', mode='value', type='result<bool_t>')])}), 'Invalid parameter in archived_bool'),
         ):
             data = json.dumps(stale).encode()
             digest = hashlib.sha256(data).hexdigest()

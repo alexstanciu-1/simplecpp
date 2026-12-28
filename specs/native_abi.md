@@ -159,6 +159,8 @@ cover local bindings and synchronous authored calls. With the numeric
 module, authored `result<int32>` uses the same slot and status words.
 Its payload is the signed int32 value extended to that word. Complete any
 checked conversion before publishing the success state.
+Ordinary Runtime 2 packages use `result<int64>` and `result<bool_t>`
+as the exact integer and Boolean output identities for this convention.
 
 The synchronous authored `result_or_false<float>` uses the ordinary split
 carrier. A presence word distinguishes the active float from the false
