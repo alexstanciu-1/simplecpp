@@ -235,6 +235,13 @@ Success publishes the aggregate invocation count. Failure preserves the
 prior destination and leaves the caller's count slot as the last callback
 left it.
 
+Inline typed PHP callbacks also admit by-value snapshots of canonical
+integer, Boolean and text values when preparation selects a synchronous
+regex archive entry. The same proof applies to inline typed table entries.
+The source unit owns the environment and its tagged entry, and the archive
+borrows the existing callable handle. Text captures retain their value at
+the callback argument's written position.
+
 The provider visits subjects in encounter order and snapshots the input
 collection before invoking user code. The running invocation count stays
 private until return or a throwing callback. False returns and throwing
@@ -271,7 +278,7 @@ between a miss and an empty match.
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
-| Replacement | Boxed callback rows, the General callback-table surface, and captured callable profiles beyond the existing synchronous capability. |
+| Replacement | Boxed callback rows, the General callback-table surface, and stored, borrowed, receiver and other capture shapes. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

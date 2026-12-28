@@ -201,6 +201,9 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared result conversion. */
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 
+	/** Prepared by-value captures for an inline synchronous regex argument. */
+	public private(set) bool $regex_capture_snapshot = false;
+
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
 	public private(set) array $borrowed_writes /** list<uint32> */ = [];
 
@@ -257,10 +260,16 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->settle_value($type, null);
 	}
 
+	public function settle_regex_capture_snapshot(): void
+	{
+		$this->regex_capture_snapshot = true;
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->borrowed_writes = [];
+		$this->regex_capture_snapshot = false;
 		$this->conversion = value_conversion::identity;
 	}
 }

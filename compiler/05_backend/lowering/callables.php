@@ -498,8 +498,9 @@ trait Lowered_Closures
 	{
 		$capture_free = $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
+		$regex_capture = $e->regex_capture_snapshot && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED);
 		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
-		elseif (!$capture_free) $this->requirements?->require_at('closures', $e);
+		elseif (!$capture_free && !$regex_capture) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
@@ -515,6 +516,7 @@ trait Lowered_Closures
 			$this->bind_capture_free_callable($slot, $worker->closure_body($e, $entry, $header, $header), $header, $initialize);
 			return;
 		}
+		if ($regex_capture) $this->register_callback_layouts($e->type_def()->signature);
 		$fields = [lowered_layout::BASE => $header->name];
 		$sequence_elements = [];
 		$records = [];
@@ -544,8 +546,8 @@ trait Lowered_Closures
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records);
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage,
-			synchronous_named_callable: $collection_reader);
-		$worker = new self($this->signatures, $this->declarations, requirements: $collection_reader ? $this->requirements : null);
+			synchronous_named_callable: $collection_reader || $regex_capture);
+		$worker = new self($this->signatures, $this->declarations, requirements: $collection_reader || $regex_capture ? $this->requirements : null);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
 		$managed = $env->has_native_fields() || in_array('shared', $fields, true);

@@ -3669,6 +3669,18 @@ final class Preparation
 		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
+	/** The sealed regex entry borrows one owned callable with canonical value snapshots. */
+	private static function prepare_regex_captures(ast_lambda_expression $lambda): void
+	{
+		$type = $lambda->type_def();
+		if ($lambda->captures === [] || $type->borrows_receiver
+			|| Library_Regex_Callback::signature_identity($type->signature) === null) return;
+		foreach ($lambda->captures as $capture) {
+			if ($capture->by_reference || !in_array($capture->type_def(), [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) return;
+		}
+		$lambda->settle_regex_capture_snapshot();
+	}
+
 	/** Resolve a typed literal from its first entry and prepare every entry once. */
 	private function installed_regex_callback_table(ast_expression $argument): ?library_collection
 	{
@@ -3696,7 +3708,10 @@ final class Preparation
 		if ($table === null) return null;
 		$record = $this->runtime_collection($table, $argument);
 		self::standard_literal($argument, $record, function ($operand, $type) use ($first, $prepared) {
-			if ($operand !== $first->key && (!$prepared || $operand !== $first->value)) $this->value($operand, destination: $type);
+			if ($operand !== $first->key && (!$prepared || $operand !== $first->value)) {
+				$this->value($operand, destination: $type);
+				if ($type instanceof owned_callable_type && $operand instanceof ast_lambda_expression) self::prepare_regex_captures($operand);
+			}
 		}, $this->symbols, $this->owner, $this->dependencies);
 		return $table;
 	}
@@ -4099,6 +4114,10 @@ final class Preparation
 					throw new diagnostic($argument->source(), $argument->byte_start(), 'execute_id_slice requires a named vector<int> local or parameter');
 				}
 				$borrows[] = $argument;
+			}
+			if ($alias !== null && $runtime->name() === 'preg_replace_callback' && $slot === 1
+				&& $type instanceof owned_callable_type && $argument instanceof ast_lambda_expression) {
+				self::prepare_regex_captures($argument);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);

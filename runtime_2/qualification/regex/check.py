@@ -546,6 +546,16 @@ def verify(stage, work):
         table_app.mkdir()
         (table_app / 'module.json').write_text(json.dumps(preg_config))
         (table_app / 'main.phs').write_bytes((HERE / 'preg_callback_table.phs').read_bytes())
+        captured = work / 'preg_callback_captures'
+        captured.mkdir()
+        (captured / 'module.json').write_text(json.dumps(preg_config))
+        (captured / 'main.phs').write_bytes((HERE / 'preg_callback_captures.phs').read_bytes())
+        capture_exports = [metadata['functions']['regex\\' + name]['symbol'] for name in (
+            'callback_scalar', 'callback_rules_nullable_offset_named_scalar', 'callback_table_vector', 'callback_rules_scalar',
+        )]
+        for profile in ('debug', 'release'):
+            build(stage, captured, profile, pin, capture_exports)
+
         table_scalar = metadata['functions']['regex\\callback_table_scalar']['symbol']
         for profile in ('debug', 'release'):
             build(stage, table_app, profile, pin, [table_scalar])
@@ -833,8 +843,14 @@ def verify(stage, work):
         (b'$patterns vector<int> = [1]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
         (b'preg_replace_callback("/a/", fn(vector<string> $row) => "x", "a", -1, 0); return 0;', b'Reference argument'),
-        (b'$suffix = "x"; preg_replace_callback("/a/", fn(vector<string> $row) => $row[0].$suffix, "a"); return 0;',
+        (b'$suffix = "x"; $saved function<string(vector<string>)> = fn(vector<string> $row) => $row[0].$suffix; return 0;',
          b'Unavailable runtime service: closures'),
+        (b'$extra float = 2.5; preg_replace_callback("/a/", fn(vector<string> $row): string => (string)$extra, "a"); return 0;',
+         b'Unavailable runtime service: closures'),
+        (b'$suffix = "x"; $table hash<function<string(vector<string>)>,string> = ["/a/" => fn(vector<string> $row): string => $suffix]; return 0;',
+         b'Unavailable runtime service: closures'),
+        (b'$suffix = "x"; preg_replace_callback("/a/", function(vector<string> $row) use (&$suffix): string {return $suffix;}, "a"); return 0;',
+         b'preg_replace_callback requires function'),
         (b'preg_replace_callback_array(["/a/" => fn($row) => "x"], "a"); return 0;', b'Unsupported typed regex callback table'),
         (b'$table hash<function<int(int)>,string>; return 0;', b'Unsupported typed regex callback table'),
         (b'$table hash<function<string(vector<string>)>,int>; return 0;', b'Unsupported typed regex callback table'),
