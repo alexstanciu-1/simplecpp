@@ -104,19 +104,22 @@ final class Library_Inline_Record
 		$sequence = $owner === 'runtime-json-structural' && $record->name() === self::JSON_STAGE;
 		if ($sequence && (!$record->root()->type_availability->publishes_json_sequence_stage()
 			|| self::header($record) !== self::JSON_STAGE_HEADER)) return null;
+		$nullable_offset = Library_Regex_Offset::nullable_producer($record);
+		if ($nullable_offset && self::header($record) !== Library_Regex_Offset::NULLABLE_HEADER) return null;
 		foreach ($record->fields as $field) {
-			if (self::field_type($field->storage_type(), $sequence) === null || !$field->is_readonly || $field->is_private
+			if (self::field_type($field->storage_type(), $sequence, $nullable_offset) === null || !$field->is_readonly || $field->is_private
 				|| $field->is_protected || $field->is_private_set || $field->initializer !== null) return null;
 		}
 		return $record;
 	}
 
 	/** Admit only the canonical field ownership actions already supported by inline storage. */
-	private static function field_type(type_definition $type, bool $sequence): ?string
+	private static function field_type(type_definition $type, bool $sequence, bool $nullable_offset): ?string
 	{
 		if ($type === type_int64::instance()) return 'int64';
 		if ($type === type_bool::instance()) return 'bool_t';
 		if ($type === type_string::instance()) return 'string';
+		if ($nullable_offset && $type === type_nullable_string::instance()) return 'nullable<string>';
 		$identity = library_collection::authored($type)?->name;
 		return $identity === 'vector<string>' || ($sequence && $identity === 'vector<int64>') ? $identity : null;
 	}
@@ -126,8 +129,9 @@ final class Library_Inline_Record
 	{
 		$sequence = $record->name() === self::JSON_STAGE
 			&& $record->root()->type_availability->publishes_json_sequence_stage();
+		$nullable_offset = Library_Regex_Offset::nullable_producer($record);
 		$fields = [];
-		foreach ($record->fields as $name => $field) $fields[] = [$name, self::field_type($field->storage_type(), $sequence)];
+		foreach ($record->fields as $name => $field) $fields[] = [$name, self::field_type($field->storage_type(), $sequence, $nullable_offset)];
 		if (array_all($fields, static fn(array $field): bool => $field[1] === 'int64')) {
 			return ['storage'=>self::STORAGE, 'fields'=>array_column($fields, 0)];
 		}
@@ -147,7 +151,14 @@ final class Library_Inline_Record
 		$storage = $row['storage'] ?? null;
 		$sequence = $module === 'runtime-json-structural' && $name === self::JSON_STAGE;
 		if ($sequence && $row !== self::JSON_STAGE_HEADER) throw $invalid;
-		$types = $sequence ? self::FIELD_TYPES + ['vector<int64>'=>'vector<int>'] : self::FIELD_TYPES;
+		$nullable_offset = $module === Library_Regex_Offset::OWNER && $name === Library_Regex_Offset::NULLABLE_NAME;
+		if ($nullable_offset && ($row !== Library_Regex_Offset::NULLABLE_HEADER
+			|| nullable_type_definition::reserved_layout('nullable_string') === null)) throw $invalid;
+		$types = match (true) {
+			$sequence => self::FIELD_TYPES + ['vector<int64>'=>'vector<int>'],
+			$nullable_offset => self::FIELD_TYPES + ['nullable<string>'=>'?string'],
+			default => self::FIELD_TYPES,
+		};
 		if (count($row) !== 2 || !in_array($storage, [self::STORAGE, self::MANAGED_STORAGE], true)
 			|| !is_array($row['fields'] ?? null) || !array_is_list($row['fields']) || !$row['fields']) throw $invalid;
 		Library_Record::identifier($name);

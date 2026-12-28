@@ -71,8 +71,8 @@ final class library_collection extends type_definition
 	{
 		if (!Library_Regex_Offset::admits($element)) return null;
 		$identity = match ($family) {
-			'vector' => Library_Regex_Offset::VECTOR,
-			'hash' => Library_Regex_Offset::HASH,
+			'vector' => 'vector<' . $element->name . '>',
+			'hash' => 'hash<' . $element->name . ',string>',
 			default => null,
 		};
 		if ($identity === null) return null;
@@ -121,7 +121,10 @@ final class Library_Regex_Callback
 	public const string NULLABLE_NAMED = 'function<string(hash<nullable<string>,string>)>';
 	public const string OFFSET_NUMBERED = 'function<string(vector<regex_offset_capture>)>';
 	public const string OFFSET_NAMED = 'function<string(hash<regex_offset_capture,string>)>';
+	public const string NULLABLE_OFFSET_NUMBERED = 'function<string(vector<regex_nullable_offset_capture>)>';
+	public const string NULLABLE_OFFSET_NAMED = 'function<string(hash<regex_nullable_offset_capture,string>)>';
 	private const array ROWS = [
+		self::NULLABLE_OFFSET_NUMBERED=>Library_Regex_Offset::NULLABLE_VECTOR, self::NULLABLE_OFFSET_NAMED=>Library_Regex_Offset::NULLABLE_HASH,
 		self::OFFSET_NUMBERED=>Library_Regex_Offset::VECTOR, self::OFFSET_NAMED=>Library_Regex_Offset::HASH,
 		self::NUMBERED=>'vector<string>', self::NAMED=>'hash<string,string>',
 		self::NULLABLE_NUMBERED=>'vector<nullable<string>>', self::NULLABLE_NAMED=>'hash<nullable<string>,string>',
@@ -129,6 +132,7 @@ final class Library_Regex_Callback
 	private const array PREFIXES = [
 		self::NUMBERED=>'', self::NAMED=>'named_', self::NULLABLE_NUMBERED=>'nullable_', self::NULLABLE_NAMED=>'nullable_named_',
 		self::OFFSET_NUMBERED=>'offset_', self::OFFSET_NAMED=>'offset_named_',
+		self::NULLABLE_OFFSET_NUMBERED=>'nullable_offset_', self::NULLABLE_OFFSET_NAMED=>'nullable_offset_named_',
 	];
 	private const array SUBJECTS = ['scalar', 'vector', 'int_keys', 'string_keys'];
 
@@ -162,11 +166,20 @@ final class Library_Regex_Callback
 		$kind = self::ROWS[$identity] ?? null;
 		if ($kind === null) return null;
 		$row = match ($identity) {
-			self::OFFSET_NUMBERED, self::OFFSET_NAMED => $offset === null ? null
-				: library_collection::regex_offset_row($offset, $identity === self::OFFSET_NAMED ? 'hash' : 'vector'),
+			self::OFFSET_NUMBERED, self::NULLABLE_OFFSET_NUMBERED => $offset === null ? null : library_collection::regex_offset_row($offset, 'vector'),
+			self::OFFSET_NAMED, self::NULLABLE_OFFSET_NAMED => $offset === null ? null : library_collection::regex_offset_row($offset, 'hash'),
 			default => library_collection::for_identity($kind) ?? library_collection::nullable_regex_row($kind),
 		};
+		if ($row?->name !== $kind) return null;
 		return $row === null ? null : self::type($row);
+	}
+
+	/** @param array<string,ast_file_node> $nominal */
+	public static function installed(string $identity, array $nominal): ?owned_callable_type
+	{
+		$name = in_array($identity, [self::NULLABLE_OFFSET_NUMBERED, self::NULLABLE_OFFSET_NAMED], true)
+			? Library_Regex_Offset::NULLABLE_NAME : Library_Regex_Offset::NAME;
+		return self::placeholder($identity, Library_Regex_Offset::installed_element($nominal, $name));
 	}
 
 	public static function archive_row(type_definition $type): ?library_collection
@@ -185,6 +198,8 @@ final class Library_Regex_Callback
 		if ($plain === self::ROWS[self::NAMED]) return self::NAMED;
 		if ($plain === self::ROWS[self::OFFSET_NUMBERED]) return self::OFFSET_NUMBERED;
 		if ($plain === self::ROWS[self::OFFSET_NAMED]) return self::OFFSET_NAMED;
+		if ($plain === self::ROWS[self::NULLABLE_OFFSET_NUMBERED]) return self::NULLABLE_OFFSET_NUMBERED;
+		if ($plain === self::ROWS[self::NULLABLE_OFFSET_NAMED]) return self::NULLABLE_OFFSET_NAMED;
 		$application = $type instanceof record_type_definition ? $type->application : null;
 		$origin = $application?->origin;
 		$family = $origin?->standard_family;
@@ -378,7 +393,7 @@ enum library_value: string
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
-				if (in_array($collection?->name, [Library_Regex_Offset::VECTOR, Library_Regex_Offset::HASH], true)) return null;
+				if ($collection !== null && Library_Regex_Offset::admits($collection->element)) return null;
 				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
 					return $writable_collection;
 				}
@@ -710,7 +725,7 @@ final class library_function extends runtime_function
 			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2, $writable) : null;
 			$callback = Library_Regex_Callback::slot($module, $key, $index, $runtime_2);
 			if ($type === null && $callback !== null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === $callback) {
-				$type = Library_Regex_Callback::placeholder($callback, Library_Regex_Offset::installed_element($nominal));
+				$type = Library_Regex_Callback::installed($callback, $nominal);
 			}
 			$lock_output = self::filesystem_lock_output_slot($module, $key, $index, $runtime_2)
 				&& $mode === passing_mode::reference && ($slot['type'] ?? null) === 'opaque<file_lock_handle>';
@@ -968,8 +983,8 @@ final class library_package
 				&& $record !== Library_Inline_Record::MYSQLI_STATUS_HEADER) {
 				throw new \RuntimeException('Incompatible Runtime 2 mysqli transaction fields');
 			}
-			if ($name === Library_Regex_Offset::OWNER && $key === Library_Regex_Offset::NAME) {
-				$nominal[$key] = Library_Regex_Offset::read($record);
+			if ($name === Library_Regex_Offset::OWNER && in_array($key, [Library_Regex_Offset::NAME, Library_Regex_Offset::NULLABLE_NAME], true)) {
+				$nominal[$key] = Library_Regex_Offset::read($key, $record);
 			} elseif (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {
 				$nominal[$key] = Library_Inline_Record::read($name, $key, $record);
 				if (Library_Inline_Record::requires_collections($record) && !isset($meta['requires']['collections'])) {

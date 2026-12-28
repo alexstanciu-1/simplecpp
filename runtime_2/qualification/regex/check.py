@@ -270,7 +270,13 @@ def verify(stage, work):
         'storage': 'inline-readonly-managed-v1',
         'fields': [['text', 'string'], ['byte_offset', 'int64']],
     }
-    assert metadata['records'] == {'regex_offset_capture': offset_record}, metadata
+    nullable_offset_record = {
+        'storage': 'inline-readonly-managed-v1',
+        'fields': [['text', 'nullable<string>'], ['byte_offset', 'int64']],
+    }
+    assert metadata['records'] == {
+        'regex_offset_capture': offset_record, 'regex_nullable_offset_capture': nullable_offset_record,
+    }, metadata
     offset_exports = []
     for name in ('split_offsets', 'split_offsets_limit', 'split_offsets_flags'):
         row = metadata['functions']['regex\\' + name]
@@ -442,6 +448,8 @@ def verify(stage, work):
         ('nullable_named', 'function<string(hash<nullable<string>,string>)>'),
         ('offset', 'function<string(vector<regex_offset_capture>)>'),
         ('offset_named', 'function<string(hash<regex_offset_capture,string>)>'),
+        ('nullable_offset', 'function<string(vector<regex_nullable_offset_capture>)>'),
+        ('nullable_offset_named', 'function<string(hash<regex_nullable_offset_capture,string>)>'),
     ):
         typed_callback_rows[shape] = []
         for family, result_type in (
@@ -461,6 +469,7 @@ def verify(stage, work):
             ('preg_callback_nullable', False, typed_callback_rows['nullable'] + typed_callback_rows['nullable_named']),
             ('preg_callback_offset', False, typed_callback_rows['offset']),
             ('preg_callback_offset_named', False, typed_callback_rows['offset_named']),
+            ('preg_callback_nullable_offset', False, typed_callback_rows['nullable_offset'] + typed_callback_rows['nullable_offset_named']),
         ):
             callback_app = work / name
             callback_app.mkdir()
@@ -469,10 +478,35 @@ def verify(stage, work):
             for profile in ('debug', 'release'):
                 build(stage, callback_app, profile, pin, symbols)
 
+        nullable_offsets = work / 'preg_callback_nullable_offset'
+        nullable_offsets_debug = nullable_offsets / '.scpp/debug/compiler/generated/llvm-manifest.json'
+        nullable_offsets_prior = nullable_offsets_debug.read_bytes()
+        manifest_ir = json.loads(nullable_offsets_prior)
+        ir = '\n'.join((nullable_offsets_debug.parent / source).read_text() for source in manifest_ir['sources'].values())
+        assert '%r_regex_nullable_offset_capture = type { [3 x i64], i64 }' in ir
+        assert '@physical.r_regex_nullable_offset_capture = private constant %physical {i64 32, i64 8,' in ir
+        assert 'ptr @physical.nullable_string' in ir
+
         callback_source = (HERE / 'callback_numbered_failure.phs').read_bytes()
         nullable_source = callback_source.replace(b'vector<string>', b'vector<?string>')
         offset_source = callback_source.replace(b'vector<string>', b'vector<regex_offset_capture>')
         named_offset_source = callback_source.replace(b'vector<string>', b'hash<regex_offset_capture,string>')
+        for shape, payload in [('numbered', b'vector<regex_nullable_offset_capture>'),
+                               ('named', b'hash<regex_nullable_offset_capture,string>')]:
+            source = callback_source.replace(b'vector<string>', payload)
+            for label, flags in [('missing', b''), ('offset_only', b', 256'), ('nullable_only', b', 512'),
+                                 ('unknown', b', 769'), ('exact', b', PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL')]:
+                error = b'regex limit must be -1 or nonnegative\n' if label == 'exact' else b'capture flags do not match callback row\n'
+                case = work / f'nullable_offset_{shape}_{label}'
+                case.mkdir()
+                (case / 'module.json').write_text(json.dumps(preg_config))
+                (case / 'main.phs').write_bytes(source.replace(b', 256)', flags + b')'))
+                for profile in ([], ['--release']):
+                    compiled = invoke(stage / 'scpp', 'build', case, *profile)
+                    assert compiled.returncode == 0, compiled.stderr
+                    result = invoke(Path(compiled.stdout.decode().strip()))
+                    assert (result.returncode, result.stdout, result.stderr) == (1, b'prior:97', error), result
+
         for name, source, error in (
             ('callback_bad_flags', callback_source, b'capture flags do not match callback row\n'),
             ('offset_callback_wrong_flags', offset_source.replace(b', $count, 256)', b', $count, 768)'),
@@ -534,7 +568,8 @@ def verify(stage, work):
         'name': 'unqualified_capture_collection', 'kind': 'library', 'sources': ['main.phs'],
         'dependencies': {'runtime': {'modules': ['regex']}},
     }))
-    for shape in ('vector<?string>', 'hash<?string,string>', 'hash<regex_offset_capture,string>'):
+    for shape in ('vector<?string>', 'hash<?string,string>', 'hash<regex_offset_capture,string>',
+                  'vector<regex_nullable_offset_capture>', 'hash<regex_nullable_offset_capture,string>'):
         (cell_library / 'main.phs').write_text(f'export function cells(const {shape} &$row): int {{return count($row);}}')
         denied = invoke(stage / 'scpp', 'build', cell_library)
         assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
@@ -670,8 +705,8 @@ def verify(stage, work):
         (b'preg_replace_callback("/a/", fn($row) => "x", "a"); return 0;', b'Mixed regex callback rows are unavailable'),
         (b'$row function<string(hash<regex_offset_capture,int>)>; return 0;',
          b'Unsupported callback signature component'),
-        (b'$row function<string(vector<regex_nullable_offset_capture>)>; return 0;',
-         b'Unknown or unsupported type: regex_nullable_offset_capture'),
+        (b'$row function<string(hash<regex_nullable_offset_capture,int>)>; return 0;',
+         b'Unsupported callback signature component'),
         (b'regex_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'callback'),
         (b'$patterns vector<string> = ["/a/"]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
@@ -767,7 +802,11 @@ def verify(stage, work):
         ([['text', 'int64'], ['byte_offset', 'int64']], b'Incompatible Runtime 2 regex offset record'),
         (None, b'Invalid parameter in regex\\callback_offset_int_keys'),
     ):
-        records = {} if fields is None else {'regex_offset_capture': dict(offset_record, fields=fields)}
+        records = dict(metadata['records'])
+        if fields is None:
+            del records['regex_offset_capture']
+        else:
+            records['regex_offset_capture'] = dict(offset_record, fields=fields)
         malformed = json.dumps(dict(metadata, records=records)).encode()
         malformed_pin = hashlib.sha256(malformed).hexdigest()
         candidate = package / malformed_pin
@@ -779,6 +818,28 @@ def verify(stage, work):
             rejected = invoke(stage / 'scpp', 'build', offsets)
             assert rejected.returncode == 1 and error in rejected.stderr, rejected
             assert offset_debug.read_bytes() == offset_prior
+
+    for fields, error in (
+        ([['text', 'string'], ['byte_offset', 'int64']], b'Incompatible Runtime 2 regex offset record'),
+        ([['byte_offset', 'int64'], ['text', 'nullable<string>']], b'Incompatible Runtime 2 regex offset record'),
+        (None, b'Invalid parameter in regex\\callback_nullable_offset_int_keys'),
+    ):
+        records = dict(metadata['records'])
+        if fields is None:
+            del records['regex_nullable_offset_capture']
+        else:
+            records['regex_nullable_offset_capture'] = dict(nullable_offset_record, fields=fields)
+        corrupt = json.dumps(dict(metadata, records=records)).encode()
+        corrupt_pin = hashlib.sha256(corrupt).hexdigest()
+        candidate = package / corrupt_pin
+        candidate.mkdir()
+        (candidate / 'interface.json').write_bytes(corrupt)
+        for artifact in (implementation, engine):
+            os.link(artifact, candidate / artifact.name)
+        with replaced(package / 'module.json', json.dumps(dict(json.loads(package_stamp), publication=corrupt_pin)).encode()):
+            rejected = invoke(stage / 'scpp', 'build', nullable_offsets)
+            assert rejected.returncode == 1 and error in rejected.stderr, rejected
+            assert nullable_offsets_debug.read_bytes() == nullable_offsets_prior
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
     wrong_interface = json.dumps(wrong).encode()

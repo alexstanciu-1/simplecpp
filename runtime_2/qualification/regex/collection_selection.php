@@ -40,3 +40,24 @@ if (!$offsets->needs_collections() || $offsets->supports_collections(['hash'=>'D
 	|| !$offsets->supports_collections(['vector'=>'List'])) {
 	throw new \RuntimeException('Expected PHP split offsets to bind the standard vector family');
 }
+
+foreach ([
+	'callback_nullable_offset_scalar'=>['vector'=>'List'],
+	'callback_nullable_offset_named_scalar'=>['hash'=>'Dict'],
+] as $name => $collections) {
+	$function = $package->exports['func:regex\\' . $name];
+	if (!$function->needs_collections() || !$function->supports_collections($collections)
+		|| $function->supports_collections(array_diff_key(['vector'=>'List', 'hash'=>'Dict'], $collections))) {
+		throw new \RuntimeException("Expected $name to bind only its corresponding capture row family");
+	}
+}
+
+foreach ([['runtime-foreign', Library_Regex_Offset::NULLABLE_NAME], ['runtime-regex', 'nullable_offset_lookalike']] as [$owner, $name]) {
+	try {
+		Library_Inline_Record::read($owner, $name, Library_Regex_Offset::NULLABLE_HEADER);
+	} catch (\RuntimeException $error) {
+		if ($error->getMessage() === "Invalid Runtime 2 inline record interface: $name") continue;
+		throw $error;
+	}
+	throw new \RuntimeException("Nullable field escaped the exact regex record scope: $owner/$name");
+}

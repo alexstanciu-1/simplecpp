@@ -9,6 +9,9 @@ final class Library_Regex_Offset
 	public const string NAME = 'regex_offset_capture';
 	public const string HASH = 'hash<regex_offset_capture,string>';
 	public const string VECTOR = 'vector<regex_offset_capture>';
+	public const string NULLABLE_NAME = 'regex_nullable_offset_capture';
+	public const string NULLABLE_HASH = 'hash<regex_nullable_offset_capture,string>';
+	public const string NULLABLE_VECTOR = 'vector<regex_nullable_offset_capture>';
 	public const string RESULT = 'result_or_false<vector<regex_offset_capture>>';
 	public const string SERVICE = 'authored-sentinel-vector-regex-offset';
 	public const string OWNER = 'runtime-regex';
@@ -17,15 +20,27 @@ final class Library_Regex_Offset
 		'fields'=>[['text', 'string'], ['byte_offset', 'int64']],
 	];
 
+	public const array NULLABLE_HEADER = [
+		'storage'=>Library_Inline_Record::MANAGED_STORAGE,
+		'fields'=>[['text', 'nullable<string>'], ['byte_offset', 'int64']],
+	];
+
+	public static function nullable_producer(ast_record_declaration $record): bool
+	{
+		return $record->name() === self::NULLABLE_NAME && $record->root()->type_availability->publishes_preg_matches()
+			&& nullable_type_definition::reserved_layout('nullable_string') !== null;
+	}
+
 	/** @var \WeakMap<ast_record_declaration,true>|null */
 	private static ?\WeakMap $installed = null;
 
 	/** The producer and the selected archive projection are the only sources of this identity. */
 	public static function admits(type_definition $type): bool
 	{
-		if (!$type instanceof record_type_definition || $type->name !== self::NAME) return false;
+		if (!$type instanceof record_type_definition) return false;
 		$record = $type->declaration;
-		return isset(self::$installed[$record]) || $record->root()->type_availability->publishes_preg_matches();
+		return isset(self::$installed[$record]) || ($type->name === self::NAME && $record->root()->type_availability->publishes_preg_matches())
+			|| self::nullable_producer($record);
 	}
 
 	private static function endpoint(?string $module, string $key): bool
@@ -48,19 +63,40 @@ final class Library_Regex_Offset
 		return $record;
 	}
 
-	public static function read(array $header): ast_file_node
+	/** The nullable offset record is published only by the exact callback parameter. */
+	public static function callback_record(ast_function_declaration $fn, ast_parameter_declaration $parameter, int $index): ?ast_record_declaration
 	{
-		if ($header !== self::HEADER) throw new \RuntimeException('Incompatible Runtime 2 regex offset record');
-		$file = Library_Inline_Record::read(self::OWNER, self::NAME, $header);
+		$availability = $fn->root()->type_availability;
+		if (!$availability->publishes_preg_matches()) return null;
+		$identity = Library_Regex_Callback::slot($availability->library, $fn->name(), $index, true);
+		if ($identity !== Library_Regex_Callback::NULLABLE_OFFSET_NUMBERED && $identity !== Library_Regex_Callback::NULLABLE_OFFSET_NAMED) return null;
+		$type = $parameter->type_def();
+		$row = $type instanceof owned_callable_type ? library_collection::authored($type->signature->inputs[0]) : null;
+		$record = $row === null ? null : Library_Inline_Record::producer_record($row->element, self::OWNER);
+		if ($record === null || Library_Inline_Record::header($record) !== self::NULLABLE_HEADER) {
+			throw new \RuntimeException('Incompatible Runtime 2 nullable regex offset record');
+		}
+		return $record;
+	}
+
+	public static function read(string $name, array $header): ast_file_node
+	{
+		$expected = match ($name) {
+			self::NAME => self::HEADER,
+			self::NULLABLE_NAME => self::NULLABLE_HEADER,
+			default => null,
+		};
+		if ($header !== $expected) throw new \RuntimeException('Incompatible Runtime 2 regex offset record');
+		$file = Library_Inline_Record::read(self::OWNER, $name, $header);
 		self::$installed ??= new \WeakMap();
 		self::$installed[$file->declaration_nodes[0]] = true;
 		return $file;
 	}
 
 	/** @param array<string,ast_file_node> $nominal */
-	public static function installed_element(array $nominal): ?type_definition
+	public static function installed_element(array $nominal, string $name = self::NAME): ?type_definition
 	{
-		return ($nominal[self::NAME] ?? null)?->declaration_nodes[0]->type_definition();
+		return ($nominal[$name] ?? null)?->declaration_nodes[0]->type_definition();
 	}
 
 	/** @param array<string,ast_file_node> $nominal */

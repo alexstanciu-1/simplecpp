@@ -31,7 +31,9 @@ final class Library_Record
 				$owner = $file->type_availability->library;
 				$opaque = Library_Opaque_Record::result($family->return_type_def(), $owner, true);
 				if ($opaque !== null) $records[$opaque->name()] = ['storage'=>Library_Opaque_Record::STORAGE];
-				foreach ($family->parameters as $parameter) {
+				foreach ($family->parameters as $index => $parameter) {
+					$capture = Library_Regex_Offset::callback_record($family, $parameter, $index);
+					if ($capture !== null) $records[$capture->name()] = Library_Inline_Record::header($capture);
 					$opaque = Library_Opaque_Record::record($parameter->type_def(), $owner, true);
 					if ($opaque !== null) $records[$opaque->name()] = ['storage'=>Library_Opaque_Record::STORAGE];
 				}
