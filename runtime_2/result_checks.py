@@ -1264,6 +1264,13 @@ $kept int = 17;
 try { $kept = (int)forward_word(-1); }
 finally { echo $kept; }
 ''', code=1, out='17', err='carrier_no_value\n')
+        case('word_result_text', '''
+$minimum = forward_word(-9223372036854775807-1);
+echo (string)$minimum, "|", (string)forward_word(0);
+$kept string = "keep";
+try { $kept = (string)forward_word(-1); }
+finally { echo "|", $kept; }
+''', code=1, out='-9223372036854775808|0|keep', err='carrier_no_value\n')
         case('word_result_acquisition', '''
 $kept int = 17;
 try { take($kept) = forward_word(-1); }

@@ -383,10 +383,20 @@ trait Lowered_Carriers
 		$type = $source->type_def();
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
 		$operand = $this->evaluate_carrier($source, $read);
+		$payload_conversion = $conversion & ~value_conversion::EXTRACT;
+		$formatter = $target === type_string::instance() ? match ($payload_conversion) {
+			value_conversion::format_bool_t => 'bool',
+			value_conversion::format_int64 => 'int64',
+			value_conversion::format_float64 => 'binary64',
+			default => null,
+		} : null;
 		if ($operand->storage === carrier_storage::result_word && $this->authored_word_result($operand->place()->type)
-			&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
+			&& ($formatter !== null || in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true))) {
 			$word = $this->carrier_word($operand, false);
-			$this->function->store($out, $this->convert_word($target, $type->payload_type, $conversion & ~value_conversion::EXTRACT, $word));
+			if ($formatter !== null) {
+				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
+				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
+			} else $this->function->store($out, $this->convert_word($target, $type->payload_type, $payload_conversion, $word));
 			return;
 		}
 		if ($operand->storage === carrier_storage::split) {
@@ -398,14 +408,7 @@ trait Lowered_Carriers
 				return;
 			}
 			if ($this->split_sentinel($type)) {
-				$payload_conversion = $conversion & ~value_conversion::EXTRACT;
-				$formatter = match ($payload_conversion) {
-					value_conversion::format_bool_t => 'bool',
-					value_conversion::format_int64 => 'int64',
-					value_conversion::format_float64 => 'binary64',
-					default => null,
-				};
-				if ($target === type_string::instance() && $formatter !== null) {
+				if ($formatter !== null) {
 					if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
 					$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
 					return;
