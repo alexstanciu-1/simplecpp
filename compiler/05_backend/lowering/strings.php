@@ -814,7 +814,8 @@ trait Lowered_String_Output
 			return;
 		}
 		$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
-		if (self::reserved_text_sentinel($type)) {
+		if (self::reserved_text_sentinel($type)
+			|| ($slot->type === 'nullable_string' && carrier_storage::reserved_layout($slot->type) !== null)) {
 			$this->begin_flow();
 			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
 			$this->on_success($present,

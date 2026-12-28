@@ -193,6 +193,17 @@ echo "ok";
         ):
             case('authored_nullable_text_peer_'+label, f'echo {expr};',
                  code=1, out=out, err='carrier_no_value\n')
+        case('authored_nullable_text_output', r'''
+function binary_text():result_or_bool<?string> {return "a\0b";}
+$f=nullable_text_sentinel(0); $t=nullable_text_sentinel(1);
+$n=nullable_text_sentinel(2); $b=binary_text();
+echo $f,"|",$t,"|",$n,"|",$b,"|",(string)$f,"|",(string)$t,"|",(string)$b;
+''', out='false|true||a\0b|false|true|a\0b')
+        case('authored_nullable_text_empty_cast', '''
+$kept="prior";
+try {$kept=(string)nullable_text_sentinel_forward(2);}
+finally {echo $kept;}
+''', code=1, out='Fprior', err='carrier_no_value\n')
         case('authored_record_result', '''$item ResultItem; $item->id=1;
 take($item,$err,$ok)=relay_result_item(7,2);
 echo "S",$item->id,"|",$item->text;

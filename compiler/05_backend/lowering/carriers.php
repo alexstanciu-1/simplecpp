@@ -465,7 +465,8 @@ trait Lowered_Carriers
 	{
 		$target = $cast->type_def();
 		if ($cast->alternative_conversion === value_conversion::format_bool_t
-			&& $this->split_sentinel($cast->operand->type_def())) {
+			&& ($this->split_sentinel($cast->operand->type_def())
+				|| ($cast->operand->has_projected_sentinel() && $this->requirements?->provides('canonical-string')))) {
 			$this->function->instructions[] = new lowered_string_format($out, 'bool', $word);
 			return;
 		}
