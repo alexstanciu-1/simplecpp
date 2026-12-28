@@ -560,6 +560,82 @@ function no():result_or_bool<unique<Ticket>> {
         source.unlink()
 
 
+
+def checked_vector_string_results(case, verify_ir, inject, work, module):
+    import json
+    config = work/'config.json'
+    original_config = config.read_bytes()
+    source = work/'app/vector_result_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
+    source.write_text('''function fetch_vector_result(int $state,int &$calls):result<vector<string>> {
+    ++$calls;
+    echo "S";
+    if ($state<0) {return new Exception("producer declined");}
+    if ($state===0) {$empty vector<string> = []; return $empty;}
+    $items vector<string> = ["copied long text in a successful result","a second long text in the same vector result"];
+    return $items;
+}
+function relay_vector_result(int $state,int $divisor,int &$calls):result<vector<string>> {
+    try {return fetch_vector_result($state,$calls);}
+    finally {echo "F",8/$divisor;}
+}
+''')
+    try:
+        case('authored_vector_string_result', '''
+$calls=0;
+$existing vector<string> = ["preserved"];
+$r=relay_vector_result(1,2,$calls);
+if (!(take($first)=$r)) {return 1;}
+$first[0]="changed";
+if (!(take($second)=$r)) {return 2;}
+if ($second[0]!=="copied long text in a successful result" || count($second)!==2 || $calls!==1) {return 3;}
+$miss=relay_vector_result(-1,2,$calls);
+take($existing,$error,$ok)=$miss;
+if ($ok || $existing[0]!=="preserved" || $calls!==2 || $error->get_message()!=="producer declined") {return 4;}
+if ($error->get_line()!==4 || $error->get_file()!=="app/vector_result_provider.phs" || $miss->error()->get_line()!==4) {return 5;}
+$fresh vector<string> = fetch_vector_result(1,$calls);
+$copied vector<string> = $r;
+$copied[1]="edit";
+if (count($fresh)!==2 || $second[1]!=="a second long text in the same vector result" || $calls!==3) {return 6;}
+take($existing,$error,$ok)=fetch_vector_result(0,$calls);
+if (!$ok || $error || !empty($existing) || $calls!==4) {return 7;}
+echo "ok";
+''', out='SF4SF4SSok')
+        for label, lookup, trace in (
+            ('fresh', 'fetch_vector_result(-1,$calls)', ''),
+            ('stored', '$miss', '$miss=fetch_vector_result(-1,$calls);'),
+        ):
+            case('authored_vector_string_checked_' + label, f'''
+$calls=0;
+$existing vector<string> = ["preserved"];
+{trace}
+try {{$staged vector<string> = {lookup}; $existing=$staged;}}
+catch (Exception $failure) {{echo "unexpected";}}
+finally {{echo "Q",$calls,$existing[0];}}
+''', code=1, out='SQ1preserved', err='carrier_no_value\n')
+        case('authored_vector_string_cancel', '''
+$calls=0;
+$existing vector<string> = ["preserved"];
+try {take($existing)=relay_vector_result(1,0,$calls);}
+finally {echo "K",$calls,$existing[0];}
+''', code=1, out='SFK1preserved', err='division_by_zero\n')
+        case('authored_vector_string_acquire', '''
+$calls=0;
+$existing vector<string> = ["preserved"];
+try {take($existing)=relay_vector_result(1,2,$calls);}
+finally {echo "K",$calls,count($existing),"|",$existing[0];}
+''', out='SF4K12|copied long text in a successful result')
+        verify_ir('authored_vector_string_acquire', 1, 'SF4K11|preserved', 'allocation_failed\n',
+                  lambda ir: inject(ir,1) if 'define i64 @fn_fetch_vector_result(' in ir else ir, provider=True)
+    finally:
+        module.clear()
+        module.update(original_module)
+        config.write_bytes(original_config)
+        source.unlink()
+
+
 def root_value_throws(case, verify_ir, inject, work, module, build):
     source = work/'app/root_value_throw_provider.phs'
     original = module.copy()

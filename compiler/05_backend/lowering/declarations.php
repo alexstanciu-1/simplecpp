@@ -713,6 +713,9 @@ final class Lowered_Declarations
 			if (Generic_Policy::projected_locals() && isset($fields['error']) && aggregate_result_type_definition::authored_owner($type)) {
 				$checked_result_service = 'authored-result-owner';
 			}
+			if (Generic_Policy::projected_locals() && isset($fields['error']) && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
+				$checked_result_service = 'authored-result-vector-string';
+			}
 			$unique_transport = Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_unique($optional->family, $type)
 				? 'authored-unique-results' : null;
 			if ($unique_transport !== null && isset($fields['error'])) $checked_result_service = $unique_transport;

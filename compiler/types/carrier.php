@@ -816,6 +816,14 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
 	}
 
+	/** Check the published result shape without replacing the applied collection identity. */
+	public static function authored_collection(string $family, type_definition $type): bool
+	{
+		$collection = library_collection::authored($type);
+		return $collection !== null && defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
+			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>']);
+	}
+
 	/** Source publication requires a complete transfer strategy for the success slot. */
 	public static function eligible(type_definition $type): bool
 	{

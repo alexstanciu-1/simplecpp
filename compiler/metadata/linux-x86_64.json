@@ -150,6 +150,7 @@
     "authored-result-nullable-float",
     "authored-result-nullable-string",
     "authored-result-record",
+    "authored-result-vector-string",
     "authored-result-enum",
     "authored-result-owner",
     "authored-unique-results",
