@@ -33,6 +33,7 @@ final class library_collection extends type_definition
 		'vector<int64>' => ['vector', type_int64::class, null],
 		'hash<string,int64>' => ['hash', type_string::class, type_int64::class],
 		'hash<string,string>' => ['hash', type_string::class, type_string::class],
+		'hash<vector<string>,string>' => ['hash', 'vector<string>', type_string::class],
 	];
 
 	private function __construct(string $identity, public private(set) string $family,
@@ -498,6 +499,7 @@ final class library_function extends runtime_function
 			'regex\\preg_all_numbered', 'regex\\preg_all_numbered_flags', 'regex\\preg_all_numbered_from' => 'vector<vector<string>>',
 			'regex\\preg_named', 'regex\\preg_named_flags', 'regex\\preg_named_from' => 'hash<string,string>',
 			'regex\\preg_all_named_rows', 'regex\\preg_all_named_rows_flags', 'regex\\preg_all_named_rows_from' => 'vector<hash<string,string>>',
+			'regex\\preg_all_named_columns', 'regex\\preg_all_named_columns_flags', 'regex\\preg_all_named_columns_from' => 'hash<vector<string>,string>',
 			default => null,
 		};
 	}

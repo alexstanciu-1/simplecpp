@@ -1,0 +1,64 @@
+namespace regex;
+
+function collect_php_named_columns(const string &$pattern, const string &$subject, int $offset,
+                                   hash<vector<string>,string> &$output): result_or_false<int> {
+    $columns vector<vector<string>> = [];
+    $aliases hash<string,int> = [];
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    $flags = 0;
+    $hits = 0;
+    try {
+        if (!initialize_declared_columns($code, $columns)) {return false_sentinel;}
+        $stride = 0;
+        $status = 0;
+        $names = \regex_pcre2_repeat_names($code, $stride, $status);
+        if ($status !== 0) {return false_sentinel;}
+        $aliases = capture_names_by_group($names, 0, $stride);
+        for (;;) {
+            $offsets = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $count = strlen($offsets) >> 4;
+            if ($count === 0) {break;}
+            append_numbered_columns($offsets, $subject, $count, $hits, $columns);
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+
+    $width = count($columns);
+    for ($group = 0; $group < $width; ++$group) {
+        $column = $columns[$group];
+        // An alias keeps its first insertion position and selects its rightmost column.
+        if ($aliases->has($group)) {$output[$aliases[$group]] = $column;}
+        $output[(string)$group] = $column;
+    }
+    return $hits;
+}
+
+export function preg_all_named_columns_from(const string &$pattern, const string &$subject, hash<vector<string>,string> &$matches,
+                                           int $flags, int $offset): result_or_false<int> {
+    \regex_require_named_columns_order($flags === 0 || $flags === 1);
+    $columns hash<vector<string>,string> = [];
+    take($hits, $present) = collect_php_named_columns($pattern, $subject, $offset, $columns);
+    if (!$present) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($columns);
+    return $hits;
+}
+
+export function preg_all_named_columns_flags(const string &$pattern, const string &$subject, hash<vector<string>,string> &$matches,
+                                            int $flags): result_or_false<int> {
+    return preg_all_named_columns_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_named_columns(const string &$pattern, const string &$subject,
+                                      hash<vector<string>,string> &$matches): result_or_false<int> {
+    return preg_all_named_columns_from($pattern, $subject, $matches, 0, 0);
+}

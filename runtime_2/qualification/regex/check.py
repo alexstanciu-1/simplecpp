@@ -208,8 +208,23 @@ def verify(stage, work):
         assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
         assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':'vector<hash<string,string>>'}, row
         preg_rows_exports.append(row['symbol'])
-    build(stage, preg_rows, 'debug', pin, preg_rows_exports)
-    build(stage, preg_rows, 'release', pin, preg_rows_exports)
+    preg_rows_debug, preg_rows_program = build(stage, preg_rows, 'debug', pin, preg_rows_exports[1:])
+    prior_preg_rows = preg_rows_debug.read_bytes()
+    build(stage, preg_rows, 'release', pin, preg_rows_exports[1:])
+
+    preg_columns = work / 'preg_columns'
+    preg_columns.mkdir()
+    (preg_columns / 'module.json').write_text(json.dumps(preg_config))
+    (preg_columns / 'main.phs').write_bytes((HERE / 'preg_named_columns.phs').read_bytes())
+    preg_columns_exports = []
+    for name in ('preg_all_named_columns', 'preg_all_named_columns_flags', 'preg_all_named_columns_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+        assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':'hash<vector<string>,string>'}, row
+        preg_columns_exports.append(row['symbol'])
+    preg_columns_debug, preg_columns_program = build(stage, preg_columns, 'debug', pin, preg_columns_exports)
+    prior_preg_columns = preg_columns_debug.read_bytes()
+    build(stage, preg_columns, 'release', pin, preg_columns_exports)
 
     plain_flags_error = b'unsupported match flags\n'
     for fixture, output, error in (
@@ -217,16 +232,24 @@ def verify(stage, work):
         ('preg_all_flags_failure', b'prior:kept:77:1', plain_flags_error),
         ('preg_named_flags_failure', b'held:77:1', plain_flags_error),
         ('preg_named_rows_order_failure', b'value:77:1', b'preg_match_all named rows require PREG_SET_ORDER\n'),
+        ('preg_named_rows_default_order', b'value:77', b'preg_match_all named rows require PREG_SET_ORDER\n'),
+        ('preg_named_columns_order_failure', b'value:77:1', b'preg_match_all named columns require PREG_PATTERN_ORDER\n'),
     ):
         flags_failure = work / fixture
         flags_failure.mkdir()
         (flags_failure / 'module.json').write_text(json.dumps(preg_config))
         (flags_failure / 'main.phs').write_bytes((HERE / f'{fixture}.phs').read_bytes())
-        for flags in ([], ['--release']):
+        for profile in ('debug', 'release'):
+            flags = ['--release'] if profile == 'release' else []
             result = invoke(stage / 'scpp', 'build', flags_failure, *flags)
             assert result.returncode == 0, result.stderr
             failure = invoke(Path(result.stdout.decode().strip()))
             assert (failure.returncode, failure.stdout, failure.stderr) == (1, output, error), failure
+            if fixture == 'preg_named_rows_default_order':
+                generated = flags_failure / '.scpp' / profile / 'compiler/generated'
+                data = json.loads((generated / 'llvm-manifest.json').read_bytes())
+                ir = '\n'.join((generated / path).read_text() for path in data['sources'].values())
+                assert '@' + preg_rows_exports[0] + '(' in ir, preg_rows_exports[0]
 
     lookalike = work / 'writable_lookalike'
     lookalike.mkdir()
@@ -238,6 +261,7 @@ def verify(stage, work):
         ('preg_all_numbered', 'vector<vector<string>>'),
         ('preg_named', 'hash<string,string>'),
         ('preg_all_named_rows', 'vector<hash<string,string>>'),
+        ('preg_all_named_columns', 'hash<vector<string>,string>'),
     ):
         (lookalike / 'provider.phs').write_text(
             f'namespace regex;\nexport function {name}(const string &$pattern, const string &$subject, '
@@ -279,6 +303,10 @@ def verify(stage, work):
         reject(b'Argument count mismatch')
     with replaced(main, b'$captures vector<hash<string,int>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures hash<string,string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures hash<vector<string>,string>; preg_match_all_named_columns("/a/", "a", $captures); return 0;\n'):
+        reject(b'preg_match_all_named_columns')
     with replaced(main, b'$captures vector<string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'preg_match_all("/a/", "a"); return 0;\n'):
@@ -349,6 +377,15 @@ def verify(stage, work):
         assert preg_named_debug.read_bytes() == prior_preg_named
         previous = invoke(preg_named_program)
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
+        for case_app, case_debug, case_program, manifest_before in (
+            (preg_rows, preg_rows_debug, preg_rows_program, prior_preg_rows),
+            (preg_columns, preg_columns_debug, preg_columns_program, prior_preg_columns),
+        ):
+            rejected = invoke(stage / 'scpp', 'build', case_app)
+            assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
+            assert case_debug.read_bytes() == manifest_before
+            previous = invoke(case_program)
+            assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
     with replaced(engine, engine.read_bytes() + b' '):
         reject(b'Missing or stale archive for runtime-regex')
         assert debug.read_bytes() == prior

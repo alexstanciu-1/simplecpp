@@ -26,3 +26,11 @@ if (!$named->needs_collections() || $named->supports_collections(['vector'=>'Lis
 	|| !$named->supports_collections(['hash'=>'Dict'])) {
 	throw new \RuntimeException('Expected PHP named matches to bind the standard hash family');
 }
+
+foreach (['preg_all_named_rows', 'preg_all_named_columns'] as $name) {
+	$function = $package->exports['func:regex\\' . $name];
+	if (!$function->needs_collections() || $function->supports_collections(['hash'=>'Dict'])
+		|| $function->supports_collections(['vector'=>'List']) || !$function->supports_collections(['vector'=>'List', 'hash'=>'Dict'])) {
+		throw new \RuntimeException('Expected PHP named match-all to bind both standard collection families');
+	}
+}

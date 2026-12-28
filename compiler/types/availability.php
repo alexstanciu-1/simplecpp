@@ -55,6 +55,7 @@ final class type_availability
 	private const array REGEX_PREG_VARIANTS = [
 		'hash<string,string>' => 'preg_match_named',
 		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
+		'hash<vector<string>,string>' => 'preg_match_all_named_columns',
 	];
 
 	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
@@ -315,6 +316,8 @@ final class type_availability
 				type_void::instance(), 'regex.require_plain_match_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_named_rows_order' => new runtime_function('regex_require_named_rows_order', [type_bool::instance()],
 				type_void::instance(), 'regex.require_named_rows_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_named_columns_order' => new runtime_function('regex_require_named_columns_order', [type_bool::instance()],
+				type_void::instance(), 'regex.require_named_columns_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_search' => new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
 				$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_numbered' => new runtime_function('regex_pcre2_numbered', [$text, $text, $word, $word, $word, $word],
@@ -1049,7 +1052,7 @@ final class type_availability
 			$name = substr($key, 5);
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all' => $flavor === flavor::php,
-				'preg_match_named', 'preg_match_all_named_rows' => false,
+				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];

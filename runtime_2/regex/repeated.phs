@@ -34,6 +34,28 @@ function next_repeated(const string &$subject, int $size, int $code, int $data, 
     return "";
 }
 
+function initialize_declared_columns(int $code, vector<vector<string>> &$columns): bool {
+    $groups = \regex_pcre2_repeat_capture_count($code);
+    if ($groups < 0) {return false;}
+    $empty vector<string> = [];
+    for ($group = 0; $group <= $groups; ++$group) {$columns[] = $empty;}
+    return true;
+}
+
+function append_numbered_columns(const string &$offsets, const string &$subject, int $count, int $hits,
+                                 vector<vector<string>> &$columns): void {
+    // In General pattern order, a higher capture number can appear on a later hit.
+    $width = count($columns);
+    for (; $width < $count; ++$width) {
+        $column vector<string> = [];
+        $column->resize($hits, "");
+        $columns[] = $column;
+    }
+    for ($index = 0; $index < $width; ++$index) {
+        $columns[$index][] = $index < $count ? capture_text($offsets, $subject, $index << 4) : "";
+    }
+}
+
 function collect_numbered(const string &$pattern, const string &$subject, int $offset, bool $column_order,
                           bool $declared, vector<vector<string>> &$output): result_or_false<int> {
     $size = strlen($subject);
@@ -44,13 +66,7 @@ function collect_numbered(const string &$pattern, const string &$subject, int $o
     $flags = 0;
     $hits = 0;
     try {
-        $width = 0;
-        if ($declared) {
-            $groups = \regex_pcre2_repeat_capture_count($code);
-            if ($groups < 0) {return false_sentinel;}
-            $empty vector<string> = [];
-            for (; $width <= $groups; ++$width) {$output[] = $empty;}
-        }
+        if ($declared && !initialize_declared_columns($code, $output)) {return false_sentinel;}
         for (;;) {
             $status = 0;
             $offsets = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
@@ -58,15 +74,7 @@ function collect_numbered(const string &$pattern, const string &$subject, int $o
             $count = strlen($offsets) >> 4;
             if ($count === 0) {break;}
             if ($column_order) {
-                // In General pattern order, a higher capture number can appear on a later hit.
-                for (; $width < $count; ++$width) {
-                    $column vector<string> = [];
-                    $column->resize($hits, "");
-                    $output[] = $column;
-                }
-                for ($index = 0; $index < $width; ++$index) {
-                    $output[$index][] = $index < $count ? capture_text($offsets, $subject, $index << 4) : "";
-                }
+                append_numbered_columns($offsets, $subject, $count, $hits, $output);
             } else {
                 $row vector<string> = [];
                 for ($index = 0; $index < $count; ++$index) {

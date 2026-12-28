@@ -1,0 +1,14 @@
+$rows vector<hash<string,string>> = [];
+$prior hash<string,string> = [];
+$prior["held"] = "value";
+$rows[] = $prior;
+$count = 77;
+try {
+    take($count, $ok) = preg_match_all("/[/", "bad", $rows);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $rows[0]["held"], ":", $count;
+}
+return 0;
