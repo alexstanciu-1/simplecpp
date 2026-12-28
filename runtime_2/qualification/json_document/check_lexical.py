@@ -62,6 +62,23 @@ export function document_witness(const string &$input, int $depth): string {
     $status = scan_document($input, $depth, $error);
     return (string)$status . "|" . (string)$error;
 }
+
+export function draft_witness(const string &$input): string {
+    $old string = '{"old":7}';
+    $draft ?DocumentDraft = null;
+    $error = -20;
+    read_document_draft($old, 128, $error, $draft);
+    $status = read_document_draft($input, 128, $error, $draft);
+    $output = (string)$status . "|" . (string)$error . "|";
+    if ($draft === null) { return $output . "empty"; }
+    for ($i = 0; $i < count($draft->kinds); ++$i) {
+        $key string = $draft->keys[$i];
+        $value string = $draft->values[$i];
+        $output .= (string)$draft->parents[$i] . "|" . (string)$draft->kinds[$i] . "|"
+            . (string)strlen($key) . ":" . $key . (string)strlen($value) . ":" . $value;
+    }
+    return move($output);
+}
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
 archive = work/'relocated archive'
@@ -96,6 +113,7 @@ for ($i = 2; $i < count($args); ++$i) {
     else if ($args[1] === "document") { echo json_document_internal\document_witness($value, 128), "\n"; }
     else if ($args[1] === "deep") { echo json_document_internal\document_witness($value, 256), "\n"; }
     else if ($args[1] === "limit") { echo json_document_internal\document_witness($value, 257), "\n"; }
+    else if ($args[1] === "draft") { echo json_document_internal\draft_witness($value); }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -211,3 +229,19 @@ for case, got, wanted in zip([*documents, *(value for value, _, _ in syntax_rows
 assert run([exe, 'deep', b'['*256 + b'null' + b']'*256, b'['*257 + b']'*257]).splitlines() == [b'0|-20', b'18|256']
 assert run([exe, 'limit', b'false\xff']) == b'16|0\n'
 print(f'{len(documents) + len(syntax_rows) + 3} document structure, duplicate key and depth checks passed')
+
+
+def entry(parent, kind, key=b'', value=b''):
+    return b'%d|%d|%d:' % (parent, kind, len(key)) + key + b'%d:' % len(value) + value
+
+
+replacement = br'{"items":[1e+009,false,"A\u0000B",{"empty":[]}],"":null,"last":true}'
+expected = b'0|-20|' + b''.join((
+    entry(-1, 6), entry(0, 5, b'items'), entry(1, 3, value=b'1e+009'), entry(1, 1),
+    entry(1, 4, value=b'A\x00B'), entry(1, 6), entry(5, 5, b'empty'), entry(0, 0), entry(0, 2, b'last'),
+))
+assert run([exe, 'draft', replacement]) == expected
+prior = entry(-1, 6) + entry(0, 3, b'old', b'7')
+assert run([exe, 'draft', b'{"a":[1,2],"a":false}']) == b'23|11|' + prior
+assert run([exe, 'draft', b'{} trailing']) == b'21|3|' + prior
+print('Draft ordering, exact values and failed replacement passed across the archive boundary')

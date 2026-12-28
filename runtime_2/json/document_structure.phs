@@ -1,5 +1,25 @@
 namespace json_document_internal;
 
+// The parser owns this draft until the complete document has been read.
+class DocumentDraft {
+    public vector<int> $parents;
+    public vector<int> $kinds;
+    public vector<string> $keys;
+    public vector<string> $values;
+}
+
+// Kinds are null, false, true, number, string, array, object in that order.
+function append_document_entry(?DocumentDraft $draft, int $parent, int $kind,
+    const string &$key, const string &$value): int {
+    if ($draft === null) { return -1; }
+    $index = count($draft->kinds);
+    $draft->parents[] = $parent;
+    $draft->kinds[] = $kind;
+    $draft->keys[] = $key;
+    $draft->values[] = $value;
+    return $index;
+}
+
 function consume_space(const string &$input, int &$offset, int $length): void {
     while ($offset < $length) {
         $byte = (int)$input[$offset];
@@ -12,22 +32,29 @@ function consume_space(const string &$input, int &$offset, int $length): void {
 // Codes 16–24 are limit, UTF-8, depth, missing value, literal, trailing input,
 // delimiter, duplicate key and missing colon. Number and string reasons start at 30 and 40.
 function scan_document_value(const string &$input, int $length, int $remaining,
-    int &$offset, int &$error_offset): int {
+    int &$offset, int &$error_offset, ?DocumentDraft $draft, int $parent, const string &$key): int {
     consume_space($input, $offset, $length);
     if ($offset === $length) { $error_offset = $offset; return 19; }
     $byte = (int)$input[$offset];
+    $text string = "";
     if ($byte === 123 || $byte === 91) {
         if ($remaining === 0) { $error_offset = $offset; return 18; }
-        return scan_document_members($input, $length, $remaining - 1, $byte === 123, $offset, $error_offset);
+        $object = $byte === 123;
+        $entry = append_document_entry($draft, $parent, $object ? 6 : 5, $key, $text);
+        return scan_document_members($input, $length, $remaining - 1, $object, $offset, $error_offset, $draft, $entry);
     }
     $next = $offset;
+    $kind = 0;
     if ($byte === 34) {
         $reason = 0;
-        scan_quoted($input, $offset, $next, $error_offset, $reason);
+        $text = scan_quoted($input, $offset, $next, $error_offset, $reason);
         if ($reason !== 0) { return 40 + $reason; }
+        $kind = 4;
     } else if ($byte === 45 || is_digit($byte)) {
         $reason = scan_number($input, $offset, $next, $error_offset);
         if ($reason !== 0) { return 30 + $reason; }
+        $kind = 3;
+        if ($draft !== null) { $text = substr($input, $offset, $next - $offset); }
     } else {
         $literal = match ($byte) { 102 => "false", 110 => "null", 116 => "true", default => "" };
         $width = strlen($literal);
@@ -37,13 +64,15 @@ function scan_document_value(const string &$input, int $length, int $remaining,
             return 20;
         }
         $next += $width;
+        $kind = $byte === 110 ? 0 : ($byte === 102 ? 1 : 2);
     }
+    append_document_entry($draft, $parent, $kind, $key, $text);
     $offset = $next;
     return 0;
 }
 
 function scan_document_members(const string &$input, int $length, int $remaining, bool $object,
-    int &$offset, int &$error_offset): int {
+    int &$offset, int &$error_offset, ?DocumentDraft $draft, int $parent): int {
     $keys hash<int,string>;
     $close = $object ? 125 : 93;
     ++$offset;
@@ -57,10 +86,11 @@ function scan_document_members(const string &$input, int $length, int $remaining
             consume_space($input, $offset, $length);
         }
         $first = false;
+        $key string = "";
         if ($object) {
             $start = $offset;
             $reason = 0;
-            $key string = scan_quoted($input, $start, $offset, $error_offset, $reason);
+            $key = scan_quoted($input, $start, $offset, $error_offset, $reason);
             if ($reason !== 0) { return 40 + $reason; }
             if (isset($keys[$key])) { $error_offset = $start; return 23; }
             $keys[$key] = $start;
@@ -69,7 +99,7 @@ function scan_document_members(const string &$input, int $length, int $remaining
             if ((int)$input[$offset] !== 58) { $error_offset = $offset; return 24; }
             ++$offset;
         }
-        $status = scan_document_value($input, $length, $remaining, $offset, $error_offset);
+        $status = scan_document_value($input, $length, $remaining, $offset, $error_offset, $draft, $parent, $key);
         if ($status !== 0) { return $status; }
     }
     $error_offset = $offset;
@@ -77,15 +107,27 @@ function scan_document_members(const string &$input, int $length, int $remaining
     return $object ? 41 : 19;
 }
 
-function scan_document(const string &$input, int $max_depth, int &$error_offset): int {
+function scan_document_input(const string &$input, int $max_depth, int &$error_offset, ?DocumentDraft $draft): int {
     if ($max_depth < 1 || $max_depth > 256) { $error_offset = 0; return 16; }
     $invalid = invalid_utf8_offset($input);
     if ($invalid >= 0) { $error_offset = $invalid; return 17; }
     $length = strlen($input);
     $offset = 0;
-    $status = scan_document_value($input, $length, $max_depth, $offset, $error_offset);
+    $key string = "";
+    $status = scan_document_value($input, $length, $max_depth, $offset, $error_offset, $draft, -1, $key);
     if ($status !== 0) { return $status; }
     consume_space($input, $offset, $length);
     if ($offset !== $length) { $error_offset = $offset; return 21; }
     return 0;
+}
+
+function scan_document(const string &$input, int $max_depth, int &$error_offset): int {
+    return scan_document_input($input, $max_depth, $error_offset, null);
+}
+
+function read_document_draft(const string &$input, int $max_depth, int &$error_offset, ?DocumentDraft &$output): int {
+    $draft = new DocumentDraft();
+    $status = scan_document_input($input, $max_depth, $error_offset, $draft);
+    if ($status === 0) { $output = move($draft); }
+    return $status;
 }
