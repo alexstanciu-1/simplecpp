@@ -264,7 +264,7 @@ trait Llvm2_Text
 	private function output_helper(): void
 	{
 		if (isset($this->globals['output'])) return;
-		if (Llvm2_Target::buffered_stdout()) {
+		if ($this->buffered_output()) {
 			$this->stdout_byte_writer();
 			$load = $this->stdout_stream('%file');
 			$this->globals['output'] = <<<IR
@@ -301,16 +301,26 @@ done:
 IR;
 	}
 
-	private function output_error(): string
+	private function buffered_output(): bool
 	{
-		return Llvm2_Target::buffered_stdout() ? 'echo: stdout write failed' : 'output_failed';
+		return Llvm2_Target::buffered_stdout() || $this->requirements->optional(Runtime_Requirements::IO_STDIO, 'echo');
+	}
+
+	private function output_guard(string $valid): string
+	{
+		if (Llvm2_Target::buffered_stdout()) return $this->guard($valid, 'echo: stdout write failed');
+		if ($this->requirements->provides(Runtime_Requirements::IO_STDIO)) {
+			$message = 'echo: stdout write failed';
+			return $this->guard($valid, $message, Llvm2_Target::io_stdio_output_diagnostic()[$message]);
+		}
+		return $this->guard($valid, 'output_failed');
 	}
 
 	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
 	{
 		$this->output_helper();
 		$text = "  $id.written = call i1 @output(ptr $data, i64 $n)\n";
-		if (!$cleanup) return $text . $this->guard("$id.written", $this->output_error());
+		if (!$cleanup) return $text . $this->output_guard("$id.written");
 		$label = substr($id, 1);
 		return $text . "  br i1 $id.written, label %$label.ok, label %$label.fail\n$label.fail:\n"
 			. '  call ' . $this->external('terminate') . "(i32 1)\n  unreachable\n$label.ok:\n";

@@ -461,6 +461,13 @@ final class type_availability
 			'func:io_host_stream_error' => new runtime_function('io_host_stream_error', [$word],
 				$truth, 'io.stream_error', '', service_name: $service),
 		];
+		if ($service === Runtime_Requirements::IO_STREAM) {
+			foreach (['stdin', 'stdout', 'stderr'] as $name) {
+				$role = 'io_host_' . $name;
+				$this->runtime_io_stream_owner["func:$role"] = new runtime_function($role, [],
+					$word, "io.stream_$name", '', service_name: Runtime_Requirements::IO_STDIO);
+			}
+		}
 	}
 
 	/** Activate the ordinary installed aliases without exposing provider-only functions. */
@@ -469,7 +476,7 @@ final class type_availability
 		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		$bindings = Authored_Roles::runtime_io($package);
 		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error', 'io_seek', 'io_rewind', 'io_read', 'io_read_line',
-			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets', 'fputcsv'] as $name) {
+			'io_stdin', 'io_stdout', 'io_stderr', 'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets', 'fputcsv'] as $name) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		}
 		$file = $package->nominal_headers['file_stream'];
@@ -1062,7 +1069,7 @@ final class type_availability
 				'func:fgets' => $flavor === flavor::php ? 'io_read_line' : null,
 				'func:fputcsv' => $flavor === flavor::php ? 'fputcsv' : null,
 				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error',
-				'func:io_seek', 'func:io_rewind', 'func:io_read', 'func:io_read_line' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:io_seek', 'func:io_rewind', 'func:io_read', 'func:io_read_line', 'func:io_stdin', 'func:io_stdout', 'func:io_stderr' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
 			if ($name !== null) return $this->runtime_io[$name][0] ?? null;

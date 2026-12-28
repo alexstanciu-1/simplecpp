@@ -64,7 +64,7 @@ final class Library_Build
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}
 			if (($io = $loader->runtime_io_package()) !== null) {
-				$session->bind_io_stream();
+				$session->bind_io_stream(in_array(Runtime_Requirements::IO_STDIO, $io->services ?? [], true));
 				$session->type_availability->bind_runtime_io($io);
 				$session->entry->dependencies['runtime-io'] = $session->modules['runtime-io'];
 			}

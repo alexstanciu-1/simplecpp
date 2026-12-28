@@ -21,8 +21,9 @@ original, missing, created = (work/name for name in ('original', 'missing', 'cre
 original.write_bytes(b'unchanged')
 
 
-def run(*command, code=0, stdout=None, error=b'', extra_env=None):
-    seen = subprocess.run(command, cwd=work, capture_output=True, timeout=30, env=os.environ | (extra_env or {}))
+def run(*command, code=0, stdout=None, error=b'', extra_env=None, input_bytes=None):
+    seen = subprocess.run(command, cwd=work, capture_output=True, timeout=30, input=input_bytes,
+                          env=os.environ | (extra_env or {}))
     assert (seen.returncode == code and (stdout is None or seen.stdout == stdout)
             and error in seen.stderr and (error or not seen.stderr)), (command, seen)
     return seen.stdout
@@ -58,12 +59,14 @@ assert set(metadata['functions']) == {
     'stream_seek_at', 'stream_seek_default', 'stream_rewind',
     'stream_read', 'stream_read_line_default', 'stream_read_line_width',
     'stream_csv', 'stream_csv_separator', 'stream_csv_enclosure', 'stream_csv_escape', 'stream_csv_full',
+    'stream_standard_input', 'stream_standard_output', 'stream_standard_error',
 }
 for role in ('stream_seek_at', 'stream_seek_default'):
     assert metadata['functions'][role]['result'] == 'nullable<int64>'
 assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
 assert len(metadata['requires']['collections']) == 64
 assert 'io-stream-owner-v1' in metadata['services']
+assert 'io-standard-streams-v1' in metadata['services']
 assert facts.read_bytes() == base_facts
 assert json.loads(catalog.read_text())['modules'] == base_catalog['modules'] | {'io': 'io'}
 
@@ -382,6 +385,71 @@ finally {{ echo "finally"; }}
     (work/'read-guard').touch()
     run(launcher, 'run', app, code=1, stdout=b'finally', error=message)
 
+standard_hook = work/'standard-probe.so'
+ordering_hook = work/'ordering-probe.so'
+for probe_source, probe_output in ((here/'standard_probe.c', standard_hook),
+                                   (here.parent/'io_stdout'/'ordering_interpose.c', ordering_hook)):
+    run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', probe_source, '-o', probe_output)
+standard = project('file-standard-streams', r'''
+$first = io_stdin();
+$alias = $first;
+$second = io_stdin();
+$bytes string = io_read($first,2);
+if ($bytes !== "A\0" || !io_close($alias)) { return 1; }
+$line string = io_read_line($second);
+if ($line !== "B\n" || !io_close($second)) { return 2; }
+$last = io_stdin();
+$tail string = fread($last,2);
+if ($tail !== "OK") { return 3; }
+$out = open_stdout();
+$alias_out = $out;
+$next = io_stdout();
+if (io_write($out, "A") !== 1) { return 4; }
+ordered_echo();
+if (!io_close($alias_out) || io_write($next,"B") !== 1) { return 5; }
+echo "C";
+$err = io_stderr();
+if (io_write($err,"D\0") !== 2 || !io_close($err)) { return 6; }
+''', general=True, relay='''
+function open_stdout(): file_stream { return io_stdout(); }
+function ordered_echo(): void { echo ":", 42, true, ":"; }
+''')
+closed_standard = project('file-standard-closed-alias', '''
+$out = io_stdout();
+$alias = $out;
+io_close($out);
+try { io_write($alias,"unexpected"); }
+finally { echo "finally"; }
+''', general=True)
+bad_echo = project('file-standard-short-echo', '''
+echo "before:";
+try { echo "broken"; }
+catch (Exception $error) { return 18; }
+finally { echo ":finally"; }
+''')
+bad_flush = project('file-standard-flush-error', '''
+$out = io_stdout();
+$other = io_stdout();
+if (io_write($out,"buffered") !== 8 || io_error($other)) { return 3; }
+if (io_close($out) || !io_error($other) || !io_error($other)) { return 4; }
+return 19;
+''', general=True)
+for profile, flags in [('debug', ()), ('release', ('--release',))]:
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, standard).strip()))
+    run(executable, stdout=b'A:42true:BC', error=b'D\0', input_bytes=b'A\0B\nOK',
+        extra_env={'LD_PRELOAD':str(standard_hook)})
+    manifest = json.loads((standard/'.scpp'/profile/'compiler/generated/llvm-manifest.json').read_text())
+    assert manifest['link_inputs'] == [str(archive)], manifest
+    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    run(launcher, 'run', *flags, closed_standard, code=1, stdout=b'finally', error=b'stream is closed\n')
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, bad_echo).strip()))
+    run(executable, code=1, stdout=b'before:br:finally', error=b'echo: stdout write failed\n',
+        extra_env={'LD_PRELOAD':str(ordering_hook), 'SCPP_FORCE_SHORT_ECHO':'1'})
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, bad_flush).strip()))
+    with Path('/dev/full').open('wb') as stdout:
+        seen = subprocess.run([executable], stdout=stdout, stderr=subprocess.PIPE, timeout=10)
+        assert (seen.returncode, seen.stderr) == (19, b''), seen
+
 first = checks[0][0]
 contents = archive.read_bytes()
 try:
@@ -392,4 +460,4 @@ try:
 finally:
     archive.write_bytes(contents)
 run(launcher, 'run', first, stdout=b'verified')
-print(f'Installed I/O lifecycle, byte, line, position and CSV operations passed in debug and release, generation {pin}, archive {digest}.')
+print(f'Installed I/O lifecycle, byte, line, position, CSV and standard stream operations passed in debug and release, generation {pin}, archive {digest}.')

@@ -309,8 +309,9 @@ final class library_function extends runtime_function
 		type_definition $result, array $labels /** list<string> */, private array $modes /** list<passing_mode> */)
 	{
 		$collection = $result instanceof library_collection ? $result : library_collection::authored($result);
+		$opaque = $result instanceof record_type_definition && $result->declaration->archive_opaque;
 		parent::__construct($name, $parameters, $result, $symbol, '', parameter_names: $labels,
-			fresh_owner: $collection?->name === library_value::strings->value || library_value::prepared($result)?->fresh(),
+			fresh_owner: $collection?->name === library_value::strings->value || (!$opaque && library_value::prepared($result)?->fresh()),
 			synchronous_reader: !in_array(passing_mode::reference, $modes, true));
 	}
 
@@ -408,7 +409,8 @@ final class library_function extends runtime_function
 		}
 		$result_type = match (true) {
 			$nominal !== null => 'result<' . $nominal->name() . '>',
-			$opaque !== null => $fn->return_type_def()->family . '<' . $opaque->name() . '>',
+			$opaque !== null => ($fn->return_type_def() instanceof aggregate_result_type_definition
+				? $fn->return_type_def()->family : 'opaque') . '<' . $opaque->name() . '>',
 			default => $result->value,
 		};
 		$row = ['parameters'=>$parameters, 'result'=>$result_type, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
@@ -433,12 +435,12 @@ final class library_function extends runtime_function
 			if (isset($nominal[$payload[1]]) && Library_Opaque_Record::installed_type($payload[1], $nominal) === null) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
 		}
 		$has_opaque = false;
-		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(result|result_or_false)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
+		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(opaque|result|result_or_false)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
 			$opaque = Library_Opaque_Record::installed_type($payload[2], $nominal);
 			if ($opaque !== null) {
 				if ($payload[1] === 'result' && (!defined(type_registry::class . '::AUTHORED_RECORD_RESULTS')
 					|| !type_registry::AUTHORED_RECORD_RESULTS)) throw $invalid;
-				$nominal_result = aggregate_result_type_definition::of($payload[1], $opaque);
+				$nominal_result = $payload[1] === 'opaque' ? $opaque : aggregate_result_type_definition::of($payload[1], $opaque);
 				$has_opaque = true;
 			}
 		}

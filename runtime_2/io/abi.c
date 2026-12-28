@@ -18,3 +18,8 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&clearerr), void (*)(FILE
 
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fread), size_t (*)(void *, size_t, size_t, FILE *)), "fread");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fgetc), int (*)(FILE *)) && EOF == -1, "fgetc");
+
+_Static_assert(__builtin_types_compatible_p(__typeof__(&stdin), FILE **), "stdin pointer global");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&stdout), FILE **), "stdout pointer global");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&stderr), FILE **), "stderr pointer global");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&snprintf), int (*)(char *, size_t, const char *, ...)), "stdio word formatting");

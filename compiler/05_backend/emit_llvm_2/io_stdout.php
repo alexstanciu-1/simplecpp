@@ -23,7 +23,8 @@ trait Llvm2_Io_Stdout
 	{
 		$this->output_helper();
 		if (!isset($this->globals['stdout.word'])) {
-			$format_word = $this->external('stdout_format_word');
+			$format_word = $this->external('stdout_format_word',
+				Llvm2_Target::buffered_stdout() ? null : Llvm2_Target::io_stdio_external());
 			$this->globals['stdout.word'] = <<<IR
 define internal i1 @stdout.word(ptr %format, i64 %word) {
   %buffer = alloca [21 x i8], align 1
@@ -42,7 +43,7 @@ IR;
 		}
 		$id = '%echo.word.' . $this->next++;
 		return "  $id = call i1 @stdout.word(ptr @$format, i64 $word)\n"
-			. $this->guard($id, $this->output_error());
+			. $this->output_guard($id);
 	}
 
 	/** Flush returns success. The error query reads the existing flag without clearing it. */
@@ -64,7 +65,13 @@ IR;
 
 	private function stdout_stream(string $id): string
 	{
-		[$stdout, $type, $alignment] = Llvm2_Target::io_stdout();
+		$declaration = Llvm2_Target::buffered_stdout() ? Llvm2_Target::io_stdout() : Llvm2_Target::io_standard_streams()['stdout'];
+		return $this->load_std_stream($declaration, $id);
+	}
+
+	private function load_std_stream(array $declaration, string $id): string
+	{
+		[$stdout, $type, $alignment] = $declaration;
 		$this->globals[$stdout] = "@$stdout = external global $type, align $alignment\n";
 		return "  $id = load $type, ptr @$stdout, align $alignment\n";
 	}

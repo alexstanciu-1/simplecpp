@@ -75,10 +75,11 @@ result guard releases initialized fields in reverse order when delivery
 fails and preserves a live caller destination until success.
 
 The Runtime 2 opaque-record profile publishes a synchronous readonly
-borrow of a producer-owned value with one private nullable shared owner,
-or delivers that value in `result_or_false<T>`. The
-`ordinary-opaque-record-v1` signature references the package's
-`nullable-shared-owner-v3` declaration. The consumer may copy, move and
+borrow of a producer-owned value with one private nullable shared owner.
+It also delivers the owned value directly or in `result_or_false<T>`. A direct
+return uses the `opaque<T>` result identity and the ordinary checked record
+return into caller-provided storage. The `ordinary-opaque-record-v1`
+signature references the package's `nullable-shared-owner-v3` declaration. The consumer may copy, move and
 release the handle through the qualified shared owner operations, with
 final release performed by the provider's control descriptor. The
 private payload, field and provider methods remain outside the consumer

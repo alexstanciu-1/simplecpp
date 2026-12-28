@@ -2,6 +2,7 @@ class StreamState {
     private int $token = 0;
     private bool $writable = false;
     private bool $readable = false;
+    private bool $borrowed = false;
 
     public function acquire(const string &$path, const string &$mode): bool {
         $this->token = io_host_stream_open($path, $mode);
@@ -12,8 +13,15 @@ class StreamState {
         return $this->token !== 0;
     }
 
+    public function borrow(int $token, bool $readable): void {
+        $this->token = $token;
+        $this->readable = $readable;
+        $this->writable = !$readable;
+        $this->borrowed = true;
+    }
+
     public function __destruct() {
-        if ($this->token !== 0) { $this->close(); }
+        if (!$this->borrowed && $this->token !== 0) { $this->close(); }
     }
 
     public function active(): bool { return $this->token !== 0; }
@@ -41,7 +49,9 @@ class StreamState {
     public function close(): bool {
         $token = $this->token;
         $this->token = 0;
-        return io_host_stream_close($token);
+        if (!$this->borrowed) { return io_host_stream_close($token); }
+        io_host_stream_require_open($token);
+        return !$this->writable || io_host_stream_flush($token);
     }
 }
 
@@ -53,6 +63,12 @@ struct file_stream {
         if (!$owner->acquire($path, $mode)) { return false; }
         $this->state = $owner;
         return true;
+    }
+
+    public function borrow(int $token, bool $readable): void {
+        $owner = new StreamState();
+        $owner->borrow($token, $readable);
+        $this->state = move($owner);
     }
 
     public function active(): bool {

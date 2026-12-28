@@ -70,7 +70,7 @@ final class Authored_Roles
 		$stream = Library_Opaque_Record::installed_type('file_stream', $package->nominal_headers);
 		$count = count($package->exports);
 		if ($stream === null || $package->records !== ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]]
-			|| !in_array($count, [2, 7, 10, 13, 18], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
+			|| !in_array($count, [2, 7, 10, 13, 18, 21], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
 		$text = type_string::instance();
 		$integer = type_int64::instance();
 		$truth = type_bool::instance();
@@ -99,7 +99,7 @@ final class Authored_Roles
 			]],
 		];
 		$fields = library_value::strings->canonical(true);
-		if ($count === 18) {
+		if ($count >= 18) {
 			if (!isset($package->providers['collections'])) throw $invalid;
 			$csv = ['stream'=>$stream, 'fields'=>$fields, 'separator'=>$text, 'enclosure'=>$text, 'escape'=>$text, 'eol'=>$text];
 			$extra['fputcsv'] = [$write_result, [
@@ -110,6 +110,13 @@ final class Authored_Roles
 				'stream_csv_full'=>$csv,
 			]];
 		}
+		$standard = in_array(Runtime_Requirements::IO_STDIO, $package->services ?? [], true);
+		if ($standard !== ($count === 21)) throw $invalid;
+		if ($standard) $extra += [
+			'io_stdin'=>[$stream, ['stream_standard_input'=>[]]],
+			'io_stdout'=>[$stream, ['stream_standard_output'=>[]]],
+			'io_stderr'=>[$stream, ['stream_standard_error'=>[]]],
+		];
 		$operations = [
 			'io_open'=>[aggregate_result_type_definition::of('result_or_false', $stream), ['stream_open'=>['path'=>$text, 'mode'=>$text]]],
 			'io_close'=>[$truth, ['stream_close'=>['stream'=>$stream]]],

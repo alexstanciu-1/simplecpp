@@ -8,6 +8,18 @@ trait Llvm2_Io_Stream_Owner
 {
 	private function io_stream_owner(lowered_runtime_call $step, string $id): string
 	{
+		if (($step->declaration[0] ?? null) === Runtime_Requirements::IO_STDIO) {
+			if ($step->arguments || $step->result?->type !== 'i64') throw new \LogicException('Unqualified Runtime 2 standard stream');
+			$stream = match ($step->operation) {
+				'io.stream_stdin' => 'stdin',
+				'io.stream_stdout' => 'stdout',
+				'io.stream_stderr' => 'stderr',
+				default => throw new \LogicException('Unknown Runtime 2 standard stream'),
+			};
+			return $this->load_std_stream(Llvm2_Target::io_standard_streams()[$stream], "$id.file")
+				. "  $id.token = ptrtoint ptr $id.file to i64\n"
+				. "  store i64 $id.token, ptr " . self::operand($step->result) . "\n";
+		}
 		$diagnostics = ($step->declaration[0] ?? null) === Runtime_Requirements::IO_STREAM
 			? Llvm2_Target::io_stream_diagnostics() : [];
 		$message = match ($step->operation) {

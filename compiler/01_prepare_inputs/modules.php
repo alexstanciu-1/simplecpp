@@ -204,7 +204,7 @@ final class compilation_session
 	}
 
 	/** The trusted publisher or an installed catalog package selects the file-stream diagnostic extension. */
-	public function bind_io_stream(): void
+	public function bind_io_stream(bool $standard): void
 	{
 		if (!$this->runtime_2 || !$this->type_availability->allows('runtime-io')
 			|| isset($this->services[Runtime_Requirements::IO_STREAM])) {
@@ -212,6 +212,10 @@ final class compilation_session
 		}
 		Llvm2_Target::io_stream_diagnostics();
 		$this->services[Runtime_Requirements::IO_STREAM] = 'llvm';
+		if ($standard) {
+			Llvm2_Target::io_standard_streams();
+			$this->services[Runtime_Requirements::IO_STDIO] = 'llvm';
+		}
 	}
 
 	/** Gate only installed applications and pin the selection before preparing declarations. */

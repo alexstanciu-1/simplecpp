@@ -93,6 +93,27 @@ final class Llvm2_Target
 		];
 	}
 
+	/** @return array<string,array{string,string,int}> Linux libc pointer globals checked by io/abi.c. */
+	public static function io_standard_streams(): array
+	{
+		$target = self::facts();
+		if ($target['triple'] !== 'x86_64-pc-linux-gnu'
+			|| array_intersect(self::io_stdio_output_diagnostic(), $target['diagnostics'])) {
+			throw new \RuntimeException('Incompatible Runtime 2 standard stream ABI');
+		}
+		return ['stdin'=>['stdin', 'ptr', 8], 'stdout'=>['stdout', 'ptr', 8], 'stderr'=>['stderr', 'ptr', 8]];
+	}
+
+	public static function io_stdio_output_diagnostic(): array
+	{
+		return ['echo: stdout write failed'=>262];
+	}
+
+	public static function io_stdio_external(): array
+	{
+		return ['stdout_format_word'=>['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]];
+	}
+
 	/** One stdout policy for the whole selected target, including independently published archives. */
 	public static function buffered_stdout(): bool
 	{

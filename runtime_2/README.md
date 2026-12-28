@@ -272,8 +272,13 @@ include `fopen`, `fclose`,
 `fgets`, and all five `fputcsv` arities. CSV uses the installed collections
 profile and formats the complete row before issuing one ordinary stream write.
 The archive publishes the opaque `file_stream` handle and preserves shared
-close state and final release. Standard stream wrappers and Unix endpoints
-remain under development.
+close state and final release. `io_stdin`, `io_stdout`, and `io_stderr`
+each return a fresh wrapper for the corresponding process stream. Explicitly
+closing a writable wrapper flushes it. Dropping a wrapper leaves the process
+stream available. Application source compiled with this I/O generation
+shares buffered stdout between `echo` and explicit stream writes. Independently
+built libraries that use descriptor output still need an ordering qualification
+and a shared output policy. Unix endpoints remain under development.
 
 The same opt-in archive provides `fs_read_snapshot(path, expected_mtime, expected_size): result<string>`.
 It checks one Linux descriptor against the path's identity and metadata, caps

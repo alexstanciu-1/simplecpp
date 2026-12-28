@@ -32,7 +32,7 @@ try {
 	$output = "$catalog/io";
 	if (!is_dir($source) && !mkdir($source, 0777, true)) throw new \RuntimeException('Cannot stage the Runtime 2 I/O sources');
 	foreach (['module.json'=>__DIR__ . '/io/module.json', 'stream.phs'=>__DIR__ . '/io/stream.phs',
-		'csv.phs'=>__DIR__ . '/io/csv.phs', 'csv_format.phs'=>__DIR__ . '/fields/csv_format.phs'] as $name => $input) {
+		'csv.phs'=>__DIR__ . '/io/csv.phs', 'standard.phs'=>__DIR__ . '/io/standard.phs', 'csv_format.phs'=>__DIR__ . '/fields/csv_format.phs'] as $name => $input) {
 		$contents = @file_get_contents($input);
 		if ($contents === false) throw new \RuntimeException("Missing Runtime 2 I/O source $name");
 		Library_Build::write("$source/$name", $contents);
@@ -41,7 +41,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
-		$session->bind_io_stream();
+		$session->bind_io_stream(standard: true);
 		$session->authorize_field_failures($session->entry->sources['csv_format.phs']);
 		$session->type_availability->bind_runtime_io_stream_owner();
 		return $libraries->publish($session, $work, $output);

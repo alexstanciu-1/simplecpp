@@ -1,0 +1,17 @@
+function borrowed_stream(int $token, bool $readable): file_stream {
+    $stream file_stream;
+    $stream->borrow($token, $readable);
+    return move($stream);
+}
+
+export function stream_standard_input(): file_stream {
+    return borrowed_stream(io_host_stdin(), true);
+}
+
+export function stream_standard_output(): file_stream {
+    return borrowed_stream(io_host_stdout(), false);
+}
+
+export function stream_standard_error(): file_stream {
+    return borrowed_stream(io_host_stderr(), false);
+}
