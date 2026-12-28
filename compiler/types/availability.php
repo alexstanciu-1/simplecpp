@@ -559,6 +559,22 @@ final class type_availability
 			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
 		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path', [$text],
 			$read, 'filesystem.stage', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-stage');
+		$pin = Runtime_Requirements::FILE_PIN;
+		$unit = type_void::instance();
+		$text_roles = [
+			'open'=>[[$text], $word, 0, 1],
+			'close'=>[[$word], $unit, 0, 0],
+			'fstat'=>[[$word, $word, $word, $word], $word, 14, 0],
+			'lstat'=>[[$text, $word, $word, $word], $word, 14, 1],
+			'read'=>[[$word, $word, $word], $text, 4, 0],
+			'message'=>[[$word], $text, 0, 0],
+		];
+		foreach ($text_roles as $operation => [$parameters, $result, $write_mask, $borrow_mask]) {
+			$name = 'filesystem_pin_host_' . $operation;
+			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name,
+				$parameters, $result, 'filesystem.pin_' . $operation, '', reference_mask: $write_mask,
+				const_reference_mask: $borrow_mask, synchronous_reader: true, service_name: $pin);
+		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage');
 	}
 
@@ -1150,7 +1166,7 @@ final class type_availability
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy', 'func:fs_file_stamp'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy', 'func:fs_pin_open', 'func:fs_pin_present', 'func:fs_pin_read', 'func:fs_pin_matches', 'func:fs_file_stamp'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

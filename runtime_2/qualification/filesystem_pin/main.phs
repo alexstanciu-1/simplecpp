@@ -1,0 +1,22 @@
+
+$args=cli_arguments();
+$original = $args[1]; $renamed = $args[2]; $link = $args[3]; $fifo = $args[4];
+$missing = $original . ".missing";
+$pin file_pin_handle = relay_pin($original);
+$alias = $pin;
+$before string = fs_pin_read($pin);
+if ($before !== "A\0B\n" . str_repeat("x",40000) || !fs_rename($original,$renamed)) { return 1; }
+$count int = fs_put($original,"replacement");
+if ($count !== 11 || !fs_pin_matches($pin,$renamed) || fs_pin_matches($pin,$original) || fs_pin_matches($pin,$link)) { return 2; }
+take($pin,$error,$ok) = fs_pin_open($fifo);
+if ($ok || !fs_pin_present($pin)) { return 3; }
+take($pin,$error,$ok) = fs_pin_open($link);
+if ($ok || !fs_pin_present($pin)) { return 4; }
+take($pin,$error,$ok) = fs_pin_open($missing);
+$still string = fs_pin_read($alias);
+if (!$ok || fs_pin_present($pin) || $still !== $before || !fs_pin_matches($pin,$missing)
+    || is_success(fs_pin_read($pin))) { return 5; }
+$changed_count int = fs_put($renamed,"changed");
+$changed string = fs_pin_read($alias);
+if ($changed_count !== 7 || $changed !== "changed") { return 6; }
+echo "verified";

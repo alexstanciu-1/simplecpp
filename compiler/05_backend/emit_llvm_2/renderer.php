@@ -29,6 +29,7 @@ require_once __DIR__ . '/datetime.php';
 require_once __DIR__ . '/filesystem.php';
 require_once __DIR__ . '/filesystem_scan_bridge.php';
 require_once __DIR__ . '/filesystem_snapshot.php';
+require_once __DIR__ . '/filesystem_pin.php';
 require_once __DIR__ . '/filesystem_copy.php';
 require_once __DIR__ . '/filesystem_stage.php';
 require_once __DIR__ . '/process_peak_rss.php';
@@ -68,6 +69,7 @@ final class Llvm2_Renderer
 	use Llvm2_Datetime, Llvm2_Curl;
 	use Llvm2_Filesystem, Llvm2_Filesystem_Snapshot, Llvm2_Filesystem_Stage;
 	use Llvm2_Filesystem_Scan_Bridge, Llvm2_Filesystem_Copy;
+	use Llvm2_Filesystem_Pin;
 	use Llvm2_Process_Peak_Rss;
 	use Llvm2_Process_Current_Rss, Llvm2_Process_Shell;
 	use Llvm2_Io_Stdout;
@@ -892,6 +894,9 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::FILE_PIN) {
+			return $this->filesystem_pin($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.stat_words') return $this->filesystem_stat_words($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);

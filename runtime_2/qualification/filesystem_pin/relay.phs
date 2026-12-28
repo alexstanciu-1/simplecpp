@@ -1,0 +1,1 @@
+function relay_pin(const string &$path): result<file_pin_handle> { return fs_pin_open($path); }

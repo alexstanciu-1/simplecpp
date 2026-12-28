@@ -629,7 +629,7 @@ trait Lowered_Runtime_Calls
 		if (in_array($fn->service_name, ['datetime-utc-calendar', 'datetime-local-calendar'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
-		if (in_array($fn->service_name, ['filesystem-read', 'filesystem-write', 'filesystem-status', 'filesystem-measure', 'filesystem-mutation', 'filesystem-realpath', 'filesystem-scan-bridge', 'filesystem-snapshot', 'filesystem-stage'], true)) {
+		if (in_array($fn->service_name, ['filesystem-read', 'filesystem-write', 'filesystem-status', 'filesystem-measure', 'filesystem-mutation', 'filesystem-realpath', 'filesystem-scan-bridge', 'filesystem-snapshot', 'filesystem-stage', Runtime_Requirements::FILE_PIN], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn instanceof Collection_IO) {

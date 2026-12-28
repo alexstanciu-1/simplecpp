@@ -263,6 +263,13 @@ The private provider releases libc's temporary resolution on both copy outcomes.
 A libc lookup failure is ordinary. A failed owned copy propagates
 `allocation_failed` through cleanup.
 
+The installed filesystem module also publishes `fs_pin_open`, `fs_pin_present`,
+`fs_pin_read`, and `fs_pin_matches`. A successful empty pin represents a
+missing path. Live pins retain one close-on-exec Linux descriptor across
+copies and renames. Reads use positioned I/O from byte zero. Identity checks
+compare the current directory entry without following a final symlink.
+Lock tokens remain under development.
+
 Run `php8.5 publish_io.php` in the stage to install the file-stream module.
 Select `io` in `dependencies.runtime.modules`. This publication covers
 `io_open`, `io_close`, `io_write`, `io_tell`, `io_seek`, `io_rewind`,

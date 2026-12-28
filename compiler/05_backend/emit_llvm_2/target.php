@@ -28,6 +28,7 @@ final class Llvm2_Target
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
+		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
 		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_SHELL] = 'llvm';
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
@@ -482,6 +483,16 @@ final class Llvm2_Target
 			throw new \RuntimeException('Incompatible private Runtime 2 filesystem snapshot facts');
 		}
 		return $snapshot + self::filesystem_status();
+	}
+
+	/** Supplemental Linux signatures checked by the pin publisher. */
+	public static function filesystem_pin_external(): array
+	{
+		return [
+			'pin_pread'=>['pread', 'i64', ['i32', 'ptr', 'i64', 'i64']],
+			'pin_strerror'=>['strerror_r', 'ptr', ['i32', 'ptr', 'i64']],
+			'pin_strlen'=>['strlen', 'i64', ['ptr']],
+		];
 	}
 
 	/** Verify the descriptor operations used after copy has compared both physical identities. */
