@@ -732,6 +732,10 @@ trait Lowered_String_Output
 			});
 			return;
 		}
+		if ($transport === text_output_transport::unsigned_integer && $this->requirements?->provides('unsigned-integer-output')) {
+			$this->scoped(fn() => $this->output_word($value, scalar_opcode::echo_uint));
+			return;
+		}
 		$operand = 'value';
 		if ($transport === text_output_transport::null_value) {
 			$this->value($value);

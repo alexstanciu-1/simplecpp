@@ -216,7 +216,7 @@ final class Llvm2_Renderer
 				continue;
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
-				'i64', 'f64', 'pending' => 'i64',
+				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string' => $this->text_result_type(),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
@@ -448,6 +448,8 @@ final class Llvm2_Renderer
 					. "  $id.length = select i1 $id.truth, i64 4, i64 5\n" . $this->output_bytes("$id.data", "$id.length", $id);
 			case scalar_opcode::echo_int:
 				return $this->print_word($a);
+			case scalar_opcode::echo_uint:
+				return $this->print_word($a, unsigned: true);
 			case scalar_opcode::error_init:
 				return "  store i64 0, ptr $a\n";
 			case scalar_opcode::pending_rethrow:
@@ -511,11 +513,13 @@ final class Llvm2_Renderer
 		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
 	}
 
-	private function print_word(string $a): string
+	private function print_word(string $a, bool $unsigned = false): string
 	{
-		$this->requirements->need('integer-output');
-		$this->globals['decimal'] = "@decimal = private constant [4 x i8] c\"%ld\\00\"\n";
-		return '  call ' . $this->external('decimal') . "(i32 1, ptr @decimal, i64 $a)\n";
+		$this->requirements->need($unsigned ? 'unsigned-integer-output' : 'integer-output');
+		$name = $unsigned ? 'unsigned.decimal' : 'decimal';
+		$format = $unsigned ? '%lu' : '%ld';
+		$this->globals[$name] = "@$name = private constant [4 x i8] c\"$format\\00\"\n";
+		return '  call ' . $this->external('decimal') . "(i32 1, ptr @$name, i64 $a)\n";
 	}
 
 	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
@@ -550,6 +554,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);

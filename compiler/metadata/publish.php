@@ -105,6 +105,7 @@ try {
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,
+		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
 	] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),

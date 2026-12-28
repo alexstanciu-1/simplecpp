@@ -412,13 +412,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     foreach (object($compiler->published_transport_types ?? new \stdClass()) as $identity => $module) {
         requireThat(is_string($module) && isset($types[$identity], $compiler->modules->$module) && !isset($definitions[$identity]),
             'Invalid published transport type: ' . $identity);
-        if ($runtime === null || !hasType($runtime, $identity)) continue;
-        $export = typeExport($providers, $identity);
-        $definitions[$identity] = ['class' => $identity, 'cpp' => $export['symbol'],
-            'cpp_header' => providerHeader($providers, $export['provider']), 'aliases' => [$identity],
-            'strategy' => 'transport', 'literal_family' => null, 'literals' => [], 'copy_semantics' => 'trivial',
-            'declarations' => ['inferred_local' => true, 'global_storage' => true, 'instance_field' => true],
-            'required_module' => $module];
+        $standaloneWord = $runtime === null && $identity === 'uint64' && ($intrinsics['numeric_word_fingerprint'] ?? false);
+        if (!$standaloneWord && ($runtime === null || !hasType($runtime, $identity))) continue;
+        $export = $standaloneWord ? null : typeExport($providers, $identity);
+        $definitions[$identity] = ['class' => $identity, 'cpp' => $export['symbol'] ?? '::scpp::uint64',
+            'aliases' => [$identity], 'strategy' => 'transport', 'literal_family' => null, 'literals' => [],
+            'copy_semantics' => 'trivial', 'required_module' => $module,
+            'declarations' => ['inferred_local' => true, 'global_storage' => !$standaloneWord, 'instance_field' => !$standaloneWord]];
+        if ($export !== null) $definitions[$identity]['cpp_header'] = providerHeader($providers, $export['provider']);
         $optionalRequires .= "require_once __DIR__ . '/$identity.php';\n";
     }
     $moduleTypes = ($runtime['regex_records'] ?? []) + ($runtime['json_handles'] ?? []) + ($runtime['resource_types'] ?? []);
@@ -930,6 +931,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $labels = implode(', ', array_map(static fn($key) => var_export($key, true), $keys));
         $runtimeCases[] = "\t\t\t$labels => \$bindings['$name'] ??= new runtime_function('$name', ["
             . implode(', ', $parameters) . "], type_$result::instance(), '{$binding['symbol']}', '{$binding['header']}'$policy),";
+    }
+    if ($runtime === null && ($intrinsics['numeric_word_fingerprint'] ?? false)) {
+        $runtimeCases[] = "\t\t\t'general:func:stable_hash_string_u64' => \$bindings[\$key] ??= new runtime_function("
+            . "'stable_hash_string_u64', [type_string::instance()], type_uint64::instance(), 'numeric.word_fingerprint', '', "
+            . "const_reference_mask: 1, required_module: 'runtime-numeric', service_name: 'numeric.word_fingerprint'),";
     }
     foreach (compilerBuilderCases($runtime['text_builders'] ?? [], $runtimeTypes) as $case) $runtimeCases[] = $case;
     foreach (compilerCliCases($runtime ?? $intrinsics, $runtimeTypes) as $case) $runtimeCases[] = $case;

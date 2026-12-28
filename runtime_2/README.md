@@ -47,9 +47,11 @@ php8.5 compiler/main.php build /path/to/module compiler/metadata/linux-x86_64.js
 Publish only into the isolated installation. The compiler fundamentals and
 the reference SDK use different generated catalogs. Ordinary library exports
 are derived from prepared source. The tagged return package has its own target and
-contract fingerprint. The standalone catalog exposes the numeric width declarations only when a module
-requests `"dependencies":{"runtime":{"modules":["numeric"]}}`. This is a
-declaration-only dependency. It neither links an archive nor activates legacy services.
+contract fingerprint. A module selects the standalone numeric declarations with
+`"dependencies":{"runtime":{"modules":["numeric"]}}`. The same opt-in exposes
+`stable_hash_string_u64(string):uint64` and its full-width unsigned word
+transport for local values, synchronous authored calls and PHP `echo`. The
+fingerprint uses the canonical text bytes and the dependency links no archive.
 
 The pilot covers synchronous scalar functions, variables, ordinary direct
 calls, branch and loop control, integer operations, selected binary64

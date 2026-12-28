@@ -66,6 +66,44 @@ trait Llvm2_Keys
 IR;
 	}
 
+	/** Read the full-width FNV-1a word over logical text bytes. */
+	private function text_fingerprint_loop(string $exit): string
+	{
+		return $this->key_view('a') . <<<IR
+  br label %loop
+loop:
+  %i = phi i64 [0, %entry], [%next, %read]
+  %seed = phi i64 [14695981039346656037, %entry], [%updated, %read]
+  %done = icmp eq i64 %i, %a.n
+  br i1 %done, label %$exit, label %read
+read:
+  %p = getelementptr i8, ptr %a.data, i64 %i
+  %byte = load i8, ptr %p
+  %word = zext i8 %byte to i64
+  %joined = xor i64 %seed, %word
+  %updated = mul i64 %joined, 1099511628211
+  %next = add nuw i64 %i, 1
+  br label %loop
+$exit:
+
+IR;
+	}
+
+	private function published_word_fingerprint(lowered_runtime_call $step, string $id): string
+	{
+		$this->requirements->need('numeric-word-fingerprint');
+		$result = $step->result;
+		$input = $step->arguments[0]->value ?? null;
+		if ($step->header !== '' || count($step->arguments) !== 1 || !$input instanceof scalar_place
+			|| $input->type !== 'string' || $result?->type !== 'u64') {
+			throw new \LogicException('Invalid numeric word fingerprint transport');
+		}
+		$name = '@physical.text.word_fingerprint';
+		$this->globals[$name] ??= "define internal i64 $name(ptr %a) nounwind {\nentry:\n"
+			. $this->text_fingerprint_loop('finish') . "  ret i64 %seed\n}\n";
+		return "  $id = call i64 $name(ptr %$input->name)\n  store i64 $id, ptr %$result->name\n";
+	}
+
 	/** One function per demanded physical operation, independent of the mapped value. */
 	private function key_operation(string $id): string
 	{
@@ -76,29 +114,11 @@ IR;
 		$params = $hash ? 'ptr %a' : 'ptr %a, ptr %b';
 		$body = "define internal i64 $name($params) nounwind {\nentry:\n";
 		if ($kind === 'text') {
-			$body .= $this->key_view('a');
 			if ($hash) {
-				$body .= <<<IR
-  br label %loop
-loop:
-  %i = phi i64 [0, %entry], [%next, %read]
-  %seed = phi i64 [14695981039346656037, %entry], [%updated, %read]
-  %done = icmp eq i64 %i, %a.n
-  br i1 %done, label %mix, label %read
-read:
-  %p = getelementptr i8, ptr %a.data, i64 %i
-  %byte = load i8, ptr %p
-  %word = zext i8 %byte to i64
-  %joined = xor i64 %seed, %word
-  %updated = mul i64 %joined, 1099511628211
-  %next = add nuw i64 %i, 1
-  br label %loop
-mix:
-
-IR;
+				$body .= $this->text_fingerprint_loop('mix');
 			} else {
 				$cmp = $this->external('compare');
-				$body .= $this->key_view('b') . <<<IR
+				$body .= $this->key_view('a') . $this->key_view('b') . <<<IR
   %same = icmp eq i64 %a.n, %b.n
   br i1 %same, label %matched, label %no
 no:

@@ -16,10 +16,42 @@ def modules(check, build, module, helper):
         $a int8=-127;$b int16=-32768;$c int32=-99;$d uint16=65535;$e uint32=4294967295;
         echo $a->to_string(),(string)$b,"$c",$d->to_string(),$e->to_string();
     ''',out='-127-32768-99655354294967295',name='width_text')
+    unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
     integer_widening(check, build, module, helper)
     integer_narrowing(check, build, module, helper)
+
+
+def unsigned_word_fingerprint(check, build, module, helper):
+    """Preserve the opt-in fingerprint and its high bit across authored units."""
+    check('''
+        $a int8 = -8;
+        $b int16 = -32768;
+        $c uint16 = 65535;
+        $d int32 = 123456;
+        $e uint32 = 4294967295;
+        $f uint64 = stable_hash_string_u64("abc");
+        echo $a, " ", $b, " ", $c, " ", $d, " ", $e, " ", $f;
+    ''', out='-8 -32768 65535 123456 4294967295 16654208175385433931', name='numeric_module')
+    original = helper.read_text()
+    try:
+        helper.write_text('function echo_word(uint64 $x):uint64 { return $x; }')
+        check(r'''echo echo_word(stable_hash_string_u64("A\0B")),":",
+                       stable_hash_string_u64(""),":",stable_hash_string_u64("abcdefghijklmnopqrstuvwxyz");''',
+              out='18087187388830272498:14695981039346656037:9534365266386059938', name='unsigned_word')
+    finally:
+        helper.write_text(original)
+    build('echo stable_hash_string_u64("abc") + stable_hash_string_u64("");', 'unsigned_no_arithmetic',
+          reject='Unsupported binary operands or operator')
+    dependency = module.pop('dependencies')
+    try:
+        build('echo stable_hash_string_u64("abc");', 'unsigned_no_import',
+              reject='Function stable_hash_string_u64 requires module runtime-numeric')
+        build('function select_word(uint64 $x):uint64 {return $x;}', 'unsigned_type_no_import',
+              reject='Type uint64 requires module runtime-numeric')
+    finally:
+        module['dependencies'] = dependency
 
 
 def integer_widening(check, build, module, helper):
