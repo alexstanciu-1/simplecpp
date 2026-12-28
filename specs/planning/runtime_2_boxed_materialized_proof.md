@@ -27,4 +27,14 @@ Local working evidence is retained in `/tmp/scpp-r2-boxed-owner-proof.1Y7H86NV`.
 
 The focused emitted-IR replay (`audit.py`, output in `audit.log`) ran with ASan, LSan, and UBSan. All seven allocation denials finished with zero live blocks. Injections 4 and 5 denied the new mixed owner and row buffer and preserved both previous tables through the application finally. The three-unit ABI probe recorded 25 acquisitions, 25 releases, and zero live blocks, including the managed row and clear/rebind controls.
 
-The removal hook accepts ordinary nonnegative integer keys only. Public member admission, removal of text keys, explicit JSON array removal and reindexing, and integration into the Alpha profile remain open.
+The initial private hook exercised ordinary nonnegative integer keys.
+
+## Ordinary source removal under the opt-in profile
+
+The follow-up publishes `remove(key)` from the generated member bindings for PHP, C++, and JS source when the installation selects `private-boxed-materialized-proof-v1`. Its exact int64 and readonly string inputs reuse the existing packed range and text normalization. The emitter mutates the selected writable slot and preserves entry order. The mixed receiver detaches only on a hit. It acquires both replacement blocks before retaining rows or changing the slot. Dynamic aliases observe removal in place. A null receiver or an absent key returns false. Ordinary keyed and packed tables and explicit JSON objects share the row removal operation. Explicit JSON arrays still reject text arguments. An integer miss returns false and an integer hit reports the gated reindexing requirement.
+
+The separate `runtime_2/qualification/boxed_json/removal_check.py` witness stages both profiles. It compares one unchanged four-unit PHP, C++, and JS source fixture against the native reference and the installed Debug and Release applications. It also checks separately an expression receiver, the opt-in source admission without a JSON module grant, invalid inputs, the detached ordinary mutator and archive rejection under prior v4. The relocated LLVM 2 application uses a detached JSON archive and never links reference application objects.
+
+ASan, LSan, and UBSan covered all 40 counted allocation denials. Requests 13 and 14 preserve the prior heap-backed key and value in both mixed handles through the caller's finally. A missing text key on a shared mixed owner adds zero allocations. The earlier opt-in profile still publishes its exact JSON archive pin `6f2b932688f39ccbc91439624c5c281e529a320a2b966e10fc8aa0028680d2fc`. The materialized profile still publishes `e25ae53db7d2ac7f36809e8afe9ef3997fe0c5b39dd38dec9b14f91ace3e7aba` and uses the same canonical value ABI as the initial proof. The detached ordinary mutator pin is `bd2fafdecc5c00bde556205c683357bb14160931f5def01cae4dcdcff17086d0`. The archive consumer binds a caller-owned string local through the existing readonly-reference rule.
+
+Explicit JSON array reindexing, boxed storage in presently unsupported instance or global slots, and promotion to the Alpha profile remain open.

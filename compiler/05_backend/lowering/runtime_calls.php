@@ -528,6 +528,17 @@ trait Lowered_Runtime_Calls
 					: new lowered_runtime_argument($kind, $this->callback_operand($argument));
 				continue;
 			}
+			if ($slot === 0 && $fn->symbol === 'boxed.remove') {
+				// Bind a writable receiver before the key. An expression receiver owns its temporary.
+				$place = match (true) {
+					$argument instanceof ast_field_expression && $argument->field_access !== null => $this->record_field_place($argument, retain_shared: true),
+					$argument instanceof ast_name_expression,
+					$argument instanceof ast_call_expression && $argument->reference_origin() !== null => $this->reference($argument),
+					default => $this->box_operand($argument),
+				};
+				$args[$slot] = new lowered_runtime_argument($place->type . '_ref', $place);
+				continue;
+			}
 			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) {
 				$kind = match (true) {
 					$type === type_float64::instance() => 'float_ref',
@@ -679,7 +690,7 @@ trait Lowered_Runtime_Calls
 		ksort($args);
 		if ($fn->symbol === 'entry.environment') $this->requirements?->require_at('entry-environment', $site);
 		if (in_array($fn->service_name, ['process-peak-rss', 'process-current-rss', Runtime_Requirements::PROCESS_SHELL,
-			Runtime_Requirements::PROCESS_CHILD, Runtime_Requirements::PROCESS_CHANNEL, Runtime_Requirements::PROCESS_FRAGMENT, 'regex-pcre2', Runtime_Requirements::REGEX_PREG_NUMBERED, 'boxed-json-proof'], true)) {
+			Runtime_Requirements::PROCESS_CHILD, Runtime_Requirements::PROCESS_CHANNEL, Runtime_Requirements::PROCESS_FRAGMENT, 'regex-pcre2', Runtime_Requirements::REGEX_PREG_NUMBERED, 'boxed-json-proof', library_value::BOXED_SERVICE], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn->service_name === 'io-stdout-byte-sink') $this->requirements?->require_at('io-stdout-byte-sink', $site);

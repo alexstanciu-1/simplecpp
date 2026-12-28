@@ -825,6 +825,15 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     if ($inlineBoxes['private_tables'] ?? false) {
         foreach (array_keys($inlineBoxes['families']) as $family) {
             $runtimeCases[] = "\t\t\t'php:$family:clear' => \$bindings[\$key] ??= new runtime_function('clear', [type_$family::instance()], type_void::instance(), 'clear', '', reference_mask: 1, receiver_method: true),";
+            if ($inlineBoxes['private_materialized'] ?? false) {
+                $keys = array_map(static fn($flavor) => var_export("$flavor:$family:remove", true), ['php', 'cpp', 'js']);
+                $variants = [];
+                foreach (['int64', 'string'] as $keyType) {
+                    $borrow = $keyType === 'string' ? 2 : 0;
+                    $variants[] = "type_$keyType::class => new runtime_function('remove', [type_$family::instance(), type_$keyType::instance()], type_bool::instance(), 'boxed.remove', '', reference_mask: 1, const_reference_mask: $borrow, receiver_method: true, php_exact_inputs: 2, service_name: library_value::BOXED_SERVICE)";
+                }
+                $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => \$bindings['$family:remove'] ??= new runtime_overloads([2 => [" . implode(', ', $variants) . "]], argument_index: 1, receiver_method: true),";
+            }
         }
     }
 

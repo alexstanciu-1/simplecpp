@@ -37,7 +37,7 @@ trait Llvm2_Private_Boxed_Tables
 			case scalar_opcode::box_set_index:
 				if ($step->op === scalar_opcode::box_set && !inline_box_type_definition::has_private_string_keys()) return null;
 				$this->private_boxed_tables();
-				[$key_source, $key_args] = $this->private_boxed_key($step, $id);
+				[$key_source, $key_args] = $this->private_boxed_key($step->arguments[1], $id);
 				$value = $step->arguments[2];
 				$mixed = (int)($step->arguments[0]->type === 'mixed');
 				$text_key = (int)($step->arguments[1] instanceof scalar_place);
@@ -59,7 +59,7 @@ trait Llvm2_Private_Boxed_Tables
 			case scalar_opcode::box_read_index:
 			case scalar_opcode::box_lookup_index:
 				$this->private_boxed_tables();
-				[$key_source, $key_args] = $this->private_boxed_key($step, $id);
+				[$key_source, $key_args] = $this->private_boxed_key($step->arguments[1], $id);
 				$text = $key_source . "  $id = call {i64, %boxed.value} @boxed.get(ptr $slot, $key_args)\n"
 					. "  $id.state = extractvalue {i64, %boxed.value} $id, 0\n"
 					. $this->private_boxed_check("$id.state", $id)
@@ -76,9 +76,8 @@ trait Llvm2_Private_Boxed_Tables
 	}
 
 	/** The prepared key is a word or one borrowed canonical text slot. @return array{string,string} */
-	private function private_boxed_key(scalar_instruction $step, string $id): array
+	private function private_boxed_key(int|string|scalar_place $source, string $id): array
 	{
-		$source = $step->arguments[1];
 		$key = self::operand($source);
 		if (!$source instanceof scalar_place) return ['', "i64 $key, ptr null"];
 		if ($source->type !== 'string') throw new \LogicException('Unqualified boxed table key');
@@ -324,7 +323,7 @@ IR;
 				. "  $id.slot = getelementptr %boxed.value, ptr $a, i32 0, i32 2\n  store i64 $id.shape, ptr $id.slot\n",
 			'boxed.json.inspect' => "  $id.bits = icmp ne i64 $b, 0\n"
 				. "  $id.word = call i64 @boxed.json.inspect(ptr $a, i1 $id.bits)\n  store i64 $id.word, ptr $out\n",
-			'boxed.json.remove' => $this->private_boxed_remove($step, $a, $b, $id, $out),
+			'boxed.json.remove' => $this->private_boxed_remove($step, $id),
 			'boxed.json.key' => "  $id.word = call i64 @boxed.key.index(ptr $a)\n  store i64 $id.word, ptr $out\n",
 			'boxed.json.identity' => "  $id.value = load %boxed.value, ptr $a\n"
 				. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.value)\n"
@@ -415,6 +414,8 @@ IR;
 		}
 
 		switch ($step->operation) {
+			case 'boxed.remove':
+				return $this->private_boxed_remove($step, $id);
 			case 'clear':
 				$this->private_boxed_tables();
 				$mixed = (int)($source->type === 'mixed');
@@ -450,15 +451,22 @@ IR;
 			. $this->propagate($state) . "$label.ok:\n";
 	}
 
-	private function private_boxed_remove(lowered_runtime_call $step, string $box, string $key, string $id, string $out): string
+	private function private_boxed_remove(lowered_runtime_call $step, string $id): string
 	{
 		if (!inline_box_type_definition::has_private_materialized()) throw new \LogicException('Expected the materialized-table proof profile');
+		$this->private_boxed_tables();
 		$source = $step->arguments[0]->value;
+		$box = self::operand($source);
+		$key = $step->arguments[1]->value;
+		[$normalize, $key_args] = $this->private_boxed_key($key, $id);
+		$text_key = (int)($key instanceof scalar_place);
 		$mixed = (int)($source instanceof scalar_place && $source->type === 'mixed');
-		return "  $id.removal = call {i64,i64} @boxed.remove.integer(ptr $box, i1 $mixed, i64 $key)\n"
+		$checked = $normalize . "  $id.removal = call {i64,i64} @boxed.remove(ptr $box, i1 $mixed, i1 $text_key, $key_args)\n"
 			. "  $id.state = extractvalue {i64,i64} $id.removal, 0\n"
-			. $this->private_boxed_check("$id.state", $id)
-			. "  $id.removed = extractvalue {i64,i64} $id.removal, 1\n  store i64 $id.removed, ptr $out\n";
+			. $this->private_boxed_check("$id.state", $id);
+		if ($step->result === null) return $checked;
+		$out = self::operand($step->result);
+		return $checked . "  $id.removed = extractvalue {i64,i64} $id.removal, 1\n  store i64 $id.removed, ptr $out\n";
 	}
 
 	private function private_boxed_tables(): void
@@ -982,6 +990,8 @@ IR;
 	/** @return array{string,string,string} */
 	private function private_materialized_tables(string $marker, string $kind_error, string $allocation_error, string $key_error): array
 	{
+		$array_string_error = self::diagnostic('json_array_string_key');
+		$array_remove_error = self::diagnostic('json_array_remove_requires_reindex');
 		$memmove = '@llvm.memmove.p0.p0.i64';
 		$this->globals['memmove'] ??= "declare void $memmove(ptr, ptr, i64, i1 immarg)\n";
 		$helpers = <<<IR
@@ -995,25 +1005,35 @@ define internal void @boxed.mark.materialized(ptr %owner, i1 %materialized) {
   ret void
 }
 
-define internal {i64,i64} @boxed.remove.integer(ptr %slot, i1 %mixed, i64 %key) {
+define internal {i64,i64} @boxed.remove(ptr %slot, i1 %mixed, i1 %text.key, i64 %key, ptr %text) {
   %old = load %boxed.value, ptr %slot
   %shape = extractvalue %boxed.value %old, 2
-  %owner = call ptr @boxed.table.owner(%boxed.value %old)
-  %found.owner = icmp ne ptr %owner, null
-  %ordinary = icmp eq i64 %shape, 0
-  %supported = and i1 %ordinary, %found.owner
-  br i1 %supported, label %validate, label %unsupported
+  %array = icmp eq i64 %shape, 1
+  %array.text = and i1 %array, %text.key
+  br i1 %array.text, label %invalid.array.text, label %validate
 validate:
   %bounded = icmp ule i64 %key, 2147483647
-  br i1 %bounded, label %lookup, label %invalid.key
+  %has.text = icmp ne ptr %text, null
+  %valid = or i1 %bounded, %has.text
+  br i1 %valid, label %select, label %invalid.key
+select:
+  %owner = call ptr @boxed.table.owner(%boxed.value %old)
+  %empty = icmp eq ptr %owner, null
+  br i1 %empty, label %check.null, label %lookup
+check.null:
+  %tag = extractvalue %boxed.value %old, 0
+  %null = icmp eq i64 %tag, 0
+  br i1 %null, label %miss, label %unsupported
 lookup:
   %old.table = getelementptr %control, ptr %owner, i32 1
   %old.size.slot = getelementptr %boxed.table, ptr %old.table, i32 0, i32 1
   %size = load i64, ptr %old.size.slot
   %old.rows = load ptr, ptr %old.table
-  %index = call i64 @boxed.find(ptr %old.rows, i64 %size, i64 %key, ptr null)
+  %index = call i64 @boxed.find(ptr %old.rows, i64 %size, i64 %key, ptr %text)
   %missing = icmp eq i64 %index, %size
-  br i1 %missing, label %miss, label %prepare
+  br i1 %missing, label %miss, label %check.array
+check.array:
+  br i1 %array, label %requires.reindex, label %prepare
 prepare:
   %count = load i32, ptr %owner
   %shared = icmp ugt i32 %count, 1
@@ -1048,7 +1068,8 @@ drop:
   call void $memmove(ptr %entry, ptr %suffix, i64 %bytes, i1 false)
   %size.slot = getelementptr %boxed.table, ptr %table, i32 0, i32 1
   store i64 %new.size, ptr %size.slot
-  call void @boxed.mark.materialized(ptr %retained, i1 true)
+  %ordinary = icmp eq i64 %shape, 0
+  call void @boxed.mark.materialized(ptr %retained, i1 %ordinary)
   br i1 %detach, label %publish, label %done
 publish:
   call void @boxed.publish(ptr %slot, ptr %retained, i64 %shape)
@@ -1064,6 +1085,10 @@ unsupported:
   ret {i64,i64} {i64 $kind_error, i64 0}
 invalid.key:
   ret {i64,i64} {i64 $key_error, i64 0}
+invalid.array.text:
+  ret {i64,i64} {i64 $array_string_error, i64 0}
+requires.reindex:
+  ret {i64,i64} {i64 $array_remove_error, i64 0}
 }
 IR;
 		$commit = <<<IR

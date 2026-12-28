@@ -1,0 +1,48 @@
+$left mixed=[];
+$left[0]=10;
+$left["zero"]=20;
+$left["02"]=30;
+$left["x\0y"]="owned text longer than twenty-three bytes";
+$left["tail"]=50;
+
+$copy=$left;
+echo prune_mixed($copy,"zero"),"|",prune_mixed($copy,"zero"),"|";
+echo $copy->remove("0"),"|",$copy->remove("02"),"|",$copy->remove("x\0y"),"|";
+echo json_encode($left),"|",json_encode($copy),"|";
+$copy["zero"]=70;
+echo json_encode($copy),"|";
+
+$live dynamic=[];
+$live["a"]=1;
+$live["b"]=2;
+$live["c"]=3;
+$alias=$live;
+echo prune_dynamic($alias,"b"),"|",$live->remove("missing"),"|",json_encode($live),"|";
+echo $alias->remove("a"),"|",json_encode($live),"|";
+$alias->clear();
+echo json_encode($live),"|";
+$live["retained"]=4;
+$alias=[];
+echo json_encode($live),"|",json_encode($alias),"|";
+
+$null mixed=null;
+echo $null->remove("absent"),"|",$null->remove(0),"|",json_encode($null),"|";
+
+$object dynamic=null;
+take($object,$objectError,$objectOk)=json_decode("{\"a\":1,\"b\":2}");
+echo $object->remove("a"),"|",$object->remove("missing"),"|",json_encode($object),"|";
+$array dynamic=null;
+take($array,$arrayError,$arrayOk)=json_decode("[1,2]");
+echo $array->remove(9),"|",json_encode($array);
+
+echo "|",removeCpp($left,"tail"),"|",json_encode($left);
+echo "|",removeJs($live,"retained"),"|",json_encode($live);
+
+
+$local mixed=[];
+$local["previous"]=21;
+echo "|",$local->remove(replacement_key($local)),"|",json_encode($local);
+$integer mixed=[];
+$integer[0]=23;
+$integer[1]=24;
+echo "|",$integer->remove(1),"|",json_encode($integer);
