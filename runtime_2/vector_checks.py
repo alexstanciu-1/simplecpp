@@ -50,6 +50,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         standard(case,verify_ir,inject,work,build)
         clean_scalar_vectors(case,work,module)
         typed_membership(case,work,module,build)
+        synchronous_vector_callbacks(case,work,module,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -168,6 +169,77 @@ echo "ok";
           reject='in_array requires a canonical vector or hash in Runtime 2')
     build('$values vector<bool>=[true]; echo count(array_filter($values));',
           reject='Unknown function: array_filter')
+
+
+def synchronous_vector_callbacks(case, work, module, build):
+    source = work/'app/synchronous_vector_callback_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''function change(vector<string> $v):string {
+    echo "S";
+    $v[0]="changed text exceeding the inline limit";
+    return $v[0];
+}
+function swap(vector<string> $v):vector<string> {
+    echo "W";
+    $v[0]="changed vector text exceeding the inline limit";
+    return $v;
+}
+function makeEntry(int $n):vector<int> {
+    echo "B";
+    $values vector<int> = [$n];
+    try {
+        if ($n<0) { throw new Exception("build refused"); }
+        return $values;
+    } finally { echo "F",8/$n; }
+}
+function readEntry(vector<int> $list):int {
+    echo "R";
+    $saved=$list[0];
+    $list[0]=42;
+    return $saved;
+}
+function fold(callback<int,vector<int>> $read, callback<vector<int>,int> $build):int {
+    $values=$build(2);
+    $answer=$read($values);
+    if ($values[0] !== 2) {return 19;}
+    return $answer;
+}
+function forward_fold(callback<int,vector<int>> $read, callback<vector<int>,int> $build):int {
+    return fold($read,$build);
+}
+function forward_build(callback<vector<int>,int> $build,int $n):vector<int> {
+    return $build($n);
+}
+''')
+    setup = '''$dest vector<int> = [17];
+'''
+    try:
+        case('synchronous_named_vector_callbacks', setup + '''$origin vector<string> = ["the caller keeps this long text independently"];
+$edit function<string(vector<string>)>=change(...);
+if ($edit($origin) !== "changed text exceeding the inline limit") {return 1;}
+$swap function<vector<string>(vector<string>)>=swap(...);
+$new=$swap($origin);
+if ($new[0] !== "changed vector text exceeding the inline limit" ||
+    $origin[0] !== "the caller keeps this long text independently") {return 2;}
+if (forward_fold(readEntry(...),makeEntry(...)) !== 2) {return 3;}
+try { $dest=forward_build(makeEntry(...),-1); return 4; }
+catch(Exception $e) { echo "C",$e->get_message(); }
+if ($dest[0] !== 17) {return 5;}
+echo "ok";
+''', out='SWBF4RBF-8Cbuild refusedok')
+        case('synchronous_named_vector_callback_cancel', setup + '''
+try { $dest=forward_build(makeEntry(...),0); }
+finally { echo "K",$dest[0]; }
+''', 1, 'BFK17', 'division_by_zero\n')
+        build('forward_fold(fn($x)=>$x[0],makeEntry(...));',
+              reject='Runtime 2 typed callbacks require a named synchronous target')
+        build('$make function<vector<int>(int)>=fn($i)=>[$i]; $value=$make(7);',
+              reject='Unavailable runtime service: closures')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
 
 
 def exercise(case, verify_ir, inject, work, build):

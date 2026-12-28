@@ -204,6 +204,7 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if (isset($this->function->signature->callbacks[$i])) {
+				if ($this->function->signature->callbacks[$i]->synchronous_named_callback) $this->register_callback_layouts($p->type_def());
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'callback');
 				continue;
 			}

@@ -247,9 +247,17 @@ final class Type_Resolution
 		}
 	}
 
+	/** Runtime 2 named transport reuses these verified canonical vector applications. */
+	public static function authored_callback_vector(?type_definition $type): bool
+	{
+		return Generic_Policy::projected_locals() && $type !== null
+			&& in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
+	}
+
 	/** Standard provider applications retain the published collection signature permissions. */
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
+		if ($mode === passing_mode::value && self::authored_callback_vector($type)) return true;
 		if ($type instanceof record_type_definition) $type = self::published_collection($type) ?? $type;
 		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
 			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);

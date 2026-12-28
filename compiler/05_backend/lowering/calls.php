@@ -1462,6 +1462,9 @@ trait Scalar_Calls
 	/** Resolve a callable argument to the entry or slot used for invocation. */
 	private function callback_operand(ast_expression $operand, ?scalar_signature $contract = null): scalar_place
 	{
+		if ($contract?->synchronous_named_callback && $operand->type_def() instanceof callback_type_definition) {
+			$this->register_callback_layouts($operand->type_def());
+		}
 		if ($operand instanceof ast_callable_reference) {
 			$target = $this->signatures[spl_object_id($operand->implementation())] ?? Scalar_Lowering::unsupported($operand);
 			$this->function->signatures[$target->name] = $target;

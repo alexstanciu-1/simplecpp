@@ -10,13 +10,15 @@ final class Lowered_Callables
 	public const string SYNCHRONOUS_CALLBACK = 'synchronous-named-callbacks';
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
-	public static function synchronous_named(callback_type_definition $type): bool
+	public static function synchronous_named(callback_type_definition $type, bool $collections = false, bool $owned = false): bool
 	{
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		foreach ($type->inputs as $i => $input) {
-			if ($type->input_mode($i) !== passing_mode::value || !self::synchronous_value($input)) return false;
+			if ($type->input_mode($i) !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
-		return $type->result === type_void::instance() || self::synchronous_value($type->result);
+		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
+			|| ($owned && $type->result === type_string::instance() && count($type->inputs) === 1
+				&& Type_Resolution::authored_callback_vector($type->inputs[0]));
 	}
 
 	/** Borrow a single writable unique slot and return the same prepared origin. */
@@ -28,9 +30,9 @@ final class Lowered_Callables
 	}
 
 	/** Reference modes and dedicated carriers use different call contracts. */
-	private static function synchronous_value(type_definition $type): bool
+	private static function synchronous_value(type_definition $type, bool $collections): bool
 	{
-		return $type === type_int64::instance()
+		return $type === type_int64::instance() || ($collections && Type_Resolution::authored_callback_vector($type))
 			|| ($type instanceof record_handle_definition && Lowered_Declarations::signature_owner($type) !== null);
 	}
 
@@ -158,7 +160,7 @@ final class Lowered_Callables
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
 			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result),
-			synchronous_named_callback: !$closure && (self::synchronous_named($type) || self::synchronous_unique_reference($type)));
+			synchronous_named_callback: !$closure && (self::synchronous_named($type, collections: true) || self::synchronous_unique_reference($type)));
 	}
 }
 
@@ -331,6 +333,14 @@ trait Lowered_Closures
 		return $this->function->layouts[$id] ??= new lowered_layout($id, ['@method_invoke' => 'method'], ['@method_invoke' => $call]);
 	}
 
+	/** Register the layouts reached through the named callback's ABI in this unit. */
+	private function register_callback_layouts(callback_type_definition $callback): void
+	{
+		foreach ([$callback->result, ...$callback->inputs] as $component) {
+			if (Type_Resolution::authored_callback_vector($component)) $this->declarations->layout($component, $this->function, true);
+		}
+	}
+
 	/** A synchronous named callback needs only its existing entry. */
 	private function named_closure(ast_callable_reference $reference): lowered_closure
 	{
@@ -362,7 +372,7 @@ trait Lowered_Closures
 			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result,
 			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage,
 			synchronous_named_callable: $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
-				&& Lowered_Callables::synchronous_named($reference->type_def()));
+				&& Lowered_Callables::synchronous_named($reference->type_def(), collections: true, owned: true));
 		$adapter = new scalar_function($entry);
 		$adapter->layouts[$header->name] = $header;
 		$args = [];
@@ -494,7 +504,7 @@ trait Lowered_Closures
 	{
 		$type = $binding->type_def()->signature;
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
-			if (!Lowered_Callables::synchronous_named($type)) Scalar_Lowering::unsupported($site);
+			if (!Lowered_Callables::synchronous_named($type, collections: true, owned: true)) Scalar_Lowering::unsupported($site);
 			$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);
 		}
 		$contract = Lowered_Callables::signature($type, $site, closure: true);
