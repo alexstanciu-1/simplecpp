@@ -18,7 +18,7 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split also passed through both flavors. Other PHP capture profiles and general regex operations remain open. |
+| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split passed through both flavors. PHP offset-record split also passed. Other PHP capture profiles and general regex operations remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Unix endpoint I/O remains open. |
 | Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer, reset and strerror also passed. Boxed options and information APIs remain open. |
@@ -347,6 +347,21 @@ reported the split diagnostic through finally in debug and release.
 The vector-root form `json_decode_as<vector<Record>>` is
 outside the current preview contract. The native preview accepts a
 concrete data record root, which remains in the structural queue.
+
+On `dc1a7007c`, installed PHP `preg_split_offsets` delivered a falseable
+vector of readonly records with absolute byte offsets. The detached
+debug and release gate checked UTF and binary input, unset and empty
+captures, ordered delivery, malformed layout and stale archive recovery.
+The isolated fault check retired partial heap-backed fields on engine
+and allocation failure and preserved the prior destination through
+finally. The ordinary publication is
+`1317c45fc2390ab2c3595b2a69d4a7ca1037d6fc6a79defda2dd7e7b651b8c89`.
+An opt-in v4 client selected boxed JSON and offset split together using
+publication
+`11379256a3ecb11b7ec683cffbfc072fc2c5ef6af6a893226a6f023332efe365`.
+The client verified UTF byte offsets and retained a copy after clearing
+the original vector. Both profiles linked the exact module archives
+with no application C++ or fallback.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
