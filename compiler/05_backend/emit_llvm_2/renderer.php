@@ -14,6 +14,7 @@ require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
 require_once __DIR__ . '/managed.php';
 require_once __DIR__ . '/buffers.php';
+require_once __DIR__ . '/sparse.php';
 require_once __DIR__ . '/mutation.php';
 require_once __DIR__ . '/text.php';
 require_once __DIR__ . '/nullable.php';
@@ -40,6 +41,7 @@ final class Llvm2_Renderer
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
 	use Llvm2_Buffers;
+	use Llvm2_Sparse;
 	use Llvm2_Mutation;
 	use Llvm2_Text;
 	use Llvm2_Nullable;
@@ -70,7 +72,7 @@ final class Llvm2_Renderer
 	private ?generic_visibility $visibility;
 
 	/** CONSTRUCTOR */
-	public function __construct(private bool $provider = false)
+	public function __construct(private bool $provider = false, private ?llvm2_sparse_scope $trusted_sparse = null)
 	{
 	}
 
@@ -95,6 +97,10 @@ final class Llvm2_Renderer
 		if ($this->provider) {
 			unset($services['canonical-string']);
 			$services['exceptions'] = true;
+		}
+		if ($this->trusted_sparse !== null) {
+			if (!$this->trusted_sparse->includes($unit)) throw new \LogicException('Unverified sparse unit');
+			$services['sparse-storage'] = true;
 		}
 		$unit->requirements->validate($services, $source, 'runtime_2');
 		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
@@ -395,7 +401,8 @@ final class Llvm2_Renderer
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'text_builder' => $this->buffer_type($this->builder_key()),
 				'string_parts_builder' => $this->parts_builder_type(),
-				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
+				'sequence' => $place->sparse ? self::SPARSE
+					: (isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer)),
 				'string' => $this->buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
@@ -833,6 +840,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_record_begin) return '';
 		if ($step instanceof lowered_record_reset) return $this->cleanup_actions([$step->cleanup]);
 		if ($step instanceof lowered_member_init && $step->element !== null) {
+			if ($step->slot->sparse) return "  store " . self::SPARSE . " zeroinitializer, ptr %{$step->slot->name}\n";
 			$ops = $this->buffer_ops($step->element);
 			return "  call void $ops.init(ptr %{$step->slot->name})\n";
 		}
@@ -844,7 +852,10 @@ final class Llvm2_Renderer
 			$args = $step instanceof element_key_hash ? "ptr %{$step->input->name}" : "ptr %{$step->left->name}, ptr %{$step->right->name}";
 			return "  $id = call i64 %{$step->provider}($args) nounwind\n  store i64 $id, ptr %{$step->out->name}\n";
 		}
-		if ($step instanceof collection_leaf) return $this->leaf($step, $id);
+		if ($step instanceof sparse_mutation) return $this->sparse_mutation($step, $id);
+		if ($step instanceof collection_leaf) {
+			return str_starts_with($step->op, 'sparse_') ? $this->sparse_leaf($step, $id) : $this->leaf($step, $id);
+		}
 		if ($step instanceof lowered_sequence_op) return $this->sequence($step, $id);
 		if ($step instanceof lowered_union_init) {
 			$type = $this->record_type($this->records[$step->slot->type]);

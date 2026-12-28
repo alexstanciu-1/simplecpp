@@ -165,6 +165,9 @@ IR;
 	private function sequence(lowered_sequence_op $step, string $id): string
 	{
 		$p = $step->container;
+		if ($p->sparse && $step->action === sequence_action::initialize) {
+			return "  store " . self::SPARSE . " zeroinitializer, ptr %$p->name\n";
+		}
 		$ops = $this->buffer_ops($p->buffer);
 		$index = self::operand($step->index);
 		$stride = ($this->geometry(compact_buffer::child($p->buffer)))->stride;
@@ -180,6 +183,11 @@ IR;
 	/** A fallible copy grows before touching live bytes. A move transfers the entire owner. */
 	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
 	{
+		if ($source->sparse) {
+			$this->sparse_storage();
+			if ($move) return "  call void @sparse.move(ptr $dst, ptr %$source->name)\n";
+			return $this->sparse_status($id, "call i64 @sparse.copy(ptr $dst, ptr %$source->name)");
+		}
 		$key = match ($source->type) {
 			'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
 			'string_parts_builder' => $this->parts_builder_key(),

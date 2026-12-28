@@ -126,9 +126,10 @@ trait Llvm2_Failures
 		$this->globals['builtin.finish'] = "define linkonce_odr hidden void @builtin.finish(ptr %self, i1 %armed) { ret void }\n@builtin.descriptor = private constant %owner_descriptor {ptr @builtin.finish,ptr null,ptr null}\n";
 	}
 
-	/** Allocate an exception only on a failing edge. A failed acquisition needs no storage. */
-	private function checked(string $valid, string $message): string
+	/** Return an owned root exception for checked storage failures. */
+	private function builtin_error_helper(): void
 	{
+		if (isset($this->globals['builtin.error'])) return;
 		$this->builtin_identity();
 		$allocate = $this->external('allocate');
 		$fallback = self::diagnostic('allocation_failed');
@@ -149,6 +150,12 @@ publish:
 }
 
 IR;
+	}
+
+	/** Allocate an exception only on a failing edge. A failed acquisition needs no storage. */
+	private function checked(string $valid, string $message): string
+	{
+		$this->builtin_error_helper();
 		$id = 'builtin.' . $this->next++;
 		$code = Llvm2_Target::facts()['diagnostics'][$message];
 		return "  br i1 $valid, label %$id.ok, label %$id.fail\n$id.fail:\n"

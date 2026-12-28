@@ -47,6 +47,7 @@ trait Llvm2_Descriptors
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
 	private function physical_descriptor(string $id, ?int $scratch = null): string
 	{
+		if ($this->trusted_sparse && $id === 'key_equal_word') return $this->key_operation('equal_word');
 		if (str_starts_with($id, 'key_hash_') || str_starts_with($id, 'equal_')) return $this->key_operation($id);
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
 		if ($role === 'init' && isset($this->records[$slot])) {

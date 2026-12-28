@@ -1,0 +1,43 @@
+$table SparseProbe<int,int>;
+$table->reserve(6);
+$table->put(0, 10);
+$table->put(1, 11);
+$table->put(2, 12);
+$table->put(3, 13);
+$table->put(4, 14);
+$table->put(5, 15);
+$copy = $table;
+$first = $table->next_live(0);
+$erase = $table->next_live($first);
+$third = $table->next_live($erase);
+if ($first <= 0 || $erase <= $first || $third <= $erase) {return 1;}
+$key = $table->key_at($erase - 1);
+$nextKey = $table->key_at($third - 1);
+$value = $table->value_at($erase - 1);
+$before = $table->value_at($first - 1);
+echo $before;
+$table->remove($key);
+if ($table->position($key) !== 0 || $copy->position($key) !== $erase
+    || $copy->value_at($erase - 1) !== $value || $table->position($nextKey) !== $third
+    || $table->next_live($first) !== $third || (($table->masks($erase - 1, 0) >> 32) & 1) !== 1) {return 2;}
+echo "|hole";
+if (cli_argc() === 2) {
+    try {
+        $before = $table->value_at($erase - 1);
+        echo "unexpected";
+    }
+    finally {
+        echo "|", $before;
+    }
+}
+$table->put($key, 99);
+if ($table->position($key) !== $erase || $table->value_at($erase - 1) !== 99 || $copy->value_at($erase - 1) !== $value) {
+    return 3;
+}
+echo "|reused";
+$table->reserve(100);
+if ($table->at($key) !== 99 || $table->at($nextKey) !== 10 + $nextKey || $copy->at($key) !== $value) {
+    return 4;
+}
+echo "|relocated";
+return 0;

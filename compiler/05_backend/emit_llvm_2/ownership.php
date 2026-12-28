@@ -33,7 +33,7 @@ trait Llvm2_Ownership
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
 			'shared', 'weak', 'unique', 'method' => 'ptr',
-			'sequence' => $this->buffer_type($layout->buffer_slot($field)),
+			'sequence' => $layout->sparse_field($field) ? self::SPARSE : $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),
 			'text_builder' => $this->buffer_type($this->builder_key()),
 			'string_parts_builder' => $this->parts_builder_type(),
@@ -362,7 +362,10 @@ IR;
 		foreach ($layout?->release_fields($this->records) ?? [] as $field => $kind) {
 			$i = $layout->indices[$field];
 			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n";
-			if ($kind === 'sequence' || $kind === 'string') {
+			if ($layout->sparse_field($field)) {
+				$this->sparse_storage();
+				$text .= "  call void @sparse.drop(ptr %slot.$i)\n";
+			} elseif ($kind === 'sequence' || $kind === 'string') {
 				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
 				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
 			} elseif (isset(type_registry::NULLABLE_STORAGE[$kind])) {
@@ -399,7 +402,9 @@ IR;
 		foreach ($layout->fields as $field => $kind) {
 			$i = $layout->indices[$field];
 			$slot = "$address.$i";
-			if ($kind === 'sequence' || $kind === 'string') {
+			if ($layout->sparse_field($field)) {
+				$init = "  store " . self::SPARSE . " zeroinitializer, ptr $slot\n";
+			} elseif ($kind === 'sequence' || $kind === 'string') {
 				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
 				$init = "  call void $ops.init(ptr $slot)\n";
 			} elseif (isset(type_registry::NULLABLE_STORAGE[$kind])) {
@@ -565,7 +570,10 @@ IR;
 				continue;
 			}
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
-			if ($action->destructor instanceof lowered_cursor_contract) {
+			if ($action->receiver->sparse) {
+				$this->sparse_storage();
+				$text .= "  call void @sparse.drop(ptr %$action->name)\n";
+			} elseif ($action->destructor instanceof lowered_cursor_contract) {
 				$text .= $this->close_cursor($action->destructor, $action->name);
 			} elseif ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
