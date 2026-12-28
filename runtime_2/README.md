@@ -587,10 +587,10 @@ operations, and async execution still need separate qualification.
 
 ## Cooperative word frame qualification
 
-The `cooperative-word-v1` profile qualifies private direct async calls with
-an `int` result and owned `int` or `bool` inputs. Use it only with the
-qualification runner, which emits the application with LLVM 2 and links the
-private C driver. The ordinary launcher does not grant the frame service.
+The `cooperative-word-v1` profile admits the qualified private direct async
+signatures. The separate word-frame qualification runner exercises the
+native reference driver. The ordinary launcher needs an explicitly installed
+scheduler archive to grant frame execution.
 
 From the repository root, stage a fresh compiler and run the profile.
 
@@ -612,4 +612,8 @@ The [authored cooperative scheduler proof](../specs/planning/runtime_2_authored_
 uses this private word profile and a separate ordinary Runtime 2 archive.
 It qualifies authored scheduling against the previous split word fixtures and
 checks nested waits, bounded timer requests and the pending frame on permanent
-host wait failure. It still uses a transitional frame adapter.
+host wait failure. Its initial frame adapter was transitional.
+
+To exercise the unchanged eight-mode managed fixture through the ordinary
+launcher, follow the [private staged scheduler installation](../specs/planning/runtime_2_installed_cooperative_archive.md).
+It keeps the compiler grant and its verified archive explicitly selected.

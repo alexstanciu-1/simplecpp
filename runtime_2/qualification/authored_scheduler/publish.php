@@ -16,7 +16,7 @@ try {
 	$config->bind_sdk($facts, "$output/dependencies");
 	$report = $config->with_storage(static function () use ($config, $facts, $output, $work): array {
 		$libraries = new Library_Build($config, $facts, "$output/dependencies", true);
-		$session = $libraries->session(__DIR__, $work);
+		$session = $libraries->session(dirname(__DIR__, 2) . "/cooperative", $work);
 		$session->type_availability->bind_runtime_cooperative_scheduler();
 		return $libraries->publish($session, $work, "$output/archive");
 	});

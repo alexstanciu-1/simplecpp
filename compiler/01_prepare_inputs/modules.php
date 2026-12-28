@@ -51,6 +51,8 @@ final class compilation_session
 	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
 	public private(set) array $fixed_operations = [];
 	public private(set) bool $runtime_2 = false;
+	/** The installation-selected scheduler is only a dependency when a lowered unit requests it. */
+	public private(set) ?string $cooperative_archive_pin = null;
 	public private(set) ?string $runtime_collections_generation = null;
 	public private(set) bool $independent_llvm = false;
 
@@ -188,6 +190,18 @@ final class compilation_session
 		$this->runtime_2 = true;
 		$this->independent_llvm = true;
 		$this->bind_value_abi(Llvm2_Target::abi(), generation: Llvm2_Target::identity(), services: Llvm2_Target::services());
+	}
+
+	/** Gate only installed applications and pin the selection before preparing declarations. */
+	public function bind_installed_cooperative_words(string $pin): void
+	{
+		if (!$this->runtime_2 || !async_task_binding::cooperative_words() || $this->type_availability->library !== null
+			|| isset($this->services[Runtime_Requirements::COOPERATIVE_WORDS])) {
+			throw new \LogicException('Expected an unbound cooperative Runtime 2 application');
+		}
+		$this->services[Runtime_Requirements::COOPERATIVE_WORDS] = 'private-archive';
+		$this->cooperative_archive_pin = $pin;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':cooperative-archive:' . $pin);
 	}
 
 	/** Enable the separately linked word-frame runner without publishing an application service. */

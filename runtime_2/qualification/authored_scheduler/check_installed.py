@@ -1,0 +1,189 @@
+"""Qualify the private direct task archive through the installed launcher."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[2]
+FIXTURE = ROOT / 'full'
+SOURCE_DIGESTS = {
+    'main.phs': '12d2cc66ecb00b672234083e2c8556083ad3e433177d2691f4ea3c93ca33679b',
+    'module.json': '14fbba01711ae0b2e52c2ff836b44e3205e81ba9fa1718c93b990d977122ffb4',
+    'producer.phs': '9667f9e609beba5f2e48bce3ce9f67d1e1b055749416b89666a5ac6f6b6a7ebe',
+}
+SUCCESS = b'N1N2F00R00D1V2[10]D2|11'
+REPLACED = b'N1N2F00R00D2C[replacement]V1[01]D1|11'
+RETURNED = b'FRV[returned]|41'
+ESCAPED = b'FRC[escaping]|41'
+OUTPUTS = (SUCCESS, REPLACED, SUCCESS, REPLACED, RETURNED, ESCAPED, RETURNED, ESCAPED)
+
+
+def run(*args, expected=0, env=None):
+    result = subprocess.run(args, env=os.environ | {'XDEBUG_MODE': 'off'} | (env or {}),
+                            capture_output=True, timeout=15)
+    assert result.returncode == expected, (args, result)
+    return result
+
+
+def stage(where, *profile):
+    run('bash', REPO / 'runtime_2/stage.sh', where)
+    run('php8.5', where / 'compiler/metadata/publish.php', where / 'compiler/generated', *profile)
+    assert not (where / 'compiler/05_backend/emit_cpp').exists()
+    assert not (where / 'compiler/05_backend/emit_llvm/tasks.php').exists()
+    return where / 'scpp'
+
+
+def rejected(launcher, project, message):
+    result = run(launcher, 'build', project, expected=1)
+    assert not result.stdout and message in result.stderr, result
+
+
+def installed_build(launcher, project, *profile):
+    result = run(launcher, 'build', project, *profile)
+    assert not result.stderr, result
+    return Path(os.fsdecode(result.stdout.strip()))
+
+
+def check_manifest(project, profile, archive, pin):
+    manifest = project / f'.scpp/{profile}/compiler/generated/llvm-manifest.json'
+    data = json.loads(manifest.read_text())
+    assert data['format'] == 'scpp-llvm-text-v1', data
+    assert not any(data[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings')), data
+    assert not any(data['adapters'].values()), data
+    assert data['link_inputs'] == ([] if archive is None else [str(archive)]), data
+    assert data.get('private_cooperative_pin') == pin, data
+    if archive is None:
+        return
+    verifier = shutil.which('opt-18') or shutil.which('opt')
+    assert verifier, 'Expected LLVM opt to check direct-frame SSA'
+    for name in ('main.phs', 'producer.phs'):
+        unit = manifest.parent / data['sources'][name]
+        assert 'llvm.coro.' not in unit.read_text()
+        assert 'presplitcoroutine' not in unit.read_text()
+        run(verifier, '-passes=verify', '-disable-output', unit)
+
+
+def check_host_fault(launcher, work):
+    project = work / 'retirement'
+    shutil.copytree(ROOT / 'retirement', project)
+    source = work / 'host-fault.c'
+    source.write_text(r"""#include <errno.h>
+#include <time.h>
+int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, struct timespec *left)
+{
+    (void)clock;
+    (void)flags;
+    (void)request;
+    (void)left;
+    return EINVAL;
+}
+""")
+    fault = work / 'host-fault.so'
+    run('clang', '-shared', '-fPIC', source, '-o', fault)
+    native = installed_build(launcher, project)
+    for args, output in [((), b'N2FD2'), (('parent',), b'N1N2FD2D1')]:
+        result = run(native, *args, expected=1, env={'LD_PRELOAD': str(fault)})
+        assert result.stdout == output and result.stderr == b'runtime_2 cooperative wait failed\n', result
+
+
+def qualify(work):
+    full = work / 'full'
+    shutil.copytree(FIXTURE, full)
+    for name, digest in SOURCE_DIGESTS.items():
+        assert hashlib.sha256((full / name).read_bytes()).hexdigest() == digest, name
+    plain = stage(work / 'default')
+    rejected(plain, full, b'Unpublished async result')
+    run('php8.5', plain.parent / 'publish_cooperative.php', '--activate', expected=1)
+    launcher = stage(work / 'installed', '--profile=cooperative-word-v1')
+    run('php8.5', launcher.parent / 'publish_text.php')
+    rejected(launcher, full, b'Unavailable in runtime_2: cooperative-word-frames')
+    refused = run('php8.5', launcher.parent / 'publish_cooperative.php', expected=1)
+    assert b'Expected an explicit Runtime 2 cooperative installation' in refused.stderr
+    pin, archive_name = run('php8.5', launcher.parent / 'publish_cooperative.php', '--activate').stdout.decode().splitlines()
+    archive = Path(archive_name)
+    selection = archive.parent.parent / 'active'
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+    assert hashlib.sha256((archive.parent / 'interface.json').read_bytes()).hexdigest() == pin
+    assert not (archive.parent / 'module.json').exists()
+    default_archive = plain.parent / 'compiler/generated/private-cooperative'
+    shutil.copytree(selection.parent, default_archive)
+    rejected(plain, full, b'Unpublished async result')
+
+    for profile, flags in [('debug', ()), ('release', ('--release',))]:
+        for mode, output in enumerate(OUTPUTS):
+            result = run(launcher, 'run', full, *flags, '--', *(['mode'] * mode))
+            assert (result.stdout, result.stderr) == (output, b''), (profile, mode, result)
+        check_manifest(full, profile, archive, pin + '\n')
+        native = installed_build(launcher, full, *flags)
+        assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', native).stdout) == [b'libc.so.6']
+        dynamic = run('readelf', '--dyn-syms', '--wide', native).stdout
+        assert b'scpp_r2_word_' not in dynamic and b'fn_Q_export' not in dynamic, dynamic
+
+    ordinary = work / 'ordinary'
+    ordinary.mkdir()
+    (ordinary / 'module.json').write_text('{"name":"ordinary","entry":"main.phs","sources":["main.phs"]}\n')
+    (ordinary / 'main.phs').write_text('echo 84;\n')
+    assert run(launcher, 'run', ordinary).stdout == b'84'
+    check_manifest(ordinary, 'debug', None, None)
+
+    private = work / 'private'
+    shutil.copytree(ordinary, private, ignore=shutil.ignore_patterns('.scpp', 'build', 'module.sources.json'))
+    (private / 'main.phs').write_text('\\scheduler_resume_frame(41);\n')
+    rejected(launcher, private, b'Unknown function')
+    (private / 'main.phs').write_text('\\cooperative_scheduler\\timer_ready(41);\n')
+    rejected(launcher, private, b'Unknown function')
+    rejected(launcher, launcher.parent / 'cooperative', b'Unknown function')
+    check_host_fault(launcher, work)
+
+    original = archive.read_bytes()
+    try:
+        archive.write_bytes(original + b'corrupt')
+        rejected(launcher, full, b'Missing or stale private Runtime 2 cooperative archive')
+        cold = work / 'cold'
+        shutil.copytree(FIXTURE, cold)
+        rejected(launcher, cold, b'Missing or stale private Runtime 2 cooperative archive')
+        assert run(launcher, 'run', ordinary).stdout == b'84'
+        archive.unlink()
+        rejected(launcher, full, b'Missing or stale private Runtime 2 cooperative archive')
+    finally:
+        archive.write_bytes(original)
+    assert run(launcher, 'run', full).stdout == SUCCESS
+
+    try:
+        selection.write_text('broken\n')
+        rejected(launcher, full, b'Missing or damaged private Runtime 2 cooperative selection')
+        incompatible = json.loads((archive.parent / 'interface.json').read_text())
+        incompatible['target'] = 'another-target'
+        receipt = json.dumps(incompatible).encode()
+        mismatched_pin = hashlib.sha256(receipt).hexdigest()
+        mismatch = selection.parent / mismatched_pin
+        mismatch.mkdir()
+        (mismatch / 'interface.json').write_bytes(receipt)
+        selection.write_text(mismatched_pin + '\n')
+        rejected(launcher, full, b'Incompatible private Runtime 2 cooperative interface')
+    finally:
+        selection.write_text(pin + '\n')
+
+    completed = run('php8.5', launcher.parent / 'publish_cooperative.php', '--activate')
+    assert completed.stdout.decode().splitlines() == [pin, str(archive)], completed
+    assert run(launcher, 'run', full, '--', *(['mode'] * 7)).stdout == ESCAPED
+    assert run(launcher, 'run', ordinary).stdout == b'84'
+    print(f'All eight installed debug/release modes passed. Exact archive {archive.stem}.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--work', type=Path)
+    args = parser.parse_args()
+    if args.work:
+        args.work.mkdir()
+        qualify(args.work.resolve())
+    else:
+        with tempfile.TemporaryDirectory(prefix='scpp-installed-cooperative-') as temp:
+            qualify(Path(temp))

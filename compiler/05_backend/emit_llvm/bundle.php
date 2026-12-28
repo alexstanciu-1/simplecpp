@@ -124,6 +124,12 @@ final class Llvm_Bundle
 				$adapters[$path] = [];
 			}
 		}
+		$cooperative_pin = $program->session?->cooperative_archive_pin;
+		if ($cooperative_pin !== null && array_any($output->sources, static fn(llvm_source_output $unit): bool =>
+			isset($unit->requirements->all()[Runtime_Requirements::COOPERATIVE_WORDS]))) {
+			[$archive] = Llvm2_Cooperative_Archive::archive($cooperative_pin);
+			$links[] = $archive;
+		} else $cooperative_pin = null;
 		$bindings = null;
 		if ($output->bindings !== null) {
 			$bindings = 'runtime_bindings.cpp';
@@ -150,6 +156,7 @@ final class Llvm_Bundle
 				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
 			if ($archive !== null) $data['runtime_text_archive'] = $archive;
+			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
 			if ($this->independent) {
 				self::require_ir($data);
 			}
@@ -185,6 +192,14 @@ final class Llvm_Bundle
 			|| !array_is_list($data['link_inputs']) || (array_keys($data['adapters']) !== array_keys($data['sources']))
 			|| array_any($data['adapters'], static fn(mixed $parts): bool => $parts !== [])) {
 			throw new \RuntimeException('Independent LLVM cannot use native sources or C++ adapters');
+		}
+		if (array_key_exists('private_cooperative_pin', $data)) {
+			$pin = $data['private_cooperative_pin'];
+			if (!is_string($pin)) throw new \RuntimeException('Invalid private Runtime 2 cooperative link pin');
+			[$archive] = Llvm2_Cooperative_Archive::archive($pin);
+			if (!in_array($archive, $data['link_inputs'], true)) {
+				throw new \RuntimeException('Missing private Runtime 2 cooperative link input');
+			}
 		}
 		foreach ($data['link_inputs'] as $path) {
 			if (!str_starts_with($path, '/') || !preg_match('/\.(a|so)$/D', $path)) {

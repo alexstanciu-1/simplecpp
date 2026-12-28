@@ -4,7 +4,7 @@ Doc Status: planning
 
 The experiment starts at `de5f7c07c597e7f513e530d0fedc316d8779ed8c`. It replays
 the [same-thread word frames](runtime_2_cooperative_word_frames.md) using an
-[ordinary authored scheduler](../../runtime_2/qualification/authored_scheduler/scheduler.phs).
+[ordinary authored scheduler](../../runtime_2/cooperative/scheduler.phs).
 The qualification-only publisher emits a single Runtime 2 archive. Its
 ordinary-v2 functions own nonpositive timer readiness, ready and delay staging,
 child and parent publication, frame-result consumption, and the drive loop.

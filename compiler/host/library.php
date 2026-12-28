@@ -47,6 +47,10 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
+			if ($session->type_availability->library === null && async_task_binding::cooperative_words()
+				&& ($pin = Llvm2_Cooperative_Archive::selection()) !== null) {
+				$session->bind_installed_cooperative_words($pin);
+			}
 			if (($json = $loader->runtime_json_package()) !== null) {
 				$session->type_availability->bind_runtime_json($json);
 				// Include the verified role's archive when publishing a library that uses it.

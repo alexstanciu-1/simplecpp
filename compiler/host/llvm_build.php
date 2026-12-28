@@ -70,6 +70,10 @@ final class Llvm_Build
 				if ($text !== null && $inputs['inputs'][count($libraries) - 1][1] !== $text['sha256']) {
 					throw new \RuntimeException('Canonical text archive changed before link');
 				}
+				if (isset($manifest['private_cooperative_pin']) && !in_array(
+					Llvm2_Cooperative_Archive::archive($manifest['private_cooperative_pin']), $inputs['inputs'], true)) {
+					throw new \RuntimeException('Private Runtime 2 cooperative archive changed before link, retry');
+				}
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
 				$planned = hrtime(true);
