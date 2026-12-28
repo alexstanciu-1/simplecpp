@@ -16,4 +16,10 @@ facts['services'].append('io-stdout-byte-sink')
 facts['diagnostics']['echo: stdout write failed'] = facts['diagnostics'].pop('output_failed')
 facts['external']['stdout_flush'] = ['fflush', 'i32', ['ptr']]
 facts['external']['stdout_format_word'] = ['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]
+if sys.argv[2:] == ['--file-stream-proof']:
+    facts['services'].append('io-stream-owner-proof')
+    facts['diagnostics']['unsupported stream mode'] = max(facts['diagnostics'].values()) + 1
+    facts['diagnostics']['stream is closed'] = max(facts['diagnostics'].values()) + 1
+else:
+    assert not sys.argv[2:], sys.argv[2:]
 path.write_text(json.dumps(facts, indent=2) + '\n')

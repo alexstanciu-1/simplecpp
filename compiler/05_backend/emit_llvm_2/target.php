@@ -386,6 +386,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
 			. hash_file('sha256', __DIR__ . '/io_stdout.php')
+			. hash_file('sha256', __DIR__ . '/io_stream_owner.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')

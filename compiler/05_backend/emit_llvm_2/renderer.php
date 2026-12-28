@@ -35,6 +35,7 @@ require_once __DIR__ . '/process_peak_rss.php';
 require_once __DIR__ . '/process_current_rss.php';
 require_once __DIR__ . '/io_stdout.php';
 require_once __DIR__ . '/regex.php';
+require_once __DIR__ . '/io_stream_owner.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -68,6 +69,7 @@ final class Llvm2_Renderer
 	use Llvm2_Process_Current_Rss;
 	use Llvm2_Io_Stdout;
 	use Llvm2_Regex;
+	use Llvm2_Io_Stream_Owner;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -845,6 +847,9 @@ final class Llvm2_Renderer
 			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'io-stream-owner-proof') {
+			return $this->io_stream_owner($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['io.stdout_flush', 'io.stdout_error'], true)) {
 			return $this->io_stdout_flag($step, $id);
 		}

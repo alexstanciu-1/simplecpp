@@ -46,6 +46,8 @@ final class type_availability
 	/** @var array<string,array{runtime_function,library_function}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
 	private ?runtime_function $runtime_regex_engine = null;
+	/** @var array<string,runtime_function> Private filesystem operations for the stream owner proof. */
+	private array $runtime_io_stream_owner = [];
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -295,6 +297,27 @@ final class type_availability
 		}
 		$this->runtime_regex = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Only the source-only stream owner experiment admits tokens for its shared payload. */
+	public function bind_runtime_io_stream_owner(): void
+	{
+		if ($this->library !== 'runtime-io-stream-owner-proof' || $this->runtime_io_stream_owner
+			|| !isset(Llvm2_Target::services()['io-stream-owner-proof'])) {
+			throw new \LogicException('Expected an unbound Runtime 2 stream owner publisher');
+		}
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$truth = type_bool::instance();
+		$service = 'io-stream-owner-proof';
+		$this->runtime_io_stream_owner = [
+			'func:io_host_stream_open' => new runtime_function('io_host_stream_open', [$text, $text],
+				$word, 'io.stream_open', '', const_reference_mask: 3, synchronous_reader: true, service_name: $service),
+			'func:io_host_stream_close' => new runtime_function('io_host_stream_close', [$word],
+				$truth, 'io.stream_close', '', service_name: $service),
+			'func:io_host_stream_require_mode' => new runtime_function('io_host_stream_require_mode', [$truth],
+				type_void::instance(), 'io.stream_require_mode', '', service_name: $service),
+		];
 	}
 
 	/** Only the installation publisher supplies the private Linux filesystem adapters. */
@@ -749,6 +772,7 @@ final class type_availability
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];
+		if ($flavor === flavor::php && isset($this->runtime_io_stream_owner[$key])) return $this->runtime_io_stream_owner[$key];
 		if ($flavor === flavor::php) {
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,
