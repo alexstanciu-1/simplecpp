@@ -158,12 +158,14 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) iteration_delivery $mode = iteration_delivery::owned;
 
 	/** PREP FACTS */
-	/** Prepared fact: count, value and optional key calls for a static collection. */
+	/** Prepared fact: extent query for a static collection. */
 	public private(set) ?ast_collection_call $limit_call = null;
 	/** Prepared fact: value observation for the current position. */
 	public private(set) ?ast_collection_call $item_call = null;
 	/** Prepared fact: keyed traversal only. */
 	public private(set) ?ast_collection_call $key_call = null;
+	/** Prepared checked search returning the next live physical index plus one, or zero. */
+	public private(set) ?ast_collection_call $sparse_next = null;
 	/** Prepared fact: ordinary delivery into a pre-existing binding. */
 	public private(set) ?ast_assignment_statement $delivery = null;
 
@@ -189,12 +191,14 @@ final class ast_foreach_statement extends ast_repeating_statement
 	}
 
 	/** METHODS */
-	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key): void
+	/** Reset and publish the prepared calls used by this traversal generation. */
+	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key, ?ast_collection_call $sparse_next = null): void
 	{
 		$this->mode = $this->value instanceof ast_writable_element ? iteration_delivery::borrowed_write : iteration_delivery::owned;
 		$this->limit_call = $limit;
 		$this->item_call = $item;
 		$this->key_call = $key;
+		$this->sparse_next = $sparse_next;
 		$this->delivery = null;
 	}
 

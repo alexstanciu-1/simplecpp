@@ -105,6 +105,32 @@ final class Collection_Roles
 		return in_array($name, $family->root()->type_availability->collection_projections[$family->standard_family]['observe'] ?? [], true);
 	}
 
+	/** Sparse traversal is a checked provider protocol, independent of dense collection roles. */
+	public static function sparse_cursor(record_type_definition $type): bool
+	{
+		$family = $type->application?->origin;
+		$integer = type_int64::instance();
+		if ($family?->name() !== 'SparseProbe' || !$family->root()->type_availability->sparse_cursor
+			|| $type->application->arguments !== [$integer, $integer]) return false;
+		$fields = $type->declaration->fields;
+		$slots = $fields['slots'] ?? null;
+		$plan = $fields['plan'] ?? null;
+		if (count($fields) !== 2 || !$slots?->is_private || !$plan?->is_private
+			|| !($storage = $slots->type_def()) instanceof sparse_buffer_type_definition
+			|| !($dense = $plan->type_def()) instanceof buffer_type_definition || $dense->element_type !== $integer || $dense->wide || $dense->inline
+			|| !($entry = $storage->element_type) instanceof record_type_definition) return false;
+		if (array_keys($entry->declaration->fields) !== ['key', 'value'] || $storage->components() !== [$integer, $integer]) return false;
+		foreach (['iteration_capacity'=>['int'], 'next_live'=>['int', 'int'], 'key_at'=>['K', 'int'], 'value_at'=>['V', 'int']] as $name => $signature) {
+			$method = $family->method($name);
+			if (!$method || $method->is_private || $method->is_protected || $method->is_static || $method->is_async || $method->returns_reference) return false;
+			foreach ($method->parameters as $parameter) {
+				if ($parameter->mode !== passing_mode::value) return false;
+			}
+			self::require_method($family, 'sparse cursor', $name, [], $signature);
+		}
+		return true;
+	}
+
 	/** Only explicit adoptions dispatch through authored methods. */
 	public static function mask(type_definition $type): int /** uint32 */
 	{

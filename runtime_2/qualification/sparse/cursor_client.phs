@@ -1,0 +1,50 @@
+function mutate(SparseProbe<int,int> &$table, bool $grow): void {
+    $prior = $table->position(1);
+    if ($prior === 0 || $table->remove(1) !== 1 || $table->remove(5) !== 1) {
+        echo "missing removal";
+        return;
+    }
+    $table->put(1,88);
+    if ($table->position(1) !== $prior) {echo "slot not reused"; return;}
+    if ($grow) {$table->reserve(1000);}
+    echo "M";
+}
+
+function compare(bool $abandon, bool $grow): void {
+    $owner = new SparseHolder();
+    $owner->table->put(0,10);
+    $owner->table->put(1,11);
+    $owner->table->put(5,15);
+    $alias = $owner;
+    $private = private_rows($owner->table);
+    $borrowed = borrowed_rows($owner);
+    foreach ($private as $key => $value) {echo "[", $key, ":", $value, "]"; break;}
+    foreach ($borrowed as $key => $value) {echo "[", $key, ":", $value, "]"; break;}
+    mutate($alias->table,$grow);
+    unset($owner);
+    unset($alias);
+    if ($abandon) {return;}
+    foreach ($private as $key => $value) {echo "[", $key, ":", $value, "]";}
+    echo "|";
+    foreach ($borrowed as $key => $value) {echo "[", $key, ":", $value, "]";}
+}
+
+function failed_delivery(): void {
+    $owner = new SparseHolder();
+    $owner->table->put(0,10);
+    $owner->table->put(1,11);
+    $cursor = narrow_rows($owner);
+    $prior uint8 = 7;
+    foreach ($cursor as $prior) {echo "[", $prior, "]"; break;}
+    $owner->table->put(1,300);
+    unset($owner);
+    try {
+        foreach ($cursor as $prior) {echo "unexpected";}
+    }
+    finally {echo "|", $prior;}
+}
+
+$mode = cli_argc();
+if ($mode === 4) {failed_delivery();}
+else {compare($mode === 2, $mode === 3);}
+return 0;

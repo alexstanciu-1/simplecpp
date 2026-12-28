@@ -13,7 +13,9 @@ require_once "$root/05_backend/emit_llvm_2/renderer.php";
 
 $provider = dirname(__DIR__, 3) . '/compiler/tests/compiler_capabilities/rt2/provider/table.phs';
 $exact = str_replace('export data struct SparseProbe', 'data struct SparseProbe', file_get_contents($provider));
-if ($mode !== 'trusted' && $mode !== 'denied' || file_get_contents("$project/table.phs") !== $exact) {
+$cursor = in_array($mode, ['cursor', 'cursor-denied', 'cursor-no-storage'], true);
+if ($cursor) $exact = str_replace('    public function next_live(', file_get_contents(__DIR__ . '/capacity.phs') . '    public function next_live(', $exact);
+if ((!$cursor && $mode !== 'trusted' && $mode !== 'denied') || file_get_contents("$project/table.phs") !== $exact) {
 	throw new \RuntimeException('Expected the checked-in private SparseProbe qualification source');
 }
 
@@ -24,10 +26,12 @@ try {
 	$config->with_storage(static function () use ($config, $facts, $project, $out, $mode) {
 		$libraries = new Library_Build($config, $facts, "$out/dependencies", true);
 		$session = $libraries->session($project, $out);
-		$session->authorize_buffer_operations($session->entry->sources['table.phs']);
+		$provider = $session->entry->sources['table.phs'];
+		$session->authorize_buffer_operations($provider);
+		if (in_array($mode, ['cursor', 'cursor-no-storage'], true)) $session->authorize_sparse_cursor($provider);
 		$program = (new Program_Frontend())->prepare($session, Native_Target::load($facts));
 		$units = (new Lowering_Publication($program))->finish();
-		$sparse = $mode === 'trusted' ? new llvm2_sparse_scope($units) : null;
+		$sparse = in_array($mode, ['trusted', 'cursor'], true) ? new llvm2_sparse_scope($units) : null;
 		$emitted /** array<string,string> */ = [];
 		foreach ($units as $source => $unit) {
 			$emitted[basename($source)] = (new Llvm2_Renderer(trusted_sparse: $sparse))->render($unit, $source);

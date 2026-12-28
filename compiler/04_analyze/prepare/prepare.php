@@ -1281,7 +1281,28 @@ final class Preparation
 			throw new diagnostic($source, $statement->byte_start(), 'Private boxed table traversal requires a named synchronous PHP-flavor collection');
 		}
 		$statement->traversal(null, null, null);
-		if ($roles & Generic_Capabilities::COLLECTION) {
+		if (generator_type_definition::produces($function) && $source_type instanceof record_type_definition
+			&& Collection_Roles::sparse_cursor($source_type)) {
+			$input = $statement->source_value;
+			$capture = $function->parameters[0] ?? null;
+			$named = $input instanceof ast_name_expression && $input->local_binding() === $capture;
+			$pinned = $input instanceof ast_field_expression && $input->receiver instanceof ast_name_expression
+				&& $input->receiver->local_binding() === $capture && $capture?->type_def() instanceof shared_record_type_definition;
+			if ($source->flavor !== flavor::php || $capture === null || $capture->mode !== passing_mode::value
+				|| count($function->parameters) !== 1 || (!$named && !$pinned)) {
+				throw new diagnostic($source, $input->byte_start(), 'Sparse cursor traversal requires a by-value input or its pinned shared field');
+			}
+			$position = static function () use ($statement, $input): ast_collection_position {
+				$position = new ast_collection_position($input->start, $input->end);
+				$position->attach($statement);
+				return $position;
+			};
+			$statement->traversal($this->collection_call($statement, $input, 'iteration_capacity', []),
+				$this->collection_call($statement, $input, 'value_at', [$position()]),
+				$statement->key === null ? null : $this->collection_call($statement, $input, 'key_at', [$position()]),
+				$this->collection_call($statement, $input, 'next_live', [$position()]));
+			$projected = true;
+		} elseif ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
 			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
 			$pinned = $standard && generator_type_definition::produces($function)

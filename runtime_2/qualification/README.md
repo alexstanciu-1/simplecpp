@@ -61,6 +61,15 @@ verifies that the trusted path requires a qualified physical element layout.
 python3 -B "$q/sparse/check.py" "$stage" "$work/sparse"
 ```
 
+Run the sibling check to exercise checked sparse cursor traversal in the same
+staged compiler. It compares a private snapshot with a pinned shared field
+across removal, slot reuse, relocation, abandonment and a failed byte delivery.
+The installed launcher continues to deny the private provider grant.
+
+```bash
+python3 -B "$q/sparse/check_cursor.py" "$stage" "$work/sparse-cursor"
+```
+
 Run the private JSON document reader check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against

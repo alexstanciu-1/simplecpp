@@ -9,6 +9,8 @@ final class type_availability
 	/** PROPERTIES */
 	public private(set) bool $byte_operations = false;
 	public private(set) bool $buffer_operations = false;
+	/** Isolated host authorization for the verified checked sparse traversal provider. */
+	public private(set) bool $sparse_cursor = false;
 	/** Only the selected trusted source receives its family identity. */
 	public private(set) ?string $source_collection = null;
 	public private(set) bool $catalog_failures = false;
@@ -510,6 +512,14 @@ final class type_availability
 		return $copy;
 	}
 
+	public function with_sparse_cursor(): self
+	{
+		if (!$this->buffer_operations) throw new \LogicException('Expected private buffer operations');
+		$copy = clone $this;
+		$copy->sparse_cursor = true;
+		return $copy;
+	}
+
 	/** The host grants this only to a runtime compilation unit. */
 	public function with_byte_operations(): self
 	{
@@ -749,6 +759,7 @@ final class type_availability
 	public function same_as(self $other): bool
 	{
 		return $this->catalog_failures === $other->catalog_failures
+			&& $this->sparse_cursor === $other->sparse_cursor
 			&& $this->layout_products === $other->layout_products && $this->buffer_operations === $other->buffer_operations
 			&& $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}

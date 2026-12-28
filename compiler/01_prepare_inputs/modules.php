@@ -41,6 +41,7 @@ final class compilation_session
 	public private(set) ?source_unit $runtime_worker_lifetime = null;
 	/** @var array<string,source_unit> */
 	private array $runtime_buffers = [];
+	private ?source_unit $runtime_sparse_cursor = null;
 	/** @var array<string,string> Source roles belong only to the corresponding trusted unit. */
 	private array $source_collections = [];
 	/** Optional ordinary algorithms need catalogued failures alone. */
@@ -229,12 +230,14 @@ final class compilation_session
 		return $this->value_abi;
 	}
 
+	/** Fingerprint the installed services and source-local grants for generation reuse. */
 	public function binding_digest(): string
 	{
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
 			. ($this->runtime_worker_lifetime ? "\0runtime-worker-lifetime:" . $this->runtime_worker_lifetime->key : '')
+			. ($this->runtime_sparse_cursor ? "\0runtime-sparse-cursor:" . $this->runtime_sparse_cursor->key : '')
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-buffer:" . $unit->key, $this->runtime_buffers))
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-bytes:" . $unit->key, $this->runtime_bytes));
 	}
@@ -275,6 +278,16 @@ final class compilation_session
 		ksort($this->runtime_buffers);
 	}
 
+	/** Qualification hosts grant this traversal protocol to one trusted provider unit. */
+	public function authorize_sparse_cursor(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->runtime_sparse_cursor !== null
+			|| ($this->runtime_buffers[$unit->key] ?? null) !== $unit) {
+			throw new \LogicException('Expected an authorized sparse provider input');
+		}
+		$this->runtime_sparse_cursor = $unit;
+	}
+
 	/** Only the publisher can bind an offline-qualified private provider to its own sources. */
 	public function authorize_native_operations(native_abi_package $package): void
 	{
@@ -288,6 +301,7 @@ final class compilation_session
 		$types = $this->type_availability;
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);
+		if ($unit === $this->runtime_sparse_cursor) $types = $types->with_sparse_cursor();
 		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $types->with_native($this->native_abi);
 		return $types;

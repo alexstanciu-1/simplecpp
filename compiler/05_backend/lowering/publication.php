@@ -347,6 +347,14 @@ final class Lowering_Publication
 	 * The hash's independently checked key and value reads do not inherit vector extent elision. */
 	private function cursor_collection_kind(record_type_definition $type, ast_function_declaration $producer): ?cursor_snapshot_kind
 	{
+		if (Collection_Roles::sparse_cursor($type)) {
+			$layouts /** array<string,lowered_layout> */ = [];
+			$layout = $this->layouts->collect_layout($type, $layouts);
+			$entry = $layouts[$layout->buffer_slot('slots')] ?? null;
+			return $layout->sparse_field('slots') && !$layout->sparse_field('plan')
+				&& $layout->buffer_slot('plan') === 'i64' && $entry?->fields === ['key'=>'i64', 'value'=>'i64']
+				? cursor_snapshot_kind::checked_integer_sparse : null;
+		}
 		$application = $type->application;
 		$family = $application?->origin->standard_family;
 		$integer = type_int64::instance();

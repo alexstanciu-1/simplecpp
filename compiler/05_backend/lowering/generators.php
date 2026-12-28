@@ -11,6 +11,7 @@ enum cursor_snapshot_kind
 {
 	case dense_integer_vector;
 	case checked_integer_hash;
+	case checked_integer_sparse;
 }
 
 /** Capture storage and output types of a function-specific cursor. */
@@ -83,7 +84,8 @@ final class lowered_cursor_contract
 	public static function snapshot_type(type_definition $type): ?type_definition
 	{
 		if (vector_storage_kind::of($type) === vector_storage_kind::strings) return $type;
-		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null ? $type : null;
+		return $type instanceof record_type_definition
+			&& ($type->application?->origin->standard_family !== null || Collection_Roles::sparse_cursor($type)) ? $type : null;
 	}
 }
 
@@ -695,10 +697,14 @@ final class lowered_generator
 		$check = new generator_target($live);
 		$check->state = $test->state + 1;
 		$body = new generator_target($live);
-		$body->state = $check->state + 1;
 		$end = new generator_target($live);
 		$this->end_state($state, new generator_test($position, 'slt', $limit, $check, $end));
-		$this->end_state($state, new generator_test($position, 'slt', $size, $body, $end));
+		if ($s->sparse_next === null) {
+			$this->end_state($state, new generator_test($position, 'slt', $size, $body, $end));
+		} else {
+			$this->checked_sparse_selection($s->sparse_next, $capture, $position, $limit, $size, $body, $end, $state, $live);
+		}
+		$body->state = count($this->states);
 		$iteration = $live;
 		if ($s->key !== null && $s->key_call) {
 			$key = $this->computed_operation($s->key_call, value_conversion::identity, $capture, position: $position);
@@ -723,6 +729,23 @@ final class lowered_generator
 			$this->states[$check->state] = [new generator_jump($body, [])];
 		}
 		unset($this->loop_targets[$id]);
+	}
+
+	/** A checked provider selects a live slot. Both extents still bound each visit.
+	 * @param array<int,object|int> $state */
+	private function checked_sparse_selection(ast_collection_call $advance, ?ast_parameter_declaration $capture, generator_word_slot $position,
+		generator_word_slot $limit, generator_word $size, generator_target $body, generator_target $end, array &$state, int $live /** uint32 */): void
+	{
+		$next = $this->temporary_word();
+		$state[] = new generator_word_write($next, $this->computed_operation($advance, value_conversion::identity, $capture, position: $position));
+		$within_initial = new generator_target($live);
+		$this->end_state($state, new generator_test($next, 'sgt', $position, $within_initial, $end));
+		$within_initial->state = count($this->states);
+		$within_current = new generator_target($live);
+		$this->end_state($state, new generator_test($next, 'sle', $limit, $within_current, $end));
+		$within_current->state = count($this->states);
+		$this->end_state($state, new generator_test($next, 'sle', $size, $body, $end));
+		$state[] = new generator_word_write($position, new generator_word_binary(scalar_opcode::subtract, $next, 1));
 	}
 
 	/** Limit this proof to the first direct traversal of a canonical private dense snapshot. */
