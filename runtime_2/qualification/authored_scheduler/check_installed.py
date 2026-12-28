@@ -87,6 +87,16 @@ def check_text_delivery(launcher, work, profile, flags, archive, pin):
     product = installed_build(launcher, text, *flags)
     assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', product).stdout) == [b'libc.so.6']
 
+    nullable = work / 'nullable-text'
+    if not nullable.exists():
+        shutil.copytree(ROOT / 'nullable_text', nullable)
+    outcomes = (b'|false|absent', b'|true|', b'|true|' + payload, b'replacement|true|' + prior)
+    for mode in range(8):
+        result = run(launcher, 'run', nullable, *flags, '--', *(['mode'] * mode))
+        prefix = b'SFRC' if mode >= 4 else b'SFR'
+        assert (result.stdout, result.stderr) == (prefix + outcomes[mode % 4], b''), (profile, mode, result)
+    check_manifest(nullable, profile, archive, pin)
+
     ordinary = work / 'text-finally'
     if not ordinary.exists():
         ordinary.mkdir()

@@ -1,0 +1,14 @@
+async function optional_text(int $mode):?string {
+    await async_sleep_ms(1);
+    echo "S";
+    try {
+        if ($mode === 0) return null;
+        if ($mode === 1) return "";
+        return str_repeat("A\0B", 24);
+    } finally {
+        echo "F";
+        await async_sleep_ms(1);
+        echo "R";
+        if ($mode === 3) throw new Exception("replacement");
+    }
+}
