@@ -20,6 +20,16 @@ final class Runtime_Requirements
 	public const string PROCESS_CHANNEL = 'process-channel-posix-v1';
 	public const string PROCESS_FRAGMENT = 'process-fragment-posix-v1';
 	public const string REGEX_PREG_NUMBERED = 'regex-preg-numbered-v1';
+	public const string MYSQLI_CURSOR = 'mysqli-prepared-cursor-v1';
+	public const array MYSQLI_CURSOR_CHECKS = [
+		'nonempty'=>['empty typed cursor layout', 304],
+		'code'=>['invalid typed cursor layout code', 305],
+		'layout'=>['missing typed cursor layout', 306],
+		'typed'=>['expected typed cursor', 307],
+		'position'=>['typed cursor has no current row', 308],
+		'index'=>['typed cursor slot outside projection', 309],
+		'kind'=>['typed cursor slot has wrong type or is null', 310],
+	];
 
 	/** PROPERTIES */
 	/** @var array<string,string> */

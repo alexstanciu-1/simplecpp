@@ -568,10 +568,12 @@ final class library_function extends runtime_function
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
 	}
 
-	/** Admit nullable text only on the two qualified module surfaces. */
+	/** Admit special scalar outputs only on their qualified module surfaces. */
 	public static function admits_result(?library_value $result, ?string $module, string $key, bool $runtime_2): bool
 	{
 		if ($result?->output($runtime_2)) return true;
+		if ($runtime_2 && $module === 'runtime-mysqli' && $key === 'db_cursor_get_float'
+			&& $result === library_value::floating) return true;
 		if (!$runtime_2 || $result !== library_value::optional_text
 			|| nullable_type_definition::reserved_layout('nullable_string') === null) return false;
 		return match ($module) {
@@ -726,6 +728,9 @@ final class library_function extends runtime_function
 			$parameters[] = $type;
 			$modes[] = $mode;
 		}
+		if ($result === library_value::floating && (!$has_opaque || array_keys($labels) !== ['cursor', 'index']
+			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
+			|| $parameters !== [Library_Opaque_Record::installed_type('mysqli_cursor', $nominal), type_int64::instance()])) throw $invalid;
 		if ($direct === Library_Inline_Record::PROCESS_FRAGMENT && (!$has_opaque || array_keys($labels) !== ['session', 'source', 'offset']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fragment_session', $nominal),

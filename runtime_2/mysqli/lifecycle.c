@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <mariadb/mysql.h>
+#include <mariadb/errmsg.h>
 
 _Static_assert(CHAR_BIT == 8 && sizeof(void *) == 8 && sizeof(unsigned long) == 8, "Connector/C LP64");
 _Static_assert(sizeof(my_ulonglong) == 8 && sizeof(unsigned int) == 4, "Connector/C status words");
@@ -109,9 +110,12 @@ _Static_assert(sizeof(double) == sizeof(int64_t) && sizeof(my_bool) == 1, "Conne
 
 struct scpp_mysqli_prepared_column {
     char bytes[SCPP_MYSQLI_CELL_BYTES + 1];
+    int64_t integer;
     double real;
     unsigned long length;
-    my_bool null;
+    my_bool null, truncated;
+    char *overflow;
+    size_t overflow_capacity;
 };
 
 struct scpp_mysqli_prepared_reader {
@@ -129,11 +133,35 @@ static struct scpp_mysqli_prepared_reader *prepared_reader(int64_t token) {
 }
 
 static void release_prepared_reader(struct scpp_mysqli_prepared_reader *reader) {
-    mysql_free_result(reader->metadata);
+    if (reader->metadata) mysql_free_result(reader->metadata);
+    if (reader->columns) {
+        for (unsigned int i = 0; i < reader->width; ++i) free(reader->columns[i].overflow);
+    }
     free(reader->overflow);
     free(reader->bindings);
     free(reader->columns);
     free(reader);
+}
+
+static struct scpp_mysqli_prepared_reader *new_prepared_reader(
+    MYSQL_STMT *stmt, MYSQL_RES *metadata, unsigned int width, int64_t *diagnostic) {
+    struct scpp_mysqli_prepared_reader *reader = calloc(1, sizeof(*reader));
+    if (!reader) {
+        if (metadata) mysql_free_result(metadata);
+        *diagnostic = -1;
+        return NULL;
+    }
+    reader->metadata = metadata;
+    reader->stmt = stmt;
+    reader->width = width;
+    reader->bindings = calloc(width, sizeof(*reader->bindings));
+    reader->columns = calloc(width, sizeof(*reader->columns));
+    if (!reader->bindings || !reader->columns) {
+        release_prepared_reader(reader);
+        *diagnostic = -1;
+        return NULL;
+    }
+    return reader;
 }
 
 int64_t scpp_mysqli_stmt_reader(int64_t token, int64_t *diagnostic) {
@@ -146,22 +174,8 @@ int64_t scpp_mysqli_stmt_reader(int64_t token, int64_t *diagnostic) {
         return 0;
     }
     const unsigned int count = mysql_num_fields(meta);
-    struct scpp_mysqli_prepared_reader *reader = calloc(1, sizeof(*reader));
-    if (!reader) {
-        mysql_free_result(meta);
-        *diagnostic = -1;
-        return 0;
-    }
-    reader->metadata = meta;
-    reader->stmt = stmt;
-    reader->width = count;
-    reader->bindings = calloc(count, sizeof(*reader->bindings));
-    reader->columns = calloc(count, sizeof(*reader->columns));
-    if (!reader->bindings || !reader->columns) {
-        release_prepared_reader(reader);
-        *diagnostic = -1;
-        return 0;
-    }
+    struct scpp_mysqli_prepared_reader *reader = new_prepared_reader(stmt, meta, count, diagnostic);
+    if (!reader) return 0;
 
     MYSQL_FIELD *fields = mysql_fetch_fields(meta);
     for (unsigned int i = 0; i < count; ++i) {
@@ -218,6 +232,24 @@ const char *scpp_mysqli_stmt_reader_name(int64_t token, int64_t index, int64_t *
     return field->name;
 }
 
+/* Copy a complete long cell into storage owned by the active reader. */
+static int prepared_overflow(struct scpp_mysqli_prepared_reader *reader, unsigned int index, char **bytes, size_t *capacity) {
+    const unsigned long count = reader->columns[index].length;
+    if (count >= INT64_MAX) return -1;
+    if (count >= *capacity) {
+        char *allocated = realloc(*bytes, count + 1);
+        if (!allocated) return -1;
+        *bytes = allocated;
+        *capacity = count + 1;
+    }
+    MYSQL_BIND bind = reader->bindings[index];
+    bind.buffer = *bytes;
+    bind.buffer_length = count;
+    if (mysql_stmt_fetch_column(reader->stmt, &bind, index, 0)) return 1;
+    (*bytes)[count] = 0;
+    return 0;
+}
+
 const char *scpp_mysqli_stmt_reader_bytes(int64_t token, int64_t index, int64_t *diagnostic, int64_t *length) {
     struct scpp_mysqli_prepared_reader *reader = prepared_reader(token);
     struct scpp_mysqli_prepared_column *column = &reader->columns[index];
@@ -229,27 +261,81 @@ const char *scpp_mysqli_stmt_reader_bytes(int64_t token, int64_t index, int64_t 
         *length = (int64_t)count;
         return column->bytes;
     }
-    if (count >= INT64_MAX) {
-        *diagnostic = -1;
-        return "";
-    }
-    if (count >= reader->overflow_capacity) {
-        char *bytes = realloc(reader->overflow, count + 1);
-        if (!bytes) {
-            *diagnostic = -1;
-            return "";
-        }
-        reader->overflow = bytes;
-        reader->overflow_capacity = count + 1;
-    }
-    MYSQL_BIND bind = reader->bindings[index];
-    bind.buffer = reader->overflow;
-    bind.buffer_length = count;
-    if (mysql_stmt_fetch_column(reader->stmt, &bind, (unsigned int)index, 0)) {
-        *diagnostic = 1;
-        return "";
-    }
-    reader->overflow[count] = 0;
+    *diagnostic = prepared_overflow(reader, (unsigned int)index, &reader->overflow, &reader->overflow_capacity);
+    if (*diagnostic) return "";
     *length = (int64_t)count;
     return reader->overflow;
+}
+
+int64_t scpp_mysqli_stmt_typed_reader(int64_t token, const char *codes, int64_t width, int64_t *diagnostic) {
+    MYSQL_STMT *stmt = statement(token);
+    *diagnostic = 1;
+    struct scpp_mysqli_prepared_reader *reader = new_prepared_reader(stmt, NULL, (unsigned int)width, diagnostic);
+    if (!reader) return 0;
+    for (unsigned int i = 0; i < reader->width; ++i) {
+        struct scpp_mysqli_prepared_column *column = &reader->columns[i];
+        MYSQL_BIND *bind = &reader->bindings[i];
+        if (codes[i] == 'i') {
+            bind->buffer_type = MYSQL_TYPE_LONGLONG;
+            bind->buffer = &column->integer;
+            bind->buffer_length = sizeof(column->integer);
+        } else if (codes[i] == 'd') {
+            bind->buffer_type = MYSQL_TYPE_DOUBLE;
+            bind->buffer = &column->real;
+            bind->buffer_length = sizeof(column->real);
+        } else {
+            bind->buffer_type = MYSQL_TYPE_STRING;
+            bind->buffer = column->bytes;
+            bind->buffer_length = SCPP_MYSQLI_CELL_BYTES;
+        }
+        bind->length = &column->length;
+        bind->is_null = &column->null;
+        bind->error = &column->truncated;
+    }
+    if (mysql_stmt_bind_result(stmt, reader->bindings)) {
+        release_prepared_reader(reader);
+        return 0;
+    }
+    *diagnostic = 0;
+    return (int64_t)(uintptr_t)reader;
+}
+
+int64_t scpp_mysqli_stmt_typed_next(int64_t token) {
+    struct scpp_mysqli_prepared_reader *reader = prepared_reader(token);
+    const int64_t next = scpp_mysqli_stmt_reader_next(token);
+    if (next != 1) return next;
+    for (unsigned int i = 0; i < reader->width; ++i) {
+        struct scpp_mysqli_prepared_column *column = &reader->columns[i];
+        if (column->null) continue;
+        if (reader->bindings[i].buffer_type == MYSQL_TYPE_STRING && column->length > SCPP_MYSQLI_CELL_BYTES) {
+            const int copied = prepared_overflow(reader, i, &column->overflow, &column->overflow_capacity);
+            if (copied) return copied < 0 ? -3 : -1;
+        } else if (column->truncated) {
+            return -2;
+        }
+    }
+    return 1;
+}
+
+int64_t scpp_mysqli_stmt_typed_int(int64_t token, int64_t index) {
+    return prepared_reader(token)->columns[index].integer;
+}
+
+const char *scpp_mysqli_stmt_typed_string(int64_t token, int64_t index, int64_t *length) {
+    struct scpp_mysqli_prepared_column *column = &prepared_reader(token)->columns[index];
+    *length = (int64_t)column->length;
+    if (column->length > SCPP_MYSQLI_CELL_BYTES) return column->overflow;
+    column->bytes[column->length] = 0;
+    return column->bytes;
+}
+
+int64_t scpp_mysqli_stmt_free_checked(int64_t token) { return mysql_stmt_free_result(statement(token)); }
+int64_t scpp_mysqli_stmt_more_results(int64_t token) { return mysql_stmt_more_results(statement(token)) != 0; }
+int64_t scpp_mysqli_stmt_next_result(int64_t token) { return mysql_stmt_next_result(statement(token)); }
+
+_Static_assert(CR_COMMANDS_OUT_OF_SYNC == 2014 && CR_STMT_CLOSED == 2056 && CR_UNKNOWN_ERROR == 2000
+    && CR_UNSUPPORTED_PARAM_TYPE == 2036, "Connector/C cursor status words");
+
+double scpp_mysqli_stmt_typed_float(int64_t token, int64_t index) {
+    return prepared_reader(token)->columns[index].real;
 }

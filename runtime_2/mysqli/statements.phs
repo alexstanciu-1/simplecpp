@@ -21,11 +21,36 @@ class MySqliStatement {
         return false;
     }
 
-    public function execute(): bool {
+    private function ready(): bool {
         $connection = $this->connection;
         if ($this->token === 0 || $connection === null || !$connection->connected()) {
             return $this->fail(1, "closed statement");
         }
+        if ($connection->current_cursor() !== null) {
+            return $this->fail(2014, "connection has an active streaming cursor");
+        }
+        return true;
+    }
+
+    public function owning_connection(): ?MySqliConnection { return $this->connection; }
+    public function native_token(): int { return $this->token; }
+
+    public function cursor_ready(): bool {
+        if (!$this->ready()) { return false; }
+        if (!$this->pending_rows) {
+            if ($this->errno === 0) { $this->fail(1, "statement has no pending result"); }
+            return false;
+        }
+        return true;
+    }
+
+    public function consume_cursor_rows(): void { $this->pending_rows = false; }
+
+    public function cursor_failure(int $number, const string &$message): void { $this->fail($number, $message); }
+
+    public function execute(): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
         // Connector/C must release unread rows even when the new arguments are invalid.
         $this->pending_rows = false;
         db_native_stmt_free_result($this->token);
@@ -50,10 +75,7 @@ class MySqliStatement {
 
     public function get_result(): result_or_false<mysqli_result> {
         $connection = $this->connection;
-        if ($this->token === 0 || $connection === null || !$connection->connected()) {
-            $this->fail(1, "closed statement");
-            return false_sentinel;
-        }
+        if (!$this->ready() || $connection === null) { return false_sentinel; }
         if (!$this->pending_rows) {
             $this->fail(1, "statement has no pending result");
             return false_sentinel;

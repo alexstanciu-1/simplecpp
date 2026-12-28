@@ -756,6 +756,12 @@ unread rows before the next execution. The prepared-result generation adds
 `get_result()` and `db_statement_get_result`. Buffered row counts remain
 available after statement re-execution and close.
 
+The prepared typed-cursor generation adds immutable `mysqli_layout`, PHP
+`mysqli_stmt::open_typed_cursor`, the typed cursor methods and readonly
+diagnostics, and their general `db_*` equivalents. A successful advance
+publishes one row. The cursor reserves its connection until EOF, explicit
+close, or final release. Returned strings retain their counted bytes.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

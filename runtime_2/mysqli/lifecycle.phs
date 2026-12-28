@@ -29,6 +29,7 @@ data struct mysqli_transaction_state {
 class MySqliConnection {
     private int $token = 0;
     private vector<int> $statements = [];
+    private weak<MySqliTypedCursor> $typed_cursor;
     private bool $status_reported = false;
     public private(set) int $connect_errno = 0;
     public private(set) string $connect_error = "";
@@ -81,6 +82,10 @@ class MySqliConnection {
     public function connected(): bool { return $this->token !== 0; }
 
     public function live(): bool {
+        if ($this->current_cursor() !== null) {
+            $this->failure(2014, "connection has an active streaming cursor");
+            return false;
+        }
         if ($this->token !== 0) { return true; }
         $this->failure(1, "closed connection");
         return false;
@@ -170,7 +175,21 @@ class MySqliConnection {
         }
     }
 
+    public function current_cursor(): ?MySqliTypedCursor { return lock($this->typed_cursor); }
+
+    public function attach_cursor(MySqliTypedCursor $cursor): void { $this->typed_cursor = weak($cursor); }
+
+    public function detach_cursor(): void {
+        $empty weak<MySqliTypedCursor>;
+        $this->typed_cursor = move($empty);
+    }
+
+    public function host_errno(): int { return db_native_errno($this->token); }
+    public function host_error(): string { return db_native_error($this->token); }
+
     public function release_statement(int $token): void {
+        $cursor = $this->current_cursor();
+        if ($cursor !== null && $cursor->selects_statement($token)) { $cursor->invalidate(); }
         $length = count($this->statements);
         for ($i = 0; $i < $length; ++$i) {
             if ($this->statements[$i] === $token) {
@@ -194,6 +213,8 @@ class MySqliConnection {
 
     public function close(): void {
         if ($this->token === 0) { return; }
+        $cursor = $this->current_cursor();
+        if ($cursor !== null) { $cursor->invalidate(); }
         foreach ($this->statements as $statement) { db_native_stmt_close($statement); }
         $this->statements->clear();
         db_native_close($this->token);

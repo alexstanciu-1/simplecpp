@@ -13,6 +13,10 @@ static struct { MYSQL *db; MYSQL_STMT *stmt; } live[16];
 
 extern void *__libc_malloc(size_t size);
 extern void *__libc_calloc(size_t count, size_t size);
+extern void *__libc_realloc(void *ptr, size_t size);
+static int deny_cursor_overflow, cursor_armed;
+static MYSQL_STMT *cursor_result;
+static unsigned cursor_binds, cursor_drains, cursor_stores;
 static const char *prepared_fault;
 static MYSQL_RES *prepared_meta;
 static MYSQL_STMT *prepared_result;
@@ -24,6 +28,7 @@ __attribute__((constructor)) static void activate(void) {
     deny_allocation = getenv("SCPP_MYSQLI_RESULT_ALLOCATION") != NULL;
     deny_registration = getenv("SCPP_MYSQLI_STATEMENT_ALLOCATION") != NULL;
     statements = deny_registration || getenv("SCPP_MYSQLI_STATEMENTS") != NULL;
+    deny_cursor_overflow = getenv("SCPP_MYSQLI_CURSOR_ALLOCATION") != NULL;
     prepared_fault = getenv("SCPP_MYSQLI_PREPARED_ALLOCATION");
 }
 
@@ -43,6 +48,32 @@ void *calloc(size_t count, size_t size) {
         return NULL;
     }
     return __libc_calloc(count, size);
+}
+
+void *realloc(void *ptr, size_t size) {
+    if (cursor_armed) {
+        cursor_armed = 0;
+        ++failures;
+        return NULL;
+    }
+    return __libc_realloc(ptr, size);
+}
+
+my_bool mysql_stmt_bind_result(MYSQL_STMT *stmt, MYSQL_BIND *bindings) {
+    my_bool (*next)(MYSQL_STMT *, MYSQL_BIND *) = dlsym(RTLD_NEXT, "mysql_stmt_bind_result");
+    const my_bool status = next(stmt, bindings);
+    if (deny_cursor_overflow && !status) {
+        cursor_result = stmt;
+        ++cursor_binds;
+    }
+    return status;
+}
+
+int mysql_stmt_fetch(MYSQL_STMT *stmt) {
+    int (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_fetch");
+    const int status = next(stmt);
+    if (stmt == cursor_result && status == MYSQL_DATA_TRUNCATED && !failures) cursor_armed = 1;
+    return status;
 }
 
 MYSQL *mysql_real_connect(MYSQL *db, const char *host, const char *user, const char *password, const char *database,
@@ -146,6 +177,7 @@ MYSQL_RES *mysql_stmt_result_metadata(MYSQL_STMT *stmt) {
 int mysql_stmt_store_result(MYSQL_STMT *stmt) {
     int (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_store_result");
     const int result = next(stmt);
+    if (deny_cursor_overflow) ++cursor_stores;
     if (prepared_fault && result == 0) {
         if (prepared_result) _Exit(85);
         prepared_result = stmt;
@@ -156,6 +188,10 @@ int mysql_stmt_store_result(MYSQL_STMT *stmt) {
 
 my_bool mysql_stmt_free_result(MYSQL_STMT *stmt) {
     my_bool (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_free_result");
+    if (stmt && stmt == cursor_result) {
+        cursor_result = NULL;
+        ++cursor_drains;
+    }
     if (stmt && stmt == prepared_result) {
         prepared_result = NULL;
         ++results_released;
@@ -184,6 +220,10 @@ __attribute__((destructor)) static void finish(void) {
         fprintf(stderr, "%u statements %u statement closes %u connection closes %d allocation denials\n",
             statement_opens, statement_closes, closes, failures);
         if (statement_opens != statement_closes) _Exit(83);
+    }
+    if (deny_cursor_overflow) {
+        fprintf(stderr, "%u binds %u drains %u stores %d allocation denials\n",
+            cursor_binds, cursor_drains, cursor_stores, failures);
     }
     if (prepared_fault) {
         fprintf(stderr, "%u/%u metadata %u/%u prepared results %d allocation denials\n",

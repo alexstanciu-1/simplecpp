@@ -691,7 +691,7 @@ final class Authored_Roles
 	}
 
 
-	/** Verify the connection and buffered-query signatures before binding public SQL roles. */
+	/** Verify the mysqli signatures before binding public SQL roles. */
 	public static function runtime_mysqli(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 mysqli exports');
@@ -699,7 +699,12 @@ final class Authored_Roles
 		$count = count($package->exports);
 		if ($count >= 35) $records['mysqli_stmt'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($count >= 28) $records[Library_Inline_Record::MYSQLI_STATUS] = Library_Inline_Record::MYSQLI_STATUS_HEADER;
-		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36], true)
+		if ($count === 46) {
+			$records['mysqli_cursor'] = $records['mysqli_layout'] = ['storage'=>Library_Opaque_Record::STORAGE];
+			ksort($records);
+			if (!in_array(Runtime_Requirements::MYSQLI_CURSOR, $package->services ?? [], true)) throw $invalid;
+		}
+		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46], true)
 			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
 		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
 		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
@@ -748,8 +753,26 @@ final class Authored_Roles
 				'db_stmt_insert_id'=>[[$stmt], ['stmt'], $word, 1],
 				'db_stmt_affected_rows'=>[[$stmt], ['stmt'], $word, 1],
 			];
-			if ($count === 36) $operations['db_statement_get_result'] = [[$stmt], ['stmt'],
+			if ($count >= 36) $operations['db_statement_get_result'] = [[$stmt], ['stmt'],
 				aggregate_result_type_definition::of('result_or_false', $rows), 1];
+			if ($count === 46) {
+				$cursor = Library_Opaque_Record::installed_type('mysqli_cursor', $package->nominal_headers) ?? throw $invalid;
+				$layout = Library_Opaque_Record::installed_type('mysqli_layout', $package->nominal_headers) ?? throw $invalid;
+				$truth = type_bool::instance();
+				$operations += [
+					'db_cursor_layout'=>[[$text], ['codes'], $layout, 1],
+					'db_statement_open_typed_cursor'=>[[$stmt, $layout], ['stmt', 'layout'],
+						aggregate_result_type_definition::of('result_or_false', $cursor), 3],
+					'db_cursor_advance'=>[[$cursor], ['cursor'], $word, 1],
+					'db_cursor_is_null'=>[[$cursor, $word], ['cursor', 'index'], $truth, 1],
+					'db_cursor_get_int'=>[[$cursor, $word], ['cursor', 'index'], $word, 1],
+					'db_cursor_get_float'=>[[$cursor, $word], ['cursor', 'index'], type_float64::instance(), 1],
+					'db_cursor_get_string'=>[[$cursor, $word], ['cursor', 'index'], $text, 1],
+					'db_cursor_close'=>[[$cursor], ['cursor'], $truth, 1],
+					'db_cursor_errno'=>[[$cursor], ['cursor'], $word, 1],
+					'db_cursor_error'=>[[$cursor], ['cursor'], $text, 1],
+				];
+			}
 		}
 		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {
 			$export = self::verified_export($package, $name, $inputs, $labels, $result, $reads, $invalid);

@@ -245,6 +245,7 @@ IR;
 		if ($this->requirements->provides(Runtime_Requirements::IO_STDIO)) $diagnostics += Llvm2_Target::io_stdio_output_diagnostic();
 		if ($this->requirements->provides(Runtime_Requirements::IO_UNIX)) $diagnostics += Llvm2_Target::io_unix_diagnostics();
 		if ($this->requirements->provides(Runtime_Requirements::REGEX_PREG_NUMBERED)) $diagnostics += Llvm2_Target::regex_preg_diagnostics();
+		if ($this->requirements->provides(Runtime_Requirements::MYSQLI_CURSOR)) $diagnostics += Llvm2_Target::mysqli_cursor_diagnostics();
 		foreach ($diagnostics + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';
 			$n = strlen($message) + 1;

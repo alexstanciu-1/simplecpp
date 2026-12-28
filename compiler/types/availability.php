@@ -689,6 +689,14 @@ final class type_availability
 			'stmt_reader_real_bits'=>[[$word, $word], $word, 0, 0],
 			'stmt_reader_name'=>[[$word, $word], $text, 0, 0],
 			'stmt_reader_bytes'=>[[$word, $word, $word], $text, 0, 4],
+			'stmt_typed_reader'=>[[$word, $text, $word, $word], $word, 2, 8],
+			'stmt_typed_next'=>[[$word], $word, 0, 0],
+			'stmt_typed_int'=>[[$word, $word], $word, 0, 0],
+			'stmt_typed_float'=>[[$word, $word], type_float64::instance(), 0, 0],
+			'stmt_typed_string'=>[[$word, $word], $text, 0, 0],
+			'stmt_free_checked'=>[[$word], $word, 0, 0],
+			'stmt_more_results'=>[[$word], $word, 0, 0],
+			'stmt_next_result'=>[[$word], $word, 0, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -696,12 +704,22 @@ final class type_availability
 				reference_mask: $writes, const_reference_mask: $reads, fresh_owner: $result === $text,
 				synchronous_reader: true, service_name: 'mysqli-connector-companion');
 		}
+		foreach (Runtime_Requirements::MYSQLI_CURSOR_CHECKS as $role => $_) {
+			$name = 'db_cursor_require_' . $role;
+			$this->runtime_mysqli_engine['func:' . $name] = new runtime_function($name, [type_bool::instance()], type_void::instance(),
+				'mysqli.cursor_require_' . $role, '', service_name: Runtime_Requirements::MYSQLI_CURSOR);
+		}
 		$this->runtime_mysqli_engine['func:db_failure'] = new runtime_function('db_failure', [$text], type_registry::exception(),
 			'exception.originless', '', const_reference_mask: 1, synchronous_reader: true);
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-mysqli');
 	}
 
-	/** Publish only the verified mysqli connection and buffered result roles. */
+	public function publishes_mysqli_cursor(): bool
+	{
+		return $this->library === 'runtime-mysqli' && $this->runtime_mysqli_engine;
+	}
+
+	/** Publish only verified mysqli roles. */
 	public function bind_runtime_mysqli(library_package $package): void
 	{
 		$conflict = new \RuntimeException('Conflicting Runtime 2 mysqli provider');
@@ -721,7 +739,7 @@ final class type_availability
 		if ($flavor !== flavor::php) return null;
 		$operation = $type->name === 'mysqli_stmt' ? match ($surface) {
 			'method' => match ($name) {
-				'execute', 'close', 'get_result' => 'db_statement_' . $name,
+				'execute', 'close', 'get_result', 'open_typed_cursor' => 'db_statement_' . $name,
 				default => null,
 			},
 			'field' => match ($name) {
@@ -730,8 +748,22 @@ final class type_availability
 				default => null,
 			},
 			default => null,
+		} : ($type->name === 'mysqli_cursor' ? match ($surface) {
+			'method' => match ($name) {
+				'advance', 'is_null', 'get_int', 'get_float', 'get_string', 'close' => 'db_cursor_' . $name,
+				default => null,
+			},
+			'field' => match ($name) {
+				'errno', 'error' => 'db_cursor_' . $name,
+				default => null,
+			},
+			default => null,
 		} : match ($surface) {
-			'new' => $name === 'mysqli' ? 'db_handle' : null,
+			'new' => match ($name) {
+				'mysqli' => 'db_handle',
+				'mysqli_layout' => 'db_cursor_layout',
+				default => null,
+			},
 			'method' => match ($name) {
 				'query', 'prepare', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
 				default => null,
@@ -742,7 +774,7 @@ final class type_availability
 				'connect_errno', 'connect_error', 'errno_code', 'error', 'insert_id', 'affected_rows' => 'db_' . $name,
 				default => null,
 			},
-		};
+		});
 		$source = $operation === null ? null : ($this->runtime_mysqli[$operation][0] ?? null);
 		$owner = $surface === 'new' ? $source?->return_type_def() : ($source?->parameters[0] ?? null);
 		return $owner === $type ? $source : null;

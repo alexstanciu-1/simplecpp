@@ -6,6 +6,18 @@ namespace scpp\compiler;
 /** Project the trusted Connector/C calls through their fixed scalar and counted-byte boundary. */
 trait Llvm2_MySqli
 {
+	private function mysqli_cursor_check(lowered_runtime_call $step, string $id): string
+	{
+		$role = substr($step->operation, strlen('mysqli.cursor_require_'));
+		[$message, $code] = Runtime_Requirements::MYSQLI_CURSOR_CHECKS[$role]
+			?? throw new \LogicException('Unknown Runtime 2 mysqli cursor guard');
+		if ($step->result !== null || array_column($step->arguments, 'kind') !== ['bool']) {
+			throw new \LogicException('Invalid Runtime 2 mysqli cursor check');
+		}
+		$valid = self::operand($step->arguments[0]->value);
+		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);
+	}
+
 	private function mysqli_connector(lowered_runtime_call $step, string $id): string
 	{
 		[$inputs, $result] = match ($step->operation) {
@@ -17,17 +29,21 @@ trait Llvm2_MySqli
 			'mysqli.begin_transaction', 'mysqli.commit', 'mysqli.rollback', 'mysqli.transaction_status',
 			'mysqli.stmt_init', 'mysqli.stmt_param_count', 'mysqli.stmt_execute', 'mysqli.stmt_errno',
 			'mysqli.stmt_insert_id', 'mysqli.stmt_affected_rows', 'mysqli.stmt_field_count',
-			'mysqli.stmt_reader_width', 'mysqli.stmt_reader_next' => [['int'], 'i64'],
+			'mysqli.stmt_reader_width', 'mysqli.stmt_reader_next', 'mysqli.stmt_typed_next', 'mysqli.stmt_free_checked',
+			'mysqli.stmt_more_results', 'mysqli.stmt_next_result' => [['int'], 'i64'],
 			'mysqli.stmt_reader_type', 'mysqli.stmt_reader_null', 'mysqli.stmt_reader_real_bits' => [['int', 'int'], 'i64'],
 			'mysqli.stmt_reader' => [['int', 'int_ref'], 'i64'],
-			'mysqli.stmt_reader_name' => [['int', 'int'], 'string'],
+			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string' => [['int', 'int'], 'string'],
+			'mysqli.stmt_typed_int' => [['int', 'int'], 'i64'],
+			'mysqli.stmt_typed_float' => [['int', 'int'], 'double'],
+			'mysqli.stmt_typed_reader' => [['int', 'string', 'int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_bytes' => [['int', 'int', 'int_ref'], 'string'],
 			'mysqli.error', 'mysqli.stmt_error' => [['int'], 'string'],
 			'mysqli.charset', 'mysqli.stmt_prepare' => [['int', 'string'], 'i64'],
 			'mysqli.query' => [['int', 'string', 'int_ref'], 'i64'],
 		};
 		$output = $step->result;
-		if (array_column($step->arguments, 'kind') !== $inputs || $output?->type !== $result) {
+		if (array_column($step->arguments, 'kind') !== $inputs || $output?->type !== ($result === 'double' ? 'i64' : $result)) {
 			throw new \LogicException('Invalid Runtime 2 mysqli host signature');
 		}
 		$name = 'scpp_' . str_replace('.', '_', $step->operation);
@@ -56,7 +72,7 @@ trait Llvm2_MySqli
 				$arguments[] = "$type " . self::operand($value);
 			}
 		}
-		$counted = $step->operation === 'mysqli.stmt_reader_name' || $step->operation === 'mysqli.stmt_reader_bytes';
+		$counted = in_array($step->operation, ['mysqli.stmt_reader_name', 'mysqli.stmt_reader_bytes', 'mysqli.stmt_typed_string'], true);
 		if ($counted) {
 			$text .= "  $id.length.slot = alloca i64, align 8\n";
 			$types[] = 'ptr';
@@ -78,9 +94,19 @@ trait Llvm2_MySqli
 			return $text . "  $id.bytes = $call"
 				. "  $id.length = call $length(ptr $id.bytes)\n" . $this->fresh_counted_c_text($output, $id);
 		}
+		if ($result === 'double') {
+			return $text . "  $id.real = $call"
+				. "  $id.result = bitcast double $id.real to i64\n"
+				. "  store i64 $id.result, ptr " . self::operand($output) . "\n";
+		}
 		$text .= "  $id.result = $call";
-		if ($step->operation === 'mysqli.stmt_reader') {
-			$text .= $this->mysqli_reader_allocation($id, $step->arguments[1]->value);
+		if ($step->operation === 'mysqli.stmt_reader' || $step->operation === 'mysqli.stmt_typed_reader') {
+			$diagnostic = $step->arguments[array_key_last($step->arguments)]->value;
+			$text .= $this->mysqli_reader_allocation($id, $diagnostic);
+		}
+		if ($step->operation === 'mysqli.stmt_typed_next') {
+			$text .= "  $id.allocated = icmp ne i64 $id.result, -3\n"
+				. $this->guard("$id.allocated", 'allocation_failed');
 		}
 		return $text . "  store i64 $id.result, ptr " . self::operand($output) . "\n";
 	}

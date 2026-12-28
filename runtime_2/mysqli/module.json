@@ -1,5 +1,5 @@
 {
     "name": "runtime-mysqli",
     "kind": "library",
-    "sources": ["lifecycle.phs", "prepared_rows.phs", "statements.phs"]
+    "sources": ["lifecycle.phs", "prepared_rows.phs", "statements.phs", "typed_cursor.phs"]
 }

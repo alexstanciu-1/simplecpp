@@ -55,6 +55,7 @@ final class Llvm2_Target
 		$services[Runtime_Requirements::FCGI_HOST] = 'llvm';
 		$services[Runtime_Requirements::UI_GTK] = 'llvm';
 		$services['mysqli-connector-companion'] = 'llvm';
+		$services[Runtime_Requirements::MYSQLI_CURSOR] = 'llvm';
 		$services['mysqli-query-result'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
@@ -161,6 +162,19 @@ final class Llvm2_Target
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting Unix stream diagnostics');
+		}
+		return $codes;
+	}
+
+	/** Preserve the preview cursor's static diagnostics without publishing a new exception type. */
+	public static function mysqli_cursor_diagnostics(): array
+	{
+		$codes = [];
+		foreach (Runtime_Requirements::MYSQLI_CURSOR_CHECKS as [$message, $code]) $codes[$message] = $code;
+		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics() + self::io_unix_diagnostics();
+		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
+			throw new \LogicException('Conflicting mysqli cursor diagnostics');
 		}
 		return $codes;
 	}

@@ -337,6 +337,7 @@ final class Library_Exports
 				continue;
 			}
 			$trusted_owner = $file->type_availability->publishes_preg_matches() || $file->type_availability->publishes_unix_endpoints()
+				|| $file->type_availability->publishes_mysqli_cursor()
 				? $file->type_availability->library : null;
 			$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
