@@ -90,6 +90,7 @@
   },
   "services": [
     "authored-result-string",
+    "authored-root-throw",
     "storage:i64",
     "storage:fixed-bytes",
     "storage:file_link",

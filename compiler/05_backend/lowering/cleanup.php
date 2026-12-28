@@ -340,6 +340,19 @@ final class lowered_throw implements lowered_operation
 	}
 }
 
+/** Transfer the fresh exact-root owner into the pending exception edge. */
+final class lowered_root_throw implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $owner)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Persistent lexical stack. Edges share the prefix of guards that was live at their origin. */
 final readonly class lowered_live_guard
 {

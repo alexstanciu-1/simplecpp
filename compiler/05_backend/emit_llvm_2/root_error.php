@@ -107,6 +107,14 @@ IR;
 			. "  $old = load ptr, ptr $dst\n  store ptr $owner, ptr $dst\n  call void @release(ptr $old)\n";
 	}
 
+	private function throw_root_error(lowered_root_throw $step): string
+	{
+		$slot = self::operand($step->owner);
+		$id = '%root.throw.' . $this->next++;
+		return "  $id.owner = load ptr, ptr $slot\n  store ptr null, ptr $slot\n"
+			. self::pack_owner("$id.state", "$id.owner", true) . $this->propagate("$id.state");
+	}
+
 	private function root_error_instruction(scalar_instruction $step, string $id): ?string
 	{
 		$args = $step->arguments;

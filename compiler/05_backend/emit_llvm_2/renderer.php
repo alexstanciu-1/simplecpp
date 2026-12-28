@@ -253,7 +253,10 @@ final class Llvm2_Renderer
 				$text .= $this->drops();
 				continue;
 			}
-			if ($step instanceof lowered_exit) {
+			if ($step instanceof lowered_root_throw) {
+				$text .= $this->throw_root_error($step);
+				$open = false;
+			} elseif ($step instanceof lowered_exit) {
 				$text .= $this->leave($step->kind, $step->value);
 				$open = false;
 			} elseif ($step instanceof lowered_jump || $step instanceof structured_continue) {

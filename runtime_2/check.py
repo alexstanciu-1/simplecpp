@@ -142,7 +142,7 @@ build('$n=2;$g=fn(int $x):int=>$n+$x;echo $g(1);',reject='Unavailable in runtime
 check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8',name='unique_storage')
 build('global $s string="x";echo $s;',reject='Unavailable in runtime_2: globals in main.phs')
 build('try {echo 7;} catch(Exception $e){echo 8;}',reject='main.phs:1:1: Unavailable runtime service: exceptions')
-build('throw new Exception("deferred");',reject='main.phs:1:1: Unavailable runtime service: exceptions')
+build('$error=new Exception("deferred"); throw $error;',reject='Unavailable runtime service: exceptions')
 assert binary.read_bytes()==image
 check(good,out='42')
 clean = check(good,out='42',name='clean')

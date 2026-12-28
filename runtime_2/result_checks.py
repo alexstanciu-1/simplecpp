@@ -7,6 +7,14 @@ PRODUCER = r'''function authored_text(int $mode):result<string> {
     return new Exception("long authored diagnostic containing a raw\0byte");
 }
 function forward_text(int $mode):result<string> { return authored_text($mode); }
+function throw_authored_text():int {
+    try {throw new Exception(authored_message());}
+    finally {echo "P";}
+}
+function authored_message():string {
+    echo "E";
+    return "long authored diagnostic containing a raw\0byte";
+}
 function pending_text(int $mode, int $divisor):result<string> {
     $result = authored_text($mode);
     try {
@@ -38,6 +46,8 @@ def verify(case, work, module, build):
     module.update(entry='main.phs', sources=['main.phs', source.name])
     source.write_text(PRODUCER)
     try:
+        case('authored_root_throw', 'try {echo throw_authored_text();} finally {echo "F";}',
+             code=1, out='EPF', err=ERROR+'\n')
         case('authored_text_result', f'''$kept string = "unchanged";
 $result = forward_text(3);
 take($kept, $error, $ok) = $result;

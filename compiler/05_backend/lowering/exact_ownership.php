@@ -114,6 +114,8 @@ final class Exact_Ownership
 			} elseif ($this->private_unique && $step instanceof lowered_sequence_assignment) {
 				$this->boundary($step->destination);
 				$this->boundary($step->source);
+			} elseif ($step instanceof lowered_root_throw) {
+				$this->boundary($step->owner);
 			} elseif ($step instanceof lowered_exit) $this->boundary($step->value);
 			elseif ($step instanceof structured_region) {
 				if (!$this->scan($step->steps)) return false;

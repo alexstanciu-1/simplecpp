@@ -71,7 +71,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
 
 def exercise(case, verify_ir, inject, work, build):
     build('$b buffer<int>; $b->construct_repeated(3,529);',reject='Unknown buffer method construct_repeated')
-    build('throw new Exception("negative_vector_size");',reject='Unavailable runtime service: exceptions')
+    case('authored_vector_diagnostic_spelling','throw new Exception("negative_vector_size");',1,'','negative_vector_size\n')
     case('all_vector','''
         $v RuntimeVector<string>; $v->reserve(2);$v->append("abc");$v->append("def");
         $v->append($v->at(0)); $v->replace(0,"xyz");

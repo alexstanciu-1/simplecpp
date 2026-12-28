@@ -728,6 +728,15 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_throw_statement) {
 				$operand = $statement->operation->operand;
+				if ($this->requirements?->provides('authored-root-throw') && $this->requirements->provides('canonical-string')
+					&& $operand instanceof ast_new_expression
+					&& $operand->type_def() === type_registry::exception() && !$operand->lexical_root()->type_availability->catalog_failures) {
+					$this->requirements->need('authored-root-throw');
+					$this->scoped(function () use ($operand) {
+						$this->function->instructions[] = new lowered_root_throw($this->error_value($operand, 'exception'));
+					});
+					continue;
+				}
 				if (!$operand instanceof ast_new_expression || $operand->type_def() !== type_registry::exception() || !($operand->arguments[0] ?? null) instanceof ast_string_expression) {
 					$this->requirements?->require_at('exceptions', $statement);
 					$this->scoped(fn() => $this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]));
