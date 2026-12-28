@@ -44,10 +44,11 @@ The private inspection archive adds one test endpoint to observe the
 authored cells. Its output matches the preview boxed oracle after
 re-execution and close. The observation includes a 260-byte cell with
 embedded NUL and final 0xff, NULL, the binary64 bits for 1.25, and the
-signed text and type metadata used to reconstruct −12. The two one-shot
-allocation faults deny reader reservation and owned copy after a
-long-column read. Both preserve the earlier result, recover on the next
-execution and observe three metadata and three native result releases.
+signed text and type metadata used to reconstruct −12. The next execution
+uses 25 for that same column. The two one-shot allocation faults deny
+reader reservation and owned copy after a long-column read. Both preserve
+the earlier two-row result while the replacement has one row, recover on
+the next execution and observe three metadata and three native result releases.
 
 Ordinary publication includes the detached result and row count. Dynamic
 `fetch_row` and `fetch_assoc` need a boxed transport and source-specific

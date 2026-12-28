@@ -1,12 +1,14 @@
 $cli = cli_arguments();
 $db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
-$stmt mysqli_stmt = $db->prepare("SELECT 17 AS first_cell, CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257)) AS payload, NULL AS absent");
-if (!$stmt->execute()) { return 87; }
-$prior mysqli_result = $stmt->get_result();
+$original mysqli_stmt = $db->prepare("SELECT 17 UNION ALL SELECT 18");
+if (!$original->execute()) { return 87; }
+$prior mysqli_result = $original->get_result();
+$original->close();
+$stmt mysqli_stmt = $db->prepare("SELECT 19 AS first_cell, CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257)) AS payload, NULL AS absent");
 if (!$stmt->execute()) { return 88; }
 try { take($prior) = $stmt->get_result(); }
 finally {
-    if ($prior->num_rows !== 1) { throw new Exception("prior result lost"); }
+    if ($prior->num_rows !== 2) { throw new Exception("prior result lost"); }
     $state = $db->transaction_status();
     if ($state->available) { throw new Exception("failed capture reported status"); }
     $marker = $db->query("DO 0 /* scpp_prepared_rollback_boundary */");
