@@ -35,6 +35,10 @@ trait Llvm2_Composition
 		if (isset($this->dimensions[$slot])) return $this->dimensions[$slot];
 		$r = $this->records[$slot] ?? null;
 		if (!$r) return new lowered_element_layout($slot);
+		if ($r->nullable_vector_element) {
+			$this->record_type($r);
+			return $this->dimensions[$slot] = $this->geometry($r->fields['payload']);
+		}
 		// Copying inactive bytes is safe only when no payload operation
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
 		$guarded = $r->optional_payload !== null && !($this->records[$r->fields['payload']] ?? null)?->scalar_fields_only($this->records);

@@ -398,7 +398,8 @@ final class Lowering_Publication
 					$layout->require_range($_unit->provider_layouts);
 					continue;
 				}
-				if (!$layout?->managed_value) continue;
+				// The reserved vector uses the same state-aware lifetime as an ordinary optional slot.
+				if (!$layout?->managed_value || $layout->nullable_vector_element) continue;
 				foreach ([true, false] as $copy) {
 					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
 						->record_provider($_unit->provider_layouts, $name, $copy);

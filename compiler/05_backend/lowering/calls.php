@@ -1087,7 +1087,8 @@ trait Scalar_Calls
 					continue;
 				}
 				if (isset($target->physical_inputs[$slot]) && $signature->inputs[$slot] === 'view') {
-					$args[$slot] = $this->reference($operand);
+					$args[$slot] = Element_Provider::nullable_vector_element($input)
+						? $this->optional_record_operand($operand)->storage : $this->reference($operand);
 					continue;
 				}
 				if ($signature->inputs[$slot] === 'value' && $input instanceof hash_type_definition && ($table = self::table_drop($input))) {

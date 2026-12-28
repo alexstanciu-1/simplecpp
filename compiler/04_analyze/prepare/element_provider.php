@@ -18,6 +18,14 @@ final class Element_Provider
 			&& Generic_Capabilities::supports_element($type) ? $slot : null;
 	}
 
+	/** Only this reserved owner has a qualified shared value descriptor. */
+	public static function nullable_vector_element(type_definition $type): bool
+	{
+		return Generic_Policy::projected_locals() && $type instanceof nullable_record_type_definition
+			&& $type->payload_type->application?->arguments === [type_registry::integer()]
+			&& (nullable_record_type_definition::reserved_owner($type->payload_type)['payload'] ?? null) === 'vector';
+	}
+
 	public static function value(type_definition $type, bool $addressable): bool
 	{
 		return self::fixed_slot($type) || ($addressable && self::extended($type));

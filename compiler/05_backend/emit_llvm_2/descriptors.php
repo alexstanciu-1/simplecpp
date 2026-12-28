@@ -63,10 +63,11 @@ trait Llvm2_Descriptors
 		$layout = $this->geometry($slot);
 		if ($scratch !== null && $layout->stride > $scratch) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$owner = compact_buffer::nested_owner($slot);
-		if (isset($this->records[$slot]) || $slot === 'shared' || ($owner !== null && compact_buffer::erased_owner($owner))) {
+		$record = $this->records[$slot] ?? null;
+		if (($record && !$record->nullable_vector_element) || $slot === 'shared' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
 		}
-		$this->requirements->need($owner === null ? "buffer-element:$slot" : 'composed-elements');
+		$this->requirements->need($owner === null && !$record ? "buffer-element:$slot" : 'composed-elements');
 		$width = $layout->stride;
 		$limit = $owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES;
 		if ($width > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");

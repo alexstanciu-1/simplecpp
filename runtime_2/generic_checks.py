@@ -557,9 +557,56 @@ def installed_preview_forwarding(check, build, work, module):
         assert f'call i64 @{symbol}(' in ir
         assert '@physical.text_builder = private constant %physical {i64 24, i64 8' in ir
         assert not check(source, out=out, name=name)['linked']
+        installed_nullable_vector(check, work, leaf_metadata, relay_metadata)
     finally:
         module.clear()
         module.update(saved)
+
+
+
+
+def installed_nullable_vector(check, work, leaf, relay):
+    name = 'installed_nullable_vector'
+    config = work/'config.json'
+    saved = config.read_bytes()
+    options = dict(json.loads(saved), runtime_sources=['collections'])
+    config.write_text(json.dumps(options))
+    try:
+        source = r'''
+            use function Values\identity as keep;
+            struct Geometry {public ?vector<int> $first; public ?vector<int> $second;}
+            $empty vector<int>;
+            $zero ?vector<int> = move($empty);
+            $absent ?vector<int> = null;
+            $empty_copy=keep($zero);
+            $absent_copy=keep($absent);
+            if(isset($absent_copy)){return 1;}
+            $plain vector<int>=[17,22];
+            $source ?vector<int>=move($plain);
+            $copied=Values\relay<?vector<int>,bool,string>($source,true,"other");
+            $clone=Values\borrowed<?vector<int>>($copied);
+            $copied[]=31;
+            $source=null;
+            $clone=keep($clone);
+            $absent_copy=keep($clone);
+            $clone=keep($absent);
+            echo layout_sizeof(Geometry),"|",layout_alignof(Geometry),"|",layout_offsetof(Geometry,second),"|",
+                layout_field_sizeof(Geometry,first),"|",isset($empty_copy),"|",$empty_copy->size(),"|",isset($clone),"|",
+                $copied->size(),"|",$absent_copy->size(),"|",$absent_copy[1];
+        '''
+        expected = '32|8|16|16|true|0|false|3|2|22'
+        check(source, out=expected, name=name)
+        caller, = (text for path in (work/name/'gen').glob('llvm-*.ll')
+                   if 'define i32 @main(' in (text := path.read_text()))
+        definitions = re.findall(r'^define i64 @(fn_g\.[^ (]+)', caller, re.M)
+        assert len(re.findall(r'^@physical\.ir_optional_record_\w+ = private constant %physical \{i64 16, i64 8', caller, re.M)) == 1
+        for package, names in [(leaf, ('Values\\identity','Values\\borrowed')), (relay, ('Values\\relay',))]:
+            for function in names:
+                symbol = package['functions'][function]['abi']['symbol']
+                assert f'call i64 @{symbol}(' in caller and symbol not in definitions
+        assert not check(source, out=expected, name=name)['linked']
+    finally:
+        config.write_bytes(saved)
 
 
 def trailing_binders(check, build, work, helper):

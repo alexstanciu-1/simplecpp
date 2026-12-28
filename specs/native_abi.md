@@ -220,9 +220,12 @@ live owner and initializes the optional slot to absence before ordinary
 payload cleanup. A consuming transfer also leaves its source absent.
 Wrapping or copying finishes all fallible acquisitions before replacement.
 The pilot admits local and instance storage and synchronous by-value
-transport between application units. Element lifetimes that can invoke
-user cleanup callbacks, nullable elements, globals and library exports
-remain outside this qualification.
+transport between application units. An application can pass a canonical
+`nullable<vector<int>>` to a shared `Element` body, including one in an
+installed archive. The application supplies the compact descriptor and its
+presence-aware lifetime operations. Element lifetimes that can invoke user
+cleanup callbacks, nullable collection elements, globals and concrete
+nullable-vector export signatures remain outside this qualification.
 
 The compact authored `nullable<hash<V,K>>` uses four 16-byte owners with
 alignment eight. The target metadata selects `keys` at offset zero, followed

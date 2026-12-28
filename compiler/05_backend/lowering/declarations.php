@@ -125,6 +125,7 @@ final class lowered_layout
 	 * @param array<string,list<int>> $active_cases Tags by physical field, ordered by payload position.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
 	 * @param ?string $reserved_owner Target catalog key for a reserved collection layout.
+	 * @param bool $nullable_vector_element Consumer-side Element descriptor for the canonical nullable word vector.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -132,7 +133,7 @@ final class lowered_layout
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
 		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
-		public private(set) ?string $reserved_owner = null)
+		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -687,7 +688,8 @@ final class Lowered_Declarations
 				}
 			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-				['payload' => $payload->name], managed_value: true, optional_payload: $type->name, reserved_owner: 'nullable_' . $family);
+				['payload' => $payload->name], managed_value: true, optional_payload: $type->name,
+				reserved_owner: 'nullable_' . $family, nullable_vector_element: Element_Provider::nullable_vector_element($optional));
 		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
