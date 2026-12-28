@@ -247,17 +247,22 @@ final class Type_Resolution
 		}
 	}
 
-	/** Runtime 2 named transport reuses these verified canonical vector applications. */
-	public static function authored_callback_vector(?type_definition $type): bool
+	/** Runtime 2 named transport reuses verified canonical collection applications. */
+	public static function authored_callback_collection(?type_definition $type, bool $vectors_only = false): bool
 	{
-		return Generic_Policy::projected_locals() && $type !== null
-			&& in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
+		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
+		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
+		$application = $type->application;
+		$origin = $application?->origin;
+		return !$vectors_only && $origin?->standard_family === 'hash'
+			&& $origin->root()->type_availability->source_collection === 'hash'
+			&& $application->arguments === [type_int64::instance(), type_string::instance()];
 	}
 
 	/** Standard provider applications retain the published collection signature permissions. */
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
-		if ($mode === passing_mode::value && self::authored_callback_vector($type)) return true;
+		if ($mode === passing_mode::value && self::authored_callback_collection($type)) return true;
 		if ($type instanceof record_type_definition) $type = self::published_collection($type) ?? $type;
 		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
 			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);

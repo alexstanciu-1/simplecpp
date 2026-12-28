@@ -89,6 +89,83 @@ echo "ok";
         source.unlink()
 
 
+def synchronous_hash_callbacks(case, work, module, build):
+    source = work/'app/synchronous_hash_callback_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''function change(hash<int,string> $x):int {
+    echo "S";
+    $x["k"]=12;
+    return $x["k"];
+}
+function make_table(int $n):hash<int,string> {
+    echo "B";
+    $table hash<int,string> = ["k"=>$n,"another long key beyond inline storage"=>2];
+    try {
+        if ($n<0) { throw new Exception("build refused"); }
+        return $table;
+    } finally { echo "F",8/$n; }
+}
+function fold_table(callback<int,hash<int,string>> $read, callback<hash<int,string>,int> $build):int {
+    $values=$build(2);
+    $answer=$read($values);
+    if ($values["k"] !== 2) {return 19;}
+    return $answer;
+}
+function forward_fold(callback<int,hash<int,string>> $read, callback<hash<int,string>,int> $build):int {
+    return fold_table($read,$build);
+}
+function forward_build(callback<hash<int,string>,int> $build,int $n):hash<int,string> {
+    return $build($n);
+}
+function read_table(const hash<int,string> &$read, int $suffix):int {
+    echo "R";
+    return $read["k"] + $suffix;
+}
+function replace_value(hash<int,string> &$items):int {
+    echo "W";
+    $items["k"]=10;
+    return 2;
+}
+function call_read(callback<int,const hash<int,string>&,int> $read, const hash<int,string> &$items):int {
+    return $read($items, 3);
+}
+''')
+    setup = '''$dest hash<int,string> = ["k"=>17];
+'''
+    try:
+        case('synchronous_named_hash_callbacks', setup + '''$origin hash<int,string> = ["k"=>3,"another long key beyond inline storage"=>9];
+$edit function<int(hash<int,string>)>=change(...);
+if ($edit($origin) !== 12 || $origin["k"] !== 3) {return 1;}
+$build function<hash<int,string>(int)>=make_table(...);
+$new=$build(4);
+if ($new["k"]!==4 || $new["another long key beyond inline storage"]!==2) { return 2; }
+if (forward_fold(change(...),make_table(...)) !== 12) {return 3;}
+try { $dest=forward_build(make_table(...),-1); return 4; }
+catch(Exception $e) { echo "C",$e->get_message(); }
+if ($dest["k"] !== 17) {return 5;}
+echo "ok";
+''', out='SBF2BF4SBF-8Cbuild refusedok')
+        case('synchronous_named_hash_callback_cancel', setup + '''
+try { $dest=forward_build(make_table(...),0); }
+finally { echo "K",$dest["k"]; }
+''', 1, 'BFK17', 'division_by_zero\n')
+        case('synchronous_named_hash_callback_readonly', '''$items hash<int,string> = ["k"=>7];
+$inspect function<int(const hash<int,string>&,int)>=read_table(...);
+if ($inspect($items,replace_value($items)) !== 12 || $items["k"]!==10) { return 1; }
+if (call_read(read_table(...),$items) !== 13) {return 2;}
+echo "ok";
+''', out='WRRok')
+        build('forward_fold(fn($x)=>$x["k"],make_table(...));',
+              reject='Runtime 2 typed callbacks require a named synchronous target')
+        build('$read function<int(hash<int,string>)>=function(hash<int,string> $x):int {return $x["k"];};',
+              reject='Unavailable runtime service: closures')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def owned_row_staging(case, verify_ir, work):
     name = 'map_owned_row_staging'
     source = '''

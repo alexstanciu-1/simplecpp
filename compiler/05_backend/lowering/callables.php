@@ -14,11 +14,14 @@ final class Lowered_Callables
 	{
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		foreach ($type->inputs as $i => $input) {
-			if ($type->input_mode($i) !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
+			$mode = $type->input_mode($i);
+			if ($mode === passing_mode::readonly_reference && $collections && Type_Resolution::authored_callback_collection($input)
+				&& $input->application->origin->standard_family === 'hash') continue;
+			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
 		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
 			|| ($owned && $type->result === type_string::instance() && count($type->inputs) === 1
-				&& Type_Resolution::authored_callback_vector($type->inputs[0]));
+				&& Type_Resolution::authored_callback_collection($type->inputs[0], vectors_only: true));
 	}
 
 	/** Borrow a single writable unique slot and return the same prepared origin. */
@@ -32,7 +35,7 @@ final class Lowered_Callables
 	/** Reference modes and dedicated carriers use different call contracts. */
 	private static function synchronous_value(type_definition $type, bool $collections): bool
 	{
-		return $type === type_int64::instance() || ($collections && Type_Resolution::authored_callback_vector($type))
+		return $type === type_int64::instance() || ($collections && Type_Resolution::authored_callback_collection($type))
 			|| ($type instanceof record_handle_definition && Lowered_Declarations::signature_owner($type) !== null);
 	}
 
@@ -337,7 +340,7 @@ trait Lowered_Closures
 	private function register_callback_layouts(callback_type_definition $callback): void
 	{
 		foreach ([$callback->result, ...$callback->inputs] as $component) {
-			if (Type_Resolution::authored_callback_vector($component)) $this->declarations->layout($component, $this->function, true);
+			if (Type_Resolution::authored_callback_collection($component)) $this->declarations->layout($component, $this->function, true);
 		}
 	}
 
