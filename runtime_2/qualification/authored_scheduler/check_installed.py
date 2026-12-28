@@ -58,8 +58,10 @@ def check_manifest(project, profile, archive, pin):
     assert not any(data['adapters'].values()), data
     assert data['link_inputs'] == ([] if archive is None else [str(archive)]), data
     assert data.get('private_cooperative_pin') == pin, data
+    assert 'runtime_text_archive' not in data, data
     if archive is None:
         return
+    assert '@runtime_2/text' in data['sources'], data
     verifier = shutil.which('opt-18') or shutil.which('opt')
     assert verifier, 'Expected LLVM opt to check direct-frame SSA'
     for name in ('main.phs', 'producer.phs'):

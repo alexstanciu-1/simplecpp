@@ -110,12 +110,12 @@ final class Llvm_Bundle
 			if ($unit->helper_calls) $calls[$name] = $unit->helper_calls;
 			$adapters[$path] = array_keys($unit->parts);
 		}
-		$archive = null;
+		$text_pin = null;
 		if ($program->session?->runtime_2 && (array_any($output->sources,
 			static fn(llvm_source_output $unit): bool => isset($unit->requirements->all()['canonical-string']))
 			|| array_any($program->session->library_services, static fn(?array $roles): bool => in_array('canonical-string', $roles ?? [], true)))) {
 			if ($text_archive !== null) {
-				$archive = Llvm2_Text_Archive::pin($text_archive);
+				$text_pin = Llvm2_Text_Archive::pin($text_archive);
 			} else {
 				$path = '@runtime_2/text';
 				$name = self::unit($path);
@@ -127,8 +127,8 @@ final class Llvm_Bundle
 		$cooperative_pin = $program->session?->cooperative_archive_pin;
 		if ($cooperative_pin !== null && array_any($output->sources, static fn(llvm_source_output $unit): bool =>
 			isset($unit->requirements->all()[Runtime_Requirements::COOPERATIVE_WORDS]))) {
-			[$archive] = Llvm2_Cooperative_Archive::archive($cooperative_pin);
-			$links[] = $archive;
+			[$cooperative_archive] = Llvm2_Cooperative_Archive::archive($cooperative_pin);
+			$links[] = $cooperative_archive;
 		} else $cooperative_pin = null;
 		$bindings = null;
 		if ($output->bindings !== null) {
@@ -155,7 +155,7 @@ final class Llvm_Bundle
 			$data = ['format' => self::FORMAT, 'entry' => $output->entry_path, 'entry_digits' => 31, 'inputs' => $key,
 				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
-			if ($archive !== null) $data['runtime_text_archive'] = $archive;
+			if ($text_pin !== null) $data['runtime_text_archive'] = $text_pin;
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
 			if ($this->independent) {
 				self::require_ir($data);
