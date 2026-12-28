@@ -173,16 +173,15 @@ function stop_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes): void {
 }
 // This entry is called only by compiler-generated code. The table remains on that caller's stack.
 function run_jobs(int $jobs, int $count, int $cap, bool $active): int {
-    $pool PoolSlots;
-    $nodes vector<WorkerNode>;
+    $pool = ProcessPool::acquire($active);
     $lease buffer<int>;
+    $limit = smaller($count, $cap) - 1;
+    $status = reserve_workers($pool->slots, $pool->nodes, $limit, $limit, $pool->active, $lease);
+    if ($status !== 0) { return $status; }
+    $background = $lease->initialized_count();
     try {
-        $limit = smaller($count, $cap) - 1;
-        $status = reserve_workers($pool, $nodes, $limit, $limit, $active, $lease);
-        if ($status !== 0) { return $status; }
-        $background = $lease->initialized_count();
         for ($i = 0; $i < $background; $i++) {
-            $node = $nodes[$lease->read_initialized($i)];
+            $node = $pool->nodes[$lease->read_initialized($i)];
             $node->frame->input = $jobs;
             $node->frame->output = $i + 1;
             publish_command($node->frame, 3);
@@ -191,13 +190,13 @@ function run_jobs(int $jobs, int $count, int $cap, bool $active): int {
         for ($i = $background + 1; $i < $count; $i++) {
             host_run_job($jobs, $i);
         }
+    } finally {
+        // The job table stays live until every worker has published completion.
         for ($i = 0; $i < $background; $i++) {
-            $node = $nodes[$lease->read_initialized($i)];
+            $node = $pool->nodes[$lease->read_initialized($i)];
             wait_command($node->frame, 3);
         }
-        $pool->release_leases($lease);
-    } finally {
-        stop_workers($pool, $nodes);
+        $pool->slots->release_leases($lease);
     }
     return 0;
 }

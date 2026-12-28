@@ -18,7 +18,7 @@ final class Mt_Provisioning
 		$fixed_caller_batch = $caller_segment && $batch instanceof ast_parallel_expression
 			&& $batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 1;
 		$threaded_batch = $caller_segment && $batch->root()->type_availability->runtime_worker_batch
-			&& !$fixed_caller_batch && count($batch->arguments) === 2;
+			&& !$fixed_caller_batch && count($batch->arguments) > 1;
 		if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
 			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
 		}

@@ -1,7 +1,8 @@
-"""Qualify the installed Runtime 2 compiler path for a fixed two-job batch."""
+"""Qualify the installed Runtime 2 compiler path for fixed worker batches."""
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 
@@ -20,6 +21,55 @@ try {$out = """
 END = """;}
 finally {echo $items[0],$items[1],"|",$out[0];}
 """
+
+
+
+def check_batch_reuse(launch, product, source, work):
+    observer = work / 'reuse-observer.so'
+    run(['clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared',
+         Path(__file__).with_name('reuse_observer.c'), '-o', observer])
+    batch = """parallel (workers: 3) {
+        increment(segment($items, 0, 1));
+        increment(segment($alias, 1, 1));
+        increment(segment($items, 2, 1));
+    }"""
+    source.write_text(f"""$items vector<int> = [4,8,2];
+$alias = &$items;
+$out vector<int> = [99];
+$completed = false;
+try {{
+    $out = {batch};
+    $completed = true;
+}} finally {{
+    echo $items[0],$items[1],$items[2],"|",$out[0],"|";
+    $out = {batch};
+    echo $items[0],$items[1],$items[2],"|",$out[0],$out[1],$out[2];
+    if (!$completed) {{ echo "|retried"; }}
+}}
+""")
+    # Build and run through the installation before observing that same binary.
+    # The compiler driver deliberately rejects LD_PRELOAD.
+    baseline = run(launch, env={'SCPP_MT_WAIT': 'sleep'})
+    assert baseline.stdout == b'593|5|6104|6104' and not baseline.stderr, baseline
+    for policy in ('sleep', 'active'):
+        for denied in (False, True):
+            env = {'LD_PRELOAD': str(observer), 'SCPP_MT_WAIT': policy}
+            if denied:
+                env['SCPP_POOL_DENY_SECOND_START'] = '1'
+            if policy == 'sleep':
+                env['SCPP_POOL_EXPECT_PARK'] = '1'
+            result = run([product], check=False, env=env)
+            output = b'482|99|593|593|retried' if denied else b'593|5|6104|6104'
+            assert (result.returncode, result.stdout) == (int(denied), output), result
+            started = re.findall(rb'^started (\d+)$', result.stderr, re.MULTILINE)
+            joined = re.findall(rb'^joined (\d+)$', result.stderr, re.MULTILINE)
+            assert len(started) == len(set(started)) == 2 and joined == started, result
+            assert (b'denied 2\n' in result.stderr) == denied, result
+            assert (b'parked\n' in result.stderr) == (policy == 'sleep'), result
+            assert (b'thread constructor failed: Resource temporarily unavailable\n'
+                    in result.stderr) == denied, result
+        print(f'{policy}: three-job batch preserves staged grants on partial startup, '
+              'reuses idle workers and joins each thread once', flush=True)
 
 
 def check(stage, work):
@@ -109,6 +159,7 @@ $cap = VALUE;
     recovered = run(launch, env={'SCPP_MT_WAIT': 'sleep'})
     assert recovered.stdout == b'59|9|5' and not recovered.stderr, recovered
     print('invalid wait mode, no native fallback, missing archive rejection and warm recovery', flush=True)
+    check_batch_reuse(launch, product, source, work)
 
 
 if __name__ == '__main__':
