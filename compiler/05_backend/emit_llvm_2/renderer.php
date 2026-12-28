@@ -685,7 +685,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
-		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step)) !== null) return $text;
+		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);

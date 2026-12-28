@@ -35,6 +35,7 @@ def binding(root, build, check):
     build('$r result_or_false<int>=1;echo number_format($r);',reject='Use an explicit')
 
 def strings(case, verify_ir, inject):
+    text_builder(case)
     byte_writes(case)
     byte_algorithms(case,verify_ir,inject)
     comparison_windows(case)
@@ -74,6 +75,32 @@ def strings(case, verify_ir, inject):
         if($s==="00"){echo 4;} $t="001"; echo $s <=> $t; if($t>$s){echo 5;}''',out='34-15')
     case('text_bytes','$s="a\x00bé";echo strlen($s);echo (int)$s[1];echo (int)$s[3];echo "a\x00b";',out='50195a\0b')
     case('text_bounds','$s="'+long[:22]+'";echo strlen($s);$s.="!";echo strlen($s);echo (int)$s[22];echo (int)$s[23];',1,'222333','string_index_out_of_range\n')
+
+def text_builder(case):
+    words = 'x\0false-9223372036854775808true'
+    case('text_builder_words',r'''
+        $builder=text_builder_create();
+        echo text_builder_byte_len($builder),"|",text_builder_capacity_bytes($builder),"|";
+        text_builder_reserve_bytes($builder,40);$capacity=text_builder_capacity_bytes($builder);
+        if($capacity<40){return 1;}
+        text_builder_append_string($builder,"x\0");text_builder_append_bool($builder,false);
+        text_builder_append_int($builder,-9223372036854775807-1);text_builder_append_bool($builder,true);
+        echo text_builder_byte_len($builder),"|",text_builder_to_string($builder),"|",text_builder_take_string($builder),"|";
+        if(text_builder_byte_len($builder)!==0 || text_builder_capacity_bytes($builder)!==$capacity){return 2;}
+        text_builder_append_int($builder,17);text_builder_clear($builder);
+        echo text_builder_byte_len($builder),"|",text_builder_capacity_bytes($builder)===$capacity;
+    ''',out=f'0|0|{len(words)}|{words}|{words}|0|true')
+    case('text_builder_take_rollback','''
+        $builder=text_builder_create();text_builder_append_string($builder,"abcdefghijklmnopqrstuvwxyz");
+        $capacity=text_builder_capacity_bytes($builder);$out string="old";
+        try {$out=text_builder_take_string($builder);}
+        finally {echo $out,"|",text_builder_byte_len($builder),"|",text_builder_capacity_bytes($builder)===$capacity;}
+    ''',out='abcdefghijklmnopqrstuvwxyz|0|true')
+    case('text_builder_negative_reserve','''
+        $builder=text_builder_create();text_builder_append_string($builder,"old");
+        try {text_builder_reserve_bytes($builder,-1);}
+        finally {echo text_builder_to_string($builder);}
+    ''',1,'old','negative text builder reserve\n')
 
 def libraries(check, build, save, work, module):
     folder = work/'text_lib'

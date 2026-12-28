@@ -35,8 +35,8 @@ trait Llvm2_Text
 		};
 	}
 
-	/** Resolve the three published builder operations after argument evaluation. */
-	private function published_builder(lowered_runtime_call $step): ?string
+	/** Resolve the published builder operations after argument evaluation. */
+	private function published_builder(lowered_runtime_call $step, string $id): ?string
 	{
 		if ($this->provider || $step->header !== '') return null;
 		$role = $step->declaration[0] ?? null;
@@ -47,9 +47,30 @@ trait Llvm2_Text
 			'text_builder_append_string' => $this->text_call('builder_append', [
 				self::operand($step->arguments[0]->value), self::operand($step->arguments[1]->value),
 			]),
+			'text_builder_append_int', 'text_builder_reserve_bytes' => $this->text_call(
+				$role === 'text_builder_append_int' ? 'builder_append_int' : 'builder_reserve', [
+					self::operand($step->arguments[0]->value), self::operand($step->arguments[1]->value),
+				]),
+			'text_builder_append_bool' => $this->append_builder_bool($step, $id),
+			'text_builder_capacity_bytes', 'text_builder_byte_len' => $this->text_call(
+				$role === 'text_builder_capacity_bytes' ? 'builder_capacity' : 'builder_byte_len',
+				[self::operand($step->arguments[0]->value)], substr($id, 1) . '.word')
+				. "  store i64 $id.word, ptr %{$step->result->name}\n",
 			'text_builder_to_string' => $this->fresh_text($step->result, 'builder_snapshot', [self::operand($step->arguments[0]->value)]),
+			'text_builder_take_string' => $this->fresh_text($step->result, 'builder_take', [self::operand($step->arguments[0]->value)]),
+			'text_builder_clear' => $this->text_call('builder_clear', [self::operand($step->arguments[0]->value)]),
 			default => null,
 		};
+	}
+
+	/** Borrow the canonical boolean spelling without allocating a text temporary. */
+	private function append_builder_bool(lowered_runtime_call $step, string $id): string
+	{
+		$value = self::operand($step->arguments[1]->value);
+		$yes = $this->text_input('true');
+		$no = $this->text_input('false');
+		return "  $id.truth = icmp ne i64 $value, 0\n  $id.text = select i1 $id.truth, ptr $yes, ptr $no\n"
+			. $this->text_call('builder_append', [self::operand($step->arguments[0]->value), "$id.text"]);
 	}
 
 	private function text_ops(): string

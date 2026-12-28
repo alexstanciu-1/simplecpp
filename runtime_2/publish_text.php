@@ -53,8 +53,14 @@ $functions = [];
 foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
     if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
 }
-$signatures = $contract['roles'] + ['builder_append'=>['place', 'view'], 'builder_snapshot'=>['place', 'view']];
-$builder_inputs = ['builder_append'=>0, 'builder_snapshot'=>1];
+$signatures = $contract['roles'] + [
+	'builder_append'=>['place', 'view'], 'builder_snapshot'=>['place', 'view'],
+	'builder_append_int'=>['place', 'value'], 'builder_take'=>['place', 'place'],
+	'builder_reserve'=>['place', 'value'], 'builder_capacity'=>['view'], 'builder_byte_len'=>['view'],
+	'builder_clear'=>['place'],
+];
+$builder_inputs = ['builder_append'=>0, 'builder_snapshot'=>1, 'builder_append_int'=>0, 'builder_take'=>1,
+	'builder_reserve'=>0, 'builder_capacity'=>0, 'builder_byte_len'=>0, 'builder_clear'=>0];
 $wordReferences = [];
 $viewTypes = [];
 $results = [];

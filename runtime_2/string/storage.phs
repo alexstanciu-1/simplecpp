@@ -1460,6 +1460,14 @@ function byte_find_from(const StringStorage &$s,const StringStorage &$pattern,in
 struct TextBuilderStorage {
     private buffer<byte,0,64> $bytes;
 
+    public function reserve_bytes(int $count):void {
+        if ($count<0) {throw new Exception("negative text builder reserve");}
+        if ($count>$this->bytes->capacity()) {$this->bytes->grow_to($count);}
+    }
+    public static function capacity_bytes(const TextBuilderStorage &$builder):int {return $builder->bytes->capacity();}
+    public static function byte_len(const TextBuilderStorage &$builder):int {return $builder->bytes->initialized_count();}
+    public function clear():void {$this->bytes->truncate(0);}
+
     public function append(const StringStorage &$part):void {
         $length=StringStorage::size_of($part);
         if ($length===0) {return;}
@@ -1492,3 +1500,19 @@ function builder_append(TextBuilderStorage &$builder,const StringStorage &$part)
 function builder_snapshot(StringStorage &$out,const TextBuilderStorage &$builder):void {
     TextBuilderStorage::snapshot($out,$builder);
 }
+
+function builder_append_int(TextBuilderStorage &$builder,int $value):void {
+    $formatted StringStorage;
+    format_decimal($formatted,$value);
+    $builder->append($formatted);
+}
+
+function builder_take(StringStorage &$out,TextBuilderStorage &$builder):void {
+    TextBuilderStorage::snapshot($out,$builder);
+    $builder->clear();
+}
+
+function builder_reserve(TextBuilderStorage &$builder,int $count):void {$builder->reserve_bytes($count);}
+function builder_capacity(const TextBuilderStorage &$builder):int {return TextBuilderStorage::capacity_bytes($builder);}
+function builder_byte_len(const TextBuilderStorage &$builder):int {return TextBuilderStorage::byte_len($builder);}
+function builder_clear(TextBuilderStorage &$builder):void {$builder->clear();}
