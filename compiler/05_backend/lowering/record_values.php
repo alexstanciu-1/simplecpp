@@ -303,6 +303,17 @@ trait Lowered_Record_Values
 			return;
 		}
 		if ($this->initialize_from_optional_record($slot, $source)) return;
+		if ($fresh && $slot->aggregate === null && !$slot->global && $this->requirements?->provides('composed-elements')
+			&& $source instanceof ast_call_expression && $source->has_direct_signature()
+			&& $source->implementation() instanceof generic_call_binding && !$source->implementation()->receiver
+			&& $this->function->layouts[$slot->type]->subobject_drops
+			&& ($signature = $this->published_direct_signature($source))?->shared && $signature->managed_output
+			&& $signature->output === $slot->type) {
+			$signature = clone $signature;
+			$signature->construct_into($slot);
+			$this->bound_call($source, $signature, $slot);
+			return;
+		}
 		if (($source instanceof ast_call_expression || $source instanceof ast_name_expression) && $source->payload_case !== null) {
 			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
 			return;

@@ -234,6 +234,11 @@ IR;
 			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
 		};
 		$count = $op === 'acquire' ? ', i64 1' : '';
+		if (str_starts_with($d, 'element_')) {
+			$descriptor = $this->physical_descriptor($d);
+			$call = $this->bound_call($descriptor, $op);
+			return "  $id.ok = call i1 {$call}ptr $to, ptr $from$count)\n" . $this->guard("$id.ok", 'allocation_failed');
+		}
 		$before = $after = '';
 		if ($op === 'acquire' && isset($this->function->staged_storage[$step->to->name])) {
 			$stage = $this->scratch_storage();

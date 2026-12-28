@@ -43,8 +43,9 @@ trait Llvm2_Composition
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
 		$guarded = $r->optional_payload !== null && !$r->nullable_inline_element
 			&& !($this->records[$r->fields['payload']] ?? null)?->scalar_fields_only($this->records);
-		if (!$r->fields || $r->provider || ($r->active_cases && !$r->inert_words()) || $guarded || $r->union_words || $r->subobject_drops
-			|| $r->owned_base || $r->range_source !== null || isset($this->visiting[$slot])) {
+		if (!$r->fields || $r->provider || ($r->active_cases && !$r->inert_words()) || $guarded || $r->union_words
+			|| $r->has_heap_only_subobjects() || $r->owned_base || isset($this->visiting[$slot])
+			|| ($r->range_source !== null && !isset($this->function->destructors[$slot]))) {
 			throw new \RuntimeException("Unsupported composed storage $slot");
 		}
 		$this->visiting[$slot] = true;
@@ -95,8 +96,13 @@ trait Llvm2_Composition
 			$life = '@compound';
 			$r = $this->records[$slot];
 			$type = $this->record_type($r);
+			if (($drop = $this->function->destructors[$slot] ?? null) !== null) {
+				$life = $this->authored_compound_ops($drop, $type);
+			}
 			$this->globals[$name] = '';
 			foreach ($r->physical_fields() as $field => [$kind]) {
+				// Heap construction ranks occupy physical space and do not belong to an inline snapshot.
+				if (in_array($field, $r->owned_subobjects, true)) continue;
 				$key = $r->buffer_slot($field);
 				$dense = $key !== null && compact_buffer::erased_owner($key);
 				// Inline and wide fields use their own checked owner operations as an ordinary direct child.
@@ -273,7 +279,9 @@ advance:
   br label %rows
 fail:
   call void @compound.fields(ptr %ctx, ptr %row, i64 %j)
-  call void @compound.retire(ptr %ctx, ptr %dst, i64 %i)
+  %retire.addr = getelementptr %physical, ptr %ctx, i32 0, i32 3
+  %retire = load ptr, ptr %retire.addr
+  call void %retire(ptr %ctx, ptr %dst, i64 %i)
   ret i1 false
 done:
   ret i1 true
@@ -305,6 +313,37 @@ done:
 }
 
 IR;
+	}
+
+	/** An authored destructor runs on complete rows before their children. */
+	private function authored_compound_ops(lowered_destructor $drop, string $type): string
+	{
+		$name = "@authored.range.$drop->record";
+		$destroy = $this->authored_drop($drop);
+		$this->globals[$name] = <<<IR
+define internal i1 $name.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
+  %ok = call i1 @compound.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count)
+  ret i1 %ok
+}
+define internal void $name.retire(ptr %ctx, ptr %base, i64 %count) {
+entry:
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %drop]
+  %empty = icmp eq i64 %left, 0
+  br i1 %empty, label %done, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %row = getelementptr $type, ptr %base, i64 %i
+  call void $destroy(ptr %row)
+  call void @compound.retire(ptr %ctx, ptr %row, i64 1)
+  br label %test
+done:
+  ret void
+}
+
+IR;
+		return $name;
 	}
 
 	/** Shared and weak elements use the retain and release for their own count. */

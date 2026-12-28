@@ -35,6 +35,21 @@ def projections(case, verify_ir, inject, work):
     ''',out='1ab25515529def')
     ir=bodies(work,'shared_whole',3)
     assert 'define i64 @fn_g.ignore(ptr %p0, ptr %out)' in ir
+    case('nested_shared_destruction','''
+        struct First {public int $n=1;public function __destruct(){echo "A";}}
+        struct Last {public int $n=2;public function __destruct(){echo "B";}}
+        struct Row {public First $first;public string $text;public Last $last;}
+        function identity<T>(T $input):T where T: Copyable {return $input;}
+        function witness():void {
+            $source Row;
+            $source->text="abcdefghijklmnopqrstuvwxyz";
+            echo "S";
+            try {$copy=identity($source);echo "|",strlen($copy->text),"E";}
+            finally {echo "F";}
+        }
+        witness();
+    ''',out='SBA|26EBAFBA')
+    bodies(work,'nested_shared_destruction',1,ordinary=('witness',))
     case('weak_element_lifetime','''
         function weak_copy<T>(T $a,T $b):T {$saved T=$a;$saved=$b;return $saved;}
         class Observed {public int $id=7;public function __destruct(){echo "D";}}

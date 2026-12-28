@@ -767,6 +767,10 @@ trait Scalar_Calls
 	/** Publish one whole value from either a projected method or a free function. @param list<scalar_place> $ordered */
 	private function deliver_element(scalar_signature $signature, array $ordered, ?scalar_place $destination): string
 	{
+		if ($signature->managed_output && $signature->fresh_result === $destination && $destination !== null) {
+			$this->function->define(scalar_opcode::call, $ordered, $signature, $destination);
+			return $destination->name;
+		}
 		if ($signature->managed_output) {
 			// A shared declaration can deliver into a different fresh slot at every call.
 			$signature = clone $signature;
@@ -1063,6 +1067,20 @@ trait Scalar_Calls
 			}
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
+				if ($this->requirements?->provides('composed-elements') && $signature->shared !== null
+					&& !$target->receiver && !$signature->forwarded && $signature->inputs[$slot] === 'value'
+					&& !isset($signature->shared->writes[$slot]) && $conversion === value_conversion::identity
+					&& $input instanceof record_type_definition && Lowered_Declarations::nested_drop_value($input)) {
+					// Acquire the parameter through the same range callback that retires a completed prefix.
+					$from = $this->record_source($operand);
+					$copy = $this->function->place($from->type);
+					$descriptor = 'element_' . $copy->type;
+					$this->function->instructions[] = new lowered_element(element_action::copy, $copy, $from, $descriptor);
+					$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $copy);
+					++$this->next_guard;
+					$args[$slot] = $copy;
+					continue;
+				}
 				if ($input instanceof callback_type_definition) {
 					$args[$slot] = $this->callback_operand($operand);
 					continue;

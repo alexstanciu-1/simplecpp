@@ -105,6 +105,8 @@ def verify(path, smoke=False, sanitize=False):
             assert total == 1, (path,total)
         if path.name == 'text_return_loop_copy':
             assert total == 2, (path,total)
+        if path.name == 'nested_shared_destruction':
+            assert total == 3, (path,total)
         trials = sorted({1,total}) if smoke else range(1,total+1)
         nullable_replace_failed = False
         for nth in trials:
@@ -119,6 +121,8 @@ def verify(path, smoke=False, sanitize=False):
                 assert output == b'BEGIN', (nth,output)
             elif path.name == 'text_return_loop_copy':
                 assert output == b'old', (nth,output)
+            elif path.name == 'nested_shared_destruction':
+                assert output == (b'BA', b'SAFBA', b'SABAFBA')[nth-1], (nth,output)
             elif path.name == 'unique_private_replace':
                 # Both constructors allocate the same fields. Only the second runs in the try.
                 assert total % 2 == 0, total
@@ -141,7 +145,7 @@ if __name__ == '__main__':
     parser.add_argument('--sanitize',action='store_true')
     args=parser.parse_args()
     fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
-                                 'nested_record_replace','enum_replace','text_counted_rollback','text_return_loop_copy','authored_root_catch',
+                                 'nested_record_replace','nested_shared_destruction','enum_replace','text_counted_rollback','text_return_loop_copy','authored_root_catch',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',
                                  'filled_release','filled_map_delivery','projected_discard','independent_slots',
                                  'unique_private_one','unique_private_moves','unique_private_replace','nullable_text_map_replace']
