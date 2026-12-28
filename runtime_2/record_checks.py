@@ -417,8 +417,14 @@ def weak_owners(case, module, app, verify_ir, inject, build):
         $a ?Node=new Node(3);$b ?Node=new Node(5);$watch=weak($a);
         try{$watch=cancelled(weak($b),0);}finally{echo lock($watch)===$a;}
     ''',1,'true53','division_by_zero\n')
-    build('class Node{} $v buffer<weak<Node>>;$v->grow_to(1);$v->construct_next(weak(new Node()));',
-          reject='Unavailable runtime service: buffer-element:weak')
+    case('weak_buffer_temporary', '''
+        class Node { public function __destruct(){echo "D";} }
+        $v buffer<weak<Node>>;
+        $v->grow_to(1);
+        $v->construct_next(weak(new Node()));
+        $copy=$v;
+        echo lock($copy->read_initialized(0))===null;
+    ''',out='Dtrue')
 
 
 def virtual_units(case, module, app, verify_ir, inject):
