@@ -418,6 +418,14 @@ host error or invalid remainder raises `datetime host sleep failed`.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/sleep_check.py" sleep-verification
 ```
 
+PHP also has the zero-argument `microtime(): string` spelling without a
+`general_api` grant. One realtime sample supplies both signed epoch seconds
+and the microsecond fraction. The output is `0.ffffff00 seconds`.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/microtime_check.py" microtime-verification
+```
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

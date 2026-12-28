@@ -61,6 +61,63 @@ failure:
 IR;
 	}
 
+	/** Return a single realtime reading to the authored string formatter. */
+	private function datetime_realtime_parts(lowered_runtime_call $step, string $id): string
+	{
+		$result = $step->result;
+		if (count($step->arguments) !== 2 || $result?->type !== 'i64'
+			|| ($step->declaration[0] ?? null) !== 'datetime-clock') {
+			throw new \LogicException('Unqualified Runtime 2 realtime parts call');
+		}
+		$args = [];
+		foreach ($step->arguments as $argument) {
+			$place = $argument->value;
+			if ($argument->kind !== 'int_ref' || !$place instanceof scalar_place || $place->type !== 'i64') {
+				throw new \LogicException('Unqualified Runtime 2 realtime part');
+			}
+			$args[] = 'ptr ' . self::operand($place);
+		}
+		$layout = Llvm2_Target::datetime_clock();
+		$this->datetime_clock_reader($layout);
+		$parts = implode(', ', $args);
+		$output = self::operand($result);
+		return "  $id = call i64 @datetime.clock.read(i32 {$layout['realtime']}, $parts)\n"
+			. "  store i64 $id, ptr $output\n";
+	}
+
+	/** Read and validate a clock sample before writing either ordinary integer slot.
+	 * @param array<string,int> $layout
+	 */
+	private function datetime_clock_reader(array $layout): void
+	{
+		if (isset($this->globals['datetime.clock.read'])) return;
+		$host = $this->external('datetime_clock_gettime');
+		$this->globals['datetime.clock.read'] = <<<IR
+define internal i64 @datetime.clock.read(i32 %clock, ptr %out.seconds, ptr %out.nanos) {
+entry:
+  %sample = alloca [{$layout['timespec_bytes']} x i8], align {$layout['timespec_alignment']}
+  %read = call $host(i32 %clock, ptr %sample)
+  %ready = icmp eq i32 %read, 0
+  br i1 %ready, label %component, label %failure
+component:
+  %seconds.addr = getelementptr inbounds i8, ptr %sample, i64 {$layout['seconds_offset']}
+  %seconds = load i64, ptr %seconds.addr, align 8
+  %nanos.addr = getelementptr inbounds i8, ptr %sample, i64 {$layout['nanos_offset']}
+  %nanos = load i64, ptr %nanos.addr, align 8
+  %normal = icmp ult i64 %nanos, 1000000000
+  br i1 %normal, label %publish, label %failure
+publish:
+  store i64 %seconds, ptr %out.seconds, align 8
+  store i64 %nanos, ptr %out.nanos, align 8
+  ret i64 0
+failure:
+  %code = phi i64 [1, %entry], [2, %component]
+  ret i64 %code
+}
+
+IR;
+	}
+
 	private function datetime_clock(lowered_runtime_call $step, string $id): string
 	{
 		$layout = Llvm2_Target::datetime_clock();
@@ -89,22 +146,18 @@ IR;
 	/** One clock sample, followed by checked conversion from normalized seconds and nanoseconds. */
 	private function datetime_clock_helper(array $layout): void
 	{
-		$host = $this->external('datetime_clock_gettime');
+		$this->datetime_clock_reader($layout);
 		$this->globals['datetime.clock'] = <<<IR
 define internal i64 @datetime.clock(i32 %clock, i64 %units, i64 %divisor, i1 %floor, i1 %unsigned, ptr %status) {
 entry:
-  %sample = alloca [{$layout['timespec_bytes']} x i8], align {$layout['timespec_alignment']}
-  %read = call $host(i32 %clock, ptr %sample)
-  %ready = icmp eq i32 %read, 0
-  br i1 %ready, label %component, label %failure
-component:
-  %seconds.addr = getelementptr inbounds i8, ptr %sample, i64 {$layout['seconds_offset']}
-  %seconds = load i64, ptr %seconds.addr, align 8
-  %nanos.addr = getelementptr inbounds i8, ptr %sample, i64 {$layout['nanos_offset']}
-  %nanos = load i64, ptr %nanos.addr, align 8
-  %normal = icmp ult i64 %nanos, 1000000000
-  br i1 %normal, label %convert, label %failure
+  %seconds.input = alloca i64, align 8
+  %nanos.input = alloca i64, align 8
+  %read = call i64 @datetime.clock.read(i32 %clock, ptr %seconds.input, ptr %nanos.input)
+  %ready = icmp eq i64 %read, 0
+  br i1 %ready, label %convert, label %failure
 convert:
+  %seconds = load i64, ptr %seconds.input, align 8
+  %nanos = load i64, ptr %nanos.input, align 8
   ; Work on the nonnegative fraction first. A truncated negative sample rounds up if
   ; the fraction has a remainder, whereas whole Unix seconds are already floored.
   %fraction = udiv i64 %nanos, %divisor
@@ -132,7 +185,7 @@ publish:
   store i64 0, ptr %status
   ret i64 %word
 failure:
-  %code = phi i64 [1, %entry], [2, %component], [3, %convert]
+  %code = phi i64 [%read, %entry], [3, %convert]
   store i64 %code, ptr %status
   ret i64 0
 }

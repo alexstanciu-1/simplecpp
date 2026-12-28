@@ -56,3 +56,18 @@ export function sleep_millis(int $millis): void {
 		$millis -= $chunk;
 	}
 }
+
+export function microtime(): string {
+	$seconds = 0;
+	$nanos = 0;
+	$status = \datetime_realtime_parts($seconds, $nanos);
+	check_clock_status($status);
+	// The normalized sample already holds floored seconds and a nonnegative fraction.
+	$fraction = $nanos / 1000;
+	$text = "0.00000000 ";
+	for ($i = 7; $i >= 2; --$i) {
+		$text[$i] = (byte)(48 + $fraction % 10);
+		$fraction = $fraction / 10;
+	}
+	return $text . (string)$seconds;
+}

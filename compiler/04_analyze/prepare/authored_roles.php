@@ -151,10 +151,11 @@ final class Authored_Roles
 			'dt_monotonic_ms' => ['monotonic_millis', [], $word],
 			'dt_monotonic_us' => ['monotonic_micros', [], $unsigned],
 			'dt_monotonic_ns' => ['monotonic_nanos', [], $unsigned],
+			'microtime' => ['microtime', [], type_string::instance()],
 			'dt_sleep_ms' => ['sleep_millis', [$word], type_void::instance()],
 		];
 		$invalid = new \RuntimeException('Incompatible Runtime 2 datetime clock exports');
-		$services = ['datetime-clock', 'datetime-sleep', 'authored-root-throw', 'storage:i64', 'storage:u64'];
+		$services = ['datetime-clock', 'datetime-sleep', 'authored-root-throw', 'canonical-string', 'storage:i64', 'storage:u64'];
 		if (count($package->exports) !== count($operations) || $package->records
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

@@ -251,6 +251,8 @@ final class type_availability
 			$bindings['func:' . $name] = new runtime_function($name, [$word], $type, 'datetime.clock.' . $operation, '',
 				reference_mask: 1, service_name: 'datetime-clock');
 		}
+		$bindings['func:datetime_realtime_parts'] = new runtime_function('datetime_realtime_parts', [$word, $word],
+			$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock');
 		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], type_bool::instance(),
 			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');
 		$this->runtime_datetime_clock = $bindings;
@@ -551,9 +553,11 @@ final class type_availability
 		if ($flavor === flavor::php && $key === 'func:time' && isset($this->runtime_datetime['dt_now'])) {
 			return $this->runtime_datetime['dt_now'][0];
 		}
-		if ($this->runtime_datetime && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
-			$datetime = $this->runtime_datetime[substr($key, 5)] ?? null;
-			if ($datetime !== null) return $datetime[0];
+		if ($this->runtime_datetime && str_starts_with($key, 'func:')) {
+			$name = substr($key, 5);
+			$visible = $name === 'microtime'
+				? $flavor === flavor::php : ($this->general_api || $flavor === flavor::cpp);
+			if ($visible && isset($this->runtime_datetime[$name])) return $this->runtime_datetime[$name][0];
 		}
 		$fields = $this->runtime_fields[$flavor->name . ':' . $key] ?? null;
 		if ($fields !== null) return $fields;
