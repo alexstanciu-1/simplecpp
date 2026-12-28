@@ -399,7 +399,7 @@ final class library_function extends runtime_function
 		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$has_opaque = $opaque !== null;
 		foreach ($fn->parameters as $index => $p) {
-			$writable = $fn->root()->type_availability->publishes_numbered_preg()
+			$writable = $fn->root()->type_availability->publishes_preg_matches()
 				? self::regex_preg_matches_slot($module, $fn->name(), $index, $runtime_2) : null;
 			$type = self::prepared_input($p, $module, $runtime_2, $writable);
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
@@ -496,6 +496,7 @@ final class library_function extends runtime_function
 		return match ($key) {
 			'regex\\preg_numbered', 'regex\\preg_numbered_flags', 'regex\\preg_numbered_from' => 'vector<string>',
 			'regex\\preg_all_numbered', 'regex\\preg_all_numbered_flags', 'regex\\preg_all_numbered_from' => 'vector<vector<string>>',
+			'regex\\preg_named', 'regex\\preg_named_flags', 'regex\\preg_named_from' => 'hash<string,string>',
 			default => null,
 		};
 	}

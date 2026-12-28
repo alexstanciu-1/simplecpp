@@ -1,0 +1,66 @@
+function key_order(const hash<string,string> &$row): string {
+    $order = "";
+    foreach ($row as $key => $value) {$order .= $key . ",";}
+    return $order;
+}
+
+function mutate_matches(hash<string,string> &$row): int {
+    $row = [];
+    $row["source"] = "changed";
+    return 0;
+}
+
+$row hash<string,string> = [];
+$row["prior"] = "held";
+$prior = $row;
+$count = -1;
+take($count, $ok) = preg_match("/(?<z>a)?(?<b>b)(?<tail>c)?/", "b", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,z,1,b,2," || $row["z"] !== "" || $row["b"] !== "b"
+    || $row->has("tail") || $prior["prior"] !== "held") {return 1;}
+
+take($count, $ok) = preg_match("/(?J)(?<x>a)|(?<x>b)/", "a", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,x,1," || $row["x"] !== "a") {return 2;}
+take($count, $ok) = preg_match("/(?J)(?<x>a)|(?<x>b)/", "b", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,x,1,2," || $row["x"] !== "b" || $row["1"] !== "") {return 3;}
+take($count, $ok) = preg_match("/(?J)(?<x>a)(?<x>b)?(?<after>c)/", "ac", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,x,1,2,after,3," || $row["x"] !== "a" || $row["2"] !== "") {return 4;}
+take($count, $ok) = preg_match("/(?J)(?<x>a)(?<x>b?)/", "a", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,x,1,2," || $row["x"] !== "") {return 5;}
+take($count, $ok) = preg_match("/(?J)(?<x>a)(?<x>b)/", "ab", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,x,1,2," || $row["x"] !== "b") {return 6;}
+
+take($count, $ok) = preg_match("/(a)(b)/", "ab", $row, 0);
+if (!$ok || $count !== 1 || key_order($row) !== "0,1,2," || $row["0"] !== "ab") {return 7;}
+take($count, $ok) = preg_match("/(?<empty>)/", "", $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,empty,1," || $row["0"] !== "" || $row["empty"] !== "") {return 8;}
+take($count, $ok) = preg_match("/(?<letter>z)/", "a", $row);
+if (!$ok || $count !== 0 || count($row) !== 0) {return 9;}
+
+$row["prior"] = "held";
+$count = 77;
+take($count, $ok) = preg_match("/[/", "bad", $row, 0, 9);
+if ($ok || $count !== 77 || count($row) !== 0) {return 10;}
+$row["prior"] = "held";
+take($count, $ok) = preg_match("/(?<value>.)/u", "é", $row, 0, 1);
+if ($ok || $count !== 77 || count($row) !== 0) {return 11;}
+
+take($count, $ok) = preg_match("/(?<letter>a.)/", "abac", $row, 0, -2);
+if (!$ok || $count !== 1 || key_order($row) !== "0,letter,1," || $row["letter"] !== "ac") {return 12;}
+take($count, $ok) = preg_match("/(?<letter>a)/", "a", $row, 0, 9);
+if (!$ok || $count !== 0 || count($row) !== 0) {return 13;}
+
+$row["source"] = "abc";
+take($count, $ok) = preg_match(subject: $row["source"], matches: $row,
+    pattern: "/(?<letter>a)/", flags: mutate_matches($row));
+if (!$ok || $count !== 1 || key_order($row) !== "0,letter,1," || $row["letter"] !== "a") {return 14;}
+
+$binary = "a_b";
+$binary[1] = (byte)0;
+take($count, $ok) = preg_match("/(?<long_name>a.b)/", $binary, $row);
+if (!$ok || $count !== 1 || key_order($row) !== "0,long_name,1," || $row["long_name"] !== $binary) {return 15;}
+$saved = $row;
+$row["long_name"] = "changed";
+if ($saved["long_name"] !== $binary) {return 16;}
+
+echo "verified";
+return 0;

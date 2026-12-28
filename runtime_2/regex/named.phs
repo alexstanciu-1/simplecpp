@@ -1,5 +1,16 @@
 namespace regex;
 
+function capture_name_group(const string &$names, int $at): int {
+    return (int)$names[$at] * 256 + (int)$names[$at + 1];
+}
+
+function capture_name(const string &$names, int $at, int $stride): string {
+    $first = $at + 2;
+    $last = $first;
+    while ($last < $at + $stride && $names[$last] !== (byte)0) {++$last;}
+    return substr($names, $first, $last - $first);
+}
+
 function make_named_row(const string &$snapshot, const string &$subject, int $capture_bytes,
                         const string &$names, int $names_start, int $stride): hash<string,string> {
     $row hash<string,string> = [];
@@ -9,30 +20,33 @@ function make_named_row(const string &$snapshot, const string &$subject, int $ca
     // PCRE2 lists names in table order. An alias for any unmatched group is empty.
     $bytes = strlen($names);
     for ($at = $names_start; $at < $bytes; $at += $stride) {
-        $group = (int)$names[$at] * 256 + (int)$names[$at + 1];
-        $first = $at + 2;
-        $last = $first;
-        while ($last < $at + $stride && $names[$last] !== (byte)0) {++$last;}
-        $key = substr($names, $first, $last - $first);
-        $capture = $group * 16;
+        $capture = capture_name_group($names, $at) * 16;
+        $key = capture_name($names, $at, $stride);
         $row[$key] = $capture < $capture_bytes ? capture_text($snapshot, $subject, $capture) : "";
     }
     return move($row);
 }
 
-export function named_from(const string &$pattern, const string &$subject, int $offset): result_or_false<hash<string,string>> {
+function named_snapshot(const string &$pattern, const string &$subject, int $offset, int &$status,
+                        int &$capture_bytes, int &$stride): string {
     $length = 0;
     $options = pattern_body($pattern, $length);
-    if ($options < 0) {return false_sentinel;}
+    if ($options < 0) {
+        $status = 1;
+        return "";
+    }
     if ($offset < 0) {
         $offset += strlen($subject);
         if ($offset < 0) {$offset = 0;}
     }
+    return \regex_pcre2_named($pattern, $subject, $length, $options, $offset, $status, $capture_bytes, $stride);
+}
 
+export function named_from(const string &$pattern, const string &$subject, int $offset): result_or_false<hash<string,string>> {
     $status = 0;
     $capture_bytes = 0;
     $stride = 0;
-    $snapshot = \regex_pcre2_named($pattern, $subject, $length, $options, $offset, $status, $capture_bytes, $stride);
+    $snapshot = named_snapshot($pattern, $subject, $offset, $status, $capture_bytes, $stride);
     if ($status !== 0) {return false_sentinel;}
 
     return make_named_row($snapshot, $subject, $capture_bytes, $snapshot, $capture_bytes, $stride);

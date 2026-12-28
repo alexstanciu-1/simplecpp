@@ -20,3 +20,9 @@ if (!$matrix->needs_collections() || $matrix->supports_collections(['hash'=>'Dic
 	|| !$matrix->supports_collections(['vector'=>'List'])) {
 	throw new \RuntimeException('Expected PHP numbered matches to bind the standard vector family');
 }
+
+$named = $package->exports['func:regex\\preg_named'];
+if (!$named->needs_collections() || $named->supports_collections(['vector'=>'List'])
+	|| !$named->supports_collections(['hash'=>'Dict'])) {
+	throw new \RuntimeException('Expected PHP named matches to bind the standard hash family');
+}

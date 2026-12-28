@@ -184,7 +184,25 @@ def verify(stage, work):
     prior_preg_all = preg_all_debug.read_bytes()
     build(stage, preg_all, 'release', pin, preg_all_exports)
 
-    for fixture, output in (('preg_flags_failure', b'prior:77:1'), ('preg_all_flags_failure', b'prior:kept:77:1')):
+    preg_named = work / 'preg_named'
+    preg_named.mkdir()
+    (preg_named / 'module.json').write_text(json.dumps(preg_config))
+    (preg_named / 'main.phs').write_bytes((HERE / 'preg_named.phs').read_bytes())
+    preg_named_exports = []
+    for name in ('preg_named', 'preg_named_flags', 'preg_named_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+        assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':'hash<string,string>'}, row
+        preg_named_exports.append(row['symbol'])
+    preg_named_debug, preg_named_program = build(stage, preg_named, 'debug', pin, preg_named_exports)
+    prior_preg_named = preg_named_debug.read_bytes()
+    build(stage, preg_named, 'release', pin, preg_named_exports)
+
+    for fixture, output in (
+        ('preg_flags_failure', b'prior:77:1'),
+        ('preg_all_flags_failure', b'prior:kept:77:1'),
+        ('preg_named_flags_failure', b'held:77:1'),
+    ):
         flags_failure = work / fixture
         flags_failure.mkdir()
         (flags_failure / 'module.json').write_text(json.dumps(preg_config))
@@ -200,7 +218,11 @@ def verify(stage, work):
     (lookalike / 'module.json').write_text(json.dumps({
         'name':'runtime-regex', 'kind':'library', 'sources':['provider.phs'],
     }))
-    for name, output in (('preg_numbered', 'vector<string>'), ('preg_all_numbered', 'vector<vector<string>>')):
+    for name, output in (
+        ('preg_numbered', 'vector<string>'),
+        ('preg_all_numbered', 'vector<vector<string>>'),
+        ('preg_named', 'hash<string,string>'),
+    ):
         (lookalike / 'provider.phs').write_text(
             f'namespace regex;\nexport function {name}(const string &$pattern, const string &$subject, '
             f'{output} &$matches): result_or_false<int> {{$matches = []; return 0;}}\n'
@@ -229,8 +251,12 @@ def verify(stage, work):
         reject(b'Unavailable runtime specialization')
     with replaced(main, b'$stride = 0; $status = 0; regex_pcre2_repeat_names(0, $stride, $status); return 0;\n'):
         reject(b'regex_pcre2_repeat_names')
-    with replaced(main, b'$captures hash<string,string>; preg_match("/a/", "a", $captures); return 0;\n'):
+    with replaced(main, b'$captures hash<string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures hash<?string,string>; preg_match("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures hash<string,string>; preg_match_named("/a/", "a", $captures); return 0;\n'):
+        reject(b'preg_match_named')
     with replaced(main, b'$captures vector<int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'preg_match("/a/", "a"); return 0;\n'):
@@ -301,6 +327,11 @@ def verify(stage, work):
         assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
         assert preg_all_debug.read_bytes() == prior_preg_all
         previous = invoke(preg_all_program)
+        assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
+        rejected = invoke(stage / 'scpp', 'build', preg_named)
+        assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
+        assert preg_named_debug.read_bytes() == prior_preg_named
+        previous = invoke(preg_named_program)
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
     with replaced(engine, engine.read_bytes() + b' '):
         reject(b'Missing or stale archive for runtime-regex')

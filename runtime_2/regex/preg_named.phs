@@ -1,0 +1,50 @@
+namespace regex;
+
+function make_php_named_row(const string &$snapshot, const string &$subject, int $capture_bytes,
+                            const string &$names, int $names_start, int $stride): hash<string,string> {
+    $aliases hash<string,int> = [];
+    $groups = $capture_bytes >> 4;
+    $bytes = strlen($names);
+    for ($at = $names_start; $at < $bytes; $at += $stride) {
+        $group = capture_name_group($names, $at);
+        if ($group < $groups) {$aliases[$group] = capture_name($names, $at, $stride);}
+    }
+
+    $row hash<string,string> = [];
+    for ($group = 0; $group < $groups; ++$group) {
+        $at = $group << 4;
+        $value = capture_text($snapshot, $subject, $at);
+        if ($aliases->has($group)) {
+            $name = $aliases[$group];
+            // An unset duplicate keeps the value of the last participating capture.
+            if (!$row->has($name) || capture_offset($snapshot, $at) >= 0) {$row[$name] = $value;}
+        }
+        $row[(string)$group] = $value;
+    }
+    return move($row);
+}
+
+export function preg_named_from(const string &$pattern, const string &$subject, hash<string,string> &$matches,
+                                int $flags, int $offset): result_or_false<int> {
+    \regex_require_plain_match_flags($flags === 0);
+    $status = 0;
+    $capture_bytes = 0;
+    $stride = 0;
+    $snapshot = named_snapshot($pattern, $subject, $offset, $status, $capture_bytes, $stride);
+    if ($status !== 0) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $row = make_php_named_row($snapshot, $subject, $capture_bytes, $snapshot, $capture_bytes, $stride);
+    $matches = move($row);
+    return $capture_bytes === 0 ? 0 : 1;
+}
+
+export function preg_named_flags(const string &$pattern, const string &$subject, hash<string,string> &$matches,
+                                 int $flags): result_or_false<int> {
+    return preg_named_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_named(const string &$pattern, const string &$subject, hash<string,string> &$matches): result_or_false<int> {
+    return preg_named_from($pattern, $subject, $matches, 0, 0);
+}

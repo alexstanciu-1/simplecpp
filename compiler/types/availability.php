@@ -329,7 +329,7 @@ final class type_availability
 	}
 
 	/** Only the publisher's source units may declare the private writable regex slot. */
-	public function publishes_numbered_preg(): bool
+	public function publishes_preg_matches(): bool
 	{
 		return $this->library === 'runtime-regex' && $this->runtime_regex_engine !== [];
 	}
@@ -374,8 +374,8 @@ final class type_availability
 		$conflict = new \RuntimeException('Conflicting Runtime 2 regex provider');
 		if (!$this->allows('runtime-regex') || $this->runtime_regex) throw $conflict;
 		$bindings = Authored_Roles::runtime_regex($package);
-		foreach ($bindings as $name => $_) {
-			if (isset($this->imports['func:' . $name])) throw $conflict;
+		foreach ($bindings as [$source]) {
+			if (isset($this->imports['func:' . $source->name()])) throw $conflict;
 		}
 		$this->runtime_regex = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
@@ -903,6 +903,13 @@ final class type_availability
 		return $this->imports[$key] ?? null;
 	}
 
+	/** Supply the hash-output variant only for the selected PHP preg_match binding. */
+	public function preg_match_named_variant(runtime_function $source): ?runtime_function
+	{
+		return $source === ($this->runtime_regex['preg_match'][0] ?? null)
+			? ($this->runtime_regex['preg_match_named'][0] ?? null) : null;
+	}
+
 	/** Return the selected authored target without exposing its private name through ordinary lookup. */
 	public function authored_export(runtime_function $source, int $arity): ?library_function
 	{
@@ -928,6 +935,8 @@ final class type_availability
 		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
+		$named_match = $this->runtime_regex['preg_match_named'] ?? null;
+		if ($named_match !== null && $source === $named_match[0]) return $named_match[1][$arity] ?? null;
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -1015,6 +1024,7 @@ final class type_availability
 			$name = substr($key, 5);
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all' => $flavor === flavor::php,
+				'preg_match_named' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];
