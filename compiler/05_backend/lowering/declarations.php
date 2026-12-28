@@ -377,6 +377,12 @@ final class lowered_layout
 		return isset(self::SPLIT_PAYLOADS[$name]);
 	}
 
+	/** Nullable scalars reuse their split local layout for program-lifetime storage. */
+	public static function nullable_word_name(string $name): bool
+	{
+		return str_starts_with($name, 'ir_nullable_') && self::carrier_layout_name($name);
+	}
+
 	public static function scalar_carrier(string $name): self
 	{
 		if (isset(self::NARROW_NULLABLE_PAYLOADS[$name])) return new self($name, ['present' => 'u8', 'payload' => substr($name, strlen('ir_nullable_'))]);

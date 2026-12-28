@@ -96,10 +96,7 @@ final class Llvm2_Renderer
 				continue;
 			}
 			if ($symbol instanceof lowered_global) {
-				if (!is_int($symbol->initial) || $symbol->initializer !== null || !in_array($symbol->type, ['i64', 'f64'], true)) {
-					throw new \RuntimeException("runtime_2 unsupported global $symbol->name");
-				}
-				$this->globals[$symbol->name] = "@r2.$symbol->name = hidden global i64 $symbol->initial, align 8\n";
+				$this->globals[$symbol->name] = $this->global_definition($symbol);
 				continue;
 			}
 			if ($symbol instanceof lowered_constant_table || $symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
@@ -120,6 +117,25 @@ final class Llvm2_Renderer
 		}
 		return "target datalayout = \"{$facts['layout']}\"\ntarget triple = \"{$facts['triple']}\"\n"
 			. implode('', $this->globals) . $this->cursor_imports() . $text;
+	}
+
+	/** Emit prepared scalar constants without a runtime constructor or finalizer. */
+	private function global_definition(lowered_global $global): string
+	{
+		if ($global->initializer === null && !is_string($global->initial)) {
+			if (lowered_layout::nullable_word_name($global->type)) {
+				$layout = lowered_layout::scalar_carrier($global->type);
+				$type = $this->record_type($layout);
+				$state = $this->member_type($layout, 'present');
+				$payload = $this->member_type($layout, 'payload');
+				$initial = $global->initial === null ? 'zeroinitializer' : "{ $state 1, $payload $global->initial }";
+				return "@r2.$global->name = hidden global $type $initial\n";
+			}
+			if ($global->initial !== null && in_array($global->type, ['i64', 'f64'], true)) {
+				return "@r2.$global->name = hidden global i64 $global->initial, align 8\n";
+			}
+		}
+		throw new \RuntimeException("runtime_2 unsupported global $global->name");
 	}
 
 	private function external(string $role): string
@@ -222,9 +238,11 @@ final class Llvm2_Renderer
 			$text .= "  store i32 %argc, ptr @r2.argc, align 4\n  store ptr %argv, ptr @r2.argv, align 8\n";
 		}
 		foreach ($fn->globals as $name => $place) {
-			$this->globals[$name] ??= "@r2.$name = external hidden global i64\n";
+			$type = lowered_layout::nullable_word_name($place->type)
+				? $this->record_type(lowered_layout::scalar_carrier($place->type)) : 'i64';
+			$this->globals[$name] ??= "@r2.$name = external hidden global $type\n";
 			// Bind the global once so ordinary reads and writes share the same place.
-			$text .= "  %$name = getelementptr i64, ptr @r2.$name, i64 0\n";
+			$text .= "  %$name = getelementptr $type, ptr @r2.$name, i64 0\n";
 		}
 		$plan = $fn->signature->shared;
 		$record = $plan?->record;

@@ -48,7 +48,8 @@ final class Runtime_Requirements
 	/** A statically initialized word needs no managed initialization or teardown. */
 	public function global_storage(string $slot): void
 	{
-		$this->need($this->provides('scalar-globals') && in_array($slot, ['i64', 'f64'], true) ? 'scalar-globals' : 'globals');
+		$constant = in_array($slot, ['i64', 'f64'], true) || lowered_layout::nullable_word_name($slot);
+		$this->need($this->provides('scalar-globals') && $constant ? 'scalar-globals' : 'globals');
 	}
 
 	/** Gather requirements even for storage without an explicit read. */
