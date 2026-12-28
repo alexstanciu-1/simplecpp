@@ -109,6 +109,11 @@ final class Exact_Ownership
 			} elseif ($step instanceof lowered_protection && $this->private_unique && $step->pending->type === 'pending') {
 				// This marker routes a failure word only. Scan the operations inside the region as usual.
 				continue;
+			} elseif ($this->private_unique && ($step instanceof lowered_record_begin || $step instanceof lowered_member_init)) {
+				$this->boundary($step->slot);
+			} elseif ($this->private_unique && $step instanceof lowered_sequence_assignment) {
+				$this->boundary($step->destination);
+				$this->boundary($step->source);
 			} elseif ($step instanceof lowered_exit) $this->boundary($step->value);
 			elseif ($step instanceof structured_region) {
 				if (!$this->scan($step->steps)) return false;

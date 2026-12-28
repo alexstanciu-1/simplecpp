@@ -143,6 +143,16 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         $box=new Box();$input vector<string>=["abcdefghijklmnopqrstuvwxyz"];
         echo isset($box->slot),"|";$box->slot=move($input);echo $box->slot[0];
     ''',out='false|abcdefghijklmnopqrstuvwxyz')
+    case('nullable_vector_private_unique', '''
+        struct PrivateItem {public function __destruct(){echo "U";}}
+        function failure():result<string> {return new Exception("owned failure outside the inline text extent");}
+        $private unique<PrivateItem> = new PrivateItem();
+        $plain vector<int>; $value ?vector<int> = move($plain);
+        $value->reserve(2);
+        for ($i=0; $i<2; $i++) {$value[]=$i;}
+        try {echo $value[1]; $text string = failure();}
+        finally {echo isset($value);}
+    ''',1,'1trueU','owned failure outside the inline text extent\n')
     case('nullable_vector_move', '''
         $items vector<int>;$items->reserve(2);$items[]=42;
         $a ?vector<int> =move($items);$b ?vector<int> =move($a);$b=move($b);
