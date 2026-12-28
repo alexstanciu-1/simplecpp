@@ -277,9 +277,15 @@ def composition(case, verify_ir, inject, work, build, check):
     build('''
         struct Row {public int $n; public function __destruct(){echo $this->n;}} $v vector<Row>;$x Row;$x->n=9;$v[]=$x;echo count($v);
     ''',reject='Unsupported composed storage')
-    build('''
+    case('wide_row_change','''
         struct Row {public int $a;public int $b;public int $c;public int $d;} function foo<T>(T $a,T $b):T{$x=$a;$x=$b;return $x;} $a Row;$b Row;$b->d=76;$c=foo<Row>($a,$b);echo $c->d;
-    ''',reject='unsupported scratch')
+    ''',out='76')
+    case('independent_slots','''
+        function pair<T>(const T &$x,const T &$y):T{$a T=$x; $b T=$y;return $a;}
+        function relay<T>(const T &$x):T{return pair<T>($x,$x);}
+        $a hash<int,int>=[1=>76];$c=relay<hash<int,int>>($a);$a->clear();echo $c[1];
+        $x byte=99;echo (int)relay<byte>($x);
+    ''',out='7699')
 
     # Fail successive application allocations, including inner string copies.
     for name,start,end,out in [('record_atomic',1,8,'0'),('nested_atomic',9,20,'1'+LONG),

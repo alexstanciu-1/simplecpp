@@ -169,7 +169,8 @@ final class Llvm2_Renderer
 			// Bind the global once so ordinary reads and writes share the same place.
 			$text .= "  %$name = getelementptr i64, ptr @r2.$name, i64 0\n";
 		}
-		$record = $fn->signature->shared?->record;
+		$plan = $fn->signature->shared;
+		$record = $plan?->record;
 		$reserved = 0;
 		foreach ($fn->places as $place) {
 			if ($layout = $fn->projected_storage[$place->name] ?? null) {
@@ -181,9 +182,10 @@ final class Llvm2_Renderer
 				$id = $fn->forwarded_storage[$place->name] ?? null;
 				$slot = $record?->providers[$id][0] ?? null;
 				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
+				if (!$record && $id !== null && $plan?->scratch_limit !== null) $limit = $plan->scratch_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 				$reserved += $limit;
-				if ($record && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
+				if ($plan && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
 				if ($limit > Generic_Capabilities::SLOT_BYTES) {
 					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
 					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";

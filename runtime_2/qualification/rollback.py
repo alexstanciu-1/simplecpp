@@ -126,5 +126,5 @@ if __name__ == '__main__':
     fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
                                  'nested_record_replace','enum_replace','text_counted_rollback',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',
-                                 'filled_release','filled_map_delivery','projected_discard']
+                                 'filled_release','filled_map_delivery','projected_discard','independent_slots']
     print('Total injections',sum(verify(args.work/name,args.smoke,args.sanitize) for name in fixtures))

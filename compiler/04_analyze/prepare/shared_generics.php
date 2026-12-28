@@ -30,8 +30,8 @@ final class shared_generic_plan
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
-	/** Fixed temporary storage in this body or a forwarded body. */
-	public private(set) bool $fixed_scratch;
+	/** Largest aligned element stride admitted by every private frame in this call chain. */
+	public private(set) ?int $scratch_limit = null;
 
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
@@ -55,7 +55,7 @@ final class shared_generic_plan
 		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [])
 	{
 		$this->link_name = $name;
-		$this->fixed_scratch = $snapshots > 0;
+		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & -8;
 		if ($buffer) $this->uses['buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
@@ -112,7 +112,8 @@ final class shared_generic_plan
 		if (!self::fits($count)) return false;
 		$projection->reserve_snapshots($count);
 		$this->record = $projection;
-		$this->whole = $this->fixed_scratch = false;
+		$this->whole = false;
+		$this->scratch_limit = null;
 		$this->storage_only = false;
 		$this->inputs = array_fill(0, count($projection->places), 0);
 		return true;
@@ -193,7 +194,7 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->fixed_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
+		return [$this->scratch_limit, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 
@@ -208,8 +209,10 @@ final class shared_generic_plan
 	/** Inherit confinement through calls until the graph stabilizes. */
 	public function inherit_contract(self $callee): bool
 	{
-		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->fixed_scratch];
-		$this->fixed_scratch = $this->fixed_scratch || $callee->fixed_scratch;
+		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
+		if ($callee->scratch_limit !== null) {
+			$this->scratch_limit = min($this->scratch_limit ?? self::FRAME_BYTES, $callee->scratch_limit);
+		}
 		if ($callee->collection || $callee->record) {
 			if ($this->collection === 'header' && $callee->collection === 'vector') $this->collection = 'vector';
 			$this->key_snapshot = $this->key_snapshot || $callee->key_snapshot;
@@ -217,7 +220,7 @@ final class shared_generic_plan
 		}
 		$this->worker_values = $this->worker_values && $callee->worker_values;
 		$this->storage_only = $this->storage_only && $callee->storage_only;
-		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->fixed_scratch];
+		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
 	}
 
 	/** Propagate only physical demands through already admitted calls. */

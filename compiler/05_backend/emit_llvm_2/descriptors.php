@@ -33,7 +33,7 @@ trait Llvm2_Descriptors
 					$layout = $this->geometry($key);
 					if ($layout->stride > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 				}
-				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->fixed_scratch)));
+				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->scratch_limit)));
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}
@@ -42,7 +42,7 @@ trait Llvm2_Descriptors
 	}
 
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
-	private function physical_descriptor(string $id, bool $scratch = false): string
+	private function physical_descriptor(string $id, ?int $scratch = null): string
 	{
 		if (str_starts_with($id, 'key_hash_') || str_starts_with($id, 'equal_')) return $this->key_operation($id);
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
@@ -51,14 +51,14 @@ trait Llvm2_Descriptors
 				if ($mode !== 32 || $extent) throw new \RuntimeException("Unsupported compact owner $slot");
 			}
 			// Prepared owner offsets account for the entire compact record in the local frame.
-			$scratch = false;
+			$scratch = null;
 			$role = 'element';
 		}
 		if (!in_array($role, ['element', 'buffer'], true) || !$this->supports_slot($slot)) {
 			throw new \RuntimeException("runtime_2 unsupported physical projection $id");
 		}
 		$layout = $this->geometry($slot);
-		if ($scratch && $layout->stride > Generic_Capabilities::SLOT_BYTES) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		if ($scratch !== null && $layout->stride > $scratch) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$owner = compact_buffer::nested_owner($slot);
 		if (isset($this->records[$slot]) || $slot === 'shared' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
