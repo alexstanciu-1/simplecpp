@@ -297,7 +297,7 @@ final class Type_Resolution
 		if ($target instanceof record_type_definition) {
 			$target->require_complete_value($child);
 			$target->require_carrier_storage($syntax);
-			$reserved = nullable_record_type_definition::reserved_owner($target);
+			$reserved = nullable_record_type_definition::authored_reserved_owner($target);
 			if ($reserved !== null) {
 				if ($syntax->parent instanceof ast_global_declaration) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Nullable vectors require local or instance storage');

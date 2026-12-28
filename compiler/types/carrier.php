@@ -616,13 +616,20 @@ final class nullable_record_type_definition extends application_optional_type im
 	}
 
 	/** Target-selected state for the authorized authored vector. @return array<string,mixed>|null */
-	public static function reserved_owner(record_type_definition $type): ?array
+	public static function authored_reserved_owner(record_type_definition $type): ?array
 	{
 		$layout = self::reserved_layout('nullable_vector');
 		$origin = $type->application?->origin;
 		if (!Generic_Policy::compact_buffers() || $layout === null || $origin?->standard_family !== $layout['payload']
 			|| $origin->root()->type_availability->source_collection !== $layout['payload']) return null;
 		return $layout;
+	}
+
+	/** Select physical storage after the element lifetime has been qualified. @return array<string,mixed>|null */
+	public static function reserved_owner(record_type_definition $type): ?array
+	{
+		$layout = self::authored_reserved_owner($type);
+		return $layout !== null && self::reserved_owner_child($type->application->arguments[0]) ? $layout : null;
 	}
 
 	/** The pilot qualifies recursive storage cleanup without authored or shared-release callbacks. */
