@@ -785,6 +785,14 @@ final class aggregate_result_type_definition extends result_type_definition
 		return $type;
 	}
 
+	/** An ordinary result can carry a nominal enum using the qualified signed-word storage. */
+	public static function supports_word_enum(string $family, type_definition $payload): bool
+	{
+		if ($family !== 'result' || !defined(type_registry::class . '::AUTHORED_ENUM_RESULTS') || !type_registry::AUTHORED_ENUM_RESULTS) return false;
+		$enum = $payload instanceof nullable_enum_type_definition ? $payload->payload_type : $payload;
+		return $enum instanceof enum_type_definition && $enum->prepared() && $enum->backing()->integer_fits_int64();
+	}
+
 	/** Source publication requires a complete transfer strategy for the success slot. */
 	public static function eligible(type_definition $type): bool
 	{

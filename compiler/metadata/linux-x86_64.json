@@ -150,6 +150,7 @@
     "authored-result-nullable-float",
     "authored-result-nullable-string",
     "authored-result-record",
+    "authored-result-enum",
     "authored-result-or-bool-nullable-int",
     "authored-result-or-bool-nullable-string",
     "authored-root-throw",
