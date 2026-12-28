@@ -35,6 +35,8 @@ final class type_availability
 	private array $runtime_cooperative_scheduler = [];
 	/** @var array{runtime_function,array<int,library_function>}|null */
 	private ?array $runtime_datetime_date = null;
+	/** @var array{runtime_function,array<int,library_function>}|null */
+	private ?array $runtime_datetime_strtotime = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_datetime_local_calendar = null;
 	private ?runtime_function $runtime_datetime_mktime = null;
@@ -514,6 +516,36 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-date');
 	}
 
+	/** Grant only the authored strtotime publisher access to the borrowed parser endpoint. */
+	public function bind_runtime_datetime_strtotime_provider(): void
+	{
+		if ($this->library !== 'runtime-datetime-strtotime' || $this->runtime_datetime_clock) {
+			throw new \LogicException('Expected an unbound Runtime 2 PHP strtotime publisher');
+		}
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$this->runtime_datetime_clock = [
+			'func:datetime_realtime_parts' => new runtime_function('datetime_realtime_parts', [$word, $word],
+				$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock'),
+			'func:datetime_strtotime_failure' => new runtime_function('datetime_strtotime_failure', [$text],
+				type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true),
+			'func:datetime_strtotime_native' => new runtime_function('datetime_strtotime_native', [$text, $word, $word],
+				type_bool::instance(), 'datetime.strtotime', '', reference_mask: 4, const_reference_mask: 1,
+				synchronous_reader: true, service_name: 'datetime-strtotime-companion'),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-strtotime');
+	}
+
+	/** Bind the verified PHP strtotime source alias to the exact selected archive. */
+	public function bind_runtime_datetime_strtotime(library_package $package): void
+	{
+		if (!$this->allows('runtime-datetime-strtotime') || $this->runtime_datetime_strtotime !== null || isset($this->imports['func:strtotime'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 PHP strtotime provider');
+		}
+		$this->runtime_datetime_strtotime = Authored_Roles::runtime_datetime_strtotime($package);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
 	/** Bind the installed fields archive only after selecting its pinned collection family. */
 	public function bind_runtime_fields(library_package $package): void
 	{
@@ -787,6 +819,9 @@ final class type_availability
 		if ($this->runtime_datetime_date !== null && $source === $this->runtime_datetime_date[0]) {
 			return $this->runtime_datetime_date[1][$arity] ?? null;
 		}
+		if ($this->runtime_datetime_strtotime !== null && $source === $this->runtime_datetime_strtotime[0]) {
+			return $this->runtime_datetime_strtotime[1][$arity] ?? null;
+		}
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
 		$regex = $this->runtime_regex[$source->name()] ?? null;
@@ -860,6 +895,9 @@ final class type_availability
 		if ($this->runtime_process_usage && $flavor === flavor::php && str_starts_with($key, 'func:')) {
 			$process = $this->runtime_process_usage[substr($key, 5)] ?? null;
 			if ($process !== null) return $process[0];
+		}
+		if ($flavor === flavor::php && $key === 'func:strtotime' && $this->runtime_datetime_strtotime !== null) {
+			return $this->runtime_datetime_strtotime[0];
 		}
 		if ($flavor === flavor::php && $key === 'func:date' && $this->runtime_datetime_date !== null) {
 			return $this->runtime_datetime_date[0];

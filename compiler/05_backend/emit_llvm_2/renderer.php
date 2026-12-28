@@ -846,6 +846,7 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.strtotime') return $this->datetime_strtotime($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.realtime_parts') return $this->datetime_realtime_parts($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'datetime-clock') return $this->datetime_clock($step, $id);

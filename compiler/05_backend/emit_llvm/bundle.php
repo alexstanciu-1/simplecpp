@@ -158,6 +158,13 @@ final class Llvm_Bundle
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
 			if ($text_pin !== null) $data['runtime_text_archive'] = $text_pin;
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
+			if ($program->session?->runtime_2 && array_any($program->session->library_services,
+				static fn(?array $roles): bool => in_array('datetime-strtotime-companion', $roles ?? [], true))) {
+				if (!isset($program->session->library_providers['runtime-datetime-strtotime'])) {
+					throw new \RuntimeException('Expected a pinned Runtime 2 strtotime provider for the math library');
+				}
+				$data['runtime_strtotime_math'] = true;
+			}
 			if (($pin = $program->session?->sparse_cursor_generation) !== null) $data['private_sparse_cursor_pin'] = $pin;
 			if ($this->independent) {
 				self::require_ir($data);
@@ -202,6 +209,9 @@ final class Llvm_Bundle
 			if (!in_array($archive, $data['link_inputs'], true)) {
 				throw new \RuntimeException('Missing private Runtime 2 cooperative link input');
 			}
+		}
+		if (array_key_exists('runtime_strtotime_math', $data) && $data['runtime_strtotime_math'] !== true) {
+			throw new \RuntimeException('Invalid Runtime 2 strtotime math link selection');
 		}
 		if (array_key_exists('private_sparse_cursor_pin', $data)) {
 			$pin = $data['private_sparse_cursor_pin'];

@@ -36,6 +36,7 @@ final class Llvm2_Target
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<hash<string,string>>>'])) {
 			$services['authored-sentinel-vector-named-rows'] = 'llvm';
 		}
+		$services['datetime-strtotime-companion'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
@@ -126,6 +127,30 @@ final class Llvm2_Target
 			'external'=>['regex_pattern_info'=>['pcre2_pattern_info_8', 'i32', ['ptr', 'i32', 'ptr']]],
 		]) throw new \RuntimeException('Incompatible Runtime 2 PCRE2 repeated match facts');
 		return $facts;
+	}
+
+	/** Resolve only the qualified system math library for the bundled strtotime parser. */
+	public static function strtotime_math_library(string $driver, string $directory): string
+	{
+		$source = dirname(__DIR__, 2) . '/metadata/datetime_strtotime_math.json';
+		$math = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
+		if ($math !== [
+			'service'=>'datetime-strtotime-companion', 'target'=>self::facts()['triple'],
+			'soname'=>'libm.so.6', 'elf'=>[2, 1, 3, 62],
+		]) throw new \RuntimeException('Incompatible Runtime 2 strtotime math target facts');
+		$soname = $math['soname'];
+		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $math['target'],
+			"-print-file-name=$soname"], $directory);
+		$found = trim($result->stdout);
+		$library = $result->exit_code === 0 && str_starts_with($found, '/') ? realpath($found) : false;
+		$header = $library && is_file($library) ? @file_get_contents($library, false, null, 0, 20) : false;
+		[$class, $encoding, $kind, $machine] = $math['elf'];
+		if ($header === false || basename($found) !== $soname
+			|| substr($header, 0, 6) !== "\x7fELF" . chr($class) . chr($encoding)
+			|| substr($header, 16, 4) !== pack('vv', $kind, $machine)) {
+			throw new \RuntimeException('Missing qualified Runtime 2 strtotime system math library');
+		}
+		return $library;
 	}
 
 	/** Match the emitted LLVM control layout to the versioned target contract. */

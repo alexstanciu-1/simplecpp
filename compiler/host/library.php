@@ -83,6 +83,10 @@ final class Library_Build
 				$session->type_availability->bind_runtime_datetime_date($date);
 				$session->entry->dependencies['runtime-datetime-date'] = $session->modules['runtime-datetime-date'];
 			}
+			if (($strtotime = $loader->runtime_datetime_strtotime_package()) !== null) {
+				$session->type_availability->bind_runtime_datetime_strtotime($strtotime);
+				$session->entry->dependencies['runtime-datetime-strtotime'] = $session->modules['runtime-datetime-strtotime'];
+			}
 			if ($collections !== null) {
 				$fields = $session->type_availability->library === null && in_array('fields', $this->config->runtime_sources, true);
 				$session->attach_collections($fields, $explicit);
@@ -143,16 +147,17 @@ final class Library_Build
 	}
 
 	/** @param array<string,string> $date_ir Private C units compiled to LLVM by the date publisher.
+	 * @param array<string,string> $strtotime_ir Private C units compiled to LLVM by the strtotime publisher.
 	 * @return array<string,mixed>
 	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
-		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false): array
+		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = []): array
 	{
 		$worker_source = $worker_loop = $worker_schedule = null;
 		if ($worker_host) {
 			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
 			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
-				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir
+				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir
 				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_lifetime.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
 				throw new \RuntimeException('Expected the trusted Runtime 2 worker publisher');
 			}
@@ -167,6 +172,14 @@ final class Library_Build
 		if (($date_ir !== []) !== $date_provider
 			|| ($date_provider && ($provider !== null || array_keys($date_ir) !== ['utc', 'dow', 'projection']))) {
 			throw new \RuntimeException('Expected private Runtime 2 date support');
+		}
+		$strtotime_provider = $session->runtime_2 && $session->entry->name === 'runtime-datetime-strtotime'
+			&& $session->type_availability->runtime_function('func:datetime_strtotime_native', flavor::php) !== null;
+		if (($strtotime_ir !== []) !== $strtotime_provider
+			|| ($strtotime_provider && ($provider !== null || array_keys($strtotime_ir) !== [
+				'utc', 'dow', 'parse_date', 'parse_posix', 'parse_tz', 'timelib', 'tm2unixtime', 'unixtime2tm', 'bridge',
+			]))) {
+			throw new \RuntimeException('Expected private Runtime 2 strtotime support');
 		}
 		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
 			throw new \RuntimeException('Expected an independent LLVM library consumer');
@@ -262,11 +275,13 @@ final class Library_Build
 					}
 				}
 			}
-			foreach ($date_ir as $name => $contents) {
-				$base = hash('sha256', "private-runtime-2-date:$name");
-				self::write("$dir/$base.ll", $contents);
-				$objects["$base.o"] = "$base.ll";
-				$bytes_emitted += strlen($contents);
+			foreach (['date'=>$date_ir, 'strtotime'=>$strtotime_ir] as $family => $companions) {
+				foreach ($companions as $name => $contents) {
+					$base = hash('sha256', "private-runtime-2-$family:$name");
+					self::write("$dir/$base.ll", $contents);
+					$objects["$base.o"] = "$base.ll";
+					$bytes_emitted += strlen($contents);
+				}
 			}
 			if (array_any($exports, library_value::uses_boxed_values(...))) $requirements[library_value::BOXED_SERVICE] = true;
 			$services = array_keys($requirements);
@@ -296,11 +311,24 @@ final class Library_Build
 				&& $requires['collections'] !== compilation_session::runtime_collections_generation(!$this->config->runtime_2_default_collections)) {
 				throw new \RuntimeException('Runtime 2 collections provider changed during library publication');
 			}
+			$timelib_notice = null;
+			if ($session->runtime_2 && isset($requires['runtime-datetime-strtotime'])) {
+				foreach ($archives as $file) {
+					$notice_path = dirname($file) . '/LICENSE.timelib.rst';
+					if (is_link($notice_path) || !is_file($notice_path)) continue;
+					$contents = @file_get_contents($notice_path);
+					if ($contents === false || $contents === '') continue;
+					$timelib_notice = $contents;
+					break;
+				}
+				if ($timelib_notice === null) throw new \RuntimeException('Missing bundled timelib notice in the strtotime dependency closure');
+			}
 			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target($session->value_abi()),
 				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$requires, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));
+			if ($timelib_notice !== null) self::write("$generation/LICENSE.timelib.rst", $timelib_notice);
 			self::write("$generation/interface.json", $bytes);
 			$package = library_package::load($root, $name, $digest, $session->value_abi());
 			self::write("$root/module.json", json_encode(['name'=>$name,'kind'=>'archive','publication'=>$digest], JSON_THROW_ON_ERROR));

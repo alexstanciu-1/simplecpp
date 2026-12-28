@@ -126,6 +126,32 @@ done:
 IR;
 	}
 
+	/** Borrow the full counted string during the private parser operation. */
+	private function datetime_strtotime(lowered_runtime_call $step, string $id): string
+	{
+		$text = $step->arguments[0]->value;
+		$base = $step->arguments[1]->value;
+		$out = $step->arguments[2]->value;
+		if (count($step->arguments) !== 3 || $step->result?->type !== 'i64'
+			|| ($step->declaration[0] ?? null) !== 'datetime-strtotime-companion'
+			|| !$text instanceof scalar_place || $text->type !== 'string'
+			|| $step->arguments[1]->kind !== 'int' || !$out instanceof scalar_place || $out->type !== 'i64'
+			|| $step->arguments[2]->kind !== 'int_ref') {
+			throw new \LogicException('Unqualified Runtime 2 strtotime call');
+		}
+		$this->globals['scpp_datetime_strtotime'] = "declare i32 @scpp_datetime_strtotime(ptr, i64, i64, ptr)\n";
+		$seconds = self::operand($base);
+		$output = self::operand($out);
+		$success = self::operand($step->result);
+		return $this->view($text, $id)
+			. "  $id.length = sub i64 $id.size, 1\n"
+			. "  $id.status = call i32 @scpp_datetime_strtotime(ptr $id.data, i64 $id.length, i64 $seconds, ptr $output)\n"
+			. "  $id.available = icmp sge i32 $id.status, 0\n"
+			. $this->guard("$id.available", 'allocation_failed')
+			. "  $id.ok = icmp ne i32 $id.status, 0\n"
+			. "  $id.word = zext i1 $id.ok to i64\n  store i64 $id.word, ptr $success\n";
+	}
+
 	/** Materialize the C calendar projection into the authored integer slots. */
 	private function datetime_date_calendar(lowered_runtime_call $step, string $id): string
 	{

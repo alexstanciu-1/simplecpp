@@ -555,8 +555,7 @@ qualification with `--native` to compare the preview's parser source.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/local_parse_check.py" "$stage" "$work" --native
 ```
 
-Datetime remains opt-in in the staged catalog. PHP `strtotime`
-remains separate Runtime 2 work.
+Datetime remains opt-in in the staged catalog.
 
 ## Staged datetime clocks
 
@@ -615,6 +614,27 @@ export is used.
 
 ```bash
 python3 -B "$repo/runtime_2/qualification/datetime_utc/date_check.py" date-verification
+```
+
+## Staged PHP strtotime
+
+After activating the base datetime archive, run
+`php8.5 publish_datetime_strtotime.php --activate`. PHP-flavor projects
+selecting `datetime` gain `strtotime(string $datetime, ?int $base_timestamp = null): result_or_false<int>`.
+The PHP spelling is available without `general_api`. Omitted and null bases take one checked
+realtime sample. A present base, including zero and negative values,
+uses that instant.
+
+The provider gives the existing bundled timelib parser the entire
+byte range and the selected UTC base. It uses timelib's bundled named
+zones and accepts warning-only normalization. Parser errors and
+integer conversion failure produce ordinary false. The private
+archive carries its timelib notice; the checked linker selects system
+libm for its native math calls. A datetime program that never calls
+this extension requires no libm dynamic dependency.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/strtotime_check.py" "$stage" "$work" --native
 ```
 
 ## Staged PHP resident memory

@@ -279,6 +279,35 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-date', synchronous_reader: true), $targets];
 	}
 
+	/** Verify the independently delivered arities of the staged PHP strtotime alias.
+	 * @return array{runtime_function,array<int,library_function>}
+	 */
+	public static function runtime_datetime_strtotime(library_package $package): array
+	{
+		$text = type_string::instance();
+		$timestamp = type_nullable_int64::instance();
+		$result = type_result_or_false_int64::instance();
+		$invalid = new \RuntimeException('Incompatible Runtime 2 PHP strtotime exports');
+		$services = ['canonical-string', 'authored-root-throw', 'datetime-clock', 'datetime-strtotime-companion'];
+		if (count($package->exports) !== 2 || $package->records || array_diff($services, $package->services ?? [])) throw $invalid;
+		$operations = [
+			'strtotime_current' => [[$text], ['datetime']],
+			'strtotime_at' => [[$text, $timestamp], ['datetime', 'base_timestamp']],
+		];
+		$targets = [];
+		foreach ($operations as $operation => [$inputs, $labels]) {
+			$export = $package->exports['func:datetime\\' . $operation] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== $inputs
+				|| $export->return_type_def() !== $result || $export->parameter_names !== $labels) throw $invalid;
+			foreach ($inputs as $slot => $_) {
+				if (!$export->is_const_reference($slot) || $export->is_reference($slot)) throw $invalid;
+			}
+			$targets[count($inputs)] = $export;
+		}
+		return [new runtime_function('strtotime', [$text, $timestamp], $result, $targets[2]->symbol, '',
+			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-strtotime', synchronous_reader: true), $targets];
+	}
+
 	/** Verify the independently delivered arities of the two PHP RSS aliases.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */
