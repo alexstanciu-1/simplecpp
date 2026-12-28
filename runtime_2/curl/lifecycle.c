@@ -1,6 +1,7 @@
 #include <curl/curl.h>
 #include <pthread.h>
 
+_Static_assert(sizeof(long) == 8 && CURLE_BAD_FUNCTION_ARGUMENT == 43, "curl scalar options");
 _Static_assert(sizeof(CURLcode) == 4 && _Alignof(CURLcode) == 4, "CURLcode ABI");
 _Static_assert(CURL_GLOBAL_DEFAULT == 3 && CURLE_OK == 0, "curl init constants");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&curl_global_init), CURLcode (*)(long)),

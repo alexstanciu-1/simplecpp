@@ -5,6 +5,7 @@
 
 static bool track;
 static bool deny_second;
+static size_t owner_bytes;
 static struct {
     void *owner[8];
     unsigned allocated, released;
@@ -14,8 +15,7 @@ void *__libc_malloc(size_t size);
 void __libc_free(void *memory);
 
 void *malloc(size_t size) {
-    // The test pin uses a 24-byte V3 control and a 32-byte lifecycle payload.
-    if (!track || size != 56) return __libc_malloc(size);
+    if (!track || size != owner_bytes) return __libc_malloc(size);
     if (deny_second && lifecycle.allocated == 1) {
         deny_second = false;
         if (write(2, "denied\n", 7) != 7) _exit(80);
@@ -43,7 +43,11 @@ void free(void *memory) {
 CURLcode curl_global_init(long flags) {
     if (flags != CURL_GLOBAL_DEFAULT) _exit(81);
     if (write(2, "global\n", 7) != 7) _exit(82);
-    track = getenv("SCOPED_CURL_TRACK") != NULL;
+    const char *bytes = getenv("SCOPED_CURL_OWNER_BYTES");
+    if (bytes != NULL) {
+        owner_bytes = strtoul(bytes, NULL, 10);
+        track = owner_bytes != 0;
+    }
     deny_second = getenv("SCOPED_CURL_ALLOC_FAIL") != NULL;
     return getenv("SCOPED_CURL_FAIL") ? CURLE_FAILED_INIT : CURLE_OK;
 }

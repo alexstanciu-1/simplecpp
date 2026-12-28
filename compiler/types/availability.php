@@ -921,7 +921,11 @@ final class type_availability
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
 		$curl = $this->runtime_curl[$source->name()] ?? null;
-		if ($curl !== null && $source === $curl[0]) return $curl[1][$arity] ?? null;
+		if ($curl !== null) {
+			if ($source === $curl[0]) return $curl[1][$arity] ?? null;
+			if ($curl[0] instanceof runtime_overloads && $arity === 3
+				&& $source === ($curl[0]->by_arity[$arity][$source->parameters[2]::class] ?? null)) return $curl[1][$source->symbol];
+		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
@@ -1066,6 +1070,23 @@ final class type_availability
 				default => null,
 			};
 			if ($origin !== null) return new runtime_integer_constant($key, $origin, 'runtime-io');
+		}
+		if (isset($this->runtime_curl['curl_setopt']) && ($flavor === flavor::php || $this->general_api || $flavor === flavor::cpp)) {
+			$value = match ($key) {
+				'const:CURLOPT_URL' => 1,
+				'const:CURLOPT_RETURNTRANSFER' => 2,
+				'const:CURLOPT_POST' => 4,
+				'const:CURLOPT_POSTFIELDS' => 5,
+				'const:CURLOPT_CUSTOMREQUEST' => 6,
+				'const:CURLOPT_TIMEOUT' => 7,
+				'const:CURLOPT_CONNECTTIMEOUT' => 8,
+				'const:CURLOPT_FOLLOWLOCATION' => 9,
+				'const:CURLOPT_USERAGENT' => 10,
+				'const:CURLOPT_SSL_VERIFYPEER' => 11,
+				'const:CURLOPT_SSL_VERIFYHOST' => 12,
+				default => null,
+			};
+			if ($value !== null) return new runtime_integer_constant($key, $value, 'runtime-curl');
 		}
 		$constant = $flavor === flavor::php ? runtime_constants::integer($key) : null;
 		if ($constant === null && ($this->general_api || $flavor === flavor::cpp)) $constant = runtime_constants::integer('general:' . $key);

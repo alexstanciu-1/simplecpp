@@ -1,0 +1,41 @@
+function verify_option_state(): void {
+    $handle curl_handle = lifecycle_open();
+    $alias = $handle;
+    $state = curl_handle::owner($alias);
+    if ($state === null || $state->postfields !== null || $state->agent !== "simplecpp-curl/1.0"
+        || !$state->verify_peer || $state->verify_host !== 2) {
+        throw curl_lifecycle_failure("unexpected default options");
+    }
+    $url = "owned URL text beyond inline storage";
+    $method = "first method text beyond inline storage";
+    $agent = "first user-agent text beyond inline storage";
+    $body = "binary\0postfields\0beyond inline storage\0";
+    if (!is_success(option_text($handle, 1, $url)) || !is_success(option_text($handle, 6, $method))
+        || !is_success(option_text($alias, 10, $agent)) || !is_success(option_text($handle, 5, $body))
+        || !is_success(option_integer($handle, 7, 37)) || !is_success(option_integer($alias, 8, 41))
+        || !is_success(option_integer($handle, 12, 0))) {
+        throw curl_lifecycle_failure("option setup failed");
+    }
+    $binary = $body;
+    $body = "";
+    $rejected = "rejected\0value";
+    if (is_success(option_text($alias, 1, $rejected)) || is_success(option_text($handle, 6, $rejected))
+        || is_success(option_text($alias, 10, $rejected)) || is_success(option_text($handle, 999, $url))
+        || is_success(option_integer($alias, 7, -1)) || is_success(option_integer($handle, 8, -1))
+        || is_success(option_integer($alias, 12, 1)) || is_success(option_integer($handle, 5, 0))) {
+        throw curl_lifecycle_failure("invalid option was accepted");
+    }
+    if ($state->url !== $url || $state->method !== $method || $state->agent !== $agent
+        || ($state->postfields ?? "") !== $binary || $state->timeout !== 37 || $state->connect_timeout !== 41
+        || $state->verify_host !== 0 || !$state->verify_peer) {
+        throw curl_lifecycle_failure("old option was replaced");
+    }
+    if (!is_success(option_text($alias, 5, $body)) || $state->postfields === null || $state->postfields !== "") {
+        throw curl_lifecycle_failure("empty postfields not preserved");
+    }
+    if (!is_success(lifecycle_close($alias)) || $state->url !== "" || $state->method !== ""
+        || $state->agent !== "simplecpp-curl/1.0" || $state->postfields !== null
+        || $state->timeout !== 0 || $state->connect_timeout !== 0 || $state->verify_host !== 2) {
+        throw curl_lifecycle_failure("close did not retire the option state");
+    }
+}

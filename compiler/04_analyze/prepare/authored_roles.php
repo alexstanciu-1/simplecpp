@@ -366,7 +366,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 curl lifecycle exports');
 		$handle = Library_Opaque_Record::installed_type('curl_handle', $package->nominal_headers);
 		$services = ['canonical-string', 'authored-result-record', 'authored-false-inline-record', 'curl-lifecycle-companion'];
-		if ($handle === null || count($package->exports) !== 6
+		if ($handle === null || !in_array(count($package->exports), [6, 14], true)
 			|| $package->records !== ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]]
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
@@ -394,7 +394,48 @@ final class Authored_Roles
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings[$name] = [$source, $targets, $php];
 		}
+		if (count($package->exports) === 6) return $bindings;
+
+		$integer = type_int64::instance();
+		$checked = type_registry::specialize('result', $bool);
+		foreach (['curl_request_setopt'=>['option_', $checked, false], 'curl_setopt'=>['option_php_', $bool, true]]
+			as $name => [$prefix, $result, $php]) {
+			$variants = $targets = [];
+			foreach (['text'=>$text, 'integer'=>$integer, 'boolean'=>$bool] as $suffix => $type) {
+				$inputs = [$handle, $integer, $type];
+				$mask = $type === $text ? 5 : 1;
+				$export = self::curl_export($package, $prefix . $suffix, $inputs, ['handle', 'option', 'value'], $result, $mask, $invalid);
+				$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $mask,
+					required_module: 'runtime-curl', synchronous_reader: true);
+				$variants[$type::class] = $source;
+				$targets[$export->symbol] = $export;
+			}
+			$bindings[$name] = [new runtime_overloads([3=>$variants], 2, required_module: 'runtime-curl'), $targets, $php];
+		}
+		foreach (['errno'=>['diagnostic_code', $integer], 'error'=>['diagnostic_text', $text]] as $suffix => [$key, $result]) {
+			$export = self::curl_export($package, $key, [$handle], ['handle'], $result, 1, $invalid);
+			foreach (['curl_request_'=>false, 'curl_'=>true] as $prefix => $php) {
+				$name = $prefix . $suffix;
+				$source = new runtime_function($name, [$handle], $result, $export->symbol, '', const_reference_mask: 1,
+					required_module: 'runtime-curl', synchronous_reader: true, fresh_owner: $result === $text);
+				$bindings[$name] = [$source, [1=>$export], $php];
+			}
+		}
 		return $bindings;
+	}
+
+
+	/** Require the exact ordinary operand layout behind each installed curl role. */
+	private static function curl_export(library_package $package, string $key, array $inputs, array $labels, type_definition $result,
+		int $references, \RuntimeException $invalid): library_function
+	{
+		$export = $package->exports['func:' . $key] ?? null;
+		if (!$export instanceof library_function || $export->parameters !== $inputs || $export->parameter_names !== $labels
+			|| $export->return_type_def() !== $result) throw $invalid;
+		foreach ($inputs as $slot => $_) {
+			if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($references & (1 << $slot))) throw $invalid;
+		}
+		return $export;
 	}
 
 	/** Verify the independently delivered arities of the two PHP RSS aliases.

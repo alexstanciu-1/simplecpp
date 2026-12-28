@@ -751,24 +751,37 @@ To exercise the unchanged eight-mode managed fixture through the ordinary
 launcher, follow the [private staged scheduler installation](../specs/planning/runtime_2_installed_cooperative_archive.md).
 It keeps the compiler grant and its verified archive explicitly selected.
 
-## Installed curl lifecycle
+## Installed curl handles and options
 
 Run the curl publisher with `--activate` in a staged Linux x86-64 SDK with
 the canonical text archive. Applications select the `curl` module through
-their usual runtime module list. The lifecycle slice provides
-`curl_request_init([url])`, `curl_request_close(handle)`, `curl_init([url])`
-and `curl_close(handle)`. General names follow the normal general API
+their usual runtime module list. General names follow the normal general API
 selection. The package publishes `curl_handle` as an opaque value whose
-copies share the same closed state.
+copies share the same options, diagnostics and closed state.
 
 Initialization samples `curl_global_init` once per process, retaining either
 outcome. The URL overload accepts counted string bytes and rejects embedded
 NUL. Close invalidates aliases. A repeated close yields a checked exception
-for the general operation and false for the PHP operation. The verified
-archive selects the system `libcurl.so.4` through the same fixed linker
-policy as the strtotime math library. Exec, options, info, reset, curl
-diagnostic queries, response types and constants remain outside this slice.
+for `curl_request_close(handle)` and false for `curl_close(handle)`.
+The compatible six-row lifecycle archive remains selectable, providing these
+close roles and `curl_request_init([url])` and `curl_init([url])`.
+
+The cumulative archive adds the typed string, integer and bool forms of
+`curl_request_setopt` and `curl_setopt` and the corresponding `errno` and
+`error` queries. URL, custom request and user-agent values reject embedded
+NUL. POSTFIELDS keeps all bytes, including an empty value. The scalar
+options preserve preview validation of timeouts and SSL verification flags.
+Successful updates clear the diagnostics. Failed validation preserves the
+previous option and records the error on the shared handle. The supported
+`CURLOPT_*` constants follow the published forms and values.
+
+The verified archive selects the system `libcurl.so.4` through the same fixed
+linker policy as the strtotime math library. Transfer execution, header
+vectors and boxed options, reset, strerror, info operations and response types
+remain outside this slice.
 
 Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
-a fresh staged SDK and a new work directory. Its optional third argument
-accepts the native preview executable compiled from the same fixture.
+a fresh staged SDK and a new work directory. Its optional native executable
+arguments replay the same fixtures through the native preview. Pass
+`--prior-lifecycle` with the exact earlier archive directory to check its
+lifecycle roles and its denial of the cumulative option names.

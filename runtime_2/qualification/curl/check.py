@@ -1,5 +1,6 @@
 """Qualify the explicitly staged curl lifecycle. An optional native executable replays the same source."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -7,12 +8,18 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 
 here = Path(__file__).resolve().parent
-stage, work = map(lambda value: Path(value).resolve(), sys.argv[1:3])
-native = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('stage', type=Path)
+parser.add_argument('work', type=Path)
+parser.add_argument('native', type=Path, nargs='?')
+parser.add_argument('--native-options', type=Path)
+parser.add_argument('--prior-lifecycle', type=Path)
+args = parser.parse_args()
+stage, work = args.stage.resolve(), args.work.resolve()
+native = args.native.resolve() if args.native else None
 work.mkdir()
 php = os.getenv('PHP', 'php8.5')
 env = dict(os.environ, XDEBUG_MODE='off', LC_ALL='C')
@@ -64,11 +71,17 @@ meta = json.loads(interface.read_bytes())
 assert hashlib.sha256(interface.read_bytes()).hexdigest() == generation
 assert meta['records'] == {'curl_handle': {'storage':'nullable-shared-owner-v3'}}
 assert 'curl-lifecycle-companion' in meta['services']
-assert {key:row['result'] for key,row in meta['functions'].items()} == {
+results = {
     'lifecycle_open':'result<curl_handle>', 'lifecycle_open_url':'result<curl_handle>',
     'lifecycle_php_open':'result_or_false<curl_handle>', 'lifecycle_php_open_url':'result_or_false<curl_handle>',
     'lifecycle_close':'result<bool_t>', 'lifecycle_php_close':'bool',
 }
+options = 'option_text' in meta['functions']
+if options:
+    results |= dict(option_text='result<bool_t>', option_integer='result<bool_t>', option_boolean='result<bool_t>',
+                    option_php_text='bool', option_php_integer='bool', option_php_boolean='bool',
+                    diagnostic_code='int64', diagnostic_text='string')
+assert {key:row['result'] for key,row in meta['functions'].items()} == results, meta['functions']
 assert {row['abi'] for row in meta['functions'].values()} == {'ordinary-opaque-record-v1'}
 digest, = meta['archives']
 archive = interface.with_name(digest+'.a')
@@ -87,6 +100,8 @@ try:
         hook = Path(interposer)/'capture.so'
         execute('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
         hook_env = {'LD_PRELOAD':str(hook)}
+        # Pin the physical owner for both lifecycle layouts. The library type remains opaque.
+        track_env = hook_env | {'SCOPED_CURL_OWNER_BYTES':'208' if options else '56'}
         if native is not None:
             assert execute(native, 'witness') == witness
             assert execute(native, 'witness', extra_env=hook_env, stderr=b'global\n') == witness
@@ -101,7 +116,7 @@ try:
             assert not any(manifest.get(key) for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
             assert dynamic(exe) == {b'libcurl.so.4', b'libc.so.6'}
             assert execute(exe, 'witness', extra_env=hook_env, stderr=b'global\n') == witness
-            assert execute(exe, 'witness', extra_env=hook_env | {'SCOPED_CURL_TRACK':'1'},
+            assert execute(exe, 'witness', extra_env=track_env,
                            stderr=b'global\nowners 6/6\n') == witness
             assert execute(exe, 'failure', extra_env=hook_env | {'SCOPED_CURL_FAIL':'1'}, stderr=b'global\n') == failure
             assert execute(launch, 'run', *flags, app, '--', 'witness') == witness
@@ -118,7 +133,20 @@ try {
 ''', ('curl',), True)
         exe = Path(os.fsdecode(execute(launch, 'build', allocation).strip()))
         assert execute(exe, expected=1, stderr=b'global\ndenied\nallocation_failed\nowners 1/1\n',
-                       extra_env=hook_env | {'SCOPED_CURL_TRACK':'1', 'SCOPED_CURL_ALLOC_FAIL':'1'}) == b'prior'
+                       extra_env=track_env | {'SCOPED_CURL_ALLOC_FAIL':'1'}) == b'prior'
+
+    if options:
+        acts = work/'curl options app'
+        shutil.copytree(here/'options', acts)
+        if args.native_options:
+            assert execute(args.native_options.resolve()) == b'123|options'
+        for mode, flags in [('debug', ()), ('release', ('--release',))]:
+            exe = Path(os.fsdecode(execute(launch, 'build', *flags, acts).strip()))
+            file = acts/'.scpp'/mode/'compiler'/'generated'/'llvm-manifest.json'
+            manifest = json.loads(file.read_bytes())
+            assert list(map(Path, manifest['link_inputs'])) == [archive], manifest
+            assert not any(manifest.get(key) for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+            assert execute(exe) == b'123|options' and dynamic(exe) == {b'libcurl.so.4', b'libc.so.6'}
 
     contents = archive.read_bytes()
     try:
@@ -176,4 +204,43 @@ if (!$ok || !lifecycle_php_close($handle)) { return 3; }
 echo "detached";
 ''', dependency={'runtime-curl':{'path':str(relocated)}})
 assert execute(launch, 'run', detached_app) == b'detached'
+if options:
+    execute(launch, 'check', project('header-constant-denied', 'echo CURLOPT_HTTPHEADER;', ('curl',)),
+            expected=1, stderr=b'CURLOPT_HTTPHEADER')
+    execute(launch, 'check', project('header-overload-denied',
+            '$handle curl_handle=curl_init(); $headers vector<string> = ["header"]; curl_setopt($handle, 3, $headers);', ('curl',)),
+            expected=1, stderr=b'Unsupported argument type for curl_setopt')
+    old_manifest = package/'module.json'
+    selected = old_manifest.read_bytes()
+    if args.prior_lifecycle:
+        prior = args.prior_lifecycle.resolve()
+        metadata = (prior/'module.json').read_bytes()
+        pin = json.loads(metadata)['publication']
+        assert pin == 'bfe7a19745ef7de3bf283a633da2af70f951ed8e37090e6c06040ce59ba3cb51'
+        shutil.copytree(prior/pin, package/pin)
+        try:
+            old_manifest.write_bytes(metadata)
+            assert execute(launch, 'run', app, '--', 'witness') == witness
+            execute(launch, 'check', acts, expected=1, stderr=b'curl_errno')
+            execute(launch, 'check', project('old-constant-denied', 'echo CURLOPT_URL;', ('curl',)),
+                    expected=1, stderr=b'CURLOPT_URL')
+        finally:
+            old_manifest.write_bytes(selected)
+
+    # Rebuild a disposable variant that exposes no probe interface. Invoke the
+    # state assertions from an existing ordinary entry and restore the catalog.
+    provider = source/'lifecycle.phs'
+    original_source = provider.read_bytes()
+    try:
+        private = original_source.replace(b'export function lifecycle_php_open(): result_or_false<curl_handle> {',
+                                          b'export function lifecycle_php_open(): result_or_false<curl_handle> {\n'
+                                          b'    verify_option_state();', 1)
+        assert private != original_source
+        provider.write_bytes(private + (here/'option_state.phs').read_bytes())
+        assert execute(php, publisher, '--activate').decode().strip() != generation
+        assert execute(launch, 'run', acts) == b'123|options'
+    finally:
+        provider.write_bytes(original_source)
+        old_manifest.write_bytes(selected)
+    assert execute(launch, 'run', acts) == b'123|options'
 print('curl native traces, installed profiles, archive recovery, default denial and detached interface verified')
