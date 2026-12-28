@@ -20,8 +20,10 @@ its own approval and qualification.
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
 | Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split also passed through both flavors. Other PHP capture profiles and general regex operations remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
-| Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Ordering with detached libraries built for descriptor stdout and Unix endpoint I/O remain open. |
+| Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Unix endpoint I/O remains open. |
 | Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer, reset and strerror also passed. Boxed options and information APIs remain open. |
+| Wide process | Installed RSS observations and PHP `shell_exec` | Binary capture, nonzero exit, inherited stderr and pipe rollback passed. Managed child, channel and fragment APIs remain open. |
+| Wide JSON | Installed scalar encode and opt-in v4 boxed decode | Mixed and dynamic decoders passed through the normal `runtime::json` grant on v4. Normal boxed profile activation, boxed encode, structural codecs and document APIs remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -301,9 +303,15 @@ new standard rows. Restoring the standard publication recovered them.
 A separate application wrote `first:` through the new wrapper, called a
 detached library that echoed `archive:`, and echoed `last`. The library
 was built without the I/O selection and emitted descriptor output. The
-observed `archive:first:last` differs from preview order
-`first:archive:last`. The final profile needs a shared stdout policy
-across independently compiled archives.
+observed `archive:first:last` differed from preview order
+`first:archive:last`. On `632dca9a1`, the same newly built detached
+archive instead uses the executable’s output policy in both Core and
+I/O. Debug and release passed with text, signed words and booleans. A
+short write ran the archive and caller finally clauses before reporting
+the diagnostic. A detached relay also preserved ordering for its
+transitive archive. Older echo archives with embedded descriptor writes
+need republication. The installed I/O package and the relocated Core
+fields gate still passed.
 
 On `decf0a09f`, plain General `regex_split` and PHP `preg_split` passed
 with zero-width progress, UTF boundaries, captured delimiters, binary
@@ -313,6 +321,32 @@ The joined publication is
 A joined debug and release client read binary stdin, split its fields
 and wrote them through stdout and echo. Link manifests selected three
 installed module archives with no application C++ or fallback.
+
+On `6fdf67ca5`, installed PHP `shell_exec` matched the preview for
+binary capture, empty output, nonzero exit and inherited stderr. No
+pipe opened for an empty or NUL-containing command. Injected open, read,
+close and allocation failures preserved the prior destination. An
+acquired pipe closed once. The older RSS-only package still selected
+both RSS roles and denied the new role. The exact publication is
+`c59ae6b99ed22e9688bc128bb25135b2cf38cd8d7179477f071ff150c96fd538`
+and its archive is
+`923cbf997f64cd39b178daf56ad3743f99e35d7a1c057b8421b0e4ec68b7e2f1`.
+
+On `edbeeb7e2`, the opt-in v4 installation published `json_decode` and
+`json_decode_mixed` under the normal `runtime::json` grant. The joined
+compiler assigns boxed JSON diagnostic IDs 288 and 289, leaving IDs
+275 and 276 with regex split. The detached qualifier checked native
+parity for both families, allocation rollback, malformed and stale
+metadata, missing boxed support and warm recovery. Scalar-only and v3
+remain valid. The joined boxed JSON publication is
+`1bc2e623f6e9e134c81f9b8943f3067c98ef34bf1a6dfcaf4bf16fd676a095f5`
+with archive
+`7576becd16566aeab374a8007a090266c6cc25ff97b8e9bf9d63f58c11fd04c2`.
+A v4 client selected boxed JSON and plain regex split together and
+reported the split diagnostic through finally in debug and release.
+The vector-root form `json_decode_as<vector<Record>>` is
+outside the current preview contract. The native preview accepts a
+concrete data record root, which remains in the structural queue.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
