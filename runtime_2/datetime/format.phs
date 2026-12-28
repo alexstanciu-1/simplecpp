@@ -1,0 +1,36 @@
+namespace datetime;
+
+function write_utc_digits(string &$output, int $offset, int $width, int $value): void {
+	for ($i = $offset + $width - 1; $i >= $offset; --$i) {
+		$output[$i] = (byte)(48 + $value % 10);
+		$value = $value / 10;
+	}
+}
+
+export function format_iso_utc(int $seconds): string {
+	if ($seconds < -62167219200 || $seconds > 253402300799) {
+		throw utc_failure("datetime UTC year must be in 0000..9999");
+	}
+	$year = 0;
+	$month = 0;
+	$day = 0;
+	$hour = 0;
+	$minute = 0;
+	$second = 0;
+	if (!\datetime_utc_calendar($seconds, $year, $month, $day, $hour, $minute, $second)) {
+		throw utc_failure("datetime value cannot be represented as host calendar time");
+	}
+	if ($year < -1900 || $year > 8099 || $month < 0 || $month > 11
+		|| $day < 1 || $day > 31 || $hour < 0 || $hour > 23
+		|| $minute < 0 || $minute > 59 || $second < 0 || $second > 59) {
+		throw utc_failure("datetime host UTC components are outside fixed format");
+	}
+	$output = "0000-00-00T00:00:00Z";
+	write_utc_digits($output, 0, 4, $year + 1900);
+	write_utc_digits($output, 5, 2, $month + 1);
+	write_utc_digits($output, 8, 2, $day);
+	write_utc_digits($output, 11, 2, $hour);
+	write_utc_digits($output, 14, 2, $minute);
+	write_utc_digits($output, 17, 2, $second);
+	return $output;
+}

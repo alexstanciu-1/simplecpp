@@ -103,6 +103,14 @@
       "header": ""
     }
   },
+  "datetime_utc": {
+    "time_t_bytes": 8,
+    "time_t_alignment": 8,
+    "time_t_signed": true,
+    "tm_bytes": 56,
+    "tm_alignment": 8,
+    "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
+  },
   "services": [
     "authored-result-string",
     "authored-result-int",
@@ -125,6 +133,7 @@
     "entry",
     "entry-arguments",
     "entry-environment",
+    "datetime-utc-calendar",
     "filesystem-read",
     "scalar-globals",
     "checked-word",
@@ -181,6 +190,7 @@
     "c_string_length": ["strlen", "i64", ["ptr"]],
     "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
     "environment": ["getenv", "ptr", ["ptr"]],
+    "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
     "filesystem_open": ["fopen", "ptr", ["ptr", "ptr"]],
     "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_read_error": ["ferror", "i32", ["ptr"]],

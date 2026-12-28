@@ -731,7 +731,7 @@ final class Scalar_Function_Lowering
 				// Shared storage still uses binder descriptors. A literal root error has no binder-dependent acquisition.
 				$requirements = $this->requirements ?? $this->shared_throw_requirements;
 				if ($requirements?->provides('authored-root-throw') && $requirements->provides('canonical-string')
-					&& $operand instanceof ast_new_expression
+					&& ($operand instanceof ast_new_expression || self::datetime_utc_error($operand) !== null)
 					&& $operand->type_def() === type_registry::exception() && !$operand->lexical_root()->type_availability->catalog_failures
 					&& ($this->shared_throw_requirements === null || !$operand->arguments || $operand->arguments[0] instanceof ast_string_expression)) {
 					$requirements->need('authored-root-throw');

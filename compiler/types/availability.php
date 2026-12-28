@@ -25,6 +25,7 @@ final class type_availability
 	private array $runtime_json_exports = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
+	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
@@ -177,9 +178,21 @@ final class type_availability
 		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_utc_error !== null) {
 			throw new \LogicException('Expected an unbound Runtime 2 datetime publisher');
 		}
-		$this->runtime_datetime_utc_error = new runtime_function('utc_parse_failure', [type_string::instance()],
+		$this->runtime_datetime_utc_error = new runtime_function('utc_failure', [type_string::instance()],
 			type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true);
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-utc-error');
+	}
+
+	/** Admit the Linux calendar boundary only during private Runtime 2 publication. */
+	public function bind_runtime_datetime_utc_calendar(): void
+	{
+		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_utc_calendar !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 UTC datetime publisher');
+		}
+		$this->runtime_datetime_utc_calendar = new runtime_function('datetime_utc_calendar',
+			array_fill(0, 7, type_int64::instance()), type_bool::instance(), 'datetime.utc_calendar', '',
+			reference_mask: 0x7e, service_name: 'datetime-utc-calendar');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-utc-calendar');
 	}
 
 	/** Bind the installed fields archive only after selecting its pinned collection family. */
@@ -445,10 +458,13 @@ final class type_availability
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
 		}
+		if ($this->runtime_datetime_utc_calendar !== null && $flavor === flavor::php && $key === 'func:datetime_utc_calendar') {
+			return $this->runtime_datetime_utc_calendar;
+		}
 		if ($this->runtime_filesystem_read !== null && $flavor === flavor::php && $key === 'func:filesystem_read_bytes') {
 			return $this->runtime_filesystem_read;
 		}
-		if ($this->runtime_datetime_utc_error !== null && $flavor === flavor::php && $key === 'func:utc_parse_failure') {
+		if ($this->runtime_datetime_utc_error !== null && $flavor === flavor::php && $key === 'func:utc_failure') {
 			return $this->runtime_datetime_utc_error;
 		}
 		if ($this->runtime_filesystem) {

@@ -27,6 +27,23 @@ final class Llvm2_Target
 		]) throw new \RuntimeException('Incompatible runtime_2 owner control layout');
 	}
 
+	/** Match the C probe and the external declaration used by the private UTC archive.
+	 * @return array{time_t_bytes:int,time_t_alignment:int,time_t_signed:bool,tm_bytes:int,tm_alignment:int,tm_offsets:array<string,int>}
+	 */
+	public static function datetime_utc(): array
+	{
+		$facts = self::facts();
+		$calendar = $facts['datetime_utc'] ?? null;
+		if ($calendar !== [
+			'time_t_bytes' => 8, 'time_t_alignment' => 8, 'time_t_signed' => true,
+			'tm_bytes' => 56, 'tm_alignment' => 8,
+			'tm_offsets' => ['year' => 20, 'month' => 16, 'day' => 12, 'hour' => 8, 'minute' => 4, 'second' => 0],
+		] || ($facts['external']['datetime_gmtime_r'] ?? null) !== ['gmtime_r', 'ptr', ['ptr', 'ptr']]) {
+			throw new \RuntimeException('Incompatible runtime_2 UTC calendar layout');
+		}
+		return $calendar;
+	}
+
 	public static function abi(): string
 	{
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
@@ -74,6 +91,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/buffers.php')
 			. hash_file('sha256', __DIR__ . '/mutation.php')
 			. hash_file('sha256', __DIR__ . '/returns.php')
+			. hash_file('sha256', __DIR__ . '/datetime.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')

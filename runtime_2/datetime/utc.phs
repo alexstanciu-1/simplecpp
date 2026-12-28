@@ -26,7 +26,7 @@ export function parse_iso_utc(const string &$text): result<int> {
     if (strlen($text) !== 20 || $text[4] !== (byte)45 || $text[7] !== (byte)45 ||
         $text[10] !== (byte)84 || $text[13] !== (byte)58 || $text[16] !== (byte)58 ||
         $text[19] !== (byte)90) {
-        return utc_parse_failure("expected ISO-8601 UTC value in YYYY-MM-DDTHH:MM:SSZ form");
+        return utc_failure("expected ISO-8601 UTC value in YYYY-MM-DDTHH:MM:SSZ form");
     }
 
     $year = decimal_component($text, 0, 4);
@@ -37,12 +37,12 @@ export function parse_iso_utc(const string &$text): result<int> {
     $second = decimal_component($text, 17, 2);
 
     if ($year < 0 || $month < 0 || $day < 0 || $hour < 0 || $minute < 0 || $second < 0) {
-        return utc_parse_failure("datetime value contains a non-numeric component");
+        return utc_failure("datetime value contains a non-numeric component");
     }
-    if ($month < 1 || $month > 12) {return utc_parse_failure("datetime month is out of range");}
-    if ($day < 1 || $day > month_days($year, $month)) {return utc_parse_failure("datetime day is out of range");}
+    if ($month < 1 || $month > 12) {return utc_failure("datetime month is out of range");}
+    if ($day < 1 || $day > month_days($year, $month)) {return utc_failure("datetime day is out of range");}
     if ($hour > 23 || $minute > 59 || $second > 59) {
-        return utc_parse_failure("datetime time component is out of range");
+        return utc_failure("datetime time component is out of range");
     }
 
     // Count the leap days before the given year, including the leap day of year zero.

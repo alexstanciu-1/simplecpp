@@ -359,6 +359,19 @@ The check covers the four-digit UTC parser and ordinary archive transport.
 The datetime catalog still needs its numeric dependency, the public parse
 binding, native-compatible error origin and the remaining module operations.
 
+The private [UTC formatter](datetime/format.phs) uses the Linux
+`gmtime_r` ABI for host calendar conversion and authored code for domain
+checks and fixed ASCII output. The publisher checks the target C headers
+before building the archive. It publishes the parser and formatter
+together for explicit archive consumers.
+
+```bash
+php8.5 publish_datetime_utc.php "$PWD/datetime-archive"
+python3 -B "$repo/runtime_2/qualification/datetime_utc/format_check.py" format-verification
+```
+
+The staged datetime archive does not activate the default runtime catalog.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler
