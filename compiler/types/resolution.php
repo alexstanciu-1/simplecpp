@@ -155,8 +155,15 @@ final class Type_Resolution
 		if ($optional !== null) return $optional;
 		if ($syntax->first_child !== null && $watcher === $function) $function->watch_signature($dependencies);
 		$type = self::resolve($syntax, $allow_void, $symbols, $function->namespace, $watcher, $dependencies);
-		if ($type instanceof aggregate_result_type_definition && $allow_void && $function->returns_reference) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a by-value return');
+		if ($type instanceof aggregate_result_type_definition && $allow_void) {
+			if ($function->returns_reference) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a by-value return');
+			}
+			if (aggregate_result_type_definition::authored_unique($type->family, $type->payload_type)
+				&& ($function->is_async || $function->generic_parameters || $function->exported
+					|| $function->parent instanceof ast_record_declaration || $function->optional_body() === null)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique results require a synchronous source-defined free function');
+			}
 		}
 		if ($type !== null) return $type;
 		if ($watcher === $function) $function->watch_signature($dependencies);
@@ -592,8 +599,12 @@ final class Type_Resolution
 			&& defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS;
 		$authored_owner = ($family === 'result' || ($family === 'result_or_false' && $element instanceof shared_record_type_definition))
 			&& aggregate_result_type_definition::authored_owner($element);
+		$authored_unique = $syntax->source()->flavor === flavor::php && aggregate_result_type_definition::authored_unique($family, $element);
+		if ($authored_unique && !($syntax->parent instanceof ast_local_declaration || $syntax->parent instanceof ast_function_declaration)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
+		}
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
-			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner
+			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner || $authored_unique
 				|| aggregate_result_type_definition::supports_word_enum($family, $element)
 				|| (defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
 					&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $element->name . '>'])))

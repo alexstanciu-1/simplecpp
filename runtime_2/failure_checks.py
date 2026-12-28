@@ -110,10 +110,11 @@ yes:
     builders(case, verify_ir, inject, build)
     parts_builders(case, verify_ir, inject, build, module)
     from result_checks import checked_nullable_int, int32_words, nullable_int_sentinel, scalar_words
-    from result_checks import checked_owner_results, root_members_and_returns, root_value_throws
+    from result_checks import checked_owner_results, root_members_and_returns, root_value_throws, unique_results
     from result_checks import verify as authored_results, words as word_results
     authored_results(case,work,module,build)
     checked_owner_results(case,verify_ir,inject,work,module,build)
+    unique_results(case,verify_ir,inject,work,module,build)
     root_value_throws(case,verify_ir,inject,work,module,build)
     root_members_and_returns(case,verify_ir,inject,work,root,module,build)
     word_results(case,verify_ir,inject,work,module,build)

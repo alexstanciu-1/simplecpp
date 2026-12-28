@@ -145,6 +145,7 @@ try {
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
 		'authored_owner_results' => in_array('authored-result-owner', $facts['services'], true),
+		'authored_unique_results' => in_array('authored-unique-results', $facts['services'], true),
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),

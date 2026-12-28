@@ -436,9 +436,124 @@ finally {echo "K",$destination->id;}
 ''', out='PF4D9K7D7')
         verify_ir('authored_sentinel_shared_acquisition', 1, 'PF4K9D9', 'allocation_failed\n',
                   lambda ir: inject(ir,1) if 'define i64 @fn_sentinel_owner(' in ir else ir, provider=True)
-        for label, family, kind in (('unique','result','unique'), ('bool_sentinel','result_or_bool','shared')):
-            build(f'function denied():{family}<{kind}<OwnerRow>> {{return new OwnerRow(1);}}',
-                  name='deny_authored_owner_' + label, reject='Unavailable runtime specialization')
+        build('function denied():result_or_bool<shared<OwnerRow>> {return new OwnerRow(1);}',
+              name='deny_authored_owner_bool_sentinel', reject='Unavailable runtime specialization')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
+def unique_results(case, verify_ir, inject, work, module, build):
+    source = work/'app/unique_result_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text(r'''
+struct Ticket {
+    public int $id=9;
+    public function __destruct() {echo "D",$this->id;}
+}
+function sentinel_ticket(int $mode):result_or_bool<unique<Ticket>> {
+    if ($mode===0) return false_sentinel;
+    if ($mode===1) return true_sentinel;
+    return new Ticket();
+}
+function checked_ticket(bool $fail):result<unique<Ticket>> {
+    if ($fail) return new Exception("X");
+    return new Ticket();
+}
+function empty_ticket():result_or_bool<unique<Ticket>> {
+    $out unique<Ticket>;
+    return move($out);
+}
+function empty_checked_ticket():result<unique<Ticket>> {
+    $out unique<Ticket>;
+    return move($out);
+}
+function relay_ticket(int $mode, bool $cancel):result_or_bool<unique<Ticket>> {
+    $out=sentinel_ticket($mode);
+    try {return move($out);}
+    finally {
+        echo "F";
+        if ($cancel) throw new Exception("B");
+    }
+}
+function later_ticket_operand():int {echo "unexpected"; return 0;}
+
+struct TicketChild {
+    public int $id;
+    public function __construct(int $id) {$this->id=$id;}
+    public function __destruct() {echo "c",$this->id;}
+}
+struct TicketParent {
+    public int $id;
+    public shared<TicketChild> $first;
+    public shared<TicketChild> $second;
+    public function __construct(int $id) {
+        $this->id=$id;
+        $this->first=new TicketChild($id);
+        $this->second=new TicketChild($id+1);
+    }
+    public function __destruct() {echo "D",$this->id;}
+}
+function construct_ticket(int $id):result<unique<TicketParent>> {return new TicketParent($id);}
+''')
+    try:
+        case('authored_unique_results', '''
+$held unique<Ticket>=new Ticket();
+$held->id=7;
+$f=relay_ticket(0,false);
+$t=relay_ticket(1,false);
+if ($f || !$t) return 1;
+if (take($held)=$f) return 2;
+if (take($held)=$t) return 3;
+echo $held->id;
+$bad=checked_ticket(true);
+if (take($held,$error)=$bad) return 4;
+if ($error->get_message()!=="X" || $bad->error()->get_message()!=="X") return 9;
+echo $held->id;
+$checked result<unique<Ticket>> = checked_ticket(false);
+if (!(take($fresh)=$checked)) return 5;
+echo $fresh->id;
+$s=relay_ticket(2,false);
+if (!(take($held)=$s)) return 6;
+echo $held->id;
+try {take($held)=relay_ticket(2,true);}
+catch (Exception $cancel) {echo $cancel->get_message();}
+echo $held->id;
+if (!(take($held)=empty_ticket())) return 7;
+if ($held!==null) return 8;
+$empty=empty_checked_ticket();
+if (!is_success($empty)) return 10;
+if (!(take($fresh)=$empty)) return 11;
+if ($fresh!==null) return 12;
+''', out='FF779FD79FD9B9D9D9')
+        case('authored_unique_checked_access', '''
+try {echo isset(checked_ticket(true)),later_ticket_operand();}
+catch (Exception $error) {echo "unexpected";}
+finally {echo "Z";}
+''', code=1, out='Z', err='carrier_no_value\n')
+        case('authored_unique_acquisition', '''
+$dest unique<TicketParent>=new TicketParent(9);
+try {take($dest)=construct_ticket(3);}
+finally {echo "F",$dest->id;}
+''', out='D9c10c9F3D3c4c3')
+        verify_ir('authored_unique_acquisition', 1, 'c3F9D9c10c9', 'allocation_failed\n',
+                  lambda ir: inject(ir,5) if 'define i64 @fn_construct_ticket(' in ir else ir, provider=True)
+        for label, declaration, error in (
+                ('sentinel', 'function no():result_or_false<unique<Ticket>> {return false_sentinel;}',
+                 'Unavailable runtime specialization'),
+                ('async', 'async function no():result<unique<Ticket>> {return new Ticket();}',
+                 'Unique results require a synchronous source-defined free function'),
+                ('nested', '$items buffer<result<unique<Ticket>>>;',
+                 'Unique result protocols require a direct local or return type'),
+                ('consumed', '''
+function no():result_or_bool<unique<Ticket>> {
+    $r=sentinel_ticket(2);
+    try {return move($r);}
+    finally {echo is_success($r);}
+}''', 'Move-only result may already be consumed: r')):
+            build(declaration, name='deny_authored_unique_' + label, reject=error)
     finally:
         module.clear()
         module.update(original)

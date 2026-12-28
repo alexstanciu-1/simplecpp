@@ -32,9 +32,53 @@ The staged Runtime 2 build reports `Unavailable runtime specialization: result<u
 
 The C++ reference backend compiled and ran the Ticket reducer with exit 0 and stdout `4D4`. Its synchronous unique-only excerpt from [generalized_results.phs](../../../compiler/tests/compiler_capabilities/generalized_results.phs) produced `FDFDFDDU9XD` with exit 0. The excerpt exercises named forwarding, proven failed `take`, empty success, a saved return through `finally`, and discarded ownership during unwind.
 
-## Candidate source-only convention
+## Synchronous qualification
 
-Reuse the aggregate result's existing three slots and tagged indirect call, with an `i64` call status and caller-owned output. The proposed x86-64 layout is 24 bytes at alignment 8. The fields are an outer success word, an exact unique owner slot, and an independent exact-root Exception owner slot. The outer word distinguishes successful empty ownership from ordinary failure.
+The Runtime 2 candidate publishes the `authored-unique-results` capability for
+PHS `result<unique<Struct>>` and `result_or_bool<unique<Struct>>`.
+A result can be a local value or the return of a source-defined, synchronous,
+non-generic free function within the same build. The candidate uses the
+general coallocated owner in carrier payloads and in every connected move
+slot. The existing private exact proof still selects direct payload storage
+for closed local groups.
+
+The two-source reducer on `93ec2cdde` reports both specializations unavailable
+before the capability is published. With the candidate enabled, the application
+links from LLVM with zero C++ objects. The native preview and LLVM agree on exit
+0, empty stderr and these output traces.
+
+| Reduced control | Stdout |
+| --- | --- |
+| Local exact owner and ordinary general owner return | `4D4` |
+| False and true sentinels, construction, destination replacement and finally cancellation | `F7F7FD79FD9X9D9` |
+| Checked errors on the same ownership edges | `FB7FT7FD79FD9X9D9` |
+| Named forwarding, canceled named return and successful empty take | `ND9XN9D9` |
+
+The producer and consumer agree on the `{ i64, ptr, ptr }` checked layout and
+the `{ i64, ptr, i64 }` sentinel layout. Each has 24-byte size and 8-byte
+alignment on the staged x86-64 target. Both use the existing `i64` tagged
+delivery with the caller's output pointer. The owner pointer leads to the
+ordinary completion descriptor. The local exact control calls direct payload
+disposal.
+
+The staged [result checks](../../../runtime_2/result_checks.py) cover both
+sentinel truth values, successful and failed take, access to the original error after a failed take, canceled return, and checked extraction before the next echo
+operand. The extraction failure skips the remaining operand and the source
+Exception handler, runs finally, and exits 1 with stdout `Z` and stderr
+`carrier_no_value`. Rebuilding after a consumed-result diagnostic restores the
+same executable and produces the same diagnostic as a fresh build of the
+invalid source.
+
+The counted constructor control uses six allocations across the consumer and
+producer. It reaches zero live blocks on normal completion and on each
+injected failure. Injection 6 runs the completed candidate child's destructor,
+preserves old destination 9 through finally, then destroys the old owner and
+its children. The trace is `c3F9D9c10c9` with `allocation_failed`. The
+candidate owner destructor is armed at successful constructor completion.
+
+## Source-only convention
+
+Reuse the aggregate result's existing three slots and tagged indirect call, with an `i64` call status and caller-owned output. The x86-64 layout is 24 bytes at alignment 8. The fields are an outer success word, a general unique owner slot, and an independent exact-root Exception owner slot. The outer word distinguishes successful empty ownership from ordinary failure.
 
 | Outcome | Outer success | Success owner | Error owner |
 | --- | --- | --- | --- |
@@ -43,7 +87,7 @@ Reuse the aggregate result's existing three slots and tagged indirect call, with
 | Ordinary failure | 0 | Empty | Live |
 | Propagated failure | Output stays inactive | Empty | Empty |
 
-Choose the success pointer contract before admission. The current [private exact proof](../../../compiler/05_backend/lowering/exact_ownership.php) certifies connected local slots within one function. It stops at result projections and cross-unit transport. A candidate that crosses this boundary can use the existing coallocated owner control and its lifetime callback, with one strong ownership obligation throughout the connected result, destination, and move slots. Keep local-only direct payload groups on their current path. A direct success pointer across units would need a compiler-owned proof and a matching disposal identity at every endpoint. Equal slot widths cannot reconcile the two pointer contracts.
+The current [private exact proof](../../../compiler/05_backend/lowering/exact_ownership.php) certifies connected local slots within one function. It stops at result projections and cross-unit transport. A result that crosses this boundary uses the existing coallocated owner control and its lifetime callback, with one strong ownership obligation throughout the connected result, destination, and move slots. Local-only direct payload groups share a compiler-owned proof and a matching disposal identity at each endpoint.
 
 Qualification should trace the following edges under [move-only result rules](../../carrier_slice.md#authored-result-payloads-and-transfer) and [ownership rules](../../ownership_slice.md#exact-unique-storage).
 

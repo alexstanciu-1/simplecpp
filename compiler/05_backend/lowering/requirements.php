@@ -110,6 +110,7 @@ final class Runtime_Requirements
 	public function layouts(array $layouts): void
 	{
 		foreach ($layouts as $layout) {
+			if ($layout->aggregate_transport_service !== null) $this->need($layout->aggregate_transport_service, $layout->name);
 			if ($layout->optional_payload !== null && (array_keys($layout->fields) === ['present', 'payload'] || $layout->reserved_owner !== null)
 				&& $this->provides('optional-records')) {
 				$this->need('optional-records', 'composed layout');

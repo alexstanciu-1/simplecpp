@@ -32,7 +32,7 @@ trait Llvm2_Ownership
 		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
-			'shared', 'weak', 'method' => 'ptr',
+			'shared', 'weak', 'unique', 'method' => 'ptr',
 			'sequence' => $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),
 			'text_builder' => $this->buffer_type($this->builder_key()),

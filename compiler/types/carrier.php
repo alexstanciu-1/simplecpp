@@ -802,6 +802,14 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
+	/** Source-only unique results deliver a general owner through the tagged aggregate. */
+	public static function authored_unique(string $family, type_definition $type): bool
+	{
+		return ($family === 'result' || $family === 'result_or_bool') && $type instanceof unique_record_type_definition
+			&& $type->payload->declaration->kind === record_kind::structure && $type->payload->application === null
+			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
+	}
+
 	/** Source publication requires a complete transfer strategy for the success slot. */
 	public static function eligible(type_definition $type): bool
 	{
