@@ -1139,11 +1139,19 @@ trait Scalar_Calls
 				&& $parameter->mode === passing_mode::value && !$parameter_type instanceof native_module_value && $parameter_type !== type_string::instance()) {
 				$owner = $binding?->receiver;
 				if (Lowered_Declarations::collection_record($owner) && $parameter_type instanceof nullable_record_type_definition) {
-					// Private transport owns resources, but never publishes a payload lifetime.
-					$storage = $this->record_layout_slot($this->optional_record_layout($parameter_type, $operand));
-					$this->function->store($this->function->field($storage, 'present'), 0);
-					$this->initialize_optional_record($storage, $operand, $conversion);
-					$args[$slot] = $storage;
+					$layout = $this->optional_record_layout($parameter_type, $operand);
+					if ($layout->reserved_owner !== null) {
+						// The backing encodes absence. Arm cleanup before acquiring the argument.
+						$optional = $this->new_optional_record($layout);
+						$this->initialize_optional_record($optional, $operand, $conversion);
+						$args[$slot] = $optional->storage;
+					} else {
+						// Private split transport owns member resources without arming payload retirement.
+						$storage = $this->record_layout_slot($layout);
+						$this->function->store($this->function->field($storage, 'present'), 0);
+						$this->initialize_optional_record($storage, $operand, $conversion);
+						$args[$slot] = $storage;
+					}
 				} elseif ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
 					&& ($parameter_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
 					$args[$slot] = $this->snapshot_record($parameter_type, $operand);

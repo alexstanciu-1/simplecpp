@@ -165,6 +165,49 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         $from ?vector<vector<string>> =move($items);$copy ?vector<vector<string>> =$from;
         $from=null;echo $copy[0][0];
     ''',out='abcdefghijklmnopqrstuvwxyz')
+    case('nested_nullable_vector_collections', '''
+        $base vector<int> = [10,11];
+        $empty vector<int>;
+        $rows vector<?vector<int>> = [$base,null,$empty];
+        $map hash<?vector<int>,string> = ["k"=>$base,"empty"=>$empty,"none"=>null];
+        $copy_rows = $rows;
+        $copy_map = $map;
+        $rows[0][0]=90;
+        $map["k"][0]=80;
+        $rows[1]=$base;
+        $map["none"]=$base;
+        $rows[2][]=99;
+        $map["empty"][]=88;
+        $rows[1]=null;
+        $map["none"]=null;
+        $rows->reserve(9);
+        $rows->remove(0);
+        $map->remove("k");
+        echo $base[0], "|", $copy_rows[0][0], ":", $copy_map["k"][0], "|",
+             count($copy_rows[2]),":",count($copy_map["empty"]), "|",
+             $rows[1][0],":",$map["empty"][0], "|",
+             isset($rows[0][0]),":",isset($map["none"][0]);
+    ''',out='10|10:10|0:0|99:88|false:false')
+    case('nested_nullable_vector_collection_replace', '''
+        $prior vector<int> = [10,11];
+        $fresh vector<int> = [90,91,92];
+        $rows vector<?vector<int>> = [$prior,null,$prior];
+        $map hash<?vector<int>,string> = ["k"=>$prior,"n"=>null,"last"=>$prior];
+        $from ?vector<int> = $fresh;
+        try {
+            $rows[0]=$from;
+            $map["k"]=$from;
+            $rows=$rows;
+            $map=$map;
+        } finally {
+            echo $rows[0][0],":",$map["k"][0],"|",$rows[2][1],":",$map["last"][1],"|",$from[2];
+        }
+    ''',out='90:90|11:11|92')
+    for acquisition, preserved in ((13, '10:10|11:11|92'), (15, '90:10|11:11|92')):
+        verify_ir('nested_nullable_vector_collection_replace', 1, preserved, 'allocation_failed\n',
+                  lambda ir: inject(ir, acquisition))
+    build('$rows vector<?vector<string>>; echo count($rows);', reject='Unavailable experimental buffer layout')
+    build('$rows hash<?hash<int,string>,string>; echo count($rows);', reject='Unavailable experimental buffer layout')
     case('nullable_vector_replace', '''
         $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];
         $keep ?vector<string> =move($old);
