@@ -512,8 +512,7 @@ final class library_function extends runtime_function
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
-		$inline = Library_Inline_Record::process_fragment_result($fn, $module, $runtime_2)
-			?? Library_Inline_Record::fcgi_request_result($fn, $module, $runtime_2);
+		$direct = Library_Inline_Record::direct_result($fn, $module, $runtime_2);
 		$offset_element = Library_Regex_Offset::result($fn, $runtime_2);
 		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$has_opaque = $opaque !== null;
@@ -529,7 +528,7 @@ final class library_function extends runtime_function
 		}
 		$result_type = match (true) {
 			$nominal !== null => 'result<' . $nominal->name() . '>',
-			$inline !== null => 'inline<' . $inline->name() . '>',
+			$direct !== null => 'inline<' . $direct->name() . '>',
 			$offset_element !== null => Library_Regex_Offset::RESULT,
 			$opaque !== null => ($fn->return_type_def() instanceof aggregate_result_type_definition
 				? $fn->return_type_def()->family : ($fn->return_type_def() instanceof nullable_record_type_definition ? 'nullable' : 'opaque')) . '<' . $opaque->name() . '>',
@@ -562,16 +561,14 @@ final class library_function extends runtime_function
 			&& preg_match('/^result<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
 			if (isset($nominal[$payload[1]]) && Library_Opaque_Record::installed_type($payload[1], $nominal) === null) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
 		}
-		$fragment = $opaque_abi && $module === 'runtime-process' && $key === 'fragment_parse'
-			&& ($row['result'] ?? null) === 'inline<function_fragment>';
-		if ($fragment) {
-			$nominal_result = ($nominal[Library_Inline_Record::PROCESS_FRAGMENT] ?? null)?->declaration_nodes[0]->definition;
-			if ($nominal_result === null) throw $invalid;
-		}
-		$fcgi_request = $opaque_abi && $module === 'runtime-fcgi' && $key === 'fcgi_request_read'
-			&& ($row['result'] ?? null) === 'inline<fcgi_request>';
-		if ($fcgi_request) {
-			$nominal_result = ($nominal[Library_Inline_Record::FCGI_REQUEST] ?? null)?->declaration_nodes[0]->definition;
+		$direct = $opaque_abi ? match ([$module, $key, $row['result'] ?? null]) {
+			['runtime-process', 'fragment_parse', 'inline<function_fragment>'] => Library_Inline_Record::PROCESS_FRAGMENT,
+			['runtime-mysqli', 'db_transaction_status', 'inline<mysqli_transaction_state>'] => Library_Inline_Record::MYSQLI_STATUS,
+			['runtime-fcgi', 'fcgi_request_read', 'inline<fcgi_request>'] => Library_Inline_Record::FCGI_REQUEST,
+			default => null,
+		} : null;
+		if ($direct !== null) {
+			$nominal_result = ($nominal[$direct] ?? null)?->declaration_nodes[0]->definition;
 			if ($nominal_result === null) throw $invalid;
 		}
 		$fcgi_accept = $opaque_abi && $module === 'runtime-fcgi' && $key === 'fcgi_accept'
@@ -629,16 +626,18 @@ final class library_function extends runtime_function
 			$parameters[] = $type;
 			$modes[] = $mode;
 		}
-		if ($fragment && (!$has_opaque || array_keys($labels) !== ['session', 'source', 'offset']
+		if ($direct === Library_Inline_Record::PROCESS_FRAGMENT && (!$has_opaque || array_keys($labels) !== ['session', 'source', 'offset']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fragment_session', $nominal),
 				type_int64::instance(), type_int64::instance()])) throw $invalid;
-		if ($fcgi_request && (!$has_opaque || array_keys($labels) !== ['exchange']
+		if ($direct === Library_Inline_Record::FCGI_REQUEST && (!$has_opaque || array_keys($labels) !== ['exchange']
 			|| $modes !== [passing_mode::readonly_reference]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_exchange', $nominal)])) throw $invalid;
 		if ($fcgi_accept && (array_keys($labels) !== ['listener', 'idle_ms']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_listener', $nominal), type_int64::instance()])) throw $invalid;
+		if ($direct === Library_Inline_Record::MYSQLI_STATUS && (!$has_opaque || array_keys($labels) !== ['db']
+			|| $modes !== [passing_mode::readonly_reference] || $parameters !== [Library_Opaque_Record::installed_type('mysqli', $nominal)])) throw $invalid;
 		if ($nominal_result instanceof aggregate_result_type_definition && $nominal_result->family === 'result_or_bool'
 			&& ($parameters !== [Library_Opaque_Record::installed_type('mysqli', $nominal), type_string::instance()]
 				|| array_keys($labels) !== ['db', 'sql'] || $modes !== [passing_mode::readonly_reference, passing_mode::readonly_reference])) throw $invalid;
@@ -839,6 +838,10 @@ final class library_package
 			}
 			if ($name === 'runtime-fcgi' && $key === Library_Inline_Record::FCGI_REQUEST
 				&& $record !== Library_Inline_Record::FCGI_REQUEST_HEADER) throw new \RuntimeException('Incompatible Runtime 2 FastCGI request fields');
+			if ($name === 'runtime-mysqli' && $key === Library_Inline_Record::MYSQLI_STATUS
+				&& $record !== Library_Inline_Record::MYSQLI_STATUS_HEADER) {
+				throw new \RuntimeException('Incompatible Runtime 2 mysqli transaction fields');
+			}
 			if ($name === Library_Regex_Offset::OWNER && $key === Library_Regex_Offset::NAME) {
 				$nominal[$key] = Library_Regex_Offset::read($record);
 			} elseif (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {

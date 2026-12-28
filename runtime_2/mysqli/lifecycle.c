@@ -6,6 +6,9 @@
 
 _Static_assert(CHAR_BIT == 8 && sizeof(void *) == 8 && sizeof(unsigned long) == 8, "Connector/C LP64");
 _Static_assert(sizeof(my_ulonglong) == 8 && sizeof(unsigned int) == 4, "Connector/C status words");
+_Static_assert(MYSQL_STATUS_READY == 0 && SERVER_STATUS_IN_TRANS == 1 && SERVER_STATUS_AUTOCOMMIT == 2,
+    "Connector/C cached server status");
+
 
 #define SCPP_UNSIGNED_ABI(symbol) _Generic(&(symbol), unsigned int (*)(MYSQL *): 1, default: 0)
 _Static_assert(SCPP_UNSIGNED_ABI(mysql_errno) && SCPP_UNSIGNED_ABI(mysql_field_count), "Connector/C status ABI");
@@ -38,6 +41,20 @@ int64_t scpp_mysqli_affected_rows(int64_t token) { return (int64_t)mysql_affecte
 
 int64_t scpp_mysqli_charset(int64_t token, const char *name) {
     return mysql_set_character_set(connection(token), name) == 0;
+}
+
+int64_t scpp_mysqli_begin_transaction(int64_t token) { return mysql_query(connection(token), "START TRANSACTION") == 0; }
+
+int64_t scpp_mysqli_commit(int64_t token) { return mysql_commit(connection(token)) == 0; }
+
+int64_t scpp_mysqli_rollback(int64_t token) { return mysql_rollback(connection(token)) == 0; }
+
+int64_t scpp_mysqli_transaction_status(int64_t token) {
+    MYSQL *mysql = connection(token);
+    unsigned int flags;
+    if (mysql->status != MYSQL_STATUS_READY || mariadb_get_infov(mysql, MARIADB_CONNECTION_SERVER_STATUS, &flags)
+        || (flags & SERVER_MORE_RESULTS_EXIST)) return -1;
+    return flags;
 }
 
 int64_t scpp_mysqli_query(int64_t token, const char *sql, size_t length, int64_t *result) {

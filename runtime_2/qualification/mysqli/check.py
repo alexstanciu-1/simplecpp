@@ -16,6 +16,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path)
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
+parser.add_argument('--native-transactions', type=Path)
+parser.add_argument('--prior-lifecycle', type=Path)
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
 work.mkdir()
@@ -47,6 +49,10 @@ def build(project, archive=None, mode='debug'):
     exe = Path(os.fsdecode(run(launch, 'build', *options, project).strip())).resolve()
     generated = project/'.scpp'/mode/'compiler'/'generated'/'llvm-manifest.json'
     link = json.loads(generated.read_bytes())
+    if project.name == 'mysqli transactions':
+        ir = '\n'.join((generated.parent/filename).read_text() for filename in link['sources'].values())
+        assert '%r_mysqli_transaction_state = type { i64, i64, i64 }' in ir
+
     assert link['link_inputs'] == ([] if archive is None else [str(archive)]), link
     for name in ('support_sources', 'native_sources', 'bindings', 'helper_calls'):
         assert not link.get(name), (name, link)
@@ -69,6 +75,7 @@ def database():
     options = ['--user=root'] if os.getuid() == 0 else []
     with (work/'server.log').open('w') as log:
         proc = subprocess.Popen(['mariadbd', '--no-defaults', '--datadir='+str(data), '--skip-networking',
+                                 '--general-log', '--general-log-file='+str(work/'commands.log'),
                                  '--socket='+str(sock), '--pid-file='+str(work/'db.pid'), *options], stdout=log, stderr=log)
         try:
             for _ in range(120):
@@ -90,6 +97,7 @@ def database():
 project = app('mysqli public lifecycle')
 defaults = app('mysqli connection defaults', (here/'defaults.phs').read_text())
 allocation = app('mysqli result allocation', (here/'allocation.phs').read_text())
+transactions = app('mysqli transactions', (here/'transactions.phs').read_text())
 original = json.loads(catalog.read_bytes())
 assert 'mysqli' not in original['modules']
 run(launch, 'check', project, code=1, stderr=b'Unknown submodule: runtime::mysqli')
@@ -98,7 +106,12 @@ assert json.loads(catalog.read_bytes()) == original | {'modules':original['modul
 metadata = package/generation/'interface.json'
 report = json.loads(metadata.read_bytes())
 assert hashlib.sha256(metadata.read_bytes()).hexdigest() == generation
-assert report['records'] == {key:{'storage':'nullable-shared-owner-v3'} for key in ('mysqli','mysqli_result')}
+status_fields = [['autocommit', 'bool_t'], ['available', 'bool_t'], ['in_transaction', 'bool_t']]
+assert report['records'] == {key:{'storage':'nullable-shared-owner-v3'} for key in ('mysqli','mysqli_result')} | {
+    'mysqli_transaction_state':{'storage':'inline-readonly-managed-v1', 'fields':status_fields},
+}
+assert report['functions']['db_transaction_status']['result'] == 'inline<mysqli_transaction_state>'
+assert report['functions']['db_transaction_status']['abi'] == 'ordinary-opaque-record-v1'
 assert report['functions']['db_query']['abi'] == 'ordinary-opaque-record-v1'
 assert report['functions']['db_query']['result'] == 'result_or_bool<mysqli_result>'
 assert 'mysqli-connector-companion' in report['services']
@@ -121,14 +134,32 @@ connection_defaults = (
 trace = b'14 connects 14 closes 0/0 results 0 allocation denials\n'
 expected = b'public|rows|false|true|rollback'
 
+def transaction_run(exe, sock):
+    log = work/'commands.log'
+    previous = log.stat().st_size
+    assert run(exe, sock) == b'transactions|rollback|readonly-snapshot'
+    lines = log.read_bytes()[previous:].splitlines()
+    markers = [i for i, line in enumerate(lines) if b'scpp_tx_status_' in line]
+    assert len(markers) == 2, lines
+    before, after = markers
+    connection = re.search(rb'(\d+)\s+Query\s+', lines[before])[1]
+    assert connection == re.search(rb'(\d+)\s+Query\s+', lines[after])[1], lines
+    assert b'scpp_tx_status_before' in lines[before] and b'scpp_tx_status_after' in lines[after], lines
+    for line in lines[before+1:after]:
+        assert re.search(rb'\b' + connection + rb'\s+', line) is None, lines[before:after+1]
+
+
 sources = stage/'mysqli'
 moved = sources.rename(work/'detached authoring source')
 try:
     with database() as sock:
         if args.native:
             assert run(args.native.resolve(), sock) == expected
+        if args.native_transactions:
+            transaction_run(args.native_transactions.resolve(), sock)
         for mode in ('debug', 'release'):
             assert run(build(project, archive, mode), sock) == expected
+            transaction_run(build(transactions, archive, mode), sock)
             assert run(build(defaults, archive, mode), stderr=connection_defaults * 2 + trace,
                        extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_DEFAULTS':'1'}) == b'defaults|invalid'
             assert run(build(allocation, archive, mode), sock, code=1,
@@ -145,6 +176,10 @@ $host string = "localhost";
 $user string = "root";
 $empty string = "";
 $db mysqli = db_connect($host, $user, $empty, $empty, 0, $socket);
+$saved = db_transaction_status($db);
+if (!$saved->available || !$saved->autocommit || !db_begin_transaction($db)) { return 36; }
+$active = db_transaction_status($db);
+if (!$active->available || !$active->autocommit || !$active->in_transaction || !db_rollback($db)) { return 37; }
 $sql string = "SET @proof = 5";
 if (db_query($db, $sql) !== true) { return 16; }
 $sql = "SELECT FROM";
@@ -182,6 +217,12 @@ def reject(change, reason):
 reject(lambda data: data['functions']['db_query'].update(result='result_or_false<mysqli_result>'),
        b'Incompatible Runtime 2 mysqli exports')
 reject(lambda data: data['functions']['db_query']['parameters'][1].update(mode='value'), b'Invalid parameter in db_query')
+reject(lambda data: data['records']['mysqli_transaction_state']['fields'].reverse(),
+       b'Incompatible Runtime 2 mysqli transaction fields')
+reject(lambda data: data['records']['mysqli_transaction_state']['fields'][0].__setitem__(1, 'int64'),
+       b'Incompatible Runtime 2 mysqli transaction fields')
+reject(lambda data: data['functions']['db_transaction_status'].update(result='result<mysqli_transaction_state>'),
+       b'Incompatible Runtime 2 mysqli exports')
 damaged = archive.read_bytes()
 try:
     archive.write_bytes(b'changed')
@@ -200,6 +241,8 @@ for name, text, failure, options in (
     ('private connector', 'db_native_init();', b'Unknown function: db_native_init', {}),
     ('deferred dynamic row', 'db_fetch_row();', b'Unknown function: db_fetch_row', {}),
     ('readonly property', '$db = new mysqli(); $db->errno = 5;', b'read-only', {}),
+    ('readonly transaction state', '$db = new mysqli(); $state = $db->transaction_status(); $state->available = true;',
+     b'readonly', {}),
     ('unknown PHP member', '$db = new mysqli(); $db->prepare("SELECT 1");', b'Unknown method', {}),
     ('general API required', 'db_connect();', b'Unknown function: db_connect', {'general_api':False}),
 ):
@@ -215,6 +258,25 @@ assert run(build(php_only, archive), stderr=connection_defaults.splitlines(keepe
            b'1 connects 1 closes 0/0 results 0 allocation denials\n',
            extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_DEFAULTS':'1'}) == b'php'
 
+if args.prior_lifecycle:
+    prior = args.prior_lifecycle.resolve()
+    old = (prior/'module.json').read_bytes()
+    pin = json.loads(old)['publication']
+    shutil.copytree(prior/pin, package/pin, dirs_exist_ok=True)
+    old_report = json.loads((package/pin/'interface.json').read_bytes())
+    old_archive, = old_report['archives']
+    try:
+        selection.write_bytes(old)
+        old_exe = build(php_only, package/pin/(old_archive + '.a'))
+        assert run(old_exe, stderr=connection_defaults.splitlines(keepends=True)[0] +
+                   b'1 connects 1 closes 0/0 results 0 allocation denials\n',
+                   extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_DEFAULTS':'1'}) == b'php'
+        run(launch, 'check', transactions, code=1, stderr=b'Unknown or unsupported parameter type: mysqli_transaction_state')
+        absent_role = app('prior lifecycle lacks transaction role', 'db_transaction_status();')
+        run(launch, 'check', absent_role, code=1, stderr=b'Unknown function: db_transaction_status')
+    finally:
+        selection.write_bytes(selected)
+
 numeric = app('unrelated numeric client', 'echo 42;', dependencies={'runtime':{'modules':['numeric']}})
 assert run(build(numeric)) == b'42'
-print('mysqli live lifecycle, all arities, tagged queries, rollback and detached archive verified')
+print('mysqli lifecycle, tagged queries, transaction status, rollback and detached archive verified')

@@ -35,9 +35,10 @@ system Connector/C build also uses zlib, OpenSSL and libcrypto. The
 publisher checks the native signatures and links and runs a connection
 initialization and close probe.
 
-The remaining publication includes transaction operations and status,
-prepare and statement operations, batches, typed and dynamic cursors and
-boxed row materialization. Buffered fetch and cursor-next need owned boxed
+[The follow-up candidate](runtime_2_mysqli_transactions.md) publishes
+transaction operations and status. Remaining roles include prepare and
+statement operations, batches, typed and dynamic cursors and boxed row
+materialization. Buffered fetch and cursor-next need owned boxed
 values. General execute accepts a boxed parameter list, and PHP bind_param
 also needs the existing retained-slot confinement proof.
 

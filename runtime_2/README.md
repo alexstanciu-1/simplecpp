@@ -743,6 +743,12 @@ false, and row queries return an owned buffered result, including a result
 with zero rows. The [connection and query qualifier](qualification/mysqli/check.py)
 uses a private local database.
 
+The transaction-capable generation adds PHP `begin_transaction()`,
+`commit()`, `rollback()` and `transaction_status()` and the matching
+general `db_*` calls. The readonly `mysqli_transaction_state` reports
+`autocommit`, `available` and `in_transaction` from the last usable server
+status. Reading that value sends no command and preserves diagnostics.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

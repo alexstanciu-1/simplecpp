@@ -1,0 +1,78 @@
+function command(mysqli $db, string $sql): bool {
+    $reply = $db->query($sql);
+    return !is_success($reply) && $db->errno === 0;
+}
+
+function check_state(const mysqli_transaction_state &$state, bool $automatic, bool $available, bool $active): bool {
+    return $state->autocommit === $automatic && $state->available === $available && $state->in_transaction === $active;
+}
+
+function current_state(mysqli $db): mysqli_transaction_state {
+    return db_transaction_status($db);
+}
+
+$cli = cli_arguments();
+$socket string = $cli[1];
+$db = new mysqli("localhost", "root", "", "", 0, $socket);
+$observer = new mysqli("localhost", "root", "", "", 0, $socket);
+$alias = $db;
+$initial = $db->transaction_status();
+if (!check_state($initial, true, true, false) || $observer->connect_errno !== 0) { return 20; }
+if (!command($db, "DROP DATABASE IF EXISTS scpp_tx_fixture") ||
+    !command($db, "CREATE DATABASE scpp_tx_fixture") ||
+    !command($db, "CREATE TABLE scpp_tx_fixture.items(id INT PRIMARY KEY) ENGINE=InnoDB")) { return 21; }
+
+if (!db_begin_transaction($alias) || !command($db, "INSERT INTO scpp_tx_fixture.items VALUES (1)")) { return 22; }
+$active = current_state($db);
+if (!check_state($active, true, true, true)) { return 23; }
+$before mysqli_result = $observer->query("SELECT id FROM scpp_tx_fixture.items");
+if ($before->num_rows !== 0 || !$alias->rollback()) { return 24; }
+$rolled_back mysqli_result = $db->query("SELECT id FROM scpp_tx_fixture.items");
+$state = $db->transaction_status();
+if ($rolled_back->num_rows !== 0 || !check_state($state, true, true, false)) { return 25; }
+
+if (!$db->begin_transaction() || !command($alias, "INSERT INTO scpp_tx_fixture.items VALUES (2)") || !db_commit($alias)) { return 26; }
+$after mysqli_result = $observer->query("SELECT id FROM scpp_tx_fixture.items WHERE id=2");
+if ($after->num_rows !== 1 || !command($db, "SET autocommit=0")) { return 27; }
+$state = current_state($db);
+if (!check_state($state, false, true, false)) { return 28; }
+$seen mysqli_result = $alias->query("SELECT id FROM scpp_tx_fixture.items");
+$state = $db->transaction_status();
+if ($seen->num_rows !== 1 || !check_state($state, false, true, true)) { return 29; }
+if (!db_rollback($alias) || !command($db, "SET autocommit=1")) { return 30; }
+
+if ($db->set_charset("utf8\0mb4")) { return 31; }
+$state = current_state($db);
+if (!check_state($state, true, true, false) || $db->error !== "invalid charset") { return 32; }
+$bad = $db->query("SELECT FROM");
+$errno = $db->errno;
+$message = $db->error;
+$state = current_state($alias);
+if (is_success($bad) || $errno === 0 || !check_state($state, false, false, false)
+    || $db->errno !== $errno || $db->error !== $message) { return 33; }
+
+if (!command($db, "DO 0 /* scpp_tx_status_before */")) { return 34; }
+for ($i = 0; $i < 16; ++$i) {
+    $sample = $alias->transaction_status();
+    if (!check_state($sample, true, true, false)) { return 35; }
+}
+if (!command($db, "DO 0 /* scpp_tx_status_after */")) { return 36; }
+
+if (!command($db, "CREATE PROCEDURE scpp_tx_fixture.multi() BEGIN SELECT 1; SELECT 2; END")) { return 37; }
+$pending = new mysqli("localhost", "root", "", "scpp_tx_fixture", 0, $socket);
+$received mysqli_result = $pending->query("CALL multi()");
+$state = $pending->transaction_status();
+if ($received->num_rows !== 1 || !check_state($state, false, false, false) || $pending->errno !== 0) { return 38; }
+$pending->close();
+
+if (!command($db, "DROP DATABASE scpp_tx_fixture")) { return 39; }
+$observer->close();
+$alias->close();
+$state = $db->transaction_status();
+if (!check_state($state, false, false, false) || db_commit($db) || $alias->error !== "closed connection") { return 40; }
+$failed = new mysqli("localhost", "root", "", "", 65536, $socket);
+$state = $failed->transaction_status();
+if (!check_state($state, false, false, false) || !$failed->connect_errno) { return 41; }
+if (!check_state($initial, true, true, false) || !check_state($active, true, true, true)) { return 42; }
+
+echo "transactions|rollback|readonly-snapshot";

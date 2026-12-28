@@ -22,6 +22,10 @@ final class Library_Inline_Record
 		['method', 'string'], ['path', 'string'], ['query_string', 'string'], ['body', 'string'],
 		['header_names', 'vector<string>'], ['header_values', 'vector<string>'],
 	]];
+	public const string MYSQLI_STATUS = 'mysqli_transaction_state';
+	public const array MYSQLI_STATUS_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
+		['autocommit', 'bool_t'], ['available', 'bool_t'], ['in_transaction', 'bool_t'],
+	]];
 	private const array FIELD_TYPES = ['int64'=>'int', 'bool_t'=>'bool', 'string'=>'string', 'vector<string>'=>'vector<string>'];
 
 	/** Get the producer-owned record whose layout the ordinary result exposes. */
@@ -32,11 +36,36 @@ final class Library_Inline_Record
 		return self::producer_record($result->payload_type, $owner);
 	}
 
-	/** The standalone fragment value uses the existing checked call delivery and record actions. */
-	public static function process_fragment_result(ast_function_declaration $fn, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	/** Direct inline publication is scoped to reviewed provider endpoints. */
+	public static function direct_result(ast_function_declaration $fn, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	{
+		return match ($owner) {
+			'runtime-process' => self::process_fragment_result($fn, $runtime_2),
+			'runtime-mysqli' => self::mysqli_status_result($fn, $runtime_2),
+			'runtime-fcgi' => self::fcgi_request_result($fn, $runtime_2),
+			default => null,
+		};
+	}
+
+	/** The mysqli status call returns three plain readonly Boolean fields. */
+	private static function mysqli_status_result(ast_function_declaration $fn, bool $runtime_2): ?ast_record_declaration
 	{
 		$type = $fn->return_type_def();
-		if (!$runtime_2 || $owner !== 'runtime-process' || $fn->name() !== 'fragment_parse' || !$type instanceof record_type_definition
+		if (!$runtime_2 || $fn->name() !== 'db_transaction_status' || !$type instanceof record_type_definition
+			|| $type->name !== self::MYSQLI_STATUS || count($fn->parameters) !== 1) return null;
+		$db = $fn->parameters[0];
+		if ($db->name() !== 'db' || $db->mode !== passing_mode::readonly_reference || $db->type_def()->name !== 'mysqli'
+			|| Library_Opaque_Record::record($db->type_def(), 'runtime-mysqli', true) === null) return null;
+		$record = self::producer_record($type, 'runtime-mysqli');
+		return $record !== null && self::header($record) === self::MYSQLI_STATUS_HEADER ? $record : null;
+	}
+
+	/** The standalone fragment value uses the existing checked call delivery and record actions. */
+	private static function process_fragment_result(ast_function_declaration $fn, bool $runtime_2): ?ast_record_declaration
+	{
+		$owner = 'runtime-process';
+		$type = $fn->return_type_def();
+		if (!$runtime_2 || $fn->name() !== 'fragment_parse' || !$type instanceof record_type_definition
 			|| $type->name !== self::PROCESS_FRAGMENT || count($fn->parameters) !== 3) return null;
 		[$session, $source, $offset] = $fn->parameters;
 		if ($session->name() !== 'session' || $session->mode !== passing_mode::readonly_reference
@@ -49,10 +78,11 @@ final class Library_Inline_Record
 	}
 
 	/** Only the FastCGI request endpoint publishes this direct snapshot. */
-	public static function fcgi_request_result(ast_function_declaration $fn, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	private static function fcgi_request_result(ast_function_declaration $fn, bool $runtime_2): ?ast_record_declaration
 	{
 		$type = $fn->return_type_def();
-		if (!$runtime_2 || $owner !== 'runtime-fcgi' || $fn->name() !== 'fcgi_request_read'
+		$owner = 'runtime-fcgi';
+		if (!$runtime_2 || $fn->name() !== 'fcgi_request_read'
 			|| $type->name !== self::FCGI_REQUEST || count($fn->parameters) !== 1) return null;
 		[$exchange] = $fn->parameters;
 		if ($exchange->name() !== 'exchange' || $exchange->mode !== passing_mode::readonly_reference

@@ -621,6 +621,10 @@ final class type_availability
 			'insert_id'=>[[$word], $word, 0, 0],
 			'affected_rows'=>[[$word], $word, 0, 0],
 			'charset'=>[[$word, $text], $word, 2, 0],
+			'begin_transaction'=>[[$word], $word, 0, 0],
+			'commit'=>[[$word], $word, 0, 0],
+			'rollback'=>[[$word], $word, 0, 0],
+			'transaction_status'=>[[$word], $word, 0, 0],
 			'query'=>[[$word, $text, $word], $word, 2, 4],
 			'num_rows'=>[[$word], $word, 0, 0],
 			'free_result'=>[[$word], type_void::instance(), 0, 0],
@@ -656,7 +660,10 @@ final class type_availability
 		if ($flavor !== flavor::php) return null;
 		$operation = match ($surface) {
 			'new' => $name === 'mysqli' ? 'db_handle' : null,
-			'method' => match ($name) {'query', 'close', 'set_charset' => 'db_' . $name, default => null},
+			'method' => match ($name) {
+				'query', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
+				default => null,
+			},
 			'field' => match ($name) {
 				'errno' => 'db_errno_code',
 				'num_rows' => 'db_result_num_rows',
