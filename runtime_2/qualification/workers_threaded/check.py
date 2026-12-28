@@ -42,7 +42,7 @@ def emit(stage, work):
         assert b'__cxa_' not in ir and b'landingpad' not in ir
     glue = work / 'bridge.ll'
     glue.write_bytes(run(['php8.5', FIXTURE / 'emit_bridge.php', stage,
-                          files['main.phs'], files['pool_loop.phs'], files['host_stubs.phs']]).stdout)
+                          files['main.phs'], files['pool_loop.phs'], files['pool_host.phs']]).stdout)
     symbols = re.findall(rb'define hidden [^\n]+ @__wrap_([^\(]+)\(', glue.read_bytes())
     assert len(symbols) == 14 and len(set(symbols)) == 14
     return [*files.values(), glue], [symbol.decode() for symbol in symbols]

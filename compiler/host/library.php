@@ -130,8 +130,20 @@ final class Library_Build
 	 * @return array<string,mixed>
 	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
-		?source_unit $value_errors = null, array $date_ir = []): array
+		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false): array
 	{
+		$worker_source = $worker_loop = null;
+		if ($worker_host) {
+			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
+			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
+				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir
+				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
+				throw new \RuntimeException('Expected the trusted Runtime 2 worker publisher');
+			}
+			require_once __DIR__ . '/../05_backend/emit_llvm_2/worker_binding.php';
+			$worker_source = $session->entry->sources['pool_host.phs']->key;
+			$worker_loop = $session->entry->sources['pool_loop.phs']->key;
+		}
 		$date_provider = $session->runtime_2 && $session->entry->name === 'runtime-datetime-date'
 			&& $session->type_availability->runtime_function('func:datetime_date_calendar', flavor::php) !== null;
 		if (($date_ir !== []) !== $date_provider
@@ -212,6 +224,14 @@ final class Library_Build
 				$objects["$base.o"] = $source;
 				$unit->requirements->validate($session->services, $path);
 				$requirements += $unit->requirements->all();
+			}
+			if ($worker_host) {
+				$host_path = "$dir/" . hash('sha256', $worker_source) . '.ll';
+				$loop_path = "$dir/" . hash('sha256', $worker_loop) . '.ll';
+				$stubs = file_get_contents($host_path);
+				$source = Llvm2_Worker_Binding::ir(file_get_contents($loop_path), $stubs, module: $session->entry->name);
+				self::write($host_path, $source);
+				$bytes_emitted += strlen($source) - strlen($stubs);
 			}
 			if ($this->llvm && !$session->runtime_2) {
 				foreach ($requirements as $role => $_) {

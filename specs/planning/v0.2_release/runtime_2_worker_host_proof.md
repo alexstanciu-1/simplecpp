@@ -55,3 +55,14 @@ TSAN_OPTIONS=halt_on_error=1 python3 -B runtime_2/qualification/workers_threaded
 The scalable source keeps each `WorkerFrame` inline in a separately allocated `WorkerNode`. The mutable vector contains strong handles and may grow while earlier workers are idle. A worker callback has only a borrow of the frame. The coordinator retains the node through join and drops its reference after native synchronization objects have been destroyed.
 
 Preparation reserves both the descriptor and owner backing and acquires all new nodes before host start. After an interrupted start, earlier successful workers remain idle in their stable nodes and the unpublished selection is discarded. The five-worker witness grows from two previously started workers, verifies distinct live context addresses and reuses the first original thread. Thirteen allocation faults cover initial preparation and growth. Initial faults start no thread and the growth faults retire both earlier workers without starting any new thread.
+
+## Private archive publication
+
+The staged `publish_worker_probe.php` publishes `runtime-worker-probe` to an explicit archive directory. Only the publisher's fixed installation-owned source manifest can request the private binding. The library build checks the closed source inventory, then verifies the compiled layout and signatures of the worker and host-stub units before emitting the private host definitions. The bound host unit becomes part of the ordinary archive before its interface and object digests are computed. The launcher catalogue contains no automatic dependency on this package. The standalone injected-failure probe still uses linker wrapping to observe its separately emitted worker.
+
+The archive exposes only the scalar `runtime_workers\\worker_word_probe(int,bool):int` witness. The normal launcher runs this export after relocation and source removal. The witness runs 5 sleep workers, 7 active workers and 1 sleep worker, with the original thread reused across growth. The linked application uses libc only and its compiler manifest has one pinned archive dependency. No private host entry can be resolved through the installed source interface. Compiling a same-name source package through the ordinary launcher retains the inert host stubs. Removing the genuine archive fails the build and retains the previous binary; restoration recovers.
+
+```sh
+php8.5 /absolute/stage/publish_worker_probe.php /absolute/worker-probe-archive
+python3 -B runtime_2/qualification/workers_threaded/check_installed.py /absolute/stage
+```

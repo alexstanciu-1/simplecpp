@@ -1,6 +1,6 @@
 namespace runtime_workers;
 
-// The isolated linker qualifier binds these signatures from a separate unit.
+// The private publisher and qualifier bind these signatures in a separate unit.
 function host_start(int &$thread, WorkerFrame &$frame): int { return 127; }
 function host_join(int $thread): int { return 127; }
 function host_mutex_init(WorkerFrame &$frame): int { return 127; }

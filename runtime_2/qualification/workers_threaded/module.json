@@ -2,6 +2,6 @@
   "name": "workers_threaded",
   "entry": "main.phs",
   "general_api": true,
-  "sources": ["main.phs", "schedule.phs", "pool_slots.phs", "pool_loop.phs", "host_stubs.phs"],
+  "sources": ["main.phs", "schedule.phs", "pool_slots.phs", "pool_loop.phs", "pool_host.phs"],
   "dependencies": {"runtime": {"modules": ["numeric"]}}
 }
