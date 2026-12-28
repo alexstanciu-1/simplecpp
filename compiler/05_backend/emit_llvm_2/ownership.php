@@ -459,7 +459,10 @@ IR;
 			} elseif ($action->destructor === builtin_drop::unique && $action->receiver->exact_owner?->direct) {
 				$drop = $this->unique_disposal($action->receiver->exact_owner);
 				$text .= "  $id = load ptr, ptr %$action->name\n  store ptr null, ptr %$action->name\n  call void $drop(ptr $id)\n";
-			} elseif ($action->destructor === builtin_drop::shared) {
+			} elseif ($action->destructor === builtin_drop::result_string) {
+				$ops = $this->text_result_ops();
+				$text .= "  call void $ops.drop(ptr %$action->name)\n";
+			} elseif ($action->destructor === builtin_drop::shared || $action->destructor === builtin_drop::exception) {
 				$this->ownership();
 				$text .= "  $id = load ptr, ptr %$action->name\n  call void @release(ptr $id)\n";
 			} elseif ($action->destructor === builtin_drop::file_invocation) {

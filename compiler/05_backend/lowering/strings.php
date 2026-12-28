@@ -782,6 +782,22 @@ trait Lowered_String_Output
 			return;
 		}
 		$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
+		if ($slot->type === 'result_string' && $this->authored_text_result()) {
+			$this->begin_flow();
+			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->short_selection($present, function () use ($slot) {
+				$payload = new scalar_place($this->function->define(scalar_opcode::result_payload, [$slot, 1]), 'string');
+				$this->function->instructions[] = new lowered_string_echo($payload);
+			}, function () use ($slot) {
+				$error = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::result_error, [$error, $slot]);
+				$message = $this->function->place('string');
+				$this->function->define(scalar_opcode::error_message, [$error, $message]);
+				$this->guard_native_slot($message);
+				$this->function->instructions[] = new lowered_string_echo($message);
+			});
+			return;
+		}
 		if ($this->carrier_name($type) !== null) {
 			// A split payload alone cannot distinguish an absent nullable from a boolean sentinel.
 			$this->begin_flow();

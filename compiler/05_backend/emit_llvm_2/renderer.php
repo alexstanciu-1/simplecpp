@@ -14,6 +14,8 @@ require_once __DIR__ . '/buffers.php';
 require_once __DIR__ . '/mutation.php';
 require_once __DIR__ . '/text.php';
 require_once __DIR__ . '/nullable.php';
+require_once __DIR__ . '/text_result.php';
+require_once __DIR__ . '/root_error.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -27,6 +29,8 @@ final class Llvm2_Renderer
 	use Llvm2_Mutation;
 	use Llvm2_Text;
 	use Llvm2_Nullable;
+	use Llvm2_Text_Result;
+	use Llvm2_Root_Error;
 	use Llvm2_Numeric;
 	use Llvm2_Keys;
 	use Llvm2_Descriptors;
@@ -132,6 +136,10 @@ final class Llvm2_Renderer
 			$ops = $this->nullable_ops($value->type);
 			return "  call void $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 		}
+		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_string') {
+			$ops = $this->text_result_ops();
+			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
+		}
 		if ($kind === scalar_return::string_transfer || $kind === scalar_return::string) {
 			$ops = $this->text_ops();
 			return "  call void $ops.init(ptr %out)\n"
@@ -209,7 +217,8 @@ final class Llvm2_Renderer
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
-				'shared', 'weak', 'unique', 'file_link' => 'ptr',
+				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
+				'result_string' => $this->text_result_type(),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
@@ -324,11 +333,21 @@ final class Llvm2_Renderer
 			// The consumer's bounded chain carries constants through forwarded operations.
 			$inline = $s->shared && $this->visibility?->inline_call($s->forwarded ? $this->function->signature->shared : null, $s->shared)
 				? ' alwaysinline' : '';
-			return $load . "  $call = call " . $this->signature($s, $args, $step->result, $target) . "$inline\n" . $layout->check($call)
+			$out = $step->result;
+			$publish = '';
+			if ($s->output === 'result_string') {
+				$out = "$label.payload";
+				$type = $this->text_result_type();
+				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
+				$publish = "  store i64 $call, ptr $id\n";
+			}
+			return $load . "  $call = call " . $this->signature($s, $args, $out, $target) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $layout->read($call, $step->result);
+				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . $layout->read($call, $step->result);
 		}
 		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;
+		if (($result = $this->text_result_instruction($step, $id)) !== null) return $result;
+		if (($error = $this->root_error_instruction($step, $id)) !== null) return $error;
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {

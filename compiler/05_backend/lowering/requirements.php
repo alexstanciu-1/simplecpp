@@ -71,6 +71,10 @@ final class Runtime_Requirements
 				$this->need('generic-storage');
 				continue;
 			}
+			if ($this->provides('authored-result-string') && in_array($place->type, ['exception', 'result_string'], true)) {
+				$this->authored_text_result();
+				continue;
+			}
 			$this->storage($place->type, $body->layouts, $place->buffer);
 		}
 	}
@@ -127,12 +131,21 @@ final class Runtime_Requirements
 	/** An unused parameter can still require an unavailable header or physical ABI. @param array<string,lowered_layout> $layouts */
 	private function signature(scalar_signature $signature, array $layouts): void
 	{
-		$this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
+		if ($signature->output === 'result_string' && !$signature->async && $signature->return_origin === null
+			&& !$signature->shared && !$signature->c_linkage && $this->provides('authored-result-string')) {
+			$this->authored_text_result();
+		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		foreach ($signature->parameter_types as $index => $storage) {
 			$this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
 		}
 		if ($signature->async || $signature->callbacks || $signature->native_headers
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
+	}
+
+	private function authored_text_result(): void
+	{
+		$this->need('authored-result-string');
+		$this->need('canonical-string');
 	}
 
 	/** @return array<string,string> */

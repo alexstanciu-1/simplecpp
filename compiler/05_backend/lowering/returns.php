@@ -144,7 +144,13 @@ trait Lowered_Returns
 			return;
 		}
 		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
-			$this->function->return_value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
+			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
+			if ($this->finalizers && $value->type === 'result_string' && $this->authored_text_result() && $statement->value instanceof ast_name_expression) {
+				$snapshot = $this->native_value_slot('result_string');
+				$this->function->define(scalar_opcode::error_assign, [$snapshot, $value]);
+				$value = $snapshot;
+			}
+			$this->function->return_value = $value;
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}

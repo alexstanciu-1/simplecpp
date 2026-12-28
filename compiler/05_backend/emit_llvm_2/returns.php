@@ -85,6 +85,7 @@ final class Llvm2_Return
 	{
 		if ($s->shared) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
+		if ($s->output === 'result_string') return new self(null, true, alternatives: true);
 		if ($s->string_result() || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return self::direct($s->void, $direct_record ?? 'i64');
 	}
@@ -206,7 +207,7 @@ inspect:
   %where = getelementptr %control, ptr %owner, i32 0, i32 3
   %finish = load ptr, ptr %where
   %builtin = icmp eq ptr %finish, @builtin.finish
-  br i1 %builtin, label %decode, label %unknown
+  br i1 %builtin, label %decode, label %inspect.root
 decode:
   %address = getelementptr %control, ptr %owner, i32 1
   %code = load i64, ptr %address
@@ -227,6 +228,6 @@ IR;
 			if ($code) $text .= '    i64 ' . $code . ", label %$label\n";
 			$blocks .= "$label:\n" . "  call $write(i32 2, ptr @$label, i64 $n)\n  br label %reported\n";
 		}
-		return $text . "  ]\n" . $blocks . "reported:\n" . $this->discard('%failure') . "  ret i32 1\n";
+		return $text . "  ]\n" . $blocks . $this->report_root_error($write) . "reported:\n" . $this->discard('%failure') . "  ret i32 1\n";
 	}
 }

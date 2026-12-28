@@ -88,6 +88,14 @@ try {
 			'homogeneous_coalescing' => true,
 		];
 	}
+	// Authored results use the tagged return contract, separate from split carriers.
+	$families['result'] = CARRIER_FAMILIES['result'];
+	$carriers[] = $families['result'] + [
+		'family' => 'result', 'name' => 'result_string', 'payload' => 'string', 'header' => '',
+		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
+		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+		'homogeneous_coalescing' => true,
+	];
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,

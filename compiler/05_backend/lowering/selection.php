@@ -512,6 +512,19 @@ trait Lowered_Selection
 			}, fn() => $this->function->store($out, 0));
 			return $this->function->load($out);
 		}
+		if ($slot instanceof scalar_place && $slot->type === 'result_string' && $this->authored_text_result()) {
+			$test = function (bool $present) use ($slot): string {
+				$payload = new scalar_place($this->function->define(scalar_opcode::result_payload, [$slot, (int)$present]), 'string');
+				return $this->function->define(scalar_opcode::string_truth, [$payload]);
+			};
+			if ($checked) return $test(false);
+			$out = $this->function->place();
+			$this->begin_flow();
+			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->short_selection($present, fn() => $this->function->store($out, $test(true)),
+				fn() => $this->function->store($out, 0));
+			return $this->function->load($out);
+		}
 		$recipe = Native_Carrier_Recipes::truth($type, $mode, $checked);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);

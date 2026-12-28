@@ -89,6 +89,7 @@
     }
   },
   "services": [
+    "authored-result-string",
     "storage:i64",
     "storage:fixed-bytes",
     "storage:file_link",
@@ -250,7 +251,9 @@
     "inactive_union_member": 55,
     "Recursive require_once": 56,
     "coalesce_selected_branch_has_no_usable_value_domain": 57,
-    "ownership_empty_access": 58
+    "ownership_empty_access": 58,
+    "result_no_error": 59,
+    "result_requires_real_error": 60
   },
   "nullable_storage": {
     "nullable_string": {

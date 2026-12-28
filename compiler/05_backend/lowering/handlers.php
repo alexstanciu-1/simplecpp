@@ -103,7 +103,8 @@ trait Lowered_Handlers
 			return $slot;
 		}
 		if ($type === 'string') return $this->string_literal_slot('');
-		if (in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
+		if (($type === 'result_string' && $this->authored_text_result())
+			|| in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);
 		if ($this->function->signature->owner_result()) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
@@ -161,7 +162,8 @@ trait Lowered_Handlers
 			// All incoming branches now own the saved slot, regardless of how it was acquired.
 			$kind = scalar_return::sequence_transfer;
 		}
-		elseif ($kind === scalar_return::result && carrier_storage::reserved_layout($frame->saved->type) !== null) {
+		elseif ($kind === scalar_return::result && (carrier_storage::reserved_layout($frame->saved->type) !== null
+			|| ($frame->saved->type === 'result_string' && $this->authored_text_result()))) {
 			$this->function->define(scalar_opcode::collection_move_replace, [$frame->saved, $value]);
 		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
