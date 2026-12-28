@@ -8,6 +8,7 @@ install -m 755 runtime_2/scpp "$dest/scpp"
 rsync -a --include='/05_backend/emit_llvm/program.php' --include='/05_backend/emit_llvm/bundle.php' \
   --include='/05_backend/emit_llvm/structured.php' --exclude='/05_backend/emit_llvm/*' \
   --exclude=/generated/ --exclude=/tests/ --exclude=/docs/ --include='*/' --include='*.php' --include='*.json' --exclude='*' compiler/ "$dest/compiler/"
+cp compiler/tests/compiler_capabilities/libraries/generics.sh "$dest/legacy_generics.sh"
 cp compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutations/ops.phs "$dest/permutations.phs"
 cp runtime_2/json_checks.py runtime_2/result_checks.py runtime_2/nullable_checks.py runtime_2/nullable_vector_checks.py runtime_2/nullable_hash_checks.py runtime_2/measure_nullable_vector.py runtime_2/rehearsal_checks.py runtime_2/composition_checks.py runtime_2/record_checks.py runtime_2/scalar_checks.py runtime_2/measure_hash.py runtime_2/hash_checks.py runtime_2/factory_checks.py runtime_2/measure_vector.py runtime_2/vector_checks.py runtime_2/generic_checks.py runtime_2/managed_checks.py runtime_2/text_checks.py runtime_2/check.py runtime_2/failure_checks.py runtime_2/buffer_checks.py runtime_2/owned_probe.php "$dest/"
 mkdir "$dest/runtime_2"

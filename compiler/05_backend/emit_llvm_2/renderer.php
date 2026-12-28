@@ -360,9 +360,18 @@ final class Llvm2_Renderer
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
 				$publish = "  store i64 $call, ptr $id\n";
 			}
+			$rollback = '';
+			if (isset($this->function->staged_storage[$out])) {
+				if (!$s->shared || $s->output !== 'element' || $s->void || $target !== null) {
+					throw new \LogicException('Unqualified shared scratch call result');
+				}
+				$stage = $this->scratch_storage();
+				$load .= $this->acquire_scratch($id, $stage);
+				$rollback = "  call void $stage.release(ptr $id, i1 $id.stack)\n";
+			}
 			return $load . "  $call = call " . $this->signature($s, $args, $out, $target) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . $layout->read($call, $step->result);
+				. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . $layout->read($call, $step->result);
 		}
 		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;
 		if (($result = $this->text_result_instruction($step, $id)) !== null) return $result;

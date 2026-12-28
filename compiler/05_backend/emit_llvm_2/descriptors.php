@@ -235,8 +235,7 @@ IR;
 		$before = $after = '';
 		if ($op === 'acquire' && isset($this->function->staged_storage[$step->to->name])) {
 			$stage = $this->scratch_storage();
-			$before = "  $to = call ptr $stage(ptr $to.backing, i64 $to.width, i1 $to.stack)\n"
-				. "  $to.ready = icmp ne ptr $to, null\n" . $this->guard("$to.ready", 'allocation_failed');
+			$before = $this->acquire_scratch($to, $stage);
 			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"
 				. "  call void $stage.release(ptr $id.failed, i1 $to.stack)\n";
 		}

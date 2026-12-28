@@ -149,6 +149,7 @@ def incremental(check,build,work,module,app):
     installed_integer(check, build, work, module)
     installed_readonly_relay(check, build, work, module)
     installed_heap_staging(check, build, work, module)
+    installed_preview_forwarding(check, build, work, module)
 
 
 def installed_element(check, build, work, module):
@@ -340,8 +341,8 @@ def installed_readonly_relay(check, build, work, module):
                                                     general_api=True,dependencies=dependencies)))
     source = relay/'ops.phs'
     for body in [
-            r'export function relay<T>(T $value,T $other):T {return RelayLeaf\owned<T>($value);}',
-            r'export function relay<T>(const T &$value):T {$hold T=$value;return RelayLeaf\select<T,T>($hold,$hold);}',
+            r'export function relay<T>(T $value,T $other):T {return RelayLeaf\owned<T>(RelayLeaf\owned<T>($value));}',
+            r'export function relay<T>(const T &$value):T {$hold T=$value;$hold=$value;return RelayLeaf\select<T,T>($hold,$hold);}',
     ]:
         source.write_text(body)
         build('', 'relay_archive', relay, reject='Unsupported generic export')
@@ -478,6 +479,64 @@ def installed_heap_staging(check, build, work, module):
             assert f'call i64 @{symbol}(' in ir
         manifest = json.loads((work/name/'gen/llvm-manifest.json').read_text())
         assert str(installed/interface.parent.name/archive.name) in manifest['link_inputs']
+        assert not check(source, out=out, name=name)['linked']
+    finally:
+        module.clear()
+        module.update(saved)
+
+
+
+def installed_preview_forwarding(check, build, work, module):
+    script = Path(__file__).with_name('legacy_generics.sh').read_text()
+
+    def publish(name, source_path, dependencies):
+        code, = re.findall(rf"^cat >{re.escape(source_path)} <<'PHS'\n(.*?)^PHS$", script, re.M | re.S)
+        folder = work/f'{name}-source'
+        folder.mkdir()
+        (folder/'ops.phs').write_text(code)
+        (folder/'module.json').write_text(json.dumps(dict(name=name, kind='library',
+            sources=['ops.phs'], dependencies=dependencies)))
+        report = build('', f'{name}-publication', folder)
+        interface = Path(report['interface'])
+        metadata = json.loads(interface.read_text())
+        installed = work/f'{name}-installed'
+        shutil.move(work/f'{name}-publication/bin', installed)
+        shutil.rmtree(folder)
+        return installed, interface.parent.name, metadata
+
+    leaf, leaf_generation, leaf_metadata = publish('pick', 'lib/ops.phs', {})
+    relay, _, relay_metadata = publish('relay', 'relay/ops.phs', {'pick': {'path': f'../{leaf.name}'}})
+    assert relay_metadata['requires'] == {'pick': leaf_generation}
+    assert relay_metadata['archives'][1:] == leaf_metadata['archives']
+    symbol = relay_metadata['functions']['Values\\relay']['abi']['symbol']
+    producer, = (work/'relay-publication/gen/library-llvm').glob('*.ll')
+    body, = re.findall(rf'^define i64 @{re.escape(symbol)}[^\n]*\n(.*?)^\}}', producer.read_text(), re.M | re.S)
+    assert 'call ptr @element.scratch(' in body
+    assert 'call i64 @fn_g.' in body
+    source = r'''
+        struct Budget { public buffer<string,85> $rows; }
+        struct Large {
+            public buffer<string,85> $left;
+            public string $tail;
+            public buffer<string,85> $right;
+        }
+        $value Large;
+        $value->left->construct_next("first managed payload longer than inline");
+        $value->tail="original tail longer than inline";
+        $other="a distinct managed forwarding argument";
+        $copy=Values\relay<Large,bool,string>($value,true,$other);
+        $word=Values\relay<int,bool,string>(32,true,$other);
+        $value->left->clear(); $value->tail="changed";
+        echo layout_sizeof(Budget),"/",layout_alignof(Budget),"|",layout_sizeof(Large),"/",layout_alignof(Large),"|";
+        echo $copy->left->read_initialized(0),"|",$copy->tail,"|",Values\add_ten<int>($word);
+    '''
+    out = '2048/8|4120/8|first managed payload longer than inline|original tail longer than inline|42'
+    saved = module.copy()
+    try:
+        module['dependencies'] = {'pick': {'path': f'../{leaf.name}'}, 'relay': {'path': f'../{relay.name}'}}
+        name = 'installed_preview_forwarding'
+        check(source, out=out, name=name)
+        assert f'call i64 @{symbol}(' in bodies(work, name, 0)
         assert not check(source, out=out, name=name)['linked']
     finally:
         module.clear()

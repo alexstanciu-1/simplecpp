@@ -144,6 +144,13 @@ IR;
 		return $name;
 	}
 
+	/** Enter the fresh acquisition after its operands are available. */
+	private function acquire_scratch(string $slot, string $stage): string
+	{
+		return "  $slot = call ptr $stage(ptr $slot.backing, i64 $slot.width, i1 $slot.stack)\n"
+			. "  $slot.ready = icmp ne ptr $slot, null\n" . $this->guard("$slot.ready", 'allocation_failed');
+	}
+
 	/** Roll back only completed fields. Dense children own a separately allocated live prefix. */
 	private function compound_ops(): void
 	{

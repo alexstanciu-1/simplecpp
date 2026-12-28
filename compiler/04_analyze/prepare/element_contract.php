@@ -881,9 +881,11 @@ final class Element_Contract
 			if ($shapes && $this->writes) return null;
 			// A single binder used only for copies can retain the ordinary Element convention.
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
-			return new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
+			$plan = new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
 				array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
 				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $writes, whole: !$single, destinations: $destinations, relay_slots: $this->relay_slots);
+			$this->prepare_named_staging($fn, $plan);
+			return $plan;
 		}
 		$type = $this->element;
 		$binders = array_values($fn->generic_arguments);
@@ -949,36 +951,51 @@ final class Element_Contract
 				$this->collection instanceof dense_storage_type => $this->collection->element_type === $type ? 'vector' : 'rows',
 				default => null,
 			});
-		if ($plan->scratch_limit !== null && !$this->collection && !$this->writes && !$this->replacement
-			&& $this->can_stage_named_copies($fn)) $plan->allow_staged_scratch();
+		$this->prepare_named_staging($fn, $plan);
 		return $plan;
 	}
 
-	/** Only straight-line same-binder copies have one cleanup for each independently reached acquisition. */
-	private function can_stage_named_copies(ast_function_declaration $fn): bool
+	/** Straight-line binder values have one cleanup for each independently reached acquisition. */
+	private function prepare_named_staging(ast_function_declaration $fn, shared_generic_plan $plan): void
 	{
-		$type = $this->element;
-		if (!Generic_Policy::projected_locals() || count($this->binders) !== 1 || !$type instanceof generic_parameter_type
-			|| !$type->promises(Generic_Capabilities::ELEMENT) || $type->promises(Generic_Capabilities::INTEGER)
-			|| $fn->return_type_def() !== $type || count($fn->parameters) !== 1 || $fn->parameters[0]->type_def() !== $type) return false;
+		if (!Generic_Policy::projected_locals() || $plan->scratch_limit === null || !$plan->storage_only
+			|| $plan->collection || $plan->shapes || $plan->writes || $plan->destinations || $plan->uses
+			|| $plan->fixed_result || !$this->staged_binder($fn->return_type_def())) return;
+		foreach ($fn->parameters as $parameter) {
+			if ($parameter->mode === passing_mode::reference || !$this->staged_binder($parameter->type_def())) return;
+		}
 		$statements = $fn->body()->statements;
 		$tail = array_pop($statements);
-		if (!$tail instanceof ast_return_statement || $tail->value?->type_def() !== $type
-			|| $tail->conversion() !== value_conversion::identity) return false;
+		if (!$tail instanceof ast_return_statement || $tail->value?->type_def() !== $fn->return_type_def()
+			|| $tail->conversion() !== value_conversion::identity || !$this->named_stage_source($tail->value)) return;
 		foreach ($statements as $local) {
-			if ($local::class !== ast_local_declaration::class || $local->type_def() !== $type
-				|| $local->initialization() !== value_conversion::identity || $local->initializer::class !== ast_name_expression::class
-				|| $local->initializer->type_def() !== $type || !$local->initializer->local_binding() instanceof ast_local_binding) return false;
+			if ($local::class !== ast_local_declaration::class || !$this->staged_binder($local->type_def())
+				|| $local->initialization() !== value_conversion::identity || $local->initializer->type_def() !== $local->type_def()
+				|| !$this->named_stage_source($local->initializer)) return;
 		}
-		$result = $tail->value;
-		if ($result::class === ast_name_expression::class) return $result->local_binding() instanceof ast_local_binding;
-		if ($result::class !== ast_call_expression::class || $result->receiver || !$result->has_direct_signature()
-			|| count($result->arguments) !== 1 || $result->conversion(0) !== value_conversion::identity
-			|| !($call = $result->implementation()) instanceof generic_call_binding) return false;
-		$input = $result->arguments[0];
-		return count($call->generic_arguments) === 1 && $call->parameter_type(0) === $type
-			&& $call->generic_family->declaration()->parameters[0]->mode !== passing_mode::reference
-			&& $input::class === ast_name_expression::class && $input->local_binding() instanceof ast_local_binding;
+		$plan->allow_staged_scratch();
+	}
+
+	private function staged_binder(type_definition $type): bool
+	{
+		return $type instanceof generic_parameter_type && in_array($type, $this->binders, true)
+			&& $type->promises(Generic_Capabilities::ELEMENT) && !$type->promises(Generic_Capabilities::INTEGER);
+	}
+
+	/** A direct call may construct the slot after evaluating its named operands in source order. */
+	private function named_stage_source(ast_expression $value): bool
+	{
+		if ($value::class === ast_name_expression::class) return $value->local_binding() instanceof ast_local_binding;
+		if ($value::class !== ast_call_expression::class || $value->receiver !== null || !$value->has_direct_signature()
+			|| !($call = $value->implementation()) instanceof generic_call_binding) return false;
+		$parameters = $call->generic_family->declaration()->parameters;
+		if (count($value->arguments) !== count($parameters)) return false;
+		foreach ($value->arguments as $i => $argument) {
+			if ($argument::class !== ast_name_expression::class || !$argument->local_binding() instanceof ast_local_binding
+				|| !$this->staged_binder($argument->type_def()) || $argument->type_def() !== $call->parameter_type($i)
+				|| $parameters[$i]->mode === passing_mode::reference || $value->conversion($i) !== value_conversion::identity) return false;
+		}
+		return true;
 	}
 
 	/** STATIC METHODS */

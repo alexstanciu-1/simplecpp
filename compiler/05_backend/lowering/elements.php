@@ -344,7 +344,7 @@ trait Lowered_Elements
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		if ($plan->staged_scratch) {
-			if ($value::class !== ast_name_expression::class || $descriptor !== 'd0') {
+			if (!isset($plan->projections()[$descriptor]) || !in_array($value::class, [ast_name_expression::class, ast_call_expression::class], true)) {
 				throw new \LogicException('Unqualified shared scratch acquisition');
 			}
 			$this->function->staged_storage[$slot->name] = true;
