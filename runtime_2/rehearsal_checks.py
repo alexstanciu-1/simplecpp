@@ -92,3 +92,60 @@ def provider(work,root,check,build):
     check(client,out='MIXED',name='role_edit')
     assert binary.read_bytes()==saved
     assert not check(client,out='MIXED',name='role_edit')['linked']
+
+
+def file_invocations(case,verify_ir,work,module,check,build):
+    app=work/'app'
+    before=module.copy()
+    module.update(entry='main.phs',sources=['main.phs','setup.phs','other.phs'])
+    setup=app/'setup.phs'
+    other=app/'other.phs'
+    other.write_text('include as ():void;echo "T";')
+    prefix='function mark(int $n):int {echo "A",$n;return 4/$n;} '
+    start="require_once 'setup.phs',mark(1);"
+    skip="require_once './setup.phs',mark(9);"
+    second="require_once 'other.phs';"
+    try:
+        setup.write_text('include as (int $n): void;echo "S",$n;')
+        case('file_claim',prefix+start+skip+second,out='A1S4T')
+        def repeated(entry):
+            return entry.replace('define i32 @main(', 'define i32 @subject(')+'''
+define i32 @main(i32 %argc, ptr %argv) {
+  %first = call i32 @subject(i32 %argc, ptr %argv)
+  %second = call i32 @subject(i32 %argc, ptr %argv)
+  %status = or i32 %first, %second
+  ret i32 %status
+}
+'''
+        verify_ir('file_claim',0,'A1S4TA1S4T','',repeated)
+        reordered=prefix+second+start+skip
+        current=check(reordered,out='TA1S4',name='file_claim')
+        clean=check(reordered,out='TA1S4',name='file_clean')
+        assert units(work,'file_claim')==units(work,'file_clean')
+        assert Path(current['executable']).read_bytes()==Path(clean['executable']).read_bytes()
+        assert not check(reordered,out='TA1S4',name='file_claim')['linked']
+        case('file_arg_retry',prefix+"""
+            try{require_once 'setup.phs',mark(0);}
+            finally{require_once './setup.phs',mark(2);require_once 'setup.phs',mark(9);}
+        """,1,'A0A2S2','division_by_zero\n')
+        setup.write_text('include as (int $n): void;echo "S",$n;$m=4/$n;')
+        case('file_body_retry',"""
+            try{require_once 'setup.phs',0;}finally{require_once './setup.phs',2;}
+        """,1,'S0S2','division_by_zero\n')
+        setup.write_text("""include as (int $n):void;function nestedArg():int {echo "bad";return 2;}
+                            echo "R";require_once 'setup.phs',nestedArg();""")
+        case('file_recursive',"require_once 'setup.phs',1;",1,'R','Recursive require_once\n')
+        setup.write_text('include as (int $a,int $b):int;return $a*10+$b;')
+        case('file_require',prefix+"echo require __DIR__ . '/setup.phs',mark(2),mark(1);",out='A2A124')
+    finally:
+        module.clear()
+        module.update(before)
+        setup.unlink()
+        other.unlink()
+
+    library=work/'private_files'
+    library.mkdir()
+    (library/'module.json').write_text(json.dumps(dict(name='private_files',kind='library',sources=['src.phs','init.phs'],general_api=True)))
+    (library/'src.phs').write_text("export function prepare():int {require_once 'init.phs';return 1;}")
+    (library/'init.phs').write_text('include as ():void;echo "L";')
+    build('', 'private_file_package',library,reject='Unsupported library initialization')

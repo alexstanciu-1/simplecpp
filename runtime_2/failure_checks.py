@@ -43,6 +43,8 @@ def verify(check, build, work, root, sanitized=False, *, module):
         if sanitized:
             verify_ir(name,code,out,err)
 
+    from rehearsal_checks import file_invocations
+    file_invocations(case,verify_ir,work,module,check,build)
     from scalar_checks import verify as scalar_checks
     scalar_checks(case)
     from scalar_checks import dense_widths, divisions

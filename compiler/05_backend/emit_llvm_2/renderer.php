@@ -196,7 +196,7 @@ final class Llvm2_Renderer
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
-				'shared' => 'ptr',
+				'shared', 'file_link' => 'ptr',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
@@ -318,6 +318,21 @@ final class Llvm2_Renderer
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::file_enter:
+				$this->globals['file_states'] = "@r2.files = hidden thread_local(localexec) global ptr null\n";
+				$prior = '%invocation.' . $this->next++;
+				return "  $prior = load ptr, ptr @r2.files\n  store ptr $prior, ptr $a\n  store ptr $b, ptr @r2.files\n";
+			case scalar_opcode::file_try:
+				$this->globals['file_states'] ??= "@r2.files = external hidden thread_local(localexec) global ptr\n";
+				// Claim before argument evaluation. State 2 skips both arguments and body.
+				return "  $id.table = load ptr, ptr @r2.files\n  $id.slot = getelementptr i8, ptr $id.table, i64 $b\n"
+					. "  $id.state = load i8, ptr $id.slot\n  $id.valid = icmp ne i8 $id.state, 1\n"
+					. $this->checked("$id.valid", 'Recursive require_once')
+					. "  $id.run = icmp eq i8 $id.state, 0\n  $id.claim = select i1 $id.run, i8 1, i8 2\n"
+					. "  store i8 $id.claim, ptr $id.slot\n  store ptr $id.slot, ptr $a\n  $id = zext i1 $id.run to i64\n";
+			case scalar_opcode::file_finish:
+				$slot = '%attempt.' . $this->next++;
+				return "  $slot = load ptr, ptr $a\n  store i8 2, ptr $slot\n";
 			case scalar_opcode::union_require:
 				$active = '%active.' . $this->next++;
 				return "  $active = icmp eq i64 $a, $b\n" . $this->checked($active, 'inactive_union_member');

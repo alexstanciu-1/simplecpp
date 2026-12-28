@@ -397,3 +397,16 @@ aggregate. Four grouped probes passed for overlaid addresses, member
 sizes, record copies and returns, inactive nested updates, empty storage
 and preserving the prior member on a failed checked conversion. The
 existing admission gate for a union as a buffer element remains in place.
+
+### Invocation-local file execution
+
+The lowered entry table, traversal-order index and cleanup actions already
+describe application-local file attempts. Local-executable TLS holds only
+the current table address. The entry guard restores it on exit. Trial
+general TLS generated an additional loader import, while local-executable
+TLS kept only libc. Existing library preparation rejects file bodies.
+Nine focused builds covered one denial and eight runs including reordered
+slots, clean and incremental equivalence, a warm build, repeated aliases,
+argument and body retries through finally, recursive rejection and ordinary
+value-returning require. A separate IR driver invoked the same compiled
+entry twice, with a fresh table each time.
