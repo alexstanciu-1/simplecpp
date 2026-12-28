@@ -114,6 +114,17 @@ def verify(stage, work, control, frozen_matrix):
     assert result == (0, expected, b''), result
     assert observe(stage, full, arguments=('first',)) == (1, b'F12', b'division_by_zero\n')
     assert observe(stage, full, arguments=('first', 'second')) == (1, b'N20', b'division_by_zero\n')
+    for kind, declared, producer, message in (
+        ('plain', 'Color', 'color(true)', b'color error'),
+        ('nullable', '?Color', 'maybe_color(2)', b'maybe error'),
+    ):
+        failed = fixture(work, f'failed_{kind}_enum_extraction', {'color.phs': PROVIDER, 'main.phs': f'''
+$held = {producer};
+try {{ $value {declared} = $held; echo "unexpected value"; }}
+catch (Exception $error) {{echo "unexpected catch";}}
+finally {{echo $held->error()->get_message();}}
+'''})
+        assert observe(stage, failed) == (1, message, b'carrier_no_value\n')
     units = [path.read_text() for path in (full / '.scpp/debug/compiler/generated').glob('llvm-*.ll')]
     owner = next(unit for unit in units if 'define i64 @fn_color(' in unit)
     caller = next(unit for unit in units if 'define i32 @main(' in unit)

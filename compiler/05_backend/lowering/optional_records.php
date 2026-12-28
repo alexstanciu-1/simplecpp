@@ -630,16 +630,10 @@ trait Lowered_Optional_Records
 		return $operand->slot->payload;
 	}
 
-	/** Match checked access to the selected carrier's extraction contract. */
+	/** Check the outer state before exposing the inline payload. */
 	private function require_aggregate_success(lowered_carrier_operand $operand): void
 	{
-		$slot = $operand->slot;
-		$service = $this->function->layouts[$slot->storage->type]->checked_result_service;
-		if ($service !== null && !in_array($service, ['authored-result-owner', 'authored-unique-results',
-			'authored-result-vector-string', 'authored-result-nullable-int', 'authored-result-nullable-bool',
-			'authored-result-nullable-float', 'authored-result-nullable-string'], true)) {
-			$this->function->instructions[] = new lowered_root_result_error(root_result_error_operation::extract, $slot->error, present: $slot->present);
-		} else $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+		$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}
 
 	/** A staged operand has already passed any outer result check. Otherwise project at its read site. */

@@ -249,6 +249,16 @@ echo "N",isset($item);
 try {take($item,$err,$ok)=relay_maybe_result_item(7,0);}
 finally {echo "X",isset($item);}
 ''', code=1, out='D7FD7Xfalse', err='division_by_zero\n')
+        for variant, declared, producer in (
+            ('inline', 'ResultItem', 'make_result_item(0)'),
+            ('nullable', '?ResultItem', 'maybe_result_item(0)'),
+        ):
+            case(f'authored_{variant}_record_failed_extraction', f'''
+$held = {producer};
+try {{ $value {declared} = $held; echo "unexpected value"; }}
+catch (Exception $error) {{echo "unexpected catch";}}
+finally {{echo $held->error()->get_message();}}
+''', code=1, out='candidate failed', err='carrier_no_value\n')
         for scalar, value in (('float', '-17.5'), ('bool', 'false')):
             case('authored_nullable_'+scalar, f'''$kept ?{scalar}=null;
 take($kept,$reason,$ok)=authored_nullable_{scalar}(1);

@@ -40,14 +40,12 @@ enum root_result_error_operation
 {
 	case validate;
 	case read;
-	case extract;
 }
 
 final class lowered_root_result_error implements lowered_operation
 {
 	public function __construct(public private(set) root_result_error_operation $operation,
-		public private(set) scalar_place $error, public private(set) ?scalar_place $destination = null,
-		public private(set) ?scalar_place $present = null)
+		public private(set) scalar_place $error, public private(set) ?scalar_place $destination = null)
 	{
 	}
 
