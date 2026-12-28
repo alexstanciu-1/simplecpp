@@ -56,6 +56,10 @@ final class Library_Build
 				$session->type_availability->bind_runtime_filesystem($filesystem);
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}
+			if (($process = $loader->runtime_process_package()) !== null) {
+				$session->type_availability->bind_runtime_process_peak_usage($process);
+				$session->entry->dependencies['runtime-process'] = $session->modules['runtime-process'];
+			}
 			if (($datetime = $loader->runtime_datetime_package()) !== null) {
 				$clock = $loader->runtime_datetime_clock_package();
 				$session->type_availability->bind_runtime_datetime($datetime, $clock);

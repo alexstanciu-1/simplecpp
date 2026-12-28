@@ -121,6 +121,14 @@
     "nanos_offset": 8,
     "interrupted": 4
   },
+  "process_peak_rss": {
+    "selector": 0,
+    "record_size": 144,
+    "record_alignment": 8,
+    "peak_offset": 32,
+    "peak_size": 8,
+    "peak_signed": true
+  },
   "filesystem_status": {
     "stat_bytes": 144,
     "stat_alignment": 8,
@@ -182,6 +190,7 @@
     "datetime-local-calendar",
     "filesystem-read",
     "filesystem-write",
+    "process-peak-rss",
     "filesystem-status",
     "filesystem-measure",
     "filesystem-mutation",
@@ -263,6 +272,7 @@
     "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_write": ["fwrite", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_read_error": ["ferror", "i32", ["ptr"]],
+    "process_peak_getrusage": ["getrusage", "i32", ["i32", "ptr"]],
     "filesystem_fstatat": ["fstatat", "i32", ["i32", "ptr", "ptr", "i32"]],
     "filesystem_rename": ["rename", "i32", ["ptr", "ptr"]],
     "filesystem_mkdir": ["mkdir", "i32", ["ptr", "i32"]],

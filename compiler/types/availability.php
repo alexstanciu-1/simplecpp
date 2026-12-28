@@ -33,6 +33,9 @@ final class type_availability
 	private ?array $runtime_datetime_date = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_datetime_local_calendar = null;
+	private ?runtime_function $runtime_process_peak_rss = null;
+	/** @var array{runtime_function,array<int,library_function>}|null */
+	private ?array $runtime_process_peak_usage = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -207,6 +210,28 @@ final class type_availability
 			throw new \RuntimeException('Conflicting Runtime 2 PHP date provider');
 		}
 		$this->runtime_datetime_date = Authored_Roles::runtime_datetime_date($package);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Admit the process observation only during private peak RSS publication. */
+	public function bind_runtime_process_peak_rss(): void
+	{
+		if ($this->library !== 'runtime-process' || $this->runtime_process_peak_rss !== null) {
+			throw new \LogicException('Expected an unbound private Runtime 2 peak RSS publisher');
+		}
+		$this->runtime_process_peak_rss = new runtime_function('process_peak_rss_kib', [],
+			type_int64::instance(), 'process.peak_rss_kib', '', service_name: 'process-peak-rss');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-peak-rss');
+	}
+
+	/** Bind the staged PHP peak usage alias and its separately published arities. */
+	public function bind_runtime_process_peak_usage(library_package $package): void
+	{
+		if (!$this->allows('runtime-process') || $this->runtime_process_peak_usage !== null
+			|| isset($this->imports['func:memory_get_peak_usage'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 process peak RSS provider');
+		}
+		$this->runtime_process_peak_usage = Authored_Roles::runtime_process_peak_usage($package);
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
@@ -573,6 +598,9 @@ final class type_availability
 		if ($this->runtime_datetime_date !== null && $source === $this->runtime_datetime_date[0]) {
 			return $this->runtime_datetime_date[1][$arity] ?? null;
 		}
+		if ($this->runtime_process_peak_usage !== null && $source === $this->runtime_process_peak_usage[0]) {
+			return $this->runtime_process_peak_usage[1][$arity] ?? null;
+		}
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -598,6 +626,7 @@ final class type_availability
 		if ($flavor === flavor::php && isset($this->runtime_datetime_clock[$key])) {
 			return $this->runtime_datetime_clock[$key];
 		}
+		if ($flavor === flavor::php && $key === 'func:process_peak_rss_kib') return $this->runtime_process_peak_rss;
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
 		if ($flavor === flavor::php) {
@@ -625,6 +654,9 @@ final class type_availability
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
+		}
+		if ($flavor === flavor::php && $key === 'func:memory_get_peak_usage' && $this->runtime_process_peak_usage !== null) {
+			return $this->runtime_process_peak_usage[0];
 		}
 		if ($flavor === flavor::php && $key === 'func:date' && $this->runtime_datetime_date !== null) {
 			return $this->runtime_datetime_date[0];

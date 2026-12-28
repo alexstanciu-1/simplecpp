@@ -512,6 +512,21 @@ export is used.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/date_check.py" date-verification
 ```
 
+## Staged PHP peak resident memory
+
+On Linux x86-64, run `php8.5 publish_process_peak_rss.php --activate` in a
+staged installation. Projects explicitly selecting `process` gain PHP
+`memory_get_peak_usage([bool]): int` without a `general_api` grant. Each
+call observes peak RSS through `getrusage(RUSAGE_SELF)`. The optional
+boolean is evaluated once and either value selects the same observation.
+A successful measurement converts KiB to bytes. A failed host call returns
+zero.
+
+This opt-in process package is a partial profile containing only the peak
+RSS operation. Selection defaults stay unchanged. Pass an absolute archive
+output directory instead of `--activate` to publish an ordinary archive
+without adding a module selection to the installation.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

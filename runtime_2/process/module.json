@@ -1,0 +1,5 @@
+{
+    "name": "runtime-process",
+    "kind": "library",
+    "sources": ["peak.phs"]
+}

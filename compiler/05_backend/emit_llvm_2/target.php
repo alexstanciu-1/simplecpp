@@ -73,6 +73,22 @@ final class Llvm2_Target
 		return $clock;
 	}
 
+	/** Match the verified Linux resource-usage record and the single observation call.
+	 * @return array{selector:int,record_size:int,record_alignment:int,peak_offset:int,peak_size:int,peak_signed:bool}
+	 */
+	public static function process_peak_rss(): array
+	{
+		$facts = self::facts();
+		$usage = $facts['process_peak_rss'] ?? null;
+		if ($usage !== [
+			'selector' => 0, 'record_size' => 144, 'record_alignment' => 8,
+			'peak_offset' => 32, 'peak_size' => 8, 'peak_signed' => true,
+		] || ($facts['external']['process_peak_getrusage'] ?? null) !== ['getrusage', 'i32', ['i32', 'ptr']]) {
+			throw new \RuntimeException('Incompatible private Runtime 2 peak RSS facts');
+		}
+		return $usage;
+	}
+
 	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
 	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
@@ -152,6 +168,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/mutation.php')
 			. hash_file('sha256', __DIR__ . '/returns.php')
 			. hash_file('sha256', __DIR__ . '/datetime.php')
+			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')

@@ -244,6 +244,29 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-date', synchronous_reader: true), $targets];
 	}
 
+	/** Verify the two independently delivered arities of the PHP peak RSS alias.
+	 * @return array{runtime_function,array<int,library_function>}
+	 */
+	public static function runtime_process_peak_usage(library_package $package): array
+	{
+		$integer = type_int64::instance();
+		$bool = type_bool::instance();
+		$invalid = new \RuntimeException('Incompatible Runtime 2 process peak RSS exports');
+		if (count($package->exports) !== 2 || $package->records || !in_array('process-peak-rss', $package->services ?? [], true)) {
+			throw $invalid;
+		}
+		$plain = $package->exports['func:process\\peak_rss'] ?? null;
+		$flag = $package->exports['func:process\\peak_rss_flag'] ?? null;
+		if (!$plain instanceof library_function || $plain->parameters !== [] || $plain->return_type_def() !== $integer
+			|| !$flag instanceof library_function || $flag->parameters !== [$bool] || $flag->parameter_names !== ['real_usage']
+			|| $flag->return_type_def() !== $integer || $flag->is_reference(0) || $flag->is_const_reference(0)) {
+			throw $invalid;
+		}
+		$source = new runtime_function('memory_get_peak_usage', [$bool], $integer, $flag->symbol, '',
+			required_parameters: 0, required_module: 'runtime-process', php_exact_inputs: 1);
+		return [$source, [0=>$plain, 1=>$flag]];
+	}
+
 	/** Select the fixed arities of the installed fields roles.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */

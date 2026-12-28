@@ -454,6 +454,11 @@ final class Module_Loader
 		return in_array('filesystem', $this->runtime_requested, true) ? $this->installed_runtime_package('filesystem', 'filesystem') : null;
 	}
 
+	public function runtime_process_package(): ?library_package
+	{
+		return in_array('process', $this->runtime_requested, true) ? $this->installed_runtime_package('process', 'process') : null;
+	}
+
 	public function runtime_datetime_package(): ?library_package
 	{
 		return in_array('datetime', $this->runtime_requested, true)

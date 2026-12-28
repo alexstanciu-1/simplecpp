@@ -22,6 +22,7 @@ require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/entry.php';
 require_once __DIR__ . '/datetime.php';
 require_once __DIR__ . '/filesystem.php';
+require_once __DIR__ . '/process_peak_rss.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -47,6 +48,7 @@ final class Llvm2_Renderer
 	use Llvm2_Entry;
 	use Llvm2_Datetime;
 	use Llvm2_Filesystem;
+	use Llvm2_Process_Peak_Rss;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -728,6 +730,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.arguments') return $this->entry_arguments($step->result, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'process.peak_rss_kib') return $this->process_peak_rss_kib($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.realtime_parts') return $this->datetime_realtime_parts($step, $id);
