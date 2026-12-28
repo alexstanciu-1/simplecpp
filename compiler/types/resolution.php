@@ -360,8 +360,7 @@ final class Type_Resolution
 				$key = $node->parent->symbol_key();
 			}
 		}
-		$entry = $symbols->entry($key);
-		$dependencies?->watch($entry, $watcher);
+		$entry = self::type_symbol($file, $key, $symbols, $watcher, $dependencies);
 		$record = $entry->declaration();
 		if ($record instanceof ast_generic_record_declaration) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
@@ -381,6 +380,21 @@ final class Type_Resolution
 				$file->type_availability->unavailable_type($target, $module));
 		}
 		return self::core_class($syntax->root(), $syntax->name);
+	}
+
+	/** An application declaration wins. Keep watching its name while the opt-in alias is in use. */
+	private static function type_symbol(ast_file_node $file, string $key, scope $symbols, dependency_watcher $watcher,
+		?Dependency_Watches $dependencies): symbol_entry
+	{
+		$entry = $symbols->entry($key);
+		$dependencies?->watch($entry, $watcher);
+		if (!str_starts_with($key, 'class:')) return $entry;
+		$types = $file->type_availability;
+		$family = $types->source_collection_alias(substr($key, strlen('class:')));
+		if ($family === null || $entry->declaration() !== null) return $entry;
+		$provider = $symbols->entry($types->collection_symbol($family));
+		$dependencies?->watch($provider, $watcher);
+		return $provider;
 	}
 
 	/** Core-class fallback follows imports and honors a source declaration found by the caller. */
@@ -449,8 +463,8 @@ final class Type_Resolution
 			$arity = count($record_family->generic_parameters);
 		} elseif ($arity === null && $child !== null && !$child->next_sibling instanceof ast_extent_reference
 			&& $symbols !== null && $watcher !== null && $syntax->source()->flavor === flavor::php) {
-			$family_symbol = $symbols->entry($syntax->lexical_root()->type_key($family));
-			$dependencies?->watch($family_symbol, $watcher);
+			$file = $syntax->lexical_root();
+			$family_symbol = self::type_symbol($file, $file->type_key($family), $symbols, $watcher, $dependencies);
 			$origin = $family_symbol->declaration();
 			if ($origin instanceof ast_generic_record_declaration) {
 				$record_family = $origin;

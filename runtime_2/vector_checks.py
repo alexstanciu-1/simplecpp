@@ -1,5 +1,6 @@
 """Private authored vector, descriptor forwarding, rollback and module invalidation."""
 import json
+from pathlib import Path
 from generic_checks import bodies
 from managed_checks import LONG, FAILURE
 
@@ -34,6 +35,8 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
     config=work/'config.json'
     original=config.read_bytes()
     build('$v vector<int>;',reject='Type does not accept arguments: vector')
+    build('$v RuntimeVector<int>;',reject='Type does not accept arguments: RuntimeVector')
+    build('$h RuntimeHash<int,int>;',reject='Type does not accept arguments: RuntimeHash')
     options=json.loads(original)
     options['runtime_sources']=['collections']
     config.write_text(json.dumps(options))
@@ -45,6 +48,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from nullable_vector_checks import verify as nullable_vectors
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
+        collection_names(case,work,build,check,module)
         composition(case,verify_ir,inject,work,build,check)
         from composition_checks import selected_destinations, owner_policies, mutation_trace
         owner_policies(case,verify_ir,inject,work)
@@ -199,9 +203,52 @@ def standard(case, verify_ir, inject, work, build):
     for source,error in [
         ('function f(const vector<int> &$v):void {$v->append(1);}', 'Cannot write through read-only reference'),
         ('$v vector<int> = [1];foreach($v as &$x){$v->clear();}', 'Cannot structurally mutate'),
-        ('data struct RuntimeVector<T> {public T $item;} $v vector<int>;', 'Duplicate struct'),
     ]:
         build(source,reject=error)
+
+def collection_names(case,work,build,check,module):
+    case('standard_hidden', '''
+        class RuntimeVector {public int $id;}
+        class RuntimeHash {public int $id;}
+        $v=new RuntimeVector();$v->id=19;$h=new RuntimeHash();$h->id=23;
+        $items vector<RuntimeVector>; $items[]=$v;
+        $map hash<RuntimeHash,int>; $map[1]=$h;
+        echo $items[0]->id,$map[1]->id;
+    ''', out='1923')
+    case('standard_imported_compatibility', '''
+        namespace Client {
+            use RuntimeVector as RawVector;
+            use RuntimeHash as RawHash;
+            use vector as CanonicalVector;
+            use hash as CanonicalHash;
+            function update(RawVector<int> &$items, RawHash<int,int> &$table):void {$items[]=9;$table[1]=8;}
+            $items CanonicalVector<int>;
+            $table CanonicalHash<int,int>;
+            update($items,$table);
+            echo $items[0],$table[1];
+        }
+    ''', out='98')
+    build('class RuntimeVector {} class RuntimeVector {}',reject='Duplicate struct')
+    saved=module.copy()
+    helper=work/'app/local_collection_name.phs'
+    try:
+        module.update(entry='main.phs',sources=['main.phs',helper.name])
+        source='$p RuntimeVector<int>;$v vector<int>=[31];echo $p->size(),"|",$v[0];'
+        helper.write_text('// No application declaration owns the compatibility name.\n')
+        check(source,out='0|31',name='standard_alias_owner')
+        helper.write_text('data struct RuntimeVector<T>{public T $item;public function size():int{return 77;}}')
+        changed=check(source,out='77|31',name='standard_alias_owner')
+        assert changed['linked']
+        helper.write_text('data struct RuntimeVector<T>{public T $item;}')
+        build(source,name='standard_alias_owner',reject='Unknown method :generic_record:RuntimeVector')
+        helper.write_text('// No application declaration owns the compatibility name.\n')
+        restored=check(source,out='0|31',name='standard_alias_owner')
+        clean=check(source,out='0|31',name='standard_alias_owner_clean')
+        assert Path(restored['executable']).read_bytes()==Path(clean['executable']).read_bytes()
+    finally:
+        module.clear()
+        module.update(saved)
+        helper.unlink()
 
 def composition(case, verify_ir, inject, work, build, check):
     case('nested_copy','''

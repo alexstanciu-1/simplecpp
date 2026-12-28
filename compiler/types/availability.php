@@ -46,6 +46,8 @@ final class type_availability
 	/** @var array<string,int> Internal grants validated by the active SDK. */
 	public private(set) array $collection_access = [];
 	public private(set) bool $explicit_collections = false;
+	/** Host-attached definitions bind by canonical role outside the application class namespace. */
+	private bool $private_collection_symbols = false;
 	public private(set) ?string $interface_digest = null;
 
 	/** @var bool[] Native owning membership index; no module or session references. */
@@ -111,7 +113,9 @@ final class type_availability
 	public function bind_source_collections(array $profile): void
 	{
 		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
+		$this->private_collection_symbols = true;
 		$this->bind_collection_roles($profile, true);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols');
 	}
 
 	/** Bind the selected families and fingerprint their shared access contracts. @param array<string,mixed> $profile */
@@ -136,7 +140,16 @@ final class type_availability
 	/** Explicit imports and the canonical spelling reference a single stable entry. */
 	public function collection_symbol(string $family): string
 	{
-		return $this->explicit_collections ? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
+		return $this->explicit_collections && !$this->private_collection_symbols
+			? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
+	}
+
+	/** Expose the legacy spelling only in a host-selected source collection profile. */
+	public function source_collection_alias(string $name): ?string
+	{
+		if (!$this->private_collection_symbols) return null;
+		$family = array_search($name, $this->standard_collections, true);
+		return $family === false ? null : $family;
 	}
 
 	/** @param array<string,true> $products Grant only private type spelling to the reconstructed declarations. */

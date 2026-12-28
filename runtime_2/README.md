@@ -173,8 +173,10 @@ echo $v->size();
 The example prints 2. Source selection accepts a fixed package name. It cannot
 grant application code access to repeated construction or catalog failures.
 The compiler tracks the installed source in the ordinary build graph. The
-implementation spelling RuntimeVector<T> denotes the same application as
-vector<T>. Both use shared source methods. The package supports int, byte,
+opt-in profile also accepts `RuntimeVector<T>` and `RuntimeHash<V,K>` when
+no application declaration owns that name. These spellings select the same
+shared source methods as `vector<T>` and `hash<V,K>`. The canonical spellings
+always select the configured provider. The package supports int, byte,
 bool, float and string elements. It also composes qualified inline records,
 exact strong handles and nested compact vectors. Copies own independent
 dense storage and retain shared identity. Generic relays use the settled

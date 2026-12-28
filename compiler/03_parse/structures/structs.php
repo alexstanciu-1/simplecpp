@@ -343,9 +343,12 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** Implicit SDK declarations do not occupy the application's class namespace. */
 	public function symbol_key(): string
 	{
-		if (isset($this->parent->type_availability->layout_products[$this->short_name])) return 'layout:' . $this->name();
-		return $this->standard_family === null ? parent::symbol_key()
-			: $this->root()->type_availability->collection_symbol($this->standard_family);
+		$types = $this->parent->type_availability ?? null;
+		if (isset($types->layout_products[$this->short_name])) return 'layout:' . $this->name();
+		if ($this->standard_family !== null) return $this->root()->type_availability->collection_symbol($this->standard_family);
+		$source = $types?->source_collection;
+		if ($source !== null && $this->name() === $types->standard_collections[$source]) return $types->collection_symbol($source);
+		return parent::symbol_key();
 	}
 
 	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_parameter_type[] */

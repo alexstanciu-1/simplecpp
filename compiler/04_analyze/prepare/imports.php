@@ -55,6 +55,7 @@ final class Import_Preparation
 					'func' => $function !== null,
 					'const' => $file->type_availability->runtime_constant($key, $file->source()->flavor) !== null,
 					'class' => $import->target === type_registry::exception()?->name || $import->target === Stringable_Contract::NAME
+						|| $file->type_availability->source_collection_alias($import->target) !== null
 						|| ($file->source()->flavor === flavor::php && Type_Resolution::registered_builtin($import->target, $file->type_availability)),
 				};
 				if (!$runtime) continue;
