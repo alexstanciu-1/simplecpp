@@ -284,10 +284,11 @@ final class Authored_Roles
 			'cpp:func:join' => [$join_cpp, $roles['cpp:func:join']],
 			'js:vector<string>:join' => [$join_js, $roles['js:vector<string>:join']],
 		];
-		$exports = array_unique(array_merge(...array_column($operations, 1)));
 		$invalid = new \RuntimeException('Incompatible Runtime 2 fields exports');
 		$services = $package->services ?? [];
-		if ($package->records || count($package->exports) !== count($exports) || !isset($package->providers['collections'])
+		// Ordinary exports remain available through an explicit package import. Only the fixed table grants roles.
+		if ($package->records || array_any($package->exports, static fn($export) => !$export instanceof library_function)
+			|| !isset($package->providers['collections'])
 			|| !in_array('canonical-string', $services, true) || in_array('authored-root-throw', $services, true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $key => [$source, $names]) {

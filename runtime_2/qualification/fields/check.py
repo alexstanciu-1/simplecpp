@@ -71,6 +71,47 @@ def inspect_archive():
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
     return metadata, archive
 
+def verify_authored_export(frozen_split):
+    source = stage/'fields/roles.phs'
+    original_source = source.read_bytes()
+    manifest = package/'module.json'
+    original_manifest = manifest.read_bytes()
+    configured_catalog = catalog.read_bytes()
+    try:
+        source.write_bytes(original_source + br'''
+export function label_at(const vector<string> &$values, int $index):string {
+    return $values[$index];
+}
+''')
+        generation = call(stage/'publish_fields.php', expected=None).decode().strip()
+        published = json.loads((package/generation/'interface.json').read_text())
+        row = published['functions'][r'fields\label_at']
+        assert row['result'] == 'string' and row['abi'] == 'managed-v1'
+        assert row['parameters'] == [dict(name='values', mode='readonly_reference', type='vector<string>'),
+                                     dict(name='index', mode='value', type='int64')]
+        detached = work/'detached-authored-fields'
+        shutil.copytree(package/generation, detached/generation)
+        shutil.copyfile(manifest, detached/'module.json')
+        launch(frozen_split, expected=b'4b')
+        deny('unbound-authored-fields-export', r'fields\label_at(["label"],0);', r'Unknown function: fields\label_at')
+        catalog.write_bytes(original_catalog)
+        client = create('installed-authored-fields-export', r'''
+            $labels vector<string> = ["first", "a managed label from the installed fields archive"];
+            $label = \fields\label_at(index:1,values:$labels);
+            $labels->clear();
+            echo $label;
+        ''', {'runtime-fields': {'path': str(detached)}})
+        for _ in range(2):
+            launch(client, expected=b'a managed label from the installed fields archive')
+        generated = client/'.scpp/debug/compiler/generated'
+        link = json.loads((generated/'llvm-manifest.json').read_text())
+        assert len(link['link_inputs']) == 1 and Path(link['link_inputs'][0]).parent == detached/generation
+        assert not any(link[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    finally:
+        source.write_bytes(original_source)
+        manifest.write_bytes(original_manifest)
+        catalog.write_bytes(configured_catalog)
+
 def verify_csv():
     program = (here/'csv.phs').read_text()
     expected = (
@@ -309,6 +350,7 @@ try:
         verify_queue(archive)
     finally:
         occupied.rename(stage/'fields-build/source')
+    verify_authored_export(frozen_split)
 finally:
     catalog.write_bytes(original_catalog)
 
