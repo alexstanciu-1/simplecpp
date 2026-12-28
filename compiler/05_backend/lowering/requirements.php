@@ -78,7 +78,12 @@ final class Runtime_Requirements
 	public function layouts(array $layouts): void
 	{
 		foreach ($layouts as $layout) {
-			if ($layout->provider || $layout->union_words || $layout->optional_payload !== null) $this->need('storage:' . $layout->name, 'composed layout');
+			if ($layout->optional_payload !== null && array_keys($layout->fields) === ['present', 'payload']
+				&& $this->provides('optional-records')) {
+				$this->need('optional-records', 'composed layout');
+			} elseif ($layout->provider || $layout->union_words || $layout->optional_payload !== null) {
+				$this->need('storage:' . $layout->name, 'composed layout');
+			}
 			foreach ($layout->fields as $field => $kind) {
 				if ($layout->sparse_field($field)) $this->need('sparse-storage', $layout->name);
 				$this->storage($kind, $layouts, $layout->buffer_slot($field), "$layout->name.$field");

@@ -143,6 +143,15 @@ IR;
 			. "  br i1 %armed, label %authored, label %fields\nauthored:\n";
 		if ($drop) $text .= '  call void ' . $this->authored_drop($drop) . "(ptr %self)\n";
 		$text .= "  br label %fields\nfields:\n";
+		// Inactive backing fields still own their physical resources. Only
+		// a published payload is entitled to the authored destructor.
+		if ($layout?->optional_payload !== null && ($member = $this->function->destructors[$layout->fields['payload']] ?? null)) {
+			$text .= "  %present = getelementptr $type, ptr %self, i32 0, i32 {$layout->indices['present']}\n"
+				. "  %status = load i64, ptr %present\n  %live = icmp ne i64 %status, 0\n"
+				. "  br i1 %live, label %retire, label %members\nretire:\n  store i64 0, ptr %present\n"
+				. "  %payload = getelementptr $type, ptr %self, i32 0, i32 {$layout->indices['payload']}\n"
+				. '  call void ' . $this->authored_drop($member) . "(ptr %payload)\n  br label %members\nmembers:\n";
+		}
 		foreach ($layout?->release_fields($this->records) ?? [] as $field => $kind) {
 			$i = $layout->indices[$field];
 			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n";

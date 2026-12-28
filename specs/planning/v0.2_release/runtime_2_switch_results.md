@@ -264,3 +264,16 @@ The owner header still has no erased interface table. Passing an object to
 `lowered_interface_lookup` and remains unsupported. Keep the existing
 abstract-method rejection. Review erased lookup separately before expanding
 the exact strong-owner layout.
+
+### Existing inline nullable record layout
+
+The target now checks the existing present/payload layout structurally
+instead of requesting one service per record name. Field requirements still
+apply recursively. Absence takes the ordinary `carrier_no_value` failure edge.
+A focused heap case caught an omitted authored destructor. Final release now
+clears presence before invoking the payload destructor and still retires
+the physical members. Seven grouped builds passed, including absence,
+clearing, self-replacement, checked parameters and returns, last strong
+release and three failed acquisitions. Three additional ASan/LSan checks
+were clean. The combined record-read release fixture gets as far as
+`storage:unique`. Scalar carrier publication and result services stay separate.

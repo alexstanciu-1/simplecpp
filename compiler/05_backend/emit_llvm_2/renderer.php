@@ -318,6 +318,9 @@ final class Llvm2_Renderer
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::carrier_checked:
+				return "  $id.live = icmp ne i64 $a, 0\n" . $this->guard("$id.live", 'carrier_no_value')
+					. "  $id = add i64 $b, 0\n";
 			case scalar_opcode::owner_present:
 				return "  $id.handle = load ptr, ptr $a\n  $id.live = icmp ne ptr $id.handle, null\n  $id = zext i1 $id.live to i64\n";
 			case scalar_opcode::owner_same:

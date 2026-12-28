@@ -4,6 +4,7 @@ LONG = 'abcdefghijklmnopqrstuvwxyz'
 
 def verify(case, verify_ir, inject):
     alternatives(case, verify_ir, inject)
+    optional_records(case, verify_ir, inject)
     case('record_direct','''
         struct Entry {public int $a=1;public int $b=2;}
         function make(Entry $v, int $n):Entry{$v->a=8/$n;return $v;}
@@ -347,3 +348,33 @@ def virtual_units(case, module, app, verify_ir, inject):
         module.clear()
         module.update(old)
         base.unlink()
+
+
+def optional_records(case, verify_ir, inject):
+    item = '''
+        struct Item {public string $v="abcdefghijklmnopqrstuvwxyz";public function __destruct(){echo "Z";}}
+        class Box {public ?Item $v;public function __destruct(){echo "P";}}
+    '''
+    case('empty_item',item+'$a=new Box();try{echo $a->v->v;}finally{echo "F";}',
+         1,'FP','carrier_no_value\n')
+    case('cleared_item',item+'$i Item;$a=new Box();$a->v=$i;$a->v=null;',out='ZPZ')
+    case('self_item',item+'$i Item;$a=new Box();$a->v=$i;$a->v=$a->v;',out='ZPZZ')
+    case('published_item',item+'$i Item;$a=new Box();$a->v=$i;echo $a->v->v;',out=LONG+'PZZ')
+    for limit, output in [(1,''),(2,'Z'),(3,'PZ')]:
+        verify_ir('published_item',1,output,'allocation_failed\n',lambda ir: inject(ir,limit))
+    case('checked_item','''
+        struct Entry {public int $n=7;}
+        function make(bool $present):?Entry{if($present){$x Entry;return $x;}return null;}
+        function take_slot(?Entry $s):void{echo $s->n;}
+        $x=make(false);echo isset($x);$x=make(true);take_slot($x);echo isset($x);
+    ''',out='false7true')
+    case('shared_item','''
+        class Child{public function __destruct(){echo "Z";}}
+        struct R{public Child $c;public function __destruct(){echo "N";}}
+        class C{public ?R $v;}
+        $y R;$y->c=new Child();$o=new C();$o->v=$y;
+    ''',out='NNZ')
+    case('returned_item','''
+        struct R{public string $n="abcdefghijklmnopqrstuvwxyz";}
+        function some():?R{$r R;return $r;}$v=some();echo $v->n;
+    ''',out=LONG)
