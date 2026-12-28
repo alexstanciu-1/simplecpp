@@ -565,6 +565,37 @@ with archive
 `ddf1c7c94441fa07e8c9f15352e6bfb08e294ee212747babbb0d39b125ff7b4a`.
 See the [prepared statement evidence](runtime_2_mysqli_statements.md).
 
+On `fc244fd99`, typed PHP `preg_replace_callback` added nullable numbered
+and named capture rows for `PREG_UNMATCHED_AS_NULL`. The joined installed
+gate distinguished missing from present-empty captures, passed detached in
+debug and release, and recovered the prior archive after selection changes.
+The publication is
+`53070c3687d1965acfeb37c12eda0640483d38fd4fe2d5104437b6c0d1c56867`.
+
+On `4634ebcc6`, ordinary GTK UI publication passed all twelve operations
+through the installed Runtime 2 path. The detached gate includes the
+unchanged preview window source, a cross-source UI application, headless
+failure, invalid-title rollback, scope and alias lifetime, and metadata
+rejection and restoration. FastCGI also passed on this joined commit with
+its existing nullable exchange publication. The GTK generation is
+`269de4c41a784cc0b4f1e8890fb49f7e6f82a80bd4c05ba963a723a762a5571b`,
+with archive
+`c6c3f8bb9e90b658432bf1be6a99a14c56ffb77027798ee0b7588b00c15c2b17`.
+See the [GTK UI evidence](runtime_2_ui.md).
+
+On `282d20c2d` and `e4863a255`, ordinary prepared `get_result` and
+`num_rows` passed with a separate typed inspection archive for binary, NULL,
+float and integer cells. Native and installed applications kept distinct
+snapshots across re-execution and close. Both allocation failures preserved
+the prior result and allowed successful retry. Runtime 2 released the
+failed buffer before the caller resumed. Native preview held it until
+re-execution. Older lifecycle, transaction and statement archives still
+passed their original callers. The publication is
+`fb47812b91ed64df9dcf62e6a5d070ad4fc682e7359f104f569998dba732cb69`
+with archive
+`eb7e38b186bf3c0239e3a1f8f105f043aad0f044fbdcffd66f80773c0c516576`.
+See the [prepared result evidence](runtime_2_mysqli_prepared_results.md).
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
