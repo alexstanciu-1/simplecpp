@@ -16,6 +16,7 @@ trait Llvm2_Filesystem
 			'filesystem.realpath' => 'filesystem-realpath',
 			'filesystem.scan_framed' => 'filesystem-scan-bridge',
 			'filesystem.snapshot' => 'filesystem-snapshot',
+			'filesystem.stage' => 'filesystem-stage',
 		};
 		if ($result?->type !== 'result_string' || !$path instanceof scalar_place || $path->type !== 'string'
 			|| ($step->declaration[0] ?? null) !== $service) {
@@ -37,6 +38,7 @@ trait Llvm2_Filesystem
 				'filesystem.realpath' => $this->filesystem_realpath_helper(),
 				'filesystem.scan_framed' => $this->filesystem_scan_bridge_helper(),
 				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
+				'filesystem.stage' => $this->filesystem_stage_helper(),
 			};
 		}
 		$type = $this->text_result_type();

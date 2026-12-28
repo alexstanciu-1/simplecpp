@@ -80,6 +80,16 @@ diagnostic.
 python3 -B "$q/filesystem_snapshot/check.py" "$stage" "$work/filesystem-snapshot"
 ```
 
+Run the Linux filesystem reservation check with a fresh stage and canonical
+text published. It verifies source-detached archive delivery, distinct
+concurrent claims, pathname ownership, and faults on both sides of result
+publication. Pass `--native-reference` with the matching preview executable
+to replay its reservation and allocation traces.
+
+```bash
+python3 -B "$q/filesystem_stage/check.py" "$stage" "$work/filesystem-stage"
+```
+
 The separate binary64 qualification uses the emitted stream fixture from the
 installed checks. It replaces only the test entry point to supply exact bit
 patterns. The generated writer and its actual provider execute normally.

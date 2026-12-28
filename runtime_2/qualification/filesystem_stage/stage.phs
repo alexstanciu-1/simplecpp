@@ -1,0 +1,17 @@
+
+function once(int &$calls, const string &$source): string {
+    $calls += 1;
+    return $source;
+}
+if (fs_is_windows()) { return 81; }
+$args = cli_arguments();
+$path = $args[1];
+if (count($args) > 2) { $path = $path . chr(0) . "ignored"; }
+$text string = "prior";
+$calls = 0;
+try {
+    take($text,$error,$ok) = fs_stage(once($calls,$path));
+    if ($ok) { echo "ok|", $text; }
+    else { echo $error->get_message(), "[", $error->get_file(), "]:", $error->get_line(); }
+} catch (Exception $failure) { echo "caught"; }
+finally { echo "|finally:", $text === "prior" ? "prior" : "changed", "|", $calls; }

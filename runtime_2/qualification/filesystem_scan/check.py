@@ -216,7 +216,7 @@ def main():
         assert json.loads(catalog.read_bytes()) == expected
         package = stage/'runtime_2/filesystem'
         interface = json.loads((package/generation/'interface.json').read_text())
-        assert len(interface['functions']) == 25
+        assert len(interface['functions']) == 26
         for name, result in [('scan_names', 'result<vector<string>>'), ('scan_names_or_false', 'result_or_false<vector<string>>')]:
             row = interface['functions']['filesystem\\'+name]
             assert row['result'] == result and row['abi'] == 'ordinary-v2', row

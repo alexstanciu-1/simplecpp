@@ -166,6 +166,17 @@ final class Llvm2_Target
 		return $snapshot + self::filesystem_status();
 	}
 
+	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */
+	public static function filesystem_stage_flags(): int
+	{
+		$facts = self::facts();
+		if (($facts['external']['filesystem_stage_reserve'] ?? null) !== ['mkostemp', 'i32', ['ptr', 'i32']]
+			|| ($facts['external']['filesystem_unlink'] ?? null) !== ['unlink', 'i32', ['ptr']]) {
+			throw new \RuntimeException('Incompatible private Runtime 2 filesystem reservation facts');
+		}
+		return self::filesystem_snapshot()['open_close_on_exec'];
+	}
+
 	/** Linux mkdir starts at 0777 and leaves the process umask to libc. */
 	public static function filesystem_mkdir_mode(): int
 	{
@@ -232,6 +243,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')
+			. hash_file('sha256', __DIR__ . '/filesystem_stage.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));

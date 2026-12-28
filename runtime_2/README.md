@@ -194,6 +194,9 @@ It checks one Linux descriptor against the path's identity and metadata, caps
 the read at the requested size plus one, and delivers bytes after a successful
 close. Supply signed whole-second mtime and byte size directly. See the
 [filesystem contract](../specs/filesystem_module.md).
+The archive also provides `fs_stage(directory): result<string>`. It reserves an
+empty file exclusively with close-on-exec and returns its owned pathname after
+close. The caller owns cleanup after result delivery.
 
 To exercise initial module denial, publication, warm archive recovery, the
 preview pathname oracle, the unchanged queue fixture and sanitizer rollback, run
