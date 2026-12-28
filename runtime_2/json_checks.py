@@ -64,6 +64,9 @@ build('core-no-import', {}, preview, 'Unknown function: json_encode')
 pin = (package/'module.json').read_bytes()
 generation = package/json.loads(pin)['publication']
 interface = json.loads((generation/'interface.json').read_text())
+flag_export = interface['functions'][r'json\encode_nullable_bool']
+assert flag_export['abi'] == 'ordinary-v2'
+assert flag_export['parameters'] == [dict(name='value', mode='readonly_reference', type='nullable<bool_t>')]
 archive, = [generation/(digest+'.a') for digest in interface['archives']]
 source = stage/'json'
 source.rename(stage/'json-detached')
@@ -76,7 +79,7 @@ build('private-export', grant, r'echo json\encode_string("value");', 'Unknown fu
 build('decode-unavailable', grant, 'echo json_decode("null");', 'Unknown function: json_decode')
 for name, text, reject in [
     ('pending-float', 'echo json_encode(0.5);', 'Unsupported first argument type for json_encode'),
-    ('pending-nullable-bool', '$b ?bool=false; echo json_encode($b);', 'Unsupported first argument type for json_encode'),
+    ('untyped-null', 'echo json_encode(null);', 'Unsupported first argument type for json_encode'),
     ('pending-nullable-float', '$v ?float=1.25; echo json_encode($v);', 'Unsupported first argument type for json_encode'),
     ('unlisted-narrow', 'echo json_encode((byte)42);', 'Unsupported first argument type for json_encode'),
 ]:
@@ -92,6 +95,22 @@ catalog = work/'project-runtime'
 catalog.mkdir()
 save(catalog/'module.json', dict(name='runtime', modules={'json': str(package)}))
 build('project-runtime', {'runtime': {'path': str(catalog), 'modules': ['json']}}, preview, 'runtime_2 supports ordinary scalar libraries only')
+
+flags = r'''function temporary(?bool $value): ?bool {
+    echo "call:";
+    return $value;
+}
+$b ?bool=null;
+echo json_encode($b), "|";
+$b=false;
+echo json_encode($b), "|";
+$b=true;
+echo json_encode($b), "|";
+echo json_encode(temporary(null)), "|", json_encode(temporary(false)), "|", json_encode(temporary(true));
+return 0;'''
+program = build('nullable-bool', grant, flags, expected_archives=[archive])
+observe(program, b'null|false|true|call:null|call:false|call:true')
+build('ordinary-nullable-bool-role-absent', ordinary, flags, 'Unknown function: json_encode')
 
 # Keep the admitted statements and expected spellings from the preview witness.
 scalars = r'''$x ?int=null; $none string=json_encode($x); $x=0; $zero string=json_encode($x);
@@ -149,7 +168,16 @@ observe(program, br'true"length to allocate and quote A\u0000B\\C"')
 wrapper = work/'source-library'
 wrapper.mkdir()
 save(wrapper/'module.json', dict(name='wrapper', kind='library', sources=['codec.phs'], dependencies=grant))
-(wrapper/'codec.phs').write_text('export function wrapped(const string &$input): result<string> { return json_encode($input); }')
+for name, signature, reject in [
+    ('nullable-bool-value', 'function unsupported(?bool $input): bool { return true; }', 'Unsupported export parameter'),
+    ('nullable-bool-write', 'function unsupported(?bool &$input): bool { return true; }', 'Unsupported export parameter'),
+    ('nullable-bool-result', 'function unsupported(): ?bool { return null; }', 'Unsupported export:'),
+]:
+    (wrapper/'codec.phs').write_text('export ' + signature)
+    compile_project(wrapper, name, reject)
+(wrapper/'codec.phs').write_text(
+    'export function wrapped(const string &$input): result<string> { return json_encode($input); }\n'
+    'export function wrapped_flag(const ?bool &$input): result<string> { return json_encode($input); }')
 report = compile_project(wrapper, 'publish-wrapper')
 wrapper.rename(work/'detached-library')
 relocation = work/'relocated-wrapper'
@@ -191,9 +219,14 @@ detached = package.with_name('json-detached')
 package.rename(detached)
 try:
     build('preview', grant, preview, 'manifest')
-    relocated = build('consumer', wrapper_dependencies, '$input string = "value"; echo wrapped($input);',
+    consumer = r'''$input string = "value"; echo wrapped($input);
+$flag ?bool=null;
+echo "|", wrapped_flag($flag);
+$flag=false; echo "|", wrapped_flag($flag);
+$flag=true; echo "|", wrapped_flag($flag);'''
+    relocated = build('consumer', wrapper_dependencies, consumer,
                       expected_archives=[wrapper_interface.parent/(digest+'.a') for digest in wrapper_artifacts])
-    observe(relocated, b'"value"')
+    observe(relocated, b'"value"|null|false|true')
     build('consumer', wrapper_dependencies, preview, 'Unknown function: json_encode')
 finally:
     detached.rename(package)

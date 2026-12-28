@@ -115,7 +115,7 @@ PHP=php8.5 python3 json_checks.py json-verification
 A project requests `"dependencies":{"runtime":{"modules":["json"]}}` to
 call PHP `json_encode(value): result<string>`. The trusted installation
 catalog selects one checked Runtime 2 archive. The operation supports exact
-`int`, `bool`, `string`, `?int` and `?string` inputs. Text and nullable
+`int`, `bool`, `string`, `?int`, `?bool` and `?string` inputs. Text and nullable
 operands can be temporaries and remain live through the synchronous read.
 An absent nullable encodes as successful `"null"`; present values use their
 scalar rule. JSON strings escape the required bytes and preserve all other

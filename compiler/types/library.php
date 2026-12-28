@@ -29,6 +29,7 @@ enum library_value: string
 	case floating = 'float64';
 	case boolean = 'bool';
 	case optional_word = 'nullable<int64>';
+	case optional_bool = 'nullable<bool_t>';
 	case optional_text = 'nullable<string>';
 	case sentinel_word = 'result_or_false<int64>';
 	case sentinel_text = 'result_or_false<string>';
@@ -45,13 +46,13 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating => $mode === passing_mode::value,
 			self::sentinel_word, self::sentinel_text, self::text_result => false,
-			self::optional_word, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
+			self::optional_word, self::optional_bool, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
 
 	public function output(): bool
 	{
-		return $this !== self::floating && $this !== self::optional_word && $this !== self::optional_text;
+		return $this !== self::floating && $this !== self::optional_word && $this !== self::optional_bool && $this !== self::optional_text;
 	}
 
 	public function extended(): bool
@@ -96,27 +97,27 @@ enum library_value: string
 			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
-		if ($value === self::text_result && !$runtime_2) return null;
+		if (!$runtime_2 && ($value === self::text_result || $value === self::optional_bool)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
 
 	/** Encode a qualified application by its published identity. Never export a native container. */
-	public static function input(type_definition $type, passing_mode $mode): ?string
+	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false): ?string
 	{
 		if ($type instanceof record_type_definition) {
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			$published = Type_Resolution::published_collection($type);
 			return $published && self::parameter($published->name, $mode) === $published ? $published->name : null;
 		}
-		$value = self::prepared($type);
+		$value = self::prepared($type, $runtime_2);
 		return $value?->admits($mode) ? $value->value : null;
 	}
 
 	/** Accept only canonical applications in the active metadata, with arguments in declaration order. */
-	public static function parameter(string $identity, passing_mode $mode): ?type_definition
+	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false): ?type_definition
 	{
 		$value = self::tryFrom($identity);
-		if ($value) return $value->admits($mode) ? $value->canonical() : null;
+		if ($value) return ($runtime_2 || $value !== self::optional_bool) && $value->admits($mode) ? $value->canonical() : null;
 		if ($mode !== passing_mode::readonly_reference
 			|| !preg_match('/^([a-z_]+)<([a-z0-9_]+)(?:,([a-z0-9_]+))?>$/D', $identity, $parts)) return null;
 		$element = type_registry::resolve(type_registry::scalar_source_spelling($parts[2]));
@@ -136,6 +137,7 @@ enum library_value: string
 			self::word => type_registry::integer(),
 			self::floating => type_float64::instance(),
 			self::optional_word => type_nullable_int64::instance(),
+			self::optional_bool => type_nullable_bool_t::instance(),
 			self::optional_text => type_nullable_string::instance(),
 			self::sentinel_word => type_result_or_false_int64::instance(),
 			self::sentinel_text => type_result_or_false_string::instance(),
@@ -225,7 +227,7 @@ final class library_function extends runtime_function
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		foreach ($fn->parameters as $p) {
-			$type = library_value::input($p->type_def(), $p->mode);
+			$type = library_value::input($p->type_def(), $p->mode, $runtime_2);
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
 		$row = ['parameters'=>$parameters, 'result'=>$result->value, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
@@ -249,7 +251,7 @@ final class library_function extends runtime_function
 				'readonly_reference' => passing_mode::readonly_reference,
 				default => null,
 			};
-			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode) : null;
+			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2) : null;
 			if (!$type || count($slot) !== 3
 				|| !is_string($label) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*$/D', $label) || isset($labels[$label])) {
 				throw new \RuntimeException("Invalid parameter in $key");

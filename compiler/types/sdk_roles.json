@@ -499,6 +499,7 @@
             "int64": "json\\encode_int64",
             "bool": "json\\encode_bool",
             "nullable<int64>": "json\\encode_nullable_int64",
+            "nullable<bool_t>": "json\\encode_nullable_bool",
             "nullable<string>": "json\\encode_nullable_string"
         }
     },

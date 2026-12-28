@@ -339,7 +339,7 @@ final class Library_Exports
 					&& !array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null))
 				|| !library_value::prepared($fn->return_type_def(), $runtime_2)?->output()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $p) {
-				if ($p->type_def() instanceof text_builder_type || library_value::input($p->type_def(), $p->mode) === null || $p->effective_default() !== null) {
+				if ($p->type_def() instanceof text_builder_type || library_value::input($p->type_def(), $p->mode, $runtime_2) === null || $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}
 			}
