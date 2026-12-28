@@ -142,8 +142,10 @@ final class Lowering_Publication
 				if ($decl instanceof ast_function_declaration) {
 					if ($decl->is_destructor()) continue;
 					if (generator_type_definition::produces($decl)) {
-						$unit->requirements->require_at('generator', $decl);
 						$type = $decl->return_type_def();
+						$scalar_frame = $unit->requirements->provides('scalar-generator') && !$decl->parameters
+							&& $type->iteration_key_type() === null && $type->iteration_value_type() === type_int64::instance();
+						$unit->requirements->require_at($scalar_frame ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
@@ -364,13 +366,17 @@ final class Lowering_Publication
 					$signature = new scalar_signature($name, array_fill(0, count($parameters), 'place'), null,
 						$text_result || ($source instanceof ast_statement && !$source instanceof ast_foreach_statement), $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
 					$helper = new structured_function_symbol($signature);
-					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))
+					$requirements = $unit->requirements->provides('scalar-generator') ? $unit->requirements : null;
+					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $requirements))
 						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshots);
 					$unit->collect_shared($helper->body);
 					$unit->symbols[$name] = $helper;
 					if ($constructor !== null) $constructors[$constructor] = $signature;
 					return $signature;
 				});
+				if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame()) {
+					$unit->requirements->require_at('generator', $this->generators[$key]);
+				}
 			}
 		}
 		foreach ($units as $path => $_unit) {

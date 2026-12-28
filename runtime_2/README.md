@@ -274,3 +274,16 @@ Commands and application manifests have the same arguments and authority
 as the standard launcher. The staged launcher uses the compiler's
 target facts and the existing sealed provider. It does not publish an
 SDK distribution or change the checkout's standard launcher.
+
+## Inline scalar cursors
+
+The first Runtime 2 cursor frame carries the resume index and the live
+finalizer index. It consumes the shared lowered plan for captureless
+`Iterator<int>` producers with constant yields, byte output and protected
+scopes. Consumer advance uses the ordinary tagged failure return.
+Borrow, move and returned-frame transfer preserve the cursor position.
+Finalization drains activated scopes, including after a failing
+finalizer. Abandonment uses the nonthrowing destruction boundary.
+
+Captured and live local values, keyed and managed yields, broader resume
+operations, and async execution still need separate qualification.

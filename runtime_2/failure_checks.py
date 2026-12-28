@@ -161,6 +161,42 @@ echo relay(3);'''
     case('early',guard+'function f():int {$g=new Guard();$g->id=3;try{return 7;}finally{echo 5;}}echo f();',0,'537')
     case('fatal','class C {public int $i; public function __destruct(){echo 3; echo 1/$this->i;}} $g=new C(); echo 4;',1,'43')
 
+    case('scalar_cursor_lifetime','''
+        function values():Iterator<int> {
+            try {echo "A";yield 2;echo "B";yield 3;} finally {echo "F";}
+        }
+        values();
+        foreach (values() as $value) {echo $value;break;}
+        $cursor=values();
+        foreach ($cursor as $value) {echo $value;break;}
+        echo "|";
+        foreach ($cursor as $value) {echo $value;}
+        foreach ($cursor as $value) {echo "unexpected";}
+    ''',out='A2FA2|B3F')
+    case('scalar_cursor_finalizer_failure','''
+        function values():Iterator<int> {
+            try {
+                try {yield 1;} finally {echo "T";throw new Exception("inner");}
+            } finally {echo "U";throw new Exception("outer");}
+        }
+        try {foreach (values() as $value) {echo $value;}} finally {echo "F";}
+    ''',1,'1TUF','outer\n')
+    case('scalar_cursor_abandon_failure','''
+        function values():Iterator<int> {
+            try {yield 1;} finally {echo "F";throw new Exception("abort");}
+        }
+        foreach (values() as $value) {echo $value;break;}
+        echo "unexpected";
+    ''',1,'1F')
+    case('scalar_cursor_transfer','''
+        function items():Iterator<int> {try {yield 1;yield 2;yield 3;} finally {echo "F";}}
+        function once(cursor<items> &$cursor):void {foreach($cursor as $value){echo $value;break;}}
+        function finish(cursor<items> $cursor):void {foreach($cursor as $value){echo $value;}}
+        function opened():cursor<items> {$c=items();once($c);return move($c);}
+        $cursor=opened();finish(move($cursor));
+        foreach($cursor as $value){echo "unexpected";}
+    ''',out='123F')
+
     from buffer_checks import buffers
     buffers(case, build, verify_ir, inject)
     from text_checks import strings, enum_lookup, general_bytes

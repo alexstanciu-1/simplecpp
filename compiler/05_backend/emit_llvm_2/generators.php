@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Execute the shared lowering plan for an inline scalar cursor. */
+trait Llvm2_Generators
+{
+	/** @var array<string,bool> Referenced cursor close entries and their local definitions. */
+	private array $cursor_closes = [];
+
+	private function cursor_frame(): string
+	{
+		$this->globals['cursor-frame'] = "%r2.cursor.frame = type {i64, i64}\n";
+		return '%r2.cursor.frame';
+	}
+
+	private function close_cursor(lowered_cursor_contract $contract, string $slot): string
+	{
+		$name = $contract->name;
+		$this->cursor_closes[$name] ??= false;
+		return "  call void @cursor_close_$name(ptr %$slot)\n";
+	}
+
+	private function cursor_imports(): string
+	{
+		$text = '';
+		foreach ($this->cursor_closes as $name => $defined) {
+			if (!$defined) $text .= "declare void @cursor_close_$name(ptr)\n";
+		}
+		return $text;
+	}
+
+	/** A failing finalizer replaces the owned pending failure and drains the enclosing scopes. */
+	private function cursor_drain(lowered_generator $generator, string $name, string $frame): string
+	{
+		if (!$generator->locals) {
+			return "define internal i64 @cursor_drain_$name(ptr %frame, i64 %stop, i64 %initial) {\n  ret i64 %initial\n}\n";
+		}
+		$text = <<<IR
+define internal i64 @cursor_drain_$name(ptr %frame, i64 %stop, i64 %initial) {
+entry:
+  %active = getelementptr $frame, ptr %frame, i32 0, i32 1
+  br label %test
+test:
+  %until = phi i64 [%stop, %entry], [%limit, %advance]
+  %pending = phi i64 [%initial, %entry], [%result, %advance]
+  %current = load i64, ptr %active
+  %done = icmp eq i64 %current, %until
+  br i1 %done, label %finish, label %dispatch
+dispatch:
+  switch i64 %current, label %invalid [
+IR;
+		$incoming = [];
+		$cleanups = '';
+		foreach ($generator->locals as $local) {
+			$index = $local->live;
+			$signature = $local->operation->signature;
+			$this->imports[$signature->name] = $signature;
+			$target = $this->function_address($signature);
+			$text .= "\n    i64 $index, label %finally.$index";
+			$cleanups .= "finally.$index:\n  store i64 {$local->parent}, ptr %active\n"
+				. "  %failure.$index = call i64 $target()\n  br label %merge\n";
+			$incoming[] = "[%failure.$index, %finally.$index]";
+		}
+		$text .= "\n  ]\n" . $cleanups . "merge:\n  %failure = phi i64 " . implode(', ', $incoming) . "\n";
+		$discard = $this->discard('%pending');
+		return $text . <<<IR
+  %failed = icmp ne i64 %failure, 0
+  br i1 %failed, label %replace, label %preserve
+replace:
+{$discard}  br label %advance
+preserve:
+  br label %advance
+advance:
+  %result = phi i64 [%failure, %replace], [%pending, %preserve]
+  %limit = phi i64 [0, %replace], [%until, %preserve]
+  br label %test
+finish:
+  ret i64 %pending
+invalid:
+  unreachable
+}
+
+IR;
+	}
+
+	private function generator(lowered_generator $generator): string
+	{
+		if (!$generator->fits_scalar_frame()) throw new \LogicException('Invalid scalar cursor frame');
+		$name = $generator->contract->name;
+		$this->cursor_closes[$name] = true;
+		$frame = $this->cursor_frame();
+		$text = $this->cursor_drain($generator, $name, $frame);
+		$text .= "define {i64, i64} @fn_Q_cursor_next_$name(ptr %frame, ptr %out) {\nentry:\n"
+			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n"
+			. "  %resume = load i64, ptr %frame\n  switch i64 %resume, label %closed [\n";
+		foreach ($generator->states as $i => $state) $text .= "    i64 $i, label %resume.$i\n";
+		$text .= "  ]\n";
+		foreach ($generator->states as $i => $state) {
+			$text .= "resume.$i:\n";
+			$continues = true;
+			foreach ($state as $j => $step) {
+				$id = "$i.$j";
+				if ($step instanceof generator_finalizer) {
+					$text .= "  store i64 {$step->live}, ptr %active\n";
+					continue;
+				}
+				if ($step instanceof lowered_output) {
+					$text .= $this->cursor_output($step, $name, $id);
+					continue;
+				}
+				if ($step instanceof generator_jump) {
+					$text .= $this->cursor_jump($step, $name, $id);
+				} elseif (is_int($step)) {
+					$next = $i + 1;
+					$text .= "  store i64 $step, ptr %out\n  store i64 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+				} else $text .= "  br label %complete\n";
+				$continues = false;
+				break;
+			}
+			if ($continues) $text .= "  br label %complete\n";
+		}
+		$discard = $this->discard('%status');
+		$terminate = $this->external('terminate');
+		return $text . <<<IR
+complete:
+  store i64 -1, ptr %frame
+  %status = call i64 @cursor_drain_$name(ptr %frame, i64 0, i64 0)
+  %done = insertvalue {i64, i64} zeroinitializer, i64 %status, 1
+  ret {i64, i64} %done
+closed:
+  ret {i64, i64} zeroinitializer
+}
+define void @cursor_close_$name(ptr %frame) {
+  store i64 -1, ptr %frame
+  %status = call i64 @cursor_drain_$name(ptr %frame, i64 0, i64 0)
+  %failed = icmp ne i64 %status, 0
+  br i1 %failed, label %terminate, label %done
+terminate:
+{$discard}  call $terminate(i32 1)
+  unreachable
+done:
+  ret void
+}
+
+IR;
+	}
+
+	private function cursor_output(lowered_output $step, string $name, string $id): string
+	{
+		$this->output_helper();
+		$bytes = $this->literal($step->bytes);
+		$length = strlen($step->bytes);
+		$error = self::diagnostic('output_failed');
+		return "  %written.$id = call i1 @output(ptr $bytes, i64 $length)\n"
+			. "  br i1 %written.$id, label %output.ok.$id, label %output.fail.$id\noutput.fail.$id:\n"
+			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i64 0, i64 $error)\n"
+			. $this->cursor_advance_failed($id) . "output.ok.$id:\n";
+	}
+
+	private function cursor_jump(generator_jump $step, string $name, string $id): string
+	{
+		$target = $step->target;
+		if (!$step->drops) return "  br label %resume.{$target->state}\n";
+		return "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i64 {$target->live}, i64 0)\n"
+			. "  %ok.$id = icmp eq i64 %status.$id, 0\n"
+			. "  br i1 %ok.$id, label %resume.{$target->state}, label %jump.fail.$id\njump.fail.$id:\n"
+			. $this->cursor_advance_failed($id);
+	}
+
+	private function cursor_advance_failed(string $id): string
+	{
+		return "  store i64 -1, ptr %frame\n"
+			. "  %result.$id = insertvalue {i64, i64} zeroinitializer, i64 %status.$id, 1\n"
+			. "  ret {i64, i64} %result.$id\n";
+	}
+}

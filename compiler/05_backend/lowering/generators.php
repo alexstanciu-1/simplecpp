@@ -1025,6 +1025,20 @@ final class lowered_generator
 		}
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
 	}
+
+	/** The inline scalar frame holds a resume index and a live finalizer index. */
+	public function fits_scalar_frame(): bool
+	{
+		if ($this->contract->capture_types || $this->contract->key_type !== null || $this->contract->value_type !== 'i64' || $this->word_count()) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || $local->operation->arguments || !$local->operation->signature->void) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
+				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
 }
 
 /** Initialize at producer call, without entering its first resume state. */

@@ -138,8 +138,9 @@ trait Llvm2_Text
 	}
 
 	/** Skip empty writes and continue after a short successful write. */
-	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
+	private function output_helper(): void
 	{
+		if (isset($this->globals['output'])) return;
 		$write = $this->external('write');
 		$this->globals['output'] = <<<IR
 define internal i1 @output(ptr %base, i64 %n) {
@@ -162,6 +163,11 @@ done:
 }
 
 IR;
+	}
+
+	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
+	{
+		$this->output_helper();
 		$text = "  $id.written = call i1 @output(ptr $data, i64 $n)\n";
 		if (!$cleanup) return $text . $this->guard("$id.written", 'output_failed');
 		$label = substr($id, 1);

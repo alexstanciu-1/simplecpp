@@ -16,6 +16,7 @@ require_once __DIR__ . '/text.php';
 require_once __DIR__ . '/nullable.php';
 require_once __DIR__ . '/text_result.php';
 require_once __DIR__ . '/root_error.php';
+require_once __DIR__ . '/generators.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -35,6 +36,7 @@ final class Llvm2_Renderer
 	use Llvm2_Keys;
 	use Llvm2_Descriptors;
 	use Llvm2_Composition;
+	use Llvm2_Generators;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -78,6 +80,11 @@ final class Llvm2_Renderer
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));
 		}
 		foreach ($unit->symbols as $symbol) {
+			if ($symbol instanceof lowered_generator) {
+				$defined['Q_cursor_next_' . $symbol->contract->name] = true;
+				$text .= $this->generator($symbol);
+				continue;
+			}
 			if ($symbol instanceof lowered_global) {
 				if (!is_int($symbol->initial) || $symbol->initializer !== null || !in_array($symbol->type, ['i64', 'f64'], true)) {
 					throw new \RuntimeException("runtime_2 unsupported global $symbol->name");
@@ -97,7 +104,7 @@ final class Llvm2_Renderer
 			$text .= 'declare ' . $this->signature($signature) . "\n";
 		}
 		return "target datalayout = \"{$facts['layout']}\"\ntarget triple = \"{$facts['triple']}\"\n"
-			. implode('', $this->globals) . $text;
+			. implode('', $this->globals) . $this->cursor_imports() . $text;
 	}
 
 	private function external(string $role): string
@@ -228,6 +235,7 @@ final class Llvm2_Renderer
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string' => $this->text_result_type(),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
+				'cursor_frame' => $this->cursor_frame(),
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
@@ -533,6 +541,17 @@ final class Llvm2_Renderer
 	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
 	private function operation(object $step): string
 	{
+		if ($step instanceof lowered_cursor_open) {
+			if ($step->capture !== null || $step->arguments) throw new \LogicException('Scalar cursor cannot capture');
+			$type = $this->cursor_frame();
+			return "  store $type zeroinitializer, ptr %{$step->frame->name}\n";
+		}
+		if ($step instanceof lowered_cursor_move) {
+			$type = $this->cursor_frame();
+			$id = '%cursor.move.' . $this->next++;
+			return "  $id = load $type, ptr %{$step->source->name}\n  store $type $id, ptr %{$step->destination->name}\n"
+				. "  store $type {i64 -1, i64 0}, ptr %{$step->source->name}\n";
+		}
 		$id = '%op.' . $this->next++;
 		if ($step instanceof lowered_owner_construct && !$step->source && $step->to->type === 'sequence') {
 			return $this->local_buffer($step->to, 'init');

@@ -434,7 +434,9 @@ IR;
 				continue;
 			}
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
-			if ($action->destructor instanceof lowered_descriptor_drop) {
+			if ($action->destructor instanceof lowered_cursor_contract) {
+				$text .= $this->close_cursor($action->destructor, $action->name);
+			} elseif ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
 				if (isset($this->function->staged_storage[$action->name])) {
 					$stage = $this->scratch_storage();

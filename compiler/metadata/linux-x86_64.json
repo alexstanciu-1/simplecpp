@@ -120,6 +120,8 @@
     "optional-records",
     "storage:pending",
     "protected-exits",
+    "scalar-generator",
+    "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",
     "storage:i8",
