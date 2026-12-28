@@ -87,3 +87,30 @@ lexical entries and rejects an escaping owner-return lambda and a
 mixed-input lambda with a capture. The frozen replay still denies
 `closures`, now at the weak reference-return arrow in
 `check_closure_owner_reference_results`.
+
+## Capture-free lexical owner references
+
+On `f164f869d`, the weak reference-return arrow is the first denied closure.
+Selecting the existing lexical entry for a capture-free closure with one
+writable owner parameter and prepared origin zero qualifies the weak arrow,
+the shared block, and the unique forwarding arrow. LLVM returns the caller's
+slot through `{ ptr, i64 }` and tests status before reading the pointer.
+Value initialization applies the ordinary copy operation to the slot.
+Reference initialization aliases the slot. Neither form needs a capture
+environment or extends the owner's lifetime.
+
+| Reduced case | Native and LLVM stdout |
+| --- | --- |
+| Weak copy and alias, followed by expiry | `W7X` |
+| Weak reference closure throws before alias binding | `Ccancel7Z` |
+| Frozen weak, shared and unique reference-closure block | `DMM` |
+
+All three exit 0 with empty stderr. The [staged
+test](../../../runtime_2/scalar_checks.py) verifies the tagged lexical entries
+and preserves rejection for a different return origin and for a capture
+combined with the reference parameter.
+
+The unchanged frozen success row passes. In the eight supplemental frozen
+failure invocations, exit status and stdout agree with native preview.
+Three stderr values match exactly. The other five emit `empty_owner` in
+Runtime 2 and `ownership_empty_access` in native preview.

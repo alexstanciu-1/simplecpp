@@ -22,6 +22,7 @@ def modules(check, build, module, helper):
     synchronous_named_callbacks(check, build, helper)
     synchronous_unique_reference_callbacks(check, build, helper)
     lexical_object_defaults(check, build, helper)
+    lexical_owner_reference_returns(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
@@ -454,6 +455,88 @@ def lexical_object_defaults(check, build, helper):
             };
             echo $apply(4,new CallableDefaultObject());
         ''', 'capturing_owner_inputs_denied', reject='Unavailable in runtime_2: closures')
+    finally:
+        helper.write_text(original)
+
+
+def lexical_owner_reference_returns(check, build, helper):
+    """Use the caller's owner slot for a capture-free same-origin result."""
+    original = helper.read_text()
+    try:
+        helper.write_text("""
+            class ArgumentRecord {public int $value=7;}
+            struct TrackedArgument {public function __destruct() {echo "D";}}
+            struct TrackedWrite {
+                public int $value=7;
+                public function __destruct() {echo "M";}
+            }
+            function &forward_unique_slot(unique<TrackedArgument> &$slot):unique<TrackedArgument> {return $slot;}
+        """)
+        source = """
+            $target ?ArgumentRecord = new ArgumentRecord();
+            $watch=weak($target);
+            if (cli_argc() === 2) {
+                $cancel=function &(weak<ArgumentRecord> &$slot):weak<ArgumentRecord> {
+                    if ($slot->is_empty()) return $slot;
+                    echo "C";
+                    throw new Exception("cancel");
+                };
+                try {
+                    $missing =& $cancel($watch);
+                    echo "unexpected";
+                } catch (Exception $failure) {echo $failure->get_message(),lock($watch)->value;}
+                finally {echo "Z";}
+                return 0;
+            }
+            $weak_slot=fn&(weak<ArgumentRecord> &$slot):weak<ArgumentRecord> => $slot;
+            $weak_copy=$weak_slot($watch);
+            $weak_alias =& $weak_slot($watch);
+            $empty weak<ArgumentRecord>;
+            $weak_alias=$empty;
+            if (!$watch->is_empty() || lock($weak_copy)!==$target) return 1;
+            $target=null;
+            if ($weak_copy->is_empty() || lock($weak_copy)!==null) return 2;
+
+            $owner shared<TrackedWrite>=new TrackedWrite();
+            $shared_slot=function &(shared<TrackedWrite> &$source):shared<TrackedWrite> {
+                $result =& $source;
+                return $result;
+            };
+            $shared_copy=$shared_slot($owner);
+            $shared_alias =& $shared_slot($owner);
+            $shared_alias=new TrackedWrite();
+            $shared_alias->value=8;
+            if ($owner->value!==8 || $shared_copy->value!==7) return 3;
+
+            $unique unique<TrackedArgument>=new TrackedArgument();
+            $unique_slot=fn&(unique<TrackedArgument> &$slot):unique<TrackedArgument> => forward_unique_slot($slot);
+            $unique_alias =& $unique_slot($unique);
+            $moved=move($unique_alias);
+            if ($unique!==null || $moved===null) return 4;
+        """
+        report = check(source, out='DMM', name='lexical_owner_reference_returns')
+        run = subprocess.run([report['executable'], 'fail'], capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == (0, b'Ccancel7Z', b''), run
+        folder = helper.parent.parent/'lexical_owner_reference_returns/gen'
+        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+        assert ir.count('define internal { ptr, i64 } @fn_Q_lambda_') == 4
+        assert 'call { ptr, i64 } @fn_forward_unique_slot(ptr %p0)' in ir
+        assert 'dispose.unique.' not in ir and '_env = type' not in ir
+        build('''
+            $target=new ArgumentRecord();
+            $watch=weak($target);
+            $bad=fn&(weak<ArgumentRecord> &$slot):weak<ArgumentRecord> => $watch;
+        ''', 'lexical_reference_origin_denied', reject='Reference return must originate in its writable parameter')
+        build('''
+            $target=new ArgumentRecord();
+            $watch=weak($target);
+            $count=0;
+            $capture=function &(weak<ArgumentRecord> &$slot) use (&$count):weak<ArgumentRecord> {
+                ++$count;
+                return $slot;
+            };
+            $alias =& $capture($watch);
+        ''', 'lexical_reference_capture_denied', reject='Unavailable in runtime_2: closures')
     finally:
         helper.write_text(original)
 

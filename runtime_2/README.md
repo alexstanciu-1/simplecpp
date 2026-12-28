@@ -296,7 +296,9 @@ use the ordinary direct lexical entry when it has an owner input and returns
 `int` or a shared owner. An omitted object default uses the ordinary argument
 construction path after supplied arguments are evaluated. A failed
 constructor releases earlier staged arguments before propagating the
-failure.
+failure. A capture-free local closure can also return a reference to its one
+writable record-owner parameter. The prepared origin identifies the caller's
+slot, and delivery uses the ordinary tagged reference return.
 
 ## Shared Integer conversions
 
