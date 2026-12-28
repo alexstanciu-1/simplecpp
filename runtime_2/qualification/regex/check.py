@@ -556,6 +556,17 @@ def verify(stage, work):
         for profile in ('debug', 'release'):
             build(stage, captured, profile, pin, capture_exports)
 
+        stored = work / 'preg_callback_stored'
+        stored.mkdir()
+        (stored / 'module.json').write_text(json.dumps(dict(preg_config, sources=['main.phs', 'factory.phs'])))
+        (stored / 'main.phs').write_bytes((HERE / 'preg_callback_stored.phs').read_bytes())
+        (stored / 'factory.phs').write_bytes((HERE / 'preg_callback_stored_factory.phs').read_bytes())
+        stored_exports = [metadata['functions']['regex\\' + name]['symbol'] for name in (
+            'callback_scalar', 'callback_nullable_offset_named_scalar', 'callback_table_scalar', 'callback_table_vector',
+        )]
+        for profile in ('debug', 'release'):
+            build(stage, stored, profile, pin, stored_exports)
+
         table_scalar = metadata['functions']['regex\\callback_table_scalar']['symbol']
         for profile in ('debug', 'release'):
             build(stage, table_app, profile, pin, [table_scalar])
@@ -706,6 +717,16 @@ def verify(stage, work):
         denied = invoke(stage / 'scpp', 'build', cell_library)
         assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
 
+    for source, error in (
+        ('export function reader(const function<string(vector<string>)> &$callback): int {return 1;}',
+         b'Unsupported export parameter'),
+        ('export function retained(string $suffix): function<string(vector<string>)> {return fn($row) => $suffix;}',
+         b'Unsupported export: retained'),
+    ):
+        (cell_library / 'main.phs').write_text(source)
+        denied = invoke(stage / 'scpp', 'build', cell_library)
+        assert denied.returncode == 1 and error in denied.stderr, denied
+
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
         ('split_bad_limit', option_source, b'regex limit must be -1 or nonnegative\n'),
@@ -843,8 +864,12 @@ def verify(stage, work):
         (b'$patterns vector<int> = [1]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
         (b'preg_replace_callback("/a/", fn(vector<string> $row) => "x", "a", -1, 0); return 0;', b'Reference argument'),
-        (b'$suffix = "x"; $saved function<string(vector<string>)> = fn(vector<string> $row) => $row[0].$suffix; return 0;',
+        (b'$suffix = "x"; $saved function<string(int)> = fn($n) => $suffix; return 0;',
          b'Unavailable runtime service: closures'),
+        (b'$suffix = "x"; $saved function<string(vector<string>)> = function($row) use (&$suffix) {return $suffix;}; return 0;',
+         b'Owned callable cannot erase a borrowed environment'),
+        (b'function saved():function<string(vector<string>)> {$suffix = "x"; return function($row) use (&$suffix) {return $suffix;};} return 0;',
+         b'Owned callable cannot erase a borrowed environment'),
         (b'$extra float = 2.5; preg_replace_callback("/a/", fn(vector<string> $row): string => (string)$extra, "a"); return 0;',
          b'Unavailable runtime service: closures'),
         (b'$suffix = "x"; $table hash<function<string(vector<string>)>,string> = ["/a/" => fn(vector<string> $row): string => $suffix]; return 0;',

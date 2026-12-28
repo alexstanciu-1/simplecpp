@@ -201,7 +201,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared result conversion. */
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 
-	/** Prepared by-value captures for an inline synchronous regex argument. */
+	/** Prepared by-value snapshots for a qualified owned regex callable. */
 	public private(set) bool $regex_capture_snapshot = false;
 
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */

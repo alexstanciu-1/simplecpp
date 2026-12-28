@@ -1,0 +1,24 @@
+function make_stored_callback(string $prefix, bool $enabled): function<string(vector<string>)> {
+    $label = str_repeat($prefix, 70);
+    $stored function<string(vector<string>)> = fn(vector<string> $row): string => $enabled ? $label . $row[0] : "off";
+    return $stored;
+}
+
+function return_offset_callback(string $label, int $delta): function<string(hash<regex_nullable_offset_capture,string>)> {
+    return fn($row) => $label . (string)($row["0"]->byte_offset + $delta);
+}
+
+function return_throwing_callback(string $message): function<string(vector<string>)> {
+    return function($row) use ($message) {
+        if ($row[0] === "b") {throw new Exception($message);}
+        return "a";
+    };
+}
+
+function return_discarded_callback(string $message): function<string(vector<string>)> {
+    try {
+        return fn($row) => $message . $row[0];
+    } finally {
+        throw new Exception($message);
+    }
+}

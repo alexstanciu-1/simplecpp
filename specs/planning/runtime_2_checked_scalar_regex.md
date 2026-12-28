@@ -242,6 +242,14 @@ The source unit owns the environment and its tagged entry, and the archive
 borrows the existing callable handle. Text captures retain their value at
 the callback argument's written position.
 
+Explicit typed locals can initialize and replace the same qualified owners.
+A source free function can return either a concrete closure with that
+signature or an existing owner. The owner preserves its immutable capture
+values across copies, rebinding, and return into another source unit.
+A throwing `finally` retires the staged callable result and leaves an
+existing assignment destination available. Ordinary foreign archives continue to use their existing parameter and
+result admission rules.
+
 The provider visits subjects in encounter order and snapshots the input
 collection before invoking user code. The running invocation count stays
 private until return or a throwing callback. False returns and throwing
@@ -278,7 +286,7 @@ between a miss and an empty match.
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
-| Replacement | Boxed callback rows, the General callback-table surface, and stored, borrowed, receiver and other capture shapes. |
+| Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

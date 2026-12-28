@@ -1888,6 +1888,7 @@ final class Preparation
 			$declaration->borrow = $slot !== null && ast_writable_element::origin($slot) === null;
 		}
 		$conversion = $this->prepare_local_initialization($declaration, $type);
+		if ($declaration->type_reference !== null) self::prepare_owned_regex_captures($declaration->initializer, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
 		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
@@ -2231,6 +2232,9 @@ final class Preparation
 		}
 		elseif (!$statement->calculates_value()) {
 			$conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
+			if ($local instanceof ast_local_declaration && !$local instanceof ast_local_alias && $local->type_reference !== null) {
+				self::prepare_owned_regex_captures($statement->value, $type);
+			}
 			$statement->settle_assignment($local, $conversion);
 			unset($this->unavailable[$local->storage_id()]);
 			if ($local instanceof ast_produced_binding && $local->is_take_payload()) $this->take_ready[spl_object_id($local)] = true;
@@ -3669,7 +3673,18 @@ final class Preparation
 		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
-	/** The sealed regex entry borrows one owned callable with canonical value snapshots. */
+	/** A selected regex row can use a copyable, owned environment in source locals and free-function results. */
+	private static function prepare_owned_regex_captures(ast_expression $value, type_definition $destination): void
+	{
+		if (!$value instanceof ast_lambda_expression || !$destination instanceof owned_callable_type
+			|| $value->source()->flavor !== flavor::php) return;
+		$identity = Library_Regex_Callback::signature_identity($destination->signature);
+		if ($identity !== null && $value->root()->type_availability->has_php_regex_callback_row($identity)) {
+			self::prepare_regex_captures($value);
+		}
+	}
+
+	/** Mark the exact typed regex row with the qualified by-value capture fields. */
 	private static function prepare_regex_captures(ast_lambda_expression $lambda): void
 	{
 		$type = $lambda->type_def();
@@ -4505,7 +4520,11 @@ final class Preparation
 			return $this->prepared_return_conversion($value, $result);
 		}
 		$this->value($value, destination: $result);
-		return $this->prepared_return_conversion($value, $result);
+		$conversion = $this->prepared_return_conversion($value, $result);
+		if ($this->enclosing_lambda === null && $this->owner->parent->parent instanceof ast_file_node) {
+			self::prepare_owned_regex_captures($value, $result);
+		}
+		return $conversion;
 	}
 
 	/** Apply the return contract to a settled value without evaluating its syntax again. */
