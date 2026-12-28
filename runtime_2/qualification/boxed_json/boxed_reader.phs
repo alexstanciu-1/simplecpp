@@ -1,0 +1,167 @@
+namespace json_boxed_probe;
+
+class BoxedReader {
+    public int $length;
+    public int $offset;
+    public string $detail;
+}
+
+function fail(BoxedReader $reader, int $offset, const string &$detail): bool {
+    $reader->offset=$offset;
+    $reader->detail=$detail;
+    return false;
+}
+
+function byte_at(BoxedReader $reader, const string &$input): int {
+    if ($reader->offset === $reader->length) return -1;
+    return (int)$input[$reader->offset];
+}
+
+function decode_number(BoxedReader $reader, const string &$input, mixed &$output): bool {
+    $start=$reader->offset;
+    $end=$start;
+    $offset=0;
+    $status=\json_document_internal\scan_number($input,$start,$end,$offset);
+    if ($status !== 0) {
+        $empty="";
+        $detail=\json_document_internal\document_failure_detail(30+$status,$empty);
+        return fail($reader,$offset,$detail);
+    }
+    $token=substr($input,$start,$end-$start);
+    $word=0;
+    if (\json_document_internal\read_signed_integer($token,$word) === 0) {
+        $output=$word;
+    } else if (!\json_boxed_number($token,$output)) {
+        $detail="invalid numeric value";
+        return fail($reader,$start,$detail);
+    }
+    $reader->offset=$end;
+    return true;
+}
+
+function decode_quoted(BoxedReader $reader, const string &$input, string &$output): bool {
+    $start=$reader->offset;
+    $end=$start;
+    $offset=0;
+    $reason=0;
+    $value=\json_document_internal\scan_quoted($input,$start,$end,$offset,$reason);
+    if ($reason !== 0) {
+        $empty="";
+        $detail=\json_document_internal\document_failure_detail(40+$reason,$empty);
+        return fail($reader,$offset,$detail);
+    }
+    $reader->offset=$end;
+    $output=move($value);
+    return true;
+}
+
+function decode_table(BoxedReader $reader, const string &$input, bool $object, mixed &$output): bool {
+    ++$reader->offset;
+    \json_document_internal\consume_space($input,$reader->offset,$reader->length);
+    $table mixed=[];
+    \json_boxed_mark($table,$object);
+    $close=$object ? 125 : 93;
+    $next=byte_at($reader,$input);
+    $names hash<int,string>;
+    $position=0;
+    while ($next !== $close) {
+        $key="";
+        $key_start=$reader->offset;
+        if ($object) {
+            if (byte_at($reader,$input) !== 34) {
+                $detail="expected string key";
+                return fail($reader,$key_start,$detail);
+            }
+            if (!decode_quoted($reader,$input,$key)) return false;
+            if (isset($names[$key])) {
+                $detail="duplicate object key " . substr($input,$key_start,$reader->offset-$key_start);
+                return fail($reader,$key_start,$detail);
+            }
+            $names[$key]=1;
+            \json_document_internal\consume_space($input,$reader->offset,$reader->length);
+            $separator=byte_at($reader,$input);
+            if ($separator !== 58) {
+                $detail=$separator === -1 ? "unexpected end of input" : "expected ':'";
+                return fail($reader,$reader->offset,$detail);
+            }
+            ++$reader->offset;
+        }
+
+        $child mixed=null;
+        if (!decode_value($reader,$input,$child)) return false;
+        if ($object) {
+            $index=\json_boxed_key($key);
+            if ($index > 2147483647) {
+                $detail="numeric object key exceeds INT32_MAX";
+                return fail($reader,$key_start,$detail);
+            }
+            if ($index < 0) $table[$key]=$child;
+            else $table[$index]=$child;
+        } else {
+            $table[$position]=$child;
+            ++$position;
+        }
+
+        \json_document_internal\consume_space($input,$reader->offset,$reader->length);
+        $next=byte_at($reader,$input);
+        if ($next !== $close) {
+            if ($next !== 44) {
+                $detail=$object ? "expected ',' or '}'" : "expected ',' or ']'";
+                return fail($reader,$reader->offset,$detail);
+            }
+            ++$reader->offset;
+            \json_document_internal\consume_space($input,$reader->offset,$reader->length);
+        }
+    }
+    ++$reader->offset;
+    $output=$table;
+    return true;
+}
+
+function decode_value(BoxedReader $reader, const string &$input, mixed &$output): bool {
+    \json_document_internal\consume_space($input,$reader->offset,$reader->length);
+    $byte=byte_at($reader,$input);
+    if ($byte === 123 || $byte === 91) return decode_table($reader,$input,$byte === 123,$output);
+    if ($byte === 34) {
+        $text="";
+        if (!decode_quoted($reader,$input,$text)) return false;
+        $output=$text;
+        return true;
+    }
+    if ($byte === 45 || \json_document_internal\is_digit($byte)) return decode_number($reader,$input,$output);
+    $literal=match ($byte) { 110=>"null", 116=>"true", 102=>"false", default=>"" };
+    if ($literal === "") {
+        $detail=$byte === -1 ? "expected JSON value" : "unexpected character";
+        return fail($reader,$reader->offset,$detail);
+    }
+    $width=strlen($literal);
+    if ($reader->length-$reader->offset < $width || substr($input,$reader->offset,$width) !== $literal) {
+        $detail="invalid literal";
+        return fail($reader,$reader->offset,$detail);
+    }
+    $reader->offset+=$width;
+    if ($byte === 110) $output=null;
+    else $output=$byte === 116;
+    return true;
+}
+
+export function decode(const string &$input, mixed &$output): result<int> {
+    $reader=new BoxedReader();
+    $reader->length=strlen($input);
+    $value mixed=null;
+    $ok=decode_value($reader,$input,$value);
+    if ($ok) {
+        \json_document_internal\consume_space($input,$reader->offset,$reader->length);
+        if ($reader->offset === $reader->length) {
+            $output=move($value);
+            return 0;
+        }
+        $reader->detail="trailing non-whitespace after JSON value";
+    }
+    $message string="json error at byte " . (string)$reader->offset . ": " . $reader->detail;
+    return \json_boxed_error($message);
+}
+
+export function inspect(mixed $value, bool $bits): int {
+    return \json_boxed_inspect($value,$bits);
+}

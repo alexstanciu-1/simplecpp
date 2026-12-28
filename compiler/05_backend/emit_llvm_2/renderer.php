@@ -881,6 +881,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
+		if ($step instanceof lowered_runtime_call && str_starts_with($step->operation, 'boxed.json.')) {
+			return $this->private_boxed_json_call($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && inline_box_type_definition::has_private_tables()
 			&& ($text = $this->private_boxed_call($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step, $id)) !== null) return $text;

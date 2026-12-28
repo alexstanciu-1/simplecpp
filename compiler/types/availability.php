@@ -23,6 +23,8 @@ final class type_availability
 	private array $imports = [];
 	private ?runtime_overloads $runtime_json = null;
 	private ?runtime_function $runtime_json_float_format = null;
+	/** @var array<string,runtime_function> Private boxed JSON qualification bindings. */
+	private array $runtime_boxed_json_probe = [];
 	/** @var array<string,library_function> Verified targets indexed by the installed source binding's symbol. */
 	private array $runtime_json_exports = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
@@ -694,6 +696,32 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
+	/** The disposable JSON source build alone may construct or inspect marked tables. */
+	public function bind_runtime_boxed_json_probe(): void
+	{
+		if ($this->library !== 'boxed-json-proof' || $this->runtime_boxed_json_probe
+			|| !inline_box_type_definition::has_private_json_probe()) {
+			throw new \LogicException('Expected an isolated boxed JSON proof publisher');
+		}
+		$word = type_int64::instance();
+		$text = type_string::instance();
+		$bool = type_bool::instance();
+		$box = type_mixed::instance();
+		$this->runtime_boxed_json_probe = [
+			'func:json_boxed_mark' => new runtime_function('json_boxed_mark', [$box, $bool], type_void::instance(),
+				'boxed.json.mark', '', reference_mask: 1, service_name: 'boxed-json-proof'),
+			'func:json_boxed_inspect' => new runtime_function('json_boxed_inspect', [$box, $bool], $word,
+				'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof'),
+			'func:json_boxed_key' => new runtime_function('json_boxed_key', [$text], $word,
+				'boxed.json.key', '', const_reference_mask: 1, service_name: 'boxed-json-proof'),
+			'func:json_boxed_number' => new runtime_function('json_boxed_number', [$text, $box], $bool,
+				'boxed.json.number', '', reference_mask: 2, const_reference_mask: 1, service_name: 'boxed-json-proof'),
+			'func:json_boxed_error' => new runtime_function('json_boxed_error', [$text], type_registry::exception(),
+				'boxed.json.error', '', const_reference_mask: 1, fresh_owner: true, service_name: 'boxed-json-proof'),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-proof-v1');
+	}
+
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */
 	public function bind_runtime_json_float_format(): void
 	{
@@ -1004,6 +1032,10 @@ final class type_availability
 			$binding = private_frontend_binding($key);
 			if ($binding !== null) return $binding;
 		}
+		if ($flavor === flavor::php && isset($this->runtime_boxed_json_probe[$key])) {
+			return $this->runtime_boxed_json_probe[$key];
+		}
+
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;

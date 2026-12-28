@@ -329,6 +329,6 @@ trait Lowered_Errors
 	private static function originless_error(ast_expression $source): ?runtime_function
 	{
 		$binding = $source instanceof ast_call_expression ? $source->runtime_binding() : null;
-		return $binding instanceof runtime_function && in_array($binding->symbol, ['datetime.utc_error', 'exception.originless'], true) ? $binding : null;
+		return $binding instanceof runtime_function && in_array($binding->symbol, ['datetime.utc_error', 'exception.originless', 'boxed.json.error'], true) ? $binding : null;
 	}
 }
