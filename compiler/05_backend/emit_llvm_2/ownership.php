@@ -617,8 +617,8 @@ IR;
 				$text .= $this->reset_owner("%$action->name", $id);
 			} elseif ($action->destructor instanceof builtin_drop && lowered_word_result::tryFrom($action->destructor->value) !== null) {
 				$text .= $this->drop_word_result("%$action->name", $id);
-			} elseif ($action->destructor === builtin_drop::result_string) {
-				$ops = $this->text_result_ops();
+			} elseif (in_array($action->destructor, [builtin_drop::result_string, builtin_drop::result_mixed], true)) {
+				$ops = $this->indirect_result_ops($action->destructor->value);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::shared || $action->destructor === builtin_drop::exception) {
 				$this->ownership();

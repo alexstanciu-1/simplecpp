@@ -61,6 +61,7 @@ trait Scalar_Calls
 	{
 		if ($site->runtime_binding() instanceof result_error_function
 			&& (($this->authored_text_result() && self::string_result_carrier($site->receiver->type_def()))
+				|| self::mixed_result_carrier($site->receiver->type_def())
 				|| $this->authored_word_result(self::error_type($site->receiver->type_def())))) {
 			$this->scoped(fn() => $this->error_value($site, 'exception'));
 			return;
@@ -630,7 +631,7 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
-		if (($signature->output === 'result_string' && $this->authored_text_result())
+		if ($this->authored_inline_result($signature->output)
 			|| $this->authored_word_result($signature->output)) {
 			if ($destination === null) return $this->error_value($site, $signature->output);
 			$fresh = $this->native_value_slot($signature->output);

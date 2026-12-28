@@ -30,10 +30,12 @@ $input string=$args[1];
 $value mixed="prior";
 $finished=false;
 try {
-    $status=\json_boxed_probe\decode($input,$value);
+    $status=\json_boxed_probe\decode($input);
+    $ok=false;
+    $error Exception;
+    take($value,$error,$ok)=$status;
     $finished=true;
-    if (!is_success($status)) {
-        $error=$status->error();
+    if (!$ok) {
         if ($error->get_file() !== "" || $error->get_line() !== 0) echo "unexpected origin:";
         echo $error->get_message(),"|";
     }

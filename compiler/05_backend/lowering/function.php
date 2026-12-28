@@ -521,6 +521,14 @@ final class Scalar_Function_Lowering
 				else Scalar_Lowering::unsupported($statement);
 				continue;
 			}
+			if ($statement instanceof ast_local_declaration && self::mixed_result_carrier($statement->type_def())) {
+				$slot = $this->locals[spl_object_id($statement)] = $this->native_value_slot('result_mixed');
+				$this->scoped(function () use ($statement, $slot) {
+					$value = $this->error_value($statement->initializer, $slot->type, $statement->initialization(), snapshot: true);
+					$this->function->define(scalar_opcode::collection_move_replace, [$slot, $value]);
+				});
+				continue;
+			}
 			if ($this->authored_text_result() && $statement instanceof ast_local_declaration && self::string_result_carrier($statement->type_def())) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->native_value_slot('result_string');
 				$this->scoped(function () use ($statement, $slot) {

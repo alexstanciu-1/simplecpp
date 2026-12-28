@@ -1924,6 +1924,11 @@ abstract class type_definition
 		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
+			if ($context === conversion_context::explicit_cast && $source->family === 'result' && $source->payload_type === $this
+				&& $this instanceof inline_box_type_definition && $this->name === 'mixed' && inline_box_type_definition::has_private_json_probe()) {
+				$source->require_extraction($value, $context);
+				return value_conversion::EXTRACT | value_conversion::identity;
+			}
 			if ($this instanceof boxed_type_definition && !$this->supports_box_carrier_input()) {
 				throw new diagnostic($value->source(), $value->byte_start(), 'Boxing a carrier requires a box carrier-input provider');
 			}

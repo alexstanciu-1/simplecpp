@@ -116,6 +116,11 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 		'homogeneous_coalescing' => true, 'checked_payload_operators' => true,
 	];
+	if ($boxed_json_probe) $carriers[] = $families['result'] + [
+		'family' => 'result', 'name' => 'result_mixed', 'payload' => 'mixed', 'header' => '',
+		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
+		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+	];
 	foreach (['int'=>'int64', 'int32'=>'int32', 'uint16'=>'uint16', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
 		if (!in_array("authored-result-$name", $facts['services'], true)) continue;
 		$carriers[] = $families['result'] + [

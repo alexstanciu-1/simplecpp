@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
 sys.path.insert(0, str(ROOT.parent))
 import rollback
+import boxed_string_keys
 
 
 VALUES = [
@@ -33,6 +34,48 @@ MUTATIONS = [(b'[7]', b'copy'), (b'[]', b'copy'), (b'{"0":7}', b'copy'), (b'[7]'
 OWNED = b'{"retained-value":"more than inline storage\xc3\xa9","nested":[["deep enough owner text"],{"a":1.25}]}'
 PRIOR = b'rollback:S112,114,105,111,114,;'
 
+
+ORDINARY_PROVIDER = r'''
+export function box_result(int $mode): result<mixed> {
+    if ($mode === 0) {$value mixed=null; return $value;}
+    if ($mode === 1) return false;
+    if ($mode === 2) return new Exception("ordinary failure");
+    $value mixed=[];
+    $value["owned\0key"]="a heap-backed ordinary result value";
+    $staged result<mixed>=$value;
+    try {
+        return $staged;
+    } finally {
+        if ($mode === 3) throw new Exception("escaping");
+        $value["owned\0key"]="changed";
+    }
+}
+'''
+ORDINARY_CONSUMER = r'''
+$null result<mixed>=box_result(0);
+$null_value mixed=$null;
+$false_value mixed=box_result(1);
+if (!is_success($null) || (int)$false_value !== 0) return 4;
+$target mixed="prior";
+$failure Exception;
+$ok=true;
+$miss=box_result(2);
+take($target,$failure,$ok)=$miss;
+if ($ok || (string)$target !== "prior") return 5;
+if ($miss->error()->get_line() !== $failure->get_line()) return 6;
+echo $failure->get_message(),":",$failure->get_line(),"|";
+try {
+    try { $target=(mixed)box_result(3); }
+    finally { echo (string)$target,"|"; }
+} catch (Exception $cancelled) {
+    echo $cancelled->get_message(),"|";
+}
+$owned result<mixed>=box_result(4);
+$target=(mixed)$owned;
+$target["owned\0key"]="changed by caller";
+$old mixed=$owned;
+echo (string)$old["owned\0key"];
+'''
 
 def run(args, *, check=True, env=None):
     result = subprocess.run(args, capture_output=True, timeout=15, env={**os.environ, 'XDEBUG_MODE': 'off', **(env or {})})
@@ -93,6 +136,43 @@ def audit(work, project, archive, provider, sanitize):
     assert preserved > 0, preserved
     print(f'{total} counted allocation faults leave zero live blocks; {preserved} preserve the decode destination in finally', flush=True)
 
+def ordinary_result(sdk, work, sanitize):
+    package, archive, interface, provider = boxed_string_keys.publish(sdk, work, 'result_boxes', ORDINARY_PROVIDER)
+    [export] = interface['functions'].values()
+    assert export['abi'] == 'ordinary-v2' and export['result'] == 'result<mixed>', export
+    assert {'boxed-table-archive-v1', 'authored-result-mixed'} <= set(interface['services']), interface
+    assert any(f"define i64 @{export['symbol']}(ptr %out, i64 %p0)" in unit.read_text() for unit in provider)
+
+    project = boxed_string_keys.app(work, 'ordinary-result', ORDINARY_CONSUMER, (package, 'result_boxes'))
+    expected = b'ordinary failure:5|prior|escaping|a heap-backed ordinary result value'
+    for mode in ([], ['--release']):
+        actual = run([sdk/'scpp', 'run', project, *mode])
+        assert (actual.stdout, actual.stderr) == (expected, b''), actual
+    generated = project/'.scpp/debug/compiler/generated'
+    manifest = json.loads((generated/'llvm-manifest.json').read_text())
+    assert manifest['link_inputs'] == [str(archive)], manifest['link_inputs']
+    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+
+    guarded = boxed_string_keys.app(work, 'ordinary-guard', r"""
+$prior mixed="retained";
+try {
+    try { $prior=(mixed)box_result(2); }
+    finally { echo (string)$prior; }
+} catch (Exception $error) { echo "unexpected catch"; }
+""", (package, 'result_boxes'))
+    guard = run([sdk/'scpp', 'run', guarded], check=False)
+    assert (guard.returncode, guard.stdout, guard.stderr) == (1, b'retained', b'carrier_no_value\n'), guard
+
+    probe = work/'ordinary-faults'
+    probe.mkdir()
+    (probe/'gen').symlink_to(generated)
+    binary = rollback.compile_probe(probe, probe, sanitize, provider)
+    total, answer = rollback.run(binary, 0)
+    assert answer == expected
+    for ordinal in range(1, total+1):
+        rollback.run(binary, ordinal)
+    print(f'Ordinary detached result matches debug/release and preserves ownership across {total} counted denials', flush=True)
+
 
 def check(preview, work, sanitize):
     sdk = work/'sdk'
@@ -103,6 +183,8 @@ def check(preview, work, sanitize):
     published = Path(run(['php8.5', ROOT/'publish.php', sdk, module]).stdout.decode().strip())
     linked = json.loads(published.read_text())
     assert [row['abi'] for row in linked['functions'].values()] == ['ordinary-v2']*2
+    assert linked['functions']['json_boxed_probe\\decode']['result'] == 'result<mixed>'
+    assert 'authored-result-mixed' in linked['services']
     relocated = work/'detached JSON proof'
     shutil.copytree(module/'archive',relocated)
     shutil.rmtree(module/'source')
@@ -128,6 +210,7 @@ def check(preview, work, sanitize):
     assert denied.returncode and b'canonical value ABI' in denied.stderr, denied
     assert run([sdk/'scpp','run',project,'--','[]']).stdout == b'A[]'
 
+    ordinary_result(sdk, work, sanitize)
     audit(work, project, archive, module/'work/library-llvm', sanitize)
 
 

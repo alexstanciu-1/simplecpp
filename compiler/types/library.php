@@ -77,6 +77,7 @@ final class library_collection extends type_definition
 enum library_value: string
 {
 	public const string BOXED_SERVICE = 'boxed-table-archive-v1';
+	public const string MIXED_RESULT_SERVICE = 'authored-result-mixed';
 
 	case unit = 'void';
 	case bytes_builder = 'text_builder';
@@ -86,6 +87,7 @@ enum library_value: string
 	case floating = 'float64';
 	case boolean = 'bool';
 	case mixed_box = 'mixed';
+	case mixed_result = 'result<mixed>';
 	case dynamic_box = 'dynamic';
 	case optional_word = 'nullable<int64>';
 	case optional_bool = 'nullable<bool_t>';
@@ -113,7 +115,7 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating, self::dynamic_box => $mode === passing_mode::value,
 			self::mixed_box => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
+			self::mixed_result, self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
 			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -121,6 +123,11 @@ enum library_value: string
 	public function boxed(): bool
 	{
 		return $this === self::mixed_box || $this === self::dynamic_box;
+	}
+
+	public static function mixed_result_archive(bool $runtime_2): bool
+	{
+		return $runtime_2 && inline_box_type_definition::has_private_json_probe();
 	}
 
 	public static function boxed_archive(bool $runtime_2): bool
@@ -132,7 +139,7 @@ enum library_value: string
 	public static function uses_boxed_values(array $row): bool
 	{
 		$types = [$row['result'] ?? null, ...array_column(is_array($row['parameters'] ?? null) ? $row['parameters'] : [], 'type')];
-		return array_any($types, static fn($type): bool => is_string($type) && self::tryFrom($type)?->boxed() === true);
+		return array_any($types, static fn($type): bool => is_string($type) && (self::tryFrom($type)?->boxed() === true || $type === self::mixed_result->value));
 	}
 
 	public function output(bool $runtime_2 = false): bool
@@ -207,6 +214,7 @@ enum library_value: string
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
 		if ($value?->boxed() && (!self::boxed_archive($runtime_2) || !$type instanceof inline_box_type_definition)) return null;
+		if ($value === self::mixed_result && !self::mixed_result_archive($runtime_2)) return null;
 		if (!$runtime_2 && in_array($value, [self::unsigned_word, self::text_result, self::word_result, self::boolean_result, self::optional_bool, self::optional_float], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
@@ -277,6 +285,8 @@ enum library_value: string
 				?? throw new \LogicException('Missing canonical boolean result'),
 			self::sentinel_word => type_result_or_false_int64::instance(),
 			self::sentinel_text => type_result_or_false_string::instance(),
+			self::mixed_result => type_registry::specialize('result', type_registry::resolve('mixed'))
+				?? throw new \LogicException('Missing canonical mixed result'),
 			self::text_result => type_registry::specialize('result', type_string::instance())
 				?? throw new \LogicException('Missing canonical string result'),
 			self::boolean => type_bool::instance(),
@@ -443,6 +453,7 @@ final class library_function extends runtime_function
 			}
 		}
 		if (($nominal_result === null && !$result?->output($runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
+			|| ($result === library_value::mixed_result && !library_value::mixed_result_archive($runtime_2))
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
@@ -619,6 +630,10 @@ final class library_package
 				}
 				if (!is_array($meta['services'] ?? null) || !in_array(library_value::BOXED_SERVICE, $meta['services'], true)) {
 					throw new \RuntimeException("Missing boxed archive requirement: $name");
+				}
+				if (($row['result'] ?? null) === library_value::mixed_result->value
+					&& !in_array(library_value::MIXED_RESULT_SERVICE, $meta['services'], true)) {
+					throw new \RuntimeException("Missing mixed Result archive requirement: $name");
 				}
 			}
 			if (isset($row['generic'])) {

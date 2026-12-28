@@ -145,7 +145,7 @@ function decode_value(BoxedReader $reader, const string &$input, mixed &$output)
     return true;
 }
 
-export function decode(const string &$input, mixed &$output): result<int> {
+export function decode(const string &$input): result<mixed> {
     $reader=new BoxedReader();
     $reader->length=strlen($input);
     $value mixed=null;
@@ -153,8 +153,7 @@ export function decode(const string &$input, mixed &$output): result<int> {
     if ($ok) {
         \json_document_internal\consume_space($input,$reader->offset,$reader->length);
         if ($reader->offset === $reader->length) {
-            $output=move($value);
-            return 0;
+            return move($value);
         }
         $reader->detail="trailing non-whitespace after JSON value";
     }

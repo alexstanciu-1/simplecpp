@@ -44,7 +44,10 @@ final class Llvm2_Target
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
 		}
 		if (library_value::boxed_archive(true)) $services[library_value::BOXED_SERVICE] = 'llvm';
-		if (inline_box_type_definition::has_private_json_probe()) $services['boxed-json-proof'] = 'llvm';
+		if (inline_box_type_definition::has_private_json_probe()) {
+			$services['boxed-json-proof'] = 'llvm';
+			$services[library_value::MIXED_RESULT_SERVICE] = 'llvm';
+		}
 		return $services;
 	}
 

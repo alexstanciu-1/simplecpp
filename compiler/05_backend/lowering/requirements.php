@@ -99,6 +99,10 @@ final class Runtime_Requirements
 				$this->authored_text_result();
 				continue;
 			}
+			if ($place->type === 'result_mixed' && $this->provides(library_value::MIXED_RESULT_SERVICE)) {
+				$this->authored_mixed_result();
+				continue;
+			}
 			if (($word = lowered_word_result::tryFrom($place->type)) !== null && $this->provides($word->service())) {
 				$this->need($word->service());
 				continue;
@@ -177,6 +181,9 @@ final class Runtime_Requirements
 			&& $signature->return_origin === null
 			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
+		} elseif ($signature->output === 'result_mixed' && !$signature->async && $signature->return_origin === null
+			&& !$signature->shared && $this->provides(library_value::MIXED_RESULT_SERVICE)) {
+			$this->authored_mixed_result();
 		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null
 			&& (!$signature->async || (async_task_binding::cooperative_words() && $signature->direct_task_staging()))
 			&& $signature->return_origin === null
@@ -197,6 +204,13 @@ final class Runtime_Requirements
 		if ($signature->async && async_task_binding::cooperative_words()) $this->need(self::COOPERATIVE_WORDS, $signature->name);
 		if (($signature->async && !async_task_binding::cooperative_words()) || $signature->native_headers
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
+	}
+
+	private function authored_mixed_result(): void
+	{
+		$this->need(library_value::MIXED_RESULT_SERVICE);
+		$this->need(library_value::BOXED_SERVICE);
+		$this->need('storage:mixed');
 	}
 
 	private function authored_text_result(): void
