@@ -836,6 +836,15 @@ To exercise the unchanged eight-mode managed fixture through the ordinary
 launcher, follow the [private staged scheduler installation](../specs/planning/runtime_2_installed_cooperative_archive.md).
 It keeps the compiler grant and its verified archive explicitly selected.
 
+## Installed GTK UI
+
+On Linux x86-64, run `php8.5 publish_ui.php --activate` in the staged SDK with
+canonical text and the GTK 3 development headers. The publisher uses
+`pkg-config gtk+-3.0`. Set `SCPP_UI_INCLUDE_DIRS` to a colon-separated list
+of header directories for an extracted SDK. Select `runtime::ui` with the
+general API to use the published application, window and event roles. Window
+operations and final release belong to the GTK thread.
+
 ## Installed FastCGI
 
 On Linux x86-64, run `php8.5 publish_fcgi.php --activate` in the staged SDK

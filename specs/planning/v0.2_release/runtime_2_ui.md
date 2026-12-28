@@ -37,8 +37,8 @@ link. Exit clears queue and registration links iteratively. The current poll
 scans registered windows to collect native callbacks in order. Window
 registration size and the poll cost are part of the future performance replay.
 
-Wrong-thread final release through managed aliases, ordinary SDK publication
-and all installed UI roles remain to be qualified against GTK.
+The private phase left wrong-thread final release through managed aliases
+and the ordinary public archive to later qualification.
 
 ## Private archive with real GTK windows
 
@@ -52,4 +52,24 @@ GObject and GLib and contained no application C++ or fallback artifacts.
 
 Private publication `dd617381926fa4ddf3c9223e749e3622482bf8758eea63d9e31c7bb608ed96f1`
 uses archive `b37c80c5f796abaf8f528a65affe12e724810f8ba8d7398d8808b90109b4ac6a`.
-The ordinary `ui` catalog and public handle carriers remain to be published.
+
+## Ordinary staged UI publication
+
+`publish_ui.php --activate` installs the twelve UI operations under the
+ordinary general `runtime::ui` selection. The two nullable return roles and
+the checked application and window constructors use lowering's existing
+carrier layouts. The caller links its verified GTK archive and the qualified
+GTK 3, GObject and GLib system libraries. A client with no UI dependency
+links without GTK. The compiler denies direct access to private adapter calls.
+
+The publication is `269de4c41a784cc0b4f1e8890fb49f7e6f82a80bd4c05ba963a723a762a5571b`,
+with archive `c6c3f8bb9e90b658432bf1be6a99a14c56ffb77027798ee0b7588b00c15c2b17`.
+The [installed gate](../../../runtime_2/qualification/ui/check.py) passed a
+cross-source client and the unchanged preview window source in debug and
+release using Xvfb with provider sources detached. The cross-source client
+checks all twelve operations, the headless diagnostic, invalid-title rollback,
+window retention by a delivered event, acceptance of preview nullable handle
+operands, and exit through an alias. It also checks denial without the general
+API, wrong optional record metadata and restoration of the valid archive.
+The wrong-thread final-release subprocess through the managed archive remains
+open. The authored destructors already route to the native thread guard.

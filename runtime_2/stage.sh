@@ -40,6 +40,7 @@ cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive
 cp -r runtime_2/process runtime_2/publish_process_peak_rss.php "$dest/"
 cp -r runtime_2/regex runtime_2/publish_regex.php "$dest/"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"
+cp -r runtime_2/ui runtime_2/publish_ui.php "$dest/"
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"
 cp -r runtime_2/curl runtime_2/publish_curl.php "$dest/"
 cp -r runtime_2/mysqli runtime_2/publish_mysqli.php "$dest/"

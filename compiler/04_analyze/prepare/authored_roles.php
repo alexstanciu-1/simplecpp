@@ -507,6 +507,51 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-strtotime', synchronous_reader: true), $targets];
 	}
 
+	/** Bind the published UI operations to one reviewed GTK archive. */
+	public static function runtime_ui(library_package $package): array
+	{
+		$invalid = new \RuntimeException('Incompatible Runtime 2 GTK UI exports');
+		$app = Library_Opaque_Record::installed_type('ui_app', $package->nominal_headers);
+		$event = Library_Opaque_Record::installed_type('ui_event', $package->nominal_headers);
+		$window = Library_Opaque_Record::installed_type('ui_window', $package->nominal_headers);
+		$opaque = ['storage'=>Library_Opaque_Record::STORAGE];
+		if ($app === null || $event === null || $window === null || $package->records !== [
+			'ui_app'=>$opaque, 'ui_event'=>$opaque, 'ui_window'=>$opaque,
+		] || !in_array(Runtime_Requirements::UI_GTK, $package->services ?? [], true)) throw $invalid;
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$bool = type_bool::instance();
+		$bool_result = type_registry::specialize('result', $bool);
+		$roles = [
+			'ui_app_create'=>[[], [], $app->record_result(), 0],
+			'ui_window_create'=>[[$app, $text, $word, $word], ['app', 'title', 'width', 'height'], $window->record_result(), 3],
+			'ui_window_show'=>[[$window], ['window'], $bool_result, 1],
+			'ui_window_close'=>[[$window], ['window'], $bool_result, 1],
+			'ui_app_poll'=>[[$app], ['app'], $bool, 1],
+			'ui_app_next_event'=>[[$app], ['app'], $event->nullable_type(), 1],
+			'ui_app_exit'=>[[$app], ['app'], type_void::instance(), 1],
+			'ui_event_type'=>[[$event], ['event'], $text, 1],
+			'ui_event_window'=>[[$event], ['event'], $window->nullable_type(), 1],
+			'ui_event_text'=>[[$event], ['event'], $text, 1],
+			'ui_event_message'=>[[$event], ['event'], $text, 1],
+			'ui_event_url'=>[[$event], ['event'], $text, 1],
+		];
+		if (count($package->exports) !== count($roles)) throw $invalid;
+		$bindings = [];
+		foreach ($roles as $name => [$inputs, $labels, $result, $borrow]) {
+			$export = $package->exports['func:' . $name] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== $inputs
+				|| $export->parameter_names !== $labels || $export->return_type_def() !== $result) throw $invalid;
+			foreach ($inputs as $slot => $_) {
+				if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($borrow & (1 << $slot))) throw $invalid;
+			}
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
+				const_reference_mask: $borrow, required_module: 'runtime-ui', synchronous_reader: true, parameter_names: $labels);
+			$bindings[$name] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Qualify the exact FastCGI operations before exposing the general roles. */
 	public static function runtime_fcgi(library_package $package): array
 	{

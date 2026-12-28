@@ -58,6 +58,8 @@ final class type_availability
 	private array $runtime_fcgi = [];
 	/** @var array<string,runtime_function> */
 	private array $runtime_fcgi_host = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified public UI roles. */
+	private array $runtime_ui = [];
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified public file-stream roles. */
@@ -615,6 +617,19 @@ final class type_availability
 				service_name: $service),
 		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
+	}
+
+	public function bind_runtime_ui(library_package $package): void
+	{
+		$conflict = new \RuntimeException('Conflicting Runtime 2 GTK UI provider');
+		if (!$this->allows('runtime-ui') || $this->runtime_ui) throw $conflict;
+		$bindings = Authored_Roles::runtime_ui($package);
+		foreach ($bindings as $name => $_) {
+			if (isset($this->imports['func:' . $name])) throw $conflict;
+		}
+		$this->bind_nominal_headers('runtime-ui', $package);
+		$this->runtime_ui = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	public function bind_runtime_fcgi(library_package $package): void
@@ -1483,6 +1498,8 @@ final class type_availability
 		if ($this->runtime_datetime_strtotime !== null && $source === $this->runtime_datetime_strtotime[0]) {
 			return $this->runtime_datetime_strtotime[1][$arity] ?? null;
 		}
+		$ui = $this->runtime_ui[$source->name()] ?? null;
+		if ($ui !== null && $source === $ui[0] && count($source->parameters) === $arity) return $ui[1];
 		$fcgi = $this->runtime_fcgi[$source->name()] ?? null;
 		if ($fcgi !== null && $source === $fcgi[0] && count($source->parameters) === $arity) return $fcgi[1];
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
@@ -1566,6 +1583,10 @@ final class type_availability
 		if ($flavor === flavor::php && $key === 'func:datetime_mktime') return $this->runtime_datetime_mktime;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];
 		if ($flavor === flavor::php && isset($this->runtime_io_stream_owner[$key])) return $this->runtime_io_stream_owner[$key];
+		if ($this->runtime_ui && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
+			$ui = $this->runtime_ui[substr($key, 5)] ?? null;
+			if ($ui !== null) return $ui[0];
+		}
 		if ($this->runtime_fcgi && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
 			$fcgi = $this->runtime_fcgi[substr($key, 5)] ?? null;
 			if ($fcgi !== null) return $fcgi[0];

@@ -521,6 +521,11 @@ final class Module_Loader
 		return in_array('regex', $this->runtime_requested, true) ? $this->installed_runtime_package('regex', 'regex') : null;
 	}
 
+	public function runtime_ui_package(): ?library_package
+	{
+		return in_array('ui', $this->runtime_requested, true) ? $this->installed_runtime_package('ui', 'GTK UI') : null;
+	}
+
 	public function runtime_fcgi_package(): ?library_package
 	{
 		return in_array('fcgi', $this->runtime_requested, true) ? $this->installed_runtime_package('fcgi', 'FastCGI') : null;

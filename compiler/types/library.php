@@ -637,11 +637,15 @@ final class library_function extends runtime_function
 			$nominal_result = ($nominal[$direct] ?? null)?->declaration_nodes[0]->definition;
 			if ($nominal_result === null) throw $invalid;
 		}
-		$fcgi_accept = $opaque_abi && $module === 'runtime-fcgi' && $key === 'fcgi_accept'
-			&& ($row['result'] ?? null) === 'nullable<fcgi_exchange>';
-		$has_opaque = $fcgi_accept;
-		if ($fcgi_accept) {
-			$opaque = Library_Opaque_Record::installed_type('fcgi_exchange', $nominal);
+		$nullable = $opaque_abi ? match ([$module, $key, $row['result'] ?? null]) {
+			['runtime-fcgi', 'fcgi_accept', 'nullable<fcgi_exchange>'] => 'fcgi_exchange',
+			['runtime-ui', 'ui_app_next_event', 'nullable<ui_event>'] => 'ui_event',
+			['runtime-ui', 'ui_event_window', 'nullable<ui_window>'] => 'ui_window',
+			default => null,
+		} : null;
+		$has_opaque = $nullable !== null;
+		if ($nullable !== null) {
+			$opaque = Library_Opaque_Record::installed_type($nullable, $nominal);
 			if ($opaque === null) throw $invalid;
 			$nominal_result = $opaque->nullable_type();
 		}
@@ -701,11 +705,15 @@ final class library_function extends runtime_function
 		if ($direct === Library_Inline_Record::FCGI_REQUEST && (!$has_opaque || array_keys($labels) !== ['exchange']
 			|| $modes !== [passing_mode::readonly_reference]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_exchange', $nominal)])) throw $invalid;
-		if ($fcgi_accept && (array_keys($labels) !== ['listener', 'idle_ms']
+		if ($nullable === 'fcgi_exchange' && (array_keys($labels) !== ['listener', 'idle_ms']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_listener', $nominal), type_int64::instance()])) throw $invalid;
 		if ($direct === Library_Inline_Record::MYSQLI_STATUS && (!$has_opaque || array_keys($labels) !== ['db']
 			|| $modes !== [passing_mode::readonly_reference] || $parameters !== [Library_Opaque_Record::installed_type('mysqli', $nominal)])) throw $invalid;
+		if ($nullable === 'ui_event' && (array_keys($labels) !== ['app'] || $modes !== [passing_mode::readonly_reference]
+			|| $parameters !== [Library_Opaque_Record::installed_type('ui_app', $nominal)])) throw $invalid;
+		if ($nullable === 'ui_window' && (array_keys($labels) !== ['event'] || $modes !== [passing_mode::readonly_reference]
+			|| $parameters !== [Library_Opaque_Record::installed_type('ui_event', $nominal)])) throw $invalid;
 		if ($nominal_result instanceof aggregate_result_type_definition && $nominal_result->family === 'result_or_bool'
 			&& ($parameters !== [Library_Opaque_Record::installed_type('mysqli', $nominal), type_string::instance()]
 				|| array_keys($labels) !== ['db', 'sql'] || $modes !== [passing_mode::readonly_reference, passing_mode::readonly_reference])) throw $invalid;
@@ -713,6 +721,7 @@ final class library_function extends runtime_function
 		// the private delivery convention by editing its interface.
 		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
 		if ($result === library_value::unit && !$has_builder
+			&& !($opaque_abi && self::ui_exit_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes))
 			&& !($opaque_abi && self::fcgi_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes))
 			&& !self::process_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !self::mysqli_close_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
@@ -757,6 +766,17 @@ final class library_function extends runtime_function
 	public static function datetime_sleep_endpoint(?string $module, string $name, bool $runtime_2): bool
 	{
 		return $runtime_2 && $module === 'runtime-datetime-clock' && $name === 'datetime\\sleep_millis';
+	}
+
+	/** The application event queue can be exited through the exact opaque UI handle. */
+	public static function ui_exit_endpoint(?string $module, string $key, bool $runtime_2,
+		array $parameters, array $labels, array $modes): bool
+	{
+		$app = $parameters[0] ?? null;
+		return $runtime_2 && $module === 'runtime-ui' && $key === 'ui_app_exit'
+			&& $app instanceof record_type_definition && $app->name === 'ui_app'
+			&& ($app->declaration->archive_opaque || Library_Opaque_Record::record($app, $module, true) !== null)
+			&& $labels === ['app'] && $modes === [passing_mode::readonly_reference];
 	}
 
 	/** FastCGI close and response roles use a checked ordinary return without a value slot. */

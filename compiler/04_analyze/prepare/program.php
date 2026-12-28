@@ -371,7 +371,8 @@ final class Library_Exports
 		$module = $fn->root()->type_availability->library;
 		if (library_function::process_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
 			|| library_function::fcgi_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
-			|| library_function::mysqli_close_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)) return true;
+			|| library_function::mysqli_close_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::ui_exit_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)) return true;
 		if ($runtime_2 && $fn->root()->type_availability->publishes_unix_endpoints()) {
 			return library_function::unix_void_endpoint($fn->name(),
 				array_map(static fn($p) => $p->type_def(), $fn->parameters),

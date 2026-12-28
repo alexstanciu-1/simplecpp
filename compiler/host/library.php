@@ -79,6 +79,10 @@ final class Library_Build
 				$session->type_availability->bind_runtime_regex($regex);
 				$session->entry->dependencies['runtime-regex'] = $session->modules['runtime-regex'];
 			}
+			if (($ui = $loader->runtime_ui_package()) !== null) {
+				$session->type_availability->bind_runtime_ui($ui);
+				$session->entry->dependencies['runtime-ui'] = $session->modules['runtime-ui'];
+			}
 			if (($fcgi = $loader->runtime_fcgi_package()) !== null) {
 				$session->type_availability->bind_runtime_fcgi($fcgi);
 				$session->entry->dependencies['runtime-fcgi'] = $session->modules['runtime-fcgi'];

@@ -32,8 +32,11 @@ final class Library_Opaque_Record
 				&& self::mysqli_query_payload($type->payload_type)))) {
 			$type = $type->payload_type;
 		}
-		if ($owner === 'runtime-fcgi' && $type instanceof nullable_record_type_definition
-			&& $type->resolved_payload()->name === 'fcgi_exchange') $type = $type->resolved_payload();
+		if ($type instanceof nullable_record_type_definition && match ($owner) {
+			'runtime-fcgi' => $type->resolved_payload()->name === 'fcgi_exchange',
+			'runtime-ui' => in_array($type->resolved_payload()->name, ['ui_event', 'ui_window'], true),
+			default => false,
+		}) $type = $type->resolved_payload();
 		return self::record($type, $owner, $runtime_2);
 	}
 
