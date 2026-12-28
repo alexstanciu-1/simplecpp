@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prepare the same authored decoder with each exact boxed family's access rules. */
+/** Prepare one authored JSON codec for each boxed family's access rules. */
 final class Boxed_Json_Source
 {
 	public static function prepare(string $destination, string $clang, bool $qualification = false): void
@@ -33,6 +33,12 @@ PHS : '';
 				'@NAMESPACE@'=>$namespace, '@BOXED_FAMILY@'=>$family, '@BOXED_SUFFIX@'=>$suffix, '@INSPECT@'=>$inspect,
 			]));
 			$files[] = $file;
+			if (!$qualification) {
+				$writer = "boxed_writer_$family.phs";
+				Library_Build::write("$destination/$writer", strtr(file_get_contents(__DIR__ . '/boxed_writer.phs.in'),
+					['@NAMESPACE@'=>$namespace, '@FAMILY@'=>$family, '@SUFFIX@'=>$suffix]));
+				$files[] = $writer;
+			}
 		}
 		$name = $qualification ? 'boxed-json-proof' : 'runtime-json';
 		Library_Build::write("$destination/module.json", json_encode([

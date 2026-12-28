@@ -45,6 +45,8 @@ final class Authored_Roles
 		$roles = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
 		$exports = $roles['runtime-2-json-scalars']['php:func:json_encode'];
 		$decode = $roles['runtime-2-json-boxed'];
+		$boxed_encode = $roles['runtime-2-json-boxed-encoders'];
+		if (count($package->exports) === count($exports) + count($decode) + count($boxed_encode)) $exports += $boxed_encode;
 		$result = type_registry::specialize('result', type_string::instance());
 		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON scalar exports');
 		$invalid_boxed = new \RuntimeException('Incompatible Runtime 2 JSON boxed exports');

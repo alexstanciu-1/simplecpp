@@ -505,6 +505,10 @@
             "nullable<string>": "json\\encode_nullable_string"
         }
     },
+    "runtime-2-json-boxed-encoders": {
+        "mixed": "json_boxed_mixed\\encode",
+        "dynamic": "json_boxed_dynamic\\encode"
+    },
     "runtime-2-json-boxed": {
         "json_decode": ["json_boxed_dynamic\\decode", "result<dynamic>"],
         "json_decode_mixed": ["json_boxed_mixed\\decode", "result<mixed>"]

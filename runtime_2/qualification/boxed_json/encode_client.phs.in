@@ -1,0 +1,62 @@
+function report(FAMILY $value): void {
+    $out string="prior-owned output";
+    $why Exception;
+    $ok=false;
+    $finished=false;
+    try {
+        take($out,$why,$ok)=encode_input($value);
+        $finished=true;
+    } finally {
+        if (!$finished) { echo "rollback:",$out; }
+    }
+    if (!$ok) echo $why->get_message(),"|",$why->get_file(),"|",$why->get_line(),"|";
+    echo $out;
+}
+$args=cli_arguments();
+$mode string=$args[1];
+$input string=$args[2];
+$value FAMILY=null;
+if ($mode === "float") {
+    $large float=1.0e308;
+    $value=$large*$large;
+} else if ($mode === "raw") {
+    $data string=chr(255) . chr(0) . chr(31) . "/";
+    $value=$data;
+} else if ($mode === "ordinary-alias") {
+    $value=[];
+    $value[0]=90;
+    $copy=$value;
+    $copy[2]=10;
+    report($value);
+    echo "|";
+    report($copy);
+    return 0;
+} else if ($mode === "dense" || $mode === "sparse" || $mode === "ordinary-clear") {
+    $value=[];
+    $value[0]=90;
+    if ($mode !== "dense") $value[2]=10;
+    if ($mode === "ordinary-clear") $value->clear();
+} else {
+    $value=(FAMILY)DECODE($input);
+    if ($mode === "cycle") $value["self"]=$value;
+    if ($mode === "alias") {
+        $child FAMILY=[];
+        $child[0]="owned shared nested item long enough";
+        $value["a"]=$child;
+        $value["b"]=$child;
+    }
+    if ($mode === "clear") $value->clear();
+    if ($mode === "selfalias") {
+        $copy=$value;
+        $copy["changed"]=17;
+        report($value);
+        echo "|";
+        report($copy);
+        return 0;
+    }
+}
+try {
+    report($value);
+} finally {
+    if ($mode === "cycle") $value["self"]=null;
+}

@@ -54,3 +54,98 @@ It also checks retained destinations, disabled source visibility, package pins,
 service and type validation, and recovery after restoring a valid generation.
 Structural codecs, `json_decode_as`, and the SDK profile selection retain their
 existing contracts.
+
+## Compact boxed encoding
+
+The opt-in v4 JSON archive adds the exact mixed and dynamic overloads of
+ordinary json_encode. Both use the existing by-value boxed operand and
+checked string result ABI. The top-level snapshot only retains the input.
+The authored traversal uses the existing checked keys, ordered value
+iteration, byte escaping and finite binary64 formatter. It writes one
+private output string and transfers it on success. A checked formatting
+or cycle failure releases the partial output and preserves the caller's
+previous destination.
+
+The trusted JSON provider can read the existing float payload bits after
+checking its kind and can inspect the identity of a currently borrowed
+table. These operations remain private. Public v4 floating conversion
+and public table identity admission are unchanged. The writer tracks
+identities along the active path. Repeated aliases on independent
+branches encode independently. A dynamic self-reference produces the
+originless checked cycle error, while mixed self-assignment follows its
+existing copy-on-write rules.
+
+The real preview keeps a materialized ordinary table in object form after
+successful removal. For example, an ordinary mixed table which inserts
+keys 0 and 2, then removes key 2, encodes as {"0":90}. A fresh packed
+table with the same live row encodes as [90]. In the copy case the
+original mixed table stays packed. In the shared dynamic case both
+aliases observe the materialized object. The staged v4 source currently
+rejects the remove member. Its ordinary admitter only exposes insertion,
+replacement and clear to this writer. Across those operations, an
+ordinary table whose keys are consecutive integers in insertion order
+can use array form. Explicit JSON markers still determine the form of
+decoded arrays and objects, including after clearing.
+
+### Open ordinary-table history
+
+The private provider stores one ordered row vector with a pointer, live
+length and capacity. The existing per-value shape distinguishes ordinary,
+decoded arrays and decoded objects. Its metadata is copied with a value,
+while a dynamic alias shares later table mutations. An ordinary
+materialization flag in a value copy would therefore be insufficient.
+Reusing the decoded-object marker would also change clear and explicit
+object behavior. Two ordinary histories can converge on the same live
+rows after removal, so a scan of rows cannot recover that distinction.
+The provider's row capacity has no reader-compatible spare flag. Earlier
+emitted units compare the full capacity word before appending. Keep
+removal and any persistent materialization state separate pending a
+shared provider decision. No layout or version change is proposed by this
+encoder slice.
+
+The public qualification compares the detached installation with the
+native compact writer on strings, numeric limits, signed zero,
+nested and empty shapes, key ordering, raw bytes, aliases and cycles.
+Its counted allocation checks cover owned success, self-assignment or
+cycles, and nonfinite errors in each family. The reference executable
+uses the preview C++ writer. The installed consumer links the authored
+JSON archive and libc. Publication-format JSON, new boxed operations
+and default activation remain separate.
+
+### Shape word and generation comparison
+
+An unpublished v4 probe exercised the existing shape word through actual
+mixed detachment and dynamic sharing. Marking a mixed value as an object,
+copying it, and then writing into one copy preserved the object marker on
+both snapshots while the other snapshot retained its old value. Marking
+one already-shared dynamic alias changed only that wrapper's shape word.
+The two wrappers then reported object and ordinary markers while both
+read the same newly inserted integer. This rules out a wrapper-only
+history marker for the dynamic operation.
+
+An owner-level marker could retain the existing payload size, but older
+emitted units do not participate in every state transition. Mixed
+detachment creates a new owner with the default descriptor, and in-place
+clear currently leaves the descriptor in place. A versioned provider
+could coordinate those transitions. Before activating it, verify both
+cross-generation import directions, shared aliases after clear and
+reinsertion, and mixed copies on both sides of materialization. A scoped
+boxed generation check would let scalar archive compatibility remain a
+separate question from the stronger, target-wide value ABI check.
+
+The current candidate deliberately retains the same v4 value ABI and
+provider generation. A detached ordinary box archive built by the exact
+previous compiler still produces the expected sparse object through the
+new encoder. The v3 target rejects that v4 archive at canonical ABI
+verification. The new compiler accepts the genuine old JSON archive for
+its existing scalar encode and boxed decode roles, denies boxed encode
+on that pin, and recovers after the current pin is restored. The previous
+compiler rejects the new archive's expanded role inventory and recovers
+on its own pin. A changed backing-state representation needs separate compatibility
+evidence before accepting older providers.
+
+The joined installed qualification matched 36 compact cases per family
+in both debug and release. Across 407 injected allocation failures,
+ASan, UBSan and LSan found zero live blocks. All 215 failures observed in
+finally preserved the prior owned output. The existing boxed decoder
+qualification also passed.

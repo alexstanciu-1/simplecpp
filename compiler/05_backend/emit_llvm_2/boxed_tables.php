@@ -325,6 +325,14 @@ IR;
 			'boxed.json.inspect' => "  $id.bits = icmp ne i64 $b, 0\n"
 				. "  $id.word = call i64 @boxed.json.inspect(ptr $a, i1 $id.bits)\n  store i64 $id.word, ptr $out\n",
 			'boxed.json.key' => "  $id.word = call i64 @boxed.key.index(ptr $a)\n  store i64 $id.word, ptr $out\n",
+			'boxed.json.identity' => "  $id.value = load %boxed.value, ptr $a\n"
+				. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.value)\n"
+				. "  $id.identity = ptrtoint ptr $id.owner to i64\n  store i64 $id.identity, ptr $out\n",
+			'boxed.json.float' => "  $id.value = load %boxed.value, ptr $a\n"
+				. "  $id.tag = extractvalue %boxed.value $id.value, 0\n"
+				. "  $id.number = icmp eq i64 $id.tag, 3\n"
+				. $this->guard("$id.number", 'boxed_scalar_kind')
+				. "  $id.bits = extractvalue %boxed.value $id.value, 1\n  store i64 $id.bits, ptr $out\n",
 			'boxed.json.number' => $this->private_boxed_json_number($a, $b, $id, $out),
 			default => throw new \LogicException('Unqualified boxed JSON proof operation'),
 		};

@@ -1126,7 +1126,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	/** Bind typed table operations only for a trusted decoder publication. */
+	/** Bind typed boxed operations only for a trusted JSON publication. */
 	public function bind_runtime_boxed_json_source(bool $qualification = false): void
 	{
 		$library = $qualification ? 'boxed-json-proof' : 'runtime-json';
@@ -1153,8 +1153,17 @@ final class type_availability
 				"func:$number" => new runtime_function($number, [$text, $box], $bool,
 					'boxed.json.number', '', reference_mask: 2, const_reference_mask: 1, service_name: 'boxed-json-proof'),
 			];
-			if ($qualification) $this->runtime_boxed_json_source["func:$inspect"] = new runtime_function($inspect, [$box, $bool], $word,
+			$this->runtime_boxed_json_source["func:$inspect"] = new runtime_function($inspect, [$box, $bool], $word,
 				'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof');
+			if ($qualification) continue;
+			$identity = 'json_boxed_identity' . $suffix;
+			$float = 'json_boxed_float' . $suffix;
+			$this->runtime_boxed_json_source += [
+				"func:$identity" => new runtime_function($identity, [$box], $word,
+					'boxed.json.identity', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof'),
+				"func:$float" => new runtime_function($float, [$box], type_float64::instance(),
+					'boxed.json.float', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof'),
+			];
 		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-v4|' . $library);
 	}

@@ -1,4 +1,4 @@
-"""Qualify the two installed boxed decode roles through the normal runtime::json grant."""
+"""Qualify the installed boxed JSON roles through the normal runtime::json grant."""
 import argparse
 import hashlib
 import json
@@ -7,6 +7,7 @@ import shutil
 import tempfile
 
 import check
+import encode_check
 
 
 GRANT = {'runtime': {'modules': ['json']}}
@@ -85,8 +86,9 @@ def protections(package, work, sdk):
           br'Unknown function: json_boxed_dynamic\decode')
     denies(sdk, app(work, 'private-operations-hidden', '$value dynamic=[]; json_boxed_mark_dynamic($value, true);'),
           b'Unknown function: json_boxed_mark_dynamic')
-    denies(sdk, app(work, 'structural-decode-unchanged', r'json_decode_as("{}");', general=True),
-          b'Unknown function: json_decode_as')
+    denies(sdk, app(work, 'structural-decode-without-companion',
+                    'data struct Row { public string $value; } json_decode_as<Row>("{}");', general=True),
+          b'Missing installed Runtime 2 JSON structural reader')
     denies(sdk, app(work, 'named-argument', 'json_decode(input:"null");'),
           b'Named arguments require a direct source function')
     denies(sdk, app(work, 'extra-argument', 'json_decode("null", true);'),
@@ -144,8 +146,11 @@ def qualify(preview, work, sanitize):
 
     package = installed/'runtime_2/json'
     _, interface, archive = package_at(package)
-    assert len(interface['functions']) == 10 and not interface['records'], interface
+    assert len(interface['functions']) == 12 and not interface['records'], interface
     for family in ('mixed', 'dynamic'):
+        encoder = interface['functions'][f'json_boxed_{family}\\encode']
+        assert encoder['result'] == 'result<string>' and encoder['abi'] == 'ordinary-v2', encoder
+        assert encoder['parameters'] == [dict(name='value', mode='value', type=family)], encoder
         entry = interface['functions'][f'json_boxed_{family}\\decode']
         assert entry['result'] == f'result<{family}>' and entry['abi'] == 'ordinary-v2', entry
         assert entry['parameters'] == [dict(name='input', mode='readonly_reference', type='string')], entry
@@ -183,6 +188,8 @@ def qualify(preview, work, sanitize):
         generated = project/'.scpp/debug/compiler/generated'
         manifest = json.loads((generated/'llvm-manifest.json').read_text())
         assert str(archive) in manifest['link_inputs'], manifest['link_inputs']
+
+    encode_check.qualify(preview, work, installed, archive, provider, sanitize, app, denies)
 
 
 if __name__ == '__main__':
