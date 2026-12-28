@@ -1,0 +1,6 @@
+$mode=cli_argc()-1;
+$delay=$mode === 0 ? 37 : ($mode === 1 ? 86400003 : 9223372036854775807);
+try {
+    try {echo async_wait(parent($delay, $mode === 1));}
+    catch (Exception $error) {echo "C[",$error->get_message(),"]";}
+} finally {echo "caller-finally";}

@@ -67,3 +67,31 @@ runs caller finally and exits 0. The installed Runtime 2 path observes `EINVAL`
 from `clock_nanosleep`, retires the child then parent, reports
 `runtime_2 cooperative wait failed` and exits 1 before synchronous finally.
 This remains an Alpha gate.
+
+## Bounded timer failure comparison
+
+Run `check_wait_modes.py PREVIEW_CHECKOUT SDK` from the
+[authored scheduler qualification](../../runtime_2/qualification/authored_scheduler/check_wait_modes.py).
+The preview checkout needs the native archive built with the Clang preset.
+The probe compares two source units compiled through the native preview and the
+ordinary installed Runtime 2 launcher. Its real mode delegates 37 ms and 11 ms
+waits to each host library. The other modes intercept only those binaries'
+wait calls. The probe records `clock_gettime` calls separately.
+
+| Mode | Native preview observations | Runtime 2 observations |
+| --- | --- | --- |
+| Real waits | 37 ms then 11 ms, original error observed, leaf and parent retire, synchronous finally runs | Same request lengths and source effects |
+| Repeated EINTR | 86400 s, 9,000,123 ns, 4,000,456 ns, 3 ms, then the separate 11 ms timer | Same requests, replacement error and finally |
+| EINTR followed by EINVAL | 86400 s, 9,000,123 ns failing with EINVAL, then 3 ms and the separate 11 ms timer both succeed | Stops after EINVAL, retires leaf then parent, no synchronous finally |
+| Late EINVAL | 86400 s succeeds, 3 ms fails, separate 11 ms timer succeeds | Stops after EINVAL with the same retirement |
+| Every wait reports EINVAL | 86400 s, 3 ms, and the separate 11 ms timer, replacement error reaches the catch and finally runs | Stops after the first failed chunk with the same retirement |
+| INT64_MAX and EINVAL | Five consecutive 86400 s requests before the bounded observer stops the program | Stops on the first failed chunk |
+
+Neither binary refreshes a deadline or calls `clock_gettime` during these
+waits. On ordinary-sized timers the preview consumes a whole requested chunk
+when a permanent wait error terminates it, even after EINTR. It resumes only
+after attempting the remaining chunks. For INT64_MAX milliseconds, repeating
+that behavior under continuous immediate failure would attempt
+106,751,991,168 host calls before resuming. Skipping future chunks after one
+error changes the later-successful-chunk trace. No scheduler policy change is
+included while this Alpha disposition is open.
