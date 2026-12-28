@@ -1091,6 +1091,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@resource_handle_headers@' => var_export($handleHeaders, true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',
+        '@cooperative_word_frames@' => var_export($intrinsics['cooperative_word_frames'] ?? false, true),
         '@async_value_types@' => implode(', ', [...$asyncTypes, 'type_void::class']),
         '@exception@' => $exception === null ? 'null' : "type_exception::instance("
             . implode(', ', array_map(static fn($value) => var_export($value, true), $exception)) . ')',

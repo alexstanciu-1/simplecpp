@@ -11,8 +11,11 @@ foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compi
 
 try {
 	requireThat(PHP_VERSION_ID >= 80500 && PHP_INT_SIZE === 8, 'The compiler requires 64-bit PHP 8.5 or later');
-	requireThat($argc === 2 && str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
-		'Usage: php publish.php /absolute/output/compiler/generated');
+	$profile = $argv[2] ?? '';
+	requireThat(($argc === 2 || ($argc === 3 && $profile === '--profile=cooperative-word-v1'))
+		&& str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
+		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1]');
+	$cooperative_words = $profile !== '';
 	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
@@ -145,6 +148,7 @@ try {
 		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
 	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
+		'cooperative_word_frames' => $cooperative_words,
 		'authored_aggregate_results' => $authored_results,
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
@@ -165,10 +169,15 @@ try {
 		'native_storage' => ['text_builder' => $builder['storage'], 'string_parts_builder' => $parts_builder['storage']],
 		'copyable' => ['text_builder' => true, 'string_parts_builder' => true],
 	] + $facts['text']['binding']);
-	$files['fundamentals.json'] = json_encode([
+	$stamp = [
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
 		'target' => hash_file('sha256', __DIR__ . '/linux-x86_64.json'),
-	], JSON_THROW_ON_ERROR);
+	];
+	if ($cooperative_words) {
+		$stamp['profile'] = 'cooperative-word-v1';
+		$stamp['registry'] = hash('sha256', $files['types/registry.php']);
+	}
+	$files['fundamentals.json'] = json_encode($stamp, JSON_THROW_ON_ERROR);
 	publish($files, $argv[1], false, ['php', 'json']);
 } catch (\Throwable $error) {
 	fwrite(STDERR, $error->getMessage() . "\n");

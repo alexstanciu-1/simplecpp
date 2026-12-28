@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/keys.php';
 require_once __DIR__ . '/composition.php';
@@ -33,7 +34,7 @@ require_once __DIR__ . '/../emit_llvm/structured.php';
 /** One renderer per lowered source. No native adapter or fallback renderer. */
 final class Llvm2_Renderer
 {
-	use Llvm2_Failures;
+	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
 	use Llvm2_Buffers;
@@ -85,6 +86,9 @@ final class Llvm2_Renderer
 			$this->descriptor_types();
 		}
 		$services = array_flip($facts['services']);
+		if ($unit->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS)) {
+			$services[Runtime_Requirements::COOPERATIVE_WORDS] = true;
+		}
 		if ($this->provider) {
 			unset($services['canonical-string']);
 			$services['exceptions'] = true;
@@ -124,7 +128,7 @@ final class Llvm2_Renderer
 		}
 		if ($owned_globals) $text .= $this->global_cleanup($owned_globals);
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
-			$text .= 'declare ' . $this->signature($signature) . "\n";
+			$text .= ($signature->async ? 'declare hidden ' : 'declare ') . $this->signature($signature) . "\n";
 		}
 		return "target datalayout = \"{$facts['layout']}\"\ntarget triple = \"{$facts['triple']}\"\n"
 			. implode('', $this->globals) . $this->cursor_imports() . $text;
@@ -272,9 +276,11 @@ final class Llvm2_Renderer
 		$linkage = match (true) {
 			$internal => 'internal ',
 			$visible => 'available_externally ',
+			$fn->signature->async => 'hidden ',
 			default => '',
 		};
-		$text = "define $linkage" . $this->signature($fn->signature) . " {\nentry:\n";
+		$text = "define $linkage" . $this->signature($fn->signature) . ($fn->signature->async ? ' presplitcoroutine' : '') . " {\nentry:\n";
+		if ($fn->signature->async) $text .= $this->word_frame_begin();
 		if ($this->entry) {
 			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
 			$this->globals['argv'] = "@r2.argv = hidden global ptr null, align 8\n";
@@ -446,7 +452,8 @@ final class Llvm2_Renderer
 		}
 		$this->edge = null;
 		if ($open) $text .= $this->leave($fn->return_kind, $fn->return_value ?? 0);
-		return $text . ($this->entry ? $this->reporter() : $this->delivery->finish()) . "}\n";
+		$terminal = $fn->signature->async ? $this->word_frame_terminal() : null;
+		return $text . ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n";
 	}
 
 	/** Split fallible calls before exposing their ordinary result. */
@@ -454,6 +461,7 @@ final class Llvm2_Renderer
 	{
 		$id = '%' . $step->result;
 		$args = $step->arguments;
+		if (in_array($step->op, [scalar_opcode::wait_child, scalar_opcode::await_child, scalar_opcode::timer], true)) return $this->word_frame_operation($step);
 		if ($this->function->signature->caller_vector_segment
 			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
 			return $this->caller_segment_access($step, $id);
@@ -857,7 +865,7 @@ final class Llvm2_Renderer
 		if ($s->name === '@entry') return 'i32 @main(i32 %argc, ptr %argv)';
 		if ($s->output === 'cursor_frame') $this->cursor_frame($s->cursor_output);
 		$layout = $this->result_layout($s);
-		$type = $layout->type();
+		$type = $s->async ? 'ptr' : $layout->type();
 		if ($s->record_result && $arguments === null) $out = 'result';
 		if ($layout->indirect && $out === '') throw new \RuntimeException('runtime_2 missing indirect storage');
 		$args = $layout->indirect ? ["ptr %$out"] : [];

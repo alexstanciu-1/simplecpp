@@ -52,14 +52,18 @@ final class Llvm2_Return
 	}
 
 	/** Pack the return only after all control flow joins. */
-	public function finish(): string
+	public function finish(?string $word_terminal = null): string
 	{
 		if (!$this->states) return '';
 		$text = "deliver:\n  %status = phi i64 " . implode(', ', $this->states) . "\n";
 		if ($this->payload === null) return $text . "  ret i64 %status\n";
 		$type = $this->type();
-		return $text . "  %payload = phi $this->payload " . implode(', ', $this->payloads) . "\n"
-			. "  %partial = insertvalue $type poison, $this->payload %payload, 0\n"
+		$text .= "  %payload = phi $this->payload " . implode(', ', $this->payloads) . "\n";
+		if ($word_terminal !== null) {
+			if ($this->payload !== 'i64' || $this->alternatives) throw new \LogicException('Expected an ordinary tagged word terminal');
+			return $text . $word_terminal;
+		}
+		return $text . "  %partial = insertvalue $type poison, $this->payload %payload, 0\n"
 			. "  %complete = insertvalue $type %partial, i64 %status, 1\n  ret $type %complete\n";
 	}
 

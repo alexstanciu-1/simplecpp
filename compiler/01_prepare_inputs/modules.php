@@ -191,6 +191,17 @@ final class compilation_session
 			services: array_fill_keys(Llvm2_Target::facts()['services'], 'llvm'));
 	}
 
+	/** Enable the separately linked word-frame runner without publishing an application service. */
+	public function qualify_cooperative_words(): void
+	{
+		if (!$this->runtime_2 || !async_task_binding::cooperative_words() || $this->type_availability->library !== null) {
+			throw new \RuntimeException('Expected an application and the cooperative-word-v1 catalog');
+		}
+		if (isset($this->services[Runtime_Requirements::COOPERATIVE_WORDS])) return;
+		$this->services[Runtime_Requirements::COOPERATIVE_WORDS] = 'qualification';
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':cooperative-word-v1');
+	}
+
 	/** @param array<string,array> $operations Verified prebuilt support for IR consumers. */
 	public function select_independent_llvm(array $operations): void
 	{

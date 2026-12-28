@@ -29,6 +29,12 @@ final class async_task_binding
 		return $name;
 	}
 
+	/** Earlier default catalogs have no private frame qualification flag. */
+	public static function cooperative_words(): bool
+	{
+		return defined(type_registry::class . '::COOPERATIVE_WORD_FRAMES') && type_registry::COOPERATIVE_WORD_FRAMES;
+	}
+
 	/** A producer prototype needs only a forward declaration. */
 	public function forward_name(string $root): string
 	{

@@ -53,6 +53,7 @@ final class type_registry
 	public const bool AUTHORED_UNIQUE_RESULTS = @authored_unique_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
+	public const bool COOPERATIVE_WORD_FRAMES = @cooperative_word_frames@;
 
 	/** Destruction of a fully constructed native storage slot. */
 	public static function native_destructor(string $storage): ?native_destructor

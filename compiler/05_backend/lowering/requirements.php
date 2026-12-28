@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** One emitted source owns its uses. Origins are diagnostic only and never enter an archive identity. */
 final class Runtime_Requirements
 {
+	public const string COOPERATIVE_WORDS = 'cooperative-word-frames';
+
 	/** PROPERTIES */
 	/** @var array<string,string> */
 	private array $uses = [];
@@ -187,7 +189,8 @@ final class Runtime_Requirements
 				$this->signature($callback, $layouts);
 			} else $this->need('extended-signature', $signature->name);
 		}
-		if ($signature->async || $signature->native_headers
+		if ($signature->async && async_task_binding::cooperative_words()) $this->need(self::COOPERATIVE_WORDS, $signature->name);
+		if (($signature->async && !async_task_binding::cooperative_words()) || $signature->native_headers
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
 	}
 

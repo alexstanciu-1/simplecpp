@@ -260,10 +260,15 @@ final class Llvm2_Target
 	{
 		$root = dirname(__DIR__, 2);
 		$stamp = @file_get_contents($root . '/generated/fundamentals.json');
-		if (!$stamp || json_decode($stamp, true) !== [
+		$published = [
 			'catalog' => hash_file('sha256', $root . '/metadata/fundamental.json'),
 			'target' => hash_file('sha256', $root . '/metadata/linux-x86_64.json'),
-		]) {
+		];
+		if (async_task_binding::cooperative_words()) {
+			$published['profile'] = 'cooperative-word-v1';
+			$published['registry'] = hash_file('sha256', $root . '/generated/types/registry.php');
+		}
+		if (!$stamp || json_decode($stamp, true) !== $published) {
 			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
 		}
 		return hash('sha256', self::abi() . $stamp
@@ -288,6 +293,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_stage.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
+			. hash_file('sha256', __DIR__ . '/cooperative_words.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));
 	}

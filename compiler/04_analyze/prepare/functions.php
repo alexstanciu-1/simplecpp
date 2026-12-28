@@ -330,6 +330,11 @@ final class Function_Preparation
 				if ($declaration->is_async && $type->async_task() === null) {
 					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unpublished async result: ' . $type->name);
 				}
+				if ($declaration->is_async && async_task_binding::cooperative_words()
+					&& ($declaration->exported || $declaration->parent instanceof ast_method_owner
+						|| $declaration->generic_parameters || $declaration->returns_reference)) {
+					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Cooperative word frames require a private, ordinary free function');
+				}
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
 			}
@@ -418,6 +423,11 @@ final class Function_Preparation
 				}
 				if ($declaration->is_async && ($parameter->mode !== passing_mode::value || !$parameter_type->supports_async_parameter())) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
+				}
+				if ($declaration->is_async && async_task_binding::cooperative_words()
+					&& (!in_array($parameter_type, [type_int64::instance(), type_bool::instance()], true)
+						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative word frames require an int or bool value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
