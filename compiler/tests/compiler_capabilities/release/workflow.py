@@ -1,8 +1,10 @@
-"""Qualify the relocated public command on dev002 with a configured standard SDK.
+"""Qualify the relocated public command on dev002.
 
-Run python3 -B compiler/tests/compiler_capabilities/release/workflow.py ABSOLUTE_FRESH_WORK
-from the checkout root. Keep the installation, products and timings for inspection.
+Run from the checkout root. By default use the configured standard SDK.
+Pass --runtime2-stage with a freshly published Runtime 2 installation to test LLVM 2.
+Keep the installation, products and timings for inspection.
 """
+import argparse
 import json
 import os
 from pathlib import Path
@@ -29,14 +31,26 @@ ARGS = ['--', 'two words', '', '--release']
 EXPECTED = 'two words||--release|from caller'
 
 
-def qualify(work):
+def qualify(work, runtime2_stage=None):
     consumer = work / 'installed tools'
-    package = install(consumer)
-    modules = json.loads((package / 'interface.json').read_text())['modules']
-    shutil.rmtree(consumer / 'compiler/05_backend/emit_cpp')
-    shutil.copy2(ROOT / 'scpp', consumer / 'scpp')
-    (consumer / 'build/clang/standard-sdk').rename(consumer / 'sdk')
-    (consumer / 'build/clang/native-layout').rename(work / 'unused-layout')
+    if runtime2_stage is None:
+        package = install(consumer)
+        modules = json.loads((package / 'interface.json').read_text())['modules']
+        shutil.rmtree(consumer / 'compiler/05_backend/emit_cpp')
+        shutil.copy2(ROOT / 'scpp', consumer / 'scpp')
+        (consumer / 'build/clang/standard-sdk').rename(consumer / 'sdk')
+        (consumer / 'build/clang/native-layout').rename(work / 'unused-layout')
+        selection = consumer / 'sdk/selection.json'
+        selection_error = 'sdk'
+        driver = 'clang++'
+    else:
+        shutil.copytree(runtime2_stage, consumer)
+        assert not (consumer / 'compiler/05_backend/emit_cpp').exists()
+        assert not (consumer / 'compiler/05_backend/emit_llvm/unit.php').exists()
+        modules = json.loads((consumer / 'runtime_2/module.json').read_text())['modules']
+        selection = consumer / 'compiler/generated/text.json'
+        selection_error = 'canonical-string provider'
+        driver = 'clang'
     caller = work / 'outside checkout'
     caller.mkdir()
     temp = work / 'temporary files'
@@ -157,16 +171,16 @@ def qualify(work):
     path = env['PATH']
     env['PATH'] = str(consumer) + os.pathsep + str(only)
     failure = cli('run', app, '--diagnostics=json', status=1)
-    assert 'clang++' in json.loads(failure.stderr)['diagnostics'][0]['message'] and not failure.stdout
+    assert driver in json.loads(failure.stderr)['diagnostics'][0]['message'] and not failure.stdout
     env['PATH'] = path
 
-    selection = consumer / 'sdk/selection.json'
     selection.rename(work / 'saved-selection.json')
     assert 'scpp' in cli('--help').stdout.lower()
-    assert cli('--version').stdout.strip()
+    version = cli('--version').stdout
+    assert ('Backend LLVM 2' if runtime2_stage is not None else 'Backend LLVM') in version.splitlines()
     cli('build', '--unknown', status=2)
     rejected = cli('run', app, *ARGS, status=1)
-    assert not rejected.stdout and 'sdk' in rejected.stderr.lower(), rejected
+    assert not rejected.stdout and selection_error in rejected.stderr.lower(), rejected
     (work / 'saved-selection.json').rename(selection)
     assert cli('run', app, *ARGS, status=17).stdout == EXPECTED
 
@@ -188,10 +202,15 @@ def qualify(work):
 
 
 if __name__ == '__main__':
-    if not __debug__ or len(sys.argv) != 2 or not Path(sys.argv[1]).is_absolute():
-        sys.exit(__doc__)
-    scratch = Path(sys.argv[1]).resolve()
-    if scratch.is_relative_to(ROOT):
-        sys.exit('Use a fresh work directory outside the checkout')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('--runtime2-stage', type=Path)
+    options = parser.parse_args()
+    if not __debug__ or not options.work.is_absolute():
+        parser.error('Use an absolute work directory and keep Python assertions enabled')
+    scratch = options.work.resolve()
+    stage = options.runtime2_stage.resolve() if options.runtime2_stage is not None else None
+    if scratch.is_relative_to(ROOT) or (stage is not None and scratch.is_relative_to(stage)):
+        parser.error('Use a fresh work directory outside the checkout and stage')
     scratch.mkdir(parents=True)
-    qualify(scratch)
+    qualify(scratch, stage)

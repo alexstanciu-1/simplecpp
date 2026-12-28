@@ -73,3 +73,14 @@ python3 -Bu compiler/tests/compiler_capabilities/release/workflow.py "$WORK/publ
 ```
 
 The runner relocates the compiler and selected SDK, removes the full C++ application emitter and invokes scpp from an unrelated working directory. It records individual command wall times in timings.jsonl. The default compiler_developer_cli test checks command errors, starter creation and cleanup ownership without requiring an SDK.
+
+For Runtime 2, pass a fresh stage with the intended compiler metadata, text
+provider and catalog already published. Use a separate stage and output
+directory for each profile. The runner verifies that the Runtime 2 stage
+excludes both application reference emitters and checks rejection and
+recovery after temporarily removing canonical text from the relocated copy.
+
+```sh
+python3 -Bu compiler/tests/compiler_capabilities/release/workflow.py \
+  "$WORK/public-workflow-runtime2" --runtime2-stage "$STAGE"
+```
