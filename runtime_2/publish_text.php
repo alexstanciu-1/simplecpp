@@ -58,7 +58,7 @@ foreach ($contract['binding']['string_functions'] as $binding) {
             $count = $required + $offset;
             $expected = match ($binding['result']) {'string'=>['place'], 'bool_t','int64'=>[]};
             foreach (array_slice($parameters, 0, $count) as $param) {
-                $expected[] = match ($param) {'string'=>'view', 'int64'=>'value'};
+                $expected[] = match ($param) {'string'=>'view', 'int64','bool_t'=>'value'};
             }
             if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
             $signatures[$role] = $expected;

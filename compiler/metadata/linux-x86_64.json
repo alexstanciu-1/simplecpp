@@ -211,11 +211,14 @@
     "Search position must be nonnegative": 35,
     "Substring count requires a nonempty needle": 36,
     "Substring count offset outside subject": 37,
-    "Substring count length outside subject": 38
+    "Substring count length outside subject": 38,
+    "Byte comparison limit must be nonnegative": 39,
+    "str_increment(): Argument #1 ($string) must not be empty": 40,
+    "str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters": 41
   },
   "text": {
     "record": "StringStorage",
-    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large", "Search position must be nonnegative", "Substring count requires a nonempty needle", "Substring count offset outside subject", "Substring count length outside subject"],
+    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large", "Search position must be nonnegative", "Substring count requires a nonempty needle", "Substring count offset outside subject", "Substring count length outside subject", "Byte comparison limit must be nonnegative", "str_increment(): Argument #1 ($string) must not be empty", "str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters"],
     "field": "bytes",
     "inline": 23,
     "counter_bits": 64,
@@ -329,6 +332,126 @@
           },
           "roles": ["count_all", "count_from", "count_range"],
           "required_parameters": 2
+        },
+        "strcmp": {
+          "implementation": "compare_full",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strcmp", "symbol": "r2.compare_full", "header": ""}
+          },
+          "roles": ["compare_full"]
+        },
+        "strcasecmp": {
+          "implementation": "compare_folded",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strcasecmp", "symbol": "r2.compare_folded", "header": ""}
+          },
+          "roles": ["compare_folded"]
+        },
+        "strncmp": {
+          "implementation": "compare_prefix",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strncmp", "symbol": "r2.compare_prefix", "header": ""}
+          },
+          "roles": ["compare_prefix"]
+        },
+        "strncasecmp": {
+          "implementation": "compare_prefix_folded",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strncasecmp", "symbol": "r2.compare_prefix_folded", "header": ""}
+          },
+          "roles": ["compare_prefix_folded"]
+        },
+        "strnatcmp": {
+          "implementation": "compare_natural",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strnatcmp", "symbol": "r2.compare_natural", "header": "", "parameter_names": ["string1", "string2"]}
+          },
+          "roles": ["compare_natural"]
+        },
+        "strnatcasecmp": {
+          "implementation": "compare_natural_folded",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strnatcasecmp", "symbol": "r2.compare_natural_folded", "header": "", "parameter_names": ["string1", "string2"]}
+          },
+          "roles": ["compare_natural_folded"]
+        },
+        "substr_compare": {
+          "implementation": "compare_rest",
+          "parameters": ["string", "string", "int64", "int64", "bool_t"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "substr_compare", "symbol": "r2.compare_rest", "header": ""}
+          },
+          "roles": ["compare_rest", "compare_range", "compare_window"],
+          "required_parameters": 3
+        },
+        "substr_replace": {
+          "implementation": "insert_at",
+          "parameters": ["string", "string", "int64", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "substr_replace", "symbol": "r2.insert_at", "header": ""}
+          },
+          "roles": ["insert_at", "replace_window"],
+          "required_parameters": 3
+        },
+        "strtr": {
+          "implementation": "translate_bytes",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strtr", "symbol": "r2.translate_bytes", "header": "", "parameter_names": ["string", "from", "to"]}
+          },
+          "roles": ["translate_bytes"]
+        },
+        "nl2br": {
+          "implementation": "break_xhtml",
+          "parameters": ["string", "bool_t"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "nl2br", "symbol": "r2.break_xhtml", "header": "", "parameter_names": ["string", "use_xhtml"]}
+          },
+          "roles": ["break_xhtml", "newline_breaks"],
+          "required_parameters": 1
+        },
+        "quoted_printable_encode": {
+          "implementation": "encode_quoted",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "quoted_printable_encode", "symbol": "r2.encode_quoted", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["encode_quoted"]
+        },
+        "quoted_printable_decode": {
+          "implementation": "decode_quoted",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "quoted_printable_decode", "symbol": "r2.decode_quoted", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["decode_quoted"]
+        },
+        "str_increment": {
+          "implementation": "increment_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_increment", "symbol": "r2.increment_ascii", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["increment_ascii"]
         },
         "ord": {
           "implementation": "first_byte",

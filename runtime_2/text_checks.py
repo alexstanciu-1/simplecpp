@@ -32,6 +32,7 @@ def binding(root, build, check):
 def strings(case, verify_ir, inject):
     byte_writes(case)
     byte_algorithms(case,verify_ir,inject)
+    comparison_windows(case)
     decimals(case)
     binary64(case,verify_ir,inject)
     formatted(case,verify_ir,inject)
@@ -362,3 +363,35 @@ function js_negative_position(text: string): int { return text.indexOf("Ab", -1)
     for i,(args,error) in enumerate([('""','requires a nonempty needle'),
                                       ('"aa",-5','offset outside subject'),('"aa",3,2','length outside subject')]):
         case(f'count_error{i}',f'echo substr_count("aaaa",{args});',1,'','Substring count '+error+'\n')
+
+
+def comparison_windows(case):
+    case('text_order_windows',r'''
+        echo strcmp("a","z"),"a"<=>"z",strcasecmp("X","x");
+        echo strncmp("a\0b","a\0c",2),strncasecmp("X","y",1);
+        echo strnatcmp("file2","file10"),strnatcasecmp("iTeM 11","ITEM 2");
+        echo substr_compare("abc","bc",1),substr_compare("abc","d",2);
+        echo substr_compare("abc","B",1,1,true),substr_compare("abc","b",-2,-1);
+        echo substr_compare("abc","",-10),substr_compare("abc","",4);
+    ''',out='-25-100-1-110-10000')
+    case('text_order_limit','try {echo strncmp("a","z",-1);} finally {echo "done";}',
+         1,'done','Byte comparison limit must be nonnegative\n')
+    case('text_replace_windows',r'''
+        echo substr_replace("abc","X",1),substr_replace("abcd","X",2,-1);
+        echo strtr("abc","aba","XYZ");
+        echo strlen(nl2br("a\nb")),strlen(nl2br("a\r\nb",false));
+        echo bin2hex(nl2br("\n\r\0\n",false));
+    ''',out='aXbcabXdZYc98'+'3c62723e0a0d003c62723e0a')
+    case('text_transfer_encoding', r'''
+        $all="";
+        for ($i=0;$i<256;++$i) {$all.=chr($i);}
+        echo bin2hex(quoted_printable_decode(quoted_printable_encode($all)));
+        echo bin2hex(quoted_printable_decode("a=3D=00B\0X"));
+        echo bin2hex(quoted_printable_encode(str_repeat("a",75)."= "));
+        echo quoted_printable_decode("a= \t\r\nb=gh==41= ");
+        echo rawurldecode("%41%gg%aZ%4a"),str_increment("z"),str_increment("9"),str_increment("A09");
+    ''',out=bytes(range(256)).hex()+'613d0042'+'61'*75+'3d0d0a3d334420ab=gh=AA%gg%aZJaa10A10')
+    for code,source,reason in [('empty','""','not be empty'),
+                               ('alphabet','"a_"','be composed only of alphanumeric ASCII characters')]:
+        case('text_increment_'+code,'echo str_increment('+source+');',
+             1,'','str_increment(): Argument #1 ($string) must '+reason+'\n')

@@ -146,3 +146,15 @@ intentional invalid trim call passed locally. An independent damaged-package
 and invalid-role replay passed. PHP position results still need result carriers.
 This comparison does not include member split and join. It uses C++ syntax
 as a Simple C++ source flavor and emits only LLVM.
+
+### Comparison and transfer algorithms
+
+The reference byte, folded, prefix, natural and substring comparisons now
+share checked storage reads. Byte comparison preserves the first differing
+byte subtraction, whereas three-way ordering normalizes the sign. Substring
+replacement and translation, paired line breaks, quoted-printable conversion
+and ASCII increment use existing string construction. URL and quoted-printable
+decoding share hexadecimal escape validation. Six local cases passed,
+including the 256-byte round trip, exact CRLF bytes at a soft line break,
+embedded NULs, malformed escapes and three error paths. Dynamic diagnostics
+for decrement and operations returning sentinel results remain separate.

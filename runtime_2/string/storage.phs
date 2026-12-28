@@ -597,22 +597,7 @@ function decode_url_bytes(StringStorage &$out, const StringStorage &$input, bool
         } else if ($b === 37 && $n - $i >= 3) {
             // A malformed '%' remains in the unchanged run. The next
             // byte may itself start a valid escape.
-            $value = 0;
-            for ($j = 1; $j <= 2; ++$j) {
-                $c = read_at($input, $i + $j);
-                $digit = 0;
-                if ($c >= 48 && $c <= 57) {
-                    $digit = $c - 48;
-                } else if ($c >= 65 && $c <= 70) {
-                    $digit = $c - 55;
-                } else if ($c >= 97 && $c <= 102) {
-                    $digit = $c - 87;
-                } else {
-                    $value = -1;
-                    break;
-                }
-                $value = $value * 16 + $digit;
-            }
+            $value = escaped_byte($input, $i);
             if ($value < 0) { continue; }
             if ($i > $run) { $out->append($input, $run, $i - $run); }
             $out->push((byte)$value);
@@ -735,4 +720,289 @@ function pad_left(StringStorage &$out,const StringStorage &$s,int $width,const S
 }
 function pad_right(StringStorage &$out,const StringStorage &$s,int $width,const StringStorage &$pattern):void {
     padded($out,$s,$width,$pattern,false,false);
+}
+
+// PHP comparison functions return the byte difference at the first mismatch.
+// Ordering operators use a separate normalized three-way comparison.
+function order_window(const StringStorage &$left, const StringStorage &$right, int $limit, bool $fold, int $offset):int {
+    if ($limit < 0) {throw new Exception("Byte comparison limit must be nonnegative");}
+    $m = size_of($left)-$offset;
+    $n = size_of($right);
+    if ($m > $limit) { $m = $limit; }
+    if ($n > $limit) { $n = $limit; }
+    for ($i = 0; $i < $m && $i < $n; ++$i) {
+        $x = read_at($left,$offset+$i);
+        $y = read_at($right,$i);
+        if ($fold) {
+            if ($x >= 65 && $x <= 90) { $x += 32; }
+            if ($y >= 65 && $y <= 90) { $y += 32; }
+        }
+        if ($x !== $y) { return $x - $y; }
+    }
+    return $m <=> $n;
+}
+
+function byte_order(const StringStorage &$left,const StringStorage &$right,int $limit,bool $fold):int {
+    return order_window($left,$right,$limit,$fold,0);
+}
+
+function compare_full(const StringStorage &$left, const StringStorage &$right):int {
+    return byte_order($left, $right, 9223372036854775807, false);
+}
+
+function compare_folded(const StringStorage &$left, const StringStorage &$right):int {
+    return byte_order($left, $right, 9223372036854775807, true);
+}
+
+function compare_prefix(const StringStorage &$left, const StringStorage &$right, int $limit):int {
+    return byte_order($left, $right, $limit, false);
+}
+
+function compare_prefix_folded(const StringStorage &$left, const StringStorage &$right, int $limit):int {
+    return byte_order($left, $right, $limit, true);
+}
+
+// Compare digit runs without parsing an integer. Only the leading run loses redundant zeroes.
+function natural_order(const StringStorage &$left, const StringStorage &$right, bool $fold):int {
+    $m = size_of($left);
+    $n = size_of($right);
+    $i = 0;
+    $j = 0;
+    while ($i + 1 < $m && read_at($left,$i) === 48 && read_at($left,$i + 1) >= 48 && read_at($left,$i + 1) <= 57) { ++$i; }
+    while ($j + 1 < $n && read_at($right,$j) === 48 && read_at($right,$j + 1) >= 48 && read_at($right,$j + 1) <= 57) { ++$j; }
+    while ($i < $m && $j < $n) {
+        while ($i < $m) {
+            $c = read_at($left,$i);
+            if ($c !== 32 && ($c < 9 || $c > 13)) { break; }
+            ++$i;
+        }
+        while ($j < $n) {
+            $d = read_at($right,$j);
+            if ($d !== 32 && ($d < 9 || $d > 13)) { break; }
+            ++$j;
+        }
+        $x = $i < $m ? read_at($left,$i) : 0;
+        $y = $j < $n ? read_at($right,$j) : 0;
+        if ($x >= 48 && $x <= 57 && $y >= 48 && $y <= 57) {
+            $start = $i;
+            $other = $j;
+            while ($i < $m && read_at($left,$i) >= 48 && read_at($left,$i) <= 57) { ++$i; }
+            while ($j < $n && read_at($right,$j) >= 48 && read_at($right,$j) <= 57) { ++$j; }
+            $lengths = ($i - $start) <=> ($j - $other);
+            if ($x !== 48 && $y !== 48 && $lengths !== 0) { return $lengths; }
+            while ($start < $i && $other < $j) {
+                $difference = read_at($left,$start) <=> read_at($right,$other);
+                if ($difference !== 0) { return $difference; }
+                ++$start;
+                ++$other;
+            }
+            if ($lengths !== 0) { return $lengths; }
+            if ($i === $m || $j === $n) { break; }
+            // Equal runs resume at the immediate suffix, even if it is whitespace.
+            $x = read_at($left,$i);
+            $y = read_at($right,$j);
+        }
+        if ($fold) {
+            if ($x >= 97 && $x <= 122) { $x -= 32; }
+            if ($y >= 97 && $y <= 122) { $y -= 32; }
+        }
+        if ($x !== $y) { return $x <=> $y; }
+        if ($i < $m) { ++$i; }
+        if ($j < $n) { ++$j; }
+    }
+    return ($m - $i) <=> ($n - $j);
+}
+
+function compare_natural(const StringStorage &$left, const StringStorage &$right):int {
+    return natural_order($left, $right, false);
+}
+
+function compare_natural_folded(const StringStorage &$left, const StringStorage &$right):int {
+    return natural_order($left, $right, true);
+}
+
+function compare_window(const StringStorage &$s,const StringStorage &$other,int $offset,int $length,int $fold):int {
+    $size=size_of($s);
+    if ($offset<0) {$offset+=$size;}
+    if ($offset<0 || $offset>$size) {$offset=$size;}
+    if ($length<0) {
+        $length+=$size-$offset;
+        if ($length<0) {$length=0;}
+    }
+    return order_window($s,$other,$length,$fold!==0,$offset);
+}
+function compare_rest(const StringStorage &$s,const StringStorage &$other,int $offset):int {
+    return compare_window($s,$other,$offset,9223372036854775807,0);
+}
+function compare_range(const StringStorage &$s,const StringStorage &$other,int $offset,int $length):int {
+    return compare_window($s,$other,$offset,$length,0);
+}
+
+function replace_window(StringStorage &$out,const StringStorage &$s,const StringStorage &$replacement,
+                        int $offset,int $length):void {
+    $size=size_of($s);
+    $first=range_position($size,$offset);
+    if ($length<0) {
+        $length=range_position($size,$length)-$first;
+        if ($length<=0) {$out->append_all($s);return;}
+    }
+    if ($length>$size-$first) {$length=$size-$first;}
+    $out->append($s,0,$first);
+    $out->append_all($replacement);
+    $out->append($s,$first+$length,$size-$first-$length);
+}
+function insert_at(StringStorage &$out,const StringStorage &$s,const StringStorage &$replacement,int $offset):void {
+    replace_window($out,$s,$replacement,$offset,0);
+}
+
+// A repeated source byte selects its last paired entry.
+function translate_bytes(StringStorage &$out,const StringStorage &$s,const StringStorage &$from,const StringStorage &$to):void {
+    $pairs=size_of($from);
+    if (size_of($to)<$pairs) {$pairs=size_of($to);}
+    $n=size_of($s);
+    if ($n===0 || $pairs===0) {$out->append_all($s);return;}
+    $map buffer<byte,256>;
+    for ($i=0;$i<256;++$i) {$map->construct_next((byte)$i);}
+    for ($j=0;$j<$pairs;++$j) {$map->replace_initialized(read_at($from,$j),(byte)read_at($to,$j));}
+    $out->reserve($n);
+    for ($k=0;$k<$n;++$k) {$out->push($map->read_initialized(read_at($s,$k)));}
+}
+
+function newline_breaks(StringStorage &$out,const StringStorage &$s,int $xhtml):void {
+    $n=size_of($s);
+    $start=0;
+    for ($i=0;$i<$n;++$i) {
+        $b=read_at($s,$i);
+        if ($b!==10 && $b!==13) {continue;}
+        $out->append($s,$start,$i-$start);
+        $out->push((byte)60);$out->push((byte)98);$out->push((byte)114);
+        if ($xhtml!==0) {$out->push((byte)32);$out->push((byte)47);}
+        $out->push((byte)62);
+        $start=$i;
+        if ($i+1<$n) {
+            $next=read_at($s,$i+1);
+            if (($b===10 && $next===13) || ($b===13 && $next===10)) {++$i;}
+        }
+    }
+    $out->append($s,$start,$n-$start);
+}
+function break_xhtml(StringStorage &$out,const StringStorage &$s):void {
+    newline_breaks($out,$s,1);
+}
+
+// Both callers establish two remaining bytes after the escape introducer.
+function escaped_byte(const StringStorage &$input, int $i):int {
+    $value = 0;
+    for ($j = 1; $j <= 2; ++$j) {
+        $c = read_at($input, $i + $j);
+        $digit = 0;
+        if ($c >= 48 && $c <= 57) { $digit = $c - 48; }
+        else if ($c >= 65 && $c <= 70) { $digit = $c - 55; }
+        else if ($c >= 97 && $c <= 102) { $digit = $c - 87; }
+        else { return -1; }
+        $value = $value * 16 + $digit;
+    }
+    return $value;
+}
+
+function encode_quoted(StringStorage &$out, const StringStorage &$input):void {
+    $n = size_of($input);
+    $column = 0;
+    $run = 0;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = read_at($input, $i);
+        $next = 0;
+        if ($i + 1 < $n) { $next = read_at($input, $i + 1); }
+        if ($b === 13 && $next === 10) {
+            ++$i;
+            $column = 0;
+            continue;
+        }
+        $escape = $b < 32 || $b >= 127 || $b === 61 || ($b === 32 && $next === 13);
+        $width = $escape ? 3 : 1;
+        $needed = $width;
+        if ($b >= 128 && $b <= 244) { $needed = $b < 224 ? 6 : ($b < 240 ? 9 : 12); }
+        if ($b <= 244 && $column > 75 - $needed) {
+            if ($i > $run) { $out->append($input, $run, $i - $run); }
+            $out->push((byte)61);
+            $out->push((byte)13);
+            $out->push((byte)10);
+            $run = $i;
+            $column = 0;
+        }
+        if ($escape) {
+            if ($i > $run) { $out->append($input, $run, $i - $run); }
+            $hi = $b >> 4;
+            $lo = $b & 15;
+            $out->push((byte)61);
+            $out->push((byte)($hi + ($hi < 10 ? 48 : 55)));
+            $out->push((byte)($lo + ($lo < 10 ? 48 : 55)));
+            $run = $i + 1;
+        }
+        $column += $width;
+    }
+    if ($n > $run) { $out->append($input, $run, $n - $run); }
+}
+
+function decode_quoted(StringStorage &$out, const StringStorage &$input):void {
+    // Only a literal NUL terminates the input. Decoded NUL is data.
+    $n = 0;
+    $size = size_of($input);
+    while ($n < $size && read_at($input,$n) !== 0) { ++$n; }
+    $run = 0;
+    for ($i = 0; $i < $n; ++$i) {
+        if (read_at($input, $i) !== 61) { continue; }
+        if ($i > $run) { $out->append($input, $run, $i - $run); }
+        $run = $i;
+        if ($n - $i >= 3) {
+            $value = escaped_byte($input, $i);
+            if ($value >= 0) {
+                $out->push((byte)$value);
+                $i += 2;
+                $run = $i + 1;
+                continue;
+            }
+        }
+        $end = $i + 1;
+        while ($end < $n && (read_at($input, $end) === 32 || read_at($input, $end) === 9)) { ++$end; }
+        if ($end === $n) { $run = $n; break; }
+        $ch = read_at($input, $end);
+        if ($ch === 13 || $ch === 10) {
+            $i = $end;
+            if ($ch === 13 && $i + 1 < $n && read_at($input, $i + 1) === 10) { ++$i; }
+            $run = $i + 1;
+        }
+    }
+    if ($n > $run) { $out->append($input, $run, $n - $run); }
+}
+
+// Validate the entire input and locate the last byte that can absorb a carry.
+// A pivot of -1 wraps every byte, -2 signals an invalid alphabet.
+function increment_pivot(const StringStorage &$input):int {
+    $n = size_of($input);
+    $pivot = -1;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = read_at($input, $i);
+        if (($b < 48 || $b > 57) && ($b < 65 || $b > 90) && ($b < 97 || $b > 122)) { return -2; }
+        if ($b !== 57 && $b !== 90 && $b !== 122) { $pivot = $i; }
+    }
+    return $pivot;
+}
+
+function increment_ascii(StringStorage &$out, const StringStorage &$input):void {
+    $pivot = increment_pivot($input);
+    $n = size_of($input);
+    if ($n === 0) { throw new Exception('str_increment(): Argument #1 ($string) must not be empty'); }
+    if ($pivot < -1) { throw new Exception('str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters'); }
+    if ($pivot < 0) {
+        $first = read_at($input, 0);
+        $out->push((byte)($first === 57 ? 49 : ($first === 90 ? 65 : 97)));
+    } else {
+        if ($pivot > 0) { $out->append($input, 0, $pivot); }
+        $out->push((byte)(read_at($input, $pivot) + 1));
+    }
+    for ($i = $pivot + 1; $i < $n; ++$i) {
+        $b = read_at($input, $i);
+        $out->push((byte)($b === 57 ? 48 : ($b === 90 ? 65 : 97)));
+    }
 }
