@@ -18,13 +18,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="scpp-r04-authored-") as work:
         app = Path(work)
         for directory, names in ((here, ("module.json", "main.phs")),
-                                 (provider, ("admission.phs", "schedule.phs"))):
+                                 (provider, ("admission.phs", "schedule.phs", "pool_slots.phs"))):
             for name in names:
                 shutil.copyfile(directory / name, app / name)
         run = subprocess.run([os.environ.get("PHP", "php8.5"), stage / "scpp", "run", app],
                              capture_output=True, timeout=15)
         assert (run.returncode, run.stdout, run.stderr) == (
-            0, b"0|0|2|3|1|5:0:4:8:12:13:14|9223372036854775807", b""), run
+            0, b"0|0|2|3|1|5:0:4:8:12:13:14|9223372036854775807|2:1:1:101:1:101:102", b""), run
         manifest = app / ".scpp" / "debug" / "compiler" / "generated" / "llvm-manifest.json"
         info = json.loads(manifest.read_text())
         forbidden = ("link_inputs", "support_sources", "native_sources", "helper_calls", "bindings")

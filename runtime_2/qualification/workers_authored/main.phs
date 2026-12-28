@@ -42,3 +42,20 @@ for ($unit = 0; $unit <= $units; $unit++) {
     echo ":", runtime_workers\job_boundary($entries, $unit, 5);
 }
 echo "|", runtime_workers\partition(9223372036854775807, 3, 3);
+$pool runtime_workers\PoolSlots;
+$lease buffer<int>;
+$other buffer<int>;
+echo "|", $pool->prepare(2, 2, $lease);
+$pool->record_started(101, $lease);
+// Simulate an interrupted startup. The selection has not published any lease.
+$lease->clear();
+echo ":", $pool->started_count(), ":", $pool->prepare(2, 2, $lease);
+echo ":", $pool->thread_at($lease->read_initialized(0));
+$pool->record_started(102, $lease);
+$pool->publish_leases($lease);
+$pool->prepare(2, 2, $other);
+if ($other->initialized_count() !== 0) {return 1;}
+$pool->release_leases($lease);
+$pool->prepare(1, 2, $other);
+echo ":", $other->initialized_count(), ":", $pool->thread_at($other->read_initialized(0));
+echo ":", $pool->thread_at(1);
