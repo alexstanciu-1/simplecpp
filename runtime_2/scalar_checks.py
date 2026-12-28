@@ -16,11 +16,62 @@ def modules(check, build, module, helper):
         $a int8=-127;$b int16=-32768;$c int32=-99;$d uint16=65535;$e uint32=4294967295;
         echo $a->to_string(),(string)$b,"$c",$d->to_string(),$e->to_string();
     ''',out='-127-32768-99655354294967295',name='width_text')
+    nullable_word_globals(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
     integer_widening(check, build, module, helper)
     integer_narrowing(check, build, module, helper)
+
+
+
+def nullable_word_globals(check, build, helper):
+    """Use the same split storage for constants and cross-unit typed access."""
+    original = helper.read_text()
+    try:
+        helper.write_text(r'''
+            global $limit ?byte = 255;
+            global $signed_limit ?int32 = -5;
+            class Settings {
+                public static ?int $timeout;
+                public static ?uint32 $wide = 4294967295;
+                public static ?float $factor = 1.5;
+                public static ?bool $enabled = false;
+            }
+            function overwrite():result<int> {Settings::$timeout = null;return 2;}
+            function zero():int {echo "Z";return 0;}
+            function read_limits():int {return (int)$limit+(int)$signed_limit;}
+        ''')
+        source = r'''
+            if (read_limits() !== 250 || Settings::$timeout !== null || Settings::$enabled === null) {return 1;}
+            \$limit++;
+            \$signed_limit -= 2;
+            Settings::$wide++;
+            Settings::$factor *= 2;
+            Settings::$enabled ??= true;
+            Settings::$timeout ??= 30;
+            Settings::$timeout += overwrite();
+            if (read_limits() !== -7 || (int)Settings::$wide !== 0 || (float)Settings::$factor !== 3.0
+                || (bool)Settings::$enabled || (int)Settings::$timeout !== 32) {return 2;}
+            if (cli_argc() > 1) {
+                try {Settings::$timeout /= zero();}
+                finally {echo (int)Settings::$timeout;}
+            } else {echo "ok";}
+        '''
+        report = check(source, out='ok', name='nullable_word_globals')
+        run = subprocess.run([report['executable'], 'fail'], capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == (1, b'Z32', b'division_by_zero\n'), run
+        folder = helper.parent.parent/'nullable_word_globals/gen'
+        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+        assert '@r2.g_limit = hidden global %ir_nullable_u8 { i8 1, i8 255 }' in ir
+        assert '@r2.g_limit = external hidden global %ir_nullable_u8' in ir
+        assert 'hidden global %ir_nullable_int64 zeroinitializer' in ir
+        assert 'hidden global %ir_nullable_bool_t { i64 1, i64 0 }' in ir
+        assert '@llvm.global_ctors' not in ir and '@llvm.global_dtors' not in ir
+        helper.write_text(r'global $prefix ?string = "a\0b";')
+        build('echo (string)$prefix;', 'nullable_text_global', reject='Unavailable in runtime_2: globals')
+    finally:
+        helper.write_text(original)
 
 
 def unsigned_word_fingerprint(check, build, module, helper):
