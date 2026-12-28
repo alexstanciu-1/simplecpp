@@ -11,7 +11,7 @@ trait Llvm2_Descriptors
 
 	private function identity(scalar_signature $s): string
 	{
-		return $s->shared ? 'g.' . Lowered_Declarations::symbol($s->shared->link_name) : $s->name;
+		return $s->shared ? $s->shared->tagged_link_name() : $s->name;
 	}
 
 	/** @param list<int|string|scalar_place>|null $arguments */

@@ -1,5 +1,10 @@
 """Private descriptor ABI, exact slots, forwarding and failure ownership."""
+import hashlib
+import json
+from pathlib import Path
 import re
+import shutil
+import subprocess
 from managed_checks import LONG, FAILURE
 
 def bodies(work, name, count, *, ordinary=()):
@@ -140,11 +145,78 @@ def incremental(check,build,work,module,app):
     module.pop('entry')
     module['sources']=['main.phs']
 
+    installed_element(check, build, work, module)
+
+
+def installed_element(check, build, work, module):
     folder = work/'generic_lib'
     folder.mkdir()
     (folder/'module.json').write_text('{"name":"genericlib","kind":"library","sources":["lib.phs"],"general_api":true}')
-    (folder/'lib.phs').write_text('export function ident<T>(T $x):T{return $x;}')
-    build('', 'generic_archive',folder,reject='generic exports require an installed descriptor ABI')
+    provider = folder/'lib.phs'
+    provider.write_text('export function copy_one<T>(T $x):T where T:Integer {return $x;}')
+    build('', 'generic_archive', folder, reject='Unsupported generic export')
+    provider.write_text('export function copy_one<T>(T $x):T {return $x;}')
+    published = build('', 'generic_archive', folder)
+    interface = Path(published['interface'])
+    archive = Path(published['archive'])
+    metadata = json.loads(interface.read_text())
+    row, = metadata['functions'].values()
+    abi = row['abi']
+    symbol = abi['symbol']
+    assert abi['version'] == 2 and abi['return'] == 'tagged-i64' and abi['destination'] == 'fresh-trailing-pointer'
+    assert abi['projections'] == [[0,'element']]
+    assert row['generic']['binders'] == [{'name':'T','constraint':'Element'}]
+    symbols = subprocess.check_output(['nm', '--defined-only', archive], text=True)
+    assert re.findall(r'^[0-9a-f]+ T (fn_g\..+)$', symbols, re.M) == [symbol]
+    producer_ir, = (work/'generic_archive/gen/library-llvm').glob('*.ll')
+    assert f'define i64 @{symbol}(ptr %d0, ptr %p0, ptr %out)' in producer_ir.read_text()
+
+    source = '''
+        $original = "a heap-owned string longer than inline storage";
+        $copy = copy_one<string>($original);
+        $original[0] = (byte)90;
+        echo copy_one<int>(37),"|",$copy,"|",$original;
+    '''
+    output = '37|a heap-owned string longer than inline storage|Z heap-owned string longer than inline storage'
+    installed = work/'relocated_genericlib'
+    name = 'installed_element'
+    saved = module.copy()
+    try:
+        module['dependencies'] = {'genericlib':{'path':'../generic_lib'}}
+        check(source, out=output, name='generic_source')
+        shutil.move(work/'generic_archive/bin', installed)
+        shutil.rmtree(folder)
+        module['dependencies']['genericlib']['path'] = '../relocated_genericlib'
+        initial = check(source, out=output, name=name)
+        warm = check(source, out=output, name=name)
+        assert not warm['linked'] and not warm['compiled'] and not warm['cpp_objects']
+        ir = bodies(work, name, 0)
+        assert ir.count(f'call i64 @{symbol}(') == 2 and f'declare i64 @{symbol}(ptr %d0, ptr %p0, ptr %out)' in ir
+        manifest = json.loads((work/name/'gen/llvm-manifest.json').read_text())
+        archive = installed/interface.parent.name/archive.name
+        assert str(archive) in manifest['link_inputs']
+
+        binary = Path(initial['executable'])
+        original = binary.read_bytes()
+        for field, value in [('version', 1), ('projections', [[0,'storage']]), ('symbol', symbol + '_stale')]:
+            stale = work/('generic_stale_'+field)
+            bad = dict(metadata, functions={'copy_one':dict(row, abi=dict(abi, **{field:value}))})
+            data = json.dumps(bad).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            shutil.copytree(archive.parent, stale/digest)
+            (stale/digest/'interface.json').write_bytes(data)
+            (stale/'module.json').write_text(json.dumps(dict(name='genericlib',kind='archive',publication=digest)))
+            module['dependencies']['genericlib']['path'] = '../'+stale.name
+            build(source, name=name, reject='Invalid generic interface')
+            assert binary.read_bytes() == original
+        module['dependencies']['genericlib']['path'] = '../relocated_genericlib'
+        recovered = check(source, out=output, name=name)
+        clean = check(source, out=output, name='clean_installed_element')
+        assert bodies(work, 'clean_installed_element', 0) == ir
+        assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes() == original
+    finally:
+        module.clear()
+        module.update(saved)
 
 
 def trailing_binders(check, build, work, helper):

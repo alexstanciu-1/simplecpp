@@ -352,7 +352,7 @@ final class library_package
 				|| str_starts_with($key, 'scpp\\native\\') || !is_array($row)) throw new \RuntimeException("Invalid exported signature in $name");
 			if (isset($row['generic'])) {
 				require_once __DIR__ . '/library_generic.php';
-				$exports["func:$key"] = new library_generic($name, $key, $row);
+				$exports["func:$key"] = new library_generic($name, $key, $row, str_starts_with($string_abi ?? '', 'runtime_2-'));
 				continue;
 			}
 			$fn = library_function::installed($name, $key, $row);

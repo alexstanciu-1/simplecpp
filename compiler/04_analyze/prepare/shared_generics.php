@@ -74,6 +74,12 @@ final class shared_generic_plan
 	}
 
 
+	/** Tagged shared entries keep the same module-qualified identity in the archive and its interface. */
+	public function tagged_link_name(): string
+	{
+		return 'g.' . Link_Identity::symbol($this->link_name);
+	}
+
 	public function observe_call(self $child): void
 	{
 		$this->callees[$child->name] = $child->convention();

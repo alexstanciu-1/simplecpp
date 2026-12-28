@@ -290,9 +290,8 @@ final class Library_Build
 			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
 			$name = $fn->name();
 			if ($fn->generic_parameters) {
-				if ($standalone) throw new \RuntimeException("runtime_2 generic exports require an installed descriptor ABI");
 				require_once __DIR__ . '/../types/library_generic.php';
-				$exports[$name] = library_generic::header($fn);
+				$exports[$name] = library_generic::header($fn, $standalone);
 				continue;
 			}
 			$exports[$name] = library_function::header($file->type_availability->library, $fn);

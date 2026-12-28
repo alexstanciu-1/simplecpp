@@ -15,12 +15,12 @@ final class library_generic extends ast_function_declaration
 
 	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $row */
-	public function __construct(string $module, string $key, array $row)
+	public function __construct(string $module, string $key, array $row, bool $standalone)
 	{
 		$invalid = new \RuntimeException("Invalid generic interface for $key");
 		$signature = $row['generic'];
 		$abi = $row['abi'] ?? null;
-		if (!is_array($signature) || !is_array($abi) || ($abi['version'] ?? null) !== 1
+		if (!is_array($signature) || !is_array($abi) || ($abi['version'] ?? null) !== ($standalone ? 2 : 1)
 			|| !is_array($signature['binders'] ?? null) || !array_is_list($signature['binders'])
 			|| !is_array($signature['parameters'] ?? null) || !array_is_list($signature['parameters'])) throw $invalid;
 		$flags = [];
@@ -67,7 +67,7 @@ final class library_generic extends ast_function_declaration
 		$plan->qualify($module, true);
 		$this->summarize_generic($plan);
 		$this->publish_shared_plan($plan);
-		if (self::header($this) !== $row) throw $invalid;
+		if (self::header($this, $standalone) !== $row) throw $invalid;
 		$this->entry = new symbol_entry();
 		$this->entry->publish($this);
 		$this->semantic_digest = hash('sha256', json_encode($signature, JSON_THROW_ON_ERROR));
@@ -81,12 +81,14 @@ final class library_generic extends ast_function_declaration
 	}
 
 	/** @return array<string,mixed> */
-	public static function header(ast_function_declaration $fn): array
+	public static function header(ast_function_declaration $fn, bool $standalone = false): array
 	{
 		$plan = $fn->shared_plan;
 		$error = new \RuntimeException('Unsupported generic export: ' . $fn->name());
 		if (!$plan || $plan->shapes || $plan->uses || $plan->callbacks || $plan->collection || $plan->record
 			|| $plan->writes || $plan->destinations || $plan->equality || $plan->optional || $plan->fixed_result || $plan->vector_output) throw $error;
+		// Tagged Element exports publish no private scratch requirements.
+		if ($standalone && $plan->scratch_limit !== null) throw $error;
 		$binders = $params = $projections = [];
 		foreach ($fn->generic_parameters as $name => $flags) {
 			$constraint = match ($flags) {
@@ -94,6 +96,7 @@ final class library_generic extends ast_function_declaration
 				Generic_Capabilities::IMPLICIT_ELEMENT, Generic_Capabilities::ELEMENT => 'Element',
 				default => throw $error,
 			};
+			if ($standalone && $constraint !== 'Element') throw $error;
 			$binders[] = ['name'=>$name, 'constraint'=>$constraint];
 		}
 		$types = array_values($fn->generic_arguments);
@@ -104,8 +107,11 @@ final class library_generic extends ast_function_declaration
 		}
 		if (array_search($fn->return_type_def(), $types, true) !== $plan->result) throw $error;
 		foreach ($plan->projections() as [$slot, $kind]) $projections[] = [$slot, $kind->name];
+		$abi = $standalone
+			? ['version'=>2, 'symbol'=>'fn_' . $plan->tagged_link_name(), 'return'=>'tagged-i64', 'destination'=>'fresh-trailing-pointer']
+			: ['version'=>1, 'symbol'=>'scpp_g_' . Link_Identity::symbol($plan->link_name)];
+		$abi += ['whole'=>$plan->whole, 'storage_only'=>$plan->storage_only, 'needs'=>$plan->needs, 'projections'=>$projections];
 		return ['generic'=>['binders'=>$binders, 'parameters'=>$params, 'result'=>$plan->result, 'worker_values'=>$plan->worker_values],
-			'abi'=>['version'=>1, 'symbol'=>'scpp_g_' . Link_Identity::symbol($plan->link_name),
-				'whole'=>$plan->whole, 'storage_only'=>$plan->storage_only, 'needs'=>$plan->needs, 'projections'=>$projections]];
+			'abi'=>$abi];
 	}
 }
