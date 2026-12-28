@@ -33,8 +33,29 @@ agreed on a target-body edit, the missing-target diagnostic and restored
 output for PHS, C++, JS and Python entry units. The Python entry calls a PHS
 wrapper that forms the named callback.
 
-The unchanged frozen row now reaches `extended-signature (relay_slot)`.
-That function uses `callback<unique<PresenceProbe>&, unique<PresenceProbe>&>`.
-Qualification of a returned writable alias through a borrowed callback is a
-separate slice with its own lifetime and reference-origin checks. The whole
-frozen fixture remains denied at that boundary.
+The unchanged frozen row on the by-value candidate next reports
+`extended-signature (relay_slot)`. That function uses
+`callback<unique<PresenceProbe>&, unique<PresenceProbe>&>`.
+
+## Same-origin unique reference
+
+On `bcf75685b`, a two-source reducer isolates `relay_slot`. Qualifying only
+the fixed, single writable unique parameter and its same-origin result
+admits the reducer. The callback pointer and the original slot address are
+passed unchanged. LLVM uses the current `{ ptr, i64 }` return and selects
+the address only after checking the failure word. The relay neither retains
+nor disposes the owner. Cleanup stays with the original caller slot.
+
+| Reduced case | Exit | Stdout |
+| --- | --- | --- |
+| Write through the reference, replace the owner and move from the same slot | 0 | `RP31D317XD7` |
+| The callback throws before a reference is delivered | 0 | `RFcallback failure7ZD7` |
+
+Both programs match the native preview, with empty stderr. The successful
+path destroys the replaced allocation and then the moved owner once. The
+failed call leaves the original owner available to its handler and finally
+runs before ordinary caller cleanup. Preparation rejects a returned alias
+to a local owner. The capability continues to deny the separately scoped
+integer reference callback and closure arguments.
+
+The unchanged frozen replay advances to `Unavailable in runtime_2: closures`.

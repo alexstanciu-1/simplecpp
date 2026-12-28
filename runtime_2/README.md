@@ -283,8 +283,11 @@ function pointer. Invocation uses the same tagged delivery and owner transfer
 as a direct call, including cleanup of arguments staged before a later
 argument fails.
 
-Reference callback parameters and results, closure arguments, and variadic
-callbacks have separate qualification boundaries.
+A named `callback<unique<T>&, unique<T>&>` also borrows one writable
+unique owner slot and can return a reference to that same slot. The result
+uses the ordinary tagged reference return and observes the caller's slot
+on success. Other reference callback signatures, closure arguments and
+variadic callbacks have separate qualification boundaries.
 
 ## Shared Integer conversions
 

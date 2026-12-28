@@ -20,6 +20,7 @@ def modules(check, build, module, helper):
     nullable_shared_owner_globals(check, build, helper)
     synchronous_named_callables(check, build, helper)
     synchronous_named_callbacks(check, build, helper)
+    synchronous_unique_reference_callbacks(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
@@ -325,6 +326,69 @@ def synchronous_named_callbacks(check, build, helper):
               reject='Runtime 2 typed callbacks require a named synchronous target')
         build('function &relay_slot(callback<int&,int&> $cb,int &$n):int {return $cb($n);}',
               'typed_callback_reference_denied', reject='extended-signature (relay_slot)')
+    finally:
+        helper.write_text(original)
+
+
+def synchronous_unique_reference_callbacks(check, build, helper):
+    """Return the caller's original unique storage through a named callback."""
+    original = helper.read_text()
+    try:
+        helper.write_text("""
+            struct PresenceProbe {
+                public int $n=7;
+                public function __destruct() {echo "D",$this->n;}
+            }
+            function &probe_slot(unique<PresenceProbe> &$input):unique<PresenceProbe> {
+                echo "P";
+                return $input;
+            }
+            function &relay_slot(callback<unique<PresenceProbe>&,unique<PresenceProbe>&> $op,
+                unique<PresenceProbe> &$input):unique<PresenceProbe> {
+                echo "R";
+                return $op($input);
+            }
+            function &fail_slot(unique<PresenceProbe> &$input):unique<PresenceProbe> {
+                echo "F";
+                throw new Exception("callback failure");
+            }
+        """)
+        source = """
+            $owner unique<PresenceProbe>=new PresenceProbe();
+            if (cli_argc() === 2) {
+                try {
+                    $never =& relay_slot(fail_slot(...),$owner);
+                    echo "unexpected";
+                } catch (Exception $failure) {echo $failure->get_message(),$owner->n;}
+                finally {echo "Z";}
+                return 0;
+            }
+            $alias =& relay_slot(probe_slot(...),$owner);
+            $alias->n=31;
+            echo $owner->n;
+            $alias=new PresenceProbe();
+            echo $owner->n;
+            $moved=move($alias);
+            if ($owner!==null || $moved->n!==7) return 2;
+            echo "X";
+        """
+        report = check(source, out='RP31D317XD7', name='synchronous_unique_reference_callbacks')
+        run = subprocess.run([report['executable'], 'fail'], capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == (0, b'RFcallback failure7ZD7', b''), run
+        folder = helper.parent.parent/'synchronous_unique_reference_callbacks/gen'
+        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+        assert 'define { ptr, i64 } @fn_relay_slot(ptr %p0, ptr %p1)' in ir
+        assert 'call { ptr, i64 } %p0(ptr %p1)' in ir
+        assert 'call { ptr, i64 } @fn_relay_slot(ptr @fn_probe_slot, ptr %s0)' in ir
+        relay = ir.split('define { ptr, i64 } @fn_relay_slot(', 1)[1].split('\n}', 1)[0]
+        assert '@retain(' not in relay and '@release(' not in relay
+        assert 'dispose.unique.' not in ir
+        build('''
+            function &bad_slot(unique<PresenceProbe> &$input):unique<PresenceProbe> {
+                $local unique<PresenceProbe>=new PresenceProbe();
+                return $local;
+            }
+        ''', 'typed_callback_foreign_origin_denied', reject='Reference return must originate in its writable parameter')
     finally:
         helper.write_text(original)
 

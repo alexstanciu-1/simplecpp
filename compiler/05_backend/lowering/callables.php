@@ -19,6 +19,14 @@ final class Lowered_Callables
 		return $type->result === type_void::instance() || self::synchronous_value($type->result);
 	}
 
+	/** Borrow a single writable unique slot and return the same prepared origin. */
+	private static function synchronous_unique_reference(callback_type_definition $type): bool
+	{
+		return $type->variadic_slot === null && $type->reference_origin === 0
+			&& $type->result instanceof unique_record_type_definition
+			&& $type->inputs === [$type->result] && $type->input_mode(0) === passing_mode::reference;
+	}
+
 	/** Reference modes and dedicated carriers use different call contracts. */
 	private static function synchronous_value(type_definition $type): bool
 	{
@@ -150,7 +158,7 @@ final class Lowered_Callables
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
 			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result),
-			synchronous_named_callback: !$closure && self::synchronous_named($type));
+			synchronous_named_callback: !$closure && (self::synchronous_named($type) || self::synchronous_unique_reference($type)));
 	}
 }
 
