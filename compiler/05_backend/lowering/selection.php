@@ -59,7 +59,17 @@ trait Lowered_Selection
 			}
 		}
 		if ($this->comparison_states($alternatives, $boolean ?? null, $predicate, $yes, $no)) {
-			$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
+			$peer = $site->peer_equality;
+			$left = $site->left->type_def();
+			$right = $site->right->type_def();
+			$left = $left->result_protocol()?->payload_type ?? $left;
+			$right = $right->result_protocol()?->payload_type ?? $right;
+			// A fixed comparison of present scalar kinds does not decide equality of absent values.
+			if ($peer !== null && $peer->observation === null && $peer->execution === null
+				&& $left !== type_null::instance() && $right !== type_null::instance()
+				&& !Resolved_Value::allows_absence($left) && !Resolved_Value::allows_absence($right)) {
+				$this->jump($predicate === 'eq' ? $no : $yes);
+			} else $this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
 		}
 	}
 

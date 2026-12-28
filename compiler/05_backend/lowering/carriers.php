@@ -1010,6 +1010,21 @@ trait Lowered_Carriers
 		$peer = $e->peer_equality;
 		if ($peer === null) return false;
 		$execution = $peer->execution;
+		// Complete both checked operands in source order before emitting the fixed strict result.
+		if ($execution === null && $peer->observation === null && $peer->left === value_projection::checked
+			&& $peer->right === value_projection::checked && $this->authored_text_result()) {
+			$first = $e->left->type_def();
+			$second = $e->right->type_def();
+			if ((self::string_result_carrier($first) && $this->authored_word_result(self::error_type($second)))
+				|| (self::string_result_carrier($second) && $this->authored_word_result(self::error_type($first)))) {
+				foreach ([$e->left, $e->right] as $source) {
+					$operand = $this->evaluate_carrier($source);
+					$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+				}
+				$this->jump($predicate === 'eq' ? $no : $yes);
+				return true;
+			}
+		}
 		if ($peer->observation !== null) {
 			// A split sentinel and its scalar payload are both distinct from null.
 			$result = $left === type_null::instance() ? $right : $left;

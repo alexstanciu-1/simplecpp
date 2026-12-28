@@ -177,6 +177,30 @@ function right(): string {{echo "R"; return "right";}}
 $kept = "keep";
 try {{ {expression} }} finally {{echo $kept;}}
 ''', code=1, out=trace, err='carrier_no_value\n')
+        mixed_producers = '''
+function text_peer(int $mode):result<string> {echo "T"; return forward_text($mode);}
+function word_peer(bool $fail):result<int> {
+    echo "W";
+    if ($fail) return new Exception("word comparison failed");
+    return 0;
+}
+'''
+        case('authored_heterogeneous_checked_values', mixed_producers + '''
+echo text_peer(2) === word_peer(false), "|", word_peer(false) === text_peer(0), "|";
+echo text_peer(0) !== word_peer(false), "|", word_peer(false) !== text_peer(2);
+''', out='TWfalse|WTfalse|TWtrue|WTtrue')
+        for left, right, trace in (
+            ('text_peer(3)', 'word_peer(false)', 'T'),
+            ('word_peer(true)', 'text_peer(2)', 'W'),
+            ('word_peer(false)', 'text_peer(3)', 'WT'),
+            ('text_peer(2)', 'word_peer(true)', 'TW'),
+        ):
+            case('authored_heterogeneous_checked_failure_' + trace, mixed_producers + f'''
+$kept bool = true;
+try {{ $kept = {left} === {right}; }}
+catch (Exception $error) {{echo "unexpected catch";}}
+finally {{echo $kept;}}
+''', code=1, out=trace + 'true', err='carrier_no_value\n')
         case('authored_nullable_text_result', f'''$kept ?string = "prior";
 take($kept,$reason,$ok) = nullable_text_forward(0);
 if (!$ok || $reason || isset($kept)) {{return 1;}}
@@ -1681,8 +1705,9 @@ $a=checked_count();$c=checked_flag();
 if (maybe_count(true) === $a || $a !== maybe_count(false) || maybe_count(false) !== $a) { return 79; }
 if ($c !== maybe_count(true) || maybe_count(false) === $c) { return 80; }
 $no_flag ?bool=null;$flag ?bool=false;
-if ($no_flag !== alt_null() || alt_null() === $flag || maybe_count(true) !== $flag) { return 89; }
-if ($flag !== maybe_count(true) || maybe_count(true) === $no_flag) { return 86; }
+if ($no_flag !== alt_null() || alt_null() !== $no_flag || alt_null() === $flag || $flag === alt_null()) { return 89; }
+if (maybe_count(true) !== $flag || $flag !== maybe_count(true) || maybe_count(true) === $no_flag) { return 86; }
+if (alt_null() !== null || null !== alt_null() || maybe_count(true) === null || null === maybe_count(true)) { return 90; }
 echo "ok";
 ''', out='ok')
         case('nullable_int_sentinel_states', '''
