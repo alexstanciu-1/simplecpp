@@ -228,3 +228,16 @@ signedness. For review, compare retaining the reference renderer's bounds
 suffix behind the existing descriptor prefix with forwarding a separate
 integer domain projection. Neither was introduced during this run. Preserve
 ordinary arithmetic and avoid counting a concrete call as a shared body.
+
+### Third-binder identity regression
+
+Two concrete equality calls with identical first and second arguments and
+different third types each passed alone but collided when combined. The
+instance cache included every argument while its private symbol hashed only
+the first two. Length-framing all components except the last retains the
+existing one- and two-argument names. The isolated cross-unit regression
+proved two different concrete definitions in both orders, retirement of
+one demand, failed edit, clean-equivalent recovery and a no-op rebuild.
+An accompanying delivery function uses one shared body across the same
+two type tuples. This repairs existing fallback identity without selecting
+any new concrete route. A separate four-argument check passed too.

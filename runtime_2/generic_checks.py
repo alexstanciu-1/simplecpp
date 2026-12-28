@@ -132,6 +132,7 @@ def incremental(check,build,work,module,app):
     run()
     check('echo 3;',out='3',name='shared_cross')
     assert '@fn_g.' not in bodies(work,'shared_cross',0)
+    trailing_binders(check,build,work,helper)
     helper.write_text('function unused():void {}')
     check('function ident<T>(T $x):T {return $x;} $b buffer<string>; $c=ident<buffer<string>>($b);echo $c->capacity();',
           out='0',name='compact_empty')
@@ -144,3 +145,35 @@ def incremental(check,build,work,module,app):
     (folder/'module.json').write_text('{"name":"genericlib","kind":"library","sources":["lib.phs"],"general_api":true}')
     (folder/'lib.phs').write_text('export function ident<T>(T $x):T{return $x;}')
     build('', 'generic_archive',folder,reject='generic exports require an installed descriptor ABI')
+
+
+def trailing_binders(check, build, work, helper):
+    """Distinguish concrete callees differing only after two equal prefix binders."""
+    source = '''
+        function same<A,B,C>(A $a,B $b,C $x,C $y):bool where C:Equatable{return $x===$y;}
+        function pick<A,B,C>(A $a,B $b,C $x):C{return $x;}
+    '''
+    helper.write_text(source)
+    numbers = 'echo same<int,int,int>(1,2,3,3);'
+    strings = 'echo same<int,int,string>(1,2,"a","b");'
+    shared = 'echo pick<int,int,int>(1,2,4),pick<int,int,string>(1,2,"x");'
+
+    def run(calls, output, name='trailing'):
+        report = check(calls+shared,out=output+'4x',name=name)
+        ir = sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
+        text = b''.join(ir)
+        owned = re.findall(rb'^define (?!available_externally)[^@\n]+@fn_Q_0__internal_7_generic_internal_([^ (]+)',text,re.M)
+        assert len(set(owned)) == len(owned) == calls.count('same<'),owned
+        assert text.count(b'define i64 @fn_g.pick(')==1
+        return sorted(owned),ir,report
+
+    names = run(numbers+strings,'truefalse')[0]
+    assert run(strings+numbers,'falsetrue')[0] == names
+    one = run(strings,'false')[0]
+    assert one[0] in names
+    helper.write_text(source.replace('return $x===','return $missing==='))
+    build(numbers+strings+shared,name='trailing',reject='missing')
+    helper.write_text(source)
+    recovered = run(numbers+strings,'truefalse')
+    assert recovered[:2] == run(numbers+strings,'truefalse','trailing_clean')[:2]
+    assert not run(numbers+strings,'truefalse')[2]['linked']

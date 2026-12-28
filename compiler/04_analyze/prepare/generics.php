@@ -579,8 +579,13 @@ final class Generic_Functions
 	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
 	private function signature(generic_function_instance $item, ast_function_declaration $origin, scope $symbols, Dependency_Watches $dependencies): void
 	{
-		$identity = $item->arguments[0]->concrete_identity();
-		if (isset($item->arguments[1])) $identity = strlen($identity) . ':' . $identity . $item->arguments[1]->concrete_identity();
+		// Length-frame every component except the last, preserving existing unary and binary symbols.
+		$identity = '';
+		$last = array_key_last($item->arguments);
+		foreach ($item->arguments as $index => $argument) {
+			$part = $argument->concrete_identity();
+			$identity .= $index === $last ? $part : strlen($part) . ':' . $part;
+		}
 		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $identity);
 		$function = Parser::generic_instance($origin, $name, $item->arguments);
 		$function->bind_signature_symbol($item->target);
