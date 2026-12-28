@@ -1,6 +1,17 @@
 {
   "name": "runtime-worker-probe",
   "kind": "library",
-  "sources": ["pool_export.phs", "schedule.phs", "pool_slots.phs", "pool_loop.phs", "pool_host.phs"],
-  "dependencies": {"runtime-numeric": {"path": "../runtime_2/numeric.module.json"}}
+  "sources": [
+    "pool_export.phs",
+    "schedule.phs",
+    "pool_slots.phs",
+    "pool_loop.phs",
+    "pool_host.phs",
+    "pool_lifetime.phs"
+  ],
+  "dependencies": {
+    "runtime-numeric": {
+      "path": "../runtime_2/numeric.module.json"
+    }
+  }
 }

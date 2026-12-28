@@ -53,6 +53,9 @@ final class Program_Preparation
 			self::admit($file, $path === $entry_path && $file->type_availability->library === null);
 			if ($file->type_availability->interface_digest !== null) {
 				foreach ($file->declaration_nodes as $decl) {
+					if ($decl instanceof ast_global_declaration && $session?->runtime_worker_lifetime?->ast === $file
+						&& $decl->parent instanceof ast_record_declaration && $decl->parent->name() === 'runtime_workers\\ProcessPool'
+						&& $decl->short_name === 'instance' && $decl->initializer instanceof ast_keyword_expression && $decl->initializer->word === 'null') continue;
 					if ($file->type_availability->library !== null && ($decl instanceof ast_global_declaration || $decl instanceof ast_file_body)) {
 						throw new diagnostic($file->source(), $decl->byte_start(), 'Unsupported library initialization');
 					}

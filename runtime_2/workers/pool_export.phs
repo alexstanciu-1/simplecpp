@@ -3,27 +3,17 @@ namespace runtime_workers;
 // The private installed witness exposes ordinary scalars. The publisher binds the internal host unit.
 export function worker_word_probe(int $count, bool $active): int {
     if ($count <= 0) { return 1; }
-    $pool PoolSlots;
-    $nodes vector<WorkerNode>;
+    $pool = ProcessPool::acquire($active);
     $lease buffer<int>;
-    try {
-        $limit = smaller($count, 2);
-        $status = reserve_workers($pool, $nodes, $limit, $count, $active, $lease);
-        if ($status !== 0) { return $status; }
-        $first = $pool->thread_at($lease->read_initialized(0));
-        $pool->release_leases($lease);
-        $status = reserve_workers($pool, $nodes, $count, $count, $active, $lease);
-        if ($status !== 0) { return $status; }
-        if ($lease->initialized_count() !== $count || $pool->thread_at($lease->read_initialized(0)) !== $first) { return 1; }
-        for ($i = 0; $i < $count; $i++) {
-            dispatch_slot($nodes, $lease->read_initialized($i), $i);
-        }
-        for ($i = 0; $i < $count; $i++) {
-            if (collect_slot($nodes, $lease->read_initialized($i)) !== $i) { return 1; }
-        }
-        $pool->release_leases($lease);
-    } finally {
-        stop_workers($pool, $nodes);
+    $status = reserve_workers($pool->slots, $pool->nodes, $count, $count, $pool->active, $lease);
+    if ($status !== 0) { return $status; }
+    if ($lease->initialized_count() !== $count) { return 1; }
+    for ($i = 0; $i < $count; $i++) {
+        dispatch_slot($pool->nodes, $lease->read_initialized($i), $i);
     }
-    return $pool->started_count();
+    for ($i = 0; $i < $count; $i++) {
+        if (collect_slot($pool->nodes, $lease->read_initialized($i)) !== $i) { return 1; }
+    }
+    $pool->slots->release_leases($lease);
+    return 0;
 }

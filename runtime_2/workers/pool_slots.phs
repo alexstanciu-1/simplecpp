@@ -27,6 +27,7 @@ data struct PoolSlots {
             $entry = $this->workers->read_initialized($slot);
             if (!$entry->leased) { $selection->construct_next($slot); }
         }
+        if ($started >= $limit) { return 0; }
         $pending = smaller($want - $selection->initialized_count(), $limit - $started);
         $this->workers->grow_to($started + $pending);
         return $pending;

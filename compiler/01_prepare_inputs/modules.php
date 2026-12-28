@@ -38,6 +38,7 @@ final class compilation_session
 	public private(set) array $library_services = [];
 	/** @var source_unit[] Non-owning grants by entry source key. */
 	private array $runtime_bytes /** array<string,source_unit> */ = [];
+	public private(set) ?source_unit $runtime_worker_lifetime = null;
 	/** @var array<string,source_unit> */
 	private array $runtime_buffers = [];
 	/** @var array<string,string> Source roles belong only to the corresponding trusted unit. */
@@ -233,8 +234,19 @@ final class compilation_session
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
+			. ($this->runtime_worker_lifetime ? "\0runtime-worker-lifetime:" . $this->runtime_worker_lifetime->key : '')
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-buffer:" . $unit->key, $this->runtime_buffers))
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-bytes:" . $unit->key, $this->runtime_bytes));
+	}
+
+	/** Reserve the private nullable pool owner in the trusted worker archive. */
+	public function authorize_worker_lifetime(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->entry->name !== 'runtime-worker-probe' || $this->runtime_worker_lifetime !== null
+			|| ($this->entry->sources['pool_lifetime.phs'] ?? null) !== $unit) {
+			throw new \LogicException('Expected an unbound worker lifetime source');
+		}
+		$this->runtime_worker_lifetime = $unit;
 	}
 
 	/** The fields publisher grants catalogued diagnostics only to its algorithm unit. */

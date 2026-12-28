@@ -144,12 +144,13 @@ final class Library_Build
 			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
 			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
 				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir
-				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
+				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_lifetime.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
 				throw new \RuntimeException('Expected the trusted Runtime 2 worker publisher');
 			}
 			require_once __DIR__ . '/../05_backend/emit_llvm_2/worker_binding.php';
 			$worker_source = $session->entry->sources['pool_host.phs']->key;
 			$worker_loop = $session->entry->sources['pool_loop.phs']->key;
+			$session->authorize_worker_lifetime($session->entry->sources['pool_lifetime.phs']);
 		}
 		$date_provider = $session->runtime_2 && $session->entry->name === 'runtime-datetime-date'
 			&& $session->type_availability->runtime_function('func:datetime_date_calendar', flavor::php) !== null;
