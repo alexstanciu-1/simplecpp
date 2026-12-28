@@ -1101,6 +1101,11 @@ trait Scalar_Calls
 				}
 				if ($input instanceof generic_parameter_type) {
 					// A callee that writes an Integer parameter takes its own private copy.
+					if ($this->integer_element && $input->promises(Generic_Capabilities::INTEGER)
+						&& !$this->function->signature->shared->record && !$this->function->signature->shared->whole
+						&& count($operands) === 1 && !$signature->shared->destinations) {
+						$operand = self::moved_source($operand) ?? $operand;
+					}
 					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || ($this->integer_element && !$signature->shared->destinations))
 						? $this->reference($operand) : $this->element_acquire($operand);
 					continue;

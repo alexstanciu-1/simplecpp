@@ -67,7 +67,8 @@ trait Lowered_Returns
 				|| !$statement->value->refers_to($this->result_local))) {
 				$target = $this->binders[$this->function->signature->shared->result] ?? null;
 				$source = $statement->value;
-				if ($this->integer_element && !$this->function->signature->shared->record) {
+				if ($this->integer_element && $source->type_def() instanceof generic_parameter_type
+					&& $source->type_def()->promises(Generic_Capabilities::INTEGER)) {
 					// Preparation consumed the binding. The Integer descriptor supplies the trivial byte transfer.
 					$source = self::moved_source($source) ?? $source;
 				}

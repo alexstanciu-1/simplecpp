@@ -502,11 +502,12 @@ final class Element_Contract
 		} elseif ($s instanceof ast_return_statement) {
 			if (!$s->value) return true;
 			if ($s->value->type_def() instanceof type_null) return $this->collection !== null;
-			if (Generic_Policy::projected_locals() && !$this->record && !$this->collection && !$this->whole
+			if (Generic_Policy::projected_locals() && !$this->collection && !$this->whole
 				&& $this->element instanceof generic_parameter_type && $this->element->promises(Generic_Capabilities::INTEGER)
 				&& $s->conversion() === value_conversion::identity && $s->value instanceof ast_ownership_expression
 				&& $s->value->transfer === move_postcondition::unavailable && $s->value->type_def() === $this->element) {
-				return $this->delivery($s->value->operand);
+				return (!$this->record || $this->record->require_type($this->element, $this->binders))
+					&& $this->delivery($s->value->operand);
 			}
 			if ($this->record && Collection_Roles::mask($s->value->type_def())) {
 				if ($s->value instanceof ast_collection_expression && $s->value->record_call) return $this->owner_literal($s->value);
@@ -723,6 +724,9 @@ final class Element_Contract
 					if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg->type_def() instanceof generic_parameter_type
 						&& $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_parameter_declaration)
 						$this->write_parameter($arg->local_binding());
+					if ($fn->parameters[$slot]->mode === passing_mode::value && $arg instanceof ast_ownership_expression
+						&& $arg->transfer === move_postcondition::unavailable && $arg->type_def() instanceof generic_parameter_type
+						&& $arg->type_def()->promises(Generic_Capabilities::INTEGER)) $arg = $arg->operand;
 				}
 				if ($call->conversion($i) !== value_conversion::identity || !$this->expression($arg)) return false;
 				++$this->slots;
@@ -761,10 +765,19 @@ final class Element_Contract
 		if (!$forward && $target->return_type_def() !== $this->element && $target->return_type_def() !== type_void::instance()) return false;
 		if ($forward && !in_array($target->return_type_def(), [$this->element, type_registry::integer(), type_void::instance()], true)) return false;
 		if (count($value->arguments) !== count($fn->parameters)) return false;
+		$direct_integer = Generic_Policy::projected_locals() && !$this->collection && !$this->whole
+			&& count($value->arguments) === 1 && $this->element instanceof generic_parameter_type
+			&& $this->element->promises(Generic_Capabilities::INTEGER);
 		foreach ($value->arguments as $i => $argument) {
 			$slot = $value->named->slots[$i] ?? $i;
 			$type = $target->parameter_type($slot);
 			if ($type !== $argument->type_def() || $value->conversion($i) !== value_conversion::identity) return false;
+			if ($direct_integer && $type === $this->element && $fn->parameters[$slot]->mode === passing_mode::value) {
+				$source = $argument instanceof ast_ownership_expression && $argument->transfer === move_postcondition::unavailable
+					? $argument->operand : $argument;
+				// With one argument there is no later call-site effect to snapshot around.
+				if ($source instanceof ast_name_expression && $this->expression($source)) continue;
+			}
 			if ($forward && $type === $this->collection) {
 				$mode = $fn->parameters[$slot]->mode;
 				if (!$this->receiver_name($argument) || ($mode !== passing_mode::readonly_reference
