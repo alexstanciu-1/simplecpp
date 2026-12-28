@@ -12,7 +12,8 @@ import rollback
 
 stage = Path.cwd()
 root = Path(sys.argv[1]).resolve()
-folder = root/'instrumented'
+fixture = sys.argv[2] if len(sys.argv) > 2 else 'observe'
+folder = root/('instrumented-' + fixture)
 folder.mkdir(exist_ok=True)
 flags = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']
 replacements = dict(malloc='checked_malloc', free='checked_free',
@@ -44,7 +45,7 @@ for number, file in enumerate(sources):
 archive = folder/'instrumented-filesystem.a'
 run('ar', 'rcs', archive, *provider_objects)
 
-app = root/'observe/.scpp/debug/compiler/generated'
+app = root/fixture/'.scpp/debug/compiler/generated'
 units = [transform(file, f'app-{number}') for number,file in enumerate(sorted(app.glob('llvm-*.ll')))]
 assert sum('define i32 @subject(' in unit.read_text() for unit in units) == 1
 
@@ -151,6 +152,8 @@ injections = 0
 protected = 0
 failed_with_open = 0
 for name, args, read_at, expected_opens, expected_reads, expected in cases:
+    if fixture == 'php-alias' and expected.startswith(b'error:'):
+        expected = b'false|done|keep'
     attempts, opened, reads, output = observe(args, 0, read_at)
     assert (opened, reads, output) == (expected_opens, expected_reads, expected), (name, opened, reads, output[:100])
     for fail_at in range(1, attempts+1):
@@ -163,6 +166,6 @@ for name, args, read_at, expected_opens, expected_reads, expected in cases:
         protected += output.endswith(b'|done|keep')
         failed_with_open += opened
     injections += attempts
-    print(name, attempts, 'allocation failures, each closed once if opened and left zero live blocks', flush=True)
+    print(fixture, name, attempts, 'allocation failures, each closed once if opened and left zero live blocks', flush=True)
 print(injections, 'counted allocation failures;', protected, 'preserved the destination through finally;',
       failed_with_open, 'required balanced stream cleanup; all cases ASan/UBSan/LSan clean', flush=True)

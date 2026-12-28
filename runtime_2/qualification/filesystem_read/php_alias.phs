@@ -1,0 +1,21 @@
+$args = cli_arguments();
+if (count($args) < 2) { return 64; }
+$path string = $args[1];
+if (count($args) > 2) { $path = $path . chr(0) . "ignored"; }
+$kept string = str_repeat("keep", 16);
+$text = $kept;
+try {
+    $read = file_get_contents($path);
+    take($text, $ok) = $read;
+    if (is_success($read) !== $ok) { return 65; }
+    if ($ok) {
+        echo "ok:", strlen($text), ":";
+        echo $text;
+    } else {
+        if ($read !== false || $text !== $kept) { return 66; }
+        echo "false";
+    }
+} finally {
+    echo "|done|", $text === $kept ? "keep" : "delivered";
+}
+return 0;

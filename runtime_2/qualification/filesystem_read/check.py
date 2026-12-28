@@ -26,6 +26,10 @@ program = work / 'observe'
 program.mkdir()
 (program/'module.json').write_text(json.dumps(module))
 shutil.copyfile(here/'main.phs', program/'main.phs')
+php_alias = work / 'php-alias'
+php_alias.mkdir()
+(php_alias/'module.json').write_text(json.dumps(module))
+shutil.copyfile(here/'php_alias.phs', php_alias/'main.phs')
 
 def run(command, code=0, stdout=None, error=b''):
     child = subprocess.run(command, cwd=stage, env=env, capture_output=True, timeout=30)
@@ -44,11 +48,13 @@ def launch(app, *args, **expected):
 def deny(app, diagnostic, *args):
     reject([compiler, stage/'scpp', 'run', app, '--', *args], diagnostic)
 
-def check_source(name, source, diagnostic, *, dependencies=grant, general_api=True):
+def check_source(name, source, diagnostic, *, dependencies=grant, general_api=True, suffix='phs'):
     app = work/name
     app.mkdir()
-    (app/'module.json').write_text(json.dumps(dict(module, general_api=general_api, dependencies=dependencies)))
-    (app/'main.phs').write_text(source)
+    filename = 'main.' + suffix
+    (app/'module.json').write_text(json.dumps(dict(module, sources=[filename], general_api=general_api,
+                                                  dependencies=dependencies)))
+    (app/filename).write_text(source)
     deny(app, diagnostic)
 
 def build(project, output, toolchain=config):
@@ -90,10 +96,14 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 3 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 4 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
+    php_row = metadata['functions'][r'filesystem\read_bytes_or_false']
+    assert php_row['parameters'] == row['parameters']
+    assert php_row['result'] == 'result_or_false<string>' and php_row['abi'] == 'ordinary-v2'
+    assert json.loads(catalog.read_bytes()).get('defaults', []) == json.loads(original_catalog).get('defaults', [])
     archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
     assert set(('fopen', 'fread', 'ferror', 'fclose')) <= set(re.findall(r' U (\w+)', subprocess.check_output(['nm', '-u', archive], text=True)))
@@ -119,19 +129,35 @@ def verify_installed():
         check_source('ordinary', 'echo fs_get("unused");', 'Unknown function: fs_get',
                      dependencies={'runtime-filesystem': {'path': str(package)}})
         check_source('php-no-general', 'echo fs_get("unused");', 'Unknown function: fs_get', general_api=False)
-        check_source('php-alias-held', 'echo file_get_contents("unused");', 'Unknown function: file_get_contents')
+        check_source('php-alias-ambient', 'echo file_get_contents("unused");', 'Unknown function: file_get_contents',
+                     dependencies={}, general_api=False)
+        check_source('php-alias-ordinary', 'echo file_get_contents("unused");', 'Unknown function: file_get_contents',
+                     dependencies={'runtime-filesystem': {'path': str(package)}})
+        check_source('php-alias-private-export', r'echo filesystem\read_bytes_or_false("unused");',
+                     r'Unknown function: filesystem\read_bytes_or_false')
+        check_source('php-alias-arity', 'echo file_get_contents("unused", true);', 'Argument count mismatch')
         check_source('internal-operation', 'echo filesystem_read_bytes("unused");', 'Unknown function: filesystem_read_bytes')
         check_source('private-export', r'echo filesystem\read_bytes("unused");', r'Unknown function: filesystem\read_bytes')
         for path in (empty, binary, link, exact_chunks):
             data = path.read_bytes()
-            launch(program, path, stdout=f'ok:{len(data)}:'.encode()+data+b'|done|delivered')
+            expected = f'ok:{len(data)}:'.encode()+data+b'|done|delivered'
+            launch(program, path, stdout=expected)
+            launch(php_alias, path, stdout=expected)
         launch(program, '', stdout=b'error:keep:fs_get: cannot open file|done|keep')
         launch(program, inputs/'absent', stdout=b'error:keep:fs_get: cannot open file|done|keep')
         launch(program, inputs, stdout=b'error:keep:fs_get: cannot read file|done|keep')
         launch(program, binary, 'nul', stdout=b'error:keep:fs_get: path contains a NUL byte|done|keep')
-        print('8 launcher observations passed (empty, binary, symlink, exact chunks, open failure twice, read failure, embedded-NUL path)', flush=True)
+        for args in (('',), (inputs/'absent',), (inputs,), (binary, 'nul')):
+            launch(php_alias, *args, stdout=b'false|done|keep')
+        print('8 launcher observations for each filesystem read role passed', flush=True)
 
         path_literal = json.dumps(str(empty))
+        php_default = work/'php-default'
+        php_default.mkdir()
+        (php_default/'module.json').write_text(json.dumps(dict(module, general_api=False)))
+        (php_default/'main.phs').write_text(f'$value = file_get_contents({path_literal}); '
+                                            'if (!is_success($value)) {return 1;} echo $value;')
+        launch(php_default, stdout=b'')
         for flavor in ('cpp', 'js', 'py'):
             app = work/('flavor-'+flavor)
             app.mkdir()
@@ -142,12 +168,20 @@ def verify_installed():
                       else f'if ({call}) {{return 0;}} return 1;')
             (app/main).write_text(flavor_source)
             launch(app, stdout=b'')
-        print('General read passed C++ with default spellings and JS/Python with general_api', flush=True)
+            check_source('alias-denied-'+flavor, f'file_get_contents({path_literal});' if flavor != 'py'
+                         else f'file_get_contents({path_literal})', 'Unknown function: file_get_contents', suffix=flavor)
+        print('General read passed all admitted flavors; file_get_contents is PHP-only', flush=True)
 
         generated = program/'.scpp/debug/compiler/generated'
         manifest = json.loads((generated/'llvm-manifest.json').read_text())
         assert manifest['link_inputs'] == [str(archive)] and not any(
             manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        php_generated = php_alias/'.scpp/debug/compiler/generated'
+        php_manifest = json.loads((php_generated/'llvm-manifest.json').read_text())
+        assert php_manifest['link_inputs'] == [str(archive)] and not any(
+            php_manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        php_ir = '\n'.join(path.read_text() for path in php_generated.glob('llvm-*.ll'))
+        assert 'declare i64 @' + php_row['symbol'] + '(ptr %out, ptr %p0)' in php_ir
         executable = program/'.scpp/debug/compiler/native/program'
         needed = re.findall(r'\(NEEDED\).*?\[(.*?)\]', subprocess.check_output(['readelf', '-d', executable], text=True))
         assert needed == ['libc.so.6'], needed
@@ -158,9 +192,11 @@ def verify_installed():
             deny(program, 'Missing or stale archive for runtime-filesystem', binary)
             archive.write_bytes(archive_bytes[:-1]+bytes([archive_bytes[-1]^1]))
             deny(program, 'Missing or stale archive for runtime-filesystem', binary)
+            deny(php_alias, 'Missing or stale archive for runtime-filesystem', binary)
         finally:
             archive.write_bytes(archive_bytes)
         launch(program, empty, stdout=b'ok:0:|done|delivered')
+        launch(php_alias, empty, stdout=b'ok:0:|done|delivered')
 
         invalid = work/'wrong-result'
         shutil.copytree(detached, invalid)
@@ -179,12 +215,14 @@ def verify_installed():
         launch(program, empty, stdout=b'ok:0:|done|delivered')
         verify_queue(inputs)
         if '--sanitize' in sys.argv[2:]:
-            subprocess.run([sys.executable, '-B', here/'ownership.py', work], cwd=stage, env=env, check=True, timeout=90)
+            for fixture in (program, php_alias):
+                subprocess.run([sys.executable, '-B', here/'ownership.py', work, fixture.name],
+                               cwd=stage, env=env, check=True, timeout=90)
     finally:
         detached.rename(source)
 
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
-    print('Runtime 2 installed general filesystem read passed', flush=True)
+    print('Runtime 2 installed general and PHP filesystem reads passed', flush=True)
 
 
 try:

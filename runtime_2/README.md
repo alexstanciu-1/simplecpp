@@ -162,12 +162,14 @@ Republish the archive when staging this compiler.
 
 ## Opt-in Linux filesystem read
 
-A disposable stage can publish the existing lexical filesystem names and
-general `fs_get(path): result<string>` from the same verified archive. Publish
-canonical text first, then run `php8.5 publish_filesystem.php` in the stage.
-The project requests the existing `runtime::filesystem` module, and PHP, JS
-and Python also require `general_api` to call general names. The checked
-publisher registers the archive in the selected stage's catalog.
+A disposable stage can publish the existing lexical names, general
+`fs_get(path): result<string>` and PHP `file_get_contents(path): result_or_false<string>`
+from the same verified archive. Publish canonical text first, then run
+`php8.5 publish_filesystem.php` in the stage. The project requests the
+existing `runtime::filesystem` module. PHP, JS and Python also require
+`general_api` to call general names. Use `is_success` or `take` to distinguish a
+successful empty file from ordinary failure. The publisher registers the
+archive in the selected stage's catalog.
 
 To exercise initial module denial, publication, warm archive recovery, the
 unchanged queue fixture with development fields, and sanitizer rollback, run

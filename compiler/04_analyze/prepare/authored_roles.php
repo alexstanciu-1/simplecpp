@@ -63,15 +63,20 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select the installed lexical exports and the optional general read role.
+	/** Select the installed lexical and read exports.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_filesystem(library_package $package): array
 	{
 		$operations = ['basename', 'dirname'];
+		$read_roles = [
+			'fs_get' => ['read_bytes', 'result'],
+			'file_get_contents' => ['read_bytes_or_false', 'result_or_false'],
+		];
+		$read_count = count($package->exports) - count($operations);
 		$type = type_string::instance();
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if (!in_array(count($package->exports), [count($operations), count($operations) + 1], true) || $package->records
+		if ($read_count < 0 || $read_count > count($read_roles) || $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name) {
@@ -82,15 +87,15 @@ final class Authored_Roles
 				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
 			$bindings[] = [$source, $export];
 		}
-		if (count($package->exports) > count($operations)) {
-			$result = type_registry::specialize('result', $type);
-			$read = $package->exports['func:filesystem\\read_bytes'] ?? null;
+		foreach (array_slice($read_roles, 0, $read_count, true) as $name => [$export, $carrier]) {
+			$result = type_registry::specialize($carrier, $type);
+			$read = $package->exports['func:filesystem\\' . $export] ?? null;
 			if (!($read instanceof library_function) || $result === null || $read->parameters !== [$type] || $read->is_reference(0)
 				|| !$read->is_const_reference(0) || $read->return_type_def() !== $result
 				|| array_diff(['authored-result-string', 'filesystem-read'], $package->services ?? [])) {
 				throw new \RuntimeException('Incompatible Runtime 2 filesystem read export');
 			}
-			$source = new runtime_function('fs_get', [$type], $result, $read->symbol, '',
+			$source = new runtime_function($name, [$type], $result, $read->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
 			$bindings[] = [$source, $read];
 		}
