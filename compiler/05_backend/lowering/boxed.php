@@ -631,8 +631,16 @@ trait Lowered_Boxes
 			$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $table), 0, $probe, $done);
 			$this->function->instructions[] = $probe;
 			$this->scoped(function () use ($entry, $type, $out, $table) {
-				$key = $this->hash_key($entry->index);
+				$materialized = $type instanceof inline_box_type_definition && inline_box_type_definition::has_private_materialized();
+				$key = $this->hash_key($entry->index, borrow_text: $materialized);
 				$string_key = $key instanceof scalar_place;
+				if ($materialized) {
+					// The reached key is evaluated before the receiver guard and normalized after it.
+					$this->function->define(scalar_opcode::box_size, [$table]);
+					$this->function->define($string_key ? scalar_opcode::box_lookup : scalar_opcode::box_lookup_index,
+						[$table, $key, $out]);
+					return;
+				}
 				$key_parameter = new cpp_adapter_parameter($entry->index->type_def(), 'key',
 					$string_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
 				$read = $type->lower_cpp_index($entry->index, 'table', 'key');
@@ -650,6 +658,11 @@ trait Lowered_Boxes
 	private function boxed_present(boxed_type_definition $type, scalar_place $value): string
 	{
 		$out = $this->function->place();
+		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_materialized()) {
+			$this->function->instructions[] = new lowered_runtime_call('box_kind', '',
+				[new lowered_runtime_argument($value->type, $value)], $out, box_plan: new lowered_box_plan(kind: value_kind::null));
+			return $this->function->define(scalar_opcode::is_zero, [$this->function->load($out)]);
+		}
 		$recipe = new cpp_inline_adapter('box_present', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
 			type_bool::instance(), 'return input.kind() != scpp::boxed_kind::null;', true, headers: $type->cpp_headers());
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out);
@@ -680,10 +693,18 @@ trait Lowered_Boxes
 	{
 		$index = $test->left;
 		$type = $index->receiver->type_def();
+		$materialized = $type instanceof inline_box_type_definition && inline_box_type_definition::has_private_materialized();
 		$out = $this->function->place();
-		$this->scoped(function () use ($test, $index, $type, $out) {
+		$this->scoped(function () use ($test, $index, $type, $materialized, $out) {
 			$table = $this->boxed_input($type, $index->receiver, value_conversion::identity);
-			$key = $this->hash_key($index->index);
+			$key = $this->hash_key($index->index, borrow_text: $materialized);
+			if ($materialized) {
+				$this->function->instructions[] = new lowered_runtime_call('boxed.has', '', [
+					new lowered_runtime_argument($table->type, $table),
+					new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
+				], $out);
+				return;
+			}
 			$key_type = $index->index->type_def();
 			$body = $type->lower_cpp_key_presence('table', 'key');
 			if ($test->operator === binary_operator::identical) $body = '!(' . $body . ')';
@@ -694,7 +715,8 @@ trait Lowered_Boxes
 				new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
 			], $out, adapter: new lowered_native_adapter($recipe), box_plan: new lowered_box_plan(negate: $test->operator === binary_operator::identical));
 		});
-		return $this->function->load($out);
+		$value = $this->function->load($out);
+		return $materialized && $test->operator === binary_operator::identical ? $this->function->define(scalar_opcode::is_zero, [$value]) : $value;
 	}
 
 	/** Reuse the published structural shape and materialize an rvalue source only once. */

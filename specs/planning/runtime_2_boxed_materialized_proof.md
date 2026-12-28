@@ -65,6 +65,14 @@ The replay began at `7b94e8d39`. The table records the first remaining stops aft
 | `boxed_policies.phs` | Coalescing assignment stops at the simple indexed assignment restriction. |
 | `boxed_elements.phs`, `boxed_elements_buffer.phs`, and `boxed_elements_collections.phs` | Generic boxed value transport is unavailable. Some fixtures first reach the literal restriction. A reduced existing empty-table binding still fails `Element` for `buffer<mixed>`, `vector<mixed>`, and `hash<dynamic,string>`. |
 | `boxed_elements_records.phs` and reduced field/global declarations | Instance and static fields reject boxed types. A dynamic namespace global also rejects its storage type. |
-| Reduced `isset(box[key])` and `box[key] === undefined` | Both reach a compiler fatal in the legacy lowered boxed probes. Their prepared semantics differ for null and present-null keys. |
+| Reduced `isset(box[key])` and `box[key] === undefined` | The replay reached compiler fatals in the legacy lowered boxed probes. The focused v5 qualification below now passes. |
 
 Raw baseline and reduced observations are retained under `/tmp/scpp-r2-boxed-coverage.YwamCs5L`. The installed witness and compiler-emitted allocation replay run through `runtime_2/qualification/boxed_json/removal_check.py`.
+
+## Boxed indexed presence
+
+The two original repros were `$box mixed=[]; $box["key"]=0; echo isset($box["key"]);` and `$box mixed=[]; echo $box["key"] === undefined;`. The former reached the legacy boxed null test and the latter reached the legacy C++ membership adapter. Materialized v5 now uses the existing inline kind test, checked key lookup, and membership operation. The ordinary box, owner, archive, and kind layouts retain their previous definitions.
+
+The installed probe compares seven traces with the native preview in Debug and Release. A null `isset` receiver skips the key. A reached key expression runs once before the receiver check, which precedes key normalization. A scalar with a negative integer key therefore reports `boxed_expected_container`. An `undefined` comparison always evaluates the key, including for a null receiver, and applies the packed range check before the receiver check. A negative key reports `packed_integer_key_limit`. Both failures unwind through `finally`. Stored null is absent for `isset` and present for either `undefined` comparison. False, zero and empty text remain present. A receiver rebind during key evaluation preserves a mixed snapshot, while writes through a retained dynamic alias remain visible.
+
+The detached installed probe uses the v5 inline representation with an empty archive and native link-input inventory. A synchronous probe borrows an already live text key. The counted checks found zero additional allocations and zero live blocks after all eight injected failures. The prior v4 and materialized JSON archive pins remain `6f2b932688f39ccbc91439624c5c281e529a320a2b966e10fc8aa0028680d2fc` and `e25ae53db7d2ac7f36809e8afe9ef3997fe0c5b39dd38dec9b14f91ace3e7aba`. The WSL witness is `runtime_2/qualification/boxed_json/presence/main.phs`, run by `runtime_2/qualification/boxed_json/removal_check.py`.

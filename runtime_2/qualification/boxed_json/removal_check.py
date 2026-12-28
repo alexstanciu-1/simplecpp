@@ -48,7 +48,7 @@ if ($done) echo json_encode($left),"|",json_encode($right);
 ARRAY_PREVIOUS = b'[10,"heap-owned removed array value","heap-owned suffix array value",30]'
 
 
-def native_reference(preview, project, work):
+def native_program(preview, project, work):
     bundle = work/'reference'
     check.run(['php8.5', preview/'compiler/main.php', 'project', project,
                preview/'build/clang/native-layout/facts.json', bundle, '--native-reference', '--ir-cpp'])
@@ -56,7 +56,11 @@ def native_reference(preview, project, work):
     reference = work/'reference.bin'
     check.run(['clang++-18', '-O1', '-std=c++23', '-stdlib=libc++', '-I', preview/'runtime/generated/public',
                *[bundle/unit for unit in manifest['translation_units']], *manifest['link_inputs'], '-o', reference])
-    return check.run([reference]).stdout
+    return reference
+
+
+def native_reference(preview, project, work):
+    return check.run([native_program(preview, project, work)]).stdout
 
 
 def fault_program(sdk, work, name, source, dependencies, expected, sanitize, providers=()):
@@ -170,6 +174,49 @@ echo count(make()),"|",empty(make());
     print('Boxed count, empty and has match native PHP/C++/JS. Borrowed observations add zero allocations.', flush=True)
 
 
+def observe_presence(sdk, preview, work, sanitize):
+    fixture = FIXTURE.with_name('presence')
+    project = app(work, 'boxed-presence', (fixture/'main.phs').read_text(), {}, general=True)
+    oracle = work/'presence-preview'
+    oracle.mkdir()
+    program = native_program(preview, project, oracle)
+    expected = [
+        (0, b'false|true|false|false|true|true|true|false|true|key|true|table|key|true|condition|'
+            b'false|key|true|edit|true|true|replace|true|true|replace|true|true', b''),
+        (1, b'key|finally|', b'boxed_expected_container\n'),
+        (1, b'key|finally|', b'packed_integer_key_limit\n'),
+        (0, b'falsefinally|', b''),
+        (1, b'key|finally|', b'packed_integer_key_limit\n'),
+        (1, b'key|finally|', b'boxed_expected_container\n'),
+        (1, b'key|finally|', b'boxed_expected_container\n'),
+    ]
+    for count, triple in enumerate(expected):
+        args = ['x']*count
+        reference = check.run([program, *args], check=False)
+        assert (reference.returncode, reference.stdout, reference.stderr) == triple, reference
+        for options in ([], ['--release']):
+            result = check.run([sdk/'scpp', 'run', project, *options, '--', *args], check=False)
+            assert (result.returncode, result.stdout, result.stderr) == triple, (count, options, result)
+    for mode in ('debug', 'release'):
+        bundle = json.loads((project/f'.scpp/{mode}/compiler/generated/llvm-manifest.json').read_text())
+        assert not any(bundle[key] for key in ('link_inputs','native_sources','support_sources','bindings','helper_calls')), bundle
+
+    setup = r'''
+$key string="heap-backed key used by both observation paths";
+$value mixed=[];
+$value[$key]="heap-backed value held independently of the observer";
+'''
+    baseline = fault_program(sdk, work, 'presence-baseline', setup+'echo "ok";', {}, b'ok', sanitize)
+    observed = fault_program(sdk, work, 'presence-active', setup+r'''
+if (isset($value[$key]) && $value[$key] !== undefined && $value["absent"] === undefined) echo "ok";
+''', {}, b'ok', sanitize)
+    count, output = check.rollback.run(observed, 0)
+    assert (count, output) == check.rollback.run(baseline, 0) and count > 0
+    for ordinal in range(1, count+1):
+        check.rollback.run(observed, ordinal)
+    print(f'Boxed isset and undefined match seven preview traces in both modes. Zero extra allocations and {count} denials leak-free.', flush=True)
+
+
 def detached_mutator(sdk, earlier, work):
     name = 'boxed-removal-archive'
     source = r'''export function erase_key(mixed &$value, const string &$key): bool { return $value->remove($key); }'''
@@ -225,6 +272,7 @@ def qualify(preview, work, sanitize):
     print('Detached installed Debug and Release match C++ preview for PHP, C++ and JS source calls.', flush=True)
     detached_array(sdk, preview, work, archive)
     observe_boxed(sdk, earlier, preview, work, sanitize)
+    observe_presence(sdk, preview, work, sanitize)
 
     temporary = app(work, 'temporary-receiver', r'''
 function view(dynamic $value): result<dynamic> { return $value; }

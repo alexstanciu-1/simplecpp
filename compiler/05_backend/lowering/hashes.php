@@ -883,8 +883,8 @@ trait Lowered_Hashes
 				new lowered_runtime_argument('string', $text)], null, native_access::method);
 	}
 
-	/** Evaluate the key once in the representation required by lookup. */
-	private function hash_key(ast_expression $e): scalar_place|int|string
+	/** Borrow a text key only for a synchronous lookup with no intervening operand effects. */
+	private function hash_key(ast_expression $e, bool $borrow_text = false): scalar_place|int|string
 	{
 		$type = $e->operand_type();
 		if (Lowered_Declarations::owner_kind($type) === builtin_drop::shared) return $this->owner_snapshot(builtin_drop::shared, $e);
@@ -897,6 +897,7 @@ trait Lowered_Hashes
 		}
 		if ($word !== null) return $this->value($e);
 		if ($type !== type_string::instance()) Scalar_Lowering::unsupported($e);
+		if ($borrow_text) return $this->string_operand($e, $e->operand_conversion());
 		$slot = $this->function->place('string');
 		$this->initialize_string($slot, $e, $e->operand_conversion());
 		return $slot;
