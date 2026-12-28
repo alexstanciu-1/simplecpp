@@ -18,10 +18,10 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Other PHP capture profiles and the remaining general regex operations are open. |
+| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote and JIT capability also passed through both flavors. Other PHP capture profiles and general regex operations remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. Normal `runtime::io` now selects the detached nominal open and close rows with both PHP and general aliases. Byte and line reads, byte writes, position lookup, seek, rewind, flush, EOF and error state are installed. All five PHP `fputcsv` arities use the same checked writer. Standard stream wrappers and Unix endpoint I/O remain open. |
-| Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer and boxed operations are open. |
+| Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer, reset and strerror also passed. Boxed options and information APIs remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -268,6 +268,21 @@ and its archive is
 `a2e0e416eb4cf47cc08363e9a6f16964638a5fa8207fae554c2b57b5928a4461`. The previous I/O publication
 still passed the read witness and denied the new role. Restoring the CSV
 publication recovered the CSV build.
+
+On `c142a28f8`, both flavors passed installed regex quote and JIT
+capability checks. The isolated native comparison covered all 256 byte
+values and the detached concurrency probe observed one JIT check across
+eight callers. The exact publication is
+`61ab41b1fd68189a32debdad689a80aee06fa63193a66d1ec2f7a2ae58036838`.
+
+On `c76cd9650`, installed PHP `curl_exec`, `curl_reset`, and
+`curl_strerror` passed in debug and release. Cases covered binary and
+empty bodies, failure preserving the prior destination, reset shared by
+aliases, and selector bounds taken from the installed libcurl companion.
+The transferred snapshots retained their bytes. The exact publication is
+`d5b468928198a0ab3ab9b680d5778f74e19482bd3fd9573b3ff4889640357dc9`
+and its archive is
+`52a392da624d70aca7ba1d7d9fd94297d5d87330661a7745a3f22211a5fbe60e`.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
