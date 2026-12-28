@@ -48,6 +48,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from nullable_vector_checks import verify as nullable_vectors
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
+        clean_scalar_vectors(case,work,module)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -74,6 +75,52 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
             group(case,work,root,build,check)
     finally:
         config.write_bytes(original)
+
+def clean_scalar_vectors(case, work, module):
+    source = work/'app/clean_scalar_vectors_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''function reset_flags(vector<bool> &$values): void {
+    clean($values);
+}
+function cleaned_copy(vector<bool> $values): int {
+    clean($values);
+    return count($values);
+}
+''')
+    try:
+        case('authored_scalar_vector_default_reset', '''$flags vector<bool> = [true,false];
+$before=$flags->capacity();
+$copy=$flags;
+$alias=&$flags;
+if (cleaned_copy($flags) !== 0 || count($flags) !== 2) {return 1;}
+reset_flags($alias);
+if (count($flags) !== 0 || $flags->capacity() !== 0 || $before === 0) {return 2;}
+clean($alias);
+$flags[]=false;
+$flags[]=true;
+if ($alias[0] || !$alias[1] || !$copy[0] || $copy[1]) {return 3;}
+$reals vector<float> = [2.5];
+$ints vector<int> = [4];
+$texts vector<string> = ["copied heap-owned scalar vector text"];
+$oldText=$texts;
+clean($reals);
+clean($ints);
+clean($texts);
+if (!empty($reals) || !empty($ints) || !empty($texts)
+    || $reals->capacity() !== 0 || $ints->capacity() !== 0 || $texts->capacity() !== 0
+    || $oldText[0] !== "copied heap-owned scalar vector text") {return 4;}
+$reals[]=1.25;
+$ints[]=13;
+$texts[]="new";
+if ($reals[0] !== 1.25 || $ints[0] !== 13 || $texts[0] !== "new") {return 5;}
+echo "ok";
+''', out='ok')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
 
 def exercise(case, verify_ir, inject, work, build):
     build('$b buffer<int>; $b->construct_repeated(3,529);',reject='Unknown buffer method construct_repeated')

@@ -217,6 +217,7 @@
     "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",
+    "default-reset-scalar-vector",
     "storage:i8",
     "storage:u8",
     "storage:i16",

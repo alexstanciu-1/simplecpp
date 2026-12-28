@@ -463,7 +463,13 @@ final class ast_clean_statement extends ast_reset_statement
 	public function prepare_reset(ast_local_binding $local): void
 	{
 		$type = $local->type_def();
-		if (!$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
+		$application = $type instanceof record_type_definition ? $type->application : null;
+		$origin = $application?->origin;
+		$element = $application->arguments[0] ?? null;
+		$authored = defined(type_registry::class . '::AUTHORED_SCALAR_VECTOR_RESET') && type_registry::AUTHORED_SCALAR_VECTOR_RESET
+			&& $origin?->standard_family === 'vector' && $origin->root()->type_availability->source_collection === 'vector'
+			&& $element instanceof default_reset_type && $element->scalar_kind() !== null;
+		if (!$authored && !$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}
 		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
