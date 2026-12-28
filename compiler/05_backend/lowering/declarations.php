@@ -709,6 +709,9 @@ final class Lowered_Declarations
 				&& type_registry::AUTHORED_RECORD_RESULTS) {
 				$checked_result_service = 'authored-result-record';
 			}
+			if (Generic_Policy::projected_locals() && isset($fields['error']) && aggregate_result_type_definition::authored_owner($type)) {
+				$checked_result_service = 'authored-result-owner';
+			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
 				checked_result_service: $checked_result_service);

@@ -261,6 +261,101 @@ return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary
         source.unlink()
 
 
+
+def checked_owner_results(case, verify_ir, inject, work, module, build):
+    source = work/'app/owner_result_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''struct OwnerRow {
+    public int $id;
+    public function __construct(int $id) {$this->id=$id;}
+    public function __destruct() {echo "D",$this->id;}
+}
+function owner_reply(int $id):result<shared<OwnerRow>> {
+    if ($id<0) {return new Exception("producer failure");}
+    if ($id===0) {return null;}
+    return new OwnerRow($id);
+}
+function observe_owner(shared<OwnerRow> $owner):result<weak<OwnerRow>> {return weak($owner);}
+function expired_owner():result<weak<OwnerRow>> {
+    $owner shared<OwnerRow> = new OwnerRow(2);
+    return weak($owner);
+}
+function missing_observer():result<weak<OwnerRow>> {return new Exception("weak failure");}
+function relay_owner(int $id, int $gate):result<shared<OwnerRow>> {
+    try {return owner_reply($id);}
+    finally {echo "F",8/$gate;}
+}
+function relay_observer(shared<OwnerRow> $owner, int $gate):result<weak<OwnerRow>> {
+    try {return observe_owner($owner);}
+    finally {echo "W",8/$gate;}
+}
+''')
+    try:
+        case('authored_owner_results', '''
+$owner=relay_owner(1,2);
+if (!(take($first)=$owner)) {return 1;}
+if (!(take($second)=$owner)) {return 2;}
+$held shared<OwnerRow>=$owner;
+if ($first !== $second || $held !== $first) {return 3;}
+$live=observe_owner($held);
+$view weak<OwnerRow>=$live;
+if (!(take($old)=$live)) {return 4;}
+if (lock($view) !== $held || lock($old) !== $held) {return 5;}
+$ended=expired_owner();
+if (!(take($expired)=$ended)) {return 6;}
+if (!is_success($ended) || $expired->is_empty() || lock($expired) !== null) {return 7;}
+$empty=owner_reply(0);
+if (!is_success($empty) || isset($empty) || $empty !== null || $empty) {return 8;}
+if (!(take($first)=$empty)) {return 9;}
+if ($first !== null) {return 10;}
+$bad=relay_owner(-1,2);
+take($held,$error,$ok)=$bad;
+if ($ok || $held !== $second || $error->get_message() !== "producer failure"
+    || $error->get_file() !== "app/owner_result_provider.phs" || $error->get_line() !== 7
+    || $bad->error()->get_line() !== 7) {return 11;}
+$weak_bad=missing_observer();
+take($view,$error,$ok)=$weak_bad;
+if ($ok || lock($view) !== $held || $error->get_message() !== "weak failure"
+    || $error->get_line() !== $weak_bad->error()->get_line()) {return 12;}
+take($view,$error,$ok)=observe_owner(null);
+if (!$ok || $error || !$view->is_empty()) {return 13;}
+echo "ok";
+''', out='F4D2F4okD1')
+        case('authored_owner_cancel', '''
+$destination shared<OwnerRow>=new OwnerRow(9);
+try {take($destination)=relay_owner(7,0);}
+finally {echo "X",$destination->id;}
+''', code=1, out='FD7X9D9', err='division_by_zero\n')
+        case('authored_weak_cancel', '''
+$source shared<OwnerRow>=new OwnerRow(3);
+$kept shared<OwnerRow>=new OwnerRow(4);
+$observer=weak($kept);
+try {take($observer)=relay_observer($source,0);}
+finally {echo "Y",lock($observer)->id;}
+''', code=1, out='WY4D4D3', err='division_by_zero\n')
+        for label, kind, value in (('shared', 'shared', 'owner_reply(-1)'), ('weak', 'weak', 'missing_observer()')):
+            case('authored_owner_checked_' + label, f'''
+try {{$value {kind}<OwnerRow> = {value};}}
+catch (Exception $error) {{echo "unexpected";}}
+finally {{echo "Z";}}
+''', code=1, out='Z', err='carrier_no_value\n')
+        case('authored_owner_acquisition', '''
+$destination shared<OwnerRow>=new OwnerRow(9);
+try {take($destination)=relay_owner(7,2);}
+finally {echo "X",$destination->id;}
+''', out='F4D9X7D7')
+        verify_ir('authored_owner_acquisition', 1, 'F4X9D9', 'allocation_failed\n',
+                  lambda ir: inject(ir,1) if 'define i64 @fn_owner_reply(' in ir else ir, provider=True)
+        for label, family, kind in (('unique','result','unique'), ('sentinel','result_or_false','shared')):
+            build(f'function denied():{family}<{kind}<OwnerRow>> {{return new OwnerRow(1);}}',
+                  name='deny_authored_owner_' + label, reject='Unavailable runtime specialization')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def root_value_throws(case, verify_ir, inject, work, module, build):
     source = work/'app/root_value_throw_provider.phs'
     original = module.copy()

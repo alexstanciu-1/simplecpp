@@ -45,6 +45,7 @@ final class type_registry
 	public const array AUTHORED_AGGREGATE_RESULTS = @authored_aggregate_results@;
 	public const bool AUTHORED_ENUM_RESULTS = @authored_enum_results@;
 	public const bool AUTHORED_RECORD_RESULTS = @authored_record_results@;
+	public const bool AUTHORED_OWNER_RESULTS = @authored_owner_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 

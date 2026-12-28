@@ -630,11 +630,12 @@ trait Lowered_Optional_Records
 		return $operand->slot->payload;
 	}
 
-	/** A checked root error keeps its origin when a value operation propagates it. */
+	/** Match checked access to the carrier's extraction contract. Owner results expose errors through take and error(). */
 	private function require_aggregate_success(lowered_carrier_operand $operand): void
 	{
 		$slot = $operand->slot;
-		if ($this->function->layouts[$slot->storage->type]->checked_result_service !== null) {
+		$service = $this->function->layouts[$slot->storage->type]->checked_result_service;
+		if ($service !== null && $service !== 'authored-result-owner') {
 			$this->function->instructions[] = new lowered_root_result_error(root_result_error_operation::extract, $slot->error, present: $slot->present);
 		} else $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}

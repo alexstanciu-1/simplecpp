@@ -793,6 +793,15 @@ final class aggregate_result_type_definition extends result_type_definition
 		return $enum instanceof enum_type_definition && $enum->prepared() && $enum->backing()->integer_fits_int64();
 	}
 
+	/** The staged checked owner result supports copyable strong and weak handles to authored structs. */
+	public static function authored_owner(type_definition $type): bool
+	{
+		return ($type instanceof shared_record_type_definition || $type instanceof weak_record_type_definition)
+			&& $type->payload->declaration->kind === record_kind::structure
+			&& $type->payload->application?->origin->standard_family === null
+			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
+	}
+
 	/** Source publication requires a complete transfer strategy for the success slot. */
 	public static function eligible(type_definition $type): bool
 	{

@@ -1067,6 +1067,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@authored_aggregate_results@' => var_export($intrinsics['authored_aggregate_results'] ?? [], true),
         '@authored_enum_results@' => var_export($intrinsics['authored_enum_results'] ?? false, true),
         '@authored_record_results@' => var_export($intrinsics['authored_record_results'] ?? false, true),
+        '@authored_owner_results@' => var_export($intrinsics['authored_owner_results'] ?? false, true),
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
