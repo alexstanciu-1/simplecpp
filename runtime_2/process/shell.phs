@@ -1,0 +1,40 @@
+namespace process;
+
+class ShellOutputPipe {
+	private int $token = 0;
+
+	public function open(const string &$command): bool {
+		$this->token = \process_pipe_open($command);
+		return $this->token !== 0;
+	}
+
+	public function read(): string { return \process_pipe_read($this->token); }
+	public function failed(): bool { return \process_pipe_failed($this->token); }
+
+	public function close(): bool {
+		$token = $this->token;
+		$this->token = 0;
+		return \process_pipe_close($token);
+	}
+
+	public function __destruct() {
+		if ($this->token !== 0) { $this->close(); }
+	}
+}
+
+export function shell_output(const string &$command): result_or_false<string> {
+	if (strlen($command) === 0 || str_contains($command, "\0")) {
+		throw \process_pipe_failure("shell_exec requires a nonempty command without NUL");
+	}
+	$pipe = new ShellOutputPipe();
+	if (!$pipe->open($command)) { return false_sentinel; }
+
+	$output string = "";
+	while (true) {
+		$chunk = $pipe->read();
+		if (strlen($chunk) === 0) { break; }
+		$output .= $chunk;
+	}
+	if ($pipe->failed() || !$pipe->close()) { return false_sentinel; }
+	return move($output);
+}

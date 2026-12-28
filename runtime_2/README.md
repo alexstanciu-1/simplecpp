@@ -656,10 +656,11 @@ this extension requires no libm dynamic dependency.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/strtotime_check.py" "$stage" "$work" --native
 ```
 
-## Staged PHP resident memory
+## Staged PHP process services
 
 On Linux x86-64, run `php8.5 publish_process_peak_rss.php --activate` in a
-staged installation. Projects explicitly selecting `process` gain PHP
+staged installation with canonical text published. Projects explicitly
+selecting `process` gain PHP
 `memory_get_usage([bool]): int` and `memory_get_peak_usage([bool]): int`
 without a `general_api` grant. The optional boolean is evaluated once and
 either value selects the same observation. An unavailable measurement
@@ -673,10 +674,19 @@ stream error. The implementation converts pages to bytes using the sampled
 page size and closes each acquired stream once. Peak RSS uses
 `getrusage(RUSAGE_SELF)` and converts KiB to bytes.
 
-This opt-in package is a partial process profile limited to the two RSS
-operations. Selection defaults stay unchanged. Pass an absolute archive
-output directory instead of `--activate` to publish an ordinary archive
-without adding a module selection to the installation.
+The same selection exposes PHP `shell_exec(string): result_or_false<string>`.
+It captures all stdout bytes and inherits stderr. A successful empty body
+and output from a nonzero exit remain present values. An empty command or
+embedded NUL throws before opening a pipe. Open, read or close failures
+return false and leave the caller's prior destination in place. The authored
+provider owns each pipe and releases it once, including when output
+allocation fails.
+
+The process package covers RSS observation and blocking shell output. The
+previous RSS-only archive remains selectable for its two operations.
+Pass an absolute archive output directory instead of `--activate` to publish
+a detached ordinary archive. The focused shell qualifier is
+`runtime_2/qualification/process_shell/check.py`.
 
 ## Public launcher proof
 

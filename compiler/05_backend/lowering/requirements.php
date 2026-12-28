@@ -9,6 +9,7 @@ final class Runtime_Requirements
 	public const string COOPERATIVE_WORDS = 'cooperative-word-frames';
 	public const string IO_STREAM = 'io-stream-owner-v1';
 	public const string IO_STDIO = 'io-standard-streams-v1';
+	public const string PROCESS_SHELL = 'process-shell-pipe-v1';
 	public const string REGEX_PREG_NUMBERED = 'regex-preg-numbered-v1';
 
 	/** PROPERTIES */

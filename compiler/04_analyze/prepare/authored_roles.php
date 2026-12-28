@@ -501,7 +501,7 @@ final class Authored_Roles
 		return $export;
 	}
 
-	/** Verify the independently delivered arities of the two PHP RSS aliases.
+	/** Verify the PHP RSS and shell roles from the selected process archive.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */
 	public static function runtime_process_usage(library_package $package): array
@@ -511,7 +511,9 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 process RSS exports');
 		$operations = ['memory_get_usage' => 'current_rss', 'memory_get_peak_usage' => 'peak_rss'];
 		$services = ['process-current-rss', 'process-peak-rss'];
-		if (count($package->exports) !== 2 * count($operations) || $package->records
+		$exports = count($package->exports);
+		if ($exports === 5) array_push($services, Runtime_Requirements::PROCESS_SHELL, 'canonical-string');
+		if (!in_array($exports, [4, 5], true) || $package->records
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name => $operation) {
@@ -526,6 +528,17 @@ final class Authored_Roles
 			$source = new runtime_function($name, [$bool], $integer, $flag->symbol, '',
 				required_parameters: 0, required_module: 'runtime-process', php_exact_inputs: 1);
 			$bindings[$name] = [$source, [0=>$plain, 1=>$flag]];
+		}
+		if ($exports === 5) {
+			$text = type_string::instance();
+			$result = library_value::sentinel_text->canonical(true);
+			$export = $package->exports['func:process\\shell_output'] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== [$text]
+				|| $export->parameter_names !== ['command'] || $export->return_type_def() !== $result
+				|| $export->is_reference(0) || !$export->is_const_reference(0)) throw $invalid;
+			$source = new runtime_function('shell_exec', [$text], $result, $export->symbol, '',
+				const_reference_mask: 1, required_module: 'runtime-process', synchronous_reader: true);
+			$bindings['shell_exec'] = [$source, [1=>$export]];
 		}
 		return $bindings;
 	}

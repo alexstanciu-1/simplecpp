@@ -28,6 +28,7 @@ final class Llvm2_Target
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';
+		$services[Runtime_Requirements::PROCESS_SHELL] = 'llvm';
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
 			$services['authored-sentinel-hash-string'] = 'llvm';
 		}
@@ -383,6 +384,25 @@ final class Llvm2_Target
 		return $layout;
 	}
 
+	/** Qualify the fixed Linux popen mode with the existing counted stdio readers. */
+	public static function process_shell(): array
+	{
+		$target = self::facts();
+		$source = dirname(__DIR__, 2) . '/metadata/process_shell.json';
+		$facts = json_decode((string)@file_get_contents($source), true);
+		if ($facts !== [
+			'target'=>$target['triple'], 'mode'=>'re', 'chunk_bytes'=>8192,
+			'external'=>[
+				'process_pipe_open'=>['popen', 'ptr', ['ptr', 'ptr']],
+				'process_pipe_close'=>['pclose', 'i32', ['ptr']],
+			],
+		] || ($target['external']['filesystem_read'] ?? null) !== ['fread', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
+			|| ($target['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]) {
+			throw new \RuntimeException('Incompatible Runtime 2 process shell facts');
+		}
+		return $facts;
+	}
+
 	/** Match the verified Linux directory record and private iteration calls.
 	 * @return array<string,int>
 	 */
@@ -574,6 +594,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/curl.php')
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
+			. hash_file('sha256', __DIR__ . '/process_shell.php')
 			. hash_file('sha256', __DIR__ . '/io_stdout.php')
 			. hash_file('sha256', __DIR__ . '/io_stream_owner.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')

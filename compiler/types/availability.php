@@ -41,7 +41,7 @@ final class type_availability
 	private ?runtime_function $runtime_datetime_local_calendar = null;
 	private ?runtime_function $runtime_datetime_mktime = null;
 	/** @var array<string,runtime_function> Private process observation bindings. */
-	private array $runtime_process_rss = [];
+	private array $runtime_process_engine = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Staged PHP RSS aliases. */
 	private array $runtime_process_usage = [];
 	/** @var array<string,runtime_function> Private operations on the selected standard output stream. */
@@ -262,26 +262,39 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Grant the process observations only during trusted RSS publication. */
-	public function bind_runtime_process_rss(): void
+	/** Grant RSS measurement and shell capture only to the trusted process publisher. */
+	public function bind_runtime_process_engine(): void
 	{
-		if ($this->library !== 'runtime-process' || $this->runtime_process_rss) {
-			throw new \LogicException('Expected an unbound private Runtime 2 RSS publisher');
+		if ($this->library !== 'runtime-process' || $this->runtime_process_engine) {
+			throw new \LogicException('Expected an unbound private Runtime 2 process publisher');
 		}
 		$word = type_int64::instance();
-		$this->runtime_process_rss = [
+		$text = type_string::instance();
+		$truth = type_bool::instance();
+		$shell = Runtime_Requirements::PROCESS_SHELL;
+		$this->runtime_process_engine = [
 			'func:process_peak_rss_kib' => new runtime_function('process_peak_rss_kib', [],
 				$word, 'process.peak_rss_kib', '', service_name: 'process-peak-rss'),
 			'func:process_current_rss_pages' => new runtime_function('process_current_rss_pages', [$word],
 				$word, 'process.current_rss_pages', '', reference_mask: 1, service_name: 'process-current-rss'),
+			'func:process_pipe_open' => new runtime_function('process_pipe_open', [$text],
+				$word, 'process.pipe_open', '', const_reference_mask: 1, synchronous_reader: true, service_name: $shell),
+			'func:process_pipe_read' => new runtime_function('process_pipe_read', [$word],
+				$text, 'process.pipe_read', '', fresh_owner: true, service_name: $shell),
+			'func:process_pipe_failed' => new runtime_function('process_pipe_failed', [$word],
+				$truth, 'process.pipe_failed', '', service_name: $shell),
+			'func:process_pipe_close' => new runtime_function('process_pipe_close', [$word],
+				$truth, 'process.pipe_close', '', service_name: $shell),
+			'func:process_pipe_failure' => new runtime_function('process_pipe_failure', [$text],
+				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
 		];
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-rss');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-provider');
 	}
 
-	/** Bind the staged PHP RSS aliases and their separately published arities. */
+	/** Bind the staged PHP process aliases from the verified archive. */
 	public function bind_runtime_process_usage(library_package $package): void
 	{
-		$conflict = new \RuntimeException('Conflicting Runtime 2 process RSS provider');
+		$conflict = new \RuntimeException('Conflicting Runtime 2 process provider');
 		if (!$this->allows('runtime-process') || $this->runtime_process_usage) throw $conflict;
 		$bindings = Authored_Roles::runtime_process_usage($package);
 		foreach ($bindings as $name => $_) {
@@ -1037,7 +1050,7 @@ final class type_availability
 		if ($flavor === flavor::php && isset($this->runtime_datetime_clock[$key])) {
 			return $this->runtime_datetime_clock[$key];
 		}
-		if ($flavor === flavor::php && isset($this->runtime_process_rss[$key])) return $this->runtime_process_rss[$key];
+		if ($flavor === flavor::php && isset($this->runtime_process_engine[$key])) return $this->runtime_process_engine[$key];
 		if ($flavor === flavor::php && isset($this->runtime_curl_engine[$key])) return $this->runtime_curl_engine[$key];
 		if ($this->runtime_curl && str_starts_with($key, 'func:')) {
 			$curl = $this->runtime_curl[substr($key, 5)] ?? null;

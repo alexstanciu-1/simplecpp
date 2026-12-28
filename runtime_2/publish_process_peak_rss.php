@@ -30,6 +30,7 @@ try {
 
 	Llvm2_Target::process_peak_rss();
 	Llvm2_Target::process_current_rss();
+	Llvm2_Target::process_shell();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
@@ -44,6 +45,12 @@ try {
 		throw new \RuntimeException("Incompatible Runtime 2 current RSS scanner ABI\n" . $probe->stderr);
 	}
 
+	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		'-fsyntax-only', __DIR__ . '/process/shell_abi.c'], __DIR__);
+	if ($probe->exit_code !== 0) {
+		throw new \RuntimeException("Incompatible Runtime 2 shell pipe ABI\n" . $probe->stderr);
+	}
+
 	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>$clang, 'flags'=>['-O1']]);
 	$facts = "$root/metadata/linux-x86_64.json";
 	$work = __DIR__ . '/process-rss-build';
@@ -51,7 +58,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/process/module.json', $work);
-		$session->type_availability->bind_runtime_process_rss();
+		$session->type_availability->bind_runtime_process_engine();
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));

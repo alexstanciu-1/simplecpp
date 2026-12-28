@@ -102,9 +102,10 @@ interface = package / generation / "interface.json"
 interface_bytes = interface.read_bytes()
 assert sha256(interface_bytes).hexdigest() == generation
 metadata = json.loads(interface_bytes)
-assert set(metadata["functions"]) == {
-    r"process\peak_rss", r"process\peak_rss_flag", r"process\current_rss", r"process\current_rss_flag",
-}
+operations = {r"process\peak_rss", r"process\peak_rss_flag", r"process\current_rss", r"process\current_rss_flag"}
+if "process-shell-pipe-v1" in metadata["services"]:
+    operations.add(r"process\shell_output")
+assert set(metadata["functions"]) == operations
 for family in ("peak", "current"):
     assert metadata["functions"][f"process\\{family}_rss"]["parameters"] == []
     assert metadata["functions"][f"process\\{family}_rss_flag"]["parameters"] == [
