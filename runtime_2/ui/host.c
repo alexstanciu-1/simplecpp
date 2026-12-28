@@ -9,7 +9,7 @@ _Static_assert(sizeof(gint) == 4 && sizeof(gboolean) == 4, "GTK 3 scalar widths"
 static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
 static gboolean claimed;
 static _Thread_local gboolean owner;
-static _Thread_local int64_t destruction_order;
+static _Thread_local int64_t event_order;
 
 struct scpp_ui_widget {
     GtkWidget *widget;
@@ -35,11 +35,16 @@ void scpp_ui_host_require_owner(void) {
     if (!owner) abort();
 }
 
+int64_t scpp_ui_host_event_order(void) {
+    scpp_ui_host_require_owner();
+    if (event_order == INT64_MAX) abort();
+    return ++event_order;
+}
+
 static void window_destroyed(GtkWidget *widget, gpointer context) {
     (void)widget;
     struct scpp_ui_widget *window = context;
-    if (destruction_order == INT64_MAX) abort();
-    window->closed_at = ++destruction_order;
+    window->closed_at = scpp_ui_host_event_order();
 }
 
 int64_t scpp_ui_host_title_valid(const char *title, int64_t size) {

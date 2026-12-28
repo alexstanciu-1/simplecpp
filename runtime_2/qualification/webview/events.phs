@@ -1,0 +1,11 @@
+function wait_for(const ui_app &$app, string $type): ui_event {
+    for ($i = 0; $i < 3000000; ++$i) {
+        ui_app_poll($app);
+        $event = ui_app_next_event($app);
+        if ($event !== null && ui_event_type($event) === $type) {
+            $seen ui_event = $event;
+            return move($seen);
+        }
+    }
+    throw new Exception("event unavailable: " . $type);
+}

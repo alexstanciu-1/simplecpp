@@ -4,17 +4,8 @@ enum WebviewPage: int {
     case Folder = 2;
 }
 
-data struct WebviewEvent {
-    public readonly string $type;
-    public readonly string $url;
-    public readonly string $message;
-    public readonly int $request;
-    public readonly string $command;
-    public readonly string $payload;
-    public readonly WebviewState $view;
-}
-
 class WebviewObservation {
+    public readonly int $order;
     public readonly string $type;
     public readonly string $url;
     public readonly string $message;
@@ -23,8 +14,9 @@ class WebviewObservation {
     public readonly string $payload;
     public private(set) ?WebviewObservation $next;
 
-    public function __construct(const string &$type, const string &$url, const string &$message,
+    public function __construct(int $order, const string &$type, const string &$url, const string &$message,
         int $request, const string &$command, const string &$payload) {
+        $this->order = $order;
         $this->type = $type;
         $this->url = $url;
         $this->message = $message;
@@ -36,7 +28,7 @@ class WebviewObservation {
     public function link(?WebviewObservation $next): void { $this->next = $next; }
 }
 
-class WebviewState {
+class WebviewState implements UiEventSource {
     private ?UiWindow $window;
     private bool $closed = false;
     private int $view = 0;
@@ -46,7 +38,30 @@ class WebviewState {
     private ?WebviewObservation $first;
     private ?WebviewObservation $last;
 
-    public function attach(UiWindow $window): void { $this->window = $window; }
+    public static function open(UiWindow $window): ?WebviewState {
+        if (!ui_host_owner() || $window->live_host_token() === 0) { return null; }
+        $owner = new WebviewState();
+        if (!$window->claim_events($owner)) { return null; }
+        $owner->window = $window;
+        $view = webview_host_stage_html();
+        if ($view === 0) {
+            $window->release_events();
+            return null;
+        }
+        $owner->view = $view;
+        if (!webview_host_attach($window->live_host_token(), $view)) {
+            $owner->detach();
+            $window->release_events();
+            return null;
+        }
+        $owner->app_page = true;
+        $kind string = "webview_ready";
+        $empty string = "";
+        $payload string = "null";
+        $event = new WebviewObservation(ui_host_event_order(), $kind, $empty, $empty, 0, $empty, $payload);
+        $owner->enqueue($event);
+        return $owner;
+    }
 
     public function load(const string &$uri): result<bool> {
         if (!$this->active() || !ui_host_title_valid($uri) || !(str_starts_with($uri, "http://") || str_starts_with($uri, "https://"))) {
@@ -125,25 +140,27 @@ class WebviewState {
 
     public function close(): void {
         if (!ui_host_owner() || $this->closed) { return; }
+        $window = $this->window;
         try {
-            $this->collect();
+            if ($window !== null) { $window->publish_events(); }
         } finally {
             $this->closed = true;
             $this->detach();
+            if ($window !== null) { $window->release_events(); }
         }
     }
 
-    public static function next(WebviewState $owner): ?WebviewEvent {
-        if (!ui_host_owner()) { return null; }
-        $owner->collect();
-        $event = $owner->first;
+    public override function next_ui_event(UiEventSource $source, UiWindow $window): ?UiEvent {
+        $this->collect();
+        $event = $this->first;
         if ($event === null) { return null; }
-        $result WebviewEvent = ["type"=>$event->type, "url"=>$event->url, "message"=>$event->message,
-            "request"=>$event->request, "command"=>$event->command, "payload"=>$event->payload, "view"=>$owner];
-        $owner->first = $event->next;
+        $result = new UiEvent();
+        $result->set_observation($window, $source, $event->order, $event->type,
+            $event->url, $event->message, $event->request, $event->command, $event->payload);
+        $this->first = $event->next;
         $event->link(null);
-        if ($owner->first === null) { $owner->last = null; }
-        return move($result);
+        if ($this->first === null) { $this->last = null; }
+        return $result;
     }
 
     private function active(): bool {
@@ -176,19 +193,24 @@ class WebviewState {
                     $command = webview_host_event_command($token);
                     $payload = webview_host_event_payload($token);
                 }
-                $event = new WebviewObservation($kind, $uri, $message, $request, $command, $payload);
+                $order = webview_host_event_order($token);
+                $event = new WebviewObservation($order, $kind, $uri, $message, $request, $command, $payload);
                 if ($request !== 0) {
                     $this->tickets[$request] = webview_host_event_request($token);
                     $this->last_ticket = $request;
                 }
-                $last = $this->last;
-                if ($last === null) { $this->first = $event; }
-                else { $last->link($event); }
-                $this->last = $event;
+                $this->enqueue($event);
             } finally {
                 webview_host_event_drop($token);
             }
         }
+    }
+
+    private function enqueue(WebviewObservation $event): void {
+        $last = $this->last;
+        if ($last === null) { $this->first = $event; }
+        else { $last->link($event); }
+        $this->last = $event;
     }
 
     private function detach(): void {

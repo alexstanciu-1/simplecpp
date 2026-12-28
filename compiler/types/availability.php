@@ -474,7 +474,7 @@ final class type_availability
 		$unit = type_void::instance();
 		$bool = type_bool::instance();
 		foreach ([
-			'initialize'=>[[], $bool], 'owner'=>[[], $bool], 'require_owner'=>[[], $unit],
+			'initialize'=>[[], $bool], 'owner'=>[[], $bool], 'require_owner'=>[[], $unit], 'event_order'=>[[], $word],
 			'title_valid'=>[[$text], $bool], 'window'=>[[$text, $word, $word], $word],
 			'show'=>[[$word], $unit], 'close'=>[[$word], $unit], 'closed_at'=>[[$word], $word],
 			'drop'=>[[$word], $unit], 'poll'=>[[], $unit],
@@ -504,7 +504,7 @@ final class type_availability
 			'evaluate'=>[[$word, $text], $unit, 2], 'normalize_json'=>[[$text], $text, 1],
 			'error_json'=>[[$text, $text], $text, 3], 'reply'=>[[$word, $word, $word, $text], $unit, 8],
 			'event_take'=>[[$word], $word, 0], 'event_drop'=>[[$word], $unit, 0],
-			'event_kind'=>[[$word], $word, 0], 'event_request'=>[[$word], $word, 0],
+			'event_kind'=>[[$word], $word, 0], 'event_request'=>[[$word], $word, 0], 'event_order'=>[[$word], $word, 0],
 			'event_uri'=>[[$word], $text, 0], 'event_message'=>[[$word], $text, 0],
 			'event_command'=>[[$word], $text, 0], 'event_payload'=>[[$word], $text, 0],
 		] as $role => [$inputs, $result, $borrows]) {
@@ -650,11 +650,11 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
 	}
 
-	public function bind_runtime_ui(library_package $package): void
+	public function bind_runtime_ui(library_package $package, bool $webview = false): void
 	{
 		$conflict = new \RuntimeException('Conflicting Runtime 2 GTK UI provider');
 		if (!$this->allows('runtime-ui') || $this->runtime_ui) throw $conflict;
-		$bindings = Authored_Roles::runtime_ui($package);
+		$bindings = Authored_Roles::runtime_ui($package, $webview);
 		foreach ($bindings as $name => $_) {
 			if (isset($this->imports['func:' . $name])) throw $conflict;
 		}

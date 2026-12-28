@@ -444,6 +444,10 @@ final class Module_Loader
 						&& str_starts_with($this->value_abi ?? '', 'runtime_2-') && $target === realpath($this->runtime . '/module.json')) {
 						$this->runtime_requested = $modules;
 						$installed = $this->documents[$target]->modules;
+						// The Webview generation already contains the UI owner and event queue.
+						if (in_array('webview', $modules, true) && isset($installed['webview'])) {
+							$modules = array_values(array_diff($modules, ['ui']));
+						}
 						if (in_array('datetime', $modules, true) && isset($installed['datetime'])) {
 							$modules[] = 'numeric';
 							if (isset($installed['datetime-date'])) $modules[] = 'datetime-date';
@@ -523,7 +527,13 @@ final class Module_Loader
 
 	public function runtime_ui_package(): ?library_package
 	{
+		if ($this->runtime_webview_selected()) return $this->installed_runtime_package('webview', 'Webview', 'runtime-ui');
 		return in_array('ui', $this->runtime_requested, true) ? $this->installed_runtime_package('ui', 'GTK UI') : null;
+	}
+
+	public function runtime_webview_selected(): bool
+	{
+		return in_array('webview', $this->runtime_requested, true);
 	}
 
 	public function runtime_fcgi_package(): ?library_package

@@ -20,7 +20,7 @@ trait Llvm2_Webview
 			'error_json' => [['cstr', 'cstr'], 'owned_text'],
 			'reply' => [['token', 'int', 'int', 'cstr'], null],
 			'event_take' => [['token'], 'token'],
-			'event_kind', 'event_request' => [['token'], 'i64'],
+			'event_kind', 'event_request', 'event_order' => [['token'], 'i64'],
 			'event_uri', 'event_message', 'event_command', 'event_payload' => [['token'], 'text'],
 			default => throw new \LogicException('Unknown Runtime 2 Webview host operation'),
 		};

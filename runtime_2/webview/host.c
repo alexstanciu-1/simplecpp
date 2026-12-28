@@ -15,6 +15,7 @@ _Static_assert(sizeof(void *) == 8 && sizeof(gsize) == 8, "WebKitGTK 4.1 Linux L
 /* The transport queue owns only copies of values supplied by WebKit callbacks. */
 struct scpp_webview_event {
     struct scpp_webview_event *next;
+    int64_t order;
     int64_t kind;
     char *uri;
     char *message;
@@ -55,9 +56,12 @@ static void release_signals(gpointer data) {
     g_free(signals);
 }
 
+extern int64_t scpp_ui_host_event_order(void);
+
 static struct scpp_webview_event *capture(WebKitWebView *view, int64_t kind, const char *message) {
     struct scpp_webview_event *event = g_try_new0(struct scpp_webview_event, 1);
     if (!event) return NULL;
+    event->order = scpp_ui_host_event_order();
     event->kind = kind;
     event->uri = capture_text(webkit_web_view_get_uri(view));
     event->message = capture_text(message);
@@ -318,6 +322,7 @@ struct scpp_webview_event *scpp_webview_host_event_take(WebKitWebView *view) {
     return event;
 }
 
+int64_t scpp_webview_host_event_order(const struct scpp_webview_event *event) { return event->order; }
 int64_t scpp_webview_host_event_kind(const struct scpp_webview_event *event) { return event->kind; }
 const char *scpp_webview_host_event_uri(const struct scpp_webview_event *event) { return event->uri; }
 const char *scpp_webview_host_event_message(const struct scpp_webview_event *event) { return event->message; }

@@ -1,7 +1,12 @@
+interface UiEventSource {
+    public function next_ui_event(UiEventSource $source, UiWindow $window): ?UiEvent;
+}
+
 class UiWindow {
     private int $widget = 0;
     private weak<UiApp> $app;
     private ?UiEvent $close_event;
+    private weak<UiEventSource> $events;
 
     public function open(UiApp $app, const string &$title, int $width, int $height): bool {
         $this->app = weak($app);
@@ -18,8 +23,22 @@ class UiWindow {
 
     public function close(): void {
         ui_host_close($this->widget);
+        $this->publish_events();
+    }
+
+    public function claim_events(UiEventSource $events): bool {
+        if (!$this->active() || lock($this->events) !== null) { return false; }
+        $this->events = weak($events);
+        return true;
+    }
+
+    public function release_events(): void { unset($this->events); }
+
+    public function event_source(): ?UiEventSource { return lock($this->events); }
+
+    public function publish_events(): void {
         $app = lock($this->app);
-        if ($app !== null) { $app->collect_closed(); }
+        if ($app !== null) { $app->collect_events(); }
     }
 
     public function live_host_token(): int { return $this->active() ? $this->widget : 0; }
@@ -44,11 +63,32 @@ class UiWindow {
 class UiEvent {
     public private(set) ?UiWindow $window;
     public private(set) int $order = 0;
+    public private(set) string $type = "";
+    public private(set) string $url = "";
+    public private(set) string $message = "";
+    public private(set) int $request = 0;
+    public private(set) string $command = "";
+    public private(set) string $payload = "null";
+    public private(set) ?UiEventSource $source;
     public private(set) ?UiEvent $next;
 
-    public function set_window(UiWindow $window, int $order): void {
+    public function set_close(UiWindow $window, int $order): void {
         $this->window = $window;
         $this->order = $order;
+        $this->type = "window_close";
+    }
+
+    public function set_observation(UiWindow $window, UiEventSource $source, int $order, string $type,
+        string $url, string $message, int $request, string $command, string $payload): void {
+        $this->window = $window;
+        $this->source = $source;
+        $this->order = $order;
+        $this->type = move($type);
+        $this->url = move($url);
+        $this->message = move($message);
+        $this->request = $request;
+        $this->command = move($command);
+        $this->payload = move($payload);
     }
 
     public function link(?UiEvent $next): void { $this->next = $next; }
@@ -80,18 +120,28 @@ class UiApp {
         $this->windows = new UiWatch($window, $this->windows);
     }
 
-    public function collect_closed(): void {
+    public function collect_events(): void {
         if ($this->exited) { return; }
         $current = $this->windows;
         $previous ?UiWatch = null;
         while ($current !== null) {
             $next = $current->next;
             $window = $current->acquire();
+            if ($window !== null) {
+                $events = $window->event_source();
+                if ($events !== null) {
+                    while (true) {
+                        $event = $events->next_ui_event($events, $window);
+                        if ($event === null) { break; }
+                        $this->insert_event($event);
+                    }
+                }
+            }
             $closed int = $window === null ? 0 : $window->close_order();
             if ($window !== null && $closed !== 0) {
                 $event = $window->take_event();
                 if ($event !== null) {
-                    $event->set_window($window, $closed);
+                    $event->set_close($window, $closed);
                     $this->insert_event($event);
                 }
             }
@@ -132,12 +182,12 @@ class UiApp {
     public function poll(): bool {
         if ($this->exited) { return false; }
         ui_host_poll();
-        $this->collect_closed();
+        $this->collect_events();
         return $this->first !== null;
     }
 
     public function next_event(): ?UiEvent {
-        $this->collect_closed();
+        $this->collect_events();
         $event = $this->first;
         if ($event !== null) {
             $this->first = $event->next;
@@ -247,7 +297,8 @@ export function ui_app_exit(const ui_app &$app): void {
 }
 
 export function ui_event_type(const ui_event &$event): string {
-    return ui_event::owner($event) === null ? "" : "window_close";
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->type;
 }
 
 export function ui_event_window(const ui_event &$event): ?ui_window {
@@ -260,6 +311,12 @@ export function ui_event_window(const ui_event &$event): ?ui_window {
     return move($window);
 }
 
-export function ui_event_text(const ui_event &$event): string { return ""; }
-export function ui_event_message(const ui_event &$event): string { return ""; }
-export function ui_event_url(const ui_event &$event): string { return ""; }
+export function ui_event_text(const ui_event &$event): string { return ui_event_message($event); }
+export function ui_event_message(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->message;
+}
+export function ui_event_url(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->url;
+}

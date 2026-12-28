@@ -34,7 +34,7 @@ final class Library_Opaque_Record
 		}
 		if ($type instanceof nullable_record_type_definition && match ($owner) {
 			'runtime-fcgi' => $type->resolved_payload()->name === 'fcgi_exchange',
-			'runtime-ui' => in_array($type->resolved_payload()->name, ['ui_event', 'ui_window'], true),
+			'runtime-ui' => in_array($type->resolved_payload()->name, ['ui_event', 'ui_window', 'webview'], true),
 			default => false,
 		}) $type = $type->resolved_payload();
 		return self::record($type, $owner, $runtime_2);

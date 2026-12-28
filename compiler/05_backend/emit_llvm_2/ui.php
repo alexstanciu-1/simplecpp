@@ -10,7 +10,7 @@ trait Llvm2_Ui
 	{
 		$role = substr($step->operation, strlen('ui.'));
 		[$shape, $result] = match ($role) {
-			'initialize', 'owner' => [[], 'i64'],
+			'initialize', 'owner', 'event_order' => [[], 'i64'],
 			'require_owner', 'poll' => [[], null],
 			'title_valid' => [['string'], 'i64'],
 			'window' => [['string', 'int', 'int'], 'i64'],

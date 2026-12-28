@@ -80,7 +80,7 @@ final class Library_Build
 				$session->entry->dependencies['runtime-regex'] = $session->modules['runtime-regex'];
 			}
 			if (($ui = $loader->runtime_ui_package()) !== null) {
-				$session->type_availability->bind_runtime_ui($ui);
+				$session->type_availability->bind_runtime_ui($ui, $loader->runtime_webview_selected());
 				$session->entry->dependencies['runtime-ui'] = $session->modules['runtime-ui'];
 			}
 			if (($fcgi = $loader->runtime_fcgi_package()) !== null) {

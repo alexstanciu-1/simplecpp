@@ -509,17 +509,25 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-strtotime', synchronous_reader: true), $targets];
 	}
 
-	/** Bind the published UI operations to one reviewed GTK archive. */
-	public static function runtime_ui(library_package $package): array
+	/** Bind the published UI operations to the selected desktop archive. */
+	public static function runtime_ui(library_package $package, bool $webview = false): array
 	{
-		$invalid = new \RuntimeException('Incompatible Runtime 2 GTK UI exports');
+		$invalid = new \RuntimeException($webview ? 'Incompatible Runtime 2 Webview exports' : 'Incompatible Runtime 2 GTK UI exports');
 		$app = Library_Opaque_Record::installed_type('ui_app', $package->nominal_headers);
 		$event = Library_Opaque_Record::installed_type('ui_event', $package->nominal_headers);
 		$window = Library_Opaque_Record::installed_type('ui_window', $package->nominal_headers);
 		$opaque = ['storage'=>Library_Opaque_Record::STORAGE];
-		if ($app === null || $event === null || $window === null || $package->records !== [
-			'ui_app'=>$opaque, 'ui_event'=>$opaque, 'ui_window'=>$opaque,
-		] || !in_array(Runtime_Requirements::UI_GTK, $package->services ?? [], true)) throw $invalid;
+		$records = ['ui_app'=>$opaque, 'ui_event'=>$opaque, 'ui_window'=>$opaque];
+		$view = null;
+		$services = $package->services ?? [];
+		if ($webview) {
+			$view = Library_Opaque_Record::installed_type('webview', $package->nominal_headers);
+			if ($view === null) throw $invalid;
+			$records['webview'] = $opaque;
+		}
+		if ($app === null || $event === null || $window === null || $package->records !== $records
+			|| !in_array(Runtime_Requirements::UI_GTK, $services, true)
+			|| in_array(Runtime_Requirements::WEBVIEW_HOST, $services, true) !== $webview) throw $invalid;
 		$text = type_string::instance();
 		$word = type_int64::instance();
 		$bool = type_bool::instance();
@@ -538,6 +546,22 @@ final class Authored_Roles
 			'ui_event_message'=>[[$event], ['event'], $text, 1],
 			'ui_event_url'=>[[$event], ['event'], $text, 1],
 		];
+		if ($view !== null) {
+			$roles += [
+				'webview_create'=>[[$window], ['window'], $view->record_result(), 1],
+				'webview_load_url'=>[[$view, $text], ['view', 'url'], $bool_result, 3],
+				'webview_load_html'=>[[$view, $text], ['view', 'html'], $bool_result, 3],
+				'webview_load_app'=>[[$view, $text], ['view', 'folder'], $bool_result, 3],
+				'webview_eval'=>[[$view, $text], ['view', 'script'], $bool_result, 3],
+				'webview_close'=>[[$view], ['view'], type_void::instance(), 1],
+				'ui_event_webview'=>[[$event], ['event'], $view->nullable_type(), 1],
+				'webview_reply_ok'=>[[$view, $word, $text], ['view', 'id', 'json'], $bool_result, 5],
+				'webview_reply_error'=>[[$view, $word, $text, $text], ['view', 'id', 'code', 'message'], $bool_result, 13],
+				'webview_message_id'=>[[$event], ['event'], $word, 1],
+				'webview_message_command'=>[[$event], ['event'], $text, 1],
+				'webview_message_payload_json'=>[[$event], ['event'], $text, 1],
+			];
+		}
 		if (count($package->exports) !== count($roles)) throw $invalid;
 		$bindings = [];
 		foreach ($roles as $name => [$inputs, $labels, $result, $borrow]) {
