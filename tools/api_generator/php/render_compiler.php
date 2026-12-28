@@ -646,7 +646,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     }
     [$vectorCode, $vectorCases, $vectorFamily, $applicationVectors, $fillFactories] = compilerVectorTypes($metadata, $runtime, $definitions);
     $files['types/vectors.php'] = $vectorCode;
-    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes, $collectionHeaders] = compilerCarrierTypes($runtime, $definitions, $metadata->carriers->payload_writes ?? null);
+    $carrierPolicy = $metadata->carriers ?? $metadata->split_carriers ?? null;
+    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes, $collectionHeaders] = compilerCarrierTypes($runtime ?? $intrinsics, $definitions, $carrierPolicy->payload_writes ?? null);
     // Bind only helpers supplied by this publication. A reduced SDK may omit the entire family.
     $precompiled = [];
     $tableValue = null;
@@ -663,11 +664,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             if (in_array($carrier['payload'], $provided, true)) $precompiled[$storage] = true;
         }
     }
-    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($metadata->carriers ?? null, $promotions, $binary);
+    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($carrierPolicy, $promotions, $binary);
     $literalCases = array_merge($literalCases, $carrierLiterals);
     $genericCases = [];
     if ($vectorFamily !== null) $genericCases[$vectorFamily] = $vectorCases;
-    foreach ($runtime['carrier_families'] ?? [] as $family => $policy) {
+    foreach (($runtime ?? $intrinsics)['carrier_families'] ?? [] as $family => $policy) {
         $genericCases[$family] = implode("\n", $carrierCases[$family] ?? []);
     }
     $arity = [];

@@ -277,3 +277,17 @@ clearing, self-replacement, checked parameters and returns, last strong
 release and three failed acquisitions. Three additional ASan/LSan checks
 were clean. The combined record-read release fixture gets as far as
 `storage:unique`. Scalar carrier publication and result services stay separate.
+
+### Split scalar publication
+
+The standalone fundamental catalog feeds the ordinary carrier generator
+with the same nine split scalar payloads and operation policies as the
+existing publication. Generated definitions require no C++ headers.
+The split layouts, payload transfer and return ABI already existed.
+Three grouped programs passed for all nine payloads through cross-unit
+parameters, fields and returns, checked narrow write-back, omitted output
+on absence, peer comparisons, reference filling and failed extraction.
+The numeric module is still required for extended widths. A separate
+focused replay passed `owner.optional` and `release.null_presence`.
+The scalar-field and global-write release clients now reach the independent
+managed nullable string boundary.

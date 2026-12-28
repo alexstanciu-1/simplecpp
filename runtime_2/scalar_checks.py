@@ -143,3 +143,35 @@ def floor_mod(a: float,b: float) -> float:
         module.clear()
         module.update(old)
         path.unlink()
+
+
+def split_words(case, module, app):
+    # Exercise exact storage widths at both sides of the unit boundary.
+    values = [('int8',-128),('int16',-32768),('int32',-2147483648),('int',-9223372036854775808),
+              ('byte',255),('uint16',65535),('uint32',4294967295),('float',2.5),('bool','false')]
+    definitions = app/'width_slots.phs'
+    fields, functions, uses = [], [], []
+    for i, (t,n) in enumerate(values):
+        fields.append(f'public ?{t} $v{i};')
+        functions.append(f'function pass{i}(?{t} $x):?{t}{{return $x;}}')
+        uses.append(f'$s{i} {t}={n};$p->v{i}=pass{i}($s{i});echo $p->v{i},"|";')
+    definitions.write_text('struct WidthSlots{'+''.join(fields)+'}'+''.join(functions))
+    old = module.copy()
+    try:
+        module.update(entry='main.phs',sources=['main.phs',definitions.name],
+                      dependencies=dict(runtime=dict(modules=['numeric'])))
+        case('split_slots','$p WidthSlots;'+''.join(uses),out=''.join(f'{n}|' for t,n in values))
+        case('split_narrow','''
+            $x ?int8=7;echo $x;$x+=120;try{$x+=1;}finally{echo $x;}
+        ''',1,'7127','integer_cast_out_of_range\n')
+    finally:
+        module.clear()
+        module.update(old)
+        definitions.unlink()
+    case('split_states','''
+        function fill(?int &$x):void{$x ??= 7;}
+        $x ?int=null;$y ?int=null;echo $x===$y,$x===null;
+        $x=7;echo $x===$y;fill($y);echo $x===$y;
+        $z ?bool=true;echo $z;$z=false;echo $z;$z=null;echo $z,"!";
+        $x=null;try{echo $x+1;}finally{echo "F";}
+    ''',1,'truetruefalsetruetruefalse!F','carrier_no_value\n')

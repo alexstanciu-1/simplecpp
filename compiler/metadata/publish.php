@@ -27,7 +27,27 @@ try {
 			&& in_array($category, ['scalar', 'collection'], true), 'Invalid or duplicate compiler value kind');
 		$kinds[$name] = $category;
 	}
-	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: ['cli_helpers' => $facts['cli_helpers']] + $facts['text']['binding']);
+	// The scalar carrier ABI already stores these as a presence word and
+	// the qualified payload. No native header or implementation is linked.
+	$policy = $metadata->split_carriers;
+	fields($policy, ['split_payloads', 'homogeneous_coalescing', 'operand_participation', 'payload_writes', 'peer_equality']);
+	$payloads = names(at($policy, 'split_payloads'));
+	$coalescing = names(at($policy, 'homogeneous_coalescing'));
+	requireThat(!array_diff($coalescing, $payloads), 'Unknown homogeneous nullable payload');
+	$carriers = [];
+	foreach ($payloads as $payload) {
+		requireThat(isset($metadata->types->$payload) ? $metadata->types->$payload->signed || $metadata->types->$payload->bits < 64
+			: in_array($payload, ['bool_t', 'float64'], true), "Not a scalar carrier payload $payload");
+		$carriers[] = CARRIER_FAMILIES['nullable'] + [
+			'family' => 'nullable', 'name' => 'nullable_' . $payload, 'payload' => $payload, 'header' => '',
+			'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => true,
+			'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+			'homogeneous_coalescing' => in_array($payload, $coalescing, true),
+		];
+	}
+	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
+		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => ['nullable' => CARRIER_FAMILIES['nullable']],
+	] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
 		'target' => hash_file('sha256', __DIR__ . '/linux-x86_64.json'),

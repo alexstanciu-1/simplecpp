@@ -17,4 +17,4 @@ mkdir -p "$dest/tools/api_generator"
 cp -r tools/api_generator/php "$dest/tools/api_generator/"
 mkdir "$dest/tools/api_generator/templates"
 cd tools/api_generator/templates
-cp --parents carriers/peer_equality.php.tpl collections/{index_read.php.tpl,hash.concrete.json,iterator_contract.php.tpl} core/{entry_binding,stringable_contract,type_registry}.php.tpl scalars/{floating_literal_methods,scalar_type,signed_integer}.php.tpl strings/{string_literal_methods,string_index_write}.php.tpl "$dest/tools/api_generator/templates/"
+cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_read.php.tpl,hash.concrete.json,iterator_contract.php.tpl} core/{entry_binding,stringable_contract,type_registry}.php.tpl scalars/{floating_literal_methods,scalar_type,signed_integer}.php.tpl strings/{string_literal_methods,string_index_write}.php.tpl "$dest/tools/api_generator/templates/"

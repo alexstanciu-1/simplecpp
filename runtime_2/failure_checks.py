@@ -46,6 +46,8 @@ def verify(check, build, work, root, sanitized=False, *, module):
     from scalar_checks import verify as scalar_checks
     scalar_checks(case)
     from scalar_checks import dense_widths, divisions
+    from scalar_checks import split_words
+    split_words(case,module,work/"app")
     divisions(case,module,work/"app")
     from text_checks import member_calls
     member_calls(case,build,module,work/"app")

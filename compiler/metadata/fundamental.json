@@ -105,6 +105,55 @@
       "greater_equal"
     ]
   },
+  "split_carriers": {
+    "operand_participation": {
+      "families": [
+        "nullable"
+      ],
+      "carrier": "payload_type",
+      "plain": "own_type"
+    },
+    "payload_writes": {
+      "flavor": "php",
+      "operands": "operand_participation",
+      "strategies": [
+        "integer",
+        "floating"
+      ],
+      "alternate": "checked_extraction",
+      "write_back": "wrap_after_scalar_operation"
+    },
+    "peer_equality": {
+      "flavor": "php",
+      "operands": "operand_participation",
+      "payloads": {
+        "matching_types": true,
+        "scalar_pairs": "admitted_scalar_comparisons"
+      },
+      "evaluation": "snapshot_left_then_right",
+      "states": "match_alternate_state",
+      "operators": {
+        "equal": "not_equal",
+        "identical": "not_identical"
+      }
+    },
+    "split_payloads": [
+      "int8",
+      "int16",
+      "int32",
+      "int64",
+      "uint8",
+      "uint16",
+      "uint32",
+      "float64",
+      "bool_t"
+    ],
+    "homogeneous_coalescing": [
+      "int64",
+      "float64",
+      "bool_t"
+    ]
+  },
   "compiler": {
     "capability_flags": {
       "constraints": [

@@ -98,7 +98,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
             '@access@' => $carrier['payload_access'],
             '@class@' => $class, '@family@' => var_export($carrier['family'], true),
             '@payload@' => $payload['class'], '@cpp@' => var_export($export['symbol'], true),
-            '@header@' => var_export($carrier['header'] ?? providerHeader($runtime['submodules'], $export['provider']), true),
+            '@header@' => ($carrier['header'] ?? null) === '' ? '' : var_export($carrier['header'] ?? providerHeader($runtime['submodules'], $export['provider']), true),
         ]);
         $cases[$carrier['family']][] = "\t\t\t" . $payload['class'] . "::instance() => $class::instance(),";
     }
