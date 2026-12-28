@@ -1,0 +1,13 @@
+namespace fields;
+
+export function split_php(const string &$separator, const string &$string): vector<string> {
+    return \explode($separator, $string);
+}
+
+export function split_php_limit(const string &$separator, const string &$string, int $limit): vector<string> {
+    return \explode($separator, $string, $limit);
+}
+
+export function implode_strings(const string &$separator, const vector<string> &$array): string {
+    return \implode($separator, $array);
+}

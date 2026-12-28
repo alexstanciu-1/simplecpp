@@ -1,0 +1,5 @@
+{
+    "name": "runtime-fields",
+    "kind": "library",
+    "sources": ["fields.phs", "roles.phs"]
+}

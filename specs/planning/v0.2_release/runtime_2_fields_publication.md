@@ -1,0 +1,77 @@
+# Runtime 2 installed PHP fields
+
+Doc Status: planning
+
+The first candidate uses composed base `6db971732`. The stage's opt-in fields
+publisher selects the core PHP `explode` and vector `implode` roles, using
+the launcher's exact canonical vector generation. The [queue-report](../../../examples/queue-report/main.phs)
+uses `explode("\n", $text)` and `explode("|", $row)` without an explicit
+module grant. Its `fs_get` dependency still requires the installed filesystem
+module and the existing explicit activation in its source manifest.
+
+The provider reuses the authored fields algorithms from the development
+source. It publishes only three ordinary archive signatures, with readonly
+text or canonical vector parameters and a by-value integer limit. The current
+source preparation selects the fixed arity and preserves written evaluation
+order. It supplies contextual vector construction for PHP list literals.
+Canonical names resolve only from the selected installation's catalog.
+Archive metadata parameter labels exist for ordinary imports. The public
+source roles preserve the installed preview's named-argument diagnostics.
+
+## Error behavior
+
+The installed preview implements an empty separator as native
+`scpp::ValueError("Split requires a nonempty separator")`. The strict source
+handler catches language Exception objects, and a typed source
+`catch (ValueError ...)` is rejected by the preview.
+
+A source fixture passes three effectful arguments to the invalid split and
+assigns into a live vector. The matched installed preview SDK exits 1,
+prints `finally:123:old` on stdout and the exact diagnostic on stderr, and
+bypasses `catch (Exception)`. Runtime 2 development fields produce the same
+outcome. The plain relocated archive from the earlier proof instead binds a
+root `Exception` to the source catch and exits 0. Giving the trusted authored
+algorithm unit the existing catalogued failure route matches the preview
+without changing the tagged error representation. A source-catchable
+`ValueError` identity is a separate exception feature.
+
+## Surface and remaining work
+
+| Source operation | Preview rule | Candidate |
+| --- | --- | --- |
+| PHP `explode(separator, string[, limit])` | Two arguments keep all fields. Zero behaves as one. Positive limits retain the unsplit remainder. Negative limits drop final fields, including at the minimum integer. A multi-byte delimiter is consumed as a nonoverlapping match. Empty separators fail before limit policy. Named arguments are rejected. | Both fixed arities. |
+| PHP `implode(separator, parts)` | Two arguments. Vector and string-valued hash with signed integer or string keys. Preserve iteration order, empties and NUL. Named arguments are rejected. | Canonical vector and contextual list literals. Hash borrowing needs a qualified archive signature for these canonical hash applications. |
+| C++ `text.split(separator[, cap])`, `join(parts, separator)` | Subject first. Optional cap truncates fields without retaining a remainder. Zero yields an empty vector and a negative cap raises `Split limit must be nonnegative`. Empty separator takes precedence. | Private algorithm and separate source member/free role work remain. |
+| JS `text.split(separator[, cap])`, `parts.join(separator)` | Subject first. Explicit cap converts to its low 32 bits and truncates without keeping a remainder. Empty separator is rejected before cap application. | Source member roles and cap wrapper remain. |
+| PHP `str_getcsv(record[, separator, enclosure, escape])` | Four positional arities. Defaults are comma, double quote and backslash. Empty escape disables escaping. Validate separator, enclosure and escape widths in that order. Blank record gives one empty field. Preserve quoted and other empty fields, doubled enclosures, embedded line breaks and NUL. Named arguments are rejected. | Earlier relocated ordinary CSV proof. Source-role publication and validation parity remain. |
+| PHP `fputcsv(stream, fields[, separator, enclosure, escape, eol])` | Five positional arities in the explicit I/O module. Evaluate supplied arguments before ordered control validation. Format the entire row before stream writability and one ordinary write. Keep short counts, including zero, and failure. The default ending is newline. | Requires installed file stream and ordinary write, independently of `fs_get`. The matched preview stage used here lacks `runtime::io`; its fixture was not executed. |
+
+Other syntax policies remain scoped to their owning names. In particular, PHP
+does not inherit the C++ or JS member spellings. The new staged opt-in is the
+default collection profile chosen by the trusted Runtime 2 launcher. The
+existing explicit development collections and fields commands remain usable.
+
+## Disposable staged run
+
+```bash
+repo="$PWD"
+stage=$(mktemp -d)/standalone
+bash runtime_2/stage.sh "$stage"
+cd "$stage"
+php8.5 compiler/metadata/publish.php "$PWD/compiler/generated"
+php8.5 publish_text.php
+python3 -B "$repo/runtime_2/qualification/fields/check.py" fields-verification
+```
+
+The runner covers initial absence, the two frozen PHP rows, literal and owned
+arguments, caps and negative limits, raw bytes, the exact ValueError
+observation, nominal arity and named denials, package validation and warm
+recovery. It then installs the filesystem archive in the same disposable
+catalog and runs the unchanged queue-report with both archives. The shipping
+catalog remains independent of this opt-in.
+
+A separate counted archive run passed ASan, UBSan and LSan across all 21
+single allocation failures. Thirteen cases preserved the prior vector and
+seven preserved the prior string through `finally`. No emitted allocations
+remained live. The focused run used the actual provider and launcher LLVM
+units.

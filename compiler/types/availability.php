@@ -26,6 +26,8 @@ final class type_availability
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
 	private ?runtime_function $runtime_filesystem_read = null;
+	/** @var array<string,array{runtime_function,array<int,library_function>}> Installed PHP fields roles by source spelling. */
+	private array $runtime_fields = [];
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
@@ -164,6 +166,22 @@ final class type_availability
 		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [type_string::instance()],
 			$result, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-read');
+	}
+
+	/** Bind the installed fields archive only after selecting its pinned collection family. */
+	public function bind_runtime_fields(library_package $package): void
+	{
+		if (!$this->allows('runtime-fields') || $this->runtime_fields || !isset($this->standard_collections['vector'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 fields provider');
+		}
+		$bindings = Authored_Roles::runtime_fields($package);
+		$signatures = [];
+		foreach ($bindings as $name => [$source, $targets]) {
+			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 fields provider');
+			$signatures[] = [$source->physical_signature(), array_map(static fn($target) => $target->physical_signature(), $targets)];
+		}
+		$this->runtime_fields = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */
@@ -384,6 +402,8 @@ final class type_availability
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
 		$lexical = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($lexical !== null && $arity === 1 && $source === $lexical[0]) return $lexical[1];
+		$fields = $this->runtime_fields[$source->name()] ?? null;
+		if ($fields !== null && $source === $fields[0]) return $fields[1][$arity] ?? null;
 		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
 		return $alias === null ? null : $this->imports[$alias];
 	}
@@ -412,6 +432,10 @@ final class type_availability
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
+		}
+		if ($flavor === flavor::php && $this->runtime_fields && str_starts_with($key, 'func:')) {
+			$fields = $this->runtime_fields[substr($key, 5)] ?? null;
+			if ($fields !== null) return $fields[0];
 		}
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;

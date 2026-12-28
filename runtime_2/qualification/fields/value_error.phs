@@ -1,0 +1,15 @@
+
+function separator(int &$trace):string { $trace = $trace * 10 + 1; return ""; }
+function subject(int &$trace):string { $trace = $trace * 10 + 2; return "abc"; }
+function limit(int &$trace):int { $trace = $trace * 10 + 3; return 0; }
+$old vector<string> = ["old"];
+$trace int = 0;
+try {
+    $old = explode(separator($trace), subject($trace), limit($trace));
+
+} catch (Exception $failure) {
+    echo "caught:", $failure->get_message(), "\n";
+} finally {
+    echo "finally:", $trace, ":", $old[0], "\n";
+}
+return 0;

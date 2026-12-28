@@ -1,0 +1,161 @@
+"""Qualify the optional Runtime 2 PHP split and vector join archive in a fresh stage."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+here = Path(__file__).resolve().parent
+repo = here.parents[2]
+stage = Path.cwd()
+work = Path(sys.argv[1]).resolve()
+work.mkdir()
+php = os.getenv('PHP', 'php8.5')
+env = dict(os.environ, XDEBUG_MODE='off')
+catalog = stage/'runtime_2/module.json'
+original_catalog = catalog.read_bytes()
+package = stage/'runtime_2/fields'
+assert not package.exists() and 'fields' not in json.loads(original_catalog).get('defaults', [])
+
+def call(*args, expected=b'', code=0, diagnostic=None, stderr=b''):
+    result = subprocess.run([php, *args], cwd=stage, env=env, capture_output=True, timeout=30)
+    assert result.returncode == code and (expected is None or result.stdout == expected), result
+    if diagnostic is None:
+        assert result.stderr == stderr, result
+    else:
+        assert diagnostic.encode() in result.stderr and b'Fatal error' not in result.stderr, result
+        print(result.stderr.decode().strip(), flush=True)
+    return result.stdout
+
+def create(name, program, dependencies=None):
+    project = work/name
+    project.mkdir()
+    manifest = dict(name='app', sources=['main.phs'], dependencies=dependencies or {})
+    (project/'module.json').write_text(json.dumps(manifest))
+    (project/'main.phs').write_text(program)
+    return project
+
+def launch(project, *args, **expected):
+    return call(stage/'scpp', 'run', project, '--', *args, **expected)
+
+def deny(name, program, diagnostic, dependencies=None):
+    return launch(create(name, program, dependencies), code=1, diagnostic=diagnostic)
+
+def inspect_archive():
+    manifest = json.loads((package/'module.json').read_text())
+    interface = package/manifest['publication']/'interface.json'
+    body = interface.read_bytes()
+    assert hashlib.sha256(body).hexdigest() == manifest['publication']
+    metadata = json.loads(body)
+    assert set(metadata['functions']) == {r'fields\split_php', r'fields\split_php_limit', r'fields\implode_strings'}
+    assert 'collections' in metadata['requires']
+    archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+    return metadata, archive
+
+def verify_queue(archive):
+    queue = work/'queue'
+    shutil.copytree(repo/'examples/queue-report', queue)
+    empty = work/'empty-snapshot'
+    empty.touch()
+    for args, code, output in (
+        ([queue/'snapshot.txt'], 0, (queue/'expected.txt').read_bytes()),
+        ([], 2, b'usage: queue-report SNAPSHOT\n'),
+        ([work/'absent-snapshot'], 1, b'unable to read snapshot\n'),
+        ([empty], 0, b'waiting 0 running 0 failed 0 invalid 0\n'),
+    ):
+        launch(queue, *args, code=code, expected=output)
+    links = json.loads((queue/'.scpp/debug/compiler/generated/llvm-manifest.json').read_text())['link_inputs']
+    assert len(links) == 2 and str(archive) in links and any('runtime_2/filesystem/' in link for link in links), links
+    print('Unchanged installed queue-report passed all 4 CLI cases with both archives', flush=True)
+
+frozen_split = create('frozen-split', '$v=explode(",","a,,b,");echo count($v),$v[2];')
+frozen_join = create('frozen-join', '$v vector<string> = ["a","","b"];echo implode(",",$v);')
+launch(frozen_split, code=1, diagnostic='Unknown function: explode')
+error = create('value-error', (here/'value_error.phs').read_text())
+
+try:
+    call(stage/'publish_fields.php', expected=None)
+    metadata, archive = inspect_archive()
+    occupied = work/'detached-source'
+    (stage/'fields-build/source').rename(occupied)
+    try:
+        # Run the two frozen preview rows with the source detached.
+        launch(frozen_split, expected=b'4b')
+        launch(frozen_join, expected=b'a,,b')
+        compiled = frozen_split/'.scpp/debug/compiler'
+        link = json.loads((compiled/'generated/llvm-manifest.json').read_text())
+        assert link['link_inputs'] == [str(archive)]
+        assert not any(link[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        dependencies = subprocess.check_output(['readelf', '-d', compiled/'native/program'], text=True)
+        assert [line.split('[')[-1].split(']')[0] for line in dependencies.splitlines() if 'NEEDED' in line] == ['libc.so.6']
+        cases = create('split-and-join', r'''
+            $a=explode("::","a::::b::c",-1);echo count($a),":",implode("|",$a),";";
+            $b=explode(":","a:b:c",0);echo count($b),":",$b[0],";";
+            $c=explode(":","a:b:c",2);echo count($c),":",implode("|",$c),";";
+            $d=explode(":","a:b:c",-9223372036854775807-1);echo count($d),";";
+            $e=explode("\0","a\0b\0");echo count($e),":",implode("\0",$e),";";
+            echo implode("-", ["a","b"]), ":", implode("|", explode(",", "")), ":";
+            $trace int = 0;
+            function separator(int &$trace):string { $trace=1;return "|"; }
+            function fields(int &$trace):vector<string> { $trace=$trace*10+2;return ["a","b"]; }
+            echo implode(separator($trace),fields($trace)),":",$trace;
+        ''')
+        launch(cases, expected=b'3:a||b;1:a:b:c;2:a|b:c;0;3:a\0b\0;a-b::a|b:12')
+        launch(error, code=1, expected=b'finally:123:old\n', stderr=b'Split requires a nonempty separator\n')
+        denied_named = 'Named arguments require a direct source function'
+        deny('split-named', 'explode(string: "a,b", separator: ",");', denied_named)
+        deny('join-named', 'implode(separator: ",", array: ["a","b"]);', denied_named)
+        deny('join-arity', 'implode(["a","b"]);', 'Argument count mismatch for function: implode')
+        deny('split-arity', 'explode(",");', 'Argument count mismatch for function: explode')
+        deny('private-export', r'fields\split_php(",", "a,b");', r'Unknown function: fields\split_php')
+        deny('csv-held', 'str_getcsv("a,b");', 'Unknown function: str_getcsv')
+
+        archive_bytes = archive.read_bytes()
+        try:
+            archive.unlink()
+            launch(frozen_split, code=1, diagnostic='Missing or stale archive for runtime-fields')
+            archive.write_bytes(archive_bytes[:-1]+bytes([archive_bytes[-1]^1]))
+            launch(frozen_split, code=1, diagnostic='Missing or stale archive for runtime-fields')
+        finally:
+            archive.write_bytes(archive_bytes)
+        launch(frozen_split, expected=b'4b')
+
+        wrong = json.loads(json.dumps(metadata))
+        wrong['functions'][r'fields\split_php_limit']['result'] = 'string'
+        body = json.dumps(wrong).encode()
+        digest = hashlib.sha256(body).hexdigest()
+        generation = package/digest
+        shutil.copytree(archive.parent, generation)
+        (generation/'interface.json').write_bytes(body)
+        package_manifest = package/'module.json'
+        pin = package_manifest.read_bytes()
+        package_manifest.write_text(json.dumps(dict(json.loads(pin), publication=digest)))
+        try:
+            launch(frozen_split, code=1, diagnostic='Incompatible Runtime 2 PHP fields exports')
+        finally:
+            package_manifest.write_bytes(pin)
+        launch(frozen_split, expected=b'4b')
+
+        configured = catalog.read_bytes()
+        try:
+            catalog.write_bytes(original_catalog)
+            launch(frozen_split, code=1, diagnostic='Unknown function: explode')
+            deny('ordinary-package', 'explode(",", "a,b");', 'Unknown function: explode',
+                 {'runtime-fields': {'path': str(package)}})
+        finally:
+            catalog.write_bytes(configured)
+        launch(frozen_split, expected=b'4b')
+        call(stage/'publish_filesystem.php', expected=None)
+        verified = json.loads(catalog.read_text())
+        assert 'fields' in verified['defaults'] and verified['modules']['filesystem'] == 'filesystem'
+        verify_queue(archive)
+    finally:
+        occupied.rename(stage/'fields-build/source')
+finally:
+    catalog.write_bytes(original_catalog)
+
+print('Runtime 2 installed PHP fields slice passed', flush=True)

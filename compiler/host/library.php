@@ -33,7 +33,8 @@ final class Library_Build
 		$explicit = !$this->config->runtime_2_default_collections;
 		$collections = $this->config->runtime_2 && ($this->config->runtime_sources || !$explicit)
 			? compilation_session::runtime_collections_generation($explicit) : null;
-		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2, $collections);
+		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2, $collections,
+			installed_runtime_fields: $this->config->runtime_2 && !$explicit);
 		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
@@ -60,6 +61,11 @@ final class Library_Build
 				$session->attach_collections($fields, $explicit);
 				if ($session->runtime_collections_generation !== $collections) {
 					throw new \RuntimeException('Runtime 2 collections provider changed during input selection');
+				}
+				if (($installed_fields = $loader->runtime_fields_package()) !== null) {
+					if ($fields) throw new \RuntimeException('Conflicting Runtime 2 fields providers');
+					$session->type_availability->bind_runtime_fields($installed_fields);
+					$session->entry->dependencies['runtime-fields'] = $session->modules['runtime-fields'];
 				}
 			}
 		}

@@ -179,6 +179,18 @@ The packaged read uses the existing tagged text result and qualified Linux
 libc signatures. See the [planning note](../specs/planning/v0.2_release/runtime_2_filesystem_lexical.md#general-file-read)
 for the current physical and source boundaries.
 
+## Opt-in installed PHP fields
+
+In a disposable stage with canonical text, run `php8.5 publish_fields.php`
+to install the PHP `explode` and vector `implode` roles under the launcher's
+canonical collection profile. The publisher preserves other selected stage
+modules, including the optional filesystem archive. The unchanged PHP
+queue-report exercises both archives through the launcher.
+
+The [fields planning note](../specs/planning/v0.2_release/runtime_2_fields_publication.md)
+records the staged qualification command and the remaining flavor and type
+variants.
+
 ## R2-5 managed dense elements
 
 The same installation and verification commands cover string buffers, including

@@ -213,6 +213,16 @@ final class compilation_session
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-bytes:" . $unit->key, $this->runtime_bytes));
 	}
 
+	/** The fields publisher grants catalogued diagnostics only to its algorithm unit. */
+	public function authorize_field_failures(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->field_functions !== null || $unit->module !== $this->entry
+			|| $this->type_availability->library !== 'runtime-fields' || $unit->path !== 'fields.phs') {
+			throw new \LogicException('Expected an unbound Runtime 2 fields algorithm unit');
+		}
+		$this->field_functions = $unit;
+	}
+
 	/** Host-only authorization, with no source or module manifest switch. */
 	public function authorize_byte_operations(source_unit $unit): void
 	{

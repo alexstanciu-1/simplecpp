@@ -97,6 +97,47 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Select the fixed arities of the installed PHP vector fields roles.
+	 * @return array<string,array{runtime_function,array<int,library_function>}>
+	 */
+	public static function runtime_fields(library_package $package): array
+	{
+		$roles = self::catalog('managed-v1');
+		$text = type_string::instance();
+		$list = library_vector_string::instance();
+		$word = type_int64::instance();
+		$split = new runtime_function('explode', [$text, $text, $word], $list, 'fields.explode', '',
+			required_parameters: 2, const_reference_mask: 3, synchronous_reader: true);
+		$join = new runtime_function('implode', [$text, $list], $text, 'fields.implode', '',
+			const_reference_mask: 3, synchronous_reader: true);
+		$operations = [
+			[$split, $roles['php:func:explode']],
+			[$join, $roles['overload:2:vector<string>:php:func:implode']],
+		];
+		$invalid = new \RuntimeException('Incompatible Runtime 2 PHP fields exports');
+		$services = $package->services ?? [];
+		if ($package->records || count($package->exports) !== 3 || !isset($package->providers['collections'])
+			|| !in_array('canonical-string', $services, true) || in_array('authored-root-throw', $services, true)) throw $invalid;
+		$bindings = [];
+		foreach ($operations as [$source, $names]) {
+			$targets = [];
+			foreach ($names as $offset => $name) {
+				$arity = $source->required_parameters + $offset;
+				$target = $package->exports['func:fields\\' . $name] ?? null;
+				if (!($target instanceof library_function) || $target->parameters !== array_slice($source->parameters, 0, $arity)
+					|| $target->return_type_def() !== $source->return_type_def()) throw $invalid;
+				foreach ($target->parameters as $slot => $_) {
+					if ($target->is_reference($slot) || $target->is_const_reference($slot) !== $source->is_const_reference($slot)) {
+						throw $invalid;
+					}
+				}
+				$targets[$arity] = $target;
+			}
+			$bindings[$source->name()] = [$source, $targets];
+		}
+		return $bindings;
+	}
+
 	/** Only the authorized module operation may project its trailing arguments into a formatter. */
 	public static function sink(runtime_function $source): ?runtime_function
 	{
