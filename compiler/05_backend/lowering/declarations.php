@@ -124,13 +124,15 @@ final class lowered_layout
 	 * @param ?string $optional_payload Source record identity for presence-guarded destruction.
 	 * @param array<string,list<int>> $active_cases Tags by physical field, ordered by payload position.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
+	 * @param ?string $reserved_owner Resolved buffer key for a nullable owner at offset zero.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
-		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null)
+		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
+		public private(set) ?string $reserved_owner = null)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -667,6 +669,18 @@ final class Lowered_Declarations
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null);
 		}
 		$payload = $this->collect_layout($type, $layouts);
+		$reserved = nullable_record_type_definition::reserved_owner($type);
+		if ($reserved !== null) {
+			$member = $reserved['member'];
+			$owner = $payload->buffer_slot($member);
+			if ($payload->fields !== [$member => 'sequence'] || $payload->indices[$member] !== 0 || $owner === null
+				|| !compact_buffer::erased_owner($owner) || compact_buffer::bytes($owner) !== $reserved['size']
+				|| $payload->subobject_drops || $type->declaration->method('__destruct')) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Nullable vector requires its qualified compact owner');
+			}
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
+				['payload' => $payload->name], managed_value: true, optional_payload: $type->name, reserved_owner: $owner);
+		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 			$fields, managed_value: true, optional_payload: $type->name,

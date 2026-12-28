@@ -100,14 +100,10 @@ enum carrier_storage
 		};
 	}
 
-	/** Read target-owned reserved metadata. Older native SDK catalogs have no such layout.
-	 * @return array{payload:string,kind:string,size:int,alignment:int,offset:int,null:int}|null
-	 */
+	/** Read the storage described by the installed target. @return array<string,mixed>|null */
 	public static function reserved_layout(string $slot): ?array
 	{
-		static $layouts;
-		$layouts ??= defined(type_registry::class . '::NULLABLE_STORAGE') ? type_registry::NULLABLE_STORAGE : [];
-		return $layouts[$slot] ?? null;
+		return nullable_type_definition::reserved_layout($slot);
 	}
 
 	/** Preserve the existing split ABI, including enum identity and exact narrow integer width. */
@@ -649,7 +645,7 @@ trait Lowered_Carriers
 	private function slot_presence(scalar_place|lowered_optional_record $slot, carrier_storage $read): string
 	{
 		return match ($read) {
-			carrier_storage::aggregate => $this->function->load($slot->present),
+			carrier_storage::aggregate => $this->optional_record_presence($slot),
 			carrier_storage::split => $this->carrier_presence($slot, false),
 			carrier_storage::nullable_text, carrier_storage::native_scalar, carrier_storage::opaque, carrier_storage::result_integer, carrier_storage::result_text => $this->function->define(scalar_opcode::result_present, [$slot]),
 			carrier_storage::owner => $this->function->define(scalar_opcode::owner_present, [$slot]),

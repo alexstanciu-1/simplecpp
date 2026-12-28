@@ -137,7 +137,7 @@ final class Element_Provider
 	{
 		if ($type instanceof buffer_type_definition || $type instanceof sparse_buffer_type_definition) return self::range($type->element_type);
 		if ($type instanceof nullable_record_type_definition) {
-			if (!self::composed_record($type->payload_type)) return false;
+			if (nullable_record_type_definition::reserved_owner($type->payload_type) !== null || !self::composed_record($type->payload_type)) return false;
 			// A standard provider's compact buffer uses the composed range lifetime.
 			// Preserve the corresponding published optional element permission.
 			$published = Type_Resolution::published_collection($type->payload_type);

@@ -297,7 +297,16 @@ final class Type_Resolution
 		if ($target instanceof record_type_definition) {
 			$target->require_complete_value($child);
 			$target->require_carrier_storage($syntax);
-			if (!self::published_collection_carrier('nullable', $target)) {
+			$reserved = nullable_record_type_definition::reserved_owner($target);
+			if ($reserved !== null) {
+				if ($syntax->parent instanceof ast_global_declaration) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Nullable vectors require local or instance storage');
+				}
+				if (!nullable_record_type_definition::reserved_owner_child($target->application->arguments[0])) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Nullable vector element lifetime is outside the compact pilot');
+				}
+			}
+			if ($reserved === null && !self::published_collection_carrier('nullable', $target)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 			}
 		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {

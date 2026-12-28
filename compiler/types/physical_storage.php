@@ -39,6 +39,9 @@ final class Physical_Storage
 		if ($type instanceof record_type_definition) return $this->record($type);
 		if ($type instanceof nullable_record_type_definition) {
 			$layout = $this->record($type->payload_type);
+			if ($layout !== null && ($owner = nullable_record_type_definition::reserved_owner($type->payload_type)) !== null) {
+				return $layout === [$owner['size'], $owner['alignment']] ? $layout : null;
+			}
 			return $layout ? [8 + (($layout[0] + 7) & -8), 8] : null;
 		}
 		$kind = $type instanceof native_snapshot_value ? $type->name : self::managed_kind($type);

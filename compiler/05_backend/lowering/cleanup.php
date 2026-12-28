@@ -162,6 +162,7 @@ enum builtin_drop: string
 	case optional_sequence = 'optional_sequence';
 	case optional_owner_hash = 'optional_owner_hash';
 	case nullable_string = 'nullable_string';
+	case nullable_vector = 'nullable_vector';
 	case result_or_bool_vector_string = 'result_or_bool_vector_string';
 	case result_string = 'result_string';
 	case result_int64 = 'result_int64';

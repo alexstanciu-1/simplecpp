@@ -373,6 +373,16 @@ trait writable_nullable_payload
 /** The inline optional owns the only ordinary carrier payload. */
 abstract class nullable_type_definition extends carrier_type_definition implements modified_value
 {
+	/** Read installed physical storage without requiring a refreshed reference SDK catalog.
+	 * @return array<string,mixed>|null
+	 */
+	public static function reserved_layout(string $slot): ?array
+	{
+		static $layouts;
+		$layouts ??= defined(type_registry::class . '::NULLABLE_STORAGE') ? type_registry::NULLABLE_STORAGE : [];
+		return $layouts[$slot] ?? null;
+	}
+
 	/** Require a state-preserving comparison. Checked extraction alone cannot prove identity. */
 	final public function supports_identity(flavor $flavor): bool
 	{
@@ -605,6 +615,31 @@ final class nullable_record_type_definition extends application_optional_type im
 		parent::__construct($payload);
 	}
 
+	/** Target-selected state for the authorized authored vector. @return array<string,mixed>|null */
+	public static function reserved_owner(record_type_definition $type): ?array
+	{
+		$layout = self::reserved_layout('nullable_vector');
+		$origin = $type->application?->origin;
+		if (!Generic_Policy::compact_buffers() || $layout === null || $origin?->standard_family !== $layout['payload']
+			|| $origin->root()->type_availability->source_collection !== $layout['payload']) return null;
+		return $layout;
+	}
+
+	/** The pilot qualifies recursive storage cleanup without authored or shared-release callbacks. */
+	public static function reserved_owner_child(type_definition $type): bool
+	{
+		if ($type instanceof buffer_type_definition) return self::reserved_owner_child($type->element_type);
+		if ($type instanceof generic_parameter_type || $type instanceof nullable_type_definition
+			|| $type instanceof record_handle_definition || $type instanceof owned_callable_type) return false;
+		if ($type instanceof record_type_definition) {
+			return $type->layout_ready() && $type->base() === null && !$type->declaration instanceof ast_payload_enum_declaration
+				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				&& array_all($type->declaration->fields, static fn(ast_instance_field $field) => self::reserved_owner_child($field->type_def()));
+		}
+		return $type->scalar_kind() === value_kind::string || $type->scalar_kind() === value_kind::boolean
+			|| $type->scalar_kind() === value_kind::floating || $type->integer_value_bits() !== null;
+	}
+
 	public function storage_facts(): int /** uint32 */
 	{
 		$facts = $this->payload_type->storage_facts();
@@ -642,7 +677,8 @@ final class nullable_record_type_definition extends application_optional_type im
 	public function supports_collection_copy(): bool
 	{
 		$facts = $this->payload_type->storage_facts();
-		return ($facts & Value_Storage::OPTIONAL_ELEMENT) && !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
+		return self::reserved_owner($this->payload_type) === null && ($facts & Value_Storage::OPTIONAL_ELEMENT)
+			&& !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
 	}
 
 	public function lower_cpp_condition(string $value, bool $negated = false): string

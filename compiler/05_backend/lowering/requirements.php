@@ -78,7 +78,7 @@ final class Runtime_Requirements
 	public function layouts(array $layouts): void
 	{
 		foreach ($layouts as $layout) {
-			if ($layout->optional_payload !== null && array_keys($layout->fields) === ['present', 'payload']
+			if ($layout->optional_payload !== null && (array_keys($layout->fields) === ['present', 'payload'] || $layout->reserved_owner !== null)
 				&& $this->provides('optional-records')) {
 				$this->need('optional-records', 'composed layout');
 			} elseif ($layout->union_words && $this->provides('restricted-union')) {

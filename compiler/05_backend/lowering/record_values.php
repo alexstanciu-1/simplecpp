@@ -84,7 +84,8 @@ trait Lowered_Record_Values
 			$from = new scalar_place('src', $kind);
 			if ($layouts[$kind]->optional_payload !== null) {
 				$target = $this->optional_record_parts($to);
-				$this->function->store($target->present, 0);
+				if ($target->present === null) $this->arm_optional_record($target);
+				else $this->function->store($target->present, 0);
 				$this->copy_optional_record($target, $this->optional_record_parts($from), fresh: true);
 			} else $this->copy_record($to, $from, fresh: true);
 			// Publish all live fields together. Only failure edges run their rollback actions.
@@ -115,6 +116,7 @@ trait Lowered_Record_Values
 	/** Initialize managed member storage and register cleanup in construction order. */
 	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true): void
 	{
+		if ($layout->reserved_owner !== null) return;
 		foreach ($layout->fields as $field => $kind) {
 			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
 				$member = $this->function->field($slot, $field);

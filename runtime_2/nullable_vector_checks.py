@@ -1,0 +1,139 @@
+"""Compact whole vector ownership with the staged authored provider."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+
+def metadata(root, work):
+    install = work/'nullable_vector_catalog'
+    metadata_dir = install/'compiler/metadata'
+    shutil.copytree(root/'compiler/metadata', metadata_dir)
+    (install/'tools').symlink_to(root/'tools', target_is_directory=True)
+    target = metadata_dir/'linux-x86_64.json'
+    facts = json.loads(target.read_text())
+    original = facts['nullable_storage']['nullable_vector']
+    for key, value in [('offset', 8), ('size', 24), ('alignment', 4), ('counter_bits', 64),
+                       ('member', 'other'), ('null', [None, 0, 0])]:
+        facts['nullable_storage']['nullable_vector'] = dict(original, **{key: value})
+        target.write_text(json.dumps(facts))
+        run = subprocess.run([os.getenv('PHP', 'php'), metadata_dir/'publish.php', install/'compiler/generated'],
+                             capture_output=True, text=True)
+        assert (run.returncode, run.stderr) == (1, 'Invalid reserved nullable layout nullable_vector\n'), run
+    assert not (install/'compiler/generated').exists()
+
+
+def verify(case, verify_ir, inject, work, root, module, check, build):
+    metadata(root, work)
+    case('nullable_vector_zero', '''
+        $none ?vector<int> =null;$empty vector<int>;
+        $v ?vector<int> =$empty;$copy ?vector<int> =$v;$moved ?vector<int> =move($copy);
+        $v=$none;echo isset($moved),"|",isset($v);
+    ''',out='true|false')
+    # Absence, wrapping plain empty, copying, moving and clearing must all succeed with malloc disabled.
+    verify_ir('nullable_vector_zero',0,'true|false','',lambda ir:inject(ir,1))
+    case('nullable_vector_geometry', '''
+        struct Layout {public ?vector<int> $before;public ?vector<int> $after;public byte $tail;}
+        $layout Layout;
+        echo layout_sizeof(Layout),"|",layout_alignof(Layout),"|",layout_offsetof(Layout,after),"|",
+            layout_offsetof(Layout,tail),"|",layout_field_sizeof(Layout,before),"|",isset($layout->before),isset($layout->after);
+    ''',out='40|8|16|32|16|falsefalse')
+    case('nullable_vector_lifetime', '''
+        $items vector<int>;$items->reserve(9);
+        $v ?vector<int> =move($items);
+        if(isset($v)) echo $v->capacity(),"|";
+        $v[]=12;$copy ?vector<int> =$v;$copy[]=13;$moved ?vector<int> =move($v);
+        echo $copy->size(),"|",$moved[0],"|",$moved->capacity(),"|";
+        $moved=null;$fallback vector<int> =[17];$items=$moved??$fallback;
+        echo isset($moved),"|",$items[0];
+    ''',out='9|2|12|9|false|17')
+    case('nullable_vector_reserved_empty', '''
+        $plain vector<int>=[55];$plain->reserve(12);$v ?vector<int> = move($plain);
+        $v->remove(0);echo isset($v),"|",$v->size(),"|",$v->capacity(),"|";
+        $v[]=55;$v->clear();echo isset($v),"|",$v->capacity(),"|";
+        $v->compact(0);echo isset($v),"|",$v->capacity();
+    ''',out='true|0|12|true|12|true|0')
+    case('nullable_vector_owned_field', '''
+        class Box{public ?vector<string> $slot;}
+        $box=new Box();$input vector<string>=["abcdefghijklmnopqrstuvwxyz"];
+        echo isset($box->slot),"|";$box->slot=move($input);echo $box->slot[0];
+    ''',out='false|abcdefghijklmnopqrstuvwxyz')
+    case('nullable_vector_move', '''
+        $items vector<int>;$items->reserve(2);$items[]=42;
+        $a ?vector<int> =move($items);$b ?vector<int> =move($a);$b=move($b);
+        echo $b[0],"|",$b->capacity();
+    ''',out='42|2')
+    verify_ir('nullable_vector_move',0,'42|2','',lambda ir:inject(ir,2))
+    case('nullable_vector_nested', '''
+        $child vector<string>;$child[]="abcdefghijklmnopqrstuvwxyz";
+        $items vector<vector<string>>;$items[]=$child;
+        $from ?vector<vector<string>> =move($items);$copy ?vector<vector<string>> =$from;
+        $from=null;echo $copy[0][0];
+    ''',out='abcdefghijklmnopqrstuvwxyz')
+    case('nullable_vector_replace', '''
+        $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];
+        $keep ?vector<string> =move($old);
+        $incoming vector<string> =["incoming one abcdefghijklmnopqrstuvwxyz","incoming two abcdefghijklmnopqrstuvwxyz"];
+        $from ?vector<string> =move($incoming);
+        try {$keep=$from;} finally {echo $keep[0],"|",$from[1];}
+    ''',out='incoming one abcdefghijklmnopqrstuvwxyz|incoming two abcdefghijklmnopqrstuvwxyz')
+    for acquisition in (4, 5, 6):
+        verify_ir('nullable_vector_replace',1,'old allocation abcdefghijklmnopqrstuvwxyz|incoming two abcdefghijklmnopqrstuvwxyz',
+                  'allocation_failed\n',lambda ir:inject(ir,acquisition))
+    case('nullable_vector_empty_access', '''
+        $v ?vector<int> =null;
+        function index():int {echo "index";return 0;}
+        echo isset($v[index()]),"|";
+        try {echo $v[index()];} finally {echo "F";}
+    ''',1,'false|F','carrier_no_value\n')
+    build('$v vector<?vector<int>>;echo $v->size();',reject='Unavailable experimental buffer layout')
+    build('$v ?vector<?int> =null;echo isset($v);',reject='Nullable vector element lifetime is outside the compact pilot')
+    build('class Item{public function __destruct(){echo "D";}} $v ?vector<Item> =null;',
+          reject='Nullable vector element lifetime is outside the compact pilot')
+    build('function f(const ?vector<int> &$v):bool {return isset($v);}',
+          reject='Nullable records require a synchronous by-value parameter')
+
+    saved = module.copy()
+    helper = work/'app/nullable_vector_provider.phs'
+    provider = '''
+        function relay(?vector<int> $v):?vector<int> {return $v;}
+        function moved(?vector<int> $v):?vector<int> {
+            if(isset($v)) $v[]=13;
+            try {return move($v);} finally {echo "F";}
+        }
+        function cancel(int $n):?vector<string> {
+            $v vector<string> =["long allocation abcdefghijklmnopqrstuvwxyz"];
+            try {return move($v);} finally {echo "F|";echo 12/$n;}
+        }
+    '''
+    source = '''
+        $absent ?vector<int> =null;$absent=relay($absent);
+        $v vector<int> =[12];$opt ?vector<int> =move($v);$opt=relay($opt);$copied=moved($opt);
+        echo isset($absent),"|",$opt->size(),"|",$copied->size(),"|",$copied[1];
+    '''
+    try:
+        module.update(entry='main.phs',sources=['main.phs',helper.name])
+        helper.write_text(provider)
+        case('nullable_vector_delivery',source,out='Ffalse|1|2|13')
+        case('nullable_vector_cancel', '''
+            $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];$v ?vector<string> =move($old);
+            try {$v=cancel(0);} finally {echo $v[0];}
+        ''',1,'F|old allocation abcdefghijklmnopqrstuvwxyz','division_by_zero\n')
+        name = 'nullable_vector_delivery'
+        changed = provider.replace('$v[]=13','$v[]=18')
+        helper.write_text(changed)
+        assert check(source,out='Ffalse|1|2|18',name=name)['linked']
+        helper.write_text(provider.replace('return $v;','return $missing;'))
+        build(source,name=name,reject='missing')
+        helper.write_text(changed)
+        recovered = check(source,out='Ffalse|1|2|18',name=name)
+        clean = check(source,out='Ffalse|1|2|18',name='nullable_vector_clean')
+        paths = {label: sorted((work/label/'gen').glob('llvm-*.ll')) for label in (name,'nullable_vector_clean')}
+        assert [p.read_bytes() for p in paths[name]] == [p.read_bytes() for p in paths['nullable_vector_clean']]
+        assert any('define i64 @fn_relay(ptr %result, ptr %p0)' in item.read_text() for item in paths[name])
+        assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes()
+    finally:
+        helper.unlink()
+        module.clear()
+        module.update(saved)

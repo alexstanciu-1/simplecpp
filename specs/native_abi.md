@@ -184,3 +184,20 @@ heap capacity byte has its high bit clear. Present empty text retains its
 normal encoding. Publication verifies that the metadata agrees with the
 canonical text geometry and selects an unused tag. Target fingerprints
 cover the nullable layout.
+
+The Linux x86-64 Runtime 2 compact vector pilot uses the authorized
+standard authored `vector<T>` application. Its sole owned member `items`
+occupies bytes 0 through 15 with alignment eight. The absent header has a
+null data pointer, live count one and capacity zero. Presence compares the
+complete header. Present headers keep the ordinary `live <= capacity`
+invariant, including fresh empty `(null, 0, 0)` and empty storage with
+reserved capacity.
+
+Only nullable operations read the reserved header. Retirement detaches the
+live owner and initializes the optional slot to absence before ordinary
+payload cleanup. A consuming transfer also leaves its source absent.
+Wrapping or copying finishes all fallible acquisitions before replacement.
+The pilot admits local and instance storage and synchronous by-value
+transport between application units. Element lifetimes that can invoke
+user cleanup callbacks, nullable elements, globals and library exports
+remain outside this qualification.

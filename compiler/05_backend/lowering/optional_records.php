@@ -8,7 +8,7 @@ final class lowered_optional_record
 {
 	public private(set) scalar_place $storage;
 	public private(set) scalar_place $payload;
-	public private(set) scalar_place $present;
+	public private(set) ?scalar_place $present;
 	/** @var list<lowered_cleanup_local> Guards in construction order. */
 	public private(set) array $cleanup;
 	public private(set) ?scalar_place $error;
@@ -16,7 +16,7 @@ final class lowered_optional_record
 
 	/** Bind one success slot and the protocol-specific alternative if present.
 	 * @param list<lowered_cleanup_local> $cleanup */
-	public function __construct(scalar_place $storage, scalar_place $payload, scalar_place $present,
+	public function __construct(scalar_place $storage, scalar_place $payload, ?scalar_place $present,
 		array $cleanup, ?scalar_place $error = null, ?scalar_place $alternate = null)
 	{
 		$this->storage = $storage;
@@ -96,7 +96,8 @@ trait Lowered_Optional_Records
 	/** Activate the presence guard after initializing the backing members. */
 	private function arm_optional_record(lowered_optional_record $slot): void
 	{
-		$this->function->store($slot->present, 0);
+		if ($slot->present === null) $this->function->define(scalar_opcode::error_init, [$slot->storage]);
+		else $this->function->store($slot->present, 0);
 		if ($slot->alternate !== null) $this->function->store($slot->alternate, 0);
 		foreach ($slot->cleanup as $guard) {
 			$this->function->instructions[] = $guard;
@@ -107,6 +108,10 @@ trait Lowered_Optional_Records
 	/** Resolve the presence flag and authored reset operation for any initialized storage. */
 	private function optional_record_parts(scalar_place $storage): lowered_optional_record
 	{
+		if ($this->function->layouts[$storage->type]->reserved_owner !== null) {
+			return new lowered_optional_record($storage, $this->function->field($storage, 'payload'), null,
+				[new lowered_cleanup_local(builtin_drop::nullable_vector, $storage)]);
+		}
 		$present = $this->function->field($storage, 'present');
 		$payload = $this->function->field($storage, 'payload');
 		$source = $this->function->layouts[$storage->type]->optional_payload;
@@ -379,6 +384,13 @@ trait Lowered_Optional_Records
 		$this->copy_optional_record($this->optional_record_parts($result), $this->optional_record_parts($saved), consume: true, fresh: true);
 	}
 
+	/** Read presence through the representation selected by preparation. */
+	private function optional_record_presence(lowered_optional_record $slot): string
+	{
+		return $slot->present === null ? $this->function->define(scalar_opcode::result_present, [$slot->storage])
+			: $this->function->load($slot->present);
+	}
+
 	/** Clear an old value after evaluating its replacement, or handle assignment of null. */
 	private function retire_optional_record(lowered_optional_record $slot): void
 	{
@@ -389,14 +401,14 @@ trait Lowered_Optional_Records
 	/** Reset releases owned payload members without constructing a new source value. */
 	private function reset_optional_record(lowered_optional_record $slot): void
 	{
-		if ($slot->error !== null || $slot->alternate !== null || !$this->function->layouts[$slot->payload->type]->managed_value) {
+		if ($slot->present === null || $slot->error !== null || $slot->alternate !== null || !$this->function->layouts[$slot->payload->type]->managed_value) {
 			$this->retire_optional_record($slot);
 			return;
 		}
 		$this->begin_flow();
 		$done = $this->label('retired');
 		$live = $this->label('live');
-		$this->function->instructions[] = new lowered_branch('eq', $this->function->load($slot->present), 0, $done, $live);
+		$this->function->instructions[] = new lowered_branch('eq', $this->optional_record_presence($slot), 0, $done, $live);
 		$this->function->instructions[] = $live;
 		$this->scoped(function () use ($slot) {
 			$this->retire_optional_record($slot);
@@ -473,7 +485,7 @@ trait Lowered_Optional_Records
 				return;
 			}
 			if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
-				if ($fresh) {
+				if ($fresh && $slot->present !== null) {
 					$this->construct_payload($slot->payload, $source, true);
 					$this->function->store($slot->present, 1);
 					return;
@@ -532,7 +544,7 @@ trait Lowered_Optional_Records
 	{
 		$source = $this->optional_record_operand($site->condition);
 		$this->begin_flow();
-		$this->short_selection($this->function->load($source->present), function () use ($target, $source) {
+		$this->short_selection($this->optional_record_presence($source), function () use ($target, $source) {
 			if ($source === $target) return;
 			$this->publish_optional_record($target, $this->stage_record($source->payload));
 		}, fn() => $this->write_optional_record($target, $site->when_false, $site->false_conversion));
@@ -549,8 +561,13 @@ trait Lowered_Optional_Records
 		bool $assign_payload = false, bool $fresh = false): void
 	{
 		if ($from === $slot) return;
+		if ($slot->present === null) {
+			$this->function->define($consume ? scalar_opcode::collection_move_replace : scalar_opcode::error_assign,
+				[$slot->storage, $from->storage]);
+			return;
+		}
 		$this->begin_flow();
-		$this->short_selection($this->function->load($from->present), function () use ($slot, $from, $consume, $assign_payload, $fresh) {
+		$this->short_selection($this->optional_record_presence($from), function () use ($slot, $from, $consume, $assign_payload, $fresh) {
 			if ($fresh || $slot->error !== null || $slot->alternate !== null) {
 				$this->transfer_success($slot->payload, $from, $consume, $fresh);
 				$this->function->store($slot->present, 1);
@@ -568,6 +585,10 @@ trait Lowered_Optional_Records
 	/** Commit using nonthrowing field transfers. Staging owns no authored cleanup. */
 	private function publish_optional_record(lowered_optional_record $slot, scalar_place $stage, bool $assign_payload = false): void
 	{
+		if ($slot->present === null) {
+			$this->function->define(scalar_opcode::nullable_take, [$slot->storage, $stage]);
+			return;
+		}
 		if (!$assign_payload) $this->reset_optional_record($slot);
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);

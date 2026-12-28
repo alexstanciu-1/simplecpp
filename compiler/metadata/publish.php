@@ -58,6 +58,15 @@ try {
 	// A managed carrier retains its payload's storage and has a reserved state outside it.
 	$nullable_storage = $facts['nullable_storage'];
 	foreach ($nullable_storage as $slot => $layout) {
+		if (($layout['kind'] ?? null) === 'reserved_owner') {
+			fields((object) $layout, ['payload', 'kind', 'member', 'size', 'alignment', 'offset', 'counter_bits', 'null']);
+			requireThat($slot === 'nullable_vector' && $layout['payload'] === 'vector' && $layout['member'] === 'items'
+				&& $facts['char_bits'] === 8 && str_starts_with($facts['layout'], 'e-')
+				&& $layout['alignment'] === $facts['pointer_bytes'] && $layout['size'] === $layout['alignment'] + 8
+				&& $layout['offset'] === 0 && $layout['counter_bits'] === 32 && $layout['null'] === [null, 1, 0],
+				"Invalid reserved nullable layout $slot");
+			continue;
+		}
 		$keys = ['payload', 'kind', 'size', 'alignment', 'offset', 'null'];
 		requireThat(is_array($layout) && !array_diff($keys, array_keys($layout)), "Incomplete nullable layout $slot");
 		fields((object) $layout, $keys);

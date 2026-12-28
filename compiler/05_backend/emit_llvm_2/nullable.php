@@ -24,37 +24,98 @@ trait Llvm2_Nullable
 		return $this->buffer_type($key);
 	}
 
-	/** The absent byte is never passed to a payload operation as a live value. */
+	/** The reserved absent state is never passed to a payload operation as a live value. */
 	private function nullable_ops(string $slot): string
 	{
 		$name = "@nullable.$slot";
 		if (isset($this->globals[$name])) return $name;
-		$type = $this->nullable_type($slot);
-		$layout = type_registry::NULLABLE_STORAGE[$slot];
-		[$offset, $null, $align, $size] = [$layout['offset'], $layout['null'], $layout['alignment'], $layout['size']];
-		$key = $this->text_key();
-		$ops = $this->buffer_ops($key);
-		$copy = $this->owner_copy($key, $ops);
-		$this->globals[$name] = <<<IR
-define internal void $name.init(ptr %slot) {
+		$record = $this->records[$slot] ?? null;
+		if ($record?->reserved_owner !== null) {
+			$layout = type_registry::NULLABLE_STORAGE['nullable_vector'];
+			$key = $record->reserved_owner;
+			if ($layout !== Llvm2_Target::facts()['nullable_storage']['nullable_vector']
+				|| $layout['kind'] !== 'reserved_owner' || $layout['offset'] !== 0 || !compact_buffer::erased_owner($key)
+				|| compact_buffer::bytes($key) !== $layout['size'] || $layout['alignment'] !== 8
+				|| $layout['counter_bits'] !== 32 || $layout['null'] !== [null, 1, 0]) {
+				throw new \RuntimeException("Incompatible runtime_2 nullable storage $slot");
+			}
+			$type = $this->buffer_type($key);
+			$align = $layout['alignment'];
+			$size = $layout['size'];
+			[, $live, $cap] = $layout['null'];
+			$header = sequence_header::owner($key);
+			$live_at = $header->counter(false);
+			$cap_at = $header->counter(true);
+			$init = <<<IR
+  store ptr null, ptr %slot
+  %live.at = getelementptr i8, ptr %slot, i64 $live_at
+  %cap.at = getelementptr i8, ptr %slot, i64 $cap_at
+  store i32 $live, ptr %live.at
+  store i32 $cap, ptr %cap.at
+IR;
+			$init .= "\n";
+			$null_counts = ($cap << 32) | $live;
+			$present = <<<IR
+  %ptr = load ptr, ptr %slot
+  %counts.at = getelementptr i8, ptr %slot, i64 $live_at
+  %counts = load i64, ptr %counts.at, align 8
+  %active.data = icmp ne ptr %ptr, null
+  %active.counts = icmp ne i64 %counts, $null_counts
+  %active = or i1 %active.data, %active.counts
+  ret i1 %active
+IR;
+		} else {
+			$type = $this->nullable_type($slot);
+			$layout = type_registry::NULLABLE_STORAGE[$slot];
+			[$offset, $null, $align, $size] = [$layout['offset'], $layout['null'], $layout['alignment'], $layout['size']];
+			$key = $this->text_key();
+			$init = <<<IR
   store $type zeroinitializer, ptr %slot
   %tag = getelementptr i8, ptr %slot, i64 $offset
   store i8 $null, ptr %tag
-  ret void
-}
-define internal i1 $name.present(ptr %slot) {
+IR;
+			$init .= "\n";
+			$present = <<<IR
   %tag = getelementptr i8, ptr %slot, i64 $offset
   %state = load i8, ptr %tag
   %live = icmp ne i8 %state, $null
   ret i1 %live
+IR;
+		}
+		$ops = $this->buffer_ops($key);
+		$copy = $this->owner_copy($key, $ops);
+		$retire = "  call void $ops.drop(ptr %slot)\n  call void $name.init(ptr %slot)\n";
+		$take = '';
+		if ($record?->reserved_owner !== null) {
+			$retire = <<<IR
+  %old = alloca $type, align $align
+  call void @llvm.memcpy.p0.p0.i64(ptr %old, ptr %slot, i64 $size, i1 false)
+  call void $name.init(ptr %slot)
+  call void $ops.drop(ptr %old)
+IR;
+			$retire .= "\n";
+			$take = <<<IR
+define internal void $name.take(ptr %dst, ptr %src) {
+  call void $name.drop(ptr %dst)
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
+  call void $ops.init(ptr %src)
+  ret void
+}
+IR;
+			$take .= "\n";
+		}
+		$this->globals[$name] = <<<IR
+define internal void $name.init(ptr %slot) {
+{$init}  ret void
+}
+define internal i1 $name.present(ptr %slot) {
+$present
 }
 define internal void $name.drop(ptr %slot) {
   %live = call i1 $name.present(ptr %slot)
   br i1 %live, label %retire, label %done
 retire:
-  call void $ops.drop(ptr %slot)
-  call void $name.init(ptr %slot)
-  br label %done
+{$retire}  br label %done
 done:
   ret void
 }
@@ -73,7 +134,7 @@ transfer:
 done:
   ret void
 }
-define internal i1 $name.wrap(ptr %dst, ptr %src) {
+{$take}define internal i1 $name.wrap(ptr %dst, ptr %src) {
   %same = icmp eq ptr %dst, %src
   br i1 %same, label %done, label %stage
 stage:
@@ -119,7 +180,8 @@ IR;
 	{
 		$index = $step->op === scalar_opcode::result_copy_payload ? 1 : 0;
 		$slot = $step->arguments[$index] ?? null;
-		if (!$slot instanceof scalar_place || !isset(type_registry::NULLABLE_STORAGE[$slot->type])) return null;
+		if (!$slot instanceof scalar_place || (!isset(type_registry::NULLABLE_STORAGE[$slot->type])
+			&& ($this->records[$slot->type]->reserved_owner ?? null) === null)) return null;
 		$a = self::operand($step->arguments[0]);
 		$b = self::operand($step->arguments[1] ?? 0);
 		switch ($step->op) {
@@ -129,11 +191,19 @@ IR;
 				$ops = $this->nullable_ops($slot->type);
 				return "  $id.live = call i1 $ops.present(ptr $a)\n  $id = zext i1 $id.live to i64\n";
 			case scalar_opcode::result_copy_payload:
+				if ($slot->type !== 'nullable_string') return null;
 				$ops = $this->nullable_ops($slot->type);
 				$tmp = '%text.extract.' . $this->next++;
 				$payload = new scalar_place($slot->name, 'string');
 				return "  $tmp.live = call i1 $ops.present(ptr $b)\n"
 					. $this->guard("$tmp.live", 'carrier_no_value') . $this->transfer($payload, $a, false, $tmp);
+			case scalar_opcode::error_assign:
+				if (($this->records[$slot->type]->reserved_owner ?? null) === null) return null;
+				$id = '%nullable.copy.' . $this->next++;
+				$ops = $this->nullable_ops($slot->type);
+				return "  $id.ok = call i1 $ops.assign(ptr $a, ptr $b)\n" . $this->guard("$id.ok", 'allocation_failed');
+			case scalar_opcode::nullable_take:
+				return '  call void ' . $this->nullable_ops($slot->type) . ".take(ptr $a, ptr $b)\n";
 			case scalar_opcode::collection_move_replace:
 				return '  call void ' . $this->nullable_ops($slot->type) . ".move(ptr $a, ptr $b)\n";
 			default:

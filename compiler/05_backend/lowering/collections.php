@@ -57,7 +57,7 @@ trait Lowered_Collections
 	/** A later key or value expression can reset the selected slot. */
 	private function live_collection(lowered_optional_record $slot): scalar_place
 	{
-		$this->function->define(scalar_opcode::carrier_checked, [$this->function->load($slot->present), 0]);
+		$this->function->define(scalar_opcode::carrier_checked, [$this->optional_record_presence($slot), 0]);
 		return $slot->payload;
 	}
 
@@ -162,7 +162,7 @@ trait Lowered_Collections
 	private function probe_payload(lowered_optional_record $optional, ?lowered_label $missing): scalar_place
 	{
 		if (!$missing) return $this->live_collection($optional);
-		$this->branch_absent($optional->present, $missing);
+		$this->branch_absent($this->optional_record_presence($optional), $missing);
 		return $optional->payload;
 	}
 
@@ -465,7 +465,7 @@ trait Lowered_Collections
 		$answer = $this->function->place();
 		$this->function->store($answer, 0);
 		$this->begin_flow();
-		$absent = fn() => $this->function->define(scalar_opcode::is_zero, [$this->function->load($slot->present)]);
+		$absent = fn() => $this->function->define(scalar_opcode::is_zero, [$this->optional_record_presence($slot)]);
 		$this->short_selection($absent(), null, function () use ($probe, $slot, $answer, $absent) {
 			$signature = $this->published_direct_signature($probe);
 			$arguments = $this->arguments($probe, $signature, true);

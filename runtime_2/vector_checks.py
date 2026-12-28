@@ -42,6 +42,8 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from composition_checks import acquired_owners
         acquired_owners(case)
         exercise(case,verify_ir,inject,work,build)
+        from nullable_vector_checks import verify as nullable_vectors
+        nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
         composition(case,verify_ir,inject,work,build,check)
         from composition_checks import selected_destinations, owner_policies, mutation_trace

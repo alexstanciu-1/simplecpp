@@ -512,7 +512,7 @@ final class Scalar_Function_Lowering
 				$write = fn() => $this->write_optional_record($slot, $statement->value, $statement->conversion());
 				if ($statement->operator === binary_operator::coalesce) {
 					$this->begin_flow();
-					$this->short_selection($this->function->load($slot->present), null, $write);
+					$this->short_selection($this->optional_record_presence($slot), null, $write);
 				} elseif ($statement->operator === null) $write();
 				else Scalar_Lowering::unsupported($statement);
 				continue;

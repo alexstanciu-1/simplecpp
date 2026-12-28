@@ -146,6 +146,11 @@ IR;
 		$text .= "  br label %fields\nfields:\n";
 		// Inactive backing fields still own their physical resources. Only
 		// a published payload is entitled to the authored destructor.
+		if ($layout?->reserved_owner !== null) {
+			$ops = $this->nullable_ops($layout->name);
+			$this->globals[$name] = $text . "  call void $ops.drop(ptr %self)\n  ret void\n}\n";
+			return $name;
+		}
 		if ($layout?->optional_payload !== null && ($member = $this->function->destructors[$layout->fields['payload']] ?? null)) {
 			$text .= "  %present = getelementptr $type, ptr %self, i32 0, i32 {$layout->indices['present']}\n"
 				. "  %status = load i64, ptr %present\n  %live = icmp ne i64 %status, 0\n"
@@ -185,6 +190,7 @@ IR;
 	/** All leaves must be safe to retire even when an earlier initializer fails. */
 	private function empty_members(lowered_layout $layout, string $address): string
 	{
+		if ($layout->reserved_owner !== null) return '  call void ' . $this->nullable_ops($layout->name) . ".init(ptr $address)\n";
 		$type = $this->record_type($layout);
 		$text = '';
 		foreach ($layout->fields as $field => $kind) {
@@ -309,6 +315,9 @@ IR;
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
 			if ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
+			} elseif ($action->destructor === builtin_drop::nullable_vector) {
+				$ops = $this->nullable_ops($action->receiver->type);
+				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor instanceof builtin_drop && isset(type_registry::NULLABLE_STORAGE[$action->destructor->value])) {
 				$ops = $this->nullable_ops($action->destructor->value);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
