@@ -415,7 +415,10 @@ CPP;
 					if (!$write) $text .= "            frame.resume = " . ($i + 1) . ";\n            return 1;\n";
 				} elseif ($step instanceof lowered_output) {
 					$text .= $this->output('text-output', '            scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n");
-				} elseif ($step instanceof lowered_destructor) $text .= "            frame.live = " . ++$active . ";\n";
+				} elseif ($step instanceof generator_guard_activation) {
+					$active = $step->live;
+					$text .= "            frame.live = $active;\n";
+				}
 				elseif ($step instanceof generator_key) {
 					if ($step->value instanceof generator_string_value) {
 						$this->cursor_text_write($step->value, 'key', $text, $serial);

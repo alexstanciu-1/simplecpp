@@ -176,6 +176,51 @@ echo relay(3);'''
         foreach ($cursor as $value) {echo $value;}
         foreach ($cursor as $value) {echo "unexpected";}
     ''',out='A2FA2|B3F')
+    case('scalar_cursor_lexical_guards','''
+        struct Guard {public function __destruct(){echo "G";}}
+        function values(int $n):Iterator<int> {
+            $outer Guard;
+            try {
+                {$inner Guard; yield $n;}
+                echo "A"; yield 2;
+            } finally {echo "F";}
+        }
+        values(7);
+        echo "|";
+        $cursor=values(7);
+        foreach ($cursor as $value) {echo $value;break;}
+        echo "|";
+        foreach ($cursor as $value) {echo $value;}
+        foreach ($cursor as $value) {echo "unexpected";}
+    ''',out='|7|GA2FG')
+    case('scalar_cursor_lexical_guard_abandon','''
+        struct Guard {public function __destruct(){echo "G";}}
+        function values():Iterator<int> {
+            $outer Guard;
+            try {$inner Guard;yield 1;} finally {echo "F";}
+        }
+        function move_cursor(cursor<values> $cursor):void {
+            foreach ($cursor as $value) {echo $value;break;}
+        }
+        $cursor=values();
+        move_cursor(move($cursor));
+        foreach ($cursor as $value) {echo "unexpected";}
+    ''',out='1GFG')
+    case('scalar_cursor_lexical_guard_failed_yield','''
+        struct Outer {public function __destruct(){echo "O";}}
+        struct Inner {public function __destruct(){echo "I";}}
+        function values(int $n):Iterator<byte> {
+            $outer Outer;
+            try {$inner Inner;yield $n;}
+            finally {echo "F";throw new Exception("replacement");}
+        }
+        try {foreach (values(256) as $value) {echo "unexpected";}} finally {echo "C";}
+    ''',1,'IFOC','replacement\n')
+    build('''
+        struct Guard {public int $n; public function __destruct(){echo $this->n;}}
+        function values():Iterator<int> {$guard Guard;yield 1;}
+        foreach (values() as $value) {echo $value;}
+    ''',reject='Unsupported scalar lowering: scpp\\compiler\\ast_local_declaration')
     case('scalar_cursor_finalizer_failure','''
         function values():Iterator<int> {
             try {

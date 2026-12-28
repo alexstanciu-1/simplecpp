@@ -354,7 +354,7 @@ final class lowered_generator
 	use Generator_Words, Generator_Control;
 
 	/** PROPERTIES */
-	/** @var list<list<lowered_output|lowered_destructor|generator_advance|generator_backedge|generator_vector_step|generator_key|int>> */
+	/** @var list<list<lowered_output|generator_guard_activation|generator_advance|generator_backedge|generator_vector_step|generator_key|int>> */
 	public array $states = [];
 	/** @var array<string,lowered_layout> Concrete layouts read while resuming. */
 	public array $layouts = [];
@@ -802,8 +802,9 @@ final class lowered_generator
 				$drop = $declarations->destructors[$s->type_def()->name] ?? Scalar_Lowering::unsupported($s);
 				if ($drop->needs_receiver()) Scalar_Lowering::unsupported($s);
 				$this->parents[] = $live;
-				$this->locals[] = $state[] = $drop;
+				$this->locals[] = $drop;
 				$live = count($this->locals);
+				$state[] = new generator_guard_activation($drop, $live);
 			} elseif ($s instanceof ast_foreach_statement && $s->source_value instanceof ast_name_expression
 				&& ($s->item_call || (!$s->keys_only && $s->value::class === ast_produced_binding::class
 					&& $s->source_value->type_def() instanceof vector_type_definition))
@@ -990,9 +991,9 @@ final class lowered_generator
 				elseif ($step instanceof generator_operation && $step->signature->void) $text .= "    execute {$step->signature->name}\n";
 				elseif ($step instanceof generator_word) $text .= '    yield.' . $this->contract->value_type . ' ' . self::dump_word($step) . ' resume ' . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
 				elseif ($step instanceof lowered_output) $text .= '    echo.bytes ' . bin2hex($step->bytes) . "\n";
-				elseif ($step instanceof lowered_destructor) {
-					array_unshift($live, $step->record);
-					$text .= "    activate $step->record\n";
+				elseif ($step instanceof generator_guard_activation) {
+					array_unshift($live, $step->drop->record);
+					$text .= "    activate {$step->drop->record}\n";
 				} elseif ($step instanceof generator_key) $text .= '    publish.key.' . ($step->value instanceof generator_string_value ? ($step->value->bytes === null ? 'string ' : 'bytes ') . $step->value->describe() : ($step->value instanceof generator_box_key ? 'string ' . $step->value->kind . '.key' : 'i64 ' . ($step->value instanceof generator_vector_step ? $step->value->name : self::dump_word($step->value)))) . "\n";
 				elseif ($step instanceof generator_record_temporary || $step instanceof generator_collection_temporary) {
 					array_unshift($live, 'iteration.owner');
@@ -1034,6 +1035,7 @@ final class lowered_generator
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || $this->word_count()
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
+			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if (!$local instanceof generator_finalizer || $local->operation->arguments || !$local->operation->signature->void) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
@@ -1045,6 +1047,7 @@ final class lowered_generator
 				continue;
 			}
 			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
+				&& !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;

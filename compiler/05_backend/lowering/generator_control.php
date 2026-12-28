@@ -31,7 +31,15 @@ final readonly class generator_test
 	}
 }
 
-/** Activate a sibling finalizer. Pop its entry before invoking code that can throw. */
+/** A receiver-free lexical guard activates a distinct cleanup index at each declaration. */
+final class generator_guard_activation
+{
+	public function __construct(public private(set) lowered_destructor $drop, public private(set) int $live /** uint32 */)
+	{
+	}
+}
+
+/** Activation of a source finally block, with the prepared parent link. */
 final class generator_finalizer
 {
 	public function __construct(public private(set) generator_operation $operation,

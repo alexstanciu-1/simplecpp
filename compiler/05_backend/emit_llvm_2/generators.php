@@ -56,15 +56,24 @@ dispatch:
 IR;
 		$incoming = [];
 		$cleanups = '';
-		foreach ($generator->locals as $local) {
-			$index = $local->live;
-			$signature = $local->operation->signature;
-			$this->imports[$signature->name] = $signature;
-			$target = $this->function_address($signature);
-			$text .= "\n    i32 $index, label %finally.$index";
-			$cleanups .= "finally.$index:\n  store i32 {$local->parent}, ptr %active\n"
-				. "  %failure.$index = call i64 $target()\n  br label %merge\n";
-			$incoming[] = "[%failure.$index, %finally.$index]";
+		foreach ($generator->locals as $slot => $local) {
+			$index = $slot + 1;
+			$parent = $generator->parents[$slot];
+			$text .= "\n    i32 $index, label %cleanup.$index";
+			$cleanups .= "cleanup.$index:\n  store i32 $parent, ptr %active\n";
+			$failure = '0';
+			if ($local instanceof lowered_destructor) {
+				$target = $this->authored_drop($local);
+				$cleanups .= "  call void $target(ptr null)\n";
+			} else {
+				$signature = $local->operation->signature;
+				$this->imports[$signature->name] = $signature;
+				$target = $this->function_address($signature);
+				$failure = "%failure.$index";
+				$cleanups .= "  $failure = call i64 $target()\n";
+			}
+			$cleanups .= "  br label %merge\n";
+			$incoming[] = "[$failure, %cleanup.$index]";
 		}
 		$text .= "\n  ]\n" . $cleanups . "merge:\n  %failure = phi i64 " . implode(', ', $incoming) . "\n";
 		$discard = $this->discard('%pending');
@@ -108,7 +117,7 @@ IR;
 			$continues = true;
 			foreach ($state as $j => $step) {
 				$id = "$i.$j";
-				if ($step instanceof generator_finalizer) {
+				if ($step instanceof generator_finalizer || $step instanceof generator_guard_activation) {
 					$text .= "  store i32 {$step->live}, ptr %active\n";
 					continue;
 				}
