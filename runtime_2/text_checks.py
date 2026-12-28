@@ -158,8 +158,8 @@ def decimals(case):
         echo (int)source("+12",true,$calls),"|",(int)source("-9223372036854775808",true,$calls),"|";
         try { echo (int)source("bad",false,$calls); }
         catch(Exception $failure){echo $failure->get_message(),"|";}
-        echo $calls;
-    ''',out='12|-9223372036854775808|result failed|3')
+        finally {echo $calls;}
+    ''',1,'12|-9223372036854775808|3','carrier_no_value\n')
     case('text_decimal_result_invalid',result_text + '''
         $destination=7;
         try {$destination=(int)source("bad",true,$calls);}
