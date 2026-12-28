@@ -148,6 +148,12 @@ Direct returns carry the ordinary payload and one 64-bit state word. Void and in
 
 Only bit zero requests propagation. A layout whose sole normal state is zero may test the full word for nonzero. Compact alternatives require the bit test. Both pointer tags require a non-null ownership address with at least four-byte alignment and a qualified integral pointer round trip. Each carries one strong reference. Forwarding and moving to pending storage transfer it unchanged. Taking consumes it. Discard releases it once. Non-consuming observations preserve the original owner. Retagging a consumed failed result as a throw transfers that same reference. Static diagnostics own no resources and bypass typed catches. Reserving tags grants no new source permissions.
 
+The Runtime 2 synchronous authored `result<int>` return carries the full signed
+word followed by its state. Success carries state zero. Ordinary failure carries
+the owned exact-root exception with tag `10` and a zero placeholder payload.
+Publish the result to the caller's slot only after checking bit zero. This
+publication covers local bindings and synchronous authored calls.
+
 A pending exit survives cleanup and normally completing finalizers. A superseding exit discards the old owned state or pending return. Propagate even through frames with no local actions. A failure escaping destruction terminates. Only the outer entry reports unhandled ordinary failures after cleanup, preserving failure status if diagnostic output fails. No language failure crosses a foreign frame. Typed matching, general exception construction, suspension and worker transport require separate qualification.
 
 #### Runtime 2 built-in errors and dense allocation

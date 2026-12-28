@@ -640,7 +640,10 @@ trait Lowered_Carriers
 			if (!$proven) $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 			return $this->function->load($slot->payload);
 		}
-		if ($operand->storage !== carrier_storage::split) return $this->function->define(scalar_opcode::result_payload, [$slot]);
+		if ($operand->storage !== carrier_storage::split) {
+			return $this->function->define(scalar_opcode::result_payload,
+				$proven && $operand->storage === carrier_storage::result_integer && $this->authored_word_result() ? [$slot, 1] : [$slot]);
+		}
 		return $proven ? $this->function->load($this->function->field($slot, 'payload')) : $this->checked_payload($slot);
 	}
 
@@ -918,8 +921,10 @@ trait Lowered_Carriers
 				&& !in_array($execution->scalar_kind(), [value_kind::floating, value_kind::boolean], true)) return false;
 		}
 		foreach ([$left, $right] as $type) {
-			if ($type instanceof carrier_type_definition && !in_array(carrier_storage::of($type),
-				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)) return false;
+			$storage = carrier_storage::of($type);
+			if ($type instanceof carrier_type_definition && !in_array($storage,
+				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)
+				&& !($storage === carrier_storage::result_integer && $this->authored_word_result())) return false;
 			if ($type === type_string::instance()) return false;
 		}
 		$states = $words = $native = [];
@@ -933,6 +938,10 @@ trait Lowered_Carriers
 				continue;
 			}
 			$storage = carrier_storage::of($type);
+			if ($storage === carrier_storage::result_integer) {
+				$words[$name] = $this->carrier_word($this->evaluate_carrier($operand), false);
+				continue;
+			}
 			if ($storage === carrier_storage::split) {
 				$input = $this->evaluate_carrier($operand);
 				$words[$name] = $this->carrier_word($input, true);

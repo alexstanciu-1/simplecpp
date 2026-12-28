@@ -90,6 +90,7 @@
   },
   "services": [
     "authored-result-string",
+    "authored-result-int",
     "authored-root-throw",
     "storage:i64",
     "storage:u64",

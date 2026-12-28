@@ -53,6 +53,11 @@ trait Lowered_Errors
 		return $this->requirements?->provides('authored-result-string') ?? false;
 	}
 
+	private function authored_word_result(): bool
+	{
+		return $this->requirements?->provides('authored-result-int') ?? false;
+	}
+
 	private function exception_operand(ast_expression $operand): bool
 	{
 		return self::error_type($operand->type_def()) === 'exception' || ($operand instanceof ast_this_expression && $this->exception_receiver !== null);
@@ -129,6 +134,8 @@ trait Lowered_Errors
 		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
 			if ($exact && self::string_result_carrier($e->receiver->type_def())) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->runtime_carrier_operand($e->receiver), 1]));
+			} elseif ($this->authored_word_result() && self::error_type($e->receiver->type_def()) === 'result_int64') {
+				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->error_value($e->receiver, 'result_int64'), 1]));
 			} else $this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($binding, $e, $slot));
 		} elseif ($same && $e instanceof ast_call_expression && $e->has_direct_signature()
 			&& ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding

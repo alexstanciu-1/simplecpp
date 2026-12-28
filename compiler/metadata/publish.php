@@ -102,6 +102,12 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 		'homogeneous_coalescing' => true,
 	];
+	if (in_array('authored-result-int', $facts['services'], true)) $carriers[] = $families['result'] + [
+		'family' => 'result', 'name' => 'result_int64', 'payload' => 'int64', 'header' => '',
+		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
+		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+		'checked_payload_operators' => true,
+	];
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,

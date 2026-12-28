@@ -145,8 +145,10 @@ trait Lowered_Returns
 		}
 		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
 			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
-			if ($this->finalizers && $value->type === 'result_string' && $this->authored_text_result() && $statement->value instanceof ast_name_expression) {
-				$snapshot = $this->native_value_slot('result_string');
+			if ($this->finalizers && $statement->value instanceof ast_name_expression
+				&& (($value->type === 'result_string' && $this->authored_text_result())
+					|| ($value->type === 'result_int64' && $this->authored_word_result()))) {
+				$snapshot = $this->native_value_slot($value->type);
 				$this->function->define(scalar_opcode::error_assign, [$snapshot, $value]);
 				$value = $snapshot;
 			}

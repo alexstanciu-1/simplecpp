@@ -15,6 +15,7 @@ require_once __DIR__ . '/mutation.php';
 require_once __DIR__ . '/text.php';
 require_once __DIR__ . '/nullable.php';
 require_once __DIR__ . '/text_result.php';
+require_once __DIR__ . '/word_result.php';
 require_once __DIR__ . '/root_error.php';
 require_once __DIR__ . '/generators.php';
 
@@ -31,6 +32,7 @@ final class Llvm2_Renderer
 	use Llvm2_Text;
 	use Llvm2_Nullable;
 	use Llvm2_Text_Result;
+	use Llvm2_Word_Result;
 	use Llvm2_Root_Error;
 	use Llvm2_Numeric;
 	use Llvm2_Keys;
@@ -147,6 +149,12 @@ final class Llvm2_Renderer
 			$ops = $this->text_result_ops();
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
 		}
+		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_int64') {
+			$transfer = "  $id = load {i64, i64}, ptr $v\n"
+				. "  $id.payload = extractvalue {i64, i64} $id, 0\n  $id.state = extractvalue {i64, i64} $id, 1\n"
+				. $this->word_result_reset($v);
+			return $transfer . $this->drops() . $this->delivery->send("$id.state", "$id.payload");
+		}
 		if ($kind === scalar_return::string_transfer || $kind === scalar_return::string) {
 			$ops = $this->text_ops();
 			return "  call void $ops.init(ptr %out)\n"
@@ -234,6 +242,7 @@ final class Llvm2_Renderer
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string' => $this->text_result_type(),
+				'result_int64' => '{i64, i64}',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'cursor_frame' => $this->cursor_frame(),
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
@@ -359,6 +368,8 @@ final class Llvm2_Renderer
 				$type = $this->text_result_type();
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
 				$publish = "  store i64 $call, ptr $id\n";
+			} elseif ($s->output === 'result_int64') {
+				$publish = "  store {i64, i64} $call, ptr $id\n";
 			}
 			$rollback = '';
 			if (isset($this->function->staged_storage[$out])) {
@@ -371,10 +382,11 @@ final class Llvm2_Renderer
 			}
 			return $load . "  $call = call " . $this->signature($s, $args, $out, $target) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-				. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . $layout->read($call, $step->result);
+				. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . ($s->output === 'result_int64' ? '' : $layout->read($call, $step->result));
 		}
 		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;
 		if (($result = $this->text_result_instruction($step, $id)) !== null) return $result;
+		if (($result = $this->word_result_instruction($step, $id)) !== null) return $result;
 		if (($error = $this->root_error_instruction($step, $id)) !== null) return $error;
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);

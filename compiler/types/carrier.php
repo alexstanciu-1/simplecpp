@@ -242,6 +242,11 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $payload;
 	}
 
+	public function checked_payload_operators(): bool
+	{
+		return false;
+	}
+
 	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
 	{
 		return null;
@@ -346,6 +351,15 @@ abstract class carrier_type_definition extends type_definition implements presen
 			default => $type->operand_payload() === type_bool::instance() ? [$present, $value] : null,
 		};
 		return [$present, $value, $boolean];
+	}
+}
+
+/** Published eager operators check this result before reading its payload. */
+trait checked_payload_operators
+{
+	public function checked_payload_operators(): bool
+	{
+		return true;
 	}
 }
 

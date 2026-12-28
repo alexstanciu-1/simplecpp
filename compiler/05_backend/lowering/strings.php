@@ -786,12 +786,14 @@ trait Lowered_String_Output
 			return;
 		}
 		$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
-		if ($slot->type === 'result_string' && $this->authored_text_result()) {
+		if (($slot->type === 'result_string' && $this->authored_text_result())
+			|| ($slot->type === 'result_int64' && $this->authored_word_result())) {
 			$this->begin_flow();
 			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
 			$this->short_selection($present, function () use ($slot) {
-				$payload = new scalar_place($this->function->define(scalar_opcode::result_payload, [$slot, 1]), 'string');
-				$this->function->instructions[] = new lowered_string_echo($payload);
+				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, 1]);
+				if ($slot->type === 'result_string') $this->function->instructions[] = new lowered_string_echo(new scalar_place($payload, 'string'));
+				else $this->function->define(scalar_opcode::echo_int, [$payload]);
 			}, function () use ($slot) {
 				$error = $this->native_value_slot('exception');
 				$this->function->define(scalar_opcode::result_error, [$error, $slot]);

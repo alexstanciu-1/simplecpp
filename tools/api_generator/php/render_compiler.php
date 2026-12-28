@@ -665,7 +665,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             if (in_array($carrier['payload'], $provided, true)) $precompiled[$storage] = true;
         }
     }
-    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($carrierPolicy, $promotions, $binary);
+    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality(
+        $carrierPolicy, $promotions, $binary, in_array(true, array_column($intrinsics['carriers'] ?? [], 'checked_payload_operators'), true));
     $literalCases = array_merge($literalCases, $carrierLiterals);
     $genericCases = [];
     if ($vectorFamily !== null) $genericCases[$vectorFamily] = $vectorCases;

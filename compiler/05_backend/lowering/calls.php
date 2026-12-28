@@ -59,7 +59,9 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
-		if ($this->authored_text_result() && $site->runtime_binding() instanceof result_error_function && self::string_result_carrier($site->receiver->type_def())) {
+		if ($site->runtime_binding() instanceof result_error_function
+			&& (($this->authored_text_result() && self::string_result_carrier($site->receiver->type_def()))
+				|| ($this->authored_word_result() && self::error_type($site->receiver->type_def()) === 'result_int64'))) {
 			$this->scoped(fn() => $this->error_value($site, 'exception'));
 			return;
 		}
@@ -611,9 +613,10 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
-		if ($this->authored_text_result() && $signature->output === 'result_string') {
-			if ($destination === null) return $this->error_value($site, 'result_string');
-			$fresh = $this->native_value_slot('result_string');
+		if (($signature->output === 'result_string' && $this->authored_text_result())
+			|| ($signature->output === 'result_int64' && $this->authored_word_result())) {
+			if ($destination === null) return $this->error_value($site, $signature->output);
+			$fresh = $this->native_value_slot($signature->output);
 			if ($callee?->has_receiver()) $this->method_call($site, $signature, $fresh);
 			else $this->bound_call($site, $signature, $fresh);
 			$this->function->define(scalar_opcode::collection_move_replace, [$destination, $fresh]);

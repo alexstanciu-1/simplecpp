@@ -82,6 +82,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
             '@ordinary_presence@' => $presence ? ' implements ordinary_presence_type' : '',
             '@storage_traits@' => ($storable && isset($writes[$strategy]) ? "\tuse writable_nullable_payload;\n" : '')
                 . (($carrier['homogeneous_coalescing'] ?? false) ? "\tuse homogeneous_coalescing;\n" : '')
+                . (($carrier['checked_payload_operators'] ?? false) ? "\tuse checked_payload_operators;\n" : '')
                 . ($storable && isset($runtime['vectors']) ? "\tuse collection_specializations;\n" : '')
                 . ($storable ? "\tuse concrete_value_storage;\n\n" : ''),
             '@instance_field@' => $carrier['instance_field'] ? 'true' : 'false',
@@ -106,7 +107,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
 }
 
 /** Publish shared operand participation and the equality group that consumes it. */
-function compilerPeerEquality(mixed $carriers, array $promotions, array $binary): string {
+function compilerPeerEquality(mixed $carriers, array $promotions, array $binary, bool $checkedPayloadOperators = false): string {
     $template = readFile(__DIR__ . '/../templates/carriers/peer_equality.php.tpl');
     $rule = $carriers->peer_equality ?? null;
     $participation = $carriers->operand_participation ?? null;
@@ -122,7 +123,8 @@ function compilerPeerEquality(mixed $carriers, array $promotions, array $binary)
     $projection = "\treturn \$type->operand_payload();";
     if (count($published) !== count(CARRIER_FAMILIES)) {
         $families = implode(', ', $published);
-        $projection = "\tif (\$type instanceof carrier_type_definition && !in_array(\$type->family, [$families], true)) return null;\n" . $projection;
+        $checked = $checkedPayloadOperators ? ' && !$type->checked_payload_operators()' : '';
+        $projection = "\tif (\$type instanceof carrier_type_definition && !in_array(\$type->family, [$families], true)$checked) return null;\n" . $projection;
     }
     $template = str_replace('@projection@', $projection, $template);
     if ($rule === null) return str_replace('@dispatch@', "\treturn null;", $template);

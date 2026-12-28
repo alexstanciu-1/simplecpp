@@ -70,7 +70,7 @@ final class Llvm2_Return
 	}
 
 	/** STATIC METHODS */
-	/** Reserved for the physical carrier probe until authored result bindings are qualified. */
+	/** A scalar result carries the full word and a distinct ordinary failure alternative. */
 	public static function compact_word(): self
 	{
 		return new self('i64', alternatives: true);
@@ -85,6 +85,7 @@ final class Llvm2_Return
 	{
 		if ($s->shared) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
+		if ($s->output === 'result_int64') return self::compact_word();
 		if ($s->output === 'result_string') return new self(null, true, alternatives: true);
 		if ($s->string_result() || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return self::direct($s->void, $direct_record ?? 'i64');

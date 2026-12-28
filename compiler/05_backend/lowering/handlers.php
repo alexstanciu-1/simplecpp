@@ -163,7 +163,8 @@ trait Lowered_Handlers
 			$kind = scalar_return::sequence_transfer;
 		}
 		elseif ($kind === scalar_return::result && (carrier_storage::reserved_layout($frame->saved->type) !== null
-			|| ($frame->saved->type === 'result_string' && $this->authored_text_result()))) {
+			|| ($frame->saved->type === 'result_string' && $this->authored_text_result())
+			|| ($frame->saved->type === 'result_int64' && $this->authored_word_result()))) {
 			$this->function->define(scalar_opcode::collection_move_replace, [$frame->saved, $value]);
 		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);

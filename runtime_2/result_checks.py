@@ -1,4 +1,4 @@
-"""Cross-unit correctness and cleanup for authored Runtime 2 text results."""
+"""Cross-unit correctness and cleanup for authored Runtime 2 results."""
 
 PRODUCER = r'''function authored_text(int $mode):result<string> {
     if ($mode === 0) { return ""; }
@@ -100,7 +100,7 @@ return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary
             ('reference', 'function unsupported(result<string> &$r):void {}', 'Result parameters are unavailable'),
             ('field', 'struct X { public result<string> $member; }', 'Result protocols cannot be stored'),
             ('nullable_result', 'function unsupported():result<?string> {return null;}', 'Unavailable runtime specialization'),
-            ('other_payload', 'function unsupported():result<int> {return 1;}', 'Unavailable runtime specialization'),
+            ('other_payload', 'function unsupported():result<bool> {return true;}', 'Unavailable runtime specialization'),
             ('subclass', 'class Child extends Exception{} function unsupported():result<string> { return new Child(); }',
              'Unavailable runtime service: exceptions'),
         ):
@@ -218,3 +218,89 @@ finally {{ echo $kept; }}''', 1, out, err, name='installed_text_' + mode)
     finally:
         module.clear()
         module.update(saved)
+
+
+def words(case, verify_ir, inject, work, module, build):
+    source = work / 'app' / 'word_result_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''
+function make_word(int $word):result<int> {
+    if ($word === -1) { return new Exception("ordinary failure"); }
+    return $word;
+}
+function forward_word(int $word):result<int> { return make_word($word); }
+function pending_word(int $word, int $divisor):result<int> {
+    $result = forward_word($word);
+    try { return $result; }
+    finally { echo is_success($result), 8 / $divisor; }
+}
+''')
+    try:
+        # Keep the frozen owner.result spelling, including implicit checked arithmetic.
+        case('owner_result', 'function f():result<int>{return 4;}$r=f();echo is_success($r),$r+2;', out='true6')
+        case('word_result_values', '''
+$kept int = 17;
+$result = forward_word(-1);
+take($kept, $error, $ok) = $result;
+if ($ok || $kept !== 17 || is_success($result)) { return 1; }
+if ($error->get_message() !== "ordinary failure" || $result->error()->get_message() !== "ordinary failure") { return 2; }
+if (is_success($result) && $result > 0) { return 6; }
+if (match ($result) { 0 => "zero", default => "failed" } !== "failed") { return 7; }
+take($kept, $error, $ok) = pending_word(0, 2);
+if (!$ok || $error || $kept !== 0) { return 3; }
+take($kept, $error, $ok) = pending_word(-1, 2);
+if ($ok || !$error || $kept !== 0) { return 4; }
+if (forward_word(-9223372036854775807 - 1) !== -9223372036854775807 - 1) { return 5; }
+take($kept) = forward_word(9223372036854775807);
+echo $kept;
+forward_word(-1);
+''', out='true4false49223372036854775807')
+        case('word_result_cancel', '''
+$kept int = 17;
+try { take($kept) = pending_word(-1, 0); }
+finally { echo "|", $kept; }
+''', code=1, out='false|17', err='division_by_zero\n')
+        case('word_result_order', '''
+function later():int { echo "later"; return 2; }
+$kept int = 17;
+try { $kept = forward_word(-1) + later(); }
+finally { echo $kept; }
+''', code=1, out='17', err='ordinary failure\n')
+        case('word_result_compare_order', '''
+function later():int { echo "later"; return 2; }
+try { echo forward_word(-1) === later(); }
+finally { echo "done"; }
+''', code=1, out='done', err='ordinary failure\n')
+        case('word_result_cast', '''
+$kept int = 17;
+try { $kept = (int)forward_word(-1); }
+finally { echo $kept; }
+''', code=1, out='17', err='ordinary failure\n')
+        case('word_result_acquisition', '''
+$kept int = 17;
+try { take($kept) = forward_word(-1); }
+finally { echo $kept; }
+''', out='17')
+        verify_ir('word_result_acquisition', 1, '17', 'allocation_failed\n', lambda ir: inject(ir, 1), provider=True)
+        case('word_result_no_error', 'forward_word(0)->error();', code=1, err='result_no_error\n')
+        units = list((work / 'word_result_values' / 'gen').glob('llvm-*.ll'))
+        joined = '\n'.join(path.read_text() for path in units)
+        assert 'define { i64, i64 } @fn_make_word(i64 %p0)' in joined
+        assert 'declare { i64, i64 } @fn_forward_word(i64 %p0)' in joined
+        assert 'call { i64, i64 } @fn_forward_word(' in joined
+        assert 'trunc i64 %call.' in joined and 'ptr @root.error.finish' in joined
+        assert '@text.result.deliver' not in joined
+
+        for name, denied, witness in (
+            ('parameter', 'function unsupported(result<int> $r):void {}', 'Result parameters are unavailable'),
+            ('field', 'struct X { public result<int> $member; }', 'Result protocols cannot be stored'),
+            ('copy', '$r=forward_word(0);$copy=$r;', 'Cannot copy a whole result'),
+            ('argument', 'function plain(int $value):void {} plain(forward_word(0));', 'Extract the result payload'),
+            ('coalesce', 'echo forward_word(-1) ?? 3;', 'Coalescing requires a nullable payload'),
+        ):
+            build(denied, name=f'deny_authored_word_{name}', reject=witness)
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()

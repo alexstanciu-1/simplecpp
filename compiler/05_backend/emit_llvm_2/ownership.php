@@ -465,6 +465,8 @@ IR;
 			} elseif ($action->destructor === builtin_drop::unique && $action->receiver->exact_owner?->direct) {
 				$drop = $this->unique_disposal($action->receiver->exact_owner);
 				$text .= "  $id = load ptr, ptr %$action->name\n  store ptr null, ptr %$action->name\n  call void $drop(ptr $id)\n";
+			} elseif ($action->destructor === builtin_drop::result_int64) {
+				$text .= $this->drop_word_result("%$action->name", $id);
 			} elseif ($action->destructor === builtin_drop::result_string) {
 				$ops = $this->text_result_ops();
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
