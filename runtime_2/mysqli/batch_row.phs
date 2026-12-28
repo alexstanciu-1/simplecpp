@@ -1,0 +1,145 @@
+class MySqliBatchColumn {
+    private int $token = 0;
+
+    public function initialize(int $kind, int $rows): void {
+        $this->token = db_native_batch_column_new($kind, $rows);
+    }
+
+    public function set_int(int $row, int $value): void {
+        db_native_batch_column_int($this->token, $row, $value);
+    }
+
+    public function set_real(int $row, float $value): void {
+        db_native_batch_column_real($this->token, $row, $value);
+    }
+
+    public function set_text(int $row, const string &$value): void {
+        db_native_batch_column_text($this->token, $row, $value);
+    }
+
+    public function set_null(int $row): void {
+        db_native_batch_column_null($this->token, $row);
+    }
+
+    public function stage(int $row, int $capture, int $index): void {
+        db_native_batch_stage($this->token, $row, $capture, $index);
+    }
+
+    public function __destruct() { db_native_batch_column_drop($this->token); }
+}
+
+class MySqliBatch {
+    private vector<MySqliBatchColumn> $columns = [];
+    public private(set) int $rows = 0;
+
+    public function size(): int { return count($this->columns); }
+
+    private function accepts(int $rows): bool {
+        return $rows > 0 && $rows <= 4294967295 && ($this->rows === 0 || $this->rows === $rows);
+    }
+
+    private function append(MySqliBatchColumn $column, int $rows): void {
+        $this->columns[] = $column;
+        $this->rows = $rows;
+    }
+
+    public function add_ints(const vector<int> &$values): bool {
+        $rows = count($values);
+        if (!$this->accepts($rows)) { return false; }
+        $column = new MySqliBatchColumn();
+        $column->initialize(105, $rows);
+        for ($row = 0; $row < $rows; ++$row) { $column->set_int($row, $values[$row]); }
+        $this->append($column, $rows);
+        return true;
+    }
+
+    public function add_floats(const vector<float> &$values): bool {
+        $rows = count($values);
+        if (!$this->accepts($rows)) { return false; }
+        $column = new MySqliBatchColumn();
+        $column->initialize(100, $rows);
+        for ($row = 0; $row < $rows; ++$row) { $column->set_real($row, $values[$row]); }
+        $this->append($column, $rows);
+        return true;
+    }
+
+    public function add_text(const vector<string> &$values, int $kind): bool {
+        $rows = count($values);
+        if (!$this->accepts($rows)) { return false; }
+        $column = new MySqliBatchColumn();
+        $column->initialize($kind, $rows);
+        for ($row = 0; $row < $rows; ++$row) {
+            $value = $values[$row];
+            $column->set_text($row, $value);
+        }
+        $this->append($column, $rows);
+        return true;
+    }
+
+    public function set_null(int $column, int $row): bool {
+        if ($column < 0 || $column >= $this->size() || $row < 0 || $row >= $this->rows) { return false; }
+        $owner = $this->columns[$column];
+        $owner->set_null($row);
+        return true;
+    }
+
+    public function stage_row(int $row, int $capture, int $columns): void {
+        for ($index = 0; $index < $columns; ++$index) {
+            $column = $this->columns[$index];
+            $column->stage($row, $capture, $index);
+        }
+    }
+
+    public function clear(): void {
+        $this->columns->clear();
+        $this->rows = 0;
+    }
+}
+
+struct mysqli_batch {
+    private ?MySqliBatch $batch;
+
+    public function adopt(MySqliBatch $batch): void { $this->batch = $batch; }
+    public static function owner(const mysqli_batch &$batch): ?MySqliBatch { return $batch->batch; }
+}
+
+export function db_batch(): mysqli_batch {
+    $batch mysqli_batch;
+    $batch->adopt(new MySqliBatch());
+    return move($batch);
+}
+
+export function db_batch_add_ints(const mysqli_batch &$batch, const vector<int> &$values): bool {
+    $owner = mysqli_batch::owner($batch);
+    return $owner !== null && $owner->add_ints($values);
+}
+
+export function db_batch_add_floats(const mysqli_batch &$batch, const vector<float> &$values): bool {
+    $owner = mysqli_batch::owner($batch);
+    return $owner !== null && $owner->add_floats($values);
+}
+
+export function db_batch_add_strings(const mysqli_batch &$batch, const vector<string> &$values): bool {
+    $owner = mysqli_batch::owner($batch);
+    return $owner !== null && $owner->add_text($values, 115);
+}
+
+export function db_batch_add_blobs(const mysqli_batch &$batch, const vector<string> &$values): bool {
+    $owner = mysqli_batch::owner($batch);
+    return $owner !== null && $owner->add_text($values, 98);
+}
+
+export function db_batch_set_null(const mysqli_batch &$batch, int $column, int $row): bool {
+    $owner = mysqli_batch::owner($batch);
+    return $owner !== null && $owner->set_null($column, $row);
+}
+
+export function db_batch_clear(const mysqli_batch &$batch): void {
+    $owner = mysqli_batch::owner($batch);
+    if ($owner !== null) { $owner->clear(); }
+}
+
+export function db_execute_batch_row(const mysqli_stmt &$stmt, const mysqli_batch &$batch, int $row): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner !== null && $owner->execute_batch_row(mysqli_batch::owner($batch), $row);
+}

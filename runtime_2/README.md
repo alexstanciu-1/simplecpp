@@ -796,6 +796,12 @@ named `vector<int>`, a checked offset and count, and a scalar tail. It
 borrows the current vector after operand evaluation and continues to
 support prepared typed cursors after the caller releases the vector.
 
+The batch-row generation adds `mysqli_batch`, its typed column methods,
+`set_null` and `clear`, and `mysqli_stmt::execute_batch_row` with the
+matching general aliases. Columns retain snapshots of the input vectors.
+A selected row runs through ordinary prepared execution. Bulk
+`execute_batch` remains outstanding.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

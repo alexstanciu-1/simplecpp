@@ -786,10 +786,18 @@ final class type_availability
 			'direct_float'=>[[$word, $word], type_float64::instance(), 0, 0],
 			'direct_string'=>[[$word, $word], $text, 0, 0],
 			'retained_stage'=>[[$text, $word, $word, $word], $word, 1, 0],
-			'retained_drop'=>[[$word], type_void::instance(), 0, 0],
+			'bind_storage_drop'=>[[$word], type_void::instance(), 0, 0],
 			'retained_capture'=>[[$word], $word, 0, 0],
-			'retained_execute'=>[[$word, $word], $word, 0, 0],
+			'bound_execute'=>[[$word, $word], $word, 0, 0],
 			'id_slice_execute'=>[[$word, $word, $word, $word, $text, $word, $word], $word, 16, 0],
+			'batch_column_new'=>[[$word, $word], $word, 0, 0],
+			'batch_column_drop'=>[[$word], type_void::instance(), 0, 0],
+			'batch_column_int'=>[[$word, $word, $word], type_void::instance(), 0, 0],
+			'batch_column_real'=>[[$word, $word, type_float64::instance()], type_void::instance(), 0, 0],
+			'batch_column_text'=>[[$word, $word, $text], type_void::instance(), 4, 0],
+			'batch_column_null'=>[[$word, $word], type_void::instance(), 0, 0],
+			'batch_row_new'=>[[$word], $word, 0, 0],
+			'batch_stage'=>[[$word, $word, $word, $word], type_void::instance(), 0, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -835,44 +843,58 @@ final class type_availability
 			$binding = $this->runtime_mysqli[$key][0] ?? null;
 			return ($binding?->parameters[0] ?? null) === $type ? $binding : null;
 		}
-		$operation = $type->name === 'mysqli_stmt' ? match ($surface) {
-			'method' => match ($name) {
-				'execute', 'close', 'get_result', 'open_typed_cursor' => 'db_statement_' . $name,
+		$operation = match ($type->name) {
+			'mysqli_stmt' => match ($surface) {
+				'method' => match ($name) {
+					'execute', 'close', 'get_result', 'open_typed_cursor' => 'db_statement_' . $name,
+					'execute_batch_row' => 'db_execute_batch_row',
+					default => null,
+				},
+				'field' => match ($name) {
+					'errno', 'errno_code' => 'db_stmt_errno_code',
+					'error', 'insert_id', 'affected_rows' => 'db_stmt_' . $name,
+					default => null,
+				},
 				default => null,
 			},
-			'field' => match ($name) {
-				'errno', 'errno_code' => 'db_stmt_errno_code',
-				'error', 'insert_id', 'affected_rows' => 'db_stmt_' . $name,
+			'mysqli_cursor' => match ($surface) {
+				'method' => match ($name) {
+					'advance', 'is_null', 'get_int', 'get_float', 'get_string', 'close' => 'db_cursor_' . $name,
+					default => null,
+				},
+				'field' => match ($name) {
+					'errno', 'error' => 'db_cursor_' . $name,
+					default => null,
+				},
 				default => null,
 			},
-			default => null,
-		} : ($type->name === 'mysqli_cursor' ? match ($surface) {
-			'method' => match ($name) {
-				'advance', 'is_null', 'get_int', 'get_float', 'get_string', 'close' => 'db_cursor_' . $name,
+			'mysqli_batch' => match ($surface) {
+				'new' => $name === 'mysqli_batch' ? 'db_batch' : null,
+				'method' => match ($name) {
+					'add_ints', 'add_floats', 'add_strings', 'add_blobs', 'set_null', 'clear' => 'db_batch_' . $name,
+					default => null,
+				},
 				default => null,
 			},
-			'field' => match ($name) {
-				'errno', 'error' => 'db_cursor_' . $name,
+			default => match ($surface) {
+				'new' => match ($name) {
+					'mysqli' => 'db_handle',
+					'mysqli_layout' => 'db_cursor_layout',
+					default => null,
+				},
+				'method' => match ($name) {
+					'query', 'prepare', 'open_typed_cursor', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
+					default => null,
+				},
+				'field' => match ($name) {
+					'errno' => 'db_errno_code',
+					'num_rows' => 'db_result_num_rows',
+					'connect_errno', 'connect_error', 'errno_code', 'error', 'insert_id', 'affected_rows' => 'db_' . $name,
+					default => null,
+				},
 				default => null,
 			},
-			default => null,
-		} : match ($surface) {
-			'new' => match ($name) {
-				'mysqli' => 'db_handle',
-				'mysqli_layout' => 'db_cursor_layout',
-				default => null,
-			},
-			'method' => match ($name) {
-				'query', 'prepare', 'open_typed_cursor', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
-				default => null,
-			},
-			'field' => match ($name) {
-				'errno' => 'db_errno_code',
-				'num_rows' => 'db_result_num_rows',
-				'connect_errno', 'connect_error', 'errno_code', 'error', 'insert_id', 'affected_rows' => 'db_' . $name,
-				default => null,
-			},
-		});
+		};
 		$source = $operation === null ? null : ($this->runtime_mysqli[$operation][0] ?? null);
 		$owner = $surface === 'new' ? $source?->return_type_def() : ($source?->parameters[0] ?? null);
 		return $owner === $type ? $source : null;

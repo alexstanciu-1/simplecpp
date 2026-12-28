@@ -28,6 +28,8 @@ parser.add_argument('--native-direct-cursor', type=Path)
 parser.add_argument('--native-direct-locale', type=Path)
 parser.add_argument('--native-retained-slots', type=Path)
 parser.add_argument('--native-id-slice', type=Path)
+parser.add_argument('--native-batch-row', type=Path)
+parser.add_argument('--prior-id-slices', type=Path)
 parser.add_argument('--prior-retained-slots', type=Path)
 parser.add_argument('--prior-direct-cursors', type=Path)
 parser.add_argument('--prior-prepared-cursors', type=Path)
@@ -129,6 +131,8 @@ retained = app('mysqli PHP retained slots', (here/'retained_slots.phs').read_tex
 retained_fault = app('mysqli retained slot denial', (here/'retained_slot_denial.phs').read_text())
 id_slice = app('mysqli ID slice', (here/'id_slice.phs').read_text(), sources=['main.phs', 'id_slice_rows.phs'])
 shutil.copyfile(here/'id_slice_rows.phs', id_slice/'id_slice_rows.phs')
+batch_row = app('mysqli batch row', (here/'batch_row.phs').read_text())
+batch_fault = app('mysqli batch row denial', (here/'batch_row_denial.phs').read_text())
 original = json.loads(catalog.read_bytes())
 assert 'mysqli' not in original['modules']
 run(launch, 'check', project, code=1, stderr=b'Unknown submodule: runtime::mysqli')
@@ -140,7 +144,7 @@ metadata = package/generation/'interface.json'
 report = json.loads(metadata.read_bytes())
 assert hashlib.sha256(metadata.read_bytes()).hexdigest() == generation
 status_fields = [['autocommit', 'bool_t'], ['available', 'bool_t'], ['in_transaction', 'bool_t']]
-assert report['records'] == {key:{'storage':'nullable-shared-owner-v3'} for key in ('mysqli','mysqli_cursor','mysqli_layout','mysqli_result','mysqli_stmt')} | {
+assert report['records'] == {key:{'storage':'nullable-shared-owner-v3'} for key in ('mysqli','mysqli_batch','mysqli_cursor','mysqli_layout','mysqli_result','mysqli_stmt')} | {
     'mysqli_transaction_state':{'storage':'inline-readonly-managed-v1', 'fields':status_fields},
 }
 assert report['functions']['db_transaction_status']['result'] == 'inline<mysqli_transaction_state>'
@@ -159,6 +163,14 @@ assert 'mysqli-prepared-cursor-v1' in report['services']
 assert 'mysqli-retained-slot-proof-v1' in report['services']
 assert report['functions']['db_id_slice_bridge']['abi'] == 'ordinary-opaque-record-v1'
 assert 'mysqli-id-slice-v1' in report['services']
+assert report['functions']['db_batch_add_floats']['parameters'][1] == {
+    'name':'values', 'mode':'readonly_reference', 'type':'vector<float64>',
+}
+assert report['functions']['db_batch_add_floats']['abi'] == 'ordinary-opaque-record-v1'
+assert report['functions']['db_batch_clear']['result'] == 'void'
+assert report['functions']['db_execute_batch_row']['result'] == 'bool'
+assert 'db_execute_batch' not in report['functions']
+assert report['requires'].get('collections')
 assert 'boxed-table-archive-v1' not in report['services']
 assert 'composed-elements' in report['services']
 assert report['functions']['db_query']['abi'] == 'ordinary-opaque-record-v1'
@@ -173,6 +185,8 @@ hook = work/'mysqli.so'
 run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
 retained_hook = work/'retained.so'
 run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'retained_slot_interpose.c', '-o', retained_hook)
+batch_hook = work/'batch-row.so'
+run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'batch_row_interpose.c', '-o', batch_hook)
 connection_defaults = (
     b'127.0.0.1|||-|3306|-|0\n'
     b'host|||-|3306|-|0\n'
@@ -257,6 +271,22 @@ def check_direct_locale(executable, sock):
     }) == b'prior|retry'
 
 
+def check_batch_row(executable, sock):
+    trace = b'10 binds 10 executes 0 array-mode sets 0/0 text copies 0 denial\n'
+    assert run(executable, sock, stderr=trace, extra_env={
+        'LD_PRELOAD':str(batch_hook), 'SCPP_MYSQLI_BATCH_ROW':'trace',
+    }) == b'snapshot|pending|alias|empty|detached|retry|retained'
+
+
+def batch_denial(executable, sock):
+    for reason, trace, prior in (
+        ('column', b'1 binds 1 executes 0 array-mode sets 1/1 text copies 1 denial', b'prior-column|retry'),
+        ('row', b'2 binds 2 executes 0 array-mode sets 0/0 text copies 1 denial', b'prior-row|retry'),
+    ):
+        assert run(executable, reason, sock, code=1, stderr=b'allocation_failed\n' + trace + b'\n',
+                   extra_env={'LD_PRELOAD':str(batch_hook), 'SCPP_MYSQLI_BATCH_ROW':reason}) == prior
+
+
 sources = stage/'mysqli'
 moved = sources.rename(work/'detached authoring source')
 try:
@@ -264,6 +294,8 @@ try:
         cursor_trace = b'streamed|drained|alias|range|multi|final|counted'
         retained_trace = b'current|binary|rollback|rebind|retry|closed'
         slice_trace = b'frozen|ordered|released|null|bounds|retry|receiver|diagnostics|retained'
+        if args.native_batch_row:
+            check_batch_row(args.native_batch_row.resolve(), sock)
         if args.native_id_slice:
             assert run(args.native_id_slice.resolve(), sock) == slice_trace
         if args.native_retained_slots:
@@ -293,6 +325,8 @@ try:
         if args.native_prepared_allocation:
             prepared_denial(args.native_prepared_allocation.resolve(), sock, native=True)
         for mode in ('debug', 'release'):
+            check_batch_row(build(batch_row, archive, mode), sock)
+            batch_denial(build(batch_fault, archive, mode), sock)
             assert run(build(id_slice, archive, mode), sock) == slice_trace
             assert run(build(retained, archive, mode), sock) == retained_trace
             executable = build(retained_fault, archive, mode)
@@ -375,6 +409,43 @@ echo "detached|typed";
 ''', dependencies={'runtime-mysqli':{'path':str(detached)}})
         assert run(build(detached_cursor, detached/generation/archive.name), sock) == b'detached|typed'
 
+        detached_batch = app('ordinary typed batch client', '''
+$cli = cli_arguments();
+$host = "localhost";
+$user = "root";
+$empty = "";
+$socket = $cli[1];
+$db mysqli = db_connect($host, $user, $empty, $empty, 0, $socket);
+$sql = "SELECT ?,?";
+$stmt mysqli_stmt = db_prepare($db, $sql);
+$batch = db_batch();
+$floats vector<float> = [2.5];
+$values vector<string> = ["binary\\0value"];
+if (!db_batch_add_floats($batch, $floats) || !db_batch_add_blobs($batch, $values)
+    || !db_execute_batch_row($stmt, $batch, 0)) { return 81; }
+db_batch_clear($batch);
+$rows mysqli_result = db_statement_get_result($stmt);
+if (db_result_num_rows($rows) !== 1) { return 82; }
+echo "detached|batch-row";
+''', dependencies={'runtime-mysqli':{'path':str(detached)}})
+        assert run(build(detached_batch, detached/generation/archive.name), sock) == b'detached|batch-row'
+
+        if args.prior_id_slices:
+            prior = args.prior_id_slices.resolve()
+            old = (prior/'module.json').read_bytes()
+            pin = json.loads(old)['publication']
+            shutil.copytree(prior/pin, package/pin, dirs_exist_ok=True)
+            old_report = json.loads((package/pin/'interface.json').read_bytes())
+            old_archive, = old_report['archives']
+            try:
+                selection.write_bytes(old)
+                assert run(build(id_slice, package/pin/(old_archive + '.a')), sock) == slice_trace
+                run(launch, 'check', app('prior ID slices lack batch owner', 'db_batch();'),
+                    code=1, stderr=b'Unknown function: db_batch')
+            finally:
+                selection.write_bytes(selected)
+
+
         if args.prior_retained_slots:
             prior = args.prior_retained_slots.resolve()
             old = (prior/'module.json').read_bytes()
@@ -447,6 +518,12 @@ reject(lambda data: data['services'].remove('mysqli-id-slice-v1'),
        b'Incompatible Runtime 2 mysqli exports')
 reject(lambda data: data['functions']['db_id_slice_bridge']['parameters'][1].update(name='address'),
        b'Incompatible Runtime 2 mysqli exports')
+reject(lambda data: data['functions']['db_batch_add_ints']['parameters'][1].update(type='vector<float64>'),
+       b'Invalid parameter in db_batch_add_ints')
+reject(lambda data: data['functions']['db_batch_add_floats']['parameters'][1].update(type='vector<int64>'),
+       b'Invalid exported signature')
+reject(lambda data: data['functions']['db_batch_clear']['parameters'][0].update(name='other'),
+       b'Invalid exported signature')
 damaged = archive.read_bytes()
 try:
     archive.write_bytes(b'changed')
@@ -459,7 +536,7 @@ try:
     run(launch, 'check', project, code=1, stderr=b'archive')
 finally:
     absent.rename(archive)
-build(id_slice, archive)
+build(batch_row, archive)
 
 for name, text, failure, options in (
     ('private connector', 'db_native_init();', b'Unknown function: db_native_init', {}),
@@ -477,6 +554,12 @@ for name, text, failure, options in (
     ('private cursor check', 'db_cursor_require_nonempty(true);', b'Unknown function: db_cursor_require_nonempty', {}),
     ('readonly cursor property', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $cursor mysqli_cursor = $stmt->open_typed_cursor(new mysqli_layout("i")); $cursor->errno = 5;', b'read-only', {}),
     ('deferred packed execute', 'db_execute();', b'Unknown function: db_execute', {}),
+    ('deferred array execute', 'db_execute_batch();', b'Unknown function: db_execute_batch', {}),
+    ('deferred PHP array execute', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); '
+     '$stmt->execute_batch(new mysqli_batch());', b'Unknown method', {}),
+    ('private batch column', 'db_native_batch_column_new(105, 2);', b'Unknown function: db_native_batch_column_new', {}),
+    ('wrong batch vector kind', '$batch = new mysqli_batch(); $values vector<int> = [1]; $batch->add_floats($values);',
+     b'requires vector', {}),
     ('readonly statement property', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $stmt->errno = 5;',
      b'read-only', {}),
     ('general API required', 'db_connect();', b'Unknown function: db_connect', {'general_api':False}),
@@ -528,6 +611,10 @@ run(launch, 'check', app('raw archive ID slice bridge', raw_slice, dependencies=
 run(launch, 'check', app('raw ID slice host staging', 'db_native_id_slice_execute();'),
     code=1, stderr=b'Unknown function: db_native_id_slice_execute')
 
+
+build(app('PHP batch row without general API',
+          origin + '$b = new mysqli_batch(); $ids vector<float> = [2.5]; if ($b->add_floats($ids)) '
+          '{ $s->execute_batch_row($b,0); } $b->clear();', general_api=False), archive)
 
 php_only = app('mysqli PHP without general API', '''
 $db = new mysqli();
@@ -620,4 +707,4 @@ if args.prior_prepared_cursors:
 
 numeric = app('unrelated numeric client', 'echo 42;', dependencies={'runtime':{'modules':['numeric']}})
 assert run(build(numeric)) == b'42'
-print('mysqli detached results, typed cursors, retained slots, ID slices and prior pins verified')
+print('mysqli detached results, typed cursors, retained slots, ID slices, batch rows and prior pins verified')

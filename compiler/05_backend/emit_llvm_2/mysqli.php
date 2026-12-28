@@ -154,7 +154,7 @@ trait Llvm2_MySqli
 			'mysqli.init' => [[], 'i64'],
 			'mysqli.connect' => [['int', 'string', 'string', 'string', 'string', 'int', 'string'], 'i64'],
 			'mysqli.close', 'mysqli.free_result', 'mysqli.stmt_close', 'mysqli.stmt_free_result',
-			'mysqli.stmt_reader_close', 'mysqli.direct_dispose', 'mysqli.retained_drop' => [['int'], null],
+			'mysqli.stmt_reader_close', 'mysqli.direct_dispose', 'mysqli.bind_storage_drop', 'mysqli.batch_column_drop' => [['int'], null],
 			'mysqli.errno', 'mysqli.insert_id', 'mysqli.affected_rows', 'mysqli.num_rows',
 			'mysqli.begin_transaction', 'mysqli.commit', 'mysqli.rollback', 'mysqli.transaction_status',
 			'mysqli.stmt_init', 'mysqli.stmt_param_count', 'mysqli.stmt_execute', 'mysqli.stmt_errno',
@@ -162,11 +162,17 @@ trait Llvm2_MySqli
 			'mysqli.stmt_reader_width', 'mysqli.stmt_reader_next', 'mysqli.stmt_typed_next', 'mysqli.stmt_free_checked',
 			'mysqli.stmt_more_results', 'mysqli.stmt_next_result',
 			'mysqli.direct_reader', 'mysqli.direct_fields', 'mysqli.direct_more', 'mysqli.direct_next_result',
-			'mysqli.direct_clear', 'mysqli.retained_capture' => [['int'], 'i64'],
+			'mysqli.direct_clear', 'mysqli.retained_capture', 'mysqli.batch_row_new' => [['int'], 'i64'],
 			'mysqli.stmt_reader_type', 'mysqli.stmt_reader_null', 'mysqli.stmt_reader_real_bits' => [['int', 'int'], 'i64'],
 			'mysqli.stmt_reader' => [['int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string', 'mysqli.direct_string' => [['int', 'int'], 'string'],
-			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.retained_execute' => [['int', 'int'], 'i64'],
+			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.bound_execute',
+			'mysqli.batch_column_new' => [['int', 'int'], 'i64'],
+			'mysqli.batch_column_null' => [['int', 'int'], null],
+			'mysqli.batch_column_int' => [['int', 'int', 'int'], null],
+			'mysqli.batch_column_real' => [['int', 'int', 'float64_bits'], null],
+			'mysqli.batch_column_text' => [['int', 'int', 'string'], 'checked_void'],
+			'mysqli.batch_stage' => [['int', 'int', 'int', 'int'], null],
 			'mysqli.stmt_typed_float', 'mysqli.direct_float' => [['int', 'int'], 'double'],
 			'mysqli.retained_stage' => [['string', 'int', 'int', 'int'], 'i64'],
 			'mysqli.id_slice_execute' => [['int', 'int', 'int', 'int', 'string', 'int', 'int'], 'i64'],
@@ -178,7 +184,8 @@ trait Llvm2_MySqli
 			'mysqli.query' => [['int', 'string', 'int_ref'], 'i64'],
 		};
 		$output = $step->result;
-		if (array_column($step->arguments, 'kind') !== $inputs || $output?->type !== ($result === 'double' ? 'i64' : $result)) {
+		$storage = match ($result) {'double'=>'i64', 'checked_void'=>null, default=>$result};
+		if (array_column($step->arguments, 'kind') !== $inputs || $output?->type !== $storage) {
 			throw new \LogicException('Invalid Runtime 2 mysqli host signature');
 		}
 		$name = 'scpp_' . str_replace('.', '_', $step->operation);
@@ -195,7 +202,7 @@ trait Llvm2_MySqli
 					. "  $view.ptr = select i1 $view.empty, ptr $empty, ptr $view.data\n";
 				$arguments[] = "ptr $view.ptr";
 				$types[] = 'ptr';
-				if (in_array($step->operation, ['mysqli.query', 'mysqli.stmt_prepare', 'mysqli.direct_send'], true)) {
+				if (in_array($step->operation, ['mysqli.query', 'mysqli.stmt_prepare', 'mysqli.direct_send', 'mysqli.batch_column_text'], true)) {
 					$text .= "  $view.used = sub i64 $view.size, 1\n"
 						. "  $view.count = select i1 $view.empty, i64 0, i64 $view.used\n";
 					$arguments[] = "i64 $view.count";
@@ -213,9 +220,13 @@ trait Llvm2_MySqli
 			$types[] = 'ptr';
 			$arguments[] = "ptr $id.length.slot";
 		}
-		$type = match ($result) {'string' => 'ptr', null => 'void', default => $result};
+		$type = match ($result) {'string' => 'ptr', 'checked_void' => 'i64', null => 'void', default => $result};
 		$this->globals[$name] = "declare $type @$name(" . implode(', ', $types) . ")\n";
 		$call = "call $type @$name(" . implode(', ', $arguments) . ")\n";
+		if ($result === 'checked_void') {
+			return $text . "  $id.result = $call"
+				. "  $id.allocated = icmp ne i64 $id.result, 0\n" . $this->guard("$id.allocated", 'allocation_failed');
+		}
 		if ($output === null) return $text . "  $call";
 		if ($counted) {
 			$text .= "  $id.bytes = $call";
@@ -243,7 +254,8 @@ trait Llvm2_MySqli
 			$text .= "  $id.allocated = icmp ne i64 $id.result, -3\n"
 				. $this->guard("$id.allocated", 'allocation_failed');
 		}
-		if (in_array($step->operation, ['mysqli.direct_reader', 'mysqli.retained_stage', 'mysqli.retained_capture'], true)) {
+		if (in_array($step->operation, ['mysqli.direct_reader', 'mysqli.retained_stage', 'mysqli.retained_capture',
+			'mysqli.batch_column_new', 'mysqli.batch_row_new'], true)) {
 			$text .= "  $id.allocated = icmp ne i64 $id.result, 0\n"
 				. $this->guard("$id.allocated", 'allocation_failed');
 		}

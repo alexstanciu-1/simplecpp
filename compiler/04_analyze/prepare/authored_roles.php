@@ -833,7 +833,11 @@ final class Authored_Roles
 			ksort($records);
 			if (!in_array(Runtime_Requirements::MYSQLI_CURSOR, $package->services ?? [], true)) throw $invalid;
 		}
-		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47, 48, 49], true)
+		if ($count === 57) {
+			$records['mysqli_batch'] = ['storage'=>Library_Opaque_Record::STORAGE];
+			ksort($records);
+		}
+		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47, 48, 49, 57], true)
 			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
 		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
 		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
@@ -905,6 +909,20 @@ final class Authored_Roles
 					aggregate_result_type_definition::of('result_or_false', $cursor), 7];
 			}
 		}
+		if ($count === 57) {
+			$batch = Library_Opaque_Record::installed_type('mysqli_batch', $package->nominal_headers) ?? throw $invalid;
+			$truth = type_bool::instance();
+			$operations += [
+				'db_batch'=>[[], [], $batch, 0],
+				'db_batch_add_ints'=>[[$batch, library_collection::for_identity('vector<int64>')], ['batch', 'values'], $truth, 3],
+				'db_batch_add_floats'=>[[$batch, library_collection::for_identity('vector<float64>')], ['batch', 'values'], $truth, 3],
+				'db_batch_add_strings'=>[[$batch, library_collection::for_identity('vector<string>')], ['batch', 'values'], $truth, 3],
+				'db_batch_add_blobs'=>[[$batch, library_collection::for_identity('vector<string>')], ['batch', 'values'], $truth, 3],
+				'db_batch_set_null'=>[[$batch, $word, $word], ['batch', 'column', 'row'], $truth, 1],
+				'db_batch_clear'=>[[$batch], ['batch'], type_void::instance(), 1],
+				'db_execute_batch_row'=>[[$stmt, $batch, $word], ['stmt', 'batch', 'row'], $truth, 3],
+			];
+		}
 		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {
 			$export = self::verified_export($package, $name, $inputs, $labels, $result, $reads, $invalid);
 			$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $reads,
@@ -919,7 +937,7 @@ final class Authored_Roles
 			$bindings['@retained-probe'] = [new mysqli_retained_binding($stmt, $bridge), []];
 		}
 
-		if ($count === 49) {
+		if ($count >= 49) {
 			if (!in_array(mysqli_id_slice_binding::SERVICE, $package->services ?? [], true)) throw $invalid;
 			$bridge = self::verified_export($package, mysqli_id_slice_binding::BRIDGE,
 				[$stmt, $word, $word, $word, $word, $text, $word, $word],

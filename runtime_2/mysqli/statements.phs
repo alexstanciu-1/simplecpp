@@ -58,7 +58,7 @@ class MySqliStatement {
         if ($replacement < 0) { return $this->fail(1, "invalid binding type"); }
         $previous = $this->retained_slots;
         $this->retained_slots = $replacement;
-        db_native_retained_drop($previous);
+        db_native_bind_storage_drop($previous);
         $this->fail(0, "");
         return true;
     }
@@ -77,9 +77,9 @@ class MySqliStatement {
                 return $this->fail(1, "bound argument count mismatch");
             }
             $executed = $capture === 0 ? db_native_stmt_execute($this->token)
-                : db_native_retained_execute($this->token, $capture);
+                : db_native_bound_execute($this->token, $capture);
         } finally {
-            db_native_retained_drop($capture);
+            db_native_bind_storage_drop($capture);
         }
         return $this->finish_execute($connection, $executed);
     }
@@ -88,11 +88,7 @@ class MySqliStatement {
         int $tail, int $tail_count): bool {
         $connection = $this->connection;
         if (!$this->ready() || $connection === null) { return false; }
-        $this->pending_rows = false;
-        // Newer Connector/C returns CR_STMT_NO_RESULT when there is nothing to discard.
-        if (db_native_stmt_free_checked($this->token) !== 0 && db_native_stmt_errno($this->token) !== 5025) {
-            return $this->finish_execute($connection, 0);
-        }
+        if (!$this->discard_rows($connection)) { return false; }
         if ($offset < 0 || $count < 0 || $offset > $size || $count > $size - $offset) {
             return $this->fail(1, "ID slice out of range");
         }
@@ -104,6 +100,32 @@ class MySqliStatement {
         if ($executed === -2) { return $this->fail(1, "invalid binding type"); }
         if ($executed === -1) { return $this->fail(1, "bound argument type mismatch"); }
         return $this->finish_execute($connection, $executed);
+    }
+
+    public function execute_batch_row(?MySqliBatch $batch, int $row): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        $columns = $batch === null ? 0 : $batch->size();
+        if ($batch === null || $columns === 0 || $columns !== db_native_stmt_param_count($this->token)) {
+            return $this->fail(1, "batch column count must match statement parameters");
+        }
+        if ($row < 0 || $row >= $batch->rows) { return $this->fail(1, "batch row out of range"); }
+
+        $capture = db_native_batch_row_new($columns);
+        try {
+            $batch->stage_row($row, $capture, $columns);
+            if (!$this->discard_rows($connection)) { return false; }
+            return $this->finish_execute($connection, db_native_bound_execute($this->token, $capture));
+        } finally {
+            db_native_bind_storage_drop($capture);
+        }
+    }
+
+    private function discard_rows(MySqliConnection $connection): bool {
+        $this->pending_rows = false;
+        // Newer Connector/C returns CR_STMT_NO_RESULT when there is nothing to discard.
+        if (db_native_stmt_free_checked($this->token) === 0 || db_native_stmt_errno($this->token) === 5025) { return true; }
+        return $this->finish_execute($connection, 0);
     }
 
     private function finish_execute(MySqliConnection $connection, int $executed): bool {
@@ -169,7 +191,7 @@ class MySqliStatement {
 
     public function invalidate_connection(): void {
         $this->token = 0;
-        db_native_retained_drop($this->retained_slots);
+        db_native_bind_storage_drop($this->retained_slots);
         $this->retained_slots = 0;
     }
 

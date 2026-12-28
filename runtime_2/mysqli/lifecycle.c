@@ -495,7 +495,7 @@ int64_t scpp_mysqli_retained_stage(const char *types, int64_t pack, int64_t coun
     return (int64_t)(uintptr_t)retained;
 }
 
-void scpp_mysqli_retained_drop(int64_t token) { free((void *)(uintptr_t)token); }
+void scpp_mysqli_bind_storage_drop(int64_t token) { free((void *)(uintptr_t)token); }
 
 int64_t scpp_mysqli_retained_capture(int64_t token) {
     const struct scpp_mysqli_retained *retained = (const struct scpp_mysqli_retained *)(uintptr_t)token;
@@ -521,7 +521,7 @@ int64_t scpp_mysqli_retained_capture(int64_t token) {
     return (int64_t)(uintptr_t)bindings;
 }
 
-int64_t scpp_mysqli_retained_execute(int64_t token, int64_t capture) {
+int64_t scpp_mysqli_bound_execute(int64_t token, int64_t capture) {
     MYSQL_STMT *stmt = statement(token);
     return mysql_stmt_bind_param(stmt, (MYSQL_BIND *)(uintptr_t)capture) == 0 && mysql_stmt_execute(stmt) == 0;
 }
@@ -582,4 +582,90 @@ int64_t scpp_mysqli_id_slice_execute(int64_t token, int64_t ids, int64_t offset,
 finished:
     free(bindings);
     return result;
+}
+
+/* A column owns its immutable payloads. Row bind arrays only borrow them. */
+struct scpp_mysqli_batch_cell {
+    union { int64_t integer; double real; char *text; } payload;
+    unsigned long length;
+    my_bool is_null;
+};
+
+struct scpp_mysqli_batch_column {
+    enum enum_field_types type;
+    size_t count;
+    struct scpp_mysqli_batch_cell cells[];
+};
+
+static struct scpp_mysqli_batch_column *batch_column(int64_t token) {
+    return (struct scpp_mysqli_batch_column *)(uintptr_t)token;
+}
+
+static int batch_text(const struct scpp_mysqli_batch_column *column) {
+    return column->type == MYSQL_TYPE_STRING || column->type == MYSQL_TYPE_BLOB;
+}
+
+int64_t scpp_mysqli_batch_column_new(int64_t kind, int64_t count) {
+    if (count <= 0 || (uint64_t)count > (SIZE_MAX - sizeof(struct scpp_mysqli_batch_column))
+        / sizeof(struct scpp_mysqli_batch_cell)) return 0;
+    struct scpp_mysqli_batch_column *column = calloc(1, sizeof(*column) + (size_t)count * sizeof(*column->cells));
+    if (!column) return 0;
+    column->type = kind == 'i' ? MYSQL_TYPE_LONGLONG : kind == 'd' ? MYSQL_TYPE_DOUBLE
+        : kind == 's' ? MYSQL_TYPE_STRING : MYSQL_TYPE_BLOB;
+    column->count = (size_t)count;
+    return (int64_t)(uintptr_t)column;
+}
+
+void scpp_mysqli_batch_column_drop(int64_t token) {
+    if (!token) return;
+    struct scpp_mysqli_batch_column *column = batch_column(token);
+    if (batch_text(column)) {
+        for (size_t i = 0; i < column->count; ++i) free(column->cells[i].payload.text);
+    }
+    free(column);
+}
+
+void scpp_mysqli_batch_column_int(int64_t token, int64_t row, int64_t value) {
+    batch_column(token)->cells[row].payload.integer = value;
+}
+
+void scpp_mysqli_batch_column_real(int64_t token, int64_t row, uint64_t bits) {
+    memcpy(&batch_column(token)->cells[row].payload.real, &bits, sizeof(bits));
+}
+
+int64_t scpp_mysqli_batch_column_text(int64_t token, int64_t row, const char *data, size_t count) {
+    struct scpp_mysqli_batch_cell *cell = &batch_column(token)->cells[row];
+    if (!count) return 1;
+    char *copy = malloc(count);
+    if (!copy) return 0;
+    memcpy(copy, data, count);
+    cell->payload.text = copy;
+    cell->length = count;
+    return 1;
+}
+
+void scpp_mysqli_batch_column_null(int64_t token, int64_t row) {
+    batch_column(token)->cells[row].is_null = 1;
+}
+
+int64_t scpp_mysqli_batch_row_new(int64_t count) {
+    return (int64_t)(uintptr_t)calloc((size_t)count, sizeof(MYSQL_BIND));
+}
+
+void scpp_mysqli_batch_stage(int64_t token, int64_t row, int64_t capture, int64_t index) {
+    struct scpp_mysqli_batch_column *column = batch_column(token);
+    struct scpp_mysqli_batch_cell *cell = &column->cells[row];
+    MYSQL_BIND *bind = &((MYSQL_BIND *)(uintptr_t)capture)[index];
+    bind->buffer_type = cell->is_null ? MYSQL_TYPE_NULL : column->type;
+    switch (bind->buffer_type) {
+    case MYSQL_TYPE_LONGLONG: bind->buffer = &cell->payload.integer; break;
+    case MYSQL_TYPE_DOUBLE: bind->buffer = &cell->payload.real; break;
+    case MYSQL_TYPE_STRING:
+    case MYSQL_TYPE_BLOB:
+        bind->buffer = cell->payload.text ? cell->payload.text : (void *)"";
+        bind->buffer_length = cell->length;
+        bind->length = &cell->length;
+        break;
+    default: break;
+    }
 }

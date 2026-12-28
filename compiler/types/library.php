@@ -32,6 +32,7 @@ final class library_collection extends type_definition
 		'vector<vector<string>>' => ['vector', 'vector<string>', null],
 		'vector<hash<string,string>>' => ['vector', 'hash<string,string>', null],
 		'vector<int64>' => ['vector', type_int64::class, null],
+		'vector<float64>' => ['vector', type_float64::class, null],
 		'hash<string,int64>' => ['hash', type_string::class, type_int64::class],
 		'hash<string,string>' => ['hash', type_string::class, type_string::class],
 		'hash<vector<string>,string>' => ['hash', 'vector<string>', type_string::class],
@@ -437,13 +438,15 @@ enum library_value: string
 	}
 
 	/** Encode a qualified application by its published identity. Never export a native container. */
-	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false, ?string $writable_collection = null): ?string
+	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false, ?string $writable_collection = null,
+		bool $batch_float = false): ?string
 	{
 		if ($type instanceof record_type_definition) {
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
-				if ($collection !== null && ($collection->element instanceof owned_callable_type || Library_Regex_Offset::admits($collection->element))) return null;
+				if ($collection !== null && ($collection->element instanceof owned_callable_type || Library_Regex_Offset::admits($collection->element)
+					|| ($collection->name === 'vector<float64>' && !$batch_float))) return null;
 				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
 					return $writable_collection;
 				}
@@ -457,7 +460,8 @@ enum library_value: string
 	}
 
 	/** Accept only canonical applications in the active metadata, with arguments in declaration order. */
-	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false, ?string $writable_collection = null): ?type_definition
+	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false, ?string $writable_collection = null,
+		bool $batch_float = false): ?type_definition
 	{
 		if ($runtime_2 && $identity === $writable_collection && $mode === passing_mode::reference) {
 			return library_collection::for_identity($identity);
@@ -470,6 +474,7 @@ enum library_value: string
 		}
 		if ($mode !== passing_mode::readonly_reference) return null;
 		if ($runtime_2) {
+			if ($identity === 'vector<float64>' && !$batch_float) return null;
 			$collection = library_collection::for_identity($identity);
 			return $collection?->element instanceof library_collection ? null : $collection;
 		}
@@ -620,7 +625,7 @@ final class library_function extends runtime_function
 	}
 
 	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null,
-		bool $lock_output = false, ?string $regex_callback = null, ?string $regex_table = null): ?string
+		bool $lock_output = false, ?string $regex_callback = null, ?string $regex_table = null, bool $batch_float = false): ?string
 	{
 		$fn = $parameter->parent;
 		if ($parameter->mode === passing_mode::reference && $fn instanceof ast_function_declaration
@@ -633,7 +638,7 @@ final class library_function extends runtime_function
 			&& library_collection::authored($parameter->type_def())?->name === Library_Regex_Callback::table_name($regex_table)) {
 			return Library_Regex_Callback::table_name($regex_table);
 		}
-		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection);
+		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection, $batch_float);
 		if ($input !== null) return $input;
 		$writable = $lock_output && $parameter->mode === passing_mode::reference && $parameter->type_def()->name === 'file_lock_handle';
 		if ($parameter->mode !== passing_mode::readonly_reference && !$writable) return null;
@@ -693,7 +698,8 @@ final class library_function extends runtime_function
 			$lock = self::filesystem_lock_output_slot($module, $fn->name(), $index, $runtime_2);
 			$table = $fn->root()->type_availability->publishes_preg_matches()
 				? Library_Regex_Callback::table_slot($module, $fn->name(), $index, $runtime_2) : null;
-			$type = self::prepared_input($p, $module, $runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table);
+			$type = self::prepared_input($p, $module, $runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table,
+				batch_float: self::mysqli_batch_float_slot($module, $fn->name(), $index, $runtime_2));
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
@@ -783,7 +789,9 @@ final class library_function extends runtime_function
 				default => null,
 			};
 			$writable = self::regex_preg_matches_slot($module, $key, $index, $runtime_2);
-			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2, $writable) : null;
+			$type = $mode && is_string($slot['type'] ?? null)
+				? library_value::parameter($slot['type'], $mode, $runtime_2, $writable,
+					self::mysqli_batch_float_slot($module, $key, $index, $runtime_2)) : null;
 			$callback = Library_Regex_Callback::slot($module, $key, $index, $runtime_2);
 			if ($type === null && $callback !== null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === $callback) {
 				$type = Library_Regex_Callback::installed($callback, $nominal);
@@ -818,6 +826,10 @@ final class library_function extends runtime_function
 		if ($result === library_value::floating && (!$has_opaque || array_keys($labels) !== ['cursor', 'index']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('mysqli_cursor', $nominal), type_int64::instance()])) throw $invalid;
+		if (self::mysqli_batch_float_slot($module, $key, 1, $runtime_2) && (!$has_opaque || $result !== library_value::boolean
+			|| array_keys($labels) !== ['batch', 'values'] || $modes !== [passing_mode::readonly_reference, passing_mode::readonly_reference]
+			|| $parameters !== [Library_Opaque_Record::installed_type('mysqli_batch', $nominal),
+				library_collection::for_identity('vector<float64>')])) throw $invalid;
 		if ($direct === Library_Inline_Record::PROCESS_FRAGMENT && (!$has_opaque || array_keys($labels) !== ['session', 'source', 'offset']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fragment_session', $nominal),
@@ -940,13 +952,21 @@ final class library_function extends runtime_function
 		};
 	}
 
-	/** Closing a mysqli connection or statement alias uses the checked void ABI. */
+	/** The batch float column is the qualified readonly float-vector archive input. */
+	public static function mysqli_batch_float_slot(?string $module, string $key, int $slot, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-mysqli' && $key === 'db_batch_add_floats' && $slot === 1;
+	}
+
+
+	/** Closing mysqli aliases and clearing a batch use the checked void ABI. */
 	public static function mysqli_close_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
 		$contract = match ($key) {
 			'db_close' => ['mysqli', 'db'],
 			'db_statement_close' => ['mysqli_stmt', 'stmt'],
+			'db_batch_clear' => ['mysqli_batch', 'batch'],
 			default => null,
 		};
 		$owner = $parameters[0] ?? null;
