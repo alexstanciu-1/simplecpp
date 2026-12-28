@@ -1,0 +1,32 @@
+namespace filesystem;
+
+// The selected Runtime 2 target is POSIX. Only '/' is a separator.
+export function basename(const string &$path): string {
+    $begin = strlen($path);
+    while ($begin > 0 && (int)$path[$begin - 1] !== 47) {
+        --$begin;
+    }
+    return substr($path, $begin);
+}
+
+export function dirname(const string &$path): string {
+    $length = strlen($path);
+    $end = $length;
+    while ($end > 0 && (int)$path[$end - 1] === 47) {
+        --$end;
+    }
+    if ($end === 0) { return $path; }
+    if ($end < $length) { return substr($path, 0, $end); }
+
+    while ($end > 0 && (int)$path[$end - 1] !== 47) {
+        --$end;
+    }
+    if ($end === 0) { return ""; }
+
+    // Keep an absolute path's complete root run of separators.
+    $root = $end;
+    while ($end > 0 && (int)$path[$end - 1] === 47) {
+        --$end;
+    }
+    return substr($path, 0, $end === 0 ? $root : $end);
+}
