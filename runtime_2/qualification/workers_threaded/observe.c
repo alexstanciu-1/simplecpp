@@ -19,7 +19,8 @@ int __real_pthread_cond_wait(pthread_cond_t *, pthread_mutex_t *);
 static pthread_t caller;
 static _Atomic unsigned worker_parks;
 static _Atomic unsigned allocations;
-static unsigned attempts, started, joined, fail_at, allocations_first;
+static unsigned attempts, started, joined, fail_at, allocations_first, allocations_growth;
+static void *live_contexts[5];
 static bool active, startup_fault;
 static _Atomic bool measuring;
 
@@ -35,15 +36,20 @@ void *__wrap_malloc(size_t size)
 int __wrap_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*entry)(void *), void *context)
 {
     assert(pthread_equal(caller, pthread_self()));
-    assert(++attempts <= 3 && !attr);
+    assert(++attempts <= 6 && !attr);
     if (attempts == 1) allocations_first = atomic_load_explicit(&allocations, memory_order_relaxed);
     if (startup_fault && attempts == 2) {
         *thread = ULONG_MAX;
         return EAGAIN;
     }
+    if (started == 2 && !allocations_growth) {
+        allocations_growth = atomic_load_explicit(&allocations, memory_order_relaxed);
+    }
     const int status = __real_pthread_create(thread, attr, entry, context);
     if (!status) {
-        ++started;
+        assert(started < sizeof live_contexts / sizeof *live_contexts);
+        for (unsigned i = 0; i < started; ++i) assert(context != live_contexts[i]);
+        live_contexts[started++] = context;
         // The first sleep worker is deliberately idle before authored admission can publish a lease.
         if (!active && started == 1) {
             while (!atomic_load_explicit(&worker_parks, memory_order_relaxed)) sched_yield();
@@ -83,7 +89,7 @@ int __wrap_main(int count, char **argv)
     assert(joined == started);
     const unsigned parks = atomic_load_explicit(&worker_parks, memory_order_relaxed);
     assert(active ? parks == 0 : !started || parks > 0);
-    fprintf(stderr, "attempts=%u started=%u joined=%u parks=%u alloc_before_start=%u\n",
-            attempts, started, joined, parks, allocations_first);
+    fprintf(stderr, "attempts=%u started=%u joined=%u parks=%u alloc_before_start=%u alloc_before_growth=%u\n",
+            attempts, started, joined, parks, allocations_first, allocations_growth);
     return status;
 }

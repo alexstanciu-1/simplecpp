@@ -26,6 +26,11 @@ data struct WorkerFrame {
     public int $output;
 }
 
+// The coordinator owns these separately allocated nodes. The thread borrows only the inline frame.
+class WorkerNode {
+    public WorkerFrame $frame;
+}
+
 function synchronization_ok(int $status): void {
     if ($status !== 0) { host_stop_process(); }
 }
@@ -89,18 +94,28 @@ function start_worker(WorkerFrame &$frame, bool $active, int &$thread): int {
     return $status;
 }
 
-function reserve_workers(PoolSlots &$pool, WorkerFrame &$first, WorkerFrame &$second, int $want, bool $active, buffer<int> &$selection): int {
-    $pending = $pool->prepare($want, 2, $selection);
+function reserve_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes, int $want, int $limit,
+    bool $active, buffer<int> &$selection): int {
+    $pending = $pool->prepare($want, $limit, $selection);
+    if ($pending === 0) {
+        $pool->publish_leases($selection);
+        return 0;
+    }
+    $nodes->reserve($pool->started_count() + $pending);
+    $prepared vector<WorkerNode>;
+    $prepared->reserve($pending);
     for ($i = 0; $i < $pending; $i++) {
-        $slot = $pool->started_count();
+        $prepared[] = new WorkerNode();
+    }
+    for ($i = 0; $i < $pending; $i++) {
+        $node = $prepared[$i];
         $thread = 0;
-        $status = $slot === 0
-            ? start_worker($first, $active, $thread)
-            : start_worker($second, $active, $thread);
+        $status = start_worker($node->frame, $active, $thread);
         if ($status !== 0) {
             $selection->clear();
             return $status;
         }
+        $nodes[] = $node;
         $pool->record_started($thread, $selection);
     }
     $pool->publish_leases($selection);
@@ -117,14 +132,14 @@ function collect_word(WorkerFrame &$frame): int {
     return $frame->output;
 }
 
-function dispatch_slot(WorkerFrame &$first, WorkerFrame &$second, int $slot, int $word): void {
-    if ($slot === 0) { dispatch_word($first, $word); }
-    else { dispatch_word($second, $word); }
+function dispatch_slot(const vector<WorkerNode> &$nodes, int $slot, int $word): void {
+    $node = $nodes[$slot];
+    dispatch_word($node->frame, $word);
 }
 
-function collect_slot(WorkerFrame &$first, WorkerFrame &$second, int $slot): int {
-    if ($slot === 0) { return collect_word($first); }
-    return collect_word($second);
+function collect_slot(const vector<WorkerNode> &$nodes, int $slot): int {
+    $node = $nodes[$slot];
+    return collect_word($node->frame);
 }
 
 function join_worker(WorkerFrame &$frame, int $thread): void {
@@ -135,15 +150,17 @@ function join_worker(WorkerFrame &$frame, int $thread): void {
     }
 }
 
-function stop_workers(PoolSlots &$pool, WorkerFrame &$first, WorkerFrame &$second): void {
+function stop_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes): void {
     $count = $pool->started_count();
-    if ($count === 0) { return; }
-    // A worker still publishing its completion must finish before the stop command.
-    wait_command($first, 1);
-    if ($count === 2) { wait_command($second, 1); }
-    publish_command($first, 2);
-    if ($count === 2) { publish_command($second, 2); }
-    join_worker($first, $pool->thread_at(0));
-    if ($count === 2) { join_worker($second, $pool->thread_at(1)); }
+    for ($slot = 0; $slot < $count; $slot++) {
+        $node = $nodes[$slot];
+        wait_command($node->frame, 1);
+        publish_command($node->frame, 2);
+    }
+    for ($slot = 0; $slot < $count; $slot++) {
+        $node = $nodes[$slot];
+        join_worker($node->frame, $pool->thread_at($slot));
+    }
+    $nodes->clear();
     $pool->retire_started();
 }

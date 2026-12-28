@@ -34,9 +34,14 @@ $definitions = [
 	"$frame = type { $mutex, $condition, i64, i64, i64, i64 }",
 ];
 foreach ($definitions as $definition) {
-	foreach ([$caller, $worker, $stubs] as $body) checked_text($body, $definition);
+	foreach ([$worker, $stubs] as $body) checked_text($body, $definition);
 }
-if (substr_count($caller, "alloca $frame, align 8") !== 2) throw new \RuntimeException('Expected two stable authored worker frames');
+$node = worker_record('WorkerNode');
+checked_text($worker, "$node = type { $frame }");
+checked_text($worker, "getelementptr { %control, $node }, ptr null, i32 1");
+if (str_contains($caller, "alloca $frame") || str_contains($worker, "alloca $frame")) {
+	throw new \RuntimeException('Expected only coallocated, stable worker frames');
+}
 
 $loop = worker_function('worker_loop');
 $start = worker_function('host_start');

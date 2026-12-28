@@ -11,7 +11,7 @@ import tempfile
 
 FIXTURE = Path(__file__).resolve().parent
 PROVIDER = FIXTURE.parents[1] / 'workers'
-OUTPUT = b'10:20|11:21|12:22|13:23|reuse:99|stopped'
+OUTPUT = b'0:10:20:30:40:|1:11:21:31:41:|2:12:22:32:42:|3:13:23:33:43:|reuse:99|stopped'
 
 
 def run(args, *, check=True, **options):
@@ -58,27 +58,41 @@ def instrument(unit, work, sanitizer):
     return target
 
 
+COUNTS = re.compile(rb'attempts=(\d+) started=(\d+) joined=(\d+) parks=(\d+) '
+                    rb'alloc_before_start=(\d+) alloc_before_growth=(\d+)\n')
+
+
 def verify(exe, sanitizer):
     closure = re.findall(rb'NEEDED.*?\[(.*?)\]', run(['readelf', '-d', exe]).stdout)
     assert b'libc.so.6' in closure and not any(b'libstdc++' in d or b'libc++' in d for d in closure), closure
     if not sanitizer:
         assert closure == [b'libc.so.6'], closure
+    initial_preparation = growth_preparation = 0
     for argc in range(8):
         result = run([exe, *['arg'] * argc], check=False)
         expected = (OUTPUT if argc < 2 else b'retry|' + OUTPUT if argc < 4
                     else b'partial' if argc < 6 else b'drained|stopped')
         assert (result.returncode, result.stdout) == (0, expected), (argc, result)
-        counts = re.fullmatch(rb'attempts=(\d+) started=(\d+) joined=(\d+) parks=(\d+) alloc_before_start=(\d+)\n', result.stderr)
+        counts = COUNTS.fullmatch(result.stderr)
         assert counts, result.stderr
-        attempts, started, joined, parks, prepared_allocations = map(int, counts.groups())
-        assert (attempts, started, joined) == ((2, 2, 2) if argc < 2 or argc >= 6 else (3, 2, 2) if argc < 4 else (2, 1, 1))
-        assert (parks == 0) == bool(argc % 2) and prepared_allocations >= 2
+        attempts, started, joined, parks, prepared_allocations, growth = map(int, counts.groups())
+        assert (attempts, started, joined) == ((5, 5, 5) if argc < 2 or argc >= 6 else (6, 5, 5) if argc < 4 else (2, 1, 1))
+        assert (parks == 0) == bool(argc % 2) and prepared_allocations >= 6
+        if argc == 0:
+            initial_preparation, growth_preparation = prepared_allocations, growth
+            assert growth_preparation > initial_preparation
         print(f'mode={argc + 1} {result.stdout.decode()} {result.stderr.decode().strip()}')
-    for fault in (1, 2):
+    for fault in range(1, growth_preparation + 1):
         result = run([exe], check=False, env={'SCPP_WORKER_PROOF_FAIL_ALLOCATION': str(fault)})
-        assert (result.returncode, result.stdout, result.stderr) == (
-            1, b'', b'allocation_failed\nattempts=0 started=0 joined=0 parks=0 alloc_before_start=0\n'), result
-        print(f'preparation allocation {fault} failed before pthread_create')
+        error, _, events = result.stderr.partition(b'\n')
+        assert (result.returncode, result.stdout, error) == (1, b'', b'allocation_failed'), result
+        counts = COUNTS.fullmatch(events)
+        assert counts, result.stderr
+        attempts, started, joined, parks, first, growth = map(int, counts.groups())
+        expected_live = 0 if fault <= initial_preparation else 2
+        assert (attempts, started, joined) == (expected_live,) * 3 and growth == 0, events
+        assert (parks == 0) == (expected_live == 0)
+        print(f'preparation allocation {fault}: {started} earlier workers joined, 0 new starts')
 
 
 def main():

@@ -49,3 +49,9 @@ python3 -B runtime_2/qualification/workers_threaded/check.py /absolute/stage
 python3 -B runtime_2/qualification/workers_threaded/check.py /absolute/stage --sanitize address
 TSAN_OPTIONS=halt_on_error=1 python3 -B runtime_2/qualification/workers_threaded/check.py /absolute/stage --sanitize thread
 ```
+
+## Stable storage under growth
+
+The scalable source keeps each `WorkerFrame` inline in a separately allocated `WorkerNode`. The mutable vector contains strong handles and may grow while earlier workers are idle. A worker callback has only a borrow of the frame. The coordinator retains the node through join and drops its reference after native synchronization objects have been destroyed.
+
+Preparation reserves both the descriptor and owner backing and acquires all new nodes before host start. After an interrupted start, earlier successful workers remain idle in their stable nodes and the unpublished selection is discarded. The five-worker witness grows from two previously started workers, verifies distinct live context addresses and reuses the first original thread. Thirteen allocation faults cover initial preparation and growth. Initial faults start no thread and the growth faults retire both earlier workers without starting any new thread.
