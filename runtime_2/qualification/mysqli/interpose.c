@@ -14,7 +14,8 @@ static struct { MYSQL *db; MYSQL_STMT *stmt; } live[16];
 extern void *__libc_malloc(size_t size);
 extern void *__libc_calloc(size_t count, size_t size);
 extern void *__libc_realloc(void *ptr, size_t size);
-static int deny_cursor_overflow, cursor_armed;
+static const char *deny_cursor_overflow;
+static int cursor_armed;
 static MYSQL_STMT *cursor_result;
 static unsigned cursor_binds, cursor_drains, cursor_stores;
 static const char *prepared_fault;
@@ -28,11 +29,16 @@ __attribute__((constructor)) static void activate(void) {
     deny_allocation = getenv("SCPP_MYSQLI_RESULT_ALLOCATION") != NULL;
     deny_registration = getenv("SCPP_MYSQLI_STATEMENT_ALLOCATION") != NULL;
     statements = deny_registration || getenv("SCPP_MYSQLI_STATEMENTS") != NULL;
-    deny_cursor_overflow = getenv("SCPP_MYSQLI_CURSOR_ALLOCATION") != NULL;
+    deny_cursor_overflow = getenv("SCPP_MYSQLI_CURSOR_ALLOCATION");
     prepared_fault = getenv("SCPP_MYSQLI_PREPARED_ALLOCATION");
 }
 
 void *malloc(size_t size) {
+    if (cursor_armed && !strcmp(deny_cursor_overflow, "native")) {
+        cursor_armed = 0;
+        ++failures;
+        return NULL;
+    }
     if (armed) {
         armed = 0;
         ++failures;

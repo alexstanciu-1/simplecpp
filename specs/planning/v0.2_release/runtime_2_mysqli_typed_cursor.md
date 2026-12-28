@@ -22,9 +22,11 @@ existing opaque marker. The generic floating result export remains denied.
 
 Invalid layout and getter inputs use existing guarded failure with the
 native preview's exact diagnostic text. They bypass source
-`catch (Exception)` and run `finally`. Native cursor allocation denial
-uses the native exception route. The installed overflow denial uses the
-standard Runtime 2 allocation diagnostic and runs source cleanup.
+`catch (Exception)` and run `finally`. A controlled overflow allocation denial in both executables leaves the
+caller's prior string intact. Source cleanup closes the cursor and retries
+on the same connection. The trace has one bind, one drain, zero stores and
+one allocation denial. Native reports `std::bad_alloc` and Runtime 2 reports
+`allocation_failed`.
 
 ## Cursor inventory
 

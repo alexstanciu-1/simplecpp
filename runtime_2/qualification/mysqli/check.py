@@ -23,6 +23,7 @@ parser.add_argument('--native-prepared-cells', type=Path)
 parser.add_argument('--native-prepared-allocation', type=Path)
 parser.add_argument('--native-typed-cursor', type=Path)
 parser.add_argument('--native-cursor-diagnostics', type=Path)
+parser.add_argument('--native-cursor-allocation', type=Path)
 parser.add_argument('--prior-prepared-results', type=Path)
 parser.add_argument('--prior-statements', type=Path)
 parser.add_argument('--prior-transactions', type=Path)
@@ -228,6 +229,10 @@ try:
             assert run(args.native_typed_cursor.resolve(), sock) == cursor_trace
         if args.native_cursor_diagnostics:
             check_cursor_diagnostics(args.native_cursor_diagnostics.resolve(), sock)
+        if args.native_cursor_allocation:
+            assert run(args.native_cursor_allocation.resolve(), sock, code=1,
+                       stderr=b'std::bad_alloc\n1 binds 1 drains 0 stores 1 allocation denials\n',
+                       extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_CURSOR_ALLOCATION':'native'}) == b'prior|drained|retry'
         if args.native:
             assert run(args.native.resolve(), sock) == expected
         if args.native_transactions:
@@ -292,10 +297,16 @@ echo "detached";
         assert run(build(client, detached/generation/archive.name), sock) == b'detached'
         detached_cursor = app('ordinary typed cursor client', '''
 $cli = cli_arguments();
-$db mysqli = db_connect("localhost", "root", "", "", 0, $cli[1]);
-$stmt mysqli_stmt = db_prepare($db, "SELECT -12, CAST(1.25 AS DOUBLE), CONCAT(_binary 'a', 0x00, 0xff)");
+$host = "localhost";
+$user = "root";
+$empty = "";
+$socket = $cli[1];
+$db mysqli = db_connect($host, $user, $empty, $empty, 0, $socket);
+$sql = "SELECT -12, CAST(1.25 AS DOUBLE), CONCAT(_binary 'a', 0x00, 0xff)";
+$stmt mysqli_stmt = db_prepare($db, $sql);
 if (!db_statement_execute($stmt)) { return 73; }
-$layout = db_cursor_layout("ids");
+$codes = "ids";
+$layout = db_cursor_layout($codes);
 $cursor mysqli_cursor = db_statement_open_typed_cursor($stmt, $layout);
 if (db_cursor_advance($cursor) !== 1 || db_cursor_get_int($cursor, 0) !== -12 || db_cursor_get_float($cursor, 1) !== 1.25) { return 74; }
 $cell = db_cursor_get_string($cursor, 2);
