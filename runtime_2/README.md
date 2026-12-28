@@ -716,14 +716,20 @@ general `process_channel_*` functions. Aliases share the deadline and worker.
 Each step accepts a writable byte offset, returns available binary output and
 may make write progress without returning bytes. Timeout, EOF and I/O errors
 close the shared channel. Explicit close and final release retire the worker.
-The compiler-fragment client requires a separate publication.
+The fragment-capable generation adds `fragment_open`, `fragment_register`,
+`fragment_parse` and `fragment_close` to that same general process selection.
+Use the staged compiler's `compiler/host/fragment_worker.php` with PHP 8.5
+and the [documented protocol](../specs/compiler_frontends.md#calling-the-fragment-frontend-from-simple-c).
+Worker transport errors close all session aliases, preserve prior caller values
+and include up to the last 4 KiB of captured stderr.
 
 Earlier process archives remain selectable for their published roles.
 Pass an absolute archive output directory instead of `--activate` to publish
 a detached ordinary archive. Focused qualifiers are
 `runtime_2/qualification/process_shell/check.py`,
-`runtime_2/qualification/process_child/check.py` and
-`runtime_2/qualification/process_channel/check.py`.
+`runtime_2/qualification/process_child/check.py`,
+`runtime_2/qualification/process_channel/check.py` and
+`runtime_2/qualification/process_fragment/check.py`.
 
 ## Public launcher proof
 

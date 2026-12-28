@@ -79,6 +79,9 @@ records = {
 }
 if 'process-channel-posix-v1' in metadata['services']:
     records = {'process_channel':{'storage':'nullable-shared-owner-v3'}} | records
+if 'process-fragment-posix-v1' in metadata['services']:
+    assert metadata['records']['fragment_session'] == {'storage':'nullable-shared-owner-v3'}
+    records = {key:metadata['records'][key] for key in ('fragment_session', 'function_fragment')} | records
 assert metadata['records'] == records
 assert metadata['functions']['managed_child_result']['result'] == 'result<process_output>'
 assert metadata['functions']['managed_child_start_at']['abi'] == 'ordinary-opaque-record-v1'

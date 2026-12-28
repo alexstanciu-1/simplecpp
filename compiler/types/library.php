@@ -353,9 +353,9 @@ final class library_function extends runtime_function
 		type_definition $result, array $labels /** list<string> */, private array $modes /** list<passing_mode> */)
 	{
 		$collection = $result instanceof library_collection ? $result : library_collection::authored($result);
-		$opaque = $result instanceof record_type_definition && $result->declaration->archive_opaque;
+		$nominal = $result instanceof record_type_definition && $result->declaration->archive_construction_forbidden();
 		parent::__construct($name, $parameters, $result, $symbol, '', parameter_names: $labels,
-			fresh_owner: $collection?->name === library_value::strings->value || (!$opaque && library_value::prepared($result)?->fresh()),
+			fresh_owner: $collection?->name === library_value::strings->value || (!$nominal && library_value::prepared($result)?->fresh()),
 			synchronous_reader: !in_array(passing_mode::reference, $modes, true));
 	}
 
@@ -475,6 +475,7 @@ final class library_function extends runtime_function
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
+		$fragment = Library_Inline_Record::process_fragment_result($fn, $module, $runtime_2);
 		$offset_element = Library_Regex_Offset::result($fn, $runtime_2);
 		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$has_opaque = $opaque !== null;
@@ -487,6 +488,7 @@ final class library_function extends runtime_function
 		}
 		$result_type = match (true) {
 			$nominal !== null => 'result<' . $nominal->name() . '>',
+			$fragment !== null => 'inline<' . $fragment->name() . '>',
 			$offset_element !== null => Library_Regex_Offset::RESULT,
 			$opaque !== null => ($fn->return_type_def() instanceof aggregate_result_type_definition
 				? $fn->return_type_def()->family : 'opaque') . '<' . $opaque->name() . '>',
@@ -518,6 +520,12 @@ final class library_function extends runtime_function
 		if ($runtime_2 && (($row['abi'] ?? null) === Library_Inline_Record::ABI || $opaque_abi) && is_string($row['result'] ?? null)
 			&& preg_match('/^result<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
 			if (isset($nominal[$payload[1]]) && Library_Opaque_Record::installed_type($payload[1], $nominal) === null) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
+		}
+		$fragment = $opaque_abi && $module === 'runtime-process' && $key === 'fragment_parse'
+			&& ($row['result'] ?? null) === 'inline<function_fragment>';
+		if ($fragment) {
+			$nominal_result = ($nominal[Library_Inline_Record::PROCESS_FRAGMENT] ?? null)?->declaration_nodes[0]->definition;
+			if ($nominal_result === null) throw $invalid;
 		}
 		$has_opaque = false;
 		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(opaque|result|result_or_false)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
@@ -563,11 +571,15 @@ final class library_function extends runtime_function
 			$parameters[] = $type;
 			$modes[] = $mode;
 		}
+		if ($fragment && (!$has_opaque || array_keys($labels) !== ['session', 'source', 'offset']
+			|| $modes !== [passing_mode::readonly_reference, passing_mode::value, passing_mode::value]
+			|| $parameters !== [Library_Opaque_Record::installed_type('fragment_session', $nominal),
+				type_int64::instance(), type_int64::instance()])) throw $invalid;
 		// The SDK owns the managed record ABI. A public library cannot opt into
 		// the private delivery convention by editing its interface.
 		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
 		if ($result === library_value::unit && !$has_builder
-			&& !self::process_channel_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
+			&& !self::process_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
 				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])
 			&& !($opaque_abi && $module === 'runtime-io' && self::unix_void_endpoint($key, $parameters, $modes))) throw $invalid;
@@ -611,16 +623,19 @@ final class library_function extends runtime_function
 		return $runtime_2 && $module === 'runtime-datetime-clock' && $name === 'datetime\\sleep_millis';
 	}
 
-	/** The channel's two void calls use a checked ordinary return without a value slot. */
-	public static function process_channel_void_endpoint(?string $module, string $key, bool $runtime_2,
+	/** The process stream void calls use a checked ordinary return without a value slot. */
+	public static function process_void_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
 		$channel = $parameters[0] ?? null;
+		$record = $key === 'fragment_close' ? 'fragment_session' : 'process_channel';
 		if (!$runtime_2 || $module !== 'runtime-process' || !$channel instanceof record_type_definition
-			|| $channel->name !== 'process_channel' || (!$channel->declaration->archive_opaque
+			|| $channel->name !== $record || (!$channel->declaration->archive_opaque
 				&& Library_Opaque_Record::record($channel, $module, true) === null)) return false;
 		return match ($key) {
 			'channel_close' => $parameters === [$channel] && $labels === ['channel']
+				&& $modes === [passing_mode::readonly_reference],
+			'fragment_close' => $parameters === [$channel] && $labels === ['session']
 				&& $modes === [passing_mode::readonly_reference],
 			'channel_renew' => $parameters === [$channel, type_int64::instance()] && $labels === ['channel', 'timeout_ms']
 				&& $modes === [passing_mode::readonly_reference, passing_mode::value],
@@ -718,6 +733,10 @@ final class library_package
 		foreach ($records as $key => $record) {
 			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
 			if (!$runtime_2) continue;
+			if ($name === 'runtime-process' && $key === Library_Inline_Record::PROCESS_FRAGMENT
+				&& $record !== Library_Inline_Record::PROCESS_FRAGMENT_HEADER) {
+				throw new \RuntimeException('Incompatible Runtime 2 function fragment fields');
+			}
 			if ($name === Library_Regex_Offset::OWNER && $key === Library_Regex_Offset::NAME) {
 				$nominal[$key] = Library_Regex_Offset::read($record);
 			} elseif (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {

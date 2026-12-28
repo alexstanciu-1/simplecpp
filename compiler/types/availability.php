@@ -373,7 +373,17 @@ final class type_availability
 			'func:process_channel_send' => new runtime_function('process_channel_send', [$word, $text, $word], $word,
 				'process.channel_send', '', const_reference_mask: 2, synchronous_reader: true, service_name: $channel),
 		];
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-channel');
+		$fragment = Runtime_Requirements::PROCESS_FRAGMENT;
+		$this->runtime_process_engine += [
+			'func:process_fragment_launch' => new runtime_function('process_fragment_launch',
+				[$text, $text, $text, $word, $word, $word], $word, 'process.fragment_launch', '',
+				reference_mask: 48, const_reference_mask: 7, synchronous_reader: true, service_name: $fragment),
+			'func:process_fragment_ready' => new runtime_function('process_fragment_ready', [$word, $word, $word], $word,
+				'process.fragment_ready', '', service_name: $fragment),
+			'func:process_fragment_stderr' => new runtime_function('process_fragment_stderr', [$word], $word,
+				'process.fragment_stderr', '', service_name: $fragment),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-fragment');
 	}
 
 	/** Constructors and members are available on the exact installed PHP channel type. */

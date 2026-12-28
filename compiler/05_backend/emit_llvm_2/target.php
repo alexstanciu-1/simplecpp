@@ -34,6 +34,7 @@ final class Llvm2_Target
 		$services[Runtime_Requirements::PROCESS_SHELL] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_CHILD] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_CHANNEL] = 'llvm';
+		$services[Runtime_Requirements::PROCESS_FRAGMENT] = 'llvm';
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
 			$services['authored-sentinel-hash-string'] = 'llvm';
 		}

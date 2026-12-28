@@ -852,7 +852,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.current_rss_pages') return $this->process_current_rss_pages($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->declaration[0] ?? null,
-			[Runtime_Requirements::PROCESS_CHILD, Runtime_Requirements::PROCESS_CHANNEL], true)) {
+			[Runtime_Requirements::PROCESS_CHILD, Runtime_Requirements::PROCESS_CHANNEL, Runtime_Requirements::PROCESS_FRAGMENT], true)) {
 			return $this->process_child($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::PROCESS_SHELL) {

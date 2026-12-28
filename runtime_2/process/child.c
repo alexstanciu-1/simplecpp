@@ -149,9 +149,15 @@ static void release_child(struct scpp_process_child *child) {
     free(child);
 }
 
+enum scpp_child_streams {
+    SCPP_CAPTURED,
+    SCPP_CHANNEL,
+    SCPP_FRAGMENT
+};
+
 /* The authored input frame contains one terminating NUL for each validated argument. */
 static int64_t start_child(const char *path, const char *cwd, const char *args, size_t args_size,
-    int64_t argc, const char *input_bytes, size_t input_size, int64_t *token, int64_t *error, int channel) {
+    int64_t argc, const char *input_bytes, size_t input_size, int64_t *token, int64_t *error, enum scpp_child_streams streams) {
     if (argc < 0 || (uint64_t)argc > args_size || (uint64_t)argc > SIZE_MAX / sizeof(char *) - 2) {
         *error = EINVAL;
         return SCPP_CHILD_EXEC;
@@ -179,7 +185,12 @@ static int64_t start_child(const char *path, const char *cwd, const char *args, 
     *child = (struct scpp_process_child){.pid = -1, .owner = getpid(), .out = -1, .err = -1};
     int input = -1, report[2] = {-1, -1};
     int code, stage;
-    if (channel) {
+    if (streams != SCPP_CHANNEL) {
+        stage = SCPP_CHILD_STDERR;
+        if ((code = private_file(&child->err))) goto done;
+    }
+    const int interactive = streams != SCPP_CAPTURED;
+    if (interactive) {
         child->channel_bytes = malloc(65537);
         if (!child->channel_bytes) {
             release_child(child);
@@ -194,8 +205,6 @@ static int64_t start_child(const char *path, const char *cwd, const char *args, 
         stage = SCPP_CHILD_SOCKET_DUPLICATE;
         if ((code = high_fd(&input))) goto done;
     } else {
-        stage = SCPP_CHILD_STDERR;
-        if ((code = private_file(&child->err))) goto done;
         stage = SCPP_CHILD_TEMPFILE;
         if ((code = private_file(&input)) || (code = private_file(&child->out))) goto done;
         stage = SCPP_CHILD_STDIN;
@@ -217,7 +226,7 @@ static int64_t start_child(const char *path, const char *cwd, const char *args, 
     if ((code = pthread_sigmask(SIG_SETMASK, &all, &previous))) goto done;
     const pid_t pid = fork();
     code = errno;
-    if (pid == 0) exec_child(path, cwd, argv, input, channel ? input : child->out, child->err, report[1], &empty, &action);
+    if (pid == 0) exec_child(path, cwd, argv, input, interactive ? input : child->out, child->err, report[1], &empty, &action);
     (void)pthread_sigmask(SIG_SETMASK, &previous, NULL);
     stage = SCPP_CHILD_FORK;
     if (pid < 0) goto done;
@@ -253,12 +262,17 @@ done:
 
 int64_t scpp_child_start(const char *path, const char *cwd, const char *args, size_t args_size,
     int64_t argc, const char *input_bytes, size_t input_size, int64_t *token, int64_t *error) {
-    return start_child(path, cwd, args, args_size, argc, input_bytes, input_size, token, error, 0);
+    return start_child(path, cwd, args, args_size, argc, input_bytes, input_size, token, error, SCPP_CAPTURED);
 }
 
 int64_t scpp_channel_start(const char *path, const char *cwd, const char *args, size_t args_size,
     int64_t argc, int64_t *token, int64_t *error) {
-    return start_child(path, cwd, args, args_size, argc, NULL, 0, token, error, 1);
+    return start_child(path, cwd, args, args_size, argc, NULL, 0, token, error, SCPP_CHANNEL);
+}
+
+int64_t scpp_fragment_start(const char *path, const char *cwd, const char *args, size_t args_size,
+    int64_t argc, int64_t *token, int64_t *error) {
+    return start_child(path, cwd, args, args_size, argc, NULL, 0, token, error, SCPP_FRAGMENT);
 }
 
 int64_t scpp_child_owned(const struct scpp_process_child *child) {
@@ -378,13 +392,31 @@ int64_t scpp_channel_now(void) {
 }
 
 /* Return readiness in a stable private word, leaving pollfd layout to libc. */
-int64_t scpp_channel_ready(struct scpp_process_child *child, int64_t write_ready, int64_t timeout) {
-    struct pollfd interest = {.fd = child->out, .events = (short)(POLLIN | (write_ready ? POLLOUT : 0))};
+static int64_t channel_ready(struct scpp_process_child *child, short events, int64_t timeout) {
+    struct pollfd interest = {.fd = child->out, .events = events};
     const int ready = poll(&interest, 1, (int)timeout);
     if (ready < 0) return errno == EINTR ? 0 : -errno;
     if (!ready) return 0;
     return 8 | (interest.revents & (POLLIN | POLLHUP | POLLERR) ? 1 : 0)
         | (interest.revents & POLLOUT ? 2 : 0) | (interest.revents & POLLNVAL ? 4 : 0);
+}
+
+int64_t scpp_channel_ready(struct scpp_process_child *child, int64_t write_ready, int64_t timeout) {
+    return channel_ready(child, (short)(POLLIN | (write_ready ? POLLOUT : 0)), timeout);
+}
+
+int64_t scpp_fragment_ready(struct scpp_process_child *child, int64_t writing, int64_t timeout) {
+    return channel_ready(child, writing ? POLLOUT : POLLIN, timeout);
+}
+
+/* Read at most the last 4 KiB once, matching the native diagnostic observation. */
+int64_t scpp_fragment_stderr(struct scpp_process_child *child) {
+    struct stat status;
+    const off_t offset = fstat(child->err, &status) == 0 && status.st_size > 4096 ? status.st_size - 4096 : 0;
+    const ssize_t count = pread(child->err, child->channel_bytes, 4096, offset);
+    if (count < 0) return 0;
+    child->channel_bytes[count] = 0;
+    return count;
 }
 
 int64_t scpp_channel_receive(struct scpp_process_child *child) {

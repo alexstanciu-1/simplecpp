@@ -196,7 +196,6 @@ finally:
 
 for name, source, diagnostic in (
     ('private channel helper', 'process_channel_receive(0);', b'Unknown function: process_channel_receive'),
-    ('fragment denied', 'fragment_close();', b'Unknown function: fragment_close'),
     ('constructor arity', '$x = new process_channel("/bin/true");', b'Argument count mismatch'),
     ('receiver arity', 'function use_it(const process_channel &$x): void { $x->renew(); }', b'Argument count mismatch'),
     ('readonly offset binding',
@@ -204,6 +203,8 @@ for name, source, diagnostic in (
     ('invalid offset binding', 'function use_it(const process_channel &$x): void { $x->step("", 0); }', b'Reference argument requires stable variable storage'),
 ):
     run(launch, 'check', app(name, source), code=1, stderr=diagnostic)
+if 'process-fragment-posix-v1' not in report['services']:
+    run(launch, 'check', app('fragment denied', 'fragment_close();'), code=1, stderr=b'Unknown function: fragment_close')
 
 unrelated = app('unrelated void archive', 'export function channel_close(int $channel): void {}',
                 kind='library', dependencies={})

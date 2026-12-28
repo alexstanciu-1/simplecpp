@@ -9,6 +9,11 @@ final class Library_Inline_Record
 	public const string ABI = 'ordinary-inline-record-v1';
 	public const string STORAGE = 'inline-readonly-words-v1';
 	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
+	public const string PROCESS_FRAGMENT = 'function_fragment';
+	public const array PROCESS_FRAGMENT_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
+		['ok', 'bool_t'], ['parameters', 'vector<string>'], ['body_start', 'int64'], ['body_end', 'int64'],
+		['resume_offset', 'int64'], ['error_path', 'string'], ['error_offset', 'int64'], ['error_message', 'string'],
+	]];
 	private const array FIELD_TYPES = ['int64'=>'int', 'bool_t'=>'bool', 'string'=>'string', 'vector<string>'=>'vector<string>'];
 
 	/** Get the producer-owned record whose layout the ordinary result exposes. */
@@ -17,6 +22,22 @@ final class Library_Inline_Record
 		if (!$runtime_2 || $owner === null || !$result instanceof aggregate_result_type_definition
 			|| $result->family !== 'result' || !$result->payload_type instanceof record_type_definition) return null;
 		return self::producer_record($result->payload_type, $owner);
+	}
+
+	/** The standalone fragment value uses the existing checked call delivery and record actions. */
+	public static function process_fragment_result(ast_function_declaration $fn, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	{
+		$type = $fn->return_type_def();
+		if (!$runtime_2 || $owner !== 'runtime-process' || $fn->name() !== 'fragment_parse' || !$type instanceof record_type_definition
+			|| $type->name !== self::PROCESS_FRAGMENT || count($fn->parameters) !== 3) return null;
+		[$session, $source, $offset] = $fn->parameters;
+		if ($session->name() !== 'session' || $session->mode !== passing_mode::readonly_reference
+			|| $session->type_def()->name !== 'fragment_session'
+			|| Library_Opaque_Record::record($session->type_def(), $owner, true) === null
+			|| $source->name() !== 'source' || $source->mode !== passing_mode::value || $source->type_def() !== type_int64::instance()
+			|| $offset->name() !== 'offset' || $offset->mode !== passing_mode::value || $offset->type_def() !== type_int64::instance()) return null;
+		$record = self::producer_record($type, $owner);
+		return $record !== null && self::header($record) === self::PROCESS_FRAGMENT_HEADER ? $record : null;
 	}
 
 	/** Verify the fields and ownership behind an ordinary inline projection. */

@@ -627,12 +627,19 @@ final class Authored_Roles
 				]],
 			];
 		}
-		if ($exports === 16) {
+		if ($exports >= 16) {
 			$services[] = Runtime_Requirements::PROCESS_CHANNEL;
 			$records = ['process_channel'=>['storage'=>Library_Opaque_Record::STORAGE]] + $records;
 		}
+		if ($exports === 20) {
+			$services[] = Runtime_Requirements::PROCESS_FRAGMENT;
+			$records = [
+				'fragment_session'=>['storage'=>Library_Opaque_Record::STORAGE],
+				'function_fragment'=>Library_Inline_Record::PROCESS_FRAGMENT_HEADER,
+			] + $records;
+		}
 		if ($package->records !== $records) throw $exports >= 12 ? $invalid_child : $invalid;
-		if (!in_array($exports, [4, 5, 12, 16], true) || array_diff($services, $package->services ?? [])) throw $invalid;
+		if (!in_array($exports, [4, 5, 12, 16, 20], true) || array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name => $operation) {
 			$key = 'func:process\\' . $operation;
@@ -661,8 +668,11 @@ final class Authored_Roles
 		if ($exports >= 12) {
 			$bindings += self::runtime_managed_process($package, $invalid_child);
 		}
-		if ($exports === 16) {
+		if ($exports >= 16) {
 			$bindings += self::runtime_process_channel($package, $invalid_child);
+		}
+		if ($exports === 20) {
+			$bindings += self::runtime_process_fragment($package, $invalid_child);
 		}
 		return $bindings;
 	}
@@ -689,6 +699,29 @@ final class Authored_Roles
 			$source = new runtime_function($name, $inputs, $result, $export->symbol, '', reference_mask: $writes,
 				const_reference_mask: $reads, receiver_method: $operation !== 'open', retains_receiver: false,
 				required_module: 'runtime-process', synchronous_reader: true, fresh_owner: $result === $text);
+			$bindings[$name] = [$source, [count($inputs)=>$export], false];
+		}
+		return $bindings;
+	}
+
+	/** Verify the fragment worker's nominal session and managed value result. */
+	private static function runtime_process_fragment(library_package $package, \RuntimeException $invalid): array
+	{
+		$session = Library_Opaque_Record::installed_type('fragment_session', $package->nominal_headers) ?? throw $invalid;
+		$fragment = $package->nominal_headers['function_fragment']->declaration_nodes[0]->definition;
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$operations = [
+			'fragment_open'=>[[$text, $text], ['php', 'script'], $session, 3],
+			'fragment_register'=>[[$session, $text, $text], ['session', 'path', 'text'], $word, 7],
+			'fragment_parse'=>[[$session, $word, $word], ['session', 'source', 'offset'], $fragment, 1],
+			'fragment_close'=>[[$session], ['session'], type_void::instance(), 1],
+		];
+		$bindings = [];
+		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {
+			$export = self::verified_export($package, $name, $inputs, $labels, $result, $reads, $invalid);
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
+				const_reference_mask: $reads, required_module: 'runtime-process', synchronous_reader: true);
 			$bindings[$name] = [$source, [count($inputs)=>$export], false];
 		}
 		return $bindings;

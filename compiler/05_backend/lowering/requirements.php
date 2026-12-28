@@ -16,6 +16,7 @@ final class Runtime_Requirements
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
 	public const string PROCESS_CHILD = 'process-child-posix-v1';
 	public const string PROCESS_CHANNEL = 'process-channel-posix-v1';
+	public const string PROCESS_FRAGMENT = 'process-fragment-posix-v1';
 	public const string REGEX_PREG_NUMBERED = 'regex-preg-numbered-v1';
 
 	/** PROPERTIES */

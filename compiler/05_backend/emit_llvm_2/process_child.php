@@ -27,12 +27,18 @@ trait Llvm2_Process_Child
 			'process.channel_receive' => ['scpp_channel_receive', ['token'], 'i64'],
 			'process.channel_take' => ['scpp_channel_bytes', ['token', 'int'], 'string'],
 			'process.channel_send' => ['scpp_channel_send', ['token', 'string', 'int'], 'i64'],
+			'process.fragment_launch' => ['scpp_fragment_start', ['string', 'string', 'string', 'int', 'int_ref', 'int_ref'], 'i64'],
+			'process.fragment_ready' => ['scpp_fragment_ready', ['token', 'int', 'int'], 'i64'],
+			'process.fragment_stderr' => ['scpp_fragment_stderr', ['token'], 'i64'],
 		};
 		[$host, $operands, $output] = $bindings;
 		$out = $step->result;
-		if (count($step->arguments) !== count($operands) || $out?->type !== $output
-			|| ($step->declaration[0] ?? null) !== (str_starts_with($step->operation, 'process.channel_')
-				? Runtime_Requirements::PROCESS_CHANNEL : Runtime_Requirements::PROCESS_CHILD)) {
+		$service = match (true) {
+			str_starts_with($step->operation, 'process.fragment_') => Runtime_Requirements::PROCESS_FRAGMENT,
+			str_starts_with($step->operation, 'process.channel_') => Runtime_Requirements::PROCESS_CHANNEL,
+			default => Runtime_Requirements::PROCESS_CHILD,
+		};
+		if (count($step->arguments) !== count($operands) || $out?->type !== $output || ($step->declaration[0] ?? null) !== $service) {
 			throw new \LogicException('Unqualified Runtime 2 process child boundary');
 		}
 		$text = '';
@@ -94,7 +100,7 @@ trait Llvm2_Process_Child
 		$this->globals[$host] = "declare $type @$host(" . implode(', ', $types) . ")\n";
 		if ($out === null) return $text . "  call $call\n";
 		$text .= "  $id.result = call $call\n";
-		if ($host === 'scpp_child_start' || $host === 'scpp_channel_start') {
+		if (in_array($host, ['scpp_child_start', 'scpp_channel_start', 'scpp_fragment_start'], true)) {
 			$text .= "  $id.available = icmp sge i64 $id.result, 0\n" . $this->guard("$id.available", 'allocation_failed');
 		}
 		return $text . "  store i64 $id.result, ptr " . self::operand($out) . "\n";

@@ -344,6 +344,7 @@ final class Library_Exports
 				|| ($fn->return_type_def() === type_void::instance() && !self::allows_void($fn, $runtime_2))
 				|| (!library_function::admits_result($result, $trusted_owner, $name, $runtime_2)
 					&& Library_Inline_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null
+					&& Library_Inline_Record::process_fragment_result($fn, $file->type_availability->library, $runtime_2) === null
 					&& Library_Regex_Offset::result($fn, $runtime_2) === null
 					&& Library_Opaque_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null)) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $index => $p) {
@@ -362,7 +363,7 @@ final class Library_Exports
 	private static function allows_void(ast_function_declaration $fn, bool $runtime_2): bool
 	{
 		if (array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null)) return true;
-		if (library_function::process_channel_void_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2,
+		if (library_function::process_void_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2,
 			array_map(static fn($p) => $p->type_def(), $fn->parameters),
 			array_map(static fn($p) => $p->name(), $fn->parameters), array_column($fn->parameters, 'mode'))) return true;
 		if ($runtime_2 && $fn->root()->type_availability->publishes_unix_endpoints()) {
