@@ -89,31 +89,55 @@ final class library_collection extends type_definition
 	}
 }
 
-/** Only the installed numbered regex entry points borrow an owned callable. */
+/** Only the installed plain regex capture entry points borrow an owned callable. */
 final class Library_Regex_Callback
 {
 	public const string NUMBERED = 'function<string(vector<string>)>';
-	public const array OPERATIONS = ['callback_scalar', 'callback_vector', 'callback_int_keys', 'callback_string_keys'];
+	public const string NAMED = 'function<string(hash<string,string>)>';
+	private const array ROWS = [self::NUMBERED=>'vector<string>', self::NAMED=>'hash<string,string>'];
+	private const array SUBJECTS = ['scalar', 'vector', 'int_keys', 'string_keys'];
 
-	public static function slot(?string $module, string $key, int $index, bool $runtime_2): bool
+	public static function slot(?string $module, string $key, int $index, bool $runtime_2): ?string
 	{
-		return $runtime_2 && $module === 'runtime-regex' && $index === 1 && str_starts_with($key, 'regex\\')
-			&& in_array(substr($key, 6), self::OPERATIONS, true);
+		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 1 || !str_starts_with($key, 'regex\\callback_')) return null;
+		$subject = substr($key, strlen('regex\\callback_'));
+		if (in_array($subject, self::SUBJECTS, true)) return self::NUMBERED;
+		return str_starts_with($subject, 'named_') && in_array(substr($subject, 6), self::SUBJECTS, true) ? self::NAMED : null;
 	}
 
-	public static function type(?type_definition $row = null): owned_callable_type
+	public static function type(type_definition $row): owned_callable_type
 	{
-		return callable_signature_index::element(new callback_type_definition(type_string::instance(),
-			[$row ?? library_collection::for_identity('vector<string>')]));
+		return callable_signature_index::element(new callback_type_definition(type_string::instance(), [$row]));
 	}
 
-	public static function prepared(type_definition $type): bool
+	public static function placeholder(string $identity): ?owned_callable_type
 	{
-		if (!$type instanceof owned_callable_type) return false;
-		$signature = $type->signature;
+		$row = self::ROWS[$identity] ?? null;
+		return $row === null ? null : self::type(library_collection::for_identity($row));
+	}
+
+	public static function named_row(?type_definition $type): bool
+	{
+		return $type !== null && library_collection::authored($type)?->name === self::ROWS[self::NAMED];
+	}
+
+	public static function named_signature(callback_type_definition $signature): bool
+	{
+		return self::by_value_text_renderer($signature) && self::named_row($signature->inputs[0]);
+	}
+
+	public static function prepared(type_definition $type, string $identity): bool
+	{
+		$row = self::ROWS[$identity] ?? null;
+		return $row !== null && $type instanceof owned_callable_type && self::by_value_text_renderer($type->signature)
+			&& library_collection::authored($type->signature->inputs[0])?->name === $row;
+	}
+
+	private static function by_value_text_renderer(callback_type_definition $signature): bool
+	{
 		return $signature->result === type_string::instance() && count($signature->inputs) === 1
 			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null
-			&& $signature->variadic_slot === null && library_collection::authored($signature->inputs[0])?->name === 'vector<string>';
+			&& $signature->variadic_slot === null;
 	}
 }
 
@@ -252,7 +276,7 @@ enum library_value: string
 	/** Determine the collection dependency from the installed signature identity. */
 	public static function requires_collections(string $identity): bool
 	{
-		return library_collection::for_identity($identity) !== null || in_array($identity, [Library_Regex_Offset::RESULT, Library_Regex_Callback::NUMBERED], true)
+		return library_collection::for_identity($identity) !== null || in_array($identity, [Library_Regex_Offset::RESULT, Library_Regex_Callback::NUMBERED, Library_Regex_Callback::NAMED], true)
 			|| self::tryFrom($identity)?->collection_result_family() !== null;
 	}
 
@@ -409,7 +433,7 @@ final class library_function extends runtime_function
 	{
 		foreach ([...$this->parameters, $this->return_type_def()] as $type) {
 			if ($type instanceof aggregate_result_type_definition) $type = $type->payload_type;
-			if ($type instanceof owned_callable_type && $type === Library_Regex_Callback::type()) $type = $type->signature->inputs[0];
+			if ($type instanceof owned_callable_type && $type === Library_Regex_Callback::placeholder($type->name)) $type = $type->signature->inputs[0];
 			while ($type instanceof library_collection) {
 				if (!isset($bindings[$type->family])) return false;
 				$type = $type->element;
@@ -428,7 +452,7 @@ final class library_function extends runtime_function
 	public function with_collections(callable $resolve): self
 	{
 		$apply = static function(type_definition $type) use ($resolve): type_definition {
-			if ($type instanceof owned_callable_type && $type === Library_Regex_Callback::type()) {
+			if ($type instanceof owned_callable_type && $type === Library_Regex_Callback::placeholder($type->name)) {
 				return Library_Regex_Callback::type($resolve($type->signature->inputs[0]));
 			}
 			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition && !$type instanceof library_collection) return $type;
@@ -461,11 +485,10 @@ final class library_function extends runtime_function
 	}
 
 	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null,
-		bool $lock_output = false, bool $regex_callback = false): ?string
+		bool $lock_output = false, ?string $regex_callback = null): ?string
 	{
-		if ($regex_callback && $parameter->mode === passing_mode::readonly_reference && Library_Regex_Callback::prepared($parameter->type_def())) {
-			return Library_Regex_Callback::NUMBERED;
-		}
+		if ($regex_callback !== null && $parameter->mode === passing_mode::readonly_reference
+			&& Library_Regex_Callback::prepared($parameter->type_def(), $regex_callback)) return $regex_callback;
 		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection);
 		if ($input !== null) return $input;
 		$writable = $lock_output && $parameter->mode === passing_mode::reference && $parameter->type_def()->name === 'file_lock_handle';
@@ -520,7 +543,7 @@ final class library_function extends runtime_function
 			$writable = $fn->root()->type_availability->publishes_preg_matches()
 				? self::regex_preg_matches_slot($module, $fn->name(), $index, $runtime_2) : null;
 			$callback = $fn->root()->type_availability->publishes_preg_matches()
-				&& Library_Regex_Callback::slot($module, $fn->name(), $index, $runtime_2);
+				? Library_Regex_Callback::slot($module, $fn->name(), $index, $runtime_2) : null;
 			$lock = self::filesystem_lock_output_slot($module, $fn->name(), $index, $runtime_2);
 			$type = self::prepared_input($p, $module, $runtime_2, $writable, lock_output: $lock, regex_callback: $callback);
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
@@ -608,8 +631,10 @@ final class library_function extends runtime_function
 			};
 			$writable = self::regex_preg_matches_slot($module, $key, $index, $runtime_2);
 			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2, $writable) : null;
-			if ($type === null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === Library_Regex_Callback::NUMBERED
-				&& Library_Regex_Callback::slot($module, $key, $index, $runtime_2)) $type = Library_Regex_Callback::type();
+			$callback = Library_Regex_Callback::slot($module, $key, $index, $runtime_2);
+			if ($type === null && $callback !== null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === $callback) {
+				$type = Library_Regex_Callback::placeholder($callback);
+			}
 			$lock_output = self::filesystem_lock_output_slot($module, $key, $index, $runtime_2)
 				&& $mode === passing_mode::reference && ($slot['type'] ?? null) === 'opaque<file_lock_handle>';
 			if ($type === null && $opaque_abi && ($mode === passing_mode::readonly_reference || $lock_output)

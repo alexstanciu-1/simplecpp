@@ -878,7 +878,7 @@ final class Authored_Roles
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1021,43 +1021,46 @@ final class Authored_Roles
 				parameter_names: $names, synchronous_reader: true);
 			$bindings[$name] = [$source, $targets];
 		}
-		if ($count >= 86) $bindings += self::runtime_regex_callbacks($package);
+		if ($count >= 86) $bindings += self::runtime_regex_callbacks($package, $count >= 90);
 		return [$bindings, $count >= 82 ? self::runtime_regex_rules($package) : []];
 	}
 
-	/** Verify the exact synchronous numbered callback transport and expose the supported arities. */
-	private static function runtime_regex_callbacks(library_package $package): array
+	/** Verify the exact synchronous plain callback transport and expose the supported arities. */
+	private static function runtime_regex_callbacks(library_package $package, bool $named): array
 	{
 		$text = type_string::instance();
 		$word = type_int64::instance();
-		$callback = Library_Regex_Callback::type();
+		$callback_rows = [''=>Library_Regex_Callback::NUMBERED];
+		if ($named) $callback_rows['named_'] = Library_Regex_Callback::NAMED;
 		$labels = ['pattern', 'callback', 'subject', 'limit', 'count', 'flags'];
 		$bindings = [];
-		$invalid = new \RuntimeException('Incompatible Runtime 2 numbered regex callback exports');
+		$invalid = new \RuntimeException('Incompatible Runtime 2 regex callback exports');
 		foreach ([
 			'scalar' => [$text, library_value::sentinel_text],
 			'vector' => [library_collection::for_identity('vector<string>'), library_value::false_strings],
 			'int_keys' => [library_collection::for_identity('hash<string,int64>'), library_value::false_indexed_strings],
 			'string_keys' => [library_collection::for_identity('hash<string,string>'), library_value::false_string_hash],
 		] as $family => [$subject, $result]) {
-			$parameters = [$text, $callback, $subject, $word, $word, $word];
-			$result = $result->canonical(true);
-			$export = $package->exports['func:regex\\callback_' . $family] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $parameters
-				|| $export->return_type_def() !== $result || $export->parameter_names !== $labels) throw $invalid;
-			foreach ($parameters as $slot => $_) {
-				if ($export->is_reference($slot) !== ($slot === 4) || $export->is_const_reference($slot) !== ($slot < 3)) throw $invalid;
-			}
-			$source = new runtime_function('preg_replace_callback', $parameters, $result, $export->symbol, '',
-				required_parameters: 3, reference_mask: 16, const_reference_mask: 7, required_module: 'runtime-regex',
-				parameter_names: $labels, synchronous_reader: true);
-			$key = $family === 'scalar' ? 'preg_replace_callback' : 'preg_replace_callback_' . $family;
-			$bindings[$key] = [$source, array_fill(3, 4, $export)];
-			if ($family === 'scalar') {
-				$general = new runtime_function('regex_replace_callback', array_slice($parameters, 0, 4), $result, $export->symbol, '',
-					required_parameters: 3, const_reference_mask: 7, required_module: 'runtime-regex',
-					parameter_names: array_slice($labels, 0, 4), synchronous_reader: true);
-				$bindings['regex_replace_callback'] = [$general, [3=>$export, 4=>$export]];
+			foreach ($callback_rows as $prefix => $identity) {
+				$parameters = [$text, Library_Regex_Callback::placeholder($identity), $subject, $word, $word, $word];
+				$return = $result->canonical(true);
+				$export = $package->exports['func:regex\\callback_' . $prefix . $family] ?? null;
+				if (!$export instanceof library_function || $export->parameters !== $parameters
+					|| $export->return_type_def() !== $return || $export->parameter_names !== $labels) throw $invalid;
+				foreach ($parameters as $slot => $_) {
+					if ($export->is_reference($slot) !== ($slot === 4) || $export->is_const_reference($slot) !== ($slot < 3)) throw $invalid;
+				}
+				$source = new runtime_function('preg_replace_callback', $parameters, $return, $export->symbol, '',
+					required_parameters: 3, reference_mask: 16, const_reference_mask: 7, required_module: 'runtime-regex',
+					parameter_names: $labels, synchronous_reader: true);
+				$key = $prefix === '' && $family === 'scalar' ? 'preg_replace_callback' : 'preg_replace_callback_' . $prefix . $family;
+				$bindings[$key] = [$source, array_fill(3, 4, $export)];
+				if ($prefix === '' && $family === 'scalar') {
+					$general = new runtime_function('regex_replace_callback', array_slice($parameters, 0, 4), $return, $export->symbol, '',
+						required_parameters: 3, const_reference_mask: 7, required_module: 'runtime-regex',
+						parameter_names: array_slice($labels, 0, 4), synchronous_reader: true);
+					$bindings['regex_replace_callback'] = [$general, [3=>$export, 4=>$export]];
+				}
 			}
 		}
 		return $bindings;

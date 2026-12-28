@@ -1,13 +1,24 @@
 namespace regex;
 
 function open_callback(const string &$pattern, int $limit, int $flags, int &$code, int &$data): int {
-    \regex_require_numbered_callback_flags($flags === 0);
+    \regex_require_plain_callback_flags($flags === 0);
     \regex_require_limit($limit >= -1);
     $offset = 0;
     return open_repeated($pattern, 0, $offset, $code, $data);
 }
 
-function callback_row(const string &$subject, const function<string(vector<string>)> &$callback,
+function callback_aliases(int $code, bool $named, hash<string,int> &$aliases): bool {
+    if (!$named) {return true;}
+    $stride = 0;
+    $status = 0;
+    $names = \regex_pcre2_repeat_names($code, $stride, $status);
+    if ($status !== 0) {return false;}
+    $aliases = capture_names_by_group($names, 0, $stride);
+    return true;
+}
+
+function callback_row(const string &$subject, const function<string(vector<string>)> &$numbered,
+                      const function<string(hash<string,string>)> &$named, bool $use_names, const hash<string,int> &$aliases,
                       int $code, int $data, int $options, int $limit, int &$total, int &$count,
                       string &$output): bool {
     $changed = 0;
@@ -25,12 +36,16 @@ function callback_row(const string &$subject, const function<string(vector<strin
         $start = capture_offset($pairs, 0);
         $length = $start < $copied ? $size - $copied : $start - $copied;
         text_builder_append_string($builder, substr($subject, $copied, $length));
-        $row vector<string> = [];
-        for ($at = 0; $at < $bytes; $at += 16) {$row[] = capture_text($pairs, $subject, $at);}
+        $numbered_row vector<string> = [];
+        $named_row hash<string,string> = [];
+        if ($use_names) {$named_row = make_php_named_row($pairs, $subject, $bytes, $aliases);}
+        else {
+            for ($at = 0; $at < $bytes; $at += 16) {$numbered_row[] = capture_text($pairs, $subject, $at);}
+        }
         ++$total;
         $delivered = false;
         try {
-            $text = $callback(move($row));
+            $text = $use_names ? $named(move($named_row)) : $numbered(move($numbered_row));
             text_builder_append_string($builder, $text);
             $delivered = true;
         } finally {
@@ -46,8 +61,9 @@ function callback_row(const string &$subject, const function<string(vector<strin
     return true;
 }
 
-export function callback_scalar(const string &$pattern, const function<string(vector<string>)> &$callback,
-                                const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
+function apply_callback_scalar(const string &$pattern, const function<string(vector<string>)> &$numbered,
+                               const function<string(hash<string,string>)> &$named, bool $use_names,
+                               const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
     $code = 0;
     $data = 0;
     $options = open_callback($pattern, $limit, $flags, $code, $data);
@@ -57,8 +73,13 @@ export function callback_scalar(const string &$pattern, const function<string(ve
     }
     $total = 0;
     try {
+        $aliases hash<string,int> = [];
+        if (!callback_aliases($code, $use_names, $aliases)) {
+            $count = 0;
+            return false_sentinel;
+        }
         $value = $subject;
-        $ok = callback_row($subject, $callback, $code, $data, $options, $limit, $total, $count, $value);
+        $ok = callback_row($subject, $numbered, $named, $use_names, $aliases, $code, $data, $options, $limit, $total, $count, $value);
         $count = $total;
         if (!$ok) {return false_sentinel;}
         return $value;
@@ -67,8 +88,9 @@ export function callback_scalar(const string &$pattern, const function<string(ve
     }
 }
 
-export function callback_vector(const string &$pattern, const function<string(vector<string>)> &$callback,
-                                const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+function apply_callback_vector(const string &$pattern, const function<string(vector<string>)> &$numbered,
+                               const function<string(hash<string,string>)> &$named, bool $use_names,
+                               const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
     $code = 0;
     $data = 0;
     $options = open_callback($pattern, $limit, $flags, $code, $data);
@@ -78,11 +100,16 @@ export function callback_vector(const string &$pattern, const function<string(ve
     }
     $total = 0;
     try {
+        $aliases hash<string,int> = [];
+        if (!callback_aliases($code, $use_names, $aliases)) {
+            $count = 0;
+            return false_sentinel;
+        }
         $inputs = $subject;
         $output vector<string> = [];
         foreach ($inputs as $input) {
             $value = $input;
-            if (!callback_row($input, $callback, $code, $data, $options, $limit, $total, $count, $value)) {
+            if (!callback_row($input, $numbered, $named, $use_names, $aliases, $code, $data, $options, $limit, $total, $count, $value)) {
                 $count = $total;
                 return false_sentinel;
             }
@@ -95,7 +122,8 @@ export function callback_vector(const string &$pattern, const function<string(ve
     }
 }
 
-function collect_callback_hash<K>(const string &$pattern, const function<string(vector<string>)> &$callback,
+function collect_callback_hash<K>(const string &$pattern, const function<string(vector<string>)> &$numbered,
+                                  const function<string(hash<string,string>)> &$named, bool $use_names,
                                   const hash<string,K> &$subject, int $limit, int &$count, int $flags,
                                   hash<string,K> &$output): bool where K:HashKey {
     $code = 0;
@@ -107,10 +135,15 @@ function collect_callback_hash<K>(const string &$pattern, const function<string(
     }
     $total = 0;
     try {
+        $aliases hash<string,int> = [];
+        if (!callback_aliases($code, $use_names, $aliases)) {
+            $count = 0;
+            return false;
+        }
         $inputs = $subject;
         foreach ($inputs as $key => $input) {
             $value = $input;
-            if (!callback_row($input, $callback, $code, $data, $options, $limit, $total, $count, $value)) {
+            if (!callback_row($input, $numbered, $named, $use_names, $aliases, $code, $data, $options, $limit, $total, $count, $value)) {
                 $count = $total;
                 return false;
             }
@@ -123,17 +156,58 @@ function collect_callback_hash<K>(const string &$pattern, const function<string(
     }
 }
 
+export function callback_scalar(const string &$pattern, const function<string(vector<string>)> &$callback,
+                                const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
+    $other function<string(hash<string,string>)>;
+    return apply_callback_scalar($pattern, $callback, $other, false, $subject, $limit, $count, $flags);
+}
+
+export function callback_vector(const string &$pattern, const function<string(vector<string>)> &$callback,
+                                const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $other function<string(hash<string,string>)>;
+    return apply_callback_vector($pattern, $callback, $other, false, $subject, $limit, $count, $flags);
+}
+
 export function callback_int_keys(const string &$pattern, const function<string(vector<string>)> &$callback,
                                   const hash<string,int> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $other function<string(hash<string,string>)>;
     $output hash<string,int> = [];
-    if (!collect_callback_hash<int>($pattern, $callback, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    if (!collect_callback_hash<int>($pattern, $callback, $other, false, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
 }
 
 export function callback_string_keys(const string &$pattern, const function<string(vector<string>)> &$callback,
-                                     const hash<string,string> &$subject, int $limit, int &$count,
-                                     int $flags): result_or_false<hash<string,string>> {
+                                     const hash<string,string> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $other function<string(hash<string,string>)>;
     $output hash<string,string> = [];
-    if (!collect_callback_hash<string>($pattern, $callback, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    if (!collect_callback_hash<string>($pattern, $callback, $other, false, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_named_scalar(const string &$pattern, const function<string(hash<string,string>)> &$callback,
+                                      const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
+    $other function<string(vector<string>)>;
+    return apply_callback_scalar($pattern, $other, $callback, true, $subject, $limit, $count, $flags);
+}
+
+export function callback_named_vector(const string &$pattern, const function<string(hash<string,string>)> &$callback,
+                                      const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $other function<string(vector<string>)>;
+    return apply_callback_vector($pattern, $other, $callback, true, $subject, $limit, $count, $flags);
+}
+
+export function callback_named_int_keys(const string &$pattern, const function<string(hash<string,string>)> &$callback,
+                                        const hash<string,int> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $other function<string(vector<string>)>;
+    $output hash<string,int> = [];
+    if (!collect_callback_hash<int>($pattern, $other, $callback, true, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_named_string_keys(const string &$pattern, const function<string(hash<string,string>)> &$callback,
+                                           const hash<string,string> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $other function<string(vector<string>)>;
+    $output hash<string,string> = [];
+    if (!collect_callback_hash<string>($pattern, $other, $callback, true, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
 }

@@ -22,7 +22,7 @@ trait Llvm2_Regex
 			'regex.require_split_flags' => 'regex_split offset captures are unsupported',
 			'regex.require_filter_pattern' => 'preg_filter: invalid pattern',
 			'regex.require_filter_match' => 'preg_filter: matching failed',
-			'regex.require_numbered_callback_flags' => 'capture flags do not match callback row',
+			'regex.require_plain_callback_flags' => 'capture flags do not match callback row',
 		};
 		$code = Llvm2_Target::regex_preg_diagnostics()[$message];
 		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);

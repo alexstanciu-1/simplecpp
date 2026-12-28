@@ -425,10 +425,22 @@ def verify(stage, work):
             'name': 'callback', 'mode': 'readonly_reference', 'type': 'function<string(vector<string>)>',
         }, row
         callback_rows[family] = row['symbol']
+    named_callback_rows = []
+    for family, result_type in (
+        ('scalar', 'result_or_false<string>'), ('vector', 'result_or_false<vector<string>>'),
+        ('int_keys', 'result_or_false<hash<string,int64>>'), ('string_keys', 'result_or_false<hash<string,string>>'),
+    ):
+        row = metadata['functions']['regex\\callback_named_' + family]
+        assert row['abi'] == 'ordinary-v2' and row['result'] == result_type, row
+        assert row['parameters'][1] == {
+            'name': 'callback', 'mode': 'readonly_reference', 'type': 'function<string(hash<string,string>)>',
+        }, row
+        named_callback_rows.append(row['symbol'])
     with replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'):
         for name, general, symbols in (
             ('callback_numbered', True, [callback_rows['scalar']]),
             ('preg_callback_numbered', False, list(callback_rows.values())),
+            ('preg_callback_named', False, named_callback_rows),
         ):
             callback_app = work / name
             callback_app.mkdir()
@@ -440,6 +452,8 @@ def verify(stage, work):
         callback_source = (HERE / 'callback_numbered_failure.phs').read_bytes()
         for name, source, error in (
             ('callback_bad_flags', callback_source, b'capture flags do not match callback row\n'),
+            ('named_callback_bad_flags', callback_source.replace(b'vector<string>', b'hash<string,string>'),
+             b'capture flags do not match callback row\n'),
             ('callback_bad_limit', callback_source.replace(b', $count, 256)', b', $count, 0)'),
              b'regex limit must be -1 or nonnegative\n'),
         ):
@@ -598,14 +612,15 @@ def verify(stage, work):
          b'filter_scalar_rule_literal'),
         (b'$rules hash<string,int>; rule_values_int($rules, -1, -1); return 0;', b'rule_values_int'),
         (b'preg_replace_callback("/a/", fn($row) => "x", "a"); return 0;', b'Mixed regex callback rows are unavailable'),
-        (b'preg_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'Lambda requires supported'),
+        (b'preg_replace_callback("/a/", fn(hash<?string,string> $row) => "x", "a"); return 0;', b'Lambda requires supported'),
+        (b'regex_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'callback'),
         (b'$patterns vector<string> = ["/a/"]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
         (b'preg_replace_callback("/a/", fn(vector<string> $row) => "x", "a", -1, 0); return 0;', b'Reference argument'),
         (b'$suffix = "x"; preg_replace_callback("/a/", fn(vector<string> $row) => $row[0].$suffix, "a"); return 0;',
          b'Unavailable runtime service: closures'),
         (b'preg_replace_callback_array([],"a"); return 0;', b'preg_replace_callback_array'),
-        (b'regex_require_numbered_callback_flags(true); return 0;', b'regex_require_numbered_callback_flags'),
+        (b'regex_require_plain_callback_flags(true); return 0;', b'regex_require_plain_callback_flags'),
     ):
         with replaced(main, source):
             reject(expected)
@@ -628,6 +643,11 @@ def verify(stage, work):
         with replaced(main, b'data struct regex_offset_capture {public readonly string $text; public readonly int $byte_offset;}\n'
                             b'function fake(): result_or_false<vector<regex_offset_capture>> {return false_sentinel;} return 0;\n'):
             reject(b'Unavailable runtime specialization')
+    with replaced(main, b'$renderer function<string(hash<string,string>)>; return 0;'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'Unsupported callback signature component')
+    with replaced(main, b'$renderer function<int(hash<string,string>)>; return 0;'):
+        reject(b'Unsupported callback signature component')
     with replaced(main, b'preg_split("/,/", "a,b"); return 0;\n'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'preg_split')

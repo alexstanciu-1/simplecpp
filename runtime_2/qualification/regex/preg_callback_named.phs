@@ -1,0 +1,83 @@
+function render_named(hash<string,string> $row): string {
+    $out = "";
+    foreach ($row as $key => $cell) {$out .= $key . ":[" . $cell . "]";}
+    return $out;
+}
+
+function erase_named(hash<string,string> $row): string {
+    return "";
+}
+
+function fail_named(hash<string,string> $row): string {
+    if ($row["0"] === "b") {throw new Exception("named callback refused");}
+    return "A";
+}
+
+function vector_text(const vector<string> &$values): string {
+    $out = "";
+    foreach ($values as $value) {$out .= "[" . $value . "]";}
+    return $out;
+}
+
+function integer_hash_text(const hash<string,int> &$values): string {
+    $out = "";
+    foreach ($values as $key => $value) {$out .= (string)$key . ":[" . $value . "]";}
+    return $out;
+}
+
+function string_hash_text(const hash<string,string> &$values): string {
+    $out = "";
+    foreach ($values as $key => $value) {$out .= $key . ":[" . $value . "]";}
+    return $out;
+}
+
+$pattern = "/(?<lead>a)?(?<body>b)(?<tail>c)?/";
+$output = "prior";
+$count = 1;
+take($output, $ok) = preg_replace_callback(callback: render_named(...), subject: "b abc", pattern: $pattern, count: $count, limit: $count);
+if (!$ok || $output !== "0:[b]lead:[]1:[]body:[b]2:[b] abc" || $count !== 1) {return 1;}
+take($output, $ok) = preg_replace_callback($pattern, render_named(...), "abc", -1, $count, 0);
+if (!$ok || $output !== "0:[abc]lead:[a]1:[a]body:[b]2:[b]tail:[c]3:[c]" || $count !== 1) {return 2;}
+
+$renderer function<string(hash<string,string>)> = fn(hash<string,string> $row): string => $row["x"];
+take($output, $ok) = preg_replace_callback("/(?J)(?<x>a)|(?<x>b)/", $renderer, "ab", -1, $count);
+if (!$ok || $output !== "ab" || $count !== 2) {return 3;}
+take($output, $ok) = preg_replace_callback("/(?J)(?<x>a)(?<x>b)?()/", render_named(...), "aab");
+if (!$ok || $output !== "0:[a]x:[a]1:[a]2:[]3:[]0:[ab]x:[b]1:[a]2:[b]3:[]") {return 4;}
+
+take($output, $ok) = preg_replace_callback("/(?<point>)/u", fn(hash<string,string> $row): string => "[" . $row["point"] . "]", "é");
+if (!$ok || $output !== "[]é[]") {return 5;}
+take($output, $ok) = preg_replace_callback("/(?<tag>a)/", fn(hash<string,string> $row): string => '$1', "aa", 1);
+if (!$ok || $output !== '$1a') {return 6;}
+take($output, $ok) = preg_replace_callback("/[/", render_named(...), "a", 0, $count);
+if ($ok || $output !== '$1a' || $count !== 0) {return 7;}
+
+$vector vector<string> = ["aba", "x", "aa", ""];
+$packed vector<string> = ["prior"];
+take($packed, $ok) = preg_replace_callback("/(?<x>a)/", $renderer, $vector, 1, $count);
+if (!$ok || vector_text($packed) !== "[aba][x][aa][]" || $count !== 2) {return 8;}
+$int_keys hash<string,int> = [31 => "aa", -7 => "x", 2 => "a"];
+$indexed hash<string,int> = [9 => "prior"];
+take($indexed, $ok) = preg_replace_callback("/a/", erase_named(...), $int_keys, -1, $count);
+if (!$ok || integer_hash_text($indexed) !== "31:[]-7:[x]2:[]" || $count !== 3) {return 9;}
+$string_keys hash<string,string> = ["z" => "a", "skip" => "x", "a" => "aa"];
+$keyed hash<string,string> = ["prior" => "value"];
+take($keyed, $ok) = preg_replace_callback("/a/", erase_named(...), $string_keys, 1, $count);
+if (!$ok || string_hash_text($keyed) !== "z:[]skip:[x]a:[a]" || $count !== 2) {return 10;}
+
+$failure = "0abbbbbbbbbbbbbbbbbbbbbbbbbb!";
+$partial = "/(*LIMIT_MATCH=100)(?<x>a|(?:b+)+$)/";
+$late vector<string> = ["aa", $failure, "aaa"];
+take($packed, $ok) = preg_replace_callback($partial, $renderer, $late, -1, $count);
+if ($ok || vector_text($packed) !== "[aba][x][aa][]" || $count !== 3) {return 11;}
+$throwing hash<string,string> = ["z" => "aa", "a" => "ab", "unused" => "aa"];
+try {
+    take($keyed, $ok) = preg_replace_callback("/[ab]/", fail_named(...), $throwing, -1, $count);
+    return 12;
+} catch (Exception $error) {
+    if ($error->get_message() !== "named callback refused" || $count !== 4
+        || string_hash_text($keyed) !== "z:[]skip:[x]a:[a]") {return 13;}
+}
+
+echo "verified";
+return 0;

@@ -11,9 +11,10 @@ final class Lowered_Callables
 	public const string SYNCHRONOUS_CALLBACK = 'synchronous-named-callbacks';
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
-	public static function synchronous_named(callback_type_definition $type, bool $collections = false, bool $owned = false): bool
+	public static function synchronous_named(callback_type_definition $type, bool $collections = false, bool $owned = false, bool $named_regex = false): bool
 	{
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
+		if ($owned && $collections && $named_regex && Library_Regex_Callback::named_signature($type)) return true;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
 			if ($mode === passing_mode::readonly_reference && $collections
@@ -343,7 +344,10 @@ trait Lowered_Closures
 	private function register_callback_layouts(callback_type_definition $callback): void
 	{
 		foreach ([$callback->result, ...$callback->inputs] as $component) {
-			if (Type_Resolution::authored_callback_collection($component)) $this->declarations->layout($component, $this->function, true);
+			if (Type_Resolution::authored_callback_collection($component)
+				|| (Library_Regex_Callback::named_signature($callback) && $component === $callback->inputs[0])) {
+				$this->declarations->layout($component, $this->function, true);
+			}
 		}
 	}
 
@@ -378,7 +382,8 @@ trait Lowered_Closures
 			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result,
 			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage,
 			synchronous_named_callable: $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
-				&& Lowered_Callables::synchronous_named($reference->type_def(), collections: true, owned: true));
+				&& Lowered_Callables::synchronous_named($reference->type_def(), collections: true, owned: true,
+					named_regex: $reference->root()->type_availability->allows_named_regex_callbacks()));
 		$adapter = new scalar_function($entry);
 		$adapter->layouts[$header->name] = $header;
 		$args = [];
@@ -448,8 +453,10 @@ trait Lowered_Closures
 	{
 		$type = $expression->type_def();
 		$signature = $type->signature;
+		$named_regex = $expression->root()->type_availability->allows_named_regex_callbacks();
 		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
-			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true)) return false;
+			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true, named_regex: $named_regex)) return false;
+		if ($named_regex && Library_Regex_Callback::named_signature($signature)) return true;
 		if ($signature->result === type_int64::instance()) {
 			if (count($signature->inputs) !== 1) return false;
 			$input = $signature->inputs[0];
@@ -573,7 +580,8 @@ trait Lowered_Closures
 	{
 		$type = $binding->type_def()->signature;
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
-			if (Lowered_Callables::synchronous_named($type, collections: true, owned: true)) {
+			if (Lowered_Callables::synchronous_named($type, collections: true, owned: true,
+				named_regex: $site->root()->type_availability->allows_named_regex_callbacks())) {
 				$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);
 			} elseif ($this->requirements->provides(Lowered_Callables::COLLECTION_READER) && self::collection_reader_signature($type)) {
 				$this->requirements->need(Lowered_Callables::COLLECTION_READER);

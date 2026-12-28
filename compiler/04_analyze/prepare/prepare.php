@@ -3837,18 +3837,32 @@ final class Preparation
 				$runtime = $availability->preg_output_variant($runtime, $collection) ?? $runtime;
 			}
 		}
+		$prepared_php_callback = null;
 		if ($runtime instanceof runtime_function && $availability->is_php_regex_callback($runtime)
 			&& count($operands) >= 3 && count($operands) <= 6) {
 			$subject = $operands[$slots === null ? 2 : array_search(2, $slots, true)];
 			$callback = $operands[$slots === null ? 1 : array_search(1, $slots, true)];
-			if ($callback instanceof ast_lambda_expression && ($callback->parameters[0]->type_reference ?? null) === null) {
-				throw new diagnostic($callback->source(), $callback->byte_start(), 'Mixed regex callback rows are unavailable');
+			$named = false;
+			if ($callback instanceof ast_lambda_expression) {
+				$annotation = $callback->parameters[0]->type_reference ?? null;
+				if ($annotation === null) throw new diagnostic($callback->source(), $callback->byte_start(), 'Mixed regex callback rows are unavailable');
+				if ($availability->allows_named_regex_callbacks()) {
+					$row = Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
+					$named = Library_Regex_Callback::named_row($row);
+				}
+			} elseif ($availability->allows_named_regex_callbacks()) {
+				if ($callback instanceof ast_callable_reference) $this->callback_reference($callback, null);
+				else $this->value($callback);
+				$prepared_php_callback = $callback;
+				$type = $callback->type_def();
+				$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
+				$named = $signature instanceof callback_type_definition && Library_Regex_Callback::named_signature($signature);
 			}
 			$context = $subject instanceof ast_collection_expression && !$subject instanceof ast_keyed_collection_expression
 				? $this->runtime_collection(library_collection::for_identity('vector<string>'), $subject) : null;
 			$this->value($subject, destination: $context);
 			$prepared = $subject;
-			$runtime = $availability->php_regex_callback_subject($runtime, $subject->type_def())
+			$runtime = $availability->php_regex_callback_subject($subject->type_def(), $named)
 				?? throw new diagnostic($subject->source(), $subject->byte_start(), 'Unsupported subject type for preg_replace_callback');
 		}
 		$prepared ??= $call->receiver;
@@ -4008,7 +4022,7 @@ final class Preparation
 				$type = $runtime->parameters[$slot];
 				if ($argument instanceof ast_name_expression) $borrows[] = $argument;
 			}
-			elseif (!$tail_input && !isset($prepared_rule_operands[$index]) && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
+			elseif (!$tail_input && !isset($prepared_rule_operands[$index]) && $argument !== $prepared && $argument !== $prepared_php_callback && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
 				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
@@ -4499,7 +4513,10 @@ final class Preparation
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
 			if ($index !== $variadic && !Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
+				$named_regex = $result === type_string::instance() && count($lambda->parameters) === 1 && !$lambda->returns_reference
+					&& $parameter->mode === passing_mode::value && Library_Regex_Callback::named_row($type)
+					&& $lambda->root()->type_availability->allows_named_regex_callbacks();
+				if (!$named_regex) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 			}
 			$parameter->settle_type($type);
 			if ($index !== $variadic && ($optional || $parameter->default_value !== null)) {

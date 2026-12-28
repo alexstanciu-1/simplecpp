@@ -190,8 +190,13 @@ generation. They use the existing synchronous callable entry and tagged call
 result. General `regex_replace_callback` has the scalar text profile. PHP
 `preg_replace_callback` also accepts typed vectors and integer- or
 string-keyed hashes of subjects, with plain numbered rows and zero flags.
-A fresh owned capture row contains the full match and numbered groups
-through the last participating capture. Callback text is inserted literally.
+PHP also accepts the exact `function<string(hash<string,string>)>` signature
+when the named callback package is selected. It uses the same callable
+layout and tagged delivery. Its string-keyed row inserts group zero, then
+each name before its decimal group key. A repeated name keeps its insertion
+position and receives the last participating value. A fresh owned row
+contains the full match and groups through the last participating capture.
+Callback text is inserted literally.
 
 The provider visits subjects in encounter order and snapshots the input
 collection before invoking user code. The running invocation count stays
@@ -229,7 +234,7 @@ between a miss and an empty match.
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
-| Replacement | Named, nullable, offset and boxed callback rows, ordered callback patterns, callback tables, and captured callable profiles beyond the existing synchronous capability. |
+| Replacement | Nullable, offset and boxed callback rows, ordered callback patterns, callback tables, and captured callable profiles beyond the existing synchronous capability. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.
