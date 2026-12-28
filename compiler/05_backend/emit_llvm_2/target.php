@@ -76,6 +76,23 @@ final class Llvm2_Target
 		}
 	}
 
+	/** Verify the optional capture prototypes without replacing the base scalar ABI.
+	 * @return array<string,array{string,string,list<string>}> */
+	public static function regex_pcre2_captures(): array
+	{
+		self::regex_pcre2();
+		$source = dirname(__DIR__, 2) . '/metadata/regex_pcre2_captures.json';
+		$facts = json_decode((string)@file_get_contents($source), true);
+		$external = [
+			'regex_match_data_from_pattern'=>['pcre2_match_data_create_from_pattern_8', 'ptr', ['ptr', 'ptr']],
+			'regex_match_count'=>['pcre2_get_ovector_count_8', 'i32', ['ptr']],
+		];
+		if ($facts !== ['offset_bytes'=>8, 'byte_order'=>'little', 'external'=>$external]) {
+			throw new \RuntimeException('Incompatible Runtime 2 PCRE2 capture facts');
+		}
+		return $external;
+	}
+
 	/** Match the emitted LLVM control layout to the versioned target contract. */
 	public static function owner_control(): void
 	{

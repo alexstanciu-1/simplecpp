@@ -43,11 +43,12 @@ final class type_availability
 	private array $runtime_process_usage = [];
 	/** @var array<string,runtime_function> Private operations on the selected standard output stream. */
 	private array $runtime_io_stdout = [];
-	/** @var array<string,array{runtime_function,library_function}> Verified regex roles by general spelling. */
-	private array $runtime_regex = [];
-	private ?runtime_function $runtime_regex_engine = null;
 	/** @var array<string,runtime_function> Private filesystem operations for the stream owner proof. */
 	private array $runtime_io_stream_owner = [];
+	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
+	private array $runtime_regex = [];
+	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
+	private array $runtime_regex_engine = [];
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -276,17 +277,21 @@ final class type_availability
 	/** Grant the private PCRE2-8 boundary to the qualified regex publisher. */
 	public function bind_runtime_regex_engine(): void
 	{
-		if ($this->library !== 'runtime-regex' || $this->runtime_regex_engine !== null) {
+		if ($this->library !== 'runtime-regex' || $this->runtime_regex_engine) {
 			throw new \LogicException('Expected an unbound private Runtime 2 regex publisher');
 		}
 		$text = type_string::instance();
 		$word = type_int64::instance();
-		$this->runtime_regex_engine = new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
-			$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2');
+		$this->runtime_regex_engine = [
+			'func:regex_pcre2_search' => new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
+				$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_numbered' => new runtime_function('regex_pcre2_numbered', [$text, $text, $word, $word, $word, $word],
+				$text, 'regex.pcre2_numbered', '', reference_mask: 32, const_reference_mask: 3, fresh_owner: true, service_name: 'regex-pcre2'),
+		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-regex-pcre2');
 	}
 
-	/** Publish checked scalar regex names from the selected ordinary archive. */
+	/** Publish verified regex names and arities from the selected ordinary archive. */
 	public function bind_runtime_regex(library_package $package): void
 	{
 		$conflict = new \RuntimeException('Conflicting Runtime 2 regex provider');
@@ -737,7 +742,7 @@ final class type_availability
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
 		$regex = $this->runtime_regex[$source->name()] ?? null;
-		if ($regex !== null && $source === $regex[0] && $arity === count($source->parameters)) return $regex[1];
+		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -768,7 +773,7 @@ final class type_availability
 			return $this->runtime_datetime_clock[$key];
 		}
 		if ($flavor === flavor::php && isset($this->runtime_process_rss[$key])) return $this->runtime_process_rss[$key];
-		if ($flavor === flavor::php && $key === 'func:regex_pcre2_search') return $this->runtime_regex_engine;
+		if ($flavor === flavor::php && isset($this->runtime_regex_engine[$key])) return $this->runtime_regex_engine[$key];
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];

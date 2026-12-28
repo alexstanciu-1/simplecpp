@@ -135,7 +135,7 @@ The private storage operations belong to the verified provider source.
 General sparse collections, managed element descriptors and archive
 publication remain outside this profile.
 
-## Installed checked scalar regex
+## Installed checked and numbered regex
 
 With the staged compiler and canonical text published, use the local
 PCRE2-8 development headers and static archive to publish the regex provider.
@@ -145,16 +145,23 @@ php8.5 publish_regex.php
 ```
 
 An application requests `"dependencies":{"runtime":{"modules":["regex"]}}`
-and uses the general API for `regex_test` and `regex_find_span`. A successful
+and uses the general API for `regex_test`, `regex_find_span` and `regex_match`. A successful
 test returns a checked boolean. A successful span returns the start byte and
 writes the exclusive end. A miss returns −1 and preserves the end. Invalid
 patterns, invalid offsets and matching failures return the checked error
 and preserve the end. Both operations accept length-delimited strings.
 
+`regex_match` returns `result_or_false<vector<string>>` in the canonical
+collection profile. A miss returns a successful empty vector. An empty
+full match contributes one empty string at index zero. Interior unmatched
+groups contribute empty strings and trailing unmatched groups are omitted.
+The optional offset is a byte count and accepts negative offsets relative to
+the end of the subject.
+
 The authored Simple C++ archive owns delimiter parsing and result policy.
 The LLVM boundary borrows the byte spans and owns the PCRE2 handles for one
 search. The publication probe verifies the linked PCRE2-8 ABI and ships the
-engine as a separately pinned static archive. Capture collections, PHP
+engine as a separately pinned static archive. Named and multi-match captures, PHP
 `preg_*`, quoting, splitting, grep, substitutions and callbacks require
 further qualification. See [the Regex qualification note](../specs/planning/runtime_2_checked_scalar_regex.md).
 

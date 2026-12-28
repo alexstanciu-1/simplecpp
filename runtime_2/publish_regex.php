@@ -15,7 +15,7 @@ try {
 	$runtime = json_decode((string)@file_get_contents($catalog), true, flags: JSON_THROW_ON_ERROR);
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)
 		|| ($runtime['modules']['regex'] ?? 'regex') !== 'regex') throw new \RuntimeException('Expected an available staged regex catalog entry');
-	Llvm2_Target::regex_pcre2();
+	Llvm2_Target::regex_pcre2_captures();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$found = Native_Build::execute([$clang, "--target=$target", '-print-file-name=libpcre2-8.a'], __DIR__);
@@ -35,7 +35,7 @@ try {
 	}
 	$output = dirname($catalog) . '/regex';
 	$prepared = "$work/package";
-	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>$clang, 'flags'=>['-O1']]);
+	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
 	$config->bind_sdk($facts, $prepared);
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $archive) {

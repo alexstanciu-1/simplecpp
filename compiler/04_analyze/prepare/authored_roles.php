@@ -295,34 +295,46 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify the first checked scalar regex archive and preserve writable span delivery.
-	 * @return array<string,array{runtime_function,library_function}> */
+	/** Verify the checked scalar rows and the optional numbered capture carrier.
+	 * @return array<string,array{runtime_function,array<int,library_function>}> */
 	public static function runtime_regex(library_package $package): array
 	{
 		$text = type_string::instance();
 		$word = type_int64::instance();
 		$expected = [
-			'regex_test' => ['test', [$text, $text], library_value::boolean_result->canonical(true), ['pattern', 'subject']],
-			'regex_find_span' => ['find_span', [$text, $text, $word, $word], library_value::word_result->canonical(true),
+			'regex_test' => [[2=>'test'], [$text, $text], library_value::boolean_result->canonical(true), ['pattern', 'subject']],
+			'regex_find_span' => [[4=>'find_span'], [$text, $text, $word, $word], library_value::word_result->canonical(true),
 				['pattern', 'subject', 'offset', 'end']],
 		];
-		$invalid = new \RuntimeException('Incompatible Runtime 2 checked scalar regex exports');
-		if (count($package->exports) !== count($expected) || count($package->artifacts) !== 2 || $package->records
-			|| array_diff(['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'], $package->services ?? [])) throw $invalid;
+		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
+		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
+		$count = count($package->exports);
+		if (!in_array($count, [2, 4], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		if ($count === 4) {
+			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
+				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
+			$services[] = 'authored-sentinel-vector-string';
+		}
+		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
-		foreach ($expected as $name => [$operation, $parameters, $result, $names]) {
-			$export = $package->exports['func:regex\\' . $operation] ?? null;
+		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
 			$writable = count($parameters) === 4 ? 8 : 0;
-			if (!$export instanceof library_function || $export->parameters !== $parameters
-				|| $export->return_type_def() !== $result || $export->parameter_names !== $names) throw $invalid;
-			foreach ($parameters as $i => $type) {
-				if ($export->is_reference($i) !== (bool)($writable & (1 << $i))
-					|| $export->is_const_reference($i) !== ($type === $text)) throw $invalid;
+			$targets = [];
+			foreach ($operations as $arity => $operation) {
+				$export = $package->exports['func:regex\\' . $operation] ?? null;
+				if (!$export instanceof library_function || $export->parameters !== array_slice($parameters, 0, $arity)
+					|| $export->return_type_def() !== $result || $export->parameter_names !== array_slice($names, 0, $arity)) throw $invalid;
+				foreach ($export->parameters as $i => $type) {
+					if ($export->is_reference($i) !== (bool)($writable & (1 << $i))
+						|| $export->is_const_reference($i) !== ($type === $text)) throw $invalid;
+				}
+				$targets[$arity] = $export;
 			}
-			$source = new runtime_function($name, $parameters, $result, $export->symbol, '',
+			$source = new runtime_function($name, $parameters, $result, end($targets)->symbol, '',
+				required_parameters: array_key_first($operations),
 				reference_mask: $writable, const_reference_mask: 3, required_module: 'runtime-regex',
 				parameter_names: $names, synchronous_reader: true);
-			$bindings[$name] = [$source, $export];
+			$bindings[$name] = [$source, $targets];
 		}
 		return $bindings;
 	}

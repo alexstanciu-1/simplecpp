@@ -1,0 +1,8 @@
+{
+  "offset_bytes": 8,
+  "byte_order": "little",
+  "external": {
+    "regex_match_data_from_pattern": ["pcre2_match_data_create_from_pattern_8", "ptr", ["ptr", "ptr"]],
+    "regex_match_count": ["pcre2_get_ovector_count_8", "i32", ["ptr"]]
+  }
+}

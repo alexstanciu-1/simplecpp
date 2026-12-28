@@ -1,4 +1,4 @@
-"""Verify the explicitly installed Runtime 2 scalar PCRE2-8 archive."""
+"""Verify the explicitly installed Runtime 2 checked and numbered regex roles."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -75,16 +75,27 @@ def verify(stage, work):
     product = package / pin
     metadata = json.loads((product / 'interface.json').read_bytes())
     assert 'regex-pcre2' in metadata['services'], metadata
+    assert 'authored-sentinel-vector-string' in metadata['services'], metadata
     assert len(metadata['archives']) == 2
     implementation, engine = [product / f'{digest}.a' for digest in metadata['archives']]
     for path in (implementation, engine):
         assert hashlib.sha256(path.read_bytes()).hexdigest() == path.stem
     imports = invoke('nm', '-u', implementation)
-    assert imports.returncode == 0 and b'U pcre2_compile_8' in imports.stdout and b'U pcre2_match_8' in imports.stdout
+    assert imports.returncode == 0
+    for symbol in (b'pcre2_compile_8', b'pcre2_match_8', b'pcre2_match_data_create_from_pattern_8'):
+        assert b'U ' + symbol in imports.stdout, symbol
     exports = [metadata['functions']['regex\\' + name]['symbol'] for name in ('test', 'find_span')]
     debug, program = build(stage, app, 'debug', pin, exports)
     build(stage, app, 'release', pin, exports)
     prior = debug.read_bytes()
+
+    numbered = work / 'numbered'
+    numbered.mkdir()
+    (numbered / 'module.json').write_bytes(manifest.read_bytes())
+    (numbered / 'main.phs').write_bytes((HERE / 'numbered.phs').read_bytes())
+    capture_exports = [metadata['functions']['regex\\' + name]['symbol'] for name in ('numbered', 'numbered_from')]
+    build(stage, numbered, 'debug', pin, capture_exports)
+    build(stage, numbered, 'release', pin, capture_exports)
 
     without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
     with replaced(manifest, json.dumps(without_regex).encode()):
@@ -93,8 +104,19 @@ def verify(stage, work):
         reject(b'regex_test')
     with replaced(main, b'$start = 0; $end = 0; regex_pcre2_search("/a/", "a", 1, 0, 0, $start, $end); return 0;\n'):
         reject(b'regex_pcre2_search')
+    with replaced(main, b'$status = 0; regex_pcre2_numbered("/a/", "a", 1, 0, 0, $status); return 0;\n'):
+        reject(b'regex_pcre2_numbered')
+    with replaced(main, b'$row = regex_match_named("/(?<key>a)/", "a"); return 0;\n'):
+        reject(b'regex_match_named')
     with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match')
+    capture_facts = stage / 'compiler/metadata/regex_pcre2_captures.json'
+    package_stamp = (package / 'module.json').read_bytes()
+    incompatible = dict(json.loads(capture_facts.read_bytes()), offset_bytes=4)
+    with replaced(capture_facts, json.dumps(incompatible).encode()):
+        refused = invoke('php', stage / 'publish_regex.php')
+        assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 capture facts' in refused.stderr, refused
+        assert (package / 'module.json').read_bytes() == package_stamp
     with replaced(engine, engine.read_bytes() + b' '):
         reject(b'Missing or stale archive for runtime-regex')
         assert debug.read_bytes() == prior
@@ -102,7 +124,7 @@ def verify(stage, work):
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b''), previous
     restored, _ = build(stage, app, 'debug', pin, exports)
     assert json.loads(restored.read_bytes())['artifacts'] == json.loads(prior)['artifacts']
-    print('Installed scalar regex hit, miss, checked failure and restoration passed')
+    print('Installed scalar and numbered regex roles passed, including archive restoration')
 
 
 if __name__ == '__main__':
