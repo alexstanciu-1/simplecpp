@@ -52,6 +52,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         typed_membership(case,work,module,build)
         synchronous_vector_callbacks(case,work,module,build)
         capture_free_vector_callables(case,build)
+        inline_owned_vector_reader(case,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -281,6 +282,38 @@ try { $next=$two(0); }
 finally { echo "K",$next[0]; }
 ''', 1, 'FK7', 'division_by_zero\n')
     build('$make function<vector<string>(int)>=fn($i)=>[(string)$i];',
+          reject='Unavailable runtime service: closures')
+
+
+def inline_owned_vector_reader(case, build):
+    setup = '''function apply_owned(function<int(vector<int>)> $read,vector<int> $data):int {
+    echo "O";
+    return $read($data);
+}
+function source_vector():vector<int> {
+    echo "A";
+    return [7];
+}
+$saved vector<int> = [17];
+'''
+    case('inline_owned_vector_reader', setup + '''$read=apply_owned(fn($list)=>$list[0],source_vector());
+$owned=apply_owned(function(vector<int> $copy):int {
+    $old=$copy[0]; $copy[0]=3; echo "S"; return $old;
+},$saved);
+if ($read!==7 || $owned!==17 || $saved[0]!==17) {return 1;}
+echo "ok";
+''', out='AOOSok')
+    case('inline_owned_vector_reader_failure', setup + '''
+$result=19;
+try {
+    $result=apply_owned(function(vector<int> $copy):int {
+        $copy[0]=3;
+        echo "B";
+        return 8/0;
+    },$saved);
+} finally { echo "K",$saved[0],"/",$result; }
+''', 1, 'OBK17/19', 'division_by_zero\n')
+    build(setup + '$offset=2; echo apply_owned(fn($list)=>$list[0]+$offset,$saved);',
           reject='Unavailable runtime service: closures')
 
 

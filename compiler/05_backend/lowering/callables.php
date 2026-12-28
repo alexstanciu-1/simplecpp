@@ -440,15 +440,18 @@ trait Lowered_Closures
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
 	}
 
-	/** The two vector shapes use the synchronous entry ABI with no capture storage. */
+	/** Qualified integer-vector callables use the synchronous entry ABI with no capture storage. */
 	private function capture_free_vector_callable(ast_lambda_expression $expression): bool
 	{
 		$type = $expression->type_def();
 		$signature = $type->signature;
-		return $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
-			&& library_collection::authored($signature->result)?->name === 'vector<int64>'
-			&& ($signature->inputs === [type_int64::instance()] || $signature->inputs === [$signature->result])
-			&& Lowered_Callables::synchronous_named($signature, collections: true, owned: true);
+		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
+			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true)) return false;
+		if ($signature->result === type_int64::instance()) {
+			return count($signature->inputs) === 1 && library_collection::authored($signature->inputs[0])?->name === 'vector<int64>';
+		}
+		return library_collection::authored($signature->result)?->name === 'vector<int64>'
+			&& ($signature->inputs === [type_int64::instance()] || $signature->inputs === [$signature->result]);
 	}
 
 	/** Place immutable scalar captures and the entry point together in the returned allocation. */
@@ -465,7 +468,7 @@ trait Lowered_Closures
 		if ($capture_free) {
 			$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, false,
 				$contract->parameter_types + [count($contract->inputs) => $header->name], $contract->output,
-				record_result: true, synchronous_named_callable: true);
+				record_result: $contract->record_result, synchronous_named_callable: true);
 			$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
 			$this->bind_capture_free_callable($slot, $worker->closure_body($e, $entry, $header, $header), $header, $initialize);
 			return;
