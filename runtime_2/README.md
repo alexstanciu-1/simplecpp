@@ -731,6 +731,18 @@ a detached ordinary archive. Focused qualifiers are
 `runtime_2/qualification/process_channel/check.py` and
 `runtime_2/qualification/process_fragment/check.py`.
 
+## Staged mysqli connection and query
+
+Run `php8.5 publish_mysqli.php --activate` in a relocated Runtime 2 SDK
+with MariaDB Connector/C headers and `libmariadb.so.3` available.
+A project selecting `mysqli` can construct connections in PHP and use
+queries, charset selection, close, readonly diagnostics and row counts.
+The general API also exposes checked `db_connect(...)` and the matching
+`db_*` calls. Successful commands return true, failed queries return
+false, and row queries return an owned buffered result, including a result
+with zero rows. The [connection and query qualifier](qualification/mysqli/check.py)
+uses a private local database.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

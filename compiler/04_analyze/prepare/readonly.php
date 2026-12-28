@@ -9,7 +9,7 @@ final class Readonly_Access
 	public static function field(ast_field_expression $site): ast_instance_field
 	{
 		$type = $site->receiver->member_type();
-		if ($type instanceof runtime_field_type) throw new diagnostic($site->source(), $site->byte_start(), 'Runtime properties are read-only');
+		if ($type instanceof runtime_field_type || $site->archive_read !== null) throw new diagnostic($site->source(), $site->byte_start(), 'Runtime properties are read-only');
 		if ($type instanceof type_segment_range) throw new diagnostic($site->source(), $site->byte_start(), 'Cannot modify a segment_range field');
 		return $type->receiver_record()?->field($site->field) ?? throw new \LogicException('Unresolved field');
 	}

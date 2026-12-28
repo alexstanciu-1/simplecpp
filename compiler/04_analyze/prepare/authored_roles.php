@@ -644,6 +644,51 @@ final class Authored_Roles
 	}
 
 
+	/** Verify the connection and buffered-query signatures before binding public SQL roles. */
+	public static function runtime_mysqli(library_package $package): array
+	{
+		$invalid = new \RuntimeException('Incompatible Runtime 2 mysqli exports');
+		$records = ['mysqli'=>['storage'=>Library_Opaque_Record::STORAGE], 'mysqli_result'=>['storage'=>Library_Opaque_Record::STORAGE]];
+		if ($package->records !== $records || count($package->exports) !== 24
+			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
+		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
+		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$inputs = [$text, $text, $text, $text, $word, $text];
+		$labels = ['host', 'user', 'password', 'database', 'port', 'socket'];
+		$bindings = [];
+		foreach (['db_handle'=>$db, 'db_connect'=>$db->record_result()] as $name => $result) {
+			$targets = [];
+			for ($arity = 0; $arity <= 6; ++$arity) {
+				$export = self::verified_export($package, $arity === 6 ? $name : $name . '_' . $arity,
+					array_slice($inputs, 0, $arity), array_slice($labels, 0, $arity), $result, 47, $invalid);
+				$targets[$arity] = $export;
+			}
+			$bindings[$name] = [new runtime_function($name, $inputs, $result, $export->symbol, '',
+				required_parameters: 0, const_reference_mask: 47, required_module: 'runtime-mysqli', synchronous_reader: true), $targets];
+		}
+		$operations = [
+			'db_query'=>[[$db, $text], ['db', 'sql'], aggregate_result_type_definition::of('result_or_bool', $rows), 3],
+			'db_close'=>[[$db], ['db'], type_void::instance(), 1],
+			'db_set_charset'=>[[$db, $text], ['db', 'charset'], type_bool::instance(), 3],
+			'db_connect_errno'=>[[$db], ['db'], $word, 1],
+			'db_connect_error'=>[[$db], ['db'], $text, 1],
+			'db_errno_code'=>[[$db], ['db'], $word, 1],
+			'db_error'=>[[$db], ['db'], $text, 1],
+			'db_insert_id'=>[[$db], ['db'], $word, 1],
+			'db_affected_rows'=>[[$db], ['db'], $word, 1],
+			'db_result_num_rows'=>[[$rows], ['result'], $word, 1],
+		];
+		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {
+			$export = self::verified_export($package, $name, $inputs, $labels, $result, $reads, $invalid);
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $reads,
+				receiver_method: true, retains_receiver: false, required_module: 'runtime-mysqli', synchronous_reader: true);
+			$bindings[$name] = [$source, [count($inputs)=>$export]];
+		}
+		return $bindings;
+	}
+
 	/** Require the exact ordinary operand layout behind an installed archive role. */
 	private static function verified_export(library_package $package, string $key, array $inputs, array $labels, type_definition $result,
 		int $references, \RuntimeException $invalid, int $writes = 0): library_function

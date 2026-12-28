@@ -219,6 +219,31 @@ IR;
 			. $this->text_call($role, [$out, ...$args], rollback: "  call void $ops.drop(ptr $out)\n");
 	}
 
+	/** Copy a synchronous counted C view before the lexical owner can release it. */
+	private function fresh_counted_c_text(scalar_place $out, string $id): string
+	{
+		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
+		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
+		$target = self::operand($out);
+		$ops = $this->text_ops();
+		$label = substr($id, 1);
+		return <<<IR
+  $id.count = add i64 $id.length, 1
+  $id.range.start = insertvalue {ptr,i64,i64} poison, ptr $id.bytes, 0
+  $id.range.used = insertvalue {ptr,i64,i64} $id.range.start, i64 $id.count, 1
+  $id.range = insertvalue {ptr,i64,i64} $id.range.used, i64 $id.count, 2
+  $id.view = alloca {ptr,i64,i64}, align 8
+  store {ptr,i64,i64} $id.range, ptr $id.view, align 8
+  call void $ops.init(ptr $target)
+  $id.state = call i64 $append(ptr $target, ptr $id.view)
+  $id.failed = icmp ne i64 $id.state, 0
+  br i1 $id.failed, label %$label.fail, label %$label.ok
+$label.fail:
+  call void $ops.drop(ptr $target)
+IR
+			. "\n" . $this->propagate("$id.state") . "$label.ok:\n";
+	}
+
 	/** Tables contain immutable views or backing words. Copy the selected view into fresh storage. */
 	private function constant_read(lowered_runtime_call $step, string $id): string
 	{

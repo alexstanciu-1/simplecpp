@@ -31,7 +31,7 @@ trait Llvm2_Curl
 		$read = "  $id.code = trunc i64 $code to i32\n"
 			. "  $id.bytes = call ptr @curl_easy_strerror(i32 $id.code)\n"
 			. "  $id.length = call $length(ptr $id.bytes)\n";
-		return $read . $this->curl_capture_text($out, $id);
+		return $read . $this->fresh_counted_c_text($out, $id);
 	}
 
 	/** Project opaque native captures through fixed functions, leaving all C layouts private. */
@@ -86,31 +86,6 @@ trait Llvm2_Curl
 		$text .= "  $id.length.slot = alloca i64, align 8\n"
 			. "  $id.bytes = call ptr @$operation(ptr $id.owner, i64 $selector, ptr $id.length.slot)\n"
 			. "  $id.length = load i64, ptr $id.length.slot, align 8\n";
-		return $text . $this->curl_capture_text($out, $id);
-	}
-
-	/** Copy a synchronous counted C view before the lexical owner can release it. */
-	private function curl_capture_text(scalar_place $out, string $id): string
-	{
-		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
-		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
-		$target = self::operand($out);
-		$ops = $this->text_ops();
-		$label = substr($id, 1);
-		return <<<IR
-  $id.count = add i64 $id.length, 1
-  $id.range.start = insertvalue {ptr,i64,i64} poison, ptr $id.bytes, 0
-  $id.range.used = insertvalue {ptr,i64,i64} $id.range.start, i64 $id.count, 1
-  $id.range = insertvalue {ptr,i64,i64} $id.range.used, i64 $id.count, 2
-  $id.view = alloca {ptr,i64,i64}, align 8
-  store {ptr,i64,i64} $id.range, ptr $id.view, align 8
-  call void $ops.init(ptr $target)
-  $id.state = call i64 $append(ptr $target, ptr $id.view)
-  $id.failed = icmp ne i64 $id.state, 0
-  br i1 $id.failed, label %$label.fail, label %$label.ok
-$label.fail:
-  call void $ops.drop(ptr $target)
-IR
-			. "\n" . $this->propagate("$id.state") . "$label.ok:\n";
+		return $text . $this->fresh_counted_c_text($out, $id);
 	}
 }

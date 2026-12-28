@@ -1,0 +1,5 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$prior mysqli_result = $db->query("SELECT 1 UNION ALL SELECT 2");
+try { take($prior) = $db->query("SELECT 3"); }
+finally { echo $prior->num_rows; }

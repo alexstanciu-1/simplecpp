@@ -1,0 +1,245 @@
+class BufferedMySqliRows {
+    private int $token = 0;
+
+    public function adopt(int $token): void { $this->token = $token; }
+    public function count(): int { return db_native_num_rows($this->token); }
+    public function __destruct() {
+        if ($this->token !== 0) { db_native_free_result($this->token); }
+    }
+}
+
+struct mysqli_result {
+    private ?BufferedMySqliRows $rows;
+
+    public function adopt(BufferedMySqliRows $rows): void { $this->rows = $rows; }
+    public static function owner(const mysqli_result &$result): ?BufferedMySqliRows { return $result->rows; }
+}
+
+class MySqliConnection {
+    private int $token = 0;
+    public private(set) int $connect_errno = 0;
+    public private(set) string $connect_error = "";
+    public private(set) int $errno = 0;
+    public private(set) string $error = "";
+    public private(set) int $insert_id = 0;
+    public private(set) int $affected_rows = 0;
+
+    private function failure(int $number, string $message): void {
+        $this->errno = $number;
+        $this->error = move($message);
+        $this->insert_id = 0;
+        $this->affected_rows = 0;
+    }
+
+    private function host_failure(): void {
+        $number = db_native_errno($this->token);
+        $message = db_native_error($this->token);
+        $this->failure($number, move($message));
+    }
+
+    private function update_metrics(): void {
+        $this->errno = 0;
+        $this->error = "";
+        $this->insert_id = db_native_insert_id($this->token);
+        $this->affected_rows = db_native_affected_rows($this->token);
+    }
+
+    public function connect(const string &$host, const string &$user, const string &$password,
+        const string &$database, int $port, const string &$socket): void {
+        if ($port < 0 || $port > 65535 || str_contains($host, "\0") || str_contains($user, "\0")
+            || str_contains($password, "\0") || str_contains($database, "\0") || str_contains($socket, "\0")) {
+            $this->failure(1, "invalid connection arguments");
+        } else {
+            $this->token = db_native_init();
+            if ($this->token === 0) {
+                $this->failure(1, "connector initialization failed");
+            } elseif (db_native_connect($this->token, $host, $user, $password, $database, $port, $socket) === 0) {
+                $this->host_failure();
+                $this->close();
+            }
+        }
+        $this->connect_errno = $this->errno;
+        $this->connect_error = $this->error;
+    }
+
+    public function connected(): bool { return $this->token !== 0; }
+
+    private function live(): bool {
+        if ($this->token !== 0) { return true; }
+        $this->failure(1, "closed connection");
+        return false;
+    }
+
+    public function charset(const string &$name): bool {
+        if (!$this->live()) { return false; }
+        if (str_contains($name, "\0")) {
+            $this->failure(1, "invalid charset");
+            return false;
+        }
+        if (db_native_charset($this->token, $name) === 0) {
+            $this->host_failure();
+            return false;
+        }
+        $this->update_metrics();
+        return true;
+    }
+
+    public function query(const string &$sql): result_or_bool<mysqli_result> {
+        if (!$this->live()) { return false_sentinel; }
+        $result = 0;
+        $state = db_native_query($this->token, $sql, $result);
+        try {
+            if ($state === 0) {
+                $this->host_failure();
+                return false_sentinel;
+            }
+            $this->update_metrics();
+            if ($state === 1) { return true_sentinel; }
+            $rows = new BufferedMySqliRows();
+            $rows->adopt($result);
+            $result = 0;
+            $this->affected_rows = $rows->count();
+            $reply mysqli_result;
+            $reply->adopt($rows);
+            return move($reply);
+        } finally {
+            if ($result !== 0) { db_native_free_result($result); }
+        }
+    }
+
+    public function close(): void {
+        if ($this->token === 0) { return; }
+        db_native_close($this->token);
+        $this->token = 0;
+    }
+
+    public function __destruct() { $this->close(); }
+}
+
+struct mysqli {
+    private ?MySqliConnection $connection;
+
+    public function adopt(MySqliConnection $connection): void { $this->connection = $connection; }
+    public static function owner(const mysqli &$db): ?MySqliConnection { return $db->connection; }
+}
+
+export function db_handle(const string &$host, const string &$user, const string &$password,
+    const string &$database, int $port, const string &$socket): mysqli {
+    $connection = new MySqliConnection();
+    $connection->connect($host, $user, $password, $database, $port, $socket);
+    $db mysqli;
+    $db->adopt($connection);
+    return move($db);
+}
+
+export function db_connect(const string &$host, const string &$user, const string &$password,
+    const string &$database, int $port, const string &$socket): result<mysqli> {
+    $db = db_handle($host, $user, $password, $database, $port, $socket);
+    $owner = mysqli::owner($db);
+    if ($owner === null) { return db_failure("connector initialization failed"); }
+    if (!$owner->connected()) { return db_failure($owner->connect_error); }
+    return move($db);
+}
+
+export function db_query(const mysqli &$db, const string &$sql): result_or_bool<mysqli_result> {
+    $owner = mysqli::owner($db);
+    if ($owner === null) { return false_sentinel; }
+    return $owner->query($sql);
+}
+
+export function db_close(const mysqli &$db): void {
+    $owner = mysqli::owner($db);
+    if ($owner !== null) { $owner->close(); }
+}
+
+export function db_set_charset(const mysqli &$db, const string &$charset): bool {
+    $owner = mysqli::owner($db);
+    return $owner !== null && $owner->charset($charset);
+}
+
+export function db_connect_errno(const mysqli &$db): int {
+    $owner = mysqli::owner($db);
+    return $owner === null ? 0 : $owner->connect_errno;
+}
+
+export function db_connect_error(const mysqli &$db): string {
+    $owner = mysqli::owner($db);
+    return $owner === null ? "" : $owner->connect_error;
+}
+
+export function db_errno_code(const mysqli &$db): int {
+    $owner = mysqli::owner($db);
+    return $owner === null ? 0 : $owner->errno;
+}
+
+export function db_error(const mysqli &$db): string {
+    $owner = mysqli::owner($db);
+    return $owner === null ? "" : $owner->error;
+}
+
+export function db_insert_id(const mysqli &$db): int {
+    $owner = mysqli::owner($db);
+    return $owner === null ? 0 : $owner->insert_id;
+}
+
+export function db_affected_rows(const mysqli &$db): int {
+    $owner = mysqli::owner($db);
+    return $owner === null ? 0 : $owner->affected_rows;
+}
+
+export function db_result_num_rows(const mysqli_result &$result): int {
+    $owner = mysqli_result::owner($result);
+    return $owner === null ? 0 : $owner->count();
+}
+
+// Each ordinary entry fixes the omitted suffix before making the same connection attempt.
+export function db_handle_0(): mysqli {
+    $default_host string = "127.0.0.1";
+    $empty string = "";
+    return db_handle($default_host, $empty, $empty, $empty, 3306, $empty);
+}
+export function db_handle_1(const string &$host): mysqli {
+    $empty string = "";
+    return db_handle($host, $empty, $empty, $empty, 3306, $empty);
+}
+export function db_handle_2(const string &$host, const string &$user): mysqli {
+    $empty string = "";
+    return db_handle($host, $user, $empty, $empty, 3306, $empty);
+}
+export function db_handle_3(const string &$host, const string &$user, const string &$password): mysqli {
+    $empty string = "";
+    return db_handle($host, $user, $password, $empty, 3306, $empty);
+}
+export function db_handle_4(const string &$host, const string &$user, const string &$password, const string &$database): mysqli {
+    $empty string = "";
+    return db_handle($host, $user, $password, $database, 3306, $empty);
+}
+export function db_handle_5(const string &$host, const string &$user, const string &$password, const string &$database, int $port): mysqli {
+    $empty string = "";
+    return db_handle($host, $user, $password, $database, $port, $empty);
+}
+export function db_connect_0(): result<mysqli> {
+    $default_host string = "127.0.0.1";
+    $empty string = "";
+    return db_connect($default_host, $empty, $empty, $empty, 3306, $empty);
+}
+export function db_connect_1(const string &$host): result<mysqli> {
+    $empty string = "";
+    return db_connect($host, $empty, $empty, $empty, 3306, $empty);
+}
+export function db_connect_2(const string &$host, const string &$user): result<mysqli> {
+    $empty string = "";
+    return db_connect($host, $user, $empty, $empty, 3306, $empty);
+}
+export function db_connect_3(const string &$host, const string &$user, const string &$password): result<mysqli> {
+    $empty string = "";
+    return db_connect($host, $user, $password, $empty, 3306, $empty);
+}
+export function db_connect_4(const string &$host, const string &$user, const string &$password, const string &$database): result<mysqli> {
+    $empty string = "";
+    return db_connect($host, $user, $password, $database, 3306, $empty);
+}
+export function db_connect_5(const string &$host, const string &$user, const string &$password, const string &$database, int $port): result<mysqli> {
+    $empty string = "";
+    return db_connect($host, $user, $password, $database, $port, $empty);
+}

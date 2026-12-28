@@ -531,6 +531,11 @@ final class Module_Loader
 		return in_array('curl', $this->runtime_requested, true) ? $this->installed_runtime_package('curl', 'curl lifecycle') : null;
 	}
 
+	public function runtime_mysqli_package(): ?library_package
+	{
+		return in_array('mysqli', $this->runtime_requested, true) ? $this->installed_runtime_package('mysqli', 'mysqli') : null;
+	}
+
 	public function runtime_process_package(): ?library_package
 	{
 		return in_array('process', $this->runtime_requested, true) ? $this->installed_runtime_package('process', 'process') : null;

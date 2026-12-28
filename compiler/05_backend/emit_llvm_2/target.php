@@ -53,6 +53,8 @@ final class Llvm2_Target
 		$services['datetime-strtotime-companion'] = 'llvm';
 		$services['curl-lifecycle-companion'] = 'llvm';
 		$services[Runtime_Requirements::FCGI_HOST] = 'llvm';
+		$services['mysqli-connector-companion'] = 'llvm';
+		$services['mysqli-query-result'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
@@ -267,6 +269,7 @@ final class Llvm2_Target
 		'runtime_strtotime_math' => ['datetime-strtotime-companion', 'runtime-datetime-strtotime', 'datetime_strtotime_math', 'libm.so.6', 'strtotime system math'],
 		'runtime_fcgi_library' => [Runtime_Requirements::FCGI_HOST, 'runtime-fcgi', 'fcgi_library', 'libfcgi.so.0', 'FastCGI'],
 		'runtime_curl_library' => ['curl-lifecycle-companion', 'runtime-curl', 'curl_lifecycle_library', 'libcurl.so.4', 'curl lifecycle'],
+		'runtime_mysqli_library' => ['mysqli-connector-companion', 'runtime-mysqli', 'mysqli_connector_library', 'libmariadb.so.3', 'mysqli Connector/C'],
 	];
 
 	public static function strtotime_math_library(string $driver, string $directory): string

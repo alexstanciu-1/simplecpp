@@ -327,6 +327,7 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
+		if ($expr instanceof ast_field_expression) $expr = $expr->archive_read ?? $expr;
 		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
 		if ($conversion === value_conversion::identity && self::buffer_read($expr)) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
@@ -535,6 +536,7 @@ trait Lowered_String_Output
 	/** Reuse borrowed storage or materialize an owned expression in the active scope. */
 	private function string_operand(ast_expression $expr, int $conversion = value_conversion::identity): scalar_place
 	{
+		if ($expr instanceof ast_field_expression) $expr = $expr->archive_read ?? $expr;
 		if ($this->borrowed_string($expr, $conversion)) return $this->reference($expr);
 		return $this->materialize_string($expr, $conversion);
 	}

@@ -43,6 +43,7 @@ require_once __DIR__ . '/regex.php';
 require_once __DIR__ . '/io_stream_owner.php';
 require_once __DIR__ . '/regex_repeat.php';
 require_once __DIR__ . '/curl.php';
+require_once __DIR__ . '/mysqli.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -69,7 +70,7 @@ final class Llvm2_Renderer
 	use Llvm2_Parallel;
 	use Llvm2_Parallel_Each;
 	use Llvm2_Entry;
-	use Llvm2_Datetime, Llvm2_Curl;
+	use Llvm2_Datetime, Llvm2_Curl, Llvm2_MySqli;
 	use Llvm2_Filesystem, Llvm2_Filesystem_Snapshot, Llvm2_Filesystem_Stage;
 	use Llvm2_Filesystem_Scan_Bridge, Llvm2_Filesystem_Copy;
 	use Llvm2_Filesystem_Pin;
@@ -879,6 +880,9 @@ final class Llvm2_Renderer
 			return $this->regex_repeat($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'mysqli-connector-companion') {
+			return $this->mysqli_connector($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'curl-lifecycle-companion') {
 			return $this->curl_lifecycle($step, $id);
 		}

@@ -27,12 +27,21 @@ final class Library_Opaque_Record
 
 	public static function result(type_definition $type, ?string $owner, bool $runtime_2): ?ast_record_declaration
 	{
-		if ($type instanceof aggregate_result_type_definition && in_array($type->family, ['result', 'result_or_false'], true)) {
+		if ($type instanceof aggregate_result_type_definition && (in_array($type->family, ['result', 'result_or_false'], true)
+			|| ($type->family === 'result_or_bool' && $owner === 'runtime-mysqli'
+				&& self::mysqli_query_payload($type->payload_type)))) {
 			$type = $type->payload_type;
 		}
 		if ($owner === 'runtime-fcgi' && $type instanceof nullable_record_type_definition
 			&& $type->resolved_payload()->name === 'fcgi_exchange') $type = $type->resolved_payload();
 		return self::record($type, $owner, $runtime_2);
+	}
+
+	/** Admit the existing three-state carrier only for the published buffered mysqli result. */
+	public static function mysqli_query_payload(type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && $type->name === 'mysqli_result'
+			&& ($type->declaration->archive_owner === 'runtime-mysqli' || self::record($type, 'runtime-mysqli', true) !== null);
 	}
 
 	/** Reconstitute only a private owner slot, with no published payload subtype or members. */
@@ -46,7 +55,7 @@ final class Library_Opaque_Record
 		$source = new source_file('interface_' . $identity . '.phs', $text, flavor::php);
 		$file = (new Source_Frontend())->collect($source, null, (new type_availability())->with_record_layout([$owner=>true]));
 		$record = $file->declaration_nodes[1];
-		$record->mark_archive_opaque();
+		$record->mark_archive_opaque($module);
 		return $file;
 	}
 

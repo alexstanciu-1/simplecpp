@@ -2805,12 +2805,15 @@ final class Preparation
 			} else {
 				$payload = Type_Resolution::local($syntax->target, $this->symbols, $this->owner, $this->dependencies);
 			}
-			if ($payload !== null
-				&& ($source = $syntax->root()->type_availability->process_channel_operation($payload, 'open', $syntax->source()->flavor)) !== null) {
+			$availability = $syntax->root()->type_availability;
+			$flavor = $syntax->source()->flavor;
+			$source = $payload === null ? null : ($availability->process_channel_operation($payload, 'open', $flavor)
+				?? $availability->mysqli_member($payload, $payload->name, $flavor, 'new'));
+			if ($source !== null) {
 				if ($syntax->named !== null || $syntax->unpacked) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Invalid runtime constructor arguments');
 				}
-				$call = new ast_archive_factory_call($syntax->start, $syntax->end, $source->name(), null, $syntax->arguments);
+				$call = new ast_archive_call($syntax->start, $syntax->end, $source->name(), null, $syntax->arguments);
 				$call->attach($syntax);
 				$this->runtime_call($call, $source);
 				$syntax->settle_construction($payload, array_fill(0, count($syntax->arguments), value_conversion::identity));
@@ -2897,6 +2900,13 @@ final class Preparation
 					default => throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown enum property ' . $type->name . '.' . $syntax->field),
 				};
 				$syntax->settle_field($this->enum_projection($type, $guard->enum_property)->return_type_def());
+				return;
+			}
+			if (($source = $syntax->root()->type_availability->mysqli_member($type, $syntax->field, $syntax->source()->flavor, 'field')) !== null) {
+				$call = new ast_archive_call($syntax->start, $syntax->end, $source->name(), token_kind::member, [], $syntax->receiver);
+				$call->attach($syntax);
+				$this->runtime_call($call, $source, $syntax->receiver);
+				$syntax->settle_archive_read($call);
 				return;
 			}
 			if ($type instanceof runtime_field_type) {
@@ -4003,7 +4013,7 @@ final class Preparation
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);
-				if ($alias !== null && $runtime->required_module === 'runtime-process' && $runtime->receiver_method) {
+				if ($alias !== null && in_array($runtime->required_module, ['runtime-process', 'runtime-mysqli'], true) && $runtime->receiver_method) {
 					if ($conversions === []) $conversions = array_fill(0, count($operands), value_conversion::identity);
 					$conversions[$index] = value_conversion::EXTRACT | value_conversion::identity;
 				}
@@ -4773,10 +4783,15 @@ final class Preparation
 				if ($call->generic_arguments !== [] && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 				}
-				if (!$static && $call->member_separator === token_kind::member && in_array($name, ['renew', 'step', 'close'], true)
-					&& ($operation = $call->root()->type_availability->process_channel_operation($record, $name, $call->source()->flavor)) !== null) {
-					$this->runtime_call($call, $operation, $receiver);
-					return;
+				if (!$static && $call->member_separator === token_kind::member) {
+					$availability = $call->root()->type_availability;
+					$flavor = $call->source()->flavor;
+					$operation = in_array($name, ['renew', 'step', 'close'], true) ? $availability->process_channel_operation($record, $name, $flavor) : null;
+					$operation ??= $availability->mysqli_member($record, $name, $flavor, 'method');
+					if ($operation !== null) {
+						$this->runtime_call($call, $operation, $receiver);
+						return;
+					}
 				}
 				if ($record instanceof record_type_definition || $record instanceof enum_type_definition) {
 					if ($call->source()->flavor === flavor::cpp && $call->member_separator === token_kind::dot) {

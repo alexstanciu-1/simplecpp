@@ -366,12 +366,13 @@ final class Library_Exports
 	private static function allows_void(ast_function_declaration $fn, bool $runtime_2): bool
 	{
 		if (array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null)) return true;
-		if (library_function::process_void_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2,
-			array_map(static fn($p) => $p->type_def(), $fn->parameters),
-			array_map(static fn($p) => $p->name(), $fn->parameters), array_column($fn->parameters, 'mode'))) return true;
-		if (library_function::fcgi_void_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2,
-			array_map(static fn($p) => $p->type_def(), $fn->parameters),
-			array_map(static fn($p) => $p->name(), $fn->parameters), array_column($fn->parameters, 'mode'))) return true;
+		$types = array_map(static fn($p) => $p->type_def(), $fn->parameters);
+		$names = array_map(static fn($p) => $p->name(), $fn->parameters);
+		$modes = array_column($fn->parameters, 'mode');
+		$module = $fn->root()->type_availability->library;
+		if (library_function::process_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::fcgi_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::mysqli_close_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)) return true;
 		if ($runtime_2 && $fn->root()->type_availability->publishes_unix_endpoints()) {
 			return library_function::unix_void_endpoint($fn->name(),
 				array_map(static fn($p) => $p->type_def(), $fn->parameters),

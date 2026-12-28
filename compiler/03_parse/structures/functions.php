@@ -595,8 +595,8 @@ final class ast_collection_call extends ast_call_expression
 	}
 }
 
-/** The constructor retains ownership of its written operands. */
-final class ast_archive_factory_call extends ast_call_expression
+/** An ordinary archive call whose written syntax retains ownership of its operands. */
+final class ast_archive_call extends ast_call_expression
 {
 	/** @param list<ast_expression> $arguments */
 	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void

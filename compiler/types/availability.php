@@ -93,6 +93,8 @@ final class type_availability
 	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
 	private array $runtime_regex_engine = [];
 	private array $runtime_curl_engine = [];
+	private array $runtime_mysqli_engine = [];
+	private array $runtime_mysqli = [];
 	private array $runtime_curl = [];
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
@@ -600,6 +602,71 @@ final class type_availability
 		$this->bind_nominal_headers('runtime-fcgi', $package);
 		$this->runtime_fcgi = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Grant only the authored mysqli provider access to Connector/C. */
+	public function bind_runtime_mysqli_engine(): void
+	{
+		if ($this->library !== 'runtime-mysqli' || $this->runtime_mysqli_engine) {
+			throw new \LogicException('Expected an unbound Runtime 2 mysqli publisher');
+		}
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$operations = [
+			'init'=>[[], $word, 0, 0],
+			'connect'=>[[$word, $text, $text, $text, $text, $word, $text], $word, 94, 0],
+			'close'=>[[$word], type_void::instance(), 0, 0],
+			'errno'=>[[$word], $word, 0, 0],
+			'error'=>[[$word], $text, 0, 0],
+			'insert_id'=>[[$word], $word, 0, 0],
+			'affected_rows'=>[[$word], $word, 0, 0],
+			'charset'=>[[$word, $text], $word, 2, 0],
+			'query'=>[[$word, $text, $word], $word, 2, 4],
+			'num_rows'=>[[$word], $word, 0, 0],
+			'free_result'=>[[$word], type_void::instance(), 0, 0],
+		];
+		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
+			$name = 'db_native_' . $operation;
+			$this->runtime_mysqli_engine['func:' . $name] = new runtime_function($name, $parameters, $result, 'mysqli.' . $operation, '',
+				reference_mask: $writes, const_reference_mask: $reads, fresh_owner: $result === $text,
+				synchronous_reader: true, service_name: 'mysqli-connector-companion');
+		}
+		$this->runtime_mysqli_engine['func:db_failure'] = new runtime_function('db_failure', [$text], type_registry::exception(),
+			'exception.originless', '', const_reference_mask: 1, synchronous_reader: true);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-mysqli');
+	}
+
+	/** Publish only the verified mysqli connection and buffered result roles. */
+	public function bind_runtime_mysqli(library_package $package): void
+	{
+		$conflict = new \RuntimeException('Conflicting Runtime 2 mysqli provider');
+		if (!$this->allows('runtime-mysqli') || $this->runtime_mysqli) throw $conflict;
+		$bindings = Authored_Roles::runtime_mysqli($package);
+		foreach ($bindings as $name => $_) {
+			if ($name !== 'db_handle' && isset($this->imports['func:' . $name])) throw $conflict;
+		}
+		$this->bind_nominal_headers('runtime-mysqli', $package);
+		$this->runtime_mysqli = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Use the PHP spelling only on the exact selected nominal identity. */
+	public function mysqli_member(type_definition $type, string $name, flavor $flavor, string $surface): ?runtime_function
+	{
+		if ($flavor !== flavor::php) return null;
+		$operation = match ($surface) {
+			'new' => $name === 'mysqli' ? 'db_handle' : null,
+			'method' => match ($name) {'query', 'close', 'set_charset' => 'db_' . $name, default => null},
+			'field' => match ($name) {
+				'errno' => 'db_errno_code',
+				'num_rows' => 'db_result_num_rows',
+				'connect_errno', 'connect_error', 'errno_code', 'error', 'insert_id', 'affected_rows' => 'db_' . $name,
+				default => null,
+			},
+		};
+		$source = $operation === null ? null : ($this->runtime_mysqli[$operation][0] ?? null);
+		$owner = $surface === 'new' ? $source?->return_type_def() : ($source?->parameters[0] ?? null);
+		return $owner === $type ? $source : null;
 	}
 
 	/** Publish verified curl lifecycle roles from the selected ordinary archive. */
@@ -1342,6 +1409,8 @@ final class type_availability
 		if ($fcgi !== null && $source === $fcgi[0] && count($source->parameters) === $arity) return $fcgi[1];
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
+		$mysqli = $this->runtime_mysqli[$source->name()] ?? null;
+		if ($mysqli !== null && $source === $mysqli[0]) return $mysqli[1][$arity] ?? null;
 		$curl = $this->runtime_curl[$source->name()] ?? null;
 		if ($curl !== null) {
 			if ($source === $curl[0]) return $curl[1][$arity] ?? null;
@@ -1402,6 +1471,11 @@ final class type_availability
 		}
 		if ($flavor === flavor::php && isset($this->runtime_process_engine[$key])) return $this->runtime_process_engine[$key];
 		if ($flavor === flavor::php && isset($this->runtime_curl_engine[$key])) return $this->runtime_curl_engine[$key];
+		if ($flavor === flavor::php && isset($this->runtime_mysqli_engine[$key])) return $this->runtime_mysqli_engine[$key];
+		if ($this->runtime_mysqli && str_starts_with($key, 'func:') && ($this->general_api || $flavor === flavor::cpp)) {
+			$name = substr($key, 5);
+			if ($name !== 'db_handle' && isset($this->runtime_mysqli[$name])) return $this->runtime_mysqli[$name][0];
+		}
 		if ($this->runtime_curl && str_starts_with($key, 'func:')) {
 			$curl = $this->runtime_curl[substr($key, 5)] ?? null;
 			if ($curl !== null && ($curl[2] ? $flavor === flavor::php : $this->general_api || $flavor === flavor::cpp)) return $curl[0];

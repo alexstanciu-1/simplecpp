@@ -819,6 +819,7 @@ final class aggregate_result_type_definition extends result_type_definition
 	/** Select the staged sentinel capability for the exact authored inline payload. */
 	public static function authored_inline_record_sentinel(string $family, type_definition $payload): ?string
 	{
+		if ($family === 'result_or_bool' && Library_Opaque_Record::mysqli_query_payload($payload)) return 'mysqli-query-result';
 		$record = $payload instanceof nullable_record_type_definition ? $payload->payload_type : $payload;
 		if (!$record instanceof record_type_definition || $record->declaration->kind !== record_kind::structure
 			|| $record->application !== null) return null;

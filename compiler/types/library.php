@@ -582,9 +582,11 @@ final class library_function extends runtime_function
 			if ($opaque === null) throw $invalid;
 			$nominal_result = $opaque->nullable_type();
 		}
-		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(opaque|result|result_or_false)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
+		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(opaque|result|result_or_false|result_or_bool)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
 			$opaque = Library_Opaque_Record::installed_type($payload[2], $nominal);
 			if ($opaque !== null) {
+				if ($payload[1] === 'result_or_bool' && ($module !== 'runtime-mysqli' || $key !== 'db_query'
+					|| !Library_Opaque_Record::mysqli_query_payload($opaque))) throw $invalid;
 				if ($payload[1] === 'result' && (!defined(type_registry::class . '::AUTHORED_RECORD_RESULTS')
 					|| !type_registry::AUTHORED_RECORD_RESULTS)) throw $invalid;
 				$nominal_result = $payload[1] === 'opaque' ? $opaque : aggregate_result_type_definition::of($payload[1], $opaque);
@@ -637,12 +639,16 @@ final class library_function extends runtime_function
 		if ($fcgi_accept && (array_keys($labels) !== ['listener', 'idle_ms']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_listener', $nominal), type_int64::instance()])) throw $invalid;
+		if ($nominal_result instanceof aggregate_result_type_definition && $nominal_result->family === 'result_or_bool'
+			&& ($parameters !== [Library_Opaque_Record::installed_type('mysqli', $nominal), type_string::instance()]
+				|| array_keys($labels) !== ['db', 'sql'] || $modes !== [passing_mode::readonly_reference, passing_mode::readonly_reference])) throw $invalid;
 		// The SDK owns the managed record ABI. A public library cannot opt into
 		// the private delivery convention by editing its interface.
 		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
 		if ($result === library_value::unit && !$has_builder
 			&& !($opaque_abi && self::fcgi_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes))
 			&& !self::process_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
+			&& !self::mysqli_close_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
 				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])
 			&& !($opaque_abi && $module === 'runtime-io' && self::unix_void_endpoint($key, $parameters, $modes))) throw $invalid;
@@ -725,6 +731,16 @@ final class library_function extends runtime_function
 				&& $modes === [passing_mode::readonly_reference, passing_mode::value],
 			default => false,
 		};
+	}
+
+	/** Closing a mysqli alias uses the checked void ABI. */
+	public static function mysqli_close_endpoint(?string $module, string $key, bool $runtime_2,
+		array $parameters, array $labels, array $modes): bool
+	{
+		$db = $parameters[0] ?? null;
+		return $runtime_2 && $module === 'runtime-mysqli' && $key === 'db_close' && $db instanceof record_type_definition
+			&& $db->name === 'mysqli' && ($db->declaration->archive_owner === $module || Library_Opaque_Record::record($db, $module, true) !== null)
+			&& $parameters === [$db] && $labels === ['db'] && $modes === [passing_mode::readonly_reference];
 	}
 
 	/** Injective and independent of installation directory or backend. */
