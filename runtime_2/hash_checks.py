@@ -1,4 +1,5 @@
 """Private checks on an isolated installation, including trusted-only physical operations."""
+import json
 import re
 
 from generic_checks import bodies
@@ -40,6 +41,68 @@ function scan_bits(int $x):void {
         case('key_negative',prefix+'echo lanes($b,-1);',1,'','buffer_index_out_of_range\n')
     finally:
         unit.write_bytes(before)
+
+def cursor_snapshot(case, work, module):
+    """Retain checked key/value delivery when removals change the private map's extent."""
+    source = work / 'app/hash_cursor_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text("""
+struct EntryGuard {public function __destruct() {echo "D";}}
+function snapshot_entries(hash<int,int> $entries):Iterator<int,int> {
+    try {
+        foreach ($entries as $key => $value) {
+            try {
+                $guard EntryGuard;
+                yield $key => $value;
+                if ($key === 10) {remove_entries($entries);}
+            }
+            finally {
+                echo "I", $value;
+            }
+        }
+    }
+    finally {
+        echo "O", count($entries);
+    }
+}
+""")
+    label = 'authored_hash_cursor_snapshot'
+    try:
+        case(label, """
+function remove_entries(hash<int,int> &$entries):void {
+    echo "M";
+    if (!$entries->remove(1000000000) || !$entries->remove(0)) {
+        throw new Exception("missing removal");
+    }
+}
+function observe(bool $abandon):void {
+    $source hash<int,int> = [10 => 5, 1000000000 => 6, 0 => 7, -9 => 8];
+    $cursor = snapshot_entries($source);
+    $source[10] = 50;
+    foreach ($cursor as $key => $value) {echo "[", $key, "=", $value, "]"; break;}
+    $source[-9] = 80;
+    echo "A";
+    if ($abandon) {return;}
+    foreach ($cursor as $key => $value) {echo "[", $key, "=", $value, "]";}
+    echo "|", count($source), ":", $source[-9];
+}
+observe(false);
+echo "|";
+observe(true);
+""", out='[10=5]AMDI5[-9=8]DI8O2|4:80|[10=5]ADI5O4')
+        gen = work / label / 'gen'
+        manifest = json.loads((gen / 'llvm-manifest.json').read_text())
+        provider = (gen / manifest['sources'][source.name]).read_text()
+        advance = provider.split('define {i64, i64} @fn_Q_cursor_next_snapshot_entries(', 1)[1].split('\n}', 1)[0]
+        assert advance.count('icmp slt i64') == 2, advance
+        assert advance.count('@fn_Q_cursor_operation_snapshot_entries_1(') == 2, advance
+        assert 'RuntimeHash_member_6_key_at(' in provider and 'RuntimeHash_member_8_value_at(' in provider
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
 
 def clean_scalar_hashes(case, work, module):
     source = work/'app/clean_scalar_hash_provider.phs'

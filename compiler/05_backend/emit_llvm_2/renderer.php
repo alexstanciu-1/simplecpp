@@ -691,8 +691,8 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
 		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
 		if ($step instanceof lowered_cursor_open) {
-			$vector = $step->contract->vector_frame();
-			if ($step->arguments || !in_array($step->contract->capture_types, $vector ? [['shared']] : [[], ['i64']], true)) {
+			$collection = $step->contract->collection_frame();
+			if ($step->arguments || !in_array($step->contract->capture_types, $collection ? [['shared']] : [[], ['i64']], true)) {
 				throw new \LogicException('Unsupported cursor capture');
 			}
 			if ($step->frame->cursor_producer !== $step->contract->name) throw new \LogicException('Mismatched cursor open plan');
@@ -703,8 +703,8 @@ final class Llvm2_Renderer
 			$id = '%capture.' . $this->next++;
 			$value = self::operand($step->capture);
 			$open .= "  $id = getelementptr $type, ptr $frame, i32 0, i32 2\n";
-			if (!$vector) return $open . "  store i64 $value, ptr $id\n";
-			if (!$step->capture instanceof scalar_place || $step->capture->type !== 'shared') throw new \LogicException('Invalid vector snapshot');
+			if (!$collection) return $open . "  store i64 $value, ptr $id\n";
+			if (!$step->capture instanceof scalar_place || $step->capture->type !== 'shared') throw new \LogicException('Invalid collection capture');
 			return $open . "  $id.owner = load ptr, ptr $value\n  store ptr $id.owner, ptr $id\n  store ptr null, ptr $value\n";
 		}
 		if ($step instanceof lowered_cursor_move) {

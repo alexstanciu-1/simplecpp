@@ -150,14 +150,15 @@ final class Lowering_Publication
 							&& ($capture === null || (count($decl->parameters) === 1 && $capture->mode === passing_mode::value
 								&& $capture->type_def() === type_int64::instance()));
 						$capture_type = $capture?->type_def();
-						$vector_frame = $unit->requirements->provides('scalar-generator') && count($decl->parameters) === 1
+						$collection_frame = $unit->requirements->provides('scalar-generator') && count($decl->parameters) === 1
 							&& $capture->mode === passing_mode::value
 							&& in_array($type->iteration_key_type(), [null, type_int64::instance()], true)
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
-						$private_vector = $vector_frame && $this->integer_vector($capture_type);
-						$borrowed_vector = $vector_frame && $capture_type instanceof shared_record_type_definition
+						$private_snapshot = $collection_frame && $capture_type instanceof record_type_definition
+							? $this->cursor_snapshot_kind($capture_type, $decl) : null;
+						$borrowed_vector = $collection_frame && $capture_type instanceof shared_record_type_definition
 							&& $this->has_integer_vector_field($capture_type->payload);
-						$unit->requirements->require_at(($scalar_frame || $private_vector || $borrowed_vector) ? 'scalar-generator' : 'generator', $decl);
+						$unit->requirements->require_at(($scalar_frame || $private_snapshot !== null || $borrowed_vector) ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
@@ -196,7 +197,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_vector, $borrowed_vector);
+						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_vector);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
@@ -342,6 +343,37 @@ final class Lowering_Publication
 		}
 	}
 
+	/** Accept only installed projection members backed by the qualified compact integer layouts.
+	 * The hash's independently checked key and value reads do not inherit vector extent elision. */
+	private function cursor_snapshot_kind(record_type_definition $type, ast_function_declaration $producer): ?cursor_snapshot_kind
+	{
+		$application = $type->application;
+		$family = $application?->origin->standard_family;
+		$integer = type_int64::instance();
+		$kind = match (true) {
+			$family === 'vector' && $application->arguments === [$integer] => cursor_snapshot_kind::dense_integer_vector,
+			$family === 'hash' && $application->arguments === [$integer, $integer] => cursor_snapshot_kind::checked_integer_hash,
+			default => null,
+		};
+		if ($kind === null) return null;
+		$projection = $producer->root()->type_availability->collection_projections[$family] ?? [];
+		$layouts /** array<string,lowered_layout> */ = [];
+		$layout = $this->layouts->collect_layout($type, $layouts);
+		$value = $projection['values'] ?? null;
+		if ($value === null || ($layout->fields[$value] ?? null) !== 'sequence') return null;
+		if ($kind === cursor_snapshot_kind::dense_integer_vector) {
+			if ($layout->fields !== [$value => 'sequence']) return null;
+		} else {
+			$key = $projection['keys'] ?? null;
+			if ($key === null || $key === $value || ($layout->fields[$key] ?? null) !== 'sequence'
+				|| count($layout->fields) !== 4) return null;
+		}
+		foreach ($layout->fields as $member => $storage) {
+			if ($storage !== 'sequence' || $layout->buffer_slot($member) !== 'i64' || $layout->sparse_field($member)) return null;
+		}
+		return $kind;
+	}
+
 	private function integer_vector(?type_definition $type): bool
 	{
 		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
@@ -373,7 +405,7 @@ final class Lowering_Publication
 				continue;
 			}
 			if (!$symbol->states) $this->lower_cursor($unit, $key, $symbol);
-			if ($symbol->fits_scalar_frame() || $symbol->fits_integer_vector_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
+			if ($symbol->fits_scalar_frame() || $symbol->fits_integer_collection_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
 		}
 		ksort($plans, SORT_STRING);
 		foreach ($this->units as $unit) $unit->cursor_plans = $plans;
@@ -410,7 +442,7 @@ final class Lowering_Publication
 			if ($constructor !== null) $constructors[$constructor] = $signature;
 			return $signature;
 		});
-		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame() && !$symbol->fits_integer_vector_frame()) {
+		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame() && !$symbol->fits_integer_collection_frame()) {
 			$unit->requirements->require_at('generator', $this->generators[$key]);
 		}
 	}

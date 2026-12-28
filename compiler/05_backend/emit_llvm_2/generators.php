@@ -141,8 +141,8 @@ IR;
 	/** Emit resume states and retire the frame capture after the last active cleanup. */
 	private function generator(lowered_generator $generator): string
 	{
-		$vector = $generator->contract->vector_frame();
-		if (!$generator->fits_scalar_frame() && !$generator->fits_integer_vector_frame()) throw new \LogicException('Invalid cursor frame');
+		$collection = $generator->contract->collection_frame();
+		if (!$generator->fits_scalar_frame() && !$generator->fits_integer_collection_frame()) throw new \LogicException('Invalid cursor frame');
 		$name = $generator->contract->name;
 		$this->cursor_closes[$name] = true;
 		$frame = $this->cursor_frame($name);
@@ -153,9 +153,9 @@ IR;
 			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->contract->capture_type !== null) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
-			if (!$vector) $text .= "  %capture = load i64, ptr %input\n";
+			if (!$collection) $text .= "  %capture = load i64, ptr %input\n";
 		}
-		$first_local = $vector ? 3 : 2;
+		$first_local = $collection ? 3 : 2;
 		if ($generator->contract->borrowed_vector) {
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 			++$first_local;

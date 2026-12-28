@@ -6,6 +6,13 @@ namespace scpp\compiler;
 require_once __DIR__ . '/generator_words.php';
 require_once __DIR__ . '/generator_control.php';
 
+/** Qualified copyable provider shape for a private cursor capture. */
+enum cursor_snapshot_kind
+{
+	case dense_integer_vector;
+	case checked_integer_hash;
+}
+
 /** Capture storage and output types of a function-specific cursor. */
 final class lowered_cursor_contract
 {
@@ -20,15 +27,15 @@ final class lowered_cursor_contract
 	public private(set) array $capture_offsets = [];
 	public private(set) int $capture_words /** uint32 */ = 0;
 	public private(set) ?generator_record_collection $record_collection;
-	/** The sole parameter owns a canonical integer-vector snapshot in the LLVM frame. */
-	public private(set) bool $private_vector;
+	/** The canonical collection snapshot owned by the sole by-value parameter, if qualified. */
+	public private(set) ?cursor_snapshot_kind $private_snapshot;
 	/** The sole parameter owns a shared receiver from which traversal pins a vector field. */
 	public private(set) bool $borrowed_vector;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
-		?generator_record_collection $record_collection = null, bool $private_vector = false, bool $borrowed_vector = false)
+		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_vector = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -40,7 +47,7 @@ final class lowered_cursor_contract
 			$this->capture_words += $kind === 'string' ? lowered_slot_layout::TEXT_WORDS : 1;
 		}
 		$this->record_collection = $record_collection;
-		$this->private_vector = $private_vector;
+		$this->private_snapshot = $private_snapshot;
 		$this->borrowed_vector = $borrowed_vector;
 	}
 
@@ -65,10 +72,10 @@ final class lowered_cursor_contract
 		return in_array($kind, ['shared', 'weak', 'unique'], true) ? builtin_drop::from($kind) : null;
 	}
 
-	/** The LLVM cursor owns a snapshot or a shared receiver in either vector mode. */
-	public function vector_frame(): bool
+	/** The LLVM cursor owns a private collection snapshot or a shared vector receiver. */
+	public function collection_frame(): bool
 	{
-		return $this->private_vector || $this->borrowed_vector;
+		return $this->private_snapshot !== null || $this->borrowed_vector;
 	}
 
 	/** STATIC METHODS */
@@ -98,13 +105,13 @@ final class lowered_cursor_frame_plan
 			['kind' => 'i32', 'offset' => 0, 'role' => 'resume'],
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
 		];
-		$vector = $producer->contract->vector_frame();
+		$collection = $producer->contract->collection_frame();
 		$pin = $producer->contract->borrowed_vector;
-		if ($vector) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
+		if ($collection) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
 		$first_local = count($this->slots);
-		$words = $vector ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
-		$role = !$vector && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
+		$words = $collection ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
+		$role = !$collection && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
 		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
 		$this->size = (count($this->slots) - 1) * 8;
 		$this->cleanup = [];
@@ -666,11 +673,11 @@ final class lowered_generator
 	 * Give each traversal its own position, limit, key and current item.
 	 * @param array<int,object|int> $state
 	 */
-	private function word_vector_loop(ast_foreach_statement $s, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations,
+	private function word_collection_loop(ast_foreach_statement $s, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations,
 		array &$state, int $live, ?generator_vector_field $field = null): void
 	{
 		$remaining /** uint32 */ = 64;
-		$stable = $this->stable_snapshot_candidate($s, $capture, $declarations)
+		$stable = $this->stable_snapshot_candidate($s, $capture)
 			&& $this->snapshot_neutral_states($this->states, 0, $remaining)
 			&& $this->snapshot_neutral_state($state, $remaining);
 		$position = $this->temporary_word();
@@ -719,9 +726,9 @@ final class lowered_generator
 	}
 
 	/** Limit this proof to the first direct traversal of a canonical private dense snapshot. */
-	private function stable_snapshot_candidate(ast_foreach_statement $loop, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations): bool
+	private function stable_snapshot_candidate(ast_foreach_statement $loop, ?ast_parameter_declaration $capture): bool
 	{
-		if ($this->snapshot_extent_considered || !$this->contract->private_vector
+		if ($this->snapshot_extent_considered || $this->contract->private_snapshot !== cursor_snapshot_kind::dense_integer_vector
 			|| $capture === null || $capture->mode !== passing_mode::value
 			|| !$loop->source_value instanceof ast_name_expression || $loop->source_value->local_binding() !== $capture
 			|| $loop->limit_call?->name !== 'size' || $loop->item_call?->name !== 'at' || $loop->key_call !== null) return false;
@@ -729,13 +736,7 @@ final class lowered_generator
 		for ($scope = $loop->parent; !$scope instanceof ast_function_body; $scope = $scope->parent) {
 			if (!$scope instanceof ast_block && !$scope instanceof ast_block_statement && !$scope instanceof ast_try_statement) return false;
 		}
-		$type = $capture->type_def();
-		if (!$type instanceof record_type_definition || $type->application?->origin->standard_family !== 'vector'
-			|| $type->application->arguments !== [type_int64::instance()]) return false;
-		$member = $loop->root()->type_availability->collection_projections['vector']['values'] ?? null;
-		$layout = $declarations->collect_layout($type, $this->layouts);
-		return $member !== null && $layout->fields === [$member => 'sequence']
-			&& $layout->buffer_slot($member) === 'i64' && !$layout->sparse_field($member);
+		return true;
 	}
 
 	/** A bounded scan of already lowered effects rejects unknown uses of the captured slot.
@@ -821,7 +822,7 @@ final class lowered_generator
 		$this->locals[] = $owner;
 		$live = count($this->locals);
 		$state[] = new generator_owner_write($owner, new generator_owner_value($this->parameter_owners[spl_object_id($capture)] ?? null, true), $live);
-		$this->word_vector_loop($s, $capture, $declarations, $state, $live, new generator_vector_field($layout, $source->field, $owner));
+		$this->word_collection_loop($s, $capture, $declarations, $state, $live, new generator_vector_field($layout, $source->field, $owner));
 		$after = new generator_target($parent);
 		$this->goto_state($state, $after, $live);
 		$after->state = count($this->states);
@@ -958,12 +959,12 @@ final class lowered_generator
 					&& $s->source_value->type_def() instanceof vector_type_definition))
 				&& isset($this->snapshots[spl_object_id($s->source_value->local_binding())])
 				&& $s->destination === $s->value && $s->conversion === value_conversion::identity) {
-				$this->word_vector_loop($s, $capture, $declarations, $state, $live);
+				$this->word_collection_loop($s, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $s->source_value instanceof ast_name_expression && $capture !== null
 				&& $s->source_value->local_binding() === $capture && $this->contract->capture_type === 'vector'
 				&& $s->value::class === ast_produced_binding::class && $s->destination === $s->value
 				&& !$s->keys_only && $s->conversion === value_conversion::identity) {
-				$this->word_vector_loop($s, $capture, $declarations, $state, $live);
+				$this->word_collection_loop($s, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $this->contract->capture_type === 'shared' && $capture !== null
 				&& ($src = $s->source_value) instanceof ast_field_expression && ($s->item_call || $src->type_def() === type_vector_int64::instance())
 				&& $src->receiver instanceof ast_name_expression && $src->receiver->local_binding() === $capture
@@ -1212,10 +1213,10 @@ final class lowered_generator
 		return true;
 	}
 
-	/** Qualify prepared operations borrowing an integer-vector snapshot or its pinned shared receiver. */
-	public function fits_integer_vector_frame(): bool
+	/** Qualify prepared operations borrowing a checked collection snapshot or a pinned vector receiver. */
+	public function fits_integer_collection_frame(): bool
 	{
-		if (!$this->contract->vector_frame() || $this->contract->capture_types !== ['shared']
+		if (!$this->contract->collection_frame() || $this->contract->capture_types !== ['shared']
 			|| !in_array($this->contract->key_type, [null, 'i64'], true)
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true)
 			|| $this->owner_count() !== (int)$this->contract->borrowed_vector || $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
@@ -1223,16 +1224,16 @@ final class lowered_generator
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if ($this->vector_pin($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
-				|| !$this->vector_operation($local->operation)) return false;
+				|| !$this->collection_operation($local->operation)) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_owner_write && $this->vector_pin($step->target) && $step->activate !== null
 				&& ($this->locals[$step->activate - 1] ?? null) === $step->target
 				&& $step->source instanceof generator_owner_value && $step->source->slot === null && $step->source->require) continue;
-			if ($step instanceof generator_key && !$step->format_integer && $this->vector_word($step->value)) continue;
-			if ($step instanceof generator_word_write && $this->vector_slot($step->slot) && $this->vector_word($step->value)) continue;
-			if ($step instanceof generator_test && $this->vector_word($step->left) && $this->vector_word($step->right)) continue;
-			if ($this->vector_word($step) || ($step instanceof generator_operation && $this->vector_operation($step))) continue;
+			if ($step instanceof generator_key && !$step->format_integer && $this->collection_word($step->value)) continue;
+			if ($step instanceof generator_word_write && $this->collection_word_slot($step->slot) && $this->collection_word($step->value)) continue;
+			if ($step instanceof generator_test && $this->collection_word($step->left) && $this->collection_word($step->right)) continue;
+			if ($this->collection_word($step) || ($step instanceof generator_operation && $this->collection_operation($step))) continue;
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
@@ -1245,21 +1246,21 @@ final class lowered_generator
 			&& $slot->iteration_pin && $slot->kind === builtin_drop::shared && $slot->index === 0;
 	}
 
-	private function vector_slot(mixed $value): bool
+	private function collection_word_slot(mixed $value): bool
 	{
 		return $value instanceof generator_word_slot && !$value->parameter && $value->index < $this->word_count() && $value->storage === 'i64';
 	}
 
-	private function vector_word(mixed $value): bool
+	private function collection_word(mixed $value): bool
 	{
-		return is_int($value) || $this->vector_slot($value)
-			|| ($value instanceof generator_operation && !$value->signature->void && $this->vector_operation($value))
+		return is_int($value) || $this->collection_word_slot($value)
+			|| ($value instanceof generator_operation && !$value->signature->void && $this->collection_operation($value))
 			|| ($value instanceof generator_word_binary && in_array($value->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
-				&& $this->vector_word($value->left) && $this->vector_word($value->right));
+				&& $this->collection_word($value->left) && $this->collection_word($value->right));
 	}
 
 	/** Only addressable capture and local words may cross into a producer helper. */
-	private function vector_operation(generator_operation $operation): bool
+	private function collection_operation(generator_operation $operation): bool
 	{
 		$signature = $operation->signature;
 		if ($signature->inputs !== array_fill(0, count($operation->arguments), 'place')
@@ -1267,7 +1268,7 @@ final class lowered_generator
 		foreach ($operation->arguments as $index => $argument) {
 			$kind = $signature->parameter_types[$index] ?? null;
 			if ($kind === 'shared' && ($argument === null || $this->vector_pin($argument))) continue;
-			if (!$this->vector_slot($argument) || $kind !== 'i64') return false;
+			if (!$this->collection_word_slot($argument) || $kind !== 'i64') return false;
 		}
 		return true;
 	}
