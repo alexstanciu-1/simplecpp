@@ -455,6 +455,10 @@ trait Lowered_Closures
 			$input = $signature->inputs[0];
 			return library_collection::authored($input)?->name === 'vector<int64>' || Type_Resolution::authored_callback_hash($input);
 		}
+		if ($signature->result === type_string::instance()) {
+			return count($signature->inputs) === 1 && $signature->input_mode(0) === passing_mode::value
+				&& library_collection::authored($signature->inputs[0])?->name === 'vector<string>';
+		}
 		return library_collection::authored($signature->result)?->name === 'vector<int64>'
 			&& ($signature->inputs === [type_int64::instance()] || $signature->inputs === [$signature->result]);
 	}

@@ -54,6 +54,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         capture_free_vector_callables(case,build)
         inline_owned_vector_reader(case,build)
         readonly_collection_callables(case,build)
+        capture_free_text_vector_callables(case,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -348,6 +349,41 @@ finally { echo "H",count($items),"/",$result; }
           reject='Unavailable runtime service: closures')
     build('$read function<int(const vector<int>&)>=function(const vector<int> &$values):int {$values[0]=4;return 0;};',
           reject='read-only')
+
+
+def capture_free_text_vector_callables(case, build):
+    setup = '''$original vector<string> = ["caller retains this long original string"];
+$answer="prior destination";
+$success function<string(vector<string>)>=function(vector<string> $copy):string {
+    echo "S";
+    $copy[0]="independently mutated long callback string";
+    return $copy[0];
+};
+$failure function<string(vector<string>)>=function(vector<string> $copy):string {
+    echo "T";
+    $copy[0]="private mutation before throwing a diagnostic";
+    throw new Exception("callback refused");
+};
+try { $answer=$failure($original); return 1; }
+catch(Exception $e) { echo "C",$e->get_message(); }
+if ($answer!=="prior destination" || $original[0]!=="caller retains this long original string") { return 2; }
+'''
+    case('capture_free_text_vector_callable', setup + '''$answer=$success($original);
+if ($answer!=="independently mutated long callback string"
+    || $original[0]!=="caller retains this long original string") {return 3;}
+echo "ok";
+''', out='TCcallback refusedSok')
+    case('capture_free_text_vector_callable_cancel', setup + '''$cancel function<string(vector<string>)>=function(vector<string> $copy):string {
+    $copy[0]="private mutation before the finally guard";
+    try { return $copy[0]; }
+    finally { echo "F",8/0; }
+};
+try { $answer=$cancel($original); }
+finally { echo "K",$answer,"|",$original[0]; }
+''', 1,
+         'TCcallback refusedFKprior destination|caller retains this long original string', 'division_by_zero\n')
+    build('$suffix="tail"; $read function<string(vector<string>)>=fn($copy)=>$copy[0].$suffix;',
+          reject='Unavailable runtime service: closures')
 
 
 def exercise(case, verify_ir, inject, work, build):
