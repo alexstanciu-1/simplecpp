@@ -48,6 +48,10 @@ def verify(case, work, module, build):
     try:
         case('authored_root_throw', 'try {echo throw_authored_text();} finally {echo "F";}',
              code=1, out='EPF', err=ERROR+'\n')
+        case('authored_root_supersedes', '''
+            try {echo "A";throw new Exception("first diagnostic requiring owned heap storage");}
+            finally {echo "B";throw new Exception("second diagnostic requiring owned heap storage");}
+        ''', code=1, out='AB', err='second diagnostic requiring owned heap storage\n')
         case('authored_text_result', f'''$kept string = "unchanged";
 $result = forward_text(3);
 take($kept, $error, $ok) = $result;
