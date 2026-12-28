@@ -189,6 +189,7 @@ from managed_checks import packages as managed_packages
 managed_packages(check, build, save, work, module)
 import rehearsal_checks
 rehearsal_checks.libraries(work,app,module,check,build,save)
+rehearsal_checks.ordinary_vector_archive(work,root,module,check,build,save)
 from result_checks import verify_installed
 verify_installed(check,build,work,module)
 rehearsal_checks.provider(work,root,check,build)

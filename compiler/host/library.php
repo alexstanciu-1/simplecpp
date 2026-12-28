@@ -30,7 +30,10 @@ final class Library_Build
 		$abi = $this->config->runtime_2 ? Llvm2_Target::abi() : ($sdk === null ? null : Installed_Sdk::value_abi($sdk));
 		$standard = $this->config->collections;
 		$catalog = $this->config->runtime_2 ? dirname(__DIR__, 2) . '/runtime_2' : $sdk;
-		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2);
+		$explicit = !$this->config->runtime_2_default_collections;
+		$collections = $this->config->runtime_2 && ($this->config->runtime_sources || !$explicit)
+			? compilation_session::runtime_collections_generation($explicit) : null;
+		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2, $collections);
 		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
@@ -48,9 +51,12 @@ final class Library_Build
 				// Include the verified role's archive when publishing a library that uses it.
 				$session->entry->dependencies['runtime-json'] = $session->modules['runtime-json'];
 			}
-			if (($this->config->runtime_sources || $this->config->runtime_2_default_collections) && $session->type_availability->library === null) {
-				$session->attach_collections(in_array('fields', $this->config->runtime_sources, true),
-					explicit: !$this->config->runtime_2_default_collections);
+			if ($collections !== null) {
+				$fields = $session->type_availability->library === null && in_array('fields', $this->config->runtime_sources, true);
+				$session->attach_collections($fields, $explicit);
+				if ($session->runtime_collections_generation !== $collections) {
+					throw new \RuntimeException('Runtime 2 collections provider changed during input selection');
+				}
 			}
 		}
 		if ($sdk !== null) {
@@ -198,8 +204,19 @@ final class Library_Build
 				$archives[hash_file('sha256', $file)] = $file;
 			}
 			$name = $session->entry->name;
+			$requires = $session->library_providers;
+			if ($session->runtime_2 && array_any($exports, static fn(array $row) => ($row['result'] ?? null) === library_value::strings->value
+				|| in_array(library_value::strings->value, array_column($row['parameters'] ?? [], 'type'), true))) {
+				$requires['collections'] = $session->runtime_collections_generation
+					?? throw new \LogicException('Missing prepared Runtime 2 collections generation');
+				ksort($requires);
+			}
+			if ($session->runtime_2 && isset($requires['collections'])
+				&& $requires['collections'] !== compilation_session::runtime_collections_generation(!$this->config->runtime_2_default_collections)) {
+				throw new \RuntimeException('Runtime 2 collections provider changed during library publication');
+			}
 			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target($session->value_abi()),
-				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$requires, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));

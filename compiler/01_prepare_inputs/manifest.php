@@ -68,7 +68,7 @@ final class Module_Loader
 	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
-		private array $standard_collections = [], private bool $implicit_runtime = true)
+		private array $standard_collections = [], private bool $implicit_runtime = true, private ?string $runtime_collections_generation = null)
 	{
 		// An explicit module request may use the target's catalog even without automatic activation.
 		$this->runtime = $runtime ?? ($implicit_runtime ? dirname(__DIR__, 2) . '/runtime' : null);
@@ -160,6 +160,7 @@ final class Module_Loader
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection, $library);
 		if ($library || $this->packages) {
 			$imports = $records = [];
+			$collection_bindings = $this->runtime_collections_generation !== null ? ['vector'=>'RuntimeVector'] : ($this->standard_collections['bindings'] ?? []);
 			foreach ($session->entry->dependencies as $name => $dependency) {
 				foreach ($this->packages[$name]->records ?? [] as $key => $row) {
 					if (isset($records[$key])) throw new \RuntimeException("Conflicting library record: $key");
@@ -167,7 +168,7 @@ final class Module_Loader
 				}
 				foreach ($this->packages[$name]->exports ?? [] as $key => $function) {
 					if (isset($imports[$key]) || $session->type_availability->runtime_function($key, flavor::php)) throw new \RuntimeException("Conflicting library export: $key");
-					if ($function instanceof library_function && !$function->supports_collections($this->standard_collections['bindings'] ?? [])) {
+					if ($function instanceof library_function && !$function->supports_collections($collection_bindings)) {
 						throw new \RuntimeException("Unavailable standard collections provider for $key");
 					}
 					$imports[$key] = $function;
@@ -336,6 +337,14 @@ final class Module_Loader
 			if ($artifacts || $document['defaults'] || get_object_vars($document['modules'])) throw new \RuntimeException('Authored dependencies require a single published interface');
 			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
+			if (str_starts_with($this->value_abi ?? '', 'runtime_2-') && isset($package->providers['collections'])) {
+				if ($this->runtime_collections_generation === null) {
+					throw new \RuntimeException("Unavailable Runtime 2 collections provider for $name");
+				}
+				if ($package->providers['collections'] !== $this->runtime_collections_generation) {
+					throw new \RuntimeException("Incompatible Runtime 2 collections generation for $name");
+				}
+			}
 			$this->packages[$name] = $package;
 			$artifacts = $package->artifacts;
 			// The package carries its complete link closure. Imports stay private to its provider.

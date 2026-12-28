@@ -17,6 +17,8 @@ final class compilation_session
 	/** CONSTANTS */
 	public const string REFLECTION_DISABLED = 'Generated reflection is disabled';
 
+	private const array RUNTIME_COLLECTIONS = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
+
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
 	public private(set) array $modules /** array<string,module> */;
@@ -49,6 +51,7 @@ final class compilation_session
 	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
 	public private(set) array $fixed_operations = [];
 	public private(set) bool $runtime_2 = false;
+	public private(set) ?string $runtime_collections_generation = null;
 	public private(set) bool $independent_llvm = false;
 
 	public private(set) ?string $sdk_generation = null;
@@ -116,15 +119,11 @@ final class compilation_session
 		$this->value_abi = $fingerprint;
 	}
 
-	/** Add only installed sources. Keep host grants attached to the original source objects. */
-	public function attach_collections(bool $fields = false, bool $explicit = true): void
+	/** @return array<string,mixed> Exact declaration and operation policy of this compiler installation. */
+	private static function runtime_collection_profile(bool $explicit): array
 	{
-		$name = 'r2_collections';
-		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
-		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
-		$bindings = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
-		$this->type_availability->bind_source_collections([
-			'bindings'=>$bindings,
+		return [
+			'bindings'=>self::RUNTIME_COLLECTIONS,
 			'fill_factories'=>['vector_filled'=>'vector'],
 			'requirements'=>['vector'=>[
 				'element_access'=>true, 'writable_iteration'=>true,
@@ -143,8 +142,31 @@ final class compilation_session
 					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
 				] + ($explicit ? ['position'=>['int', 1], 'insert_initial'=>['void', 1, 0]] : ['has'=>['bool', 1]]),
 			]],
-		], $explicit);
-		foreach (array_keys($bindings) as $family) {
+		];
+	}
+
+	/** Pin the selected sources and policy before loading consumer imports. */
+	public static function runtime_collections_generation(bool $explicit): string
+	{
+		$source = dirname(__DIR__, 2) . '/runtime_2/collections';
+		$files = [];
+		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
+			$file = "$source/$family.phs";
+			$files[$family] = @hash_file('sha256', $file)
+				?: throw new \RuntimeException("Missing Runtime 2 collections provider: $family");
+		}
+		return hash('sha256', json_encode([Llvm2_Target::abi(), $explicit, self::runtime_collection_profile($explicit), $files], JSON_THROW_ON_ERROR));
+	}
+
+	/** Add only installed sources. Keep host grants attached to the original source objects. */
+	public function attach_collections(bool $fields = false, bool $explicit = true): void
+	{
+		$name = 'r2_collections';
+		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
+		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
+		$this->runtime_collections_generation = self::runtime_collections_generation($explicit);
+		$this->type_availability->bind_source_collections(self::runtime_collection_profile($explicit), $explicit);
+		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
 			$unit = new source_unit($module, "$family.phs", flavor::php, true);
 			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
 			$module->sources[$unit->path] = $unit;

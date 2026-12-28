@@ -3628,10 +3628,10 @@ final class Preparation
 	}
 
 	/** Resolve only the selected declaration in this source generation. */
-	private function runtime_collection(vector_type_definition|hash_type_definition $type, ast_node $site, ?type_definition $element = null): record_type_definition
+	private function runtime_collection(vector_type_definition|hash_type_definition|library_vector_string $type, ast_node $site, ?type_definition $element = null): record_type_definition
 	{
 		$map = $type instanceof hash_type_definition;
-		$element ??= $map ? $type->value_type : $type->element_type;
+		$element ??= $map ? $type->value_type : ($type instanceof library_vector_string ? type_string::instance() : $type->element_type);
 		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition) {
 			$element = $this->runtime_collection($element, $site);
 		}

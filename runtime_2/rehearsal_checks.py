@@ -301,3 +301,120 @@ def tables(case,verify_ir,inject,work,module,check):
         module.clear()
         module.update(before)
         source.unlink()
+
+
+def ordinary_vector_archive(work, root, module, check, build, save):
+    """Use the trusted canonical vector with source and relocated library archives."""
+    import hashlib
+
+    provider = work / 'vector archive provider'
+    provider.mkdir()
+    save(provider/'module.json', dict(name='vector_archive', kind='library', sources=['vector.phs'], general_api=True))
+    source = provider/'vector.phs'
+    source.write_text('''export function repeat_text(const string &$text):vector<string> {return [$text,$text];}
+export function pick_text(const vector<string> &$values, int $index):string {
+    if ($index >= count($values)) {throw new Exception("missing entry");}
+    return $values[$index];
+}
+''')
+    scalar = work / 'vector scalar control'
+    scalar.mkdir()
+    save(scalar/'module.json', dict(name='scalar_control', kind='library', sources=['word.phs']))
+    (scalar/'word.phs').write_text('export function ordinary_word(int $x):int {return $x+1;}')
+    client = '''$text="an exported string longer than inline storage";
+$pair=repeat_text($text);
+$selected=pick_text(index:1,values:$pair);
+$pair[1]="changed";
+$text="overwritten";
+if ($selected!==$pair[0] || $selected!=="an exported string longer than inline storage") {return 11;}
+echo ordinary_word(1),":",$selected;'''
+    output = '2:an exported string longer than inline storage'
+    config = work/'config.json'
+    original = config.read_bytes()
+    options = json.loads(original)
+    saved = module.copy()
+    try:
+        # Publish the scalar archive first with the collection-free profile.
+        scalar_package = build('', 'vector_scalar_package', scalar)
+        scalar_interface = Path(scalar_package['interface'])
+        assert not json.loads(scalar_interface.read_text())['requires']
+        module['dependencies'] = {'scalar_control': {'path': '../vector_scalar_package/bin'}}
+        check('echo ordinary_word(1);', out='2', name='vector_scalar_only')
+
+        options['runtime_sources'] = ['collections']
+        save(config, options)
+        module['dependencies']['vector_archive'] = {'path': '../vector archive provider'}
+        check(client, out=output, name='vector_source_archive')
+        report = build('', 'vector_ordinary_package', provider)
+        interface = Path(report['interface'])
+        package = json.loads(interface.read_text())
+        rows = package['functions']
+        assert rows['repeat_text']['result'] == 'vector<string>'
+        assert rows['repeat_text']['parameters'] == [dict(name='text', mode='readonly_reference', type='string')]
+        assert rows['pick_text']['result'] == 'string'
+        assert rows['pick_text']['parameters'] == [
+            dict(name='values', mode='readonly_reference', type='vector<string>'),
+            dict(name='index', mode='value', type='int64')]
+        assert rows['repeat_text']['abi'] == rows['pick_text']['abi'] == 'managed-v1'
+        assert list(package['requires']) == ['collections'] and len(package['requires']['collections']) == 64
+
+        relocated = work / 'relocated vector archive'
+        interface.parent.parent.rename(relocated)
+        provider.rename(work / 'detached vector source')
+        assert {file.suffix for file in relocated.rglob('*') if file.is_file()} == {'.a', '.json'}
+        module['dependencies']['vector_archive']['path'] = '../relocated vector archive'
+        cold = check(client, out=output, name='vector_installed_archive')
+        warm = check(client, out=output, name='vector_installed_archive')
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        manifest = json.loads((work/'vector_installed_archive/gen/llvm-manifest.json').read_text())
+        [owned] = (relocated/interface.parent.name).glob('*.a')
+        assert str(owned) in manifest['link_inputs'] and len(manifest['link_inputs']) == 2
+        definitions = '\n'.join(path.read_text() for path in (work/'vector_ordinary_package/gen/library-llvm').glob('*.ll'))
+        imports = '\n'.join(path.read_text() for path in (work/'vector_installed_archive/gen').glob('llvm-*.ll'))
+        producer_shapes = {line for line in definitions.splitlines() if line.startswith('%r_') and line.endswith(' = type { [2 x i64] }')}
+        consumer_shapes = {line for line in imports.splitlines() if line.startswith('%r_') and line.endswith(' = type { [2 x i64] }')}
+        assert producer_shapes & consumer_shapes
+        for export in ('repeat_text', 'pick_text'):
+            symbol = rows[export]['symbol']
+            assert 'define i64 @'+symbol+'(ptr %result, ptr %p0' in definitions or 'define i64 @'+symbol+'(ptr %out, ptr %p0' in definitions
+            assert 'call i64 @'+symbol+'(ptr %' in imports
+
+        check('''$text string = "source"; $pair=repeat_text($text); $kept string = "keep";
+try {$kept=pick_text($pair,2);}
+finally {echo $kept;}''', 1, 'keep', 'missing entry\n', name='vector_installed_rollback')
+        for label, required, reason in (
+            ('wrong', {'collections': '0'*64}, 'Incompatible Runtime 2 collections generation'),
+            ('absent', {}, 'Missing standard collections provider'),
+        ):
+            stale = work/('vector archive '+label)
+            data = json.dumps(dict(package, requires=required)).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            shutil.copytree(owned.parent, stale/digest)
+            (stale/digest/'interface.json').write_bytes(data)
+            save(stale/'module.json', dict(name='vector_archive', kind='archive', publication=digest))
+            module['dependencies']['vector_archive']['path'] = '../'+stale.name
+            build(client, 'vector_installed_archive', reject=reason)
+            assert product.read_bytes() == initial
+
+        module['dependencies']['vector_archive']['path'] = '../relocated vector archive'
+        config.write_bytes(original)
+        build(client, 'vector_installed_archive', reject='Unavailable Runtime 2 collections provider for vector_archive')
+        save(config, options)
+        vector_source = root/'runtime_2/collections/vector.phs'
+        contents = vector_source.read_bytes()
+        try:
+            vector_source.write_bytes(contents+b'\n')
+            build(client, 'vector_installed_archive', reject='Incompatible Runtime 2 collections generation')
+            vector_source.unlink()
+            build(client, 'vector_installed_archive', reject='Missing Runtime 2 collections provider: vector')
+        finally:
+            vector_source.write_bytes(contents)
+        assert product.read_bytes() == initial
+        check(client, out=output, name='vector_installed_archive')
+        assert product.read_bytes() == initial
+    finally:
+        config.write_bytes(original)
+        module.clear()
+        module.update(saved)

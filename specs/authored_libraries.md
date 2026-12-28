@@ -684,6 +684,16 @@ The producer and the importer use the same direct result pair and distinguish
 an ordinary failed result from propagation before delivery. Whole-result
 input modes remain unavailable.
 
+A synchronous Runtime 2 ordinary export may return the compiler-installed
+`vector<string>` or borrow it as a readonly parameter. Preserve its compact
+16-byte owner and deliver a return into fresh caller storage through the tagged
+return convention. The archive uses the ordinary collection rows and records
+the trusted source-provider generation in `requires.collections`. The
+generation binds the installed vector and hash sources, the canonical collection
+binding profile and the target ABI. A caller verifies this exact generation
+before preparation and resolves the row against its authorized collection
+application. Collection-free public rows do not require a collection generation.
+
 The initial scope is synchronous scalar code on Linux x86-64. Preserve the
 ordinary signed word and floating bit transports, checked conversions,
 evaluation order and control flow. A computed process exit must fit signed
