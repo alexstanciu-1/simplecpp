@@ -40,7 +40,29 @@ prior document through `finally`.
 | Document archive | `42c3a4943c1a2c607def9a2a40fa8762f2ce6967ed0d85a0f81d474dad234f2c` |
 | Scalar JSON publication | `e599b98cc82cd46ac10cecdc6d448e0f267b5860593f43edd6aa5f5be01c214c` |
 
-The [standalone pull reader](runtime_2_json_pull_reader.md) also has an
-installed witness. Generated record decoding from a started cursor, shared
-structural traversal, and the typed document consumer matrix, including
-nominal casts and generic element providers, remain open.
+## Shared structural traversal
+
+The document builder now consumes the authored pull reader's selected
+values and publishes an arena only after the root completes. A private
+cursor diagnostic supplies the category, byte offset and detail without
+interpreting the exception message. The cursor derives paths from
+retained frame positions only when formatting a failure. The earlier
+document and reader generations still execute the detached combined
+fixture through the current installed compiler.
+
+The relocated document allocation fixture issued 128 requests, up from
+114 at the earlier pin. All 128 injected failures retired every
+allocation. The 76 denials during replacement preserved the prior
+document through `finally`. The detail output is published after the
+cursor's checked error is complete, so allocation denial during error
+construction leaves the cleared diagnostic empty. The later performance
+review will compare this implementation on the frozen candidate.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Shared-traversal document publication | `56b7e9603ce29a5e94a9059c69cc38f63217dd0cb7bc80f7531046f826b7900b` |
+| Shared-traversal document archive | `ea3e511bcc707f0cffc63c99037cfefd773cbd195a304954c6945cd7cd2fe067` |
+
+Generated record decoding from a started cursor and the typed document
+consumer matrix, including nominal casts and generic element providers,
+remain open.

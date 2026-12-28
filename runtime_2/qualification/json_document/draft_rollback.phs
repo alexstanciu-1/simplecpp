@@ -3,8 +3,14 @@ $source string = '{"a deliberately long outer key before nesting": [{"another lo
 $doc ?json_document_internal\DocumentDraft = null;
 $status = -10;
 $error = -20;
-json_document_internal\read_document_draft($old, 128, $error, $doc, null);
-try { $status = json_document_internal\read_document_draft($source, 128, $error, $doc, null); }
+$initial = new json_reader_internal\Reader();
+json_document_internal\read_document_draft($initial, $old, 128, $doc);
+try {
+    $reader = new json_reader_internal\Reader();
+    $parsed = json_document_internal\read_document_draft($reader, $source, 128, $doc);
+    $status = $reader->error_status;
+    if (!is_success($parsed)) { $error = $reader->error_offset; }
+}
 finally {
     if ($doc !== null) { echo $status, "|", $error, "|", count($doc->kinds); }
 }

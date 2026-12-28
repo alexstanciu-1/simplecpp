@@ -36,7 +36,20 @@ consumer. All 140 injected allocation failures left zero live blocks.
 | Reader archive | `311a478d9878d38df2cb5aa447c3ababed617cb8417e19b74ef5d635e83c9ec8` |
 | Document publication | `b70c781ae42382ddfda5b82a3483a26fc1f2d28794b95350e725324ca284fade` |
 
-The document and reader share lexical validation. Document traversal still
-uses its own recursive walker. Consolidating the structural traversal and
-attaching the installed cursor to generated `Record::decode(reader)` are
-open, along with the frozen preview matrix.
+## Shared structural traversal
+
+The document consumer uses the same authored cursor operations and
+failure state as the standalone reader. Container frames retain the start
+and width of the selected object key or the current array index. The
+reader assembles the diagnostic path only when an operation fails.
+
+The shared-traversal reader publication is
+`d87b4294740f1e238adcd7c2e80e5efae2c01e8323154f4fe0662aaee07cbe66`,
+with archive
+`341847e5f1bf3ff7e9e5fdaa147f8f41b2514e191f6777fdaf204e3bc2e1ed1f`.
+The native and detached installed replays passed in both build profiles,
+and the two earlier archives replayed the combined consumer before
+restoring the new pair. All 140 reader allocation denials retired every
+allocation.
+
+Generated `Record::decode(reader)` and the frozen preview matrix remain open.

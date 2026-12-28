@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path, help='disposable staged SDK with scalar JSON only')
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
+parser.add_argument('--prior-stage', type=Path, help='staged SDK holding prior reader and document selections')
 parser.add_argument('--sanitize', action='store_true')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
@@ -104,6 +105,30 @@ finally:
     for initial, destination in zip(sources, moved):
         if destination.exists():
             destination.rename(initial)
+
+if args.prior_stage:
+    previous = args.prior_stage.resolve()/'runtime_2'
+    originals = {}
+    archives = []
+    try:
+        for alias in ('json-reader', 'json-document'):
+            local = stage/'runtime_2'/alias
+            selection = local/'module.json'
+            originals[selection] = selection.read_bytes()
+            prior_selection = (previous/alias/'module.json').read_bytes()
+            prior_pin = json.loads(prior_selection)['publication']
+            generation = previous/alias/prior_pin
+            shutil.copytree(generation, local/prior_pin, dirs_exist_ok=True)
+            prior_meta = json.loads((generation/'interface.json').read_bytes())
+            archives.append(local/prior_pin/(prior_meta['archives'][0] + '.a'))
+            selection.write_bytes(prior_selection)
+        for mode in ('debug', 'release'):
+            build(combined, mode, archives)
+    finally:
+        for selection, contents in originals.items():
+            selection.write_bytes(contents)
+    for mode in ('debug', 'release'):
+        build(combined, mode, [archive, document_archive])
 
 if args.sanitize:
     sys.path.insert(0, str(here.parent))

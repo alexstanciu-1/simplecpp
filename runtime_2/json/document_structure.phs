@@ -1,5 +1,7 @@
 namespace json_document_internal;
 
+use json_reader_internal\Reader;
+
 // The parser owns this draft until the complete document has been read.
 class DocumentDraft {
     public vector<int> $parents;
@@ -12,32 +14,13 @@ class DocumentDraft {
     public hash<int,string> $members;
 }
 
-// Store only the failing path. Successful traversal has no path text to retire.
-class DocumentDiagnostic {
-    public string $path;
-    public string $duplicate;
-}
-
-function note_document_key(?DocumentDiagnostic $diagnostic, const string &$input,
-    int $start, int $end, bool $duplicate): void {
-    if ($diagnostic === null) { return; }
-    $raw = substr($input, $start, $end - $start);
-    $diagnostic->path = "[" . $raw . "]" . $diagnostic->path;
-    if ($duplicate) { $diagnostic->duplicate = $raw; }
-}
-
-function note_document_index(?DocumentDiagnostic $diagnostic, int $index): void {
-    if ($diagnostic !== null) { $diagnostic->path = "[" . (string)$index . "]" . $diagnostic->path; }
-}
-
 function document_member_key(int $parent, const string &$key): string {
     return (string)$parent . ":" . $key;
 }
 
 // Kinds are null, false, true, number, string, array, object in that order.
-function append_document_entry(?DocumentDraft $draft, int $parent, int $kind,
+function append_document_entry(DocumentDraft $draft, int $parent, int $kind,
     const string &$key, const string &$value): int {
-    if ($draft === null) { return -1; }
     $index = count($draft->kinds);
     $draft->parents[] = $parent;
     $draft->kinds[] = $kind;
@@ -48,123 +31,6 @@ function append_document_entry(?DocumentDraft $draft, int $parent, int $kind,
         $draft->members[$member] = $index;
     }
     return $index;
-}
-
-// Document failure codes separate structure, number syntax and quoted string syntax.
-// Codes 16–24 are limit, UTF-8, depth, missing value, literal, trailing input,
-// delimiter, duplicate key and missing colon. Number and string reasons start at 30 and 40.
-function scan_document_value(const string &$input, int $length, int $remaining,
-    int &$offset, int &$error_offset, ?DocumentDraft $draft, ?DocumentDiagnostic $diagnostic,
-    int $parent, const string &$key): int {
-    consume_space($input, $offset, $length);
-    if ($offset === $length) { $error_offset = $offset; return 19; }
-    $byte = (int)$input[$offset];
-    $text string = "";
-    if ($byte === 123 || $byte === 91) {
-        if ($remaining === 0) { $error_offset = $offset; return 18; }
-        $object = $byte === 123;
-        $entry = append_document_entry($draft, $parent, $object ? 6 : 5, $key, $text);
-        return scan_document_members($input, $length, $remaining - 1, $object, $offset, $error_offset,
-            $draft, $diagnostic, $entry);
-    }
-    $next = $offset;
-    $kind = 0;
-    if ($byte === 34) {
-        $reason = 0;
-        $text = scan_quoted($input, $offset, $next, $error_offset, $reason);
-        if ($reason !== 0) { return 40 + $reason; }
-        $kind = 4;
-    } else if ($byte === 45 || is_digit($byte)) {
-        $reason = scan_number($input, $offset, $next, $error_offset);
-        if ($reason !== 0) { return 30 + $reason; }
-        $kind = 3;
-        if ($draft !== null) { $text = substr($input, $offset, $next - $offset); }
-    } else {
-        $literal = match ($byte) { 102 => "false", 110 => "null", 116 => "true", default => "" };
-        $width = strlen($literal);
-        if ($width === 0) { $error_offset = $offset; return 19; }
-        if ($length - $offset < $width || substr($input, $offset, $width) !== $literal) {
-            $error_offset = $offset;
-            return 20;
-        }
-        $next += $width;
-        $kind = $byte === 110 ? 0 : ($byte === 102 ? 1 : 2);
-    }
-    append_document_entry($draft, $parent, $kind, $key, $text);
-    $offset = $next;
-    return 0;
-}
-
-function scan_document_members(const string &$input, int $length, int $remaining, bool $object,
-    int &$offset, int &$error_offset, ?DocumentDraft $draft, ?DocumentDiagnostic $diagnostic, int $parent): int {
-    $keys hash<int,string>;
-    $close = $object ? 125 : 93;
-    ++$offset;
-    $first = true;
-    $index = 0;
-    while ($offset < $length) {
-        consume_space($input, $offset, $length);
-        if ($offset < $length && (int)$input[$offset] === $close) { ++$offset; return 0; }
-        if (!$first) {
-            if ($offset === $length || (int)$input[$offset] !== 44) { $error_offset = $offset; return 22; }
-            ++$offset;
-            consume_space($input, $offset, $length);
-        }
-        $first = false;
-        $key string = "";
-        $key_start = $offset;
-        $key_end = $offset;
-        if ($object) {
-            $reason = 0;
-            $key = scan_quoted($input, $key_start, $offset, $error_offset, $reason);
-            if ($reason !== 0) { return 40 + $reason; }
-            $key_end = $offset;
-            if (isset($keys[$key])) {
-                $error_offset = $key_start;
-                note_document_key($diagnostic, $input, $key_start, $key_end, true);
-                return 23;
-            }
-            $keys[$key] = $key_start;
-            consume_space($input, $offset, $length);
-            if ($offset === $length || (int)$input[$offset] !== 58) {
-                $error_offset = $offset;
-                note_document_key($diagnostic, $input, $key_start, $key_end, false);
-                return $offset === $length ? 41 : 24;
-            }
-            ++$offset;
-        }
-        $status = scan_document_value($input, $length, $remaining, $offset, $error_offset, $draft, $diagnostic, $parent, $key);
-        if ($status !== 0) {
-            if ($object) { note_document_key($diagnostic, $input, $key_start, $key_end, false); }
-            else { note_document_index($diagnostic, $index); }
-            return $status;
-        }
-        ++$index;
-    }
-    $error_offset = $offset;
-    if (!$first) { return 22; }
-    if ($object) { return 41; }
-    note_document_index($diagnostic, 0);
-    return 19;
-}
-
-function scan_document_input(const string &$input, int $max_depth, int &$error_offset,
-    ?DocumentDraft $draft, ?DocumentDiagnostic $diagnostic): int {
-    if ($max_depth < 1 || $max_depth > 256) { $error_offset = 0; return 16; }
-    $invalid = invalid_utf8_offset($input);
-    if ($invalid >= 0) { $error_offset = $invalid; return 17; }
-    $length = strlen($input);
-    $offset = 0;
-    $key string = "";
-    $status = scan_document_value($input, $length, $max_depth, $offset, $error_offset, $draft, $diagnostic, -1, $key);
-    if ($status !== 0) { return $status; }
-    consume_space($input, $offset, $length);
-    if ($offset !== $length) { $error_offset = $offset; return 21; }
-    return 0;
-}
-
-function scan_document(const string &$input, int $max_depth, int &$error_offset): int {
-    return scan_document_input($input, $max_depth, $error_offset, null, null);
 }
 
 // Pack the direct children of each entry into one contiguous span.
@@ -287,15 +153,61 @@ function document_view_boolean(DocumentView $view): result<bool> {
     return new Exception("json document: expected boolean");
 }
 
-function read_document_draft(const string &$input, int $max_depth, int &$error_offset,
-    ?DocumentDraft &$output, ?DocumentDiagnostic $diagnostic): int {
-    $draft = new DocumentDraft();
-    $status = scan_document_input($input, $max_depth, $error_offset, $draft, $diagnostic);
-    if ($status === 0) {
-        index_document_children($draft);
-        $output = move($draft);
+// The cursor owns grammar, depth, keys and diagnostics. The document only
+// records the successfully consumed values and indexes the completed arena.
+function append_selected_value(Reader $reader, DocumentDraft $draft, int $parent, const string &$key): result<bool> {
+    $selected = $reader->kind();
+    if (!is_success($selected)) { return $selected->error(); }
+    $kind string = $selected;
+    $value string = "";
+    if ($kind === "array" || $kind === "object") {
+        $object = $kind === "object";
+        $begin = $reader->begin($object);
+        if (!is_success($begin)) { return $begin->error(); }
+        $entry = append_document_entry($draft, $parent, $object ? 6 : 5, $key, $value);
+        while (true) {
+            $next = $reader->next($object);
+            if (!is_success($next)) { return $next->error(); }
+            $present bool = $next;
+            if (!$present) { return true; }
+            $child_key string = "";
+            if ($object) { $child_key = (string)$reader->property_name(); }
+            $child = append_selected_value($reader, $draft, $entry, $child_key);
+            if (!is_success($child)) { return $child->error(); }
+        }
     }
-    return $status;
+    $tag = 0;
+    if ($kind === "string" || $kind === "number") {
+        $token = $kind === "string" ? $reader->read_string() : $reader->read_number();
+        if (!is_success($token)) { return $token->error(); }
+        $value = (string)$token;
+        $tag = $kind === "string" ? 4 : 3;
+    } else {
+        $boolean = $kind === "boolean";
+        $literal = $boolean ? $reader->read_boolean() : $reader->read_null();
+        if (!is_success($literal)) { return $literal->error(); }
+        if ($boolean) {
+            $truth bool = $literal;
+            $tag = $truth ? 2 : 1;
+        }
+    }
+    append_document_entry($draft, $parent, $tag, $key, $value);
+    return true;
+}
+
+function read_document_draft(Reader $reader, const string &$input, int $max_depth, ?DocumentDraft &$output): result<bool> {
+    $file string = "<json>";
+    $started = $reader->start($input, $file, $max_depth);
+    if (!is_success($started)) { return $started->error(); }
+    $key string = "";
+    $draft = new DocumentDraft();
+    $parsed = append_selected_value($reader, $draft, -1, $key);
+    if (!is_success($parsed)) { return $parsed->error(); }
+    $complete = $reader->finish_document();
+    if (!is_success($complete)) { return $complete->error(); }
+    index_document_children($draft);
+    $output = move($draft);
+    return true;
 }
 
 function document_failure_category(int $status): string {
@@ -304,10 +216,6 @@ function document_failure_category(int $status): string {
         46, 47, 48, 49, 50 => "unicode_escape",
         default => "syntax"
     };
-}
-
-function document_failure_message(int $offset, const string &$path, const string &$detail): string {
-    return "<json>: byte " . (string)$offset . ' at $' . $path . ": " . $detail;
 }
 
 class DocumentParseDetail {
@@ -319,15 +227,13 @@ class DocumentParseDetail {
 function read_document_report(const string &$input, int $max_depth, ?DocumentDraft &$output,
     ?DocumentParseDetail &$detail): result<bool> {
     $detail = null;
-    $diagnostic = new DocumentDiagnostic();
-    $offset = 0;
-    $status = read_document_draft($input, $max_depth, $offset, $output, $diagnostic);
-    if ($status === 0) { return true; }
+    $reader = new Reader();
+    $parsed = read_document_draft($reader, $input, $max_depth, $output);
+    if (is_success($parsed)) { return true; }
     $next = new DocumentParseDetail();
-    $next->category = document_failure_category($status);
-    $next->byte_offset = $offset;
-    $next->message = document_failure_detail($status, $diagnostic->duplicate);
-    $message string = document_failure_message($offset, $diagnostic->path, $next->message);
+    $next->category = document_failure_category($reader->error_status);
+    $next->byte_offset = $reader->error_offset;
+    $next->message = $reader->error_detail;
     $detail = move($next);
-    return new Exception(move($message));
+    return $parsed->error();
 }

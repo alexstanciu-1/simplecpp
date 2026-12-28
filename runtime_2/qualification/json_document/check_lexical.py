@@ -26,7 +26,7 @@ provider = work/'source'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps({
     'name': 'json-validator-proof', 'kind': 'library', 'general_api': True,
-    'sources': ['validate.phs', 'number.phs', 'quoted.phs', 'lexical.phs', 'structure.phs'],
+    'sources': ['validate.phs', 'number.phs', 'quoted.phs', 'lexical.phs', 'structure.phs', 'reader.phs'],
 }))
 source = (repo/'runtime_2/json/document_utf8.phs').read_text()
 (provider/'validate.phs').write_text(source + '''
@@ -56,11 +56,20 @@ export function quoted_witness(const string &$input): string {
 }
 ''')
 shutil.copyfile(repo/'runtime_2/json/document_lexical.phs', provider/'lexical.phs')
+shutil.copyfile(repo/'runtime_2/json/pull_reader.phs', provider/'reader.phs')
 source = (repo/'runtime_2/json/document_structure.phs').read_text()
 (provider/'structure.phs').write_text(source + '''
+function draft_status(const string &$input, int $depth, int &$offset, ?DocumentDraft &$draft): int {
+    $cursor = new Reader();
+    if (is_success(read_document_draft($cursor, $input, $depth, $draft))) { return 0; }
+    $offset = $cursor->error_offset;
+    return $cursor->error_status;
+}
+
 export function document_witness(const string &$input, int $depth): string {
     $error = -20;
-    $status = scan_document($input, $depth, $error);
+    $draft ?DocumentDraft = null;
+    $status = draft_status($input, $depth, $error, $draft);
     return (string)$status . "|" . (string)$error;
 }
 
@@ -68,8 +77,8 @@ export function draft_witness(const string &$input): string {
     $old string = '{"old":7}';
     $draft ?DocumentDraft = null;
     $error = -20;
-    read_document_draft($old, 128, $error, $draft, null);
-    $status = read_document_draft($input, 128, $error, $draft, null);
+    draft_status($old, 128, $error, $draft);
+    $status = draft_status($input, 128, $error, $draft);
     $output = (string)$status . "|" . (string)$error . "|";
     if ($draft === null) { return $output . "empty"; }
     for ($i = 0; $i < count($draft->kinds); ++$i) {
@@ -82,19 +91,18 @@ export function draft_witness(const string &$input): string {
 }
 
 export function diagnostic_witness(const string &$input): string {
-    $diagnostic = new DocumentDiagnostic();
     $draft ?DocumentDraft = null;
-    $offset = -20;
-    $status = read_document_draft($input, 128, $offset, $draft, $diagnostic);
-    if ($status === 0) { return "success"; }
-    $detail = document_failure_detail($status, $diagnostic->duplicate);
-    return document_failure_category($status) . "|" . document_failure_message($offset, $diagnostic->path, $detail);
+    $detail ?DocumentParseDetail = null;
+    $status = read_document_report($input, 128, $draft, $detail);
+    if (is_success($status)) { return "success"; }
+    if ($detail === null) { return "missing detail"; }
+    return $detail->category . "|" . $status->error()->get_message();
 }
 
 export function children_witness(const string &$input): string {
     $draft ?DocumentDraft = null;
     $error = -20;
-    if (read_document_draft($input, 128, $error, $draft, null) !== 0 || $draft === null) { return "error"; }
+    if (draft_status($input, 128, $error, $draft) !== 0 || $draft === null) { return "error"; }
     $output string = "";
     for ($i = 0; $i < count($draft->kinds); ++$i) {
         $output .= (string)$i . ":" . (string)document_child($draft, $i, -1) . ":";
@@ -111,7 +119,7 @@ export function retained_view_witness(const string &$input): string {
         || layout_offsetof(DocumentView, index) !== 8) { return "view layout error"; }
     $draft ?DocumentDraft = null;
     $error = -20;
-    if (read_document_draft($input, 128, $error, $draft, null) !== 0 || $draft === null) { return "parse error"; }
+    if (draft_status($input, 128, $error, $draft) !== 0 || $draft === null) { return "parse error"; }
     $root DocumentView;
     $root->owner = $draft;
     $items DocumentView;
@@ -122,7 +130,7 @@ export function retained_view_witness(const string &$input): string {
     $root->owner = null;
     $items->owner = null;
     $replacement string = '[77,true]';
-    if (read_document_draft($replacement, 128, $error, $draft, null) !== 0 || $draft === null) { return "replace error"; }
+    if (draft_status($replacement, 128, $error, $draft) !== 0 || $draft === null) { return "replace error"; }
 
     $old string = document_view_number($number);
     $flag bool = true;
@@ -159,7 +167,7 @@ export function report_witness(const string &$input): string {
 export function integer_witness(const string &$input): string {
     $draft ?DocumentDraft = null;
     $offset = -20;
-    if (read_document_draft($input, 128, $offset, $draft, null) !== 0 || $draft === null) { return "parse error"; }
+    if (draft_status($input, 128, $offset, $draft) !== 0 || $draft === null) { return "parse error"; }
     $view DocumentView;
     $view->owner = $draft;
     $number int = 456;
@@ -171,7 +179,7 @@ export function integer_witness(const string &$input): string {
 export function kinds_and_members_witness(const string &$input): string {
     $draft ?DocumentDraft = null;
     $offset = -20;
-    if (read_document_draft($input, 128, $offset, $draft, null) !== 0 || $draft === null) { return "parse error"; }
+    if (draft_status($input, 128, $offset, $draft) !== 0 || $draft === null) { return "parse error"; }
     $root DocumentView;
     $root->owner = $draft;
     $kind string = document_view_kind($root);
@@ -444,7 +452,7 @@ if '--sanitize' in sys.argv[2:]:
     def check_rollback(kind, expected, failure_outputs):
         subject = work/f'{kind}-rollback'
         subject.mkdir()
-        sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'lexical', 'structure')]
+        sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'lexical', 'structure')] + ['pull_reader.phs']
         for source in sources:
             shutil.copyfile(repo/'runtime_2/json'/source, subject/source)
         shutil.copyfile(Path(__file__).with_name(f'{kind}_rollback.phs'), subject/'main.phs')
@@ -470,4 +478,5 @@ if '--sanitize' in sys.argv[2:]:
         print(f'{total} JSON {kind} allocation failures, {preserved} preserved the old draft, zero live allocations')
 
     check_rollback('draft', b'0|-20|7', {b'-10|-20|2'})
-    check_rollback('report', b'2|9|19', {b'2|9|-1', b'2|9|19'})
+    # The failure report is published after the cursor has built its checked error.
+    check_rollback('report', b'2|9|19', {b'2|9|-1'})
