@@ -120,6 +120,27 @@ IR;
 			. self::pack_owner("$id.state", "$id.owner", true) . $this->propagate("$id.state");
 	}
 
+	private function root_result_error(lowered_root_result_error $step): string
+	{
+		$error = self::operand($step->error);
+		$id = '%root.result.' . $this->next++;
+		$label = substr($id, 1);
+		$load = "  $id.owner = load ptr, ptr $error\n  $id.live = icmp ne ptr $id.owner, null\n";
+		if ($step->operation === root_result_error_operation::validate) {
+			return $load . $this->guard("$id.live", 'result_requires_real_error');
+		}
+		if ($step->operation === root_result_error_operation::read) {
+			return $load . $this->guard("$id.live", 'result_no_error')
+				. ($step->destination === null ? '' : $this->replace_root_error(self::operand($step->destination), "$id.owner", "$id.old", true));
+		}
+		$this->ownership();
+		$present = self::operand($step->present);
+		return "  $id.present = load i64, ptr $present\n  $id.success = icmp ne i64 $id.present, 0\n"
+			. "  br i1 $id.success, label %$label.ok, label %$label.error\n$label.error:\n"
+			. $load . $this->guard("$id.live", 'carrier_no_value') . "  call void @retain(ptr $id.owner)\n"
+			. self::pack_owner("$id.state", "$id.owner", true) . $this->propagate("$id.state") . "$label.ok:\n";
+	}
+
 	/** The catch binding keeps a separate strong hold while the pending value can still be rethrown. */
 	private function match_root_error(scalar_place $pending, scalar_place $binding, string $id): string
 	{

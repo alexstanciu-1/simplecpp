@@ -35,6 +35,28 @@ final readonly class lowered_field_exception implements lowered_operation
 	}
 }
 
+/** Checks on the exact-root owner stored by a checked aggregate. */
+enum root_result_error_operation
+{
+	case validate;
+	case read;
+	case extract;
+}
+
+final class lowered_root_result_error implements lowered_operation
+{
+	public function __construct(public private(set) root_result_error_operation $operation,
+		public private(set) scalar_place $error, public private(set) ?scalar_place $destination = null,
+		public private(set) ?scalar_place $present = null)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Value operations over the published result and exception contracts. */
 trait Lowered_Errors
 {
@@ -91,12 +113,17 @@ trait Lowered_Errors
 	}
 
 	/** Read the native Result or the prepared error slot of an inline record Result. */
-	private function checked_result_error(ast_expression $source, ?scalar_place $destination): lowered_runtime_call
+	private function checked_result_error(ast_expression $source, ?scalar_place $destination): lowered_runtime_call|lowered_root_result_error
 	{
 		$type = $source->type_def();
 		$operand = $this->evaluate_carrier($source);
 		if ($operand->slot instanceof lowered_optional_record) {
-			return Native_Carrier_Recipes::error(null, $operand->slot->error ?? Scalar_Lowering::unsupported($source), $destination);
+			$slot = $operand->slot;
+			$error = $slot->error ?? Scalar_Lowering::unsupported($source);
+			if ($this->function->layouts[$slot->storage->type]->checked_nullable_int) {
+				return new lowered_root_result_error(root_result_error_operation::read, $error, $destination);
+			}
+			return Native_Carrier_Recipes::error(null, $error, $destination);
 		}
 		return Native_Carrier_Recipes::error($type, $operand->place(), $destination);
 	}

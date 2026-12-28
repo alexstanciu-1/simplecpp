@@ -721,7 +721,7 @@ trait Lowered_Carriers
 	{
 		$slot = $operand->slot;
 		if ($slot instanceof lowered_optional_record) {
-			if (!$proven) $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+			if (!$proven) $this->require_aggregate_success($operand);
 			return $this->function->load($slot->payload);
 		}
 		if ($operand->storage !== carrier_storage::split) {

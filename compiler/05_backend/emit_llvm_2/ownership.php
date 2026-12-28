@@ -28,6 +28,7 @@ trait Llvm2_Ownership
 	private function member_type(lowered_layout $layout, string $field): string
 	{
 		$kind = $layout->fields[$field];
+		if ($layout->checked_nullable_int && $field === 'error') return 'ptr';
 		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',

@@ -136,7 +136,7 @@ final class lowered_layout
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
 		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
 		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false,
-		public private(set) bool $nullable_inline_element = false)
+		public private(set) bool $nullable_inline_element = false, public private(set) bool $checked_nullable_int = false)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -674,8 +674,11 @@ final class Lowered_Declarations
 			$fields = ['present' => 'i64', 'payload' => $kind];
 			if ($optional->has_error_alternative()) $fields['error'] = 'exception';
 			else $fields['alternate'] = 'i64';
+			$checked_nullable_int = Generic_Policy::projected_locals() && isset($fields['error'])
+				&& $type instanceof nullable_type_definition && $type->resolved_payload() === type_int64::instance();
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
-				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null);
+				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
+				checked_nullable_int: $checked_nullable_int);
 		}
 		$payload = $this->collect_layout($type, $layouts);
 		$reserved = nullable_record_type_definition::reserved_owner($type);

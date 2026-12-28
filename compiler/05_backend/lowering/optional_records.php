@@ -464,7 +464,9 @@ trait Lowered_Optional_Records
 			}
 			if ($slot->error !== null && self::error_type($source->type_def()) === 'exception') {
 				$error = $this->error_value($source, 'exception');
-				$this->require_record_result_error($error);
+				$this->function->instructions[] = $this->function->layouts[$slot->storage->type]->checked_nullable_int
+					? new lowered_root_result_error(root_result_error_operation::validate, $error)
+					: Native_Carrier_Recipes::validate_error($error);
 				$this->reset_optional_record($slot);
 				$this->function->define(scalar_opcode::error_assign, [$slot->error, $error]);
 				return;
@@ -550,12 +552,6 @@ trait Lowered_Optional_Records
 		}, fn() => $this->write_optional_record($target, $site->when_false, $site->false_conversion));
 	}
 
-	/** Validate the failure before replacing the destination's selected state. */
-	private function require_record_result_error(scalar_place $error): void
-	{
-		$this->function->instructions[] = Native_Carrier_Recipes::validate_error($error);
-	}
-
 	/** Copy the live payload before retiring the target, or consume an already staged value. */
 	private function copy_optional_record(lowered_optional_record $slot, lowered_optional_record $from, bool $consume = false,
 		bool $assign_payload = false, bool $fresh = false): void
@@ -628,8 +624,17 @@ trait Lowered_Optional_Records
 	{
 		if (isset($this->staged_operands[spl_object_id($source)])) return $this->staged_operands[spl_object_id($source)];
 		$operand = $this->evaluate_carrier($source, outer: true);
-		$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+		$this->require_aggregate_success($operand);
 		return $operand->slot->payload;
+	}
+
+	/** A checked root error keeps its origin when a value operation propagates it. */
+	private function require_aggregate_success(lowered_carrier_operand $operand): void
+	{
+		$slot = $operand->slot;
+		if ($this->function->layouts[$slot->storage->type]->checked_nullable_int) {
+			$this->function->instructions[] = new lowered_root_result_error(root_result_error_operation::extract, $slot->error, present: $slot->present);
+		} else $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}
 
 	/** A staged operand has already passed any outer result check. Otherwise project at its read site. */

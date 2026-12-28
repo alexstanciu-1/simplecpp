@@ -102,6 +102,10 @@ final class Runtime_Requirements
 				$this->need('storage:' . $layout->name, 'composed layout');
 			}
 			foreach ($layout->fields as $field => $kind) {
+				if ($layout->checked_nullable_int && $field === 'error') {
+					$this->need('authored-result-nullable-int', $layout->name);
+					continue;
+				}
 				if ($layout->sparse_field($field)) $this->need('sparse-storage', $layout->name);
 				$this->storage($kind, $layouts, $layout->buffer_slot($field), "$layout->name.$field");
 			}

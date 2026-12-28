@@ -135,6 +135,7 @@ trait Lowered_Record_Values
 			if ($record_table === null && !isset(type_registry::NATIVE_STORAGE[$kind]) && !in_array($kind, ['shared', 'weak', 'unique', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE)], true)) continue;
 			$member = $this->function->field($slot, $field);
 			if ($initialize) $this->function->instructions[] = match (true) {
+				$layout->checked_nullable_int && $field === 'error' => new lowered_empty_field($member),
 				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, field_lifetime::reserve),
 				in_array($kind, ['shared', 'weak', 'unique'], true) => new lowered_empty_field($member),
 				default => new lowered_member_init($member),

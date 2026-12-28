@@ -503,6 +503,96 @@ finally {echo $held;}
         source.unlink()
 
 
+def checked_nullable_int(case, verify_ir, inject, work, module, build):
+    source = work/'app/checked_nullable_int_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    error = 'heap diagnostic for checked nullable integer'
+    source.write_text(r"""function nullable_word(int $mode, ?int $value):result<?int> {
+    if ($mode === 1) {return new Exception("heap diagnostic for checked nullable integer");}
+    if ($mode === 2) {return null;}
+    return $value;
+}
+function relay_nullable_word(int $mode, ?int $value):result<nullable<int>> {
+    return nullable_word($mode,$value);
+}
+function pending_nullable_word(int $mode, int $divisor):result<?int> {
+    try {return relay_nullable_word($mode, 25);}
+    finally {echo "F"; echo 8/$divisor;}
+}
+function empty_nullable_error(): result<?int> {
+    $error Exception;
+    return $error;
+}
+""")
+    try:
+        case('checked_nullable_int_states', f"""
+$kept ?int=17;
+$miss=relay_nullable_word(1,null);
+take($kept,$error,$ok)=$miss;
+if ($ok || $kept !== 17 || is_success($miss) || !$error) return 1;
+if ($error->get_file() !== "app/checked_nullable_int_provider.phs" || $error->get_line() !== 2
+    || $error->get_message() !== "{error}" || $miss->error()->get_message() !== "{error}") return 2;
+$empty=relay_nullable_word(2,25);
+take($kept,$error,$ok)=$empty;
+if (!$ok || $error || $kept !== null || !is_success($empty) || $empty !== null || ($empty ?? 11) !== 11) return 3;
+$zero=relay_nullable_word(0,0);
+take($kept)=$zero;
+if ($kept !== 0 || !is_success($zero) || $zero !== 0 || ($zero ?? 11) !== 0 || $zero) return 4;
+$value=pending_nullable_word(0,2);
+take($kept)=$value;
+if ($kept !== 25 || (int)$value !== 25 || $value+1 !== 26 || !isset($value) || !$value) return 5;
+take($kept,$error,$ok)=pending_nullable_word(1,2);
+if ($ok || $kept !== 25 || !$error || $error->get_line() !== 2) return 6;
+relay_nullable_word(1,null);
+echo "ok";
+""", out='F4F4ok')
+        case('checked_nullable_int_raise', '''
+function later():int {echo "later"; return 1;}
+$kept int=17;$miss=relay_nullable_word(1,null);
+try {$kept=$miss+later();}
+finally {echo $kept,":",$miss->error()->get_line();}
+''', 1, '17:2', error+'\n')
+        case('checked_nullable_int_empty_handle', 'empty_nullable_error();', 1, '', 'result_requires_real_error\n')
+        case('checked_nullable_int_no_error', 'relay_nullable_word(2,25)->error();', 1, '', 'result_no_error\n')
+        for mode in (0, 1):
+            case(f'checked_nullable_int_cancel_{mode}', f'''
+$kept ?int=17;
+try {{take($kept)=pending_nullable_word({mode},0);}}
+finally {{echo $kept ?? 0;}}
+''', 1, 'F17', 'division_by_zero\n')
+        case('checked_nullable_int_acquisition', '''
+$kept ?int=17;
+try {take($kept)=relay_nullable_word(1,null);}
+finally {echo $kept ?? 0;}
+''', out='17')
+        # Isolate the root allocation and its two owned copies from the literal provider.
+        for allocation in (1, 2, 3):
+            verify_ir('checked_nullable_int_acquisition',1,'17','allocation_failed\n',
+                      lambda ir: inject(ir,allocation) if 'define internal ptr @root.error.make(' in ir else ir,
+                      provider=True)
+
+        ir = ''.join(path.read_text() for path in (work/'checked_nullable_int_states/gen').glob('llvm-*.ll'))
+        assert '%ir_nullable_int64 = type { i64, i64 }' in ir
+        assert '= type { i64, %ir_nullable_int64, ptr }' in ir
+        signature = 'i64 @fn_relay_nullable_word(ptr %result, i64 %p0, %ir_nullable_int64 %p1)'
+        assert 'define '+signature in ir and 'declare '+signature in ir
+        assert 'call i64 @fn_relay_nullable_word(ptr ' in ir
+        for label, rejected, reason in (
+            ('parameter', 'function no(result<?int> $r):void {}', 'Result parameters are unavailable'),
+            ('field', 'struct R {public result<?int> $member;}', 'Result protocols cannot be stored'),
+            ('other', 'function no():result<?bool>{return null;}', 'Unavailable runtime specialization'),
+            ('descendant', 'class Child extends Exception{} function no():result<?int>{return new Child();}',
+             'Unavailable runtime service: exceptions'),
+            ('exception_field', 'struct R {public Exception $member;} $r R;', 'storage:exception'),
+        ):
+            build(rejected, name='deny_checked_nullable_int_'+label, reject=reason)
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def nullable_int_sentinel(case, work, module, build):
     source = work/'app/nullable_int_sentinel.phs'
     original = module.copy()

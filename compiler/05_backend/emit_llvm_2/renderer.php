@@ -607,6 +607,7 @@ final class Llvm2_Renderer
 	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
 	private function operation(object $step): string
 	{
+		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
 		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
 		if ($step instanceof lowered_cursor_open) {
 			if ($step->arguments || !in_array($step->contract->capture_types, [[], ['i64']], true)) throw new \LogicException('Unsupported scalar cursor capture');

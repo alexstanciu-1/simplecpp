@@ -371,7 +371,7 @@ trait Lowered_Runtime_Calls
 	}
 
 	/** Snapshot arguments in written order before placing them in native parameter order. */
-	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call|lowered_structural_export
+	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call|lowered_structural_export|lowered_root_result_error
 	{
 		if ($fn instanceof record_encode_function) {
 			$destination ??= $this->native_value_slot('result_string');

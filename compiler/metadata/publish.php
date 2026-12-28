@@ -125,8 +125,10 @@ try {
 	requireThat($builder['storage'] === [
 		'size' => 24, 'alignment' => 8, 'inert_default' => true, 'fallible_default' => false, 'fallible_copy' => true,
 	], 'Invalid canonical text builder storage');
-	$authored_results = in_array('authored-result-or-bool-nullable-int', $facts['services'], true)
-		? ['result_or_bool<nullable<int64>>' => true] : [];
+	$authored_results = [];
+	foreach (['result' => 'authored-result-nullable-int', 'result_or_bool' => 'authored-result-or-bool-nullable-int'] as $family => $service) {
+		if (in_array($service, $facts['services'], true)) $authored_results[$family . '<nullable<int64>>'] = true;
+	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'authored_aggregate_results' => $authored_results,
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
