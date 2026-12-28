@@ -558,3 +558,23 @@ def grouped_decimal(case,verify_ir,inject):
         $s="old";try{$s=number_format(0.25,30);}finally{echo $s;}
     ''',out='0.25'+'0'*28)
     verify_ir('precision_atomic',1,'old','allocation_failed\n',lambda text:inject(text,1),provider=True)
+
+
+def general_bytes(case,module,build):
+    case('absolute_windows',r'''
+        $s="A\0".chr(255);
+        echo string_byte_len($s),string_byte_at($s,-1),string_byte_at($s,2),string_byte_at($s,3);
+        echo string_byte_slice_equals($s,1,1,"\0"),string_byte_slice_equals($s,3,0,"");
+        echo string_byte_slice_equals($s,4,0,""),string_byte_slice_equals($s,-1,0,"");
+        echo string_byte_slice($s,-1,1),string_byte_slice($s,0,-1),string_byte_slice($s,4,1);
+        echo bin2hex(string_byte_slice($s,1,9223372036854775807));
+        echo string_byte_find($s,"A"),string_byte_find($s,"x")===false,string_byte_find($s,"",3);
+    ''',out='3-1255-1truetruefalsefalse00ff0true3')
+    for index,at in enumerate([-1,4]):
+        case('invalid_absolute_'+str(index),'try{echo string_byte_find("abc","a",'+str(at)+');}finally{echo "F";}',
+             1,'F','Search offset outside subject\n')
+    module['general_api']=False
+    try:
+        build('echo string_byte_at("a",0);',reject='Unknown function: string_byte_at')
+    finally:
+        module['general_api']=True

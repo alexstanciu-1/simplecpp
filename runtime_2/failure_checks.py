@@ -157,7 +157,8 @@ echo relay(3);'''
 
     from buffer_checks import buffers
     buffers(case, build, verify_ir, inject)
-    from text_checks import strings, enum_lookup
+    from text_checks import strings, enum_lookup, general_bytes
+    general_bytes(case,module,build)
     strings(case, verify_ir, inject)
     enum_lookup(case,work)
     from managed_checks import qualify, values, ranges

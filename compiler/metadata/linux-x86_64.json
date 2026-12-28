@@ -558,6 +558,52 @@
           },
           "roles": ["first_byte"]
         },
+        "string_byte_len": {
+          "implementation": "size_of",
+          "parameters": ["string"],
+          "result": "int64",
+          "adapters": {
+            "general": {"name": "string_byte_len", "free": true, "symbol": "r2.string_byte_len", "header": ""}
+          },
+          "roles": ["size_of"]
+        },
+        "string_byte_at": {
+          "implementation": "byte_at_or_missing",
+          "parameters": ["string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "general": {"name": "string_byte_at", "free": true, "symbol": "r2.string_byte_at", "header": ""}
+          },
+          "roles": ["byte_at_or_missing"]
+        },
+        "string_byte_slice": {
+          "implementation": "byte_slice",
+          "parameters": ["string", "int64", "int64"],
+          "result": "string",
+          "adapters": {
+            "general": {"name": "string_byte_slice", "free": true, "symbol": "r2.string_byte_slice", "header": ""}
+          },
+          "roles": ["byte_slice"]
+        },
+        "string_byte_slice_equals": {
+          "implementation": "byte_slice_equals",
+          "parameters": ["string", "int64", "int64", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "general": {"name": "string_byte_slice_equals", "free": true, "symbol": "r2.string_byte_slice_equals", "header": ""}
+          },
+          "roles": ["byte_slice_equals"]
+        },
+        "string_byte_find": {
+          "implementation": "first_position",
+          "parameters": ["string", "string", "int64"],
+          "result": "result_or_false_int64",
+          "adapters": {
+            "general": {"name": "string_byte_find", "free": true, "symbol": "r2.string_byte_find", "header": ""}
+          },
+          "required_parameters": 2,
+          "roles": ["first_position", "byte_find_from"]
+        },
         "string_byte_from_int": {
           "implementation": "checked_byte",
           "parameters": ["int64"],

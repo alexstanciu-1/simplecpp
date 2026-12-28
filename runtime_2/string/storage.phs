@@ -1366,3 +1366,21 @@ function format_float_precision(StringStorage &$out,int $value,int $precision):v
 function format_float(StringStorage &$out,int $value):void {
     format_float_precision($out,$value,0);
 }
+
+// General byte helpers accept absolute positions. Only slicing clips overruns.
+function byte_at_or_missing(const StringStorage &$s,int $index):int {
+    if ($index<0 || $index>=size_of($s)) {return -1;}
+    return read_at($s,$index);
+}
+function byte_slice(StringStorage &$out,const StringStorage &$s,int $start,int $count):void {
+    if ($start<0 || $count<=0) {return;}
+    slice_length($out,$s,$start,$count);
+}
+function byte_slice_equals(const StringStorage &$s,int $start,int $count,const StringStorage &$pattern):int {
+    if ($count!==size_of($pattern)) {return 0;}
+    return StringStorage::match_at($s,$pattern,$start);
+}
+function byte_find_from(const StringStorage &$s,const StringStorage &$pattern,int $start):result_or_false<int> {
+    if ($start<0) {throw new Exception("Search offset outside subject");}
+    return first_position_from($s,$pattern,$start);
+}
