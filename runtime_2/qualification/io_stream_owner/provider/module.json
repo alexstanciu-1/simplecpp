@@ -1,5 +1,6 @@
 {
     "name": "runtime-io-stream-owner-proof",
     "kind": "library",
+    "general_api": true,
     "sources": ["stream.phs", "witness.phs"]
 }

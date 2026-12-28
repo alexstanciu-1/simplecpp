@@ -1,10 +1,14 @@
 class StreamState {
     private int $token = 0;
     private bool $writable = false;
+    private bool $readable = false;
 
     public function acquire(const string &$path, const string &$mode): bool {
         $this->token = io_host_stream_open($path, $mode);
-        $this->writable = !str_starts_with($mode, "r") || str_contains($mode, "+");
+        $update = str_contains($mode, "+");
+        $reader = str_starts_with($mode, "r");
+        $this->writable = !$reader || $update;
+        $this->readable = $reader || $update;
         return $this->token !== 0;
     }
 
@@ -15,6 +19,12 @@ class StreamState {
     public function active(): bool { return $this->token !== 0; }
 
     public function token(): int {
+        return $this->token;
+    }
+
+    public function read_token(): int {
+        io_host_stream_require_open($this->token);
+        io_host_stream_require_readable($this->readable);
         return $this->token;
     }
 
@@ -58,6 +68,14 @@ struct file_stream {
         $token = $stream->state === null ? 0 : $stream->state->token();
         io_host_stream_require_open($token);
         return $token;
+    }
+
+    public static function read_token(const file_stream &$stream): int {
+        if ($stream->state === null) {
+            io_host_stream_require_open(0);
+            return 0;
+        }
+        return $stream->state->read_token();
     }
 
     public static function write_handle(const file_stream &$stream, const string &$bytes): result_or_false<int> {
@@ -125,4 +143,42 @@ export function stream_seek_default(const file_stream &$stream, int $offset): ?i
 
 export function stream_rewind(const file_stream &$stream): bool {
     return stream_seek_default($stream, 0) !== null;
+}
+
+export function stream_read(const file_stream &$stream, int $length): result_or_false<string> {
+    $token = file_stream::read_token($stream);
+    io_host_stream_require_count($length >= 0);
+    $bytes = io_host_stream_read($token, $length);
+    if ($length !== 0 && strlen($bytes) === 0 && io_host_stream_error($token)) {
+        return false_sentinel;
+    }
+    return move($bytes);
+}
+
+function stream_read_line(int $token, int $remaining): result_or_false<string> {
+    $builder = text_builder_create();
+    $cell string = "\0";
+    $seen = false;
+    while ($remaining > 0) {
+        --$remaining;
+        $character = io_host_stream_getc($token);
+        if ($character < 0) {
+            if (!$seen) { return false_sentinel; }
+            break;
+        }
+        $seen = true;
+        $cell[0] = (byte)$character;
+        text_builder_append_string($builder, $cell);
+        if ($character === 10) { break; }
+    }
+    return text_builder_take_string($builder);
+}
+
+export function stream_read_line_default(const file_stream &$stream): result_or_false<string> {
+    return stream_read_line(file_stream::read_token($stream), 9223372036854775807);
+}
+
+export function stream_read_line_width(const file_stream &$stream, int $width): result_or_false<string> {
+    io_host_stream_require_width($width > 0);
+    return stream_read_line(file_stream::read_token($stream), $width - 1);
 }

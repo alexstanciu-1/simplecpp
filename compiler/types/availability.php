@@ -406,6 +406,16 @@ final class type_availability
 				type_void::instance(), 'io.stream_require_open', '', service_name: $service),
 			'func:io_host_stream_require_writable' => new runtime_function('io_host_stream_require_writable', [$truth],
 				type_void::instance(), 'io.stream_require_writable', '', service_name: $service),
+			'func:io_host_stream_require_readable' => new runtime_function('io_host_stream_require_readable', [$truth],
+				type_void::instance(), 'io.stream_require_readable', '', service_name: $service),
+			'func:io_host_stream_require_count' => new runtime_function('io_host_stream_require_count', [$truth],
+				type_void::instance(), 'io.stream_require_count', '', service_name: $service),
+			'func:io_host_stream_require_width' => new runtime_function('io_host_stream_require_width', [$truth],
+				type_void::instance(), 'io.stream_require_width', '', service_name: $service),
+			'func:io_host_stream_read' => new runtime_function('io_host_stream_read', [$word, $word],
+				$text, 'io.stream_read', '', fresh_owner: true, service_name: $service),
+			'func:io_host_stream_getc' => new runtime_function('io_host_stream_getc', [$word],
+				$word, 'io.stream_getc', '', service_name: $service),
 			'func:io_host_stream_write' => new runtime_function('io_host_stream_write', [$word, $text],
 				$word, 'io.stream_write', '', const_reference_mask: 2, synchronous_reader: true, service_name: $service),
 			'func:io_host_stream_seek' => new runtime_function('io_host_stream_seek', [$word, $word, $word],
@@ -428,8 +438,8 @@ final class type_availability
 	{
 		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		$bindings = Authored_Roles::runtime_io($package);
-		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error', 'io_seek', 'io_rewind',
-			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind'] as $name) {
+		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error', 'io_seek', 'io_rewind', 'io_read', 'io_read_line',
+			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets'] as $name) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		}
 		$file = $package->nominal_headers['file_stream'];
@@ -999,8 +1009,10 @@ final class type_availability
 				'func:feof' => $flavor === flavor::php ? 'io_eof' : null,
 				'func:fseek' => $flavor === flavor::php ? 'io_seek' : null,
 				'func:rewind' => $flavor === flavor::php ? 'io_rewind' : null,
+				'func:fread' => $flavor === flavor::php ? 'io_read' : null,
+				'func:fgets' => $flavor === flavor::php ? 'io_read_line' : null,
 				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error',
-				'func:io_seek', 'func:io_rewind' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:io_seek', 'func:io_rewind', 'func:io_read', 'func:io_read_line' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
 			if ($name !== null) return $this->runtime_io[$name][0] ?? null;

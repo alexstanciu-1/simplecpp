@@ -51,7 +51,8 @@ final class Llvm2_Target
 	public static function io_stream_diagnostics(): array
 	{
 		$facts = self::facts();
-		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258];
+		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
+			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
 		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
 			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
 			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
@@ -83,6 +84,8 @@ final class Llvm2_Target
 			'io_clear'=>['clearerr', 'void', ['ptr']],
 			'io_flush'=>['fflush', 'i32', ['ptr']],
 			'io_eof'=>['feof', 'i32', ['ptr']],
+			'io_read'=>['fread', 'i64', ['ptr', 'i64', 'i64', 'ptr']],
+			'io_getc'=>['fgetc', 'i32', ['ptr']],
 		];
 	}
 

@@ -68,49 +68,60 @@ final class Authored_Roles
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 I/O stream exports');
 		$stream = Library_Opaque_Record::installed_type('file_stream', $package->nominal_headers);
+		$count = count($package->exports);
 		if ($stream === null || $package->records !== ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]]
-			|| !in_array(count($package->exports), [2, 7, 10], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
+			|| !in_array($count, [2, 7, 10, 13], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
 		$text = type_string::instance();
-		$operations = [
-			'io_open'=>['stream_open', [$text, $text], aggregate_result_type_definition::of('result_or_false', $stream), ['path', 'mode']],
-			'io_close'=>['stream_close', [$stream], type_bool::instance(), ['stream']],
-			'io_write'=>['stream_write', [$stream, $text], type_result_or_false_int64::instance(), ['stream', 'bytes']],
-			'io_tell'=>['stream_tell', [$stream], type_result_or_false_int64::instance(), ['stream']],
-			'io_flush'=>['stream_flush', [$stream], type_bool::instance(), ['stream']],
-			'io_eof'=>['stream_eof', [$stream], type_bool::instance(), ['stream']],
-			'io_error'=>['stream_error', [$stream], type_bool::instance(), ['stream']],
-			'io_rewind'=>['stream_rewind', [$stream], type_bool::instance(), ['stream']],
+		$integer = type_int64::instance();
+		$truth = type_bool::instance();
+		$write_result = type_result_or_false_int64::instance();
+		$read_result = type_result_or_false_string::instance();
+		$seek_result = type_nullable_int64::instance();
+		$extra = $count >= 7 ? [
+			'io_write'=>[$write_result, ['stream_write'=>['stream'=>$stream, 'bytes'=>$text]]],
+			'io_tell'=>[$write_result, ['stream_tell'=>['stream'=>$stream]]],
+			'io_flush'=>[$truth, ['stream_flush'=>['stream'=>$stream]]],
+			'io_eof'=>[$truth, ['stream_eof'=>['stream'=>$stream]]],
+			'io_error'=>[$truth, ['stream_error'=>['stream'=>$stream]]],
+		] : [];
+		if ($count >= 10) $extra += [
+			'io_rewind'=>[$truth, ['stream_rewind'=>['stream'=>$stream]]],
+			'io_seek'=>[$seek_result, [
+				'stream_seek_default'=>['stream'=>$stream, 'offset'=>$integer],
+				'stream_seek_at'=>['stream'=>$stream, 'offset'=>$integer, 'origin'=>$integer],
+			]],
 		];
+		if ($count === 13) $extra += [
+			'io_read'=>[$read_result, ['stream_read'=>['stream'=>$stream, 'length'=>$integer]]],
+			'io_read_line'=>[$read_result, [
+				'stream_read_line_default'=>['stream'=>$stream],
+				'stream_read_line_width'=>['stream'=>$stream, 'width'=>$integer],
+			]],
+		];
+		$operations = [
+			'io_open'=>[aggregate_result_type_definition::of('result_or_false', $stream), ['stream_open'=>['path'=>$text, 'mode'=>$text]]],
+			'io_close'=>[$truth, ['stream_close'=>['stream'=>$stream]]],
+		] + $extra;
 		$bindings = [];
-		foreach (array_slice($operations, 0, min(count($package->exports), count($operations)), true) as $name => [$export, $parameters, $result, $labels]) {
-			$target = $package->exports['func:' . $export] ?? null;
-			if (!$target instanceof library_function || $target->parameters !== $parameters
-				|| $target->return_type_def() !== $result || $target->parameter_names !== $labels) throw $invalid;
-			foreach ($parameters as $slot => $_) {
-				if (!$target->is_const_reference($slot) || $target->is_reference($slot)) throw $invalid;
-			}
-			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
-				const_reference_mask: (1 << count($parameters)) - 1, required_module: 'runtime-io', synchronous_reader: true);
-			$bindings[$name] = [$source, [count($parameters)=>$target]];
-		}
-		if (isset($bindings['io_rewind'])) {
+		foreach ($operations as $name => [$result, $forms]) {
 			$targets = [];
-			$integer = type_int64::instance();
-			$nullable = type_nullable_int64::instance();
-			foreach (['stream_seek_default'=>['offset'], 'stream_seek_at'=>['offset', 'origin']] as $name => $labels) {
-				$target = $package->exports['func:' . $name] ?? null;
-				$parameters = [$stream, ...array_fill(0, count($labels), $integer)];
+			foreach ($forms as $export => $slots) {
+				$parameters = array_values($slots);
+				$target = $package->exports['func:' . $export] ?? null;
 				if (!$target instanceof library_function || $target->parameters !== $parameters
-					|| $target->return_type_def() !== $nullable || $target->parameter_names !== ['stream', ...$labels]
-					|| !$target->is_const_reference(0) || $target->is_reference(0)) throw $invalid;
-				foreach (array_keys($labels) as $index) {
-					if ($target->is_const_reference($index + 1) || $target->is_reference($index + 1)) throw $invalid;
+					|| $target->return_type_def() !== $result || $target->parameter_names !== array_keys($slots)) throw $invalid;
+				$readonly = 0;
+				foreach ($parameters as $slot => $type) {
+					$borrow = $type === $text || $type === $stream;
+					if ($target->is_const_reference($slot) !== $borrow || $target->is_reference($slot)) throw $invalid;
+					if ($borrow) $readonly |= 1 << $slot;
 				}
 				$targets[count($parameters)] = $target;
 			}
-			$seek = new runtime_function('io_seek', [$stream, $integer, $integer], $nullable, $targets[3]->symbol, '',
-				required_parameters: 2, const_reference_mask: 1, required_module: 'runtime-io', synchronous_reader: true);
-			$bindings['io_seek'] = [$seek, $targets];
+			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
+				required_parameters: array_key_first($targets), const_reference_mask: $readonly,
+				required_module: 'runtime-io', synchronous_reader: true);
+			$bindings[$name] = [$source, $targets];
 		}
 		return $bindings;
 	}

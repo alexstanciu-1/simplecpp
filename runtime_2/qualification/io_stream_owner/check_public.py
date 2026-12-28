@@ -56,6 +56,7 @@ assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
 assert set(metadata['functions']) == {
     'stream_open', 'stream_close', 'stream_write', 'stream_tell', 'stream_flush', 'stream_eof', 'stream_error',
     'stream_seek_at', 'stream_seek_default', 'stream_rewind',
+    'stream_read', 'stream_read_line_default', 'stream_read_line_width',
 }
 for role in ('stream_seek_at', 'stream_seek_default'):
     assert metadata['functions'][role]['result'] == 'nullable<int64>'
@@ -231,6 +232,72 @@ for mode, flags in [('debug', ()), ('release', ('--release',))]:
     seen = subprocess.run([executable], input=b'x', capture_output=True, timeout=30)
     assert (seen.returncode, seen.stdout, seen.stderr) == (0, b'verified', b''), seen
 
+read_hook = work/'read-probe.so'
+run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'read_probe.c', '-o', read_hook)
+read_path = work/'read-observed'
+read_path.write_bytes(b'A\0B')
+observed_reader = project('file-read-failures', f'''
+$args=cli_arguments();
+$path string={json.dumps(str(read_path))};
+$stream file_stream=fopen($path,"rb");
+$text string="prior";
+$length int=$args[1] === "empty" ? 0 : 127;
+try {{
+    take($text,$ok)=fread($stream,$length);
+    echo $ok,"|",io_error($stream),"|";
+}} finally {{
+    echo $text;
+    fclose($stream);
+}}
+''', general=True)
+read_cases = work/'read-cases'
+read_cases.write_bytes(b'A\0B\nnext')
+reader = project('file-read-lines', f'''
+$path string={json.dumps(str(read_cases))};
+$stream file_stream=fopen($path,"rb");
+$alias=$stream;
+$a string=fread($stream,0);
+$b string=fread($alias,2);
+$c string=fgets($stream);
+$d string=fgets($alias,1);
+if ($a !== "" || $b !== "A\\0" || $c !== "B\\n" || $d !== "" || ftell($stream) !== 4) {{ return 1; }}
+$e string=io_read_line($stream,3);
+$f string=io_read($alias,10);
+$empty string=fread($alias,3);
+if ($e !== "ne" || $f !== "xt" || $empty !== "" || is_success(fgets($stream)) || !feof($alias)) {{ return 2; }}
+$one string=fgets($stream,1);
+if ($one !== "" || !fclose($stream)) {{ return 3; }}
+echo "verified";
+''', general=True)
+for mode, flags in [('debug', ()), ('release', ('--release',))]:
+    run(launcher, 'run', *flags, reader, stdout=b'verified')
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, observed_reader).strip()))
+    for probe, status, expected, message in (
+        ('normal', 0, b'true|false|A\0B', b''),
+        ('short', 0, b'true|true|A\0', b''),
+        ('zero', 0, b'true|false|', b''),
+        ('empty', 0, b'true|false|', b''),
+        ('error', 0, b'false|true|prior', b''),
+        ('allocation', 1, b'prior', b'allocation_failed\n'),
+    ):
+        run(executable, probe, code=status, stdout=expected, error=message,
+            extra_env={'LD_PRELOAD':str(read_hook), 'SCPP_STREAM_READ_PROBE':probe})
+
+for name, mode, operation, message in (
+    ('negative-count', 'rb', 'fread($stream,-1);', b'invalid byte count\n'),
+    ('read-only-precedence', 'wb', 'fread($stream,-1);', b'stream is not readable\n'),
+    ('invalid-line-width', 'wb', 'fgets($stream,0);', b'line width must be positive\n'),
+):
+    app = project(name, f'''
+$path string={json.dumps(str(work/'read-guard'))};
+$stream file_stream=fopen($path,{json.dumps(mode)});
+try {{ {operation} }}
+catch (Exception $error) {{ echo "unexpected"; }}
+finally {{ echo "finally"; }}
+''')
+    (work/'read-guard').touch()
+    run(launcher, 'run', app, code=1, stdout=b'finally', error=message)
+
 first = checks[0][0]
 contents = archive.read_bytes()
 try:
@@ -241,4 +308,4 @@ try:
 finally:
     archive.write_bytes(contents)
 run(launcher, 'run', first, stdout=b'verified')
-print(f'Installed I/O lifecycle, byte and position operations passed in debug and release, generation {pin}, archive {digest}.')
+print(f'Installed I/O lifecycle, byte, line and position operations passed in debug and release, generation {pin}, archive {digest}.')

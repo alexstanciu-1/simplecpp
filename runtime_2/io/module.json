@@ -1,5 +1,6 @@
 {
     "name": "runtime-io",
     "kind": "library",
+    "general_api": true,
     "sources": ["stream.phs"]
 }

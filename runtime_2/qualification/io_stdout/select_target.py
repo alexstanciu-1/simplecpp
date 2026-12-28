@@ -21,6 +21,8 @@ if sys.argv[2:] == ['--file-stream-proof']:
     facts['diagnostics']['unsupported stream mode'] = max(facts['diagnostics'].values()) + 1
     facts['diagnostics']['stream is closed'] = max(facts['diagnostics'].values()) + 1
     facts['diagnostics']['stream is not writable'] = max(facts['diagnostics'].values()) + 1
+    for message in ('stream is not readable', 'invalid byte count', 'line width must be positive'):
+        facts['diagnostics'][message] = max(facts['diagnostics'].values()) + 1
 else:
     assert not sys.argv[2:], sys.argv[2:]
 path.write_text(json.dumps(facts, indent=2) + '\n')
