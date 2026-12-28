@@ -170,27 +170,43 @@ def verify(stage, work):
     build(stage, preg, 'debug', pin, preg_exports)
     build(stage, preg, 'release', pin, preg_exports)
 
-    flags_failure = work / 'preg_flags_failure'
-    flags_failure.mkdir()
-    (flags_failure / 'module.json').write_text(json.dumps(preg_config))
-    (flags_failure / 'main.phs').write_bytes((HERE / 'preg_flags_failure.phs').read_bytes())
-    for flags in ([], ['--release']):
-        result = invoke(stage / 'scpp', 'build', flags_failure, *flags)
-        assert result.returncode == 0, result.stderr
-        failure = invoke(Path(result.stdout.decode().strip()))
-        assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'prior:77:1', b'unsupported match flags\n'), failure
+    preg_all = work / 'preg_all'
+    preg_all.mkdir()
+    (preg_all / 'module.json').write_text(json.dumps(preg_config))
+    (preg_all / 'main.phs').write_bytes((HERE / 'preg_all_numbered.phs').read_bytes())
+    preg_all_exports = []
+    for name in ('preg_all_numbered', 'preg_all_numbered_flags', 'preg_all_numbered_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+        assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':'vector<vector<string>>'}, row
+        preg_all_exports.append(row['symbol'])
+    preg_all_debug, preg_all_program = build(stage, preg_all, 'debug', pin, preg_all_exports)
+    prior_preg_all = preg_all_debug.read_bytes()
+    build(stage, preg_all, 'release', pin, preg_all_exports)
+
+    for fixture, output in (('preg_flags_failure', b'prior:77:1'), ('preg_all_flags_failure', b'prior:kept:77:1')):
+        flags_failure = work / fixture
+        flags_failure.mkdir()
+        (flags_failure / 'module.json').write_text(json.dumps(preg_config))
+        (flags_failure / 'main.phs').write_bytes((HERE / f'{fixture}.phs').read_bytes())
+        for flags in ([], ['--release']):
+            result = invoke(stage / 'scpp', 'build', flags_failure, *flags)
+            assert result.returncode == 0, result.stderr
+            failure = invoke(Path(result.stdout.decode().strip()))
+            assert (failure.returncode, failure.stdout, failure.stderr) == (1, output, b'unsupported match flags\n'), failure
 
     lookalike = work / 'writable_lookalike'
     lookalike.mkdir()
     (lookalike / 'module.json').write_text(json.dumps({
         'name':'runtime-regex', 'kind':'library', 'sources':['provider.phs'],
     }))
-    (lookalike / 'provider.phs').write_text(
-        'namespace regex;\nexport function preg_numbered(const string &$pattern, const string &$subject, '
-        'vector<string> &$matches): result_or_false<int> {$matches = []; return 0;}\n'
-    )
-    denied = invoke(stage / 'scpp', 'build', lookalike)
-    assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
+    for name, output in (('preg_numbered', 'vector<string>'), ('preg_all_numbered', 'vector<vector<string>>')):
+        (lookalike / 'provider.phs').write_text(
+            f'namespace regex;\nexport function {name}(const string &$pattern, const string &$subject, '
+            f'{output} &$matches): result_or_false<int> {{$matches = []; return 0;}}\n'
+        )
+        denied = invoke(stage / 'scpp', 'build', lookalike)
+        assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
 
     without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
     with replaced(manifest, json.dumps(without_regex).encode()):
@@ -219,6 +235,17 @@ def verify(stage, work):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'preg_match("/a/", "a"); return 0;\n'):
         reject(b'Argument count mismatch')
+    with replaced(main, b'$captures vector<hash<string,string>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures vector<string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'preg_match_all("/a/", "a"); return 0;\n'):
+        reject(b'Argument count mismatch')
+    with replaced(main, b'regex_pcre2_repeat_capture_count(0); return 0;\n'):
+        reject(b'regex_pcre2_repeat_capture_count')
+    with replaced(main, b'$order = PREG_SET_ORDER; return $order;\n'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'PREG_SET_ORDER')
     with replaced(main, b'regex_require_plain_match_flags(true); return 0;\n'):
         reject(b'regex_require_plain_match_flags')
     with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
@@ -239,11 +266,12 @@ def verify(stage, work):
         assert (package / 'module.json').read_bytes() == package_stamp
 
     repeat_facts = stage / 'compiler/metadata/regex_pcre2_repeat.json'
-    incompatible = dict(json.loads(repeat_facts.read_bytes()), not_empty_at_start=1)
-    with replaced(repeat_facts, json.dumps(incompatible).encode()):
-        refused = invoke('php', stage / 'publish_regex.php')
-        assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 repeated match facts' in refused.stderr, refused
-        assert (package / 'module.json').read_bytes() == package_stamp
+    for field, value in (('not_empty_at_start', 1), ('capture_count', 19)):
+        incompatible = dict(json.loads(repeat_facts.read_bytes()), **{field:value})
+        with replaced(repeat_facts, json.dumps(incompatible).encode()):
+            refused = invoke('php', stage / 'publish_regex.php')
+            assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 repeated match facts' in refused.stderr, refused
+            assert (package / 'module.json').read_bytes() == package_stamp
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
     wrong_interface = json.dumps(wrong).encode()
@@ -268,6 +296,11 @@ def verify(stage, work):
         assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
         assert column_debug.read_bytes() == prior_columns
         previous = invoke(column_program)
+        assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
+        rejected = invoke(stage / 'scpp', 'build', preg_all)
+        assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
+        assert preg_all_debug.read_bytes() == prior_preg_all
+        previous = invoke(preg_all_program)
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
     with replaced(engine, engine.read_bytes() + b' '):
         reject(b'Missing or stale archive for runtime-regex')

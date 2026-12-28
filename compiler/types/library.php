@@ -210,14 +210,14 @@ enum library_value: string
 	}
 
 	/** Encode a qualified application by its published identity. Never export a native container. */
-	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false, bool $writable_strings = false): ?string
+	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false, ?string $writable_collection = null): ?string
 	{
 		if ($type instanceof record_type_definition) {
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
-				if ($writable_strings && $mode === passing_mode::reference && $collection?->name === self::strings->value) {
-					return self::strings->value;
+				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
+					return $writable_collection;
 				}
 				return $mode === passing_mode::readonly_reference && !($collection?->element instanceof library_collection) ? $collection?->name : null;
 			}
@@ -229,14 +229,14 @@ enum library_value: string
 	}
 
 	/** Accept only canonical applications in the active metadata, with arguments in declaration order. */
-	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false, bool $writable_strings = false): ?type_definition
+	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false, ?string $writable_collection = null): ?type_definition
 	{
+		if ($runtime_2 && $identity === $writable_collection && $mode === passing_mode::reference) {
+			return library_collection::for_identity($identity);
+		}
 		$value = self::tryFrom($identity);
 		if ($value) {
 			if ($value->boxed() && !self::boxed_archive($runtime_2)) return null;
-			if ($runtime_2 && $writable_strings && $value === self::strings && $mode === passing_mode::reference) {
-				return $value->canonical(true);
-			}
 			if (!$runtime_2 && ($value === self::optional_bool || $value === self::optional_float)) return null;
 			return $value->admits($mode) ? $value->canonical($runtime_2) : null;
 		}
@@ -381,9 +381,9 @@ final class library_function extends runtime_function
 		return $managed ? self::MANAGED_ABI : null;
 	}
 
-	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, bool $writable_strings = false): ?string
+	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null): ?string
 	{
-		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_strings);
+		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection);
 		if ($input !== null || $parameter->mode !== passing_mode::readonly_reference) return $input;
 		$record = Library_Opaque_Record::record($parameter->type_def(), $owner, $runtime_2);
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
@@ -399,7 +399,7 @@ final class library_function extends runtime_function
 		$has_opaque = $opaque !== null;
 		foreach ($fn->parameters as $index => $p) {
 			$writable = $fn->root()->type_availability->publishes_numbered_preg()
-				&& self::regex_preg_matches_slot($module, $fn->name(), $index, $runtime_2);
+				? self::regex_preg_matches_slot($module, $fn->name(), $index, $runtime_2) : null;
 			$type = self::prepared_input($p, $module, $runtime_2, $writable);
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
@@ -488,11 +488,15 @@ final class library_function extends runtime_function
 		return new self($key, $symbol, $parameters, $nominal_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
 	}
 
-	/** Only the qualified PHP string capture endpoints may write the canonical vector slot. */
-	public static function regex_preg_matches_slot(?string $module, string $key, int $index, bool $runtime_2): bool
+	/** Return the canonical writable slot identity only for qualified PHP capture endpoints. */
+	public static function regex_preg_matches_slot(?string $module, string $key, int $index, bool $runtime_2): ?string
 	{
-		return $runtime_2 && $module === 'runtime-regex' && $index === 2
-			&& in_array($key, ['regex\\preg_numbered', 'regex\\preg_numbered_flags', 'regex\\preg_numbered_from'], true);
+		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 2) return null;
+		return match ($key) {
+			'regex\\preg_numbered', 'regex\\preg_numbered_flags', 'regex\\preg_numbered_from' => 'vector<string>',
+			'regex\\preg_all_numbered', 'regex\\preg_all_numbered_flags', 'regex\\preg_all_numbered_from' => 'vector<vector<string>>',
+			default => null,
+		};
 	}
 
 	/** The clock archive has one fixed ordinary void endpoint. */

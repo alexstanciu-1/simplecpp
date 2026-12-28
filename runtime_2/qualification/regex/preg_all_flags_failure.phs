@@ -1,0 +1,16 @@
+function invalid_order(int &$trace): int {
+    ++$trace;
+    return PREG_PATTERN_ORDER | PREG_SET_ORDER;
+}
+$matrix vector<vector<string>> = [["prior"], ["kept"]];
+$count = 77;
+$trace = 0;
+try {
+    take($count, $ok) = preg_match_all("/[/", "bad", $matrix, invalid_order($trace), 7);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $matrix[0][0], ":", $matrix[1][0], ":", $count, ":", $trace;
+}
+return 0;

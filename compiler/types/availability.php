@@ -320,6 +320,8 @@ final class type_availability
 				$text, 'regex.pcre2_repeat_next', '', reference_mask: 32, const_reference_mask: 1, fresh_owner: true, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_names' => new runtime_function('regex_pcre2_repeat_names', [$word, $word, $word],
 				$text, 'regex.pcre2_repeat_names', '', reference_mask: 6, fresh_owner: true, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_repeat_capture_count' => new runtime_function('regex_pcre2_repeat_capture_count', [$word],
+				$word, 'regex.pcre2_repeat_capture_count', '', service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_close' => new runtime_function('regex_pcre2_repeat_close', [$word, $word],
 				type_void::instance(), 'regex.pcre2_repeat_close', '', service_name: 'regex-pcre2'),
 		];
@@ -1000,7 +1002,10 @@ final class type_availability
 		}
 		if ($this->runtime_regex && str_starts_with($key, 'func:')) {
 			$name = substr($key, 5);
-			$visible = $name === 'preg_match' ? $flavor === flavor::php : ($this->general_api || $flavor === flavor::cpp);
+			$visible = match ($name) {
+				'preg_match', 'preg_match_all' => $flavor === flavor::php,
+				default => $this->general_api || $flavor === flavor::cpp,
+			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];
 		}
 		if ($this->runtime_process_usage && $flavor === flavor::php && str_starts_with($key, 'func:')) {
@@ -1038,6 +1043,14 @@ final class type_availability
 
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant
 	{
+		if ($flavor === flavor::php && isset($this->runtime_regex['preg_match_all'])) {
+			$order = match ($key) {
+				'const:PREG_PATTERN_ORDER' => 1,
+				'const:PREG_SET_ORDER' => 2,
+				default => null,
+			};
+			if ($order !== null) return new runtime_integer_constant($key, $order, 'runtime-regex');
+		}
 		$constant = $flavor === flavor::php ? runtime_constants::integer($key) : null;
 		if ($constant === null && ($this->general_api || $flavor === flavor::cpp)) $constant = runtime_constants::integer('general:' . $key);
 		if ($constant === null || $this->allows($constant->required_module)) return $constant;

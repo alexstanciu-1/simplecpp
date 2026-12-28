@@ -68,6 +68,17 @@ bypasses a language `Exception` catch and runs `finally`, as the preview
 `ValueError` does. Only the trusted provider's three exact endpoints use the
 writable canonical vector slot.
 
+The numbered PHP `preg_match_all` forms take an exact writable
+`vector<vector<string>>` and return a falseable hit count. Flags zero and
+`PREG_PATTERN_ORDER` include all declared columns, including empty columns on
+a miss. `PREG_SET_ORDER` uses the ordinary numbered rows. The collector
+shares match progression and construction with General rows and columns. It
+gets the declared width from the validated PCRE2 capture-count query before
+searching. Invalid flags preserve the output and use the same scoped
+diagnostic as single match. An engine error discards the draft, clears the
+output and returns false. The ordinary archive pins the vector provider for
+both levels of the writable output.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -83,8 +94,8 @@ also agrees on named keys, their order, and all values in the named cases.
 Installed controls reject incompatible name-table metadata, a private bridge
 call from the application and a mismatched collections generation. The loader
 still accepts the earlier scalar, numbered and named single-match, both
-row-oriented repeated packages and pattern-order packages at their original
-pins. The repeated fixtures
+row-oriented repeated packages, pattern-order packages and the single-match
+PHP package at their original pins. The repeated fixtures
 agree with the matching native preview operations, including an engine error
 after an earlier hit, ordered name aliases, duplicates, and the difference
 between a miss and an empty match.
@@ -94,7 +105,7 @@ between a miss and an empty match.
 | Area | Remaining work |
 | --- | --- |
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
-| PHP capture delivery | The two-argument, named, offset, nullable and boxed `preg_match` forms, `preg_match_all` and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument, named, offset, nullable and boxed `preg_match` forms, the corresponding wider `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Quoting and capabilities | `regex_quote`, `preg_quote`, `regex_jit_available`, `preg_jit_available` and the pinned grapheme provider. |
 | Collections | General and PHP split, grep and filter, including split offsets and the exact keyed, packed, boxed and scalar result forms. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |

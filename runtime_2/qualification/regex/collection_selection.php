@@ -14,3 +14,9 @@ if (!$row->needs_collections() || $row->supports_collections(['vector'=>'List'])
 	|| !$row->supports_collections(['vector'=>'List', 'hash'=>'Dict'])) {
 	throw new \RuntimeException('Expected the named rows to bind both standard collection families');
 }
+
+$matrix = $package->exports['func:regex\\preg_all_numbered'];
+if (!$matrix->needs_collections() || $matrix->supports_collections(['hash'=>'Dict'])
+	|| !$matrix->supports_collections(['vector'=>'List'])) {
+	throw new \RuntimeException('Expected PHP numbered matches to bind the standard vector family');
+}

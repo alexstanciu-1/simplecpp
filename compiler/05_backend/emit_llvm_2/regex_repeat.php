@@ -12,6 +12,7 @@ trait Llvm2_Regex_Repeat
 			'regex.pcre2_repeat_open' => [5, 'i64'],
 			'regex.pcre2_repeat_next' => [6, 'string'],
 			'regex.pcre2_repeat_names' => [3, 'string'],
+			'regex.pcre2_repeat_capture_count' => [1, 'i64'],
 			'regex.pcre2_repeat_close' => [2, null],
 		};
 		if ($step->header !== '' || [count($step->arguments), $step->result?->type] !== $shape
@@ -24,6 +25,10 @@ trait Llvm2_Regex_Repeat
 			$drop_code = $this->external('regex_code_free');
 			return "  $id.data = inttoptr i64 $data to ptr\n  call $drop_data(ptr $id.data)\n"
 				. "  $id.code = inttoptr i64 $code to ptr\n  call $drop_code(ptr $id.code)\n";
+		}
+		if ($step->operation === 'regex.pcre2_repeat_capture_count') {
+			$count = $this->regex_repeat_capture_count_helper();
+			return "  $id = call i64 $count(i64 $args[0])\n  store i64 $id, ptr %{$step->result->name}\n";
 		}
 		if ($shape[1] === 'i64') {
 			[$pattern, $length, $flags, $code, $data] = $args;
@@ -152,6 +157,34 @@ oom:
   ret i64 $oom
 done:
   ret i64 0
+}
+
+IR;
+		return $name;
+	}
+
+	/** Read the declared capture count from the live compiled pattern. */
+	private function regex_repeat_capture_count_helper(): string
+	{
+		$name = '@regex.pcre2.repeat.capture_count';
+		if (isset($this->globals[$name])) return $name;
+		$facts = Llvm2_Target::regex_pcre2_repeat();
+		$info = $this->external('regex_pattern_info', $facts['external']);
+		$selector = $facts['capture_count'];
+		$this->globals[$name] = <<<IR
+define internal i64 $name(i64 %code.word) {
+entry:
+  %slot = alloca i32, align 4
+  %code = inttoptr i64 %code.word to ptr
+  %rc = call $info(ptr %code, i32 $selector, ptr %slot)
+  %ok = icmp eq i32 %rc, 0
+  br i1 %ok, label %success, label %failed
+success:
+  %groups = load i32, ptr %slot
+  %count = zext i32 %groups to i64
+  ret i64 %count
+failed:
+  ret i64 -1
 }
 
 IR;

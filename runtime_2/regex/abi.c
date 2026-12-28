@@ -33,7 +33,7 @@ _Static_assert((PCRE2_UTF | PCRE2_UCP) == 655360 && PCRE2_EXTENDED == 128, "PCRE
 _Static_assert(PCRE2_ANCHORED == 2147483648u && PCRE2_DOLLAR_ENDONLY == 16 && PCRE2_UNGREEDY == 262144, "PCRE2 modifiers A, D, U");
 
 _Static_assert(sizeof(uintptr_t) == 8, "Private PCRE2 handles use pointer-sized words");
-_Static_assert(PCRE2_INFO_ALLOPTIONS == 0 && PCRE2_UTF == 524288 && PCRE2_NOTEMPTY_ATSTART == 8, "PCRE2 repeat options");
+_Static_assert(PCRE2_INFO_ALLOPTIONS == 0 && PCRE2_INFO_CAPTURECOUNT == 4 && PCRE2_UTF == 524288 && PCRE2_NOTEMPTY_ATSTART == 8, "PCRE2 repeat options");
 
 static int check_repeat(void) {
     const PCRE2_UCHAR pattern[] = "(*UTF)(?=a)|a";
@@ -99,7 +99,9 @@ int main(void) {
     uint32_t names, stride;
     PCRE2_SPTR table;
     const PCRE2_UCHAR expected[] = {0, 2, 'b', 'e', 't', 'a', 0, 0, 1, 'z', 0};
-    int table_ok = pcre2_pattern_info(code, PCRE2_INFO_NAMECOUNT, &names) == 0 && names == 2
+    uint32_t groups;
+    int table_ok = pcre2_pattern_info(code, PCRE2_INFO_CAPTURECOUNT, &groups) == 0 && groups == 2
+        && pcre2_pattern_info(code, PCRE2_INFO_NAMECOUNT, &names) == 0 && names == 2
         && pcre2_pattern_info(code, PCRE2_INFO_NAMEENTRYSIZE, &stride) == 0 && stride == 7
         && pcre2_pattern_info(code, PCRE2_INFO_NAMETABLE, &table) == 0 && table != NULL
         && memcmp(table, expected, sizeof expected) == 0;
