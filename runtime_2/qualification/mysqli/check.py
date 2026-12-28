@@ -1,4 +1,4 @@
-"""Qualify the Runtime 2 mysqli connection and query archive over a private Unix socket."""
+"""Qualify the activated Runtime 2 mysqli archive over a private Unix socket."""
 
 import argparse
 from contextlib import contextmanager
@@ -26,6 +26,8 @@ parser.add_argument('--native-cursor-diagnostics', type=Path)
 parser.add_argument('--native-cursor-allocation', type=Path)
 parser.add_argument('--native-direct-cursor', type=Path)
 parser.add_argument('--native-direct-locale', type=Path)
+parser.add_argument('--native-retained-slots', type=Path)
+parser.add_argument('--prior-direct-cursors', type=Path)
 parser.add_argument('--prior-prepared-cursors', type=Path)
 parser.add_argument('--prior-prepared-results', type=Path)
 parser.add_argument('--prior-statements', type=Path)
@@ -121,11 +123,15 @@ cursor_diagnostics = app('mysqli cursor diagnostics', (here/'cursor_diagnostics.
 direct_cursor = app('mysqli direct cursor', (here/'direct_cursor.phs').read_text(), sources=['main.phs', 'direct.phs'])
 shutil.copyfile(here/'direct_cursor_rows.phs', direct_cursor/'direct.phs')
 direct_locale = app('mysqli direct cursor locale', (here/'direct_cursor_locale.phs').read_text())
+retained = app('mysqli PHP retained slots', (here/'retained_slots.phs').read_text())
+retained_fault = app('mysqli retained slot denial', (here/'retained_slot_denial.phs').read_text())
 original = json.loads(catalog.read_bytes())
 assert 'mysqli' not in original['modules']
 run(launch, 'check', project, code=1, stderr=b'Unknown submodule: runtime::mysqli')
 generation = run(php, stage/'publish_mysqli.php', '--activate').decode().strip()
 assert json.loads(catalog.read_bytes()) == original | {'modules':original['modules'] | {'mysqli':'mysqli'}}
+selection = package/'module.json'
+selected = selection.read_bytes()
 metadata = package/generation/'interface.json'
 report = json.loads(metadata.read_bytes())
 assert hashlib.sha256(metadata.read_bytes()).hexdigest() == generation
@@ -144,7 +150,9 @@ assert report['functions']['db_cursor_get_float']['abi'] == 'ordinary-opaque-rec
 assert report['functions']['db_statement_open_typed_cursor']['result'] == 'result_or_false<mysqli_cursor>'
 assert report['functions']['db_open_typed_cursor']['result'] == 'result_or_false<mysqli_cursor>'
 assert report['functions']['db_open_typed_cursor']['abi'] == 'ordinary-opaque-record-v1'
+assert report['functions']['db_retained_slot_bridge']['abi'] == 'ordinary-opaque-record-v1'
 assert 'mysqli-prepared-cursor-v1' in report['services']
+assert 'mysqli-retained-slot-proof-v1' in report['services']
 assert 'boxed-table-archive-v1' not in report['services']
 assert 'composed-elements' in report['services']
 assert report['functions']['db_query']['abi'] == 'ordinary-opaque-record-v1'
@@ -157,6 +165,8 @@ print('mysqli', generation, digest, report['requires'].get('collections'), flush
 
 hook = work/'mysqli.so'
 run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
+retained_hook = work/'retained.so'
+run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'retained_slot_interpose.c', '-o', retained_hook)
 connection_defaults = (
     b'127.0.0.1|||-|3306|-|0\n'
     b'host|||-|3306|-|0\n'
@@ -246,6 +256,9 @@ moved = sources.rename(work/'detached authoring source')
 try:
     with database() as sock:
         cursor_trace = b'streamed|drained|alias|range|multi|final|counted'
+        retained_trace = b'current|binary|rollback|rebind|retry|closed'
+        if args.native_retained_slots:
+            assert run(args.native_retained_slots.resolve(), sock) == retained_trace
         if args.native_direct_locale:
             check_direct_locale(args.native_direct_locale.resolve(), sock)
         if args.native_direct_cursor:
@@ -271,6 +284,13 @@ try:
         if args.native_prepared_allocation:
             prepared_denial(args.native_prepared_allocation.resolve(), sock, native=True)
         for mode in ('debug', 'release'):
+            assert run(build(retained, archive, mode), sock) == retained_trace
+            executable = build(retained_fault, archive, mode)
+            for reason, inspections in (('stage', b'2'), ('capture', b'1')):
+                denial_trace = (b'1 retained pack released before connection close\nallocation_failed\n'
+                                b'1/1 retained slots 2/2 captures 2 execute ' + inspections + b' count 1 denial\n')
+                assert run(executable, reason, sock, code=1, stderr=denial_trace,
+                           extra_env={'LD_PRELOAD':str(retained_hook), 'SCPP_MYSQLI_RETAINED_FAULT':reason}) == b'prior-row|retry'
             check_direct_cursor(build(direct_cursor, archive, mode), sock)
             check_direct_locale(build(direct_locale, archive, mode), sock)
             assert run(build(typed_cursor, archive, mode), sock) == cursor_trace
@@ -344,12 +364,22 @@ if (db_cursor_advance($direct) !== 1 || db_cursor_get_float($direct, 1) !== 1.25
 echo "detached|typed";
 ''', dependencies={'runtime-mysqli':{'path':str(detached)}})
         assert run(build(detached_cursor, detached/generation/archive.name), sock) == b'detached|typed'
+
+        if args.prior_direct_cursors:
+            prior = args.prior_direct_cursors.resolve()
+            old = (prior/'module.json').read_bytes()
+            pin = json.loads(old)['publication']
+            shutil.copytree(prior/pin, package/pin, dirs_exist_ok=True)
+            old_report = json.loads((package/pin/'interface.json').read_bytes())
+            old_archive, = old_report['archives']
+            try:
+                selection.write_bytes(old)
+                check_direct_cursor(build(direct_cursor, package/pin/(old_archive + '.a')), sock)
+                run(launch, 'check', retained, code=1, stderr=b'Unknown method')
+            finally:
+                selection.write_bytes(selected)
 finally:
     moved.rename(sources)
-
-selection = package/'module.json'
-selected = selection.read_bytes()
-
 
 def reject(change, reason):
     altered = json.loads(metadata.read_bytes())
@@ -384,6 +414,10 @@ reject(lambda data: data['functions']['db_cursor_get_float']['parameters'][0].up
        b'Invalid exported signature')
 reject(lambda data: data['functions']['db_open_typed_cursor']['parameters'][2].update(type='opaque<mysqli_cursor>'),
        b'Incompatible Runtime 2 mysqli exports')
+reject(lambda data: data['services'].remove('mysqli-retained-slot-proof-v1'),
+       b'Incompatible Runtime 2 mysqli exports')
+reject(lambda data: data['functions']['db_retained_slot_bridge']['parameters'][2].update(name='address'),
+       b'Incompatible Runtime 2 mysqli exports')
 damaged = archive.read_bytes()
 try:
     archive.write_bytes(b'changed')
@@ -396,7 +430,7 @@ try:
     run(launch, 'check', project, code=1, stderr=b'archive')
 finally:
     absent.rename(archive)
-build(project, archive)
+build(retained, archive)
 
 for name, text, failure, options in (
     ('private connector', 'db_native_init();', b'Unknown function: db_native_init', {}),
@@ -406,8 +440,6 @@ for name, text, failure, options in (
     ('readonly transaction state', '$db = new mysqli(); $state = $db->transaction_status(); $state->available = true;',
      b'readonly', {}),
     ('unknown PHP member', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $stmt->open_cursor();',
-     b'Unknown method', {}),
-    ('deferred bound slots', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT ?"); $n = 1; $stmt->bind_param("i", $n);',
      b'Unknown method', {}),
     ('private direct reader', 'db_native_direct_reader(1);', b'Unknown function: db_native_direct_reader', {}),
     ('direct cursor missing layout', '$db = new mysqli(); $db->open_typed_cursor("SELECT 1");', b'Argument count mismatch', {}),
@@ -421,6 +453,32 @@ for name, text, failure, options in (
     ('general API required', 'db_connect();', b'Unknown function: db_connect', {'general_api':False}),
 ):
     run(launch, 'check', app(name, text, **options), code=1, stderr=failure)
+
+origin = '$db = new mysqli(); $origin = $db->prepare("SELECT ?"); $s mysqli_stmt = $origin; '
+escape = b'Bound owner must stay confined without aliases of unproven lifetime'
+for name, suffix, diagnostic in (
+    ('retained temporary', '$s->bind_param("i",17);', b'Retaining call requires a stable typed slot'),
+    ('retained narrow slot', 'if (true) { $n = 7; $s->bind_param("i",$n); }', b'Bound parameter may expire'),
+    ('retained early alias', '$alias = $s; $n = 7; $s->bind_param("i",$n);', escape),
+    ('retained late alias', '$n = 7; $s->bind_param("i",$n); $alias = $s;', escape),
+    ('retained nonfresh receiver', '$alias = $s; $n = 7; $alias->bind_param("i",$n);',
+     b'Retaining call requires a fresh local owner'),
+    ('retained wrong kind', '$n = true; $s->bind_param("i",$n);', b'Unsupported retained slot type'),
+    ('retained empty tail', '$s->bind_param("");', b'requires at least one retained slot'),
+):
+    run(launch, 'check', app(name, origin + suffix), code=1, stderr=diagnostic)
+run(launch, 'check', app('retained return statement', 'function leak(): mysqli_stmt { ' + origin +
+                         '$n = 7; $s->bind_param("i",$n); return $s; } leak();'), code=1, stderr=escape)
+
+build(app('PHP retained slots without general API',
+          origin + '$n = 7; if ($s->bind_param("i",$n)) { $s->execute(); }', general_api=False), archive)
+
+raw = 'db_retained_slot_bridge();'
+run(launch, 'check', app('raw catalog bridge', raw), code=1, stderr=b'Unknown function: db_retained_slot_bridge')
+run(launch, 'check', app('raw archive bridge', raw, dependencies={'runtime-mysqli':{'path':str(package)}}),
+    code=1, stderr=b'Unknown function: db_retained_slot_bridge')
+run(launch, 'check', app('raw native slot stage', 'db_native_retained_stage();'),
+    code=1, stderr=b'Unknown function: db_native_retained_stage')
 
 php_only = app('mysqli PHP without general API', '''
 $db = new mysqli();
@@ -513,4 +571,4 @@ if args.prior_prepared_cursors:
 
 numeric = app('unrelated numeric client', 'echo 42;', dependencies={'runtime':{'modules':['numeric']}})
 assert run(build(numeric)) == b'42'
-print('mysqli detached results, prepared and direct typed cursors, allocation rollback and prior pins verified')
+print('mysqli detached results, typed cursors, retained slots, allocation rollback and prior pins verified')

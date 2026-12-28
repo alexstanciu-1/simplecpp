@@ -1,8 +1,8 @@
-# Runtime 2 mysqli scalar retained-slot proof
+# Runtime 2 mysqli scalar retained-slot publication
 
 Doc Status: planning
 
-The private SDK copy exercises PHP `mysqli_stmt::bind_param` with named
+The opt-in mysqli publisher installs PHP `mysqli_stmt::bind_param` with named
 int, float, and string locals. The string role also accepts the existing
 `b` binding code. Each successful bind stages an independent table of
 proven caller addresses before replacing the statement's previous table.
@@ -13,7 +13,7 @@ a previous result and uses Connector/C for parameter binding and execution.
 
 Preparation uses the existing
 [`Bound_Slots` proof](../../../compiler/04_analyze/prepare/bound_slots.php).
-The private installed alias supplies the original freshness claim for the
+The installed alias supplies the original freshness claim for the
 verified prepare result. An exact payload extraction, a result guard,
 ordinary non-retaining statement calls, and readonly diagnostic reads are
 valid observations. Publishing either handle, using an alias as the
@@ -32,15 +32,14 @@ synchronous execute only.
 
 ## Focused WSL evidence
 
-Base `5c1b568e6547567f38b5447c68f844b98ef44e34`. The
-[private qualifier](../../../runtime_2/qualification/mysqli/check_retained_slots.py)
-copies an existing staged direct-cursor SDK, appends the proof-only
-publisher source in that copy, and uses an existing disposable MariaDB
-Unix socket. The public catalog and standard source manifest stay intact.
+The [installed qualifier](../../../runtime_2/qualification/mysqli/check.py)
+uses the normal `publish_mysqli.php --activate` in a relocated SDK and
+a disposable MariaDB Unix socket with networking disabled. The standard
+profile remains opt-in.
 
-Proof generation
-`dc1b29c5948e43220bae72216421356b8e8f0b0bc8fe5334699e638c0be79186`,
-archive `178be90acc70525d8582997eec7c2ae6701fc617b0363b129cc477c19e6026a2`.
+The ordinary publisher reproduces the private proof's generation
+`dc1b29c5948e43220bae72216421356b8e8f0b0bc8fe5334699e638c0be79186`
+and archive `178be90acc70525d8582997eec7c2ae6701fc617b0363b129cc477c19e6026a2`.
 The native and installed debug and release executions matched on current
 integer, float, binary and empty text values, invalid-rebind rollback,
 valid rebind, duplicate-key failure and retry, and explicit and
@@ -56,10 +55,10 @@ close, two acquired and freed captures, and one allocation denial.
 A previous ordinary generation denies `bind_param` and the private
 address bridge remains uncallable from source.
 
-A separate build from the same statement registry with the proof bridge
-omitted passes the existing installed lifecycle, prepared result,
-prepared and direct cursor, rollback and historical-pin checks.
+The activated archive also passes the existing installed lifecycle,
+prepared result, prepared and direct cursor, rollback and historical-pin
+checks. The preceding direct-cursor pin still builds its original client
+and denies `bind_param`.
 
-Mixed boxed bindings, packed execute, and public activation remain
-separate. The table shape and private archive bridge are proof choices
-for review.
+Mixed boxed bindings and packed `db_execute` remain separate. The
+retained-slot table and archive bridge stay compiler-owned.

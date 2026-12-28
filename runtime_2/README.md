@@ -767,6 +767,12 @@ the general `db_open_typed_cursor`. Direct reads stream one Connector/C
 text-protocol row per advance. They validate complete numeric cells and
 share the same getters, connection reservation, and counted string ownership.
 
+The retained-slot generation adds PHP `mysqli_stmt::bind_param` for named
+int, float, and string slots on a fresh, confined statement. Execute reads
+the slots' current values. String bindings support `s` and `b`, including
+empty values and embedded NULs. Mixed slots and packed `db_execute` are
+still outstanding.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler
