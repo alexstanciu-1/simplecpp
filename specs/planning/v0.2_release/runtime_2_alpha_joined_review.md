@@ -499,6 +499,32 @@ with archives
 `8c6cbe5392aea5a85e9a2611c87555e7439df6a32e39a6b4669a8667740bb270`
 and `5ed0d1c223f4f367a492fa0b4a2afa105ec9752d44f9575504a6c49ecf048f6a`.
 
+On `1e2f01c50`, the resolved joined regex candidate passed the installed
+single-pattern numbered callback gate in debug and release. A later engine
+error or throwing callback preserved the caller's prior output and the
+completed invocation count. Linked instrumentation retired staged output and
+live PCRE2 handles, and six earlier publication pins passed their controls.
+The publication is
+`e0c3d880b684e6ea3431adac3060281aa9330f676a9393cdd6dabc9471adbe2f`.
+
+On `b5a7252db`, the installed nominal JSON replay matched 50 preview cases
+for `vector<int>` and `vector<string>` fields in debug, release, and the
+explicit companion build. The sanitizer replay counted 169 acquisition
+denials with zero live blocks. All 128 failures reaching finally preserved
+the prior record and owned vector values. The previous primitive publication
+remained usable and repinning recovered the warm vector build. The publication
+is `1453609c817ffd1d222c2b657079226a4b417fc876f6b9f771b3ed9b68178a`.
+String copies into the final vectors remain part of the frozen comparison.
+
+On `3e6a062b5`, the staged FastCGI module passed detached debug and release
+against the real libfcgi adapter and the `cgi-fcgi` client. The application
+linked only its selected archive and the qualified system DSO, with the
+ordinary system startup. The gate checked binary delivery, busy and retired
+aliases, prior snapshot rollback, oversized-body drain, both abandon paths
+and listener cleanup. The current validation path throws `Exception` with
+the preview messages. Preview typed `ValueError` remains a qualification
+gap. See the [FastCGI evidence](runtime_2_fcgi.md).
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
