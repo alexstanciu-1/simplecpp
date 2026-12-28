@@ -157,6 +157,12 @@ exception with tag `10` and a zero placeholder payload. Publish the result to
 the caller's slot only after checking bit zero. The boolean and float forms
 cover local bindings and synchronous authored calls.
 
+The synchronous authored `result_or_false<float>` uses the ordinary split
+carrier. A presence word distinguishes the active float from the false
+sentinel, and a separate payload word preserves the exact binary64 bits.
+The absent slot has both words zero. An authored call carries the split
+value and the usual separate propagation status.
+
 A pending exit survives cleanup and normally completing finalizers. A superseding exit discards the old owned state or pending return. Propagate even through frames with no local actions. A failure escaping destruction terminates. Only the outer entry reports unhandled ordinary failures after cleanup, preserving failure status if diagnostic output fails. No language failure crosses a foreign frame. Typed matching, general exception construction, suspension and worker transport require separate qualification.
 
 #### Runtime 2 built-in errors and dense allocation

@@ -98,6 +98,8 @@ enum carrier_storage
 		if ($type instanceof record_handle_definition) return self::owner;
 		if (!$type instanceof carrier_type_definition) return null;
 		if (lowered_word_result::of($type) !== null) return self::result_word;
+		if (Generic_Policy::projected_locals() && $type->family === 'result_or_false'
+			&& $type->payload_type === type_float64::instance()) return self::split;
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
 		static $storage = new \WeakMap();
@@ -151,7 +153,11 @@ enum carrier_storage
 		$payload = $type->operand_payload();
 		if (!$type->accepts_empty()) {
 			$prefix = $type->false_only_sentinel() ? 'ir_false_' : 'ir_bool_sentinel_';
-			return $prefix . ($payload->scalar_kind() === value_kind::boolean ? 'bool' : 'int64');
+			return $prefix . match ($payload->scalar_kind()) {
+				value_kind::boolean => 'bool',
+				value_kind::floating => 'float64',
+				default => 'int64',
+			};
 		}
 		if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
 		return 'ir_nullable_' . match ($payload->scalar_kind()) {
@@ -381,6 +387,18 @@ trait Lowered_Carriers
 		if ($operand->storage === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_word($operand, $source->nullable_present);
+			if ($operand->place()->type === 'ir_false_float64') {
+				$payload_conversion = $conversion & ~value_conversion::EXTRACT;
+				if ($target === type_string::instance() && $payload_conversion === value_conversion::format_float64) {
+					$this->requirements?->need('binary64-text');
+					$this->function->instructions[] = new lowered_string_format($out, 'binary64', $word);
+					return;
+				}
+				if (in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
+					$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
+					return;
+				}
+			}
 			if ($target === type_int64::instance() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
 				$this->function->store($out, $word);
 				return;
@@ -418,9 +436,14 @@ trait Lowered_Carriers
 	}
 
 	/** Apply the explicit conversion of the active boolean alternative. */
-	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, string $word): void
+	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, int|string $word): void
 	{
 		$target = $cast->type_def();
+		if ($cast->alternative_conversion === value_conversion::format_bool_t
+			&& $this->carrier_name($cast->operand->type_def()) === 'ir_false_float64') {
+			$this->function->instructions[] = new lowered_string_format($out, 'bool', $word);
+			return;
+		}
 		$recipe = Native_Carrier_Recipes::alternative($target, $cast->alternative_conversion);
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument('bool', $word)], $out, $target === type_float64::instance());
 	}
@@ -434,7 +457,7 @@ trait Lowered_Carriers
 		$bool = type_bool::instance();
 		$conversion = $cast->conversion();
 		$alternate = $cast->alternative_conversion;
-		if ($source->has_projected_sentinel()) {
+		if ($source->has_projected_sentinel() || $this->carrier_name($type) === 'ir_false_float64') {
 			$this->active_result($source, fn() => $this->function->store($out, $this->word_operand($target, $source, $conversion)),
 				fn($word) => $this->function->store($out, $this->convert_word($target, $bool, $alternate, $word)));
 			return;

@@ -387,6 +387,18 @@ def sentinels(case, build, module, app):
             if($v==0)return 0;if($v==1)return true_sentinel;return false_sentinel;
         }
         function checked(int $v):result_or_false<int>{return 7/$v;}
+        function float_reply(bool $present,float $value):result_or_false<float> {
+            if (!$present) return false_sentinel;
+            return $value;
+        }
+        function relay_float(bool $present,float $value):result_or_false<float> {
+            try{return float_reply($present,$value);}
+            finally{echo "F";}
+        }
+        function guard_float(int $divisor):result_or_false<float> {
+            try{return 2/$divisor;}
+            finally{echo "G";}
+        }
     ''')
     old = module.copy()
     try:
@@ -408,6 +420,54 @@ def sentinels(case, build, module, app):
             function reply():result_or_false<string>{return "x";}
             $value=reply();echo is_success($value),"|",$value;
         ''',out='true|x')
+        case('sentinel_float_values', '''
+            function later():bool {echo "late";return true;}
+            $kept float=1.5;
+            $none=relay_float(false,-0.0);
+            take($kept,$ok)=$none;
+            if ($ok || $kept !== 1.5 || $none !== false || is_success($none)) return 1;
+            $zero=relay_float(true,-0.0);
+            take($kept,$ok2)=$zero;
+            if (!$ok2 || $zero === false || $kept !== 0.0 || !is_success($zero)) return 2;
+            if ($none || $zero && later()) return 3;
+            echo $kept,"|";
+            $inf float=1e300*1e300;
+            $nan=relay_float(true,$inf-$inf);
+            take($kept,$ok3)=$nan;
+            if (!$ok3 || !is_success($nan) || $nan === false || $nan === $nan || $kept === $kept) return 4;
+            if (!$nan || (bool)$none || (bool)$zero || !(bool)$nan) return 5;
+            echo $kept,"|",(float)$none,"|",(string)$none,"|",(string)$zero;
+        ''',out='FF-0|Fnan|0|false|-0')
+        case('sentinel_float_peers', '''
+            function replace_peer(?int &$left):result_or_false<float> {
+                $left=8;echo "R";return 7.0;
+            }
+            $first ?int=7;
+            if ($first != replace_peer($first) || $first !== 8) return 1;
+            $zero result_or_false<float> = 0.0;
+            $none result_or_false<float> = false_sentinel;
+            $zero_int result_or_bool<int> = 0;
+            $false_case result_or_false<int> = false_sentinel;
+            $true_case result_or_bool<int> = true_sentinel;
+            if ($zero != $zero_int || $zero_int != $zero || $zero === $zero_int || $zero_int === $zero) return 6;
+            if ($none != $false_case || $true_case == $none || $none == $zero_int || $zero_int == $none) return 7;
+            echo "ok";
+        ''',out='Rok')
+        case('sentinel_float_rhs', '''
+            function right_float():float {echo "R";return 2.0;}
+            $missing result_or_false<float> = false_sentinel;
+            echo "L"; echo $missing + right_float();
+        ''',1,'L','carrier_no_value\n')
+        case('sentinel_float_failure', '''
+            $held float=1.25;
+            try {take($held)=guard_float(0);}
+            finally {echo $held;}
+        ''',1,'G1.25','division_by_zero\n')
+        ir = ''.join(path.read_text() for path in (app.parent/'sentinel_float_values/gen').glob('llvm-*.ll'))
+        assert '%ir_false_float64 = type { i64, i64 }' in ir
+        assert 'define { %ir_false_float64, i64 } @fn_relay_float(i64 %p0, i64 %p1)' in ir
+        assert 'call { %ir_false_float64, i64 } @fn_relay_float(i64 1, i64 -9223372036854775808)' in ir
+        build('function bad(result_or_false<float> $n):int{return 0;}',reject='Result parameters are unavailable')
         build('function bad():result_or_false<bool>{return false;}',reject='Boolean payload overlaps')
         build('function bad(result_or_false<int> $n):int{return 0;}',reject='Result parameters are unavailable')
     finally:

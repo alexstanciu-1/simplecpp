@@ -160,7 +160,8 @@
         "bool_t"
       ],
       "result_or_false": [
-        "int64"
+        "int64",
+        "float64"
       ],
       "result_or_bool": [
         "int64"

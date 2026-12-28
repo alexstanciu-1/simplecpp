@@ -657,10 +657,12 @@ trait Lowered_Optional_Records
 	{
 		$operand = $this->evaluate_carrier($source, outer: true);
 		$slot = $operand->slot;
+		$selected = $slot instanceof lowered_optional_record ? $slot->payload : $slot;
+		$error = $slot instanceof lowered_optional_record ? $slot->error : null;
 		$this->begin_flow();
 		$this->short_selection($this->carrier_success($operand),
-			fn() => $this->with_operands([spl_object_id($source) => $slot->payload], fn() => $success($slot->payload)),
-			fn() => $failure($slot->error ?? $this->sentinel_word($operand)), $branches);
+			fn() => $this->with_operands([spl_object_id($source) => $selected], fn() => $success($selected)),
+			fn() => $failure($error ?? $this->sentinel_word($operand)), $branches);
 	}
 
 	/** A fresh output owns authored cleanup only after its first successful take. */
