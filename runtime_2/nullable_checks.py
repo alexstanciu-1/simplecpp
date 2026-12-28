@@ -66,6 +66,15 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         $receiver->text[0] = replacement($receiver);
         echo $original->text ?? "absent", "|", $receiver->text ?? "absent";
     ''',out='Zbc|new')
+    case('nullable_text_empty', '''
+        function text(bool $zero):?string {echo "T";return $zero ? "0" : "";}
+        echo empty(""),"|",empty("0"),"|",empty(text(false)),"|",empty(text(true));
+    ''',out='true|false|Ttrue|Tfalse')
+    case('nullable_text_empty_absent', '''
+        function text():?string {echo "T";return null;}
+        try {echo empty(text());}
+        finally {echo "F";}
+    ''',1,'TF','carrier_no_value\n')
     case('nullable_text_default_argument', '''
         function pass_text(?string $input=null):?string{return $input;}
         $absent=pass_text();$empty=pass_text("");$present=pass_text("abcdefghijklmnopqrstuvwxyz");

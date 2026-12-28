@@ -617,9 +617,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 '@access@' => $write['name'] === 'set_byte' ? 'direct' : 'native_member',
             ]);
         }
-        if ($identity === 'string' && isset($runtime['string'])) {
+        if ($identity === 'string' && (isset($runtime['string']) || ($intrinsics['authored_string_cardinality'] ?? false))) {
             $indexInterface .= $indexInterface === '' ? ' implements counted_collection_type' : ', counted_collection_type';
-            $indexInterface .= compilerAccessInterfaces($metadata->string, isset($textBindings['string_index_read']));
+            if (isset($runtime['string'])) $indexInterface .= compilerAccessInterfaces($metadata->string, isset($textBindings['string_index_read']));
             $methods .= "\n" . readFile(__DIR__ . '/../templates/strings/string_cardinality.php.tpl');
         }
         if ($identity === 'string' && ($runtime['string']['private_observation'] ?? false)) {

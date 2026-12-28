@@ -446,6 +446,12 @@ trait Lowered_Collections
 	{
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
+		if ($operation === collection_cardinality::empty && $carrier instanceof type_nullable_string
+			&& carrier_storage::reserved_layout('nullable_string') !== null) {
+			$slot = $select !== null ? $select() : $this->nullable_string_operand($source);
+			$count = $this->function->define(scalar_opcode::string_size, [$this->checked_nullable_text($slot)]);
+			return $this->function->define(scalar_opcode::is_zero, [$count]);
+		}
 		[$parameters, $args] = $this->nullable_collection_operands($source, null, false, $select);
 		$count = $type->lower_cpp_cardinality($operation, $carrier->lower_cpp_borrow('receiver'));
 		$recipe = new cpp_inline_adapter('nullable_collection_cardinality', $parameters, $result,

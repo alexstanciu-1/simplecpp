@@ -469,6 +469,12 @@ trait Scalar_Calls
 			$source = $site->arguments[0];
 			$type = $source->type_def();
 			if ($source->member_borrow !== null) return $this->nullable_cardinality($site, $source);
+			if ($site->cardinality === collection_cardinality::empty && $type === type_string::instance()
+				&& $this->requirements?->provides('canonical-string')) {
+				$size = $this->function->place();
+				$this->scoped(fn() => $this->function->store($size, $this->function->define(scalar_opcode::string_size, [$this->string_operand($source)])));
+				return $this->function->define(scalar_opcode::is_zero, [$this->function->load($size)]);
+			}
 			if ($site->cardinality === collection_cardinality::empty && ($type === type_string::instance() || self::box_kind($type) !== null)) {
 				$out = $this->function->place();
 				$this->scoped(function () use ($out, $type, $source, $site) {

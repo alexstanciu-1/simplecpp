@@ -151,6 +151,7 @@ try {
 	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cooperative_word_frames' => $cooperative_words,
+		'authored_string_cardinality' => in_array('canonical-string', $facts['services'], true),
 		'authored_aggregate_results' => $authored_results,
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
