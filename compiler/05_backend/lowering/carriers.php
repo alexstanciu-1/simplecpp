@@ -38,6 +38,45 @@ final class lowered_nullable_string_write implements lowered_operation
 	}
 }
 
+/** Logical slots for a tagged result carrying one exact payload word. */
+enum lowered_word_result: string
+{
+	case integer = 'result_int64';
+	case boolean = 'result_bool_t';
+	case floating = 'result_float64';
+
+	public function payload(): type_definition
+	{
+		return match ($this) {
+			self::integer => type_int64::instance(),
+			self::boolean => type_bool::instance(),
+			self::floating => type_float64::instance(),
+		};
+	}
+
+	public function service(): string
+	{
+		return match ($this) {
+			self::integer => 'authored-result-int',
+			self::boolean => 'authored-result-bool',
+			self::floating => 'authored-result-float',
+		};
+	}
+
+	public static function of(type_definition $type): ?self
+	{
+		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition || $type->family !== 'result') return null;
+		$payload = $type->payload_type;
+		if ($payload->scalar_kind() === value_kind::integer && $payload->integer_value_bits() === 63) return self::integer;
+		if (!Generic_Policy::projected_locals()) return null;
+		return match ($payload) {
+			type_bool::instance() => self::boolean,
+			type_float64::instance() => self::floating,
+			default => null,
+		};
+	}
+}
+
 /** Shared physical operations for admitted values. Layout names stay on slots and signatures. */
 enum carrier_storage
 {
@@ -47,7 +86,7 @@ enum carrier_storage
 	case native_scalar;
 	/** Native publications outside the direct scalar and structured result layouts. */
 	case opaque;
-	case result_integer;
+	case result_word;
 	case result_text;
 	case owner;
 	case exception;
@@ -58,6 +97,7 @@ enum carrier_storage
 		if (type_exception::uses_handle($type)) return self::exception;
 		if ($type instanceof record_handle_definition) return self::owner;
 		if (!$type instanceof carrier_type_definition) return null;
+		if (lowered_word_result::of($type) !== null) return self::result_word;
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
 		static $storage = new \WeakMap();
@@ -79,7 +119,6 @@ enum carrier_storage
 			return match ($kind) {
 				value_kind::string => self::result_text,
 				value_kind::boolean, value_kind::floating => self::native_scalar,
-				value_kind::integer => $payload->integer_value_bits() === 63 ? self::result_integer : null,
 				default => null,
 			};
 		}
@@ -123,11 +162,11 @@ enum carrier_storage
 	}
 
 	/** Only these slots use the structured error assignment operations. */
-	public function error_slot(): ?string
+	public function error_slot(type_definition $type): ?string
 	{
 		return match ($this) {
 			self::exception => 'exception',
-			self::result_integer => 'result_int64',
+			self::result_word => lowered_word_result::of($type)?->value,
 			default => null,
 		};
 	}
@@ -319,7 +358,7 @@ trait Lowered_Carriers
 		if ($read === carrier_storage::aggregate || $read === carrier_storage::split) {
 			return $this->carrier_word($this->evaluate_carrier($source, $read), $source->nullable_present);
 		}
-		if ($read === carrier_storage::result_integer) return $this->observe_result($source, payload: true);
+		if ($read === carrier_storage::result_word) return $this->observe_result($source, payload: true);
 		$out = $this->function->place();
 		$this->scoped(fn() => $this->write_carrier_conversion($out, $source->value_type(), $source,
 			value_conversion::EXTRACT | value_conversion::identity, $read));
@@ -333,6 +372,12 @@ trait Lowered_Carriers
 		$type = $source->type_def();
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
 		$operand = $this->evaluate_carrier($source, $read);
+		if ($operand->storage === carrier_storage::result_word && $this->authored_word_result($operand->place()->type)
+			&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
+			$word = $this->carrier_word($operand, false);
+			$this->function->store($out, $this->convert_word($target, $type->payload_type, $conversion & ~value_conversion::EXTRACT, $word));
+			return;
+		}
 		if ($operand->storage === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_word($operand, $source->nullable_present);
@@ -557,7 +602,7 @@ trait Lowered_Carriers
 		$storage ??= carrier_storage::of($type) ?? carrier_storage::opaque;
 		$slot = $outer || $storage === carrier_storage::aggregate ? null : $this->selected_operand($source);
 		$slot ??= match ($storage) {
-			carrier_storage::result_integer => $this->error_value($source, 'result_int64'),
+			carrier_storage::result_word => $this->error_value($source, self::error_type($type)),
 			carrier_storage::result_text, carrier_storage::native_scalar, carrier_storage::opaque => $this->runtime_carrier_operand($source),
 			carrier_storage::split => $this->carrier_operand($source),
 			carrier_storage::nullable_text => $this->nullable_string_operand($source),
@@ -602,7 +647,7 @@ trait Lowered_Carriers
 			return $this->native_carrier_presence($source);
 		}
 		$storage = carrier_storage::of($type);
-		if ($storage === carrier_storage::result_integer) return $this->observe_result($source);
+		if ($storage === carrier_storage::result_word) return $this->observe_result($source);
 		if ($storage === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
 			return $this->observe_presence($source);
 		}
@@ -642,7 +687,7 @@ trait Lowered_Carriers
 		}
 		if ($operand->storage !== carrier_storage::split) {
 			return $this->function->define(scalar_opcode::result_payload,
-				$proven && $operand->storage === carrier_storage::result_integer && $this->authored_word_result() ? [$slot, 1] : [$slot]);
+				$proven && $operand->storage === carrier_storage::result_word && $this->authored_word_result($slot->type) ? [$slot, 1] : [$slot]);
 		}
 		return $proven ? $this->function->load($this->function->field($slot, 'payload')) : $this->checked_payload($slot);
 	}
@@ -653,7 +698,7 @@ trait Lowered_Carriers
 		return match ($read) {
 			carrier_storage::aggregate => $this->optional_record_presence($slot),
 			carrier_storage::split => $this->carrier_presence($slot, false),
-			carrier_storage::nullable_text, carrier_storage::native_scalar, carrier_storage::opaque, carrier_storage::result_integer, carrier_storage::result_text => $this->function->define(scalar_opcode::result_present, [$slot]),
+			carrier_storage::nullable_text, carrier_storage::native_scalar, carrier_storage::opaque, carrier_storage::result_word, carrier_storage::result_text => $this->function->define(scalar_opcode::result_present, [$slot]),
 			carrier_storage::owner => $this->function->define(scalar_opcode::owner_present, [$slot]),
 			carrier_storage::exception => $this->function->define(scalar_opcode::error_present, [$slot]),
 		};
@@ -927,7 +972,7 @@ trait Lowered_Carriers
 			$storage = carrier_storage::of($type);
 			if ($type instanceof carrier_type_definition && !in_array($storage,
 				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)
-				&& !($storage === carrier_storage::result_integer && $this->authored_word_result())) return false;
+				&& !($storage === carrier_storage::result_word && $this->authored_word_result(self::error_type($type)))) return false;
 			if ($type === type_string::instance()) return false;
 		}
 		$states = $words = $native = [];
@@ -941,7 +986,7 @@ trait Lowered_Carriers
 				continue;
 			}
 			$storage = carrier_storage::of($type);
-			if ($storage === carrier_storage::result_integer) {
+			if ($storage === carrier_storage::result_word) {
 				$words[$name] = $this->carrier_word($this->evaluate_carrier($operand), false);
 				continue;
 			}
@@ -1011,7 +1056,7 @@ trait Lowered_Carriers
 			} elseif ($fresh && $type->payload_type instanceof nullable_record_type_definition) {
 				$this->copy_optional_record($this->optional_record_parts($out), $this->optional_record_parts($slot->payload), fresh: true);
 			} else $this->transfer_success($out, $slot, $type->consumes_payload());
-		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_integer) {
+		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_word) {
 			$this->function->store($out, $this->carrier_word($operand, true));
 		} else $this->function->define(scalar_opcode::result_copy_payload, [$out, $slot]);
 	}

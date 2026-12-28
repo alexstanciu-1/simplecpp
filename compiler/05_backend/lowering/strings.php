@@ -806,13 +806,17 @@ trait Lowered_String_Output
 			return;
 		}
 		if (($slot->type === 'result_string' && $this->authored_text_result())
-			|| ($slot->type === 'result_int64' && $this->authored_word_result())) {
+			|| $this->authored_word_result($slot->type)) {
 			$this->begin_flow();
 			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
-			$this->short_selection($present, function () use ($slot) {
+			$this->short_selection($present, function () use ($slot, $value) {
 				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, 1]);
 				if ($slot->type === 'result_string') $this->function->instructions[] = new lowered_string_echo(new scalar_place($payload, 'string'));
-				else $this->function->define(scalar_opcode::echo_int, [$payload]);
+				elseif ($slot->type === 'result_float64') {
+					$word = $this->function->place('f64');
+					$this->function->store($word, $payload);
+					$this->native_text_output($value, text_output_transport::floating, type_float64::instance(), $word);
+				} else $this->function->define($slot->type === 'result_bool_t' ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int, [$payload]);
 			}, function () use ($slot) {
 				$error = $this->native_value_slot('exception');
 				$this->function->define(scalar_opcode::result_error, [$error, $slot]);

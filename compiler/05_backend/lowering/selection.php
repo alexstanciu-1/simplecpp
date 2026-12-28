@@ -192,7 +192,7 @@ trait Lowered_Selection
 		if (self::error_type($e->type_def()) !== null) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				$operand = $this->evaluate_carrier($e);
-				if ($operand->storage === carrier_storage::result_integer) {
+				if ($operand->storage === carrier_storage::result_word) {
 					if ($e->source()->flavor !== flavor::php) {
 						$present = $this->carrier_success($operand);
 						$has = $this->label('has_value');
@@ -200,6 +200,7 @@ trait Lowered_Selection
 						$this->function->instructions[] = $has;
 					}
 					$value = $this->carrier_word($operand, false);
+					if ($e->value_type() === type_float64::instance()) $value = $this->function->define(scalar_opcode::bit_and, [$value, PHP_INT_MAX]);
 				} else $value = $this->carrier_success($operand);
 				$this->function->instructions[] = new lowered_branch('ne', $value, 0, $yes, $no);
 			});

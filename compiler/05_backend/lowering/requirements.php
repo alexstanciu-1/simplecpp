@@ -78,8 +78,8 @@ final class Runtime_Requirements
 				$this->authored_text_result();
 				continue;
 			}
-			if ($place->type === 'result_int64' && $this->provides('authored-result-int')) {
-				$this->need('authored-result-int');
+			if (($word = lowered_word_result::tryFrom($place->type)) !== null && $this->provides($word->service())) {
+				$this->need($word->service());
 				continue;
 			}
 			$this->storage($place->type, $body->layouts, $place->buffer);
@@ -141,9 +141,9 @@ final class Runtime_Requirements
 		if ($signature->output === 'result_string' && !$signature->async && $signature->return_origin === null
 			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
-		} elseif ($signature->output === 'result_int64' && !$signature->async && $signature->return_origin === null
-			&& !$signature->shared && $this->provides('authored-result-int')) {
-			$this->need('authored-result-int');
+		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null && !$signature->async && $signature->return_origin === null
+			&& !$signature->shared && $this->provides($word->service())) {
+			$this->need($word->service());
 		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		foreach ($signature->parameter_types as $index => $storage) {
 			if ($storage === 'segment' && $signature->caller_vector_segment) $this->need('caller-vector-segment');

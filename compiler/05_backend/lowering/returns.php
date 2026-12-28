@@ -143,11 +143,12 @@ trait Lowered_Returns
 			$this->return_direct_carrier($layout, $statement->value, $statement->conversion());
 			return;
 		}
-		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
+		if (lowered_word_result::tryFrom($this->function->signature->output) !== null
+			|| in_array($this->function->signature->output, ['result_string', 'exception'], true)) {
 			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
 			if ($this->finalizers && $statement->value instanceof ast_name_expression
 				&& (($value->type === 'result_string' && $this->authored_text_result())
-					|| ($value->type === 'result_int64' && $this->authored_word_result()))) {
+					|| $this->authored_word_result($value->type))) {
 				$snapshot = $this->native_value_slot($value->type);
 				$this->function->define(scalar_opcode::error_assign, [$snapshot, $value]);
 				$value = $snapshot;

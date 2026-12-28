@@ -224,7 +224,7 @@ trait Lowered_Boxes
 		$binding = $source instanceof ast_call_expression ? $this->runtime_binding($source, $local->type_def()) : null;
 		$extract = self::opaque_falseable($source->type_def()) && self::native_extract($local->type_def(), $source, $local->initialization());
 		if (($local->initialization() & value_conversion::EXTRACT)
-			&& in_array($read = carrier_storage::of($source->type_def()), [carrier_storage::split, carrier_storage::result_integer], true)) {
+			&& in_array($read = carrier_storage::of($source->type_def()), [carrier_storage::split, carrier_storage::result_word], true)) {
 			$op = match ($source->value_type()->scalar_kind()) {
 				value_kind::integer => scalar_opcode::box_integer, value_kind::boolean => scalar_opcode::box_boolean,
 				value_kind::floating => scalar_opcode::box_floating, default => Scalar_Lowering::unsupported($source)

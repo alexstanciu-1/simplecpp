@@ -104,7 +104,7 @@ trait Lowered_Handlers
 		}
 		if ($type === 'string') return $this->string_literal_slot('');
 		if (($type === 'result_string' && $this->authored_text_result())
-			|| in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
+			|| lowered_word_result::tryFrom($type) !== null || in_array($type, ['exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);
 		if ($this->function->signature->owner_result()) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
@@ -164,7 +164,7 @@ trait Lowered_Handlers
 		}
 		elseif ($kind === scalar_return::result && (carrier_storage::reserved_layout($frame->saved->type) !== null
 			|| ($frame->saved->type === 'result_string' && $this->authored_text_result())
-			|| ($frame->saved->type === 'result_int64' && $this->authored_word_result()))) {
+			|| $this->authored_word_result($frame->saved->type))) {
 			$this->function->define(scalar_opcode::collection_move_replace, [$frame->saved, $value]);
 		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);

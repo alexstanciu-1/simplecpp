@@ -45,7 +45,7 @@ trait Lowered_Errors
 
 	public static function error_type(type_definition $type): ?string
 	{
-		return carrier_storage::of($type)?->error_slot();
+		return carrier_storage::of($type)?->error_slot($type);
 	}
 
 	private function authored_text_result(): bool
@@ -53,9 +53,10 @@ trait Lowered_Errors
 		return $this->requirements?->provides('authored-result-string') ?? false;
 	}
 
-	private function authored_word_result(): bool
+	private function authored_word_result(?string $slot): bool
 	{
-		return $this->requirements?->provides('authored-result-int') ?? false;
+		$kind = $slot === null ? null : lowered_word_result::tryFrom($slot);
+		return $kind !== null && ($this->requirements?->provides($kind->service()) ?? false);
 	}
 
 	private function exception_operand(ast_expression $operand): bool
@@ -113,6 +114,7 @@ trait Lowered_Errors
 			else $this->function->instructions[] = lowered_runtime_call::require_exception($slot);
 			return $slot;
 		}
+		$word = lowered_word_result::tryFrom($type);
 		$same = self::error_type($source) === $type || ($type === 'result_string' && self::string_result_carrier($source));
 		if ($e instanceof ast_this_expression && $type === 'exception' && $this->exception_receiver !== null) return $this->exception_receiver;
 		if (($e instanceof ast_name_expression && $same) || ($type === 'exception' && $source instanceof type_exception && $e instanceof ast_field_expression)) return $this->reference($e);
@@ -134,23 +136,23 @@ trait Lowered_Errors
 		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
 			if ($exact && self::string_result_carrier($e->receiver->type_def())) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->runtime_carrier_operand($e->receiver), 1]));
-			} elseif ($this->authored_word_result() && self::error_type($e->receiver->type_def()) === 'result_int64') {
-				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->error_value($e->receiver, 'result_int64'), 1]));
+			} elseif ($this->authored_word_result($receiver_slot = self::error_type($e->receiver->type_def()))) {
+				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->error_value($e->receiver, $receiver_slot), 1]));
 			} else $this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($binding, $e, $slot));
 		} elseif ($same && $e instanceof ast_call_expression && $e->has_direct_signature()
 			&& ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding
 				|| ($e->implementation() instanceof library_function
 					&& (($type === 'result_string' && $this->authored_text_result())
-						|| ($type === 'result_int64' && $this->authored_word_result()))))) {
+						|| $this->authored_word_result($type))))) {
 			$this->call($e, $slot);
-		} elseif (in_array($type, ['result_int64', 'result_string'], true)) {
+		} elseif ($type === 'result_string' || $word !== null) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
 			} elseif (self::error_type($source) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);
 			elseif ($type === 'result_string' && $source === type_string::instance() && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
 				if ($this->authored_text_result()) $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e), (int)!$this->borrowed_string($e)]);
 				else $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e)]);
-			} elseif ($type === 'result_int64' && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand(type_int64::instance(), $e, $conversion & ~value_conversion::WRAP)]);
+			} elseif ($word !== null && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand($word->payload(), $e, $conversion & ~value_conversion::WRAP)]);
 			elseif ($type === 'result_int64' && $source === type_int64::instance()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
 			else Scalar_Lowering::unsupported($e);
 		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && ($e->constructed_record() !== null || $e->runtime_binding() === type_registry::exception()->factory))) {

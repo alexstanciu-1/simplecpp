@@ -102,12 +102,15 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 		'homogeneous_coalescing' => true,
 	];
-	if (in_array('authored-result-int', $facts['services'], true)) $carriers[] = $families['result'] + [
-		'family' => 'result', 'name' => 'result_int64', 'payload' => 'int64', 'header' => '',
-		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
-		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
-		'checked_payload_operators' => true,
-	];
+	foreach (['int'=>'int64', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
+		if (!in_array("authored-result-$name", $facts['services'], true)) continue;
+		$carriers[] = $families['result'] + [
+			'family' => 'result', 'name' => "result_$payload", 'payload' => $payload, 'header' => '',
+			'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
+			'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+			'checked_payload_operators' => true,
+		];
+	}
 	if (in_array('entry-environment', $facts['services'], true)) {
 		$families['result_or_false'] = CARRIER_FAMILIES['result_or_false'];
 		$carriers[] = $families['result_or_false'] + [

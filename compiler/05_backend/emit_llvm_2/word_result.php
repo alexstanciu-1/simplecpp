@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Owned local state for a compact synchronous result<int>. */
+/** Owned local state for a compact synchronous word result. */
 trait Llvm2_Word_Result
 {
 	private function word_result_reset(string $slot): string
@@ -36,8 +36,8 @@ trait Llvm2_Word_Result
 			scalar_opcode::result_copy_payload, scalar_opcode::result_error => 1,
 			default => 0,
 		}] ?? null;
-		if (!$source instanceof scalar_place || $source->type !== 'result_int64') return null;
-		$this->requirements->need('authored-result-int');
+		if (!$source instanceof scalar_place || ($kind = lowered_word_result::tryFrom($source->type)) === null) return null;
+		$this->requirements->need($kind->service());
 		$this->ownership();
 		$a = self::operand($args[0]);
 		$b = self::operand($args[1] ?? 0);

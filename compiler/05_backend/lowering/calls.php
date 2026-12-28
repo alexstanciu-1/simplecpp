@@ -61,7 +61,7 @@ trait Scalar_Calls
 	{
 		if ($site->runtime_binding() instanceof result_error_function
 			&& (($this->authored_text_result() && self::string_result_carrier($site->receiver->type_def()))
-				|| ($this->authored_word_result() && self::error_type($site->receiver->type_def()) === 'result_int64'))) {
+				|| $this->authored_word_result(self::error_type($site->receiver->type_def())))) {
 			$this->scoped(fn() => $this->error_value($site, 'exception'));
 			return;
 		}
@@ -625,7 +625,7 @@ trait Scalar_Calls
 		?ast_function_declaration $callee): string|scalar_place
 	{
 		if (($signature->output === 'result_string' && $this->authored_text_result())
-			|| ($signature->output === 'result_int64' && $this->authored_word_result())) {
+			|| $this->authored_word_result($signature->output)) {
 			if ($destination === null) return $this->error_value($site, $signature->output);
 			$fresh = $this->native_value_slot($signature->output);
 			if ($callee?->has_receiver()) $this->method_call($site, $signature, $fresh);

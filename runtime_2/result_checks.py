@@ -331,6 +331,94 @@ finally { echo $kept; }
         source.unlink()
 
 
+def scalar_words(case, verify_ir, inject, work, module, build):
+    source = work/'app/checked_scalar_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text(r'''
+function flag(): result<bool> { return false; }
+function ratio(): result<float> { return 1.25; }
+function checked_bool(int $mode):result<bool> {
+    echo "B";
+    if ($mode === 0) return new Exception("bool failed");
+    if ($mode < 0) return (1/($mode+1)) === 1;
+    return false;
+}
+function checked_float(int $mode):result<float> {
+    echo "D";
+    if ($mode === 0) return new Exception("floating failed");
+    if ($mode < 0) return 1/($mode+1);
+    return -0.0;
+}
+function relay_bool(int $mode):result<bool> {
+    try{return checked_bool($mode);}
+    finally{echo "F";}
+}
+function relay_float(int $mode):result<float> {
+    try{return checked_float($mode);}
+    finally{echo "F";}
+}
+function cancel_float(int $divisor):result<float> {
+    try{return checked_float(0);}
+    finally{echo "X";echo 1/$divisor;}
+}
+''')
+    try:
+        # Keep the positive producers and extraction checks from the frozen sdk.results case.
+        case('checked_scalar_success', '''
+if (!(take($ok) = flag())) { return 8; }
+if ($ok) { return 8; }
+if (!(take($f) = ratio())) { return 9; }
+if ($f !== 1.25) { return 9; }
+$negative=relay_float(1);
+take($f, $error, $present)=$negative;
+if (!$present || $error || $f !== 0.0 || $negative) {return 10;}
+echo $ok,"|",$f,"|",$negative,"|",(int)ratio();
+''', out='DFfalse|-0|-0|1')
+        case('checked_scalar_ordinary_failure', '''
+$b bool=true; $f float=1.5;
+$one=relay_bool(0);
+$two=relay_float(0);
+take($b,$first,$one_ok)=$one;
+take($f,$second,$two_ok)=$two;
+if ($one_ok || $two_ok || !$first || !$second || !$b || $f !== 1.5) {return 1;}
+echo $first->get_message(),"|",$two->error()->get_message();
+''', out='BFDFbool failed|floating failed')
+        for name, body, out, error in (
+            ('bool_guard', '$held bool=true; try {take($held)=relay_bool(-1);} finally {echo $held;}',
+             'BFtrue', 'division_by_zero\n'),
+            ('float_guard', '$held float=1.25; try {take($held)=relay_float(-1);} finally {echo $held;}',
+             'DF1.25', 'division_by_zero\n'),
+            ('float_extract', '$held float=1.25; try {$held=(float)relay_float(0);} finally {echo $held;}',
+             'DF1.25', 'floating failed\n'),
+            ('float_cancel', '$held float=1.25; try {take($held)=cancel_float(0);} finally {echo $held;}',
+             'DX1.25', 'division_by_zero\n'),
+        ):
+            case('checked_scalar_'+name, body, code=1, out=out, err=error)
+        case('checked_scalar_acquire', '''
+$held float=1.25; try {take($held)=relay_float(0);} finally {echo $held;}
+''', out='DF1.25')
+        verify_ir('checked_scalar_acquire', 1, 'DF1.25', 'allocation_failed\n',
+                  lambda ir: inject(ir, 1), provider=True)
+
+        ir = ''.join(path.read_text() for path in (work/'checked_scalar_success/gen').glob('llvm-*.ll'))
+        for name, parameter in [('flag', ''), ('ratio', ''), ('relay_float', 'i64 %p0')]:
+            signature = f'{{ i64, i64 }} @fn_{name}({parameter})'
+            assert 'define '+signature in ir
+            assert 'declare '+signature in ir
+            assert f'call {{ i64, i64 }} @fn_{name}(' in ir
+        assert 'insertvalue {i64, i64} zeroinitializer, i64 -9223372036854775808, 0' in ir
+        for type_ in ('bool', 'float'):
+            build(f'function unsupported(result<{type_}> $r):void {{}}',
+                  name=f'deny_checked_{type_}_param', reject='Result parameters are unavailable')
+            build(f'struct X {{ public result<{type_}> $member; }}',
+                  name=f'deny_checked_{type_}_field', reject='Result protocols cannot be stored')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def verify_installed_words(check, build, work, module):
     """Use a relocated ordinary archive for checked word results."""
     import hashlib

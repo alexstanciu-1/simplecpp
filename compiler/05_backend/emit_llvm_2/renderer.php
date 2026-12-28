@@ -163,7 +163,7 @@ final class Llvm2_Renderer
 			$ops = $this->text_result_ops();
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_int64') {
+		if ($kind === scalar_return::result && $value instanceof scalar_place && lowered_word_result::tryFrom($value->type) !== null) {
 			$transfer = "  $id = load {i64, i64}, ptr $v\n"
 				. "  $id.payload = extractvalue {i64, i64} $id, 0\n  $id.state = extractvalue {i64, i64} $id, 1\n"
 				. $this->word_result_reset($v);
@@ -271,7 +271,7 @@ final class Llvm2_Renderer
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string' => $this->text_result_type(),
-				'result_int64' => '{i64, i64}',
+				'result_int64', 'result_bool_t', 'result_float64' => '{i64, i64}',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'cursor_frame' => $this->cursor_frame(),
 				'text_builder' => $this->buffer_type($this->builder_key()),
@@ -400,12 +400,13 @@ final class Llvm2_Renderer
 				? ' alwaysinline' : '';
 			$out = $step->result;
 			$publish = '';
+			$word_result = lowered_word_result::tryFrom($s->output) !== null;
 			if ($s->output === 'result_string') {
 				$out = "$label.payload";
 				$type = $this->text_result_type();
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
 				$publish = "  store i64 $call, ptr $id\n";
-			} elseif ($s->output === 'result_int64') {
+			} elseif ($word_result) {
 				$publish = "  store {i64, i64} $call, ptr $id\n";
 			}
 			$rollback = '';
@@ -419,7 +420,7 @@ final class Llvm2_Renderer
 			}
 			return $load . "  $call = call " . $this->signature($s, $args, $out, $target) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-				. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . ($s->output === 'result_int64' ? '' : $layout->read($call, $step->result));
+				. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . ($word_result ? '' : $layout->read($call, $step->result));
 		}
 		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;
 		if (($result = $this->text_result_instruction($step, $id)) !== null) return $result;
