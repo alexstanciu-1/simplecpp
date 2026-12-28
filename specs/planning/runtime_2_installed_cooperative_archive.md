@@ -93,5 +93,7 @@ when a permanent wait error terminates it, even after EINTR. It resumes only
 after attempting the remaining chunks. For INT64_MAX milliseconds, repeating
 that behavior under continuous immediate failure would attempt
 106,751,991,168 host calls before resuming. Skipping future chunks after one
-error changes the later-successful-chunk trace. No scheduler policy change is
-included while this Alpha disposition is open.
+error changes the later-successful-chunk trace. This baseline evidence predates the approved policy change. Alpha will
+propagate a checked wait error through normal caller unwinding on permanent
+host failure, preserving the prior destination and running synchronous
+finally. Implementing and qualifying that behavior remains a promotion gate.

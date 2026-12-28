@@ -69,7 +69,8 @@ same control conditions.
 | `localtime_r` returns NULL | Exit 1 and the calendar diagnostic on stderr. Finally ran with the previous destination; the source root catch was bypassed. | Existing local-formatter exception reaches the source root catch before finally. |
 | Host sample has -1 nanoseconds | Preview rendered the sample in this fault experiment. The fraction is outside the documented successful libc sample range. | Existing checked clock rejects the sample. |
 
-Successful single-sample formatting is qualified. The observed failure
-transport differences remain an Alpha review disposition. Existing
-UTC, explicit local formatter, clock and PHP date behaviors were not
-changed by this slice.
+Successful single-sample formatting is qualified. Alpha retains the
+catchable Runtime 2 error transport described above by user approval. The
+preview differences remain part of the qualification record. Existing UTC,
+explicit local formatter, clock and PHP date operations keep their prior
+behavior.

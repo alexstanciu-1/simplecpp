@@ -71,11 +71,11 @@ respective modules selected.
 | --- | --- | --- |
 | `numeric` | Stock declaration grant, narrow words and full-width hash fixture | Full preview numeric operation matrix needs its separate replay. |
 | `filesystem` | 29 authored exports including `fs_file_stamp` with the installed nominal `file_stamp`, byte I/O, lexical paths, predicates, mutations, metadata, realpath, scan, snapshot and reservation | File pin and lock handle APIs. |
-| `datetime` | UTC and common local parse, UTC and local format, current local format, clocks, sleep, PHP `date`, `time`, `microtime` | PHP `strtotime` and review of current local format failure transport. |
+| `datetime` | UTC and common local parse, UTC and local format, current local format, clocks, sleep, PHP `date`, `time`, `microtime`, and `strtotime` through its separately installed extension | Replay the complete datetime selection on the frozen candidate. Alpha retains the approved catchable `dt_format_now` errors. |
 | `json` | PHP `json_encode` for exact scalar and nullable scalar inputs | Boxed encoders and decoders, structural codecs, the document/node API and pull reader. |
 | `process` | PHP `memory_get_usage` and `memory_get_peak_usage` | Child start through close, PHP `shell_exec`, channel and fragment APIs. |
-| `regex` | Explicit selection installs `regex_test`, `regex_find_span` and both arities of `regex_match`, `regex_match_named` and `regex_match_all` through the PCRE2-8 archive. | Repeated named captures and pattern-order results, quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
-| `io` | Detached opaque `file_stream` return and readonly close borrow verified in the private target. | Public module selection, stream operations including `fopen`, `fclose` and `fputcsv`, and standard stream wrappers. |
+| `regex` | Explicit selection installs `regex_test`, `regex_find_span` and both arities of `regex_match`, `regex_match_named`, `regex_match_all`, `regex_match_all_named` and `regex_match_all_pattern_order` through the PCRE2-8 archive. | Quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
+| `io` | Normal `runtime::io` installs `io_open` and `io_close`, including PHP `fopen` and `fclose`. | Stream positioning, read/write/CSV, flush, EOF and error state, and standard stream wrappers. |
 | `curl` | Alias absent | Transfer handles, configuration, execution, information and cleanup. |
 | `mysqli` | Alias absent | Connections, statements, result sets, transactions and batch APIs. |
 | `ui` | Alias absent | Application and window handles, event and control APIs. |

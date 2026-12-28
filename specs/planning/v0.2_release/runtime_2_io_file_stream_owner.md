@@ -138,3 +138,22 @@ the matching publication recovered the installed build.
 Public `runtime::io` needs normal catalog activation, the public names
 and the remaining stream operations. This checkpoint exercises nominal
 transport through the existing private file-stream target.
+
+## Public I/O selection
+
+On joined `d5d4f8754`, `publish_io.php` activates the normal
+`runtime::io` alias without changing the base target ABI. PHP `fopen`
+and `fclose`, and `io_open` and `io_close` through the general API,
+use the shared authored stream provider. The compiler reserves their
+non-root diagnostic states only for validated I/O publication and
+selection. Clients without the I/O grant retain the base diagnostic table.
+
+The [installed public qualifier](../../../runtime_2/qualification/io_stream_owner/check_public.py)
+verified both aliases in debug and release after removing the provider
+source. It checked ordinary false, prior destination retention, exact
+shared close and final-release counts, invalid mode and closed-stream
+unwinding, absence of private names, libc-only linking, and archive damage
+and recovery. Publication
+`2b7a27d95b174e93a45a4ab319580321db671949e6c7425e9974d0e636966545`
+contains archive `917674f80af9a96e55c8ee2fbb1e9c615d2e2906368d49a338f6899625267451`.
+The remaining stream operations still gate full Wide coverage.
