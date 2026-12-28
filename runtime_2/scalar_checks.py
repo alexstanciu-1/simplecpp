@@ -18,6 +18,68 @@ def modules(check, build, module, helper):
     ''',out='-127-32768-99655354294967295',name='width_text')
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
+    integer_widening(check, build, module, helper)
+
+
+def integer_widening(check, build, module, helper):
+    """Keep the caller's exact Integer domain through a shared forwarding call."""
+    import re
+
+    widen = helper.with_name('integer_widen.phs')
+    original = helper.read_text()
+    before = module.copy()
+    module.update(
+        dependencies=dict(runtime=dict(modules=['numeric'])),
+        sources=['main.phs', helper.name, widen.name],
+    )
+    kinds = [
+        ('int8', -1, 1, -128, 127), ('byte', 255, 1, 0, 255),
+        ('int16', -32768, 2, -32768, 32767), ('uint16', 65535, 2, 0, 65535),
+        ('int32', -2147483648, 4, -2147483648, 2147483647), ('uint32', 4294967295, 4, 0, 4294967295),
+        ('int', -9223372036854775808, 8, -9223372036854775808, 9223372036854775807),
+    ]
+    source = 'function widen<T>(T $x):int where T:Integer{return (int)$x;}'
+    helper.write_text('function relay<T>(T $x):int where T:Integer{return widen<T>($x);}')
+    calls = ''.join(f'echo relay<{kind}>(({kind})({value}));' for kind, value, *_ in kinds)
+    calls += 'echo widen<int8>((int8)-1),widen<byte>((byte)255);'
+    values = [value for _, value, *_ in kinds] + [-1, 255]
+    work = helper.parent.parent
+
+    def run(offset, name='integer_widen'):
+        return check(calls, out=''.join(str(value + offset) for value in values), name=name)
+
+    def units(name):
+        return sorted(path.read_bytes() for path in (work/name/'gen').glob('llvm-*.ll'))
+
+    try:
+        widen.write_text(source)
+        run(0)
+        assert not run(0)['linked']
+        ir = b''.join(units('integer_widen'))
+        assert sorted(re.findall(rb'^define i64 @fn_g\.(\w+)\(', ir, re.M)) == [b'relay', b'widen']
+        assert not re.search(rb'^define [^@\n]+@fn_Q_0__internal_7_generic_internal_', ir, re.M)
+        for _, _, width, low, high in kinds:
+            descriptor = f'@physical.integer.{width}.{width}.{low}.{high}'.encode()
+            assert ir.count(descriptor + b' = private constant {%physical, i64, i64}') == 1
+            assert b'ptr ' + descriptor in ir
+        assert ir.count(b'define internal i1 @trivial.1.acquire(') == 1
+
+        widen.write_text(source.replace('return (int)$x;', 'return (int)$x+1;'))
+        assert run(1)['linked']
+        run(1, 'integer_widen_clean')
+        assert units('integer_widen') == units('integer_widen_clean')
+        widen.write_text(source.replace('(int)$x', '(int)$missing'))
+        build(calls, 'integer_widen', reject='missing')
+        widen.write_text(source)
+        run(0)
+        run(0, 'integer_widen_recovered')
+        assert units('integer_widen') == units('integer_widen_recovered')
+        assert not run(0)['linked']
+    finally:
+        module.clear()
+        module.update(before)
+        helper.write_text(original)
+        widen.unlink()
 
 
 def verify(case):

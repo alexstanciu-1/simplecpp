@@ -6,6 +6,9 @@ namespace scpp\compiler;
 /** Private physical projections for the ordinary structured renderer. */
 trait Llvm2_Descriptors
 {
+	/** @var list<int> Physical strides of the admitted Integer domains. */
+	private const array INTEGER_STRIDES = [1, 2, 4, 8];
+
 	private function identity(scalar_signature $s): string
 	{
 		return $s->shared ? 'g.' . Lowered_Declarations::symbol($s->shared->link_name) : $s->name;
@@ -68,7 +71,13 @@ trait Llvm2_Descriptors
 		$limit = $owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES;
 		if ($width > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$life = $this->element_ops($slot);
-		$name = $life ? "@physical.$slot" : "@physical.trivial.$width.$layout->alignment";
+		$integer = $slot === 'i64' || self::narrow($slot) !== null;
+		if ($integer && (!$layout instanceof lowered_element_layout || !in_array($width, self::INTEGER_STRIDES, true))) {
+			throw new \LogicException("Invalid Runtime 2 integer descriptor $id");
+		}
+		// Bounds distinguish exact integer domains. Trivial callbacks still share code by width.
+		$name = $integer ? "@physical.integer.$width.$layout->alignment.$layout->low.$layout->high"
+			: ($life ? "@physical.$slot" : "@physical.trivial.$width.$layout->alignment");
 		if (isset($this->globals[$name])) return $name;
 		if (!$life) {
 			$life = "@trivial.$width";
@@ -90,8 +99,36 @@ define internal i1 $life.replace(ptr %context, ptr %dst, ptr %src) {
 IR;
 		}
 		$trivial = compact_buffer::trivial($slot) ? 'true' : 'false';
-		$this->globals[$name] = "$name = private constant %physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial, ptr null, i64 0}\n";
+		$prefix = "%physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial, ptr null, i64 0}";
+		$value = $integer ? "{%physical, i64, i64} { $prefix, i64 $layout->low, i64 $layout->high }" : $prefix;
+		$this->globals[$name] = "$name = private constant $value\n";
 		return $name;
+	}
+
+	/** Read exactly the prepared physical width before extending the logical Integer value. */
+	private static function widen_element(string $to, string $from, string $descriptor, string $id): string
+	{
+		$text = "  $id.width = load i64, ptr $descriptor\n"
+			. "  $id.low.ptr = getelementptr {%physical, i64, i64}, ptr $descriptor, i32 0, i32 1\n"
+			. "  $id.low = load i64, ptr $id.low.ptr\n  $id.signed = icmp slt i64 $id.low, 0\n";
+		$label = substr($id, 1);
+		$text .= "  switch i64 $id.width, label %$label.invalid [";
+		foreach (self::INTEGER_STRIDES as $bytes) $text .= " i64 $bytes, label %$label.i" . ($bytes * 8);
+		// Call binding supplies only validated descriptors. Never read a default full word.
+		$text .= " ]\n$label.invalid:\n  unreachable\n";
+		foreach (self::INTEGER_STRIDES as $bytes) {
+			$type = 'i' . ($bytes * 8);
+			$part = "$id.$type";
+			$value = "$part.raw";
+			$text .= "$label.$type:\n  $value = load $type, ptr $from, align 1\n";
+			if ($bytes !== 8) {
+				$text .= "  $part.sign = sext $type $value to i64\n  $part.zero = zext $type $value to i64\n"
+					. "  $part.word = select i1 $id.signed, i64 $part.sign, i64 $part.zero\n";
+				$value = "$part.word";
+			}
+			$text .= "  store i64 $value, ptr $to\n  br label %$label.done\n";
+		}
+		return $text . "$label.done:\n";
 	}
 
 	/** Load only the operation requested at this use. */
@@ -153,6 +190,7 @@ IR;
 		if ($step->action === element_action::flag) {
 			return "  $id.byte = load i8, ptr $from\n  $id.flag = zext i8 $id.byte to i64\n  store i64 $id.flag, ptr $to\n";
 		}
+		if ($step->action === element_action::widen) return self::widen_element($to, $from, "%$d", $id);
 		if ($step->action === element_action::commit) return $this->commit_element($step->to, $step->from, $d, $id);
 		$op = match ($step->action) {
 			element_action::copy => 'acquire',
