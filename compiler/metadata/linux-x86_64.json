@@ -134,6 +134,14 @@
     "word_size": 8,
     "word_alignment": 8
   },
+  "filesystem_directory": {
+    "record_length_offset": 16,
+    "record_length_bytes": 2,
+    "record_length_alignment": 2,
+    "name_offset": 19,
+    "errno_bytes": 4,
+    "errno_alignment": 4
+  },
   "filesystem_status": {
     "stat_bytes": 144,
     "stat_alignment": 8,
@@ -197,6 +205,7 @@
     "filesystem-write",
     "process-peak-rss",
     "process-current-rss",
+    "filesystem-scan-bridge",
     "filesystem-status",
     "filesystem-measure",
     "filesystem-mutation",
@@ -281,6 +290,10 @@
     "process_current_sysconf": ["sysconf", "i64", ["i32"]],
     "process_current_scan": ["__isoc99_fscanf", "i32", ["ptr", "ptr", "..."]],
     "process_peak_getrusage": ["getrusage", "i32", ["i32", "ptr"]],
+    "filesystem_scan_open": ["opendir", "ptr", ["ptr"]],
+    "filesystem_scan_next": ["readdir", "ptr", ["ptr"]],
+    "filesystem_scan_close": ["closedir", "i32", ["ptr"]],
+    "filesystem_scan_errno": ["__errno_location", "ptr", []],
     "filesystem_fstatat": ["fstatat", "i32", ["i32", "ptr", "ptr", "i32"]],
     "filesystem_rename": ["rename", "i32", ["ptr", "ptr"]],
     "filesystem_mkdir": ["mkdir", "i32", ["ptr", "i32"]],

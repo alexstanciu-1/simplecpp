@@ -22,6 +22,7 @@ require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/entry.php';
 require_once __DIR__ . '/datetime.php';
 require_once __DIR__ . '/filesystem.php';
+require_once __DIR__ . '/filesystem_scan_bridge.php';
 require_once __DIR__ . '/process_peak_rss.php';
 require_once __DIR__ . '/process_current_rss.php';
 
@@ -49,6 +50,7 @@ final class Llvm2_Renderer
 	use Llvm2_Entry;
 	use Llvm2_Datetime;
 	use Llvm2_Filesystem;
+	use Llvm2_Filesystem_Scan_Bridge;
 	use Llvm2_Process_Peak_Rss;
 	use Llvm2_Process_Current_Rss;
 
@@ -741,7 +743,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['datetime.utc_calendar', 'datetime.local_calendar'], true)) {
 			return $this->datetime_calendar($step, $id);
 		}
-		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.read', 'filesystem.realpath'], true)) {
+		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.read', 'filesystem.realpath', 'filesystem.scan_framed'], true)) {
 			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);

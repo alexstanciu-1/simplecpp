@@ -7,6 +7,7 @@ $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
+require_once "$root/05_backend/emit_llvm_2/target.php";
 
 try {
 	$catalog = __DIR__ . '/runtime_2';
@@ -15,7 +16,16 @@ try {
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)) {
 		throw new \RuntimeException('Expected the staged Runtime 2 catalog');
 	}
-	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>'clang', 'flags'=>['-O1']]);
+	Llvm2_Target::filesystem_directory();
+	$target = Llvm2_Target::facts()['triple'];
+	$clang = Native_Build::executable('clang');
+	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		'-fsyntax-only', __DIR__ . '/filesystem/scan_abi.c'], __DIR__);
+	if ($probe->exit_code !== 0) {
+		throw new \RuntimeException("Incompatible Runtime 2 directory iteration ABI\n" . $probe->stderr);
+	}
+
+	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
 	$work = __DIR__ . '/filesystem-build';
 	$output = "$catalog/filesystem";
@@ -28,7 +38,7 @@ try {
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/filesystem", 'runtime-filesystem', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_filesystem($package)) !== 22) {
+	if (count(Authored_Roles::runtime_filesystem($package)) !== 24) {
 		throw new \RuntimeException('Expected the Runtime 2 staged filesystem exports');
 	}
 	$runtime['modules']['filesystem'] = 'filesystem';

@@ -1,0 +1,21 @@
+
+function once(int &$calls, const string &$path): string {
+    $calls += 1;
+    return $path;
+}
+$args = cli_arguments();
+$path = $args[1];
+if (count($args) > 2) { $path = $path . chr(0) . "ignored"; }
+$entries vector<string> = ["prior"];
+$calls = 0;
+try {
+    take($entries, $error, $ok) = fs_scan(once($calls, $path));
+    if ($ok) {
+        echo "ok|", count($entries), "|";
+        foreach ($entries as $name) { echo $name, chr(0); }
+    } else { echo $error->get_message(), "[", $error->get_file(), "]:", $error->get_line(); }
+} catch (Exception $failure) { echo "caught"; }
+finally {
+    echo "|finally:", count($entries), "|", $calls;
+    if (count($entries) === 1 && $entries[0] !== "prior") { echo ":", $entries[0]; }
+}

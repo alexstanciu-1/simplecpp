@@ -14,6 +14,7 @@ trait Llvm2_Filesystem
 		$service = match ($step->operation) {
 			'filesystem.read' => 'filesystem-read',
 			'filesystem.realpath' => 'filesystem-realpath',
+			'filesystem.scan_framed' => 'filesystem-scan-bridge',
 		};
 		if ($result?->type !== 'result_string' || !$path instanceof scalar_place || $path->type !== 'string'
 			|| ($step->declaration[0] ?? null) !== $service) {
@@ -23,6 +24,7 @@ trait Llvm2_Filesystem
 			match ($step->operation) {
 				'filesystem.read' => $this->filesystem_read_helper(),
 				'filesystem.realpath' => $this->filesystem_realpath_helper(),
+				'filesystem.scan_framed' => $this->filesystem_scan_bridge_helper(),
 			};
 		}
 		$type = $this->text_result_type();

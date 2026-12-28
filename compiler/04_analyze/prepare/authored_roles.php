@@ -109,9 +109,14 @@ final class Authored_Roles
 		$access['realpath'] = ['resolve_path_or_false', [$text], type_registry::specialize('result_or_false', $text), $resolve_services];
 		$resolve_count = count($access);
 		$access['fs_is_windows'] = ['is_windows', [], $bool, []];
+		$platform_count = count($access);
+		$access['fs_scan'] = ['scan_names', [$text], library_value::checked_strings->canonical(true),
+			['filesystem-scan-bridge', 'authored-result-vector-string']];
+		$access['scandir'] = ['scan_names_or_false', [$text], library_value::false_strings->canonical(true),
+			['filesystem-scan-bridge', 'authored-sentinel-vector-string']];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, count($access)];
+		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, count($access)];
 		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
@@ -132,6 +137,7 @@ final class Authored_Roles
 				'filesystem-measure' => 'metadata',
 				'filesystem-mutation' => 'path mutation',
 				'filesystem-realpath' => 'canonical path',
+				'filesystem-scan-bridge' => 'directory scan',
 				'authored-result-int' => 'write',
 				default => 'read',
 			};

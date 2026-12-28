@@ -275,7 +275,9 @@ final class type_availability
 		}
 		$this->runtime_filesystem_operations['func:filesystem_resolve_path'] = new runtime_function('filesystem_resolve_path', [$text],
 			$read, 'filesystem.realpath', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-realpath');
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-realpath');
+		$this->runtime_filesystem_operations['func:filesystem_scan_framed'] = new runtime_function('filesystem_scan_framed', [$text],
+			$read, 'filesystem.scan_framed', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-scan');
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
@@ -652,11 +654,11 @@ final class type_availability
 				'func:file_exists' => $flavor === flavor::php ? 'fs_exists' : null,
 				'func:basename', 'func:dirname', 'func:is_file', 'func:is_dir', 'func:is_link', 'func:rename', 'func:mkdir', 'func:rmdir'
 					=> $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
-				'func:file_get_contents', 'func:file_put_contents', 'func:filesize', 'func:filemtime', 'func:unlink', 'func:realpath'
+				'func:file_get_contents', 'func:file_put_contents', 'func:filesize', 'func:filemtime', 'func:unlink', 'func:realpath', 'func:scandir'
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

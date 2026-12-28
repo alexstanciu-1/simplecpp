@@ -107,6 +107,26 @@ final class Llvm2_Target
 		return $layout;
 	}
 
+	/** Match the verified Linux directory record and private iteration calls.
+	 * @return array<string,int>
+	 */
+	public static function filesystem_directory(): array
+	{
+		$facts = self::facts();
+		$layout = $facts['filesystem_directory'] ?? null;
+		$external = $facts['external'];
+		if ($layout !== ['record_length_offset' => 16, 'record_length_bytes' => 2, 'record_length_alignment' => 2,
+			'name_offset' => 19, 'errno_bytes' => 4, 'errno_alignment' => 4]
+			|| ($external['filesystem_scan_open'] ?? null) !== ['opendir', 'ptr', ['ptr']]
+			|| ($external['filesystem_scan_next'] ?? null) !== ['readdir', 'ptr', ['ptr']]
+			|| ($external['filesystem_scan_close'] ?? null) !== ['closedir', 'i32', ['ptr']]
+			|| ($external['filesystem_scan_errno'] ?? null) !== ['__errno_location', 'ptr', []]
+			|| ($external['find_byte'] ?? null) !== ['memchr', 'ptr', ['ptr', 'i32', 'i64']]) {
+			throw new \RuntimeException('Incompatible private Runtime 2 directory layout');
+		}
+		return $layout;
+	}
+
 	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
 	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
@@ -189,6 +209,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
+			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));
