@@ -1,4 +1,8 @@
+#define _GNU_SOURCE
 #include <limits.h>
+#include <errno.h>
+#include <locale.h>
+#include <math.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -338,4 +342,119 @@ _Static_assert(CR_COMMANDS_OUT_OF_SYNC == 2014 && CR_STMT_CLOSED == 2056 && CR_U
 
 double scpp_mysqli_stmt_typed_float(int64_t token, int64_t index) {
     return prepared_reader(token)->columns[index].real;
+}
+
+/* The direct stream borrows one Connector/C row until advance or clear. */
+union scpp_mysqli_direct_value { int64_t integer; double real; };
+
+struct scpp_mysqli_direct_reader {
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+    const unsigned long *lengths;
+    locale_t numeric_locale;
+    union scpp_mysqli_direct_value values[];
+};
+
+_Static_assert(_Generic(&mysql_use_result, MYSQL_RES *(*)(MYSQL *): 1, default: 0)
+    && _Generic(&mysql_fetch_row, MYSQL_ROW (*)(MYSQL_RES *): 1, default: 0)
+    && _Generic(&mysql_fetch_lengths, unsigned long *(*)(MYSQL_RES *): 1, default: 0)
+    && _Generic(&mysql_fetch_fields, MYSQL_FIELD *(*)(MYSQL_RES *): 1, default: 0), "Connector/C direct row ABI");
+
+static struct scpp_mysqli_direct_reader *direct_reader(int64_t token) {
+    return (struct scpp_mysqli_direct_reader *)(uintptr_t)token;
+}
+
+int64_t scpp_mysqli_direct_reader(int64_t width) {
+    if (width <= 0 || (uint64_t)width > (SIZE_MAX - sizeof(struct scpp_mysqli_direct_reader))
+        / sizeof(union scpp_mysqli_direct_value)) return 0;
+    return (int64_t)(uintptr_t)calloc(1, sizeof(struct scpp_mysqli_direct_reader)
+        + (size_t)width * sizeof(union scpp_mysqli_direct_value));
+}
+
+void scpp_mysqli_direct_dispose(int64_t token) {
+    struct scpp_mysqli_direct_reader *reader = direct_reader(token);
+    if (reader->numeric_locale) freelocale(reader->numeric_locale);
+    free(reader);
+}
+
+int64_t scpp_mysqli_direct_send(int64_t token, const char *sql, size_t count) {
+    return mysql_real_query(connection(token), sql, count) == 0;
+}
+
+int64_t scpp_mysqli_direct_fields(int64_t token) { return mysql_field_count(connection(token)); }
+int64_t scpp_mysqli_direct_more(int64_t token) { return mysql_more_results(connection(token)) != 0; }
+int64_t scpp_mysqli_direct_next_result(int64_t token) { return mysql_next_result(connection(token)); }
+
+int64_t scpp_mysqli_direct_use(int64_t token, int64_t db) {
+    struct scpp_mysqli_direct_reader *reader = direct_reader(token);
+    reader->result = mysql_use_result(connection(db));
+    return reader->result ? mysql_num_fields(reader->result) : -1;
+}
+
+int64_t scpp_mysqli_direct_clear(int64_t token) {
+    struct scpp_mysqli_direct_reader *reader = direct_reader(token);
+    if (!reader->result) return 0;
+    mysql_free_result(reader->result);
+    reader->result = NULL;
+    reader->row = NULL;
+    reader->lengths = NULL;
+    return 1;
+}
+
+static int direct_integer(const char *data, size_t length, int bit, int64_t *out) {
+    uint64_t magnitude = 0;
+    if (bit) {
+        if (length > 8 || (length == 8 && (unsigned char)data[0] >= 128)) return 0;
+        for (size_t i = 0; i < length; ++i) magnitude = (magnitude << 8) | (unsigned char)data[i];
+        *out = (int64_t)magnitude;
+        return 1;
+    }
+    const int negative = length && data[0] == '-';
+    const uint64_t limit = (uint64_t)INT64_MAX + (unsigned int)negative;
+    if (length == (size_t)negative) return 0;
+    for (size_t i = (size_t)negative; i < length; ++i) {
+        const unsigned int digit = (unsigned char)data[i] - (unsigned int)'0';
+        if (digit > 9 || magnitude > (limit - digit) / 10) return 0;
+        magnitude = magnitude * 10 + digit;
+    }
+    *out = magnitude == (uint64_t)INT64_MAX + 1 ? INT64_MIN :
+        negative ? -(int64_t)magnitude : (int64_t)magnitude;
+    return 1;
+}
+
+int64_t scpp_mysqli_direct_next(int64_t token, const char *codes, int64_t width) {
+    struct scpp_mysqli_direct_reader *reader = direct_reader(token);
+    reader->row = mysql_fetch_row(reader->result);
+    if (!reader->row) return 0;
+    reader->lengths = mysql_fetch_lengths(reader->result);
+    const MYSQL_FIELD *fields = mysql_fetch_fields(reader->result);
+    for (int64_t i = 0; i < width; ++i) {
+        const char *data = reader->row[i];
+        if (!data) continue;
+        const size_t count = reader->lengths[i];
+        if (codes[i] == 'i' && !direct_integer(data, count, fields[i].type == MYSQL_TYPE_BIT, &reader->values[i].integer))
+            return -2;
+        if (codes[i] == 'd') {
+            if (!reader->numeric_locale) {
+                reader->numeric_locale = newlocale(LC_NUMERIC_MASK, "C", NULL);
+                if (!reader->numeric_locale) return -3;
+            }
+            char *end;
+            errno = 0;
+            const double parsed = strtod_l(data, &end, reader->numeric_locale);
+            if (!count || end != data + count || errno || !isfinite(parsed)) return -2;
+            reader->values[i].real = parsed;
+        }
+    }
+    return 1;
+}
+
+int64_t scpp_mysqli_direct_null(int64_t token, int64_t index) { return direct_reader(token)->row[index] == NULL; }
+int64_t scpp_mysqli_direct_int(int64_t token, int64_t index) { return direct_reader(token)->values[index].integer; }
+double scpp_mysqli_direct_float(int64_t token, int64_t index) { return direct_reader(token)->values[index].real; }
+
+const char *scpp_mysqli_direct_string(int64_t token, int64_t index, int64_t *length) {
+    const struct scpp_mysqli_direct_reader *reader = direct_reader(token);
+    *length = (int64_t)reader->lengths[index];
+    return reader->row[index];
 }

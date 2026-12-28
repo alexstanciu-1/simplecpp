@@ -184,6 +184,18 @@ class MySqliConnection {
         $this->typed_cursor = move($empty);
     }
 
+    public function native_token(): int { return $this->token; }
+
+    public function send_direct(const string &$sql): bool {
+        return $this->command_status(db_native_direct_send($this->token, $sql));
+    }
+
+    public function finish_direct(int $number, const string &$message): void {
+        $this->detach_cursor();
+        $this->status_reported = $number === 0;
+        $this->failure($number, $message);
+    }
+
     public function host_errno(): int { return db_native_errno($this->token); }
     public function host_error(): string { return db_native_error($this->token); }
 

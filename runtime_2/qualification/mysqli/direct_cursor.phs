@@ -1,0 +1,57 @@
+function typed_consumer(mysqli_cursor $cursor): void {
+    if ($cursor->advance() === 1) { throw new Exception("stop reading"); }
+}
+
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$setup = $db->query("CREATE DATABASE IF NOT EXISTS scpp_direct_cursor");
+if ($db->errno !== 0 || is_success($setup)) { return 49; }
+$schema = $db->query("USE scpp_direct_cursor");
+if ($db->errno !== 0 || is_success($schema)) { return 50; }
+$probe = $db->query("CREATE OR REPLACE FUNCTION cursor_probe(i INT) RETURNS INT DETERMINISTIC BEGIN IF i=4 THEN SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO=1644,MESSAGE_TEXT='stream interrupted'; END IF; RETURN i; END");
+if ($db->errno !== 0 || is_success($probe)) { return 51; }
+$sets = $db->query("CREATE OR REPLACE PROCEDURE cursor_sets() BEGIN SELECT 1 UNION ALL SELECT 2; SELECT 3; END");
+if ($db->errno !== 0 || is_success($sets)) { return 52; }
+$bits = $db->query("CREATE OR REPLACE TABLE numbers (valid BIT(64), large BIT(64))");
+if ($db->errno !== 0 || is_success($bits)) { return 53; }
+$values = $db->query("INSERT INTO numbers VALUES (0x1234, 0x8000000000000000)");
+if ($db->errno !== 0 || is_success($values)) { return 54; }
+$status = verify_direct_cursor($db);
+if ($status !== 0) { return $status; }
+echo "streamed|";
+
+$layout = new mysqli_layout("iids");
+$cursor mysqli_cursor = db_open_typed_cursor($db,
+    "SELECT '-9223372036854775808', '9223372036854775807', '0x1.4p+0', 'a\0b'", $layout);
+if ($cursor->advance() !== 1 || $cursor->get_int(0) !== -9223372036854775807 - 1
+    || $cursor->get_int(1) !== 9223372036854775807 || $cursor->get_float(2) !== 1.25
+    || $cursor->get_string(3) !== "a\0b" || $cursor->advance() !== 0) { return 55; }
+
+$integer = new mysqli_layout("i");
+$floating = new mysqli_layout("d");
+$bit mysqli_cursor = $db->open_typed_cursor("SELECT valid FROM numbers", $integer);
+if ($bit->advance() !== 1 || $bit->get_int(0) !== 4660 || $bit->advance() !== 0) { return 56; }
+$bad_ints vector<string> = ["SELECT large FROM numbers", "SELECT ' 1'", "SELECT '+1'", "SELECT '1x'", "SELECT '1\0x'", "SELECT ''"];
+foreach ($bad_ints as $sql) {
+    $bad mysqli_cursor = $db->open_typed_cursor($sql, $integer);
+    if ($bad->advance() !== -1 || $bad->errno !== 1264 || $db->errno !== 1264 || $bad->close()) { return 57; }
+}
+$bad_floats vector<string> = ["SELECT '1.2\0x'", "SELECT '1.2 '", "SELECT '1,2'", "SELECT 'inf'", "SELECT 'nan'", "SELECT '1e1000'", "SELECT '1e-1000'"];
+foreach ($bad_floats as $sql) {
+    $bad_float mysqli_cursor = $db->open_typed_cursor($sql, $floating);
+    if ($bad_float->advance() !== -1 || $bad_float->errno !== 1264 || $db->errno !== 1264 || $bad_float->close()) { return 58; }
+}
+if (is_success($db->open_typed_cursor("DO 0", $integer)) || $db->errno !== 2036
+    || $db->error !== "typed cursor requires a result set") { return 59; }
+if (is_success($db->open_typed_cursor("SELECT 1, 2", $integer)) || $db->errno !== 2036
+    || $db->error !== "typed cursor layout must match projection width") { return 60; }
+echo "counted|ranges|";
+$drop = $db->query("DROP DATABASE scpp_direct_cursor");
+if ($db->errno !== 0 || is_success($drop)) { return 61; }
+$pending mysqli_cursor = $db->open_typed_cursor("SELECT 9 UNION ALL SELECT 10", $integer);
+$alias = $pending;
+if ($pending->advance() !== 1) { return 62; }
+$db->close();
+if ($alias->advance() !== -1 || $alias->errno !== 2056 || $db->errno !== 2056
+    || $alias->error !== "connection closed during streaming" || $alias->close()) { return 63; }
+echo "alias";

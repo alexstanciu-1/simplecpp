@@ -24,6 +24,7 @@ class MySqliTypedCursor {
     private ?MySqliStatement $statement;
     private int $token = 0;
     private int $reader = 0;
+    private int $direct_reader = 0;
     private string $codes = "";
     private bool $active = false;
     private bool $positioned = false;
@@ -36,6 +37,31 @@ class MySqliTypedCursor {
         $this->token = $token;
         $this->codes = $codes;
         $this->active = true;
+    }
+
+    public function prepare_direct(MySqliConnection $connection, const string &$codes): void {
+        $this->connection = $connection;
+        $this->token = $connection->native_token();
+        $this->codes = $codes;
+        $this->direct_reader = db_native_direct_reader(strlen($codes));
+    }
+
+    public function open_direct(): bool {
+        $this->active = true;
+        if (db_native_direct_fields($this->token) === 0) {
+            $this->fail(2036, "typed cursor requires a result set");
+            return false;
+        }
+        $width = db_native_direct_use($this->direct_reader, $this->token);
+        if ($width < 0) {
+            $this->record_direct_error();
+            return false;
+        }
+        if ($width !== strlen($this->codes)) {
+            $this->fail(2036, "typed cursor layout must match projection width");
+            return false;
+        }
+        return true;
     }
 
     public function selects_statement(int $token): bool { return $this->active && $this->token === $token; }
@@ -92,11 +118,48 @@ class MySqliTypedCursor {
         }
     }
 
+    private function record_direct_error(): void {
+        if ($this->errno === 0) {
+            $number = db_native_errno($this->token);
+            if ($number !== 0) { $this->fail($number, db_native_error($this->token)); }
+        }
+    }
+
+    private function drain_direct(): void {
+        while (true) {
+            if (db_native_direct_clear($this->direct_reader) !== 0) { $this->record_direct_error(); }
+            if (db_native_direct_more($this->token) === 0) { break; }
+            $next = db_native_direct_next_result($this->token);
+            if ($next !== 0) {
+                if ($next > 0) { $this->record_direct_error(); }
+                break;
+            }
+            if (db_native_direct_fields($this->token) !== 0
+                && db_native_direct_use($this->direct_reader, $this->token) < 0) {
+                $this->record_direct_error();
+                break;
+            }
+        }
+    }
+
+    private function dispose_direct(): void {
+        if ($this->direct_reader !== 0) {
+            db_native_direct_dispose($this->direct_reader);
+            $this->direct_reader = 0;
+        }
+    }
+
     public function close(): bool {
         if (!$this->active) { return $this->errno === 0; }
         $this->active = false;
         $this->positioned = false;
         $connection = $this->connection;
+        if ($this->direct_reader !== 0) {
+            $this->drain_direct();
+            $this->dispose_direct();
+            if ($connection !== null) { $connection->finish_direct($this->errno, $this->error); }
+            return $this->errno === 0;
+        }
         if ($connection !== null) { $connection->detach_cursor(); }
         $this->drain();
         if ($this->reader !== 0) {
@@ -113,21 +176,28 @@ class MySqliTypedCursor {
     }
 
     public function invalidate(): void {
-        $this->fail(2056, "statement closed during streaming");
+        $this->fail(2056, $this->direct_reader !== 0 ? "connection closed during streaming" : "statement closed during streaming");
         $this->close();
     }
 
-    public function __destruct() { $this->close(); }
+    public function __destruct() {
+        $this->close();
+        $this->dispose_direct();
+    }
 
     public function advance(): int {
         if (!$this->active) { return $this->errno === 0 ? 0 : -1; }
         $this->positioned = false;
-        $next = db_native_stmt_typed_next($this->reader);
+        $direct = $this->direct_reader !== 0;
+        $next = $direct ? db_native_direct_next($this->direct_reader, $this->codes, strlen($this->codes))
+            : db_native_stmt_typed_next($this->reader);
+        if ($direct) { db_cursor_require_locale($next !== -3); }
         if ($next === 1) {
             $this->positioned = true;
             return 1;
         }
         if ($next === -2) { $this->fail(1264, "value out of range for typed cursor slot"); }
+        elseif ($direct) { $this->record_direct_error(); }
         elseif ($next < 0 && $this->errno === 0) { $this->host_failure(); }
         return $this->close() ? 0 : -1;
     }
@@ -136,28 +206,36 @@ class MySqliTypedCursor {
         db_cursor_require_position($this->positioned);
         db_cursor_require_index($index >= 0 && $index < strlen($this->codes));
         if ($kind !== 0) {
-            db_cursor_require_kind((int)$this->codes[$index] === $kind && db_native_stmt_reader_null($this->reader, $index) === 0);
+            db_cursor_require_kind((int)$this->codes[$index] === $kind && !$this->slot_null($index));
         }
+    }
+
+    private function slot_null(int $index): bool {
+        return $this->direct_reader !== 0 ? db_native_direct_null($this->direct_reader, $index) !== 0
+            : db_native_stmt_reader_null($this->reader, $index) !== 0;
     }
 
     public function is_null(int $index): bool {
         $this->check_slot($index, 0);
-        return db_native_stmt_reader_null($this->reader, $index) !== 0;
+        return $this->slot_null($index);
     }
 
     public function get_int(int $index): int {
         $this->check_slot($index, 105);
-        return db_native_stmt_typed_int($this->reader, $index);
+        return $this->direct_reader !== 0 ? db_native_direct_int($this->direct_reader, $index)
+            : db_native_stmt_typed_int($this->reader, $index);
     }
 
     public function get_float(int $index): float {
         $this->check_slot($index, 100);
-        return db_native_stmt_typed_float($this->reader, $index);
+        return $this->direct_reader !== 0 ? db_native_direct_float($this->direct_reader, $index)
+            : db_native_stmt_typed_float($this->reader, $index);
     }
 
     public function get_string(int $index): string {
         $this->check_slot($index, 115);
-        return db_native_stmt_typed_string($this->reader, $index);
+        return $this->direct_reader !== 0 ? db_native_direct_string($this->direct_reader, $index)
+            : db_native_stmt_typed_string($this->reader, $index);
     }
 }
 
@@ -193,6 +271,32 @@ export function db_statement_open_typed_cursor(const mysqli_stmt &$stmt, const m
     $ready = false;
     try {
         $ready = $owner->bind();
+        if (!$ready) { return false_sentinel; }
+        $cursor mysqli_cursor;
+        $cursor->adopt($owner);
+        return move($cursor);
+    } finally {
+        if (!$ready) { $owner->close(); }
+    }
+}
+
+export function db_open_typed_cursor(const mysqli &$db, const string &$sql, const mysqli_layout &$layout): result_or_false<mysqli_cursor> {
+    $connection = mysqli::owner($db);
+    if ($connection === null || !$connection->live()) { return false_sentinel; }
+
+    $projection = mysqli_layout::owner($layout);
+    db_cursor_require_layout($projection !== null);
+    if ($projection === null) { return false_sentinel; }
+    $owner = new MySqliTypedCursor();
+    $codes = $projection->codes;
+    $owner->prepare_direct($connection, $codes);
+    if (!$connection->send_direct($sql)) { return false_sentinel; }
+
+    $connection->attach_cursor($owner);
+    $connection->statement_failed();
+    $ready = false;
+    try {
+        $ready = $owner->open_direct();
         if (!$ready) { return false_sentinel; }
         $cursor mysqli_cursor;
         $cursor->adopt($owner);

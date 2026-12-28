@@ -699,12 +699,12 @@ final class Authored_Roles
 		$count = count($package->exports);
 		if ($count >= 35) $records['mysqli_stmt'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($count >= 28) $records[Library_Inline_Record::MYSQLI_STATUS] = Library_Inline_Record::MYSQLI_STATUS_HEADER;
-		if ($count === 46) {
+		if ($count >= 46) {
 			$records['mysqli_cursor'] = $records['mysqli_layout'] = ['storage'=>Library_Opaque_Record::STORAGE];
 			ksort($records);
 			if (!in_array(Runtime_Requirements::MYSQLI_CURSOR, $package->services ?? [], true)) throw $invalid;
 		}
-		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46], true)
+		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47], true)
 			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
 		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
 		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
@@ -755,7 +755,7 @@ final class Authored_Roles
 			];
 			if ($count >= 36) $operations['db_statement_get_result'] = [[$stmt], ['stmt'],
 				aggregate_result_type_definition::of('result_or_false', $rows), 1];
-			if ($count === 46) {
+			if ($count >= 46) {
 				$cursor = Library_Opaque_Record::installed_type('mysqli_cursor', $package->nominal_headers) ?? throw $invalid;
 				$layout = Library_Opaque_Record::installed_type('mysqli_layout', $package->nominal_headers) ?? throw $invalid;
 				$truth = type_bool::instance();
@@ -772,6 +772,8 @@ final class Authored_Roles
 					'db_cursor_errno'=>[[$cursor], ['cursor'], $word, 1],
 					'db_cursor_error'=>[[$cursor], ['cursor'], $text, 1],
 				];
+				if ($count === 47) $operations['db_open_typed_cursor'] = [[$db, $text, $layout], ['db', 'sql', 'layout'],
+					aggregate_result_type_definition::of('result_or_false', $cursor), 7];
 			}
 		}
 		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {

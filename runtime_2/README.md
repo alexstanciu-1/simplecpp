@@ -762,6 +762,11 @@ diagnostics, and their general `db_*` equivalents. A successful advance
 publishes one row. The cursor reserves its connection until EOF, explicit
 close, or final release. Returned strings retain their counted bytes.
 
+The direct typed-cursor generation adds PHP `mysqli::open_typed_cursor` and
+the general `db_open_typed_cursor`. Direct reads stream one Connector/C
+text-protocol row per advance. They validate complete numeric cells and
+share the same getters, connection reservation, and counted string ownership.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

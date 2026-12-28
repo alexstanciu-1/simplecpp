@@ -1,0 +1,17 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$cursor mysqli_cursor = $db->open_typed_cursor("SELECT '1.25'", new mysqli_layout("d"));
+$prior = 2.5;
+try {
+    try {
+        if ($cursor->advance() === 1) { $prior = $cursor->get_float(0); }
+        echo "completed|";
+    } finally {
+        if ($prior === 2.5 && $cursor->close()) {
+            $retry mysqli_cursor = $db->open_typed_cursor("SELECT 17", new mysqli_layout("i"));
+            if ($retry->advance() === 1 && $retry->get_int(0) === 17 && $retry->close()) { echo "prior|retry"; }
+        }
+    }
+} catch (Exception $expected) {
+    echo "caught";
+}

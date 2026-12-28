@@ -697,6 +697,19 @@ final class type_availability
 			'stmt_free_checked'=>[[$word], $word, 0, 0],
 			'stmt_more_results'=>[[$word], $word, 0, 0],
 			'stmt_next_result'=>[[$word], $word, 0, 0],
+			'direct_reader'=>[[$word], $word, 0, 0],
+			'direct_dispose'=>[[$word], type_void::instance(), 0, 0],
+			'direct_send'=>[[$word, $text], $word, 2, 0],
+			'direct_fields'=>[[$word], $word, 0, 0],
+			'direct_more'=>[[$word], $word, 0, 0],
+			'direct_next_result'=>[[$word], $word, 0, 0],
+			'direct_use'=>[[$word, $word], $word, 0, 0],
+			'direct_clear'=>[[$word], $word, 0, 0],
+			'direct_next'=>[[$word, $text, $word], $word, 2, 0],
+			'direct_null'=>[[$word, $word], $word, 0, 0],
+			'direct_int'=>[[$word, $word], $word, 0, 0],
+			'direct_float'=>[[$word, $word], type_float64::instance(), 0, 0],
+			'direct_string'=>[[$word, $word], $text, 0, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -765,7 +778,7 @@ final class type_availability
 				default => null,
 			},
 			'method' => match ($name) {
-				'query', 'prepare', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
+				'query', 'prepare', 'open_typed_cursor', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
 				default => null,
 			},
 			'field' => match ($name) {

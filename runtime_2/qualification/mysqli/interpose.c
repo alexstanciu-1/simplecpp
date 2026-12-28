@@ -1,5 +1,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +20,9 @@ static const char *deny_cursor_overflow;
 static int cursor_armed;
 static MYSQL_STMT *cursor_result;
 static unsigned cursor_binds, cursor_drains, cursor_stores;
+static int direct_cursor_trace, deny_direct_locale;
+static unsigned direct_used, direct_freed, direct_buffered, direct_prepared;
+static MYSQL_RES *direct_result;
 static const char *prepared_fault;
 static MYSQL_RES *prepared_meta;
 static MYSQL_STMT *prepared_result;
@@ -30,6 +35,8 @@ __attribute__((constructor)) static void activate(void) {
     deny_registration = getenv("SCPP_MYSQLI_STATEMENT_ALLOCATION") != NULL;
     statements = deny_registration || getenv("SCPP_MYSQLI_STATEMENTS") != NULL;
     deny_cursor_overflow = getenv("SCPP_MYSQLI_CURSOR_ALLOCATION");
+    direct_cursor_trace = getenv("SCPP_MYSQLI_DIRECT_TRACE") != NULL;
+    deny_direct_locale = getenv("SCPP_MYSQLI_DIRECT_LOCALE") != NULL;
     prepared_fault = getenv("SCPP_MYSQLI_PREPARED_ALLOCATION");
 }
 
@@ -118,7 +125,29 @@ void mysql_close(MYSQL *db) {
     next(db);
 }
 
+locale_t newlocale(int mask, const char *name, locale_t base) {
+    if (deny_direct_locale && mask == LC_NUMERIC_MASK && !strcmp(name, "C")) {
+        deny_direct_locale = 0;
+        errno = ENOMEM;
+        return NULL;
+    }
+    locale_t (*next)(int, const char *, locale_t) = dlsym(RTLD_NEXT, "newlocale");
+    return next(mask, name, base);
+}
+
+MYSQL_RES *mysql_use_result(MYSQL *db) {
+    MYSQL_RES *(*next)(MYSQL *) = dlsym(RTLD_NEXT, "mysql_use_result");
+    MYSQL_RES *rows = next(db);
+    if (direct_cursor_trace && rows) {
+        if (direct_result) _Exit(87);
+        direct_result = rows;
+        ++direct_used;
+    }
+    return rows;
+}
+
 MYSQL_RES *mysql_store_result(MYSQL *db) {
+    if (direct_cursor_trace) ++direct_buffered;
     MYSQL_RES *(*next)(MYSQL *) = dlsym(RTLD_NEXT, "mysql_store_result");
     MYSQL_RES *rows = next(db);
     if (rows && ++stored == 2 && deny_allocation) armed = 1;
@@ -126,6 +155,10 @@ MYSQL_RES *mysql_store_result(MYSQL *db) {
 }
 
 void mysql_free_result(MYSQL_RES *rows) {
+    if (direct_cursor_trace && rows && rows == direct_result) {
+        direct_result = NULL;
+        ++direct_freed;
+    }
     void (*next)(MYSQL_RES *) = dlsym(RTLD_NEXT, "mysql_free_result");
     if (rows) ++freed;
     if (rows && rows == prepared_meta) {
@@ -181,6 +214,7 @@ MYSQL_RES *mysql_stmt_result_metadata(MYSQL_STMT *stmt) {
 }
 
 int mysql_stmt_store_result(MYSQL_STMT *stmt) {
+    if (direct_cursor_trace) ++direct_prepared;
     int (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_store_result");
     const int result = next(stmt);
     if (deny_cursor_overflow) ++cursor_stores;
@@ -226,6 +260,10 @@ __attribute__((destructor)) static void finish(void) {
         fprintf(stderr, "%u statements %u statement closes %u connection closes %d allocation denials\n",
             statement_opens, statement_closes, closes, failures);
         if (statement_opens != statement_closes) _Exit(83);
+    }
+    if (direct_cursor_trace) {
+        fprintf(stderr, "%u/%u direct results %u buffered %u statement stores\n",
+            direct_freed, direct_used, direct_buffered, direct_prepared);
     }
     if (deny_cursor_overflow) {
         fprintf(stderr, "%u binds %u drains %u stores %d allocation denials\n",

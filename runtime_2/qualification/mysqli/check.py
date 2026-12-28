@@ -24,6 +24,9 @@ parser.add_argument('--native-prepared-allocation', type=Path)
 parser.add_argument('--native-typed-cursor', type=Path)
 parser.add_argument('--native-cursor-diagnostics', type=Path)
 parser.add_argument('--native-cursor-allocation', type=Path)
+parser.add_argument('--native-direct-cursor', type=Path)
+parser.add_argument('--native-direct-locale', type=Path)
+parser.add_argument('--prior-prepared-cursors', type=Path)
 parser.add_argument('--prior-prepared-results', type=Path)
 parser.add_argument('--prior-statements', type=Path)
 parser.add_argument('--prior-transactions', type=Path)
@@ -115,6 +118,9 @@ prepared_allocation = app('mysqli prepared allocation', (here/'prepared_allocati
 typed_cursor = app('mysqli typed cursor', (here/'typed_cursor.phs').read_text())
 cursor_allocation = app('mysqli cursor allocation', (here/'cursor_allocation.phs').read_text())
 cursor_diagnostics = app('mysqli cursor diagnostics', (here/'cursor_diagnostics.phs').read_text())
+direct_cursor = app('mysqli direct cursor', (here/'direct_cursor.phs').read_text(), sources=['main.phs', 'direct.phs'])
+shutil.copyfile(here/'direct_cursor_rows.phs', direct_cursor/'direct.phs')
+direct_locale = app('mysqli direct cursor locale', (here/'direct_cursor_locale.phs').read_text())
 original = json.loads(catalog.read_bytes())
 assert 'mysqli' not in original['modules']
 run(launch, 'check', project, code=1, stderr=b'Unknown submodule: runtime::mysqli')
@@ -136,6 +142,8 @@ assert report['functions']['db_statement_get_result']['result'] == 'result_or_fa
 assert report['functions']['db_cursor_get_float']['result'] == 'float64'
 assert report['functions']['db_cursor_get_float']['abi'] == 'ordinary-opaque-record-v1'
 assert report['functions']['db_statement_open_typed_cursor']['result'] == 'result_or_false<mysqli_cursor>'
+assert report['functions']['db_open_typed_cursor']['result'] == 'result_or_false<mysqli_cursor>'
+assert report['functions']['db_open_typed_cursor']['abi'] == 'ordinary-opaque-record-v1'
 assert 'mysqli-prepared-cursor-v1' in report['services']
 assert 'boxed-table-archive-v1' not in report['services']
 assert 'composed-elements' in report['services']
@@ -220,11 +228,28 @@ def check_cursor_diagnostics(executable, sock):
         assert (seen.returncode, seen.stdout, seen.stderr) == (1, b'finally|', message + b'\n'), seen
 
 
+def check_direct_cursor(executable, sock):
+    trace = b'31/31 direct results 0 buffered 0 statement stores\n'
+    assert run(executable, sock, stderr=trace,
+               extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_DIRECT_TRACE':'1'}) == b'streamed|counted|ranges|alias'
+
+
+def check_direct_locale(executable, sock):
+    trace = b'cannot create numeric locale\n2/2 direct results 0 buffered 0 statement stores\n'
+    assert run(executable, sock, code=1, stderr=trace, extra_env={
+        'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_DIRECT_TRACE':'1', 'SCPP_MYSQLI_DIRECT_LOCALE':'1',
+    }) == b'prior|retry'
+
+
 sources = stage/'mysqli'
 moved = sources.rename(work/'detached authoring source')
 try:
     with database() as sock:
         cursor_trace = b'streamed|drained|alias|range|multi|final|counted'
+        if args.native_direct_locale:
+            check_direct_locale(args.native_direct_locale.resolve(), sock)
+        if args.native_direct_cursor:
+            check_direct_cursor(args.native_direct_cursor.resolve(), sock)
         if args.native_typed_cursor:
             assert run(args.native_typed_cursor.resolve(), sock) == cursor_trace
         if args.native_cursor_diagnostics:
@@ -246,6 +271,8 @@ try:
         if args.native_prepared_allocation:
             prepared_denial(args.native_prepared_allocation.resolve(), sock, native=True)
         for mode in ('debug', 'release'):
+            check_direct_cursor(build(direct_cursor, archive, mode), sock)
+            check_direct_locale(build(direct_locale, archive, mode), sock)
             assert run(build(typed_cursor, archive, mode), sock) == cursor_trace
             check_cursor_diagnostics(build(cursor_diagnostics, archive, mode), sock)
             assert run(build(cursor_allocation, archive, mode), sock, code=1,
@@ -312,6 +339,8 @@ if (db_cursor_advance($cursor) !== 1 || db_cursor_get_int($cursor, 0) !== -12 ||
 $cell = db_cursor_get_string($cursor, 2);
 if (db_cursor_is_null($cursor, 2) || strlen($cell) !== 3 || (int)$cell[1] !== 0 || (int)$cell[2] !== 255) { return 75; }
 if (!db_cursor_close($cursor) || db_cursor_advance($cursor) !== 0) { return 76; }
+$direct mysqli_cursor = db_open_typed_cursor($db, $sql, $layout);
+if (db_cursor_advance($direct) !== 1 || db_cursor_get_float($direct, 1) !== 1.25 || !db_cursor_close($direct)) { return 77; }
 echo "detached|typed";
 ''', dependencies={'runtime-mysqli':{'path':str(detached)}})
         assert run(build(detached_cursor, detached/generation/archive.name), sock) == b'detached|typed'
@@ -353,6 +382,8 @@ reject(lambda data: data['functions']['db_statement_get_result'].update(result='
        b'Incompatible Runtime 2 mysqli exports')
 reject(lambda data: data['functions']['db_cursor_get_float']['parameters'][0].update(type='opaque<mysqli_layout>'),
        b'Invalid exported signature')
+reject(lambda data: data['functions']['db_open_typed_cursor']['parameters'][2].update(type='opaque<mysqli_cursor>'),
+       b'Incompatible Runtime 2 mysqli exports')
 damaged = archive.read_bytes()
 try:
     archive.write_bytes(b'changed')
@@ -378,8 +409,8 @@ for name, text, failure, options in (
      b'Unknown method', {}),
     ('deferred bound slots', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT ?"); $n = 1; $stmt->bind_param("i", $n);',
      b'Unknown method', {}),
-    ('deferred direct typed cursor', '$db = new mysqli(); $db->open_typed_cursor("SELECT 1", new mysqli_layout("i"));',
-     b'Unknown method', {}),
+    ('private direct reader', 'db_native_direct_reader(1);', b'Unknown function: db_native_direct_reader', {}),
+    ('direct cursor missing layout', '$db = new mysqli(); $db->open_typed_cursor("SELECT 1");', b'Argument count mismatch', {}),
     ('deferred dynamic cursor advance', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $cursor mysqli_cursor = $stmt->open_typed_cursor(new mysqli_layout("i")); $row = 0; $cursor->next($row);',
      b'Unknown method', {}),
     ('private cursor check', 'db_cursor_require_nonempty(true);', b'Unknown function: db_cursor_require_nonempty', {}),
@@ -465,6 +496,21 @@ if args.prior_prepared_results:
     finally:
         selection.write_bytes(selected)
 
+if args.prior_prepared_cursors:
+    prior = args.prior_prepared_cursors.resolve()
+    old = (prior/'module.json').read_bytes()
+    pin = json.loads(old)['publication']
+    shutil.copytree(prior/pin, package/pin, dirs_exist_ok=True)
+    old_report = json.loads((package/pin/'interface.json').read_bytes())
+    old_archive, = old_report['archives']
+    try:
+        selection.write_bytes(old)
+        build(typed_cursor, package/pin/(old_archive + '.a'))
+        absent_role = app('prior prepared cursor lacks direct role', 'db_open_typed_cursor();')
+        run(launch, 'check', absent_role, code=1, stderr=b'Unknown function: db_open_typed_cursor')
+    finally:
+        selection.write_bytes(selected)
+
 numeric = app('unrelated numeric client', 'echo 42;', dependencies={'runtime':{'modules':['numeric']}})
 assert run(build(numeric)) == b'42'
-print('mysqli detached results, prepared typed cursors, allocation rollback and prior pins verified')
+print('mysqli detached results, prepared and direct typed cursors, allocation rollback and prior pins verified')
