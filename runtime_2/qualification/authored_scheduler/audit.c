@@ -52,12 +52,6 @@ void probe_abandon(void)
     ++abandoned;
 }
 
-void probe_wait_failed(void)
-{
-    fputs("private scheduler wait failed\n", stderr);
-    exit(65);
-}
-
 void *scpp_r2_word_alloc(uint64_t bytes)
 {
     trace("allocate");

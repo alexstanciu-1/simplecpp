@@ -132,8 +132,10 @@ catalog in the same SDK. Builds link the scheduler archive only when the lowered
 application requests it.
 
 The [installed qualification](qualification/authored_scheduler/check_sdk.py)
-uses unchanged managed fixtures. Release activation still depends on resolving
-the [permanent host wait failure behavior](../specs/planning/runtime_2_installed_cooperative_archive.md).
+uses unchanged managed fixtures. A permanent host wait failure cancels the
+pending async frames and raises a checked error to the synchronous caller.
+Its destination remains unchanged and normal catch and finally rules apply.
+See the [wait behavior comparison](../specs/planning/runtime_2_installed_cooperative_archive.md).
 
 ## Installed checked sparse cursors
 

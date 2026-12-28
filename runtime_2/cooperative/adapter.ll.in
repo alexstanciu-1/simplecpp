@@ -6,11 +6,7 @@
 
 declare ptr @malloc(i64)
 declare void @free(ptr)
-declare void @exit(i32) noreturn
-declare i64 @write(i32, ptr, i64)
 declare void @llvm.trap() noreturn
-
-@wait.failure = private constant [34 x i8] c"runtime_2 cooperative wait failed\0A"
 
 declare hidden { i64, i64 } @authored_timer_ready(i64)
 declare hidden { i64, i64 } @authored_arm_timer(ptr, ptr, i64, i64)
@@ -154,15 +150,13 @@ retire:
   %token.pending = load i64, ptr %loop
   %pending = inttoptr i64 %token.pending to ptr
   call void @retire_chain(ptr %pending, ptr %root)
-  call i64 @write(i32 2, ptr @wait.failure, i64 34)
-  call void @exit(i32 1)
-  unreachable
+  ret { i64, i64 } { i64 0, i64 2 }
 invalid:
   call void @llvm.trap()
   unreachable
 }
 
-; Retire the direct frames before ending an unrecoverable staged host wait.
+; Cancel the direct frames before the synchronous waiter receives its host failure.
 ; The generated producer owns the cleanup cases. This bridge only walks links.
 define internal void @retire_chain(ptr %pending, ptr %root) {
   br label %select

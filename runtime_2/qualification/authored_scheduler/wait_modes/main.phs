@@ -1,6 +1,14 @@
 $mode=cli_argc()-1;
+if ($mode === 3) {echo async_wait(nested_wait()); return 0;}
+$destination=37;
 $delay=$mode === 0 ? 37 : ($mode === 1 ? 86400003 : 9223372036854775807);
 try {
-    try {echo async_wait(parent($delay, $mode === 1));}
-    catch (Exception $error) {echo "C[",$error->get_message(),"]";}
-} finally {echo "caller-finally";}
+    try {$destination=async_wait(parent($delay, $mode === 1));}
+    catch (Exception $error) {
+        $message=$error->get_message();
+        echo "C[",$message,"]";
+        if ($message === "runtime_2 cooperative wait failed" && ($error->get_file() !== "" || $error->get_line() !== 0)) {
+            echo "unexpected error origin";
+        }
+    }
+} finally {echo "caller-finally:",$destination;}

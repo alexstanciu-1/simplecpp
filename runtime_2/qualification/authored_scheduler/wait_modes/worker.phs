@@ -22,3 +22,14 @@ async function parent(int $delay, bool $replace): int {
     $answer=await child($delay, $replace);
     return $answer+$branch->id;
 }
+
+async function nested_wait(): int {
+    echo "O";
+    $word=13;
+    try {$word=async_wait(child(1, false));}
+    catch (Exception $error) {echo "C[",$error->get_message(),"]";}
+    finally {echo "nested-finally:",$word;}
+    await async_sleep_ms(2);
+    echo "P";
+    return 7;
+}

@@ -138,9 +138,8 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, 
         native = installed_build(launcher, project)
         ordinary = run(native)
         assert ordinary.stdout == b'N1N2FR2D2D1C[old]caller-finally' and not ordinary.stderr, ordinary
-        # The existing private host wait retires frames before the synchronous finally can run.
-        faulted = run(native, expected=1, env={'LD_PRELOAD': str(fault)})
-        assert (faulted.stdout, faulted.stderr) == (b'N1N2FD2D1', b'runtime_2 cooperative wait failed\n'), faulted
+        faulted = run(native, env={'LD_PRELOAD': str(fault)})
+        assert (faulted.stdout, faulted.stderr) == (b'N1N2FD2D1C[runtime_2 cooperative wait failed]caller-finally', b''), faulted
 
 
 

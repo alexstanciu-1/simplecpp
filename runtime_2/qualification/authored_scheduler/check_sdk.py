@@ -86,6 +86,18 @@ $table mixed=[]; $table["selected"]=async_wait(number()); echo (int)$table["sele
         assert installed.run(launcher, 'run', ordinary).stdout == b'84'
     finally:
         archive.write_bytes(contents)
+    stale = json.dumps(dict(receipt, format='private-runtime-2-cooperative-archive-v1')).encode()
+    stale_hash = hashlib.sha256(stale).hexdigest()
+    stale_generation = selection.parent / stale_hash
+    stale_generation.mkdir()
+    (stale_generation / 'interface.json').write_bytes(stale)
+    (stale_generation / archive.name).hardlink_to(archive)
+    try:
+        selection.write_text(stale_hash+'\n')
+        installed.rejected(launcher, full, b'Incompatible private Runtime 2 cooperative interface')
+    finally:
+        selection.write_text(pin)
+
     assert installed.run(launcher, 'run', full).stdout == installed.SUCCESS
     installed.check_manifest(full, 'debug', archive, pin)
     installed.check_host_fault(launcher, work, caller_finally=True)

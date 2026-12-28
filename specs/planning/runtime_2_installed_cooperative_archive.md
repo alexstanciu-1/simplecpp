@@ -42,12 +42,8 @@ or cold damaged archive, missing file, malformed receipt, or mismatched
 target rejects before link, and restoring the exact input makes the same
 source runnable again.
 
-A permanent host wait failure retains the earlier private fail-stop scope.
-The adapter restores the previous scheduler activation and retires the
-pending frame followed by its waiting parents. The staged trial then reports
-the wait failure and exits. Injected EINVAL against an ordinarily linked
-executable verified both the root and child/parent retirement traces. Recovery or propagation to the synchronous
-caller's own cleanup remains open before public activation. Neither this
+The initial private wait behavior retired the pending frame followed by its
+waiting parents, then exited. This baseline is recorded below. Neither this
 archive nor its compiler catalog is a default installation.
 
 ## Ordinary SDK activation
@@ -66,7 +62,7 @@ and finally. The qualified Linux preview's `nanosleep` observes an injected
 runs caller finally and exits 0. The installed Runtime 2 path observes `EINVAL`
 from `clock_nanosleep`, retires the child then parent, reports
 `runtime_2 cooperative wait failed` and exits 1 before synchronous finally.
-This remains an Alpha gate.
+This was the baseline Alpha gate.
 
 ## Bounded timer failure comparison
 
@@ -78,7 +74,7 @@ ordinary installed Runtime 2 launcher. Its real mode delegates 37 ms and 11 ms
 waits to each host library. The other modes intercept only those binaries'
 wait calls. The probe records `clock_gettime` calls separately.
 
-| Mode | Native preview observations | Runtime 2 observations |
+| Mode | Native preview observations | Initial Runtime 2 observations |
 | --- | --- | --- |
 | Real waits | 37 ms then 11 ms, original error observed, leaf and parent retire, synchronous finally runs | Same request lengths and source effects |
 | Repeated EINTR | 86400 s, 9,000,123 ns, 4,000,456 ns, 3 ms, then the separate 11 ms timer | Same requests, replacement error and finally |
@@ -93,7 +89,23 @@ when a permanent wait error terminates it, even after EINTR. It resumes only
 after attempting the remaining chunks. For INT64_MAX milliseconds, repeating
 that behavior under continuous immediate failure would attempt
 106,751,991,168 host calls before resuming. Skipping future chunks after one
-error changes the later-successful-chunk trace. This baseline evidence predates the approved policy change. Alpha will
-propagate a checked wait error through normal caller unwinding on permanent
-host failure, preserving the prior destination and running synchronous
-finally. Implementing and qualifying that behavior remains a promotion gate.
+error changes the later-successful-chunk trace.
+
+## Approved Runtime 2 wait policy
+
+A permanent host wait failure restores the prior scheduler activation and
+retires the selected frame followed by its waiting parents. Frame retirement
+drops active owned values and saved errors. A suspended producer's finally
+body does not resume, and pending async return or throw state is canceled.
+The synchronous waiter receives an owned, originless `Exception` with message
+`runtime_2 cooperative wait failed`. Its ordinary catch and finally execute.
+A failed attempt to acquire the exception uses the existing allocation failure
+path after frame retirement. No destination is committed on either failure.
+A surrounding scheduler can catch a nested synchronous wait's error and then
+suspend again on its own activation.
+
+Normal success and EINTR retry behavior are unchanged. The checked error
+bounds permanent failures to the first failed host call, including an
+INT64_MAX timer. The revised private archive receipt rejects the original
+fail-stop archive. Use `--fail-stop` with the bounded comparison to reproduce
+the baseline on its original SDK.

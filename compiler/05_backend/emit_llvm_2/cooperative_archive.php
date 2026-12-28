@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Resolve the application-only direct task archive selected by the staged installer. */
 final class Llvm2_Cooperative_Archive
 {
-	private const string FORMAT = 'private-runtime-2-cooperative-archive-v1';
+	private const string FORMAT = 'private-runtime-2-cooperative-archive-v2';
 
 	public static function root(): string
 	{

@@ -10,7 +10,6 @@ declare void @probe_event(i32)
 declare void @probe_read(i64)
 declare void @probe_invalid(i64) noreturn
 declare void @probe_abandon()
-declare void @probe_wait_failed() noreturn
 
 declare { i64, i64 } @authored_timer_ready(i64)
 declare { i64, i64 } @authored_arm_timer(ptr, ptr, i64, i64)
@@ -149,14 +148,13 @@ retire:
   %token.pending = load i64, ptr %loop
   %pending = inttoptr i64 %token.pending to ptr
   call void @retire_chain(ptr %pending, ptr %root)
-  call void @probe_wait_failed()
-  unreachable
+  ret { i64, i64 } { i64 0, i64 2 }
 invalid:
   call void @probe_invalid(i64 %outcome)
   unreachable
 }
 
-; The private fixture observes retirement before ending the failed wait.
+; The private fixture observes cancellation before synchronous host failure delivery.
 ; The generated producer owns the cleanup cases. This bridge only walks links.
 define internal void @retire_chain(ptr %pending, ptr %root) {
   br label %select

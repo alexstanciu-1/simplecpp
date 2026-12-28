@@ -12,10 +12,11 @@ DAY = b'86400.000000000'
 TAIL = b'0.003000000'
 SECOND = b'0.011000000'
 REMAINDER = b'0.009000123'
-ORIGINAL = b'N1N2FR2TD2D1C[old]caller-finally'
-REPLACED = b'N1N2FR2TD2D1C[replacement]caller-finally'
+ORIGINAL = b'N1N2FR2TD2D1C[old]caller-finally:37'
+REPLACED = b'N1N2FR2TD2D1C[replacement]caller-finally:37'
 RETIRED = b'N1N2FD2D1'
 HOST_FAILURE = b'runtime_2 cooperative wait failed'
+CHECKED = RETIRED + b'C[' + HOST_FAILURE + b']caller-finally:37'
 SCENARIOS = {
     'real': ((), [b'0.037000000', SECOND], ORIGINAL),
     'interrupt': (('mode',), [DAY, REMAINDER, b'0.004000456', TAIL, SECOND], REPLACED),
@@ -55,22 +56,45 @@ def observe(program, endpoint, probe, case, args, expected_calls, expected_outpu
     print(program.name, case, result.returncode, result.stdout.decode(), ', '.join(x.decode() for x in trace), flush=True)
 
 
-def qualify(preview, sdk, work):
+def check_staged_text(sdk, work, probe):
+    project = work / 'text'
+    shutil.copytree(installed.ROOT / 'text', project)
+    prior = b'retained original destination longer than inline'
+    for flags in ((), ('--release',)):
+        product = installed.installed_build(sdk / 'scpp', project, *flags)
+        # Both a saved text success and a saved ordinary Result error are canceled.
+        for mode in (0, 1, 3, 4):
+            result = installed.run(product, *(['mode'] * mode), env={'LD_PRELOAD': str(probe), 'SCPP_WAIT_MODE': 'late'})
+            assert (result.stdout, result.stderr) == (
+                b'SF'+HOST_FAILURE+b'|'+prior, b'clock_nanosleep:0.001000000\nclock_nanosleep:0.001000000\n'), result
+
+
+def qualify(preview, sdk, work, fail_stop):
     project = work / 'application'
     shutil.copytree(installed.ROOT / 'wait_modes', project)
     native = oracle(preview, project, work)
-    runtime_2 = installed.installed_build(sdk / 'scpp', project)
     probe = work / 'probe.so'
     installed.run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
                   project / 'probe.c', '-ldl', '-o', probe)
     for case, (args, calls, output) in SCENARIOS.items():
         observe(native, b'nanosleep', probe, case, args, calls, output,
                 89 if case == 'max' else 0, b'probe limit' if case == 'max' else None)
-        if case in ('real', 'interrupt'):
-            observe(runtime_2, b'clock_nanosleep', probe, case, args, calls, output, 0)
-        else:
-            attempted = {'mixed': [DAY, REMAINDER], 'late': [DAY, TAIL]}.get(case, [DAY])
-            observe(runtime_2, b'clock_nanosleep', probe, case, args, attempted, RETIRED, 1, HOST_FAILURE)
+    for flags in ((), ('--release',)):
+        runtime_2 = installed.installed_build(sdk / 'scpp', project, *flags)
+        for case, (args, calls, output) in SCENARIOS.items():
+            if case in ('real', 'interrupt'):
+                observe(runtime_2, b'clock_nanosleep', probe, case, args, calls, output, 0)
+            else:
+                attempted = {'mixed': [DAY, REMAINDER], 'late': [DAY, TAIL]}.get(case, [DAY])
+                observe(runtime_2, b'clock_nanosleep', probe, case, args, attempted,
+                        RETIRED if fail_stop else CHECKED, 1 if fail_stop else 0, HOST_FAILURE if fail_stop else None)
+        if not fail_stop:
+            observe(runtime_2, b'clock_nanosleep', probe, 'first', ('mode',)*3, [b'0.001000000', b'0.002000000'],
+                    b'ON2FD2C[' + HOST_FAILURE + b']nested-finally:13P7', 0)
+
+    if not fail_stop:
+        check_staged_text(sdk, work, probe)
+        print('Standalone and nested staged text cancel with a checked wait error and preserve the prior destination.')
 
 
 if __name__ == '__main__':
@@ -78,10 +102,11 @@ if __name__ == '__main__':
     parser.add_argument('preview', type=Path, help='Preview checkout with the native runtime already built')
     parser.add_argument('sdk', type=Path, help='Installed Runtime 2 SDK with cooperative async selected')
     parser.add_argument('--work', type=Path)
+    parser.add_argument('--fail-stop', action='store_true', help='Check the previous SDK for comparison')
     args = parser.parse_args()
     if args.work:
         args.work.mkdir()
-        qualify(args.preview.resolve(), args.sdk.resolve(), args.work.resolve())
+        qualify(args.preview.resolve(), args.sdk.resolve(), args.work.resolve(), args.fail_stop)
     else:
         with tempfile.TemporaryDirectory(prefix='scpp-wait-authoritative-') as name:
-            qualify(args.preview.resolve(), args.sdk.resolve(), Path(name))
+            qualify(args.preview.resolve(), args.sdk.resolve(), Path(name), args.fail_stop)

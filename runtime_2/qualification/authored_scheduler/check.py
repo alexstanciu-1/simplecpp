@@ -167,8 +167,15 @@ def check_word_result(stage, work, archive, adapter, handles):
                 assert live == retired, result
         for mode, frames in ((0, 1), (1, 1), (2, 2), (3, 2)):
             result = run([program, *(['mode'] * mode)], env={'SCPP_SCHEDULER_HOST_TEST': 'error'}, check=False)
-            assert (result.returncode, result.stdout) == (65, b'F'), result
+            assert (result.returncode, result.stdout) == (0, b'FC[runtime_2 cooperative wait failed]|41'), result
             assert b'acquired=%d read=0 retired=%d' % (frames, frames) in result.stderr, result
+        # The wait error's owner and long message are acquired after the staged result is retired.
+        for denial in (5, 6):
+            result = run([program], env={'SCPP_SCHEDULER_HOST_TEST': 'error',
+                                        'SCPP_WORD_HEAP_FAIL_AT': str(denial)}, check=False)
+            assert (result.returncode, result.stdout) == (1, b'F'), result
+            assert b'allocation_failed' in result.stderr.splitlines(), result
+            assert b'acquired=1 read=0 retired=1' in result.stderr, result
 
 
 def check_full_managed_fixture(stage, work, archive, adapter, handles):
@@ -206,10 +213,10 @@ def check_retirement(stage, work, archive, adapter, handles):
     compile_executable(program, ['-O1'], emit_extra(stage, work, 'retirement'), adapter, handles, archive)
     for count, args, expected in ((1, [], b'N2FD2'), (2, ['parent'], b'N1N2FD2D1')):
         result = run([program, *args], env={'SCPP_SCHEDULER_HOST_TEST': 'error'}, check=False)
-        assert (result.returncode, result.stdout) == (65, expected), result
+        assert (result.returncode, result.stdout) == (1, expected), result
         assert b'abandoned=%d' % count in result.stderr, result
         assert b'acquired=%d read=0 retired=%d' % (count, count) in result.stderr, result
-        assert b'private scheduler wait failed' in result.stderr, result
+        assert b'runtime_2 cooperative wait failed' in result.stderr, result
 
 
 def qualify(stage, work):

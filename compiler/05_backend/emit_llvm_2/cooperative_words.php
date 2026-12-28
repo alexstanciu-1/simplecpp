@@ -161,6 +161,32 @@ IR;
 			|| (in_array($s->output, ['unique', 'string', 'nullable_string', 'result_int64', 'result_string'], true) && $s->direct_task_staging()));
 	}
 
+	/** The wait bridge retires frames before returning its private status 2. */
+	private function word_wait_error(string $id, string $state): string
+	{
+		$this->root_error_ops();
+		$message = $this->text_input('runtime_2 cooperative wait failed');
+		$file = $this->text_input('');
+		$allocate_error = self::diagnostic('allocation_failed');
+		$tag = self::pack_owner('%tagged', '%owner', true);
+		$this->globals['word.wait.error'] ??= <<<IR
+define internal i64 @word.wait.error(i64 %state) {
+entry:
+  %host.failed = icmp eq i64 %state, 2
+  br i1 %host.failed, label %host, label %unchanged
+host:
+  %owner = call ptr @root.error.make(ptr $message, ptr $file, i64 0)
+  %failed = icmp eq ptr %owner, null
+{$tag}  %error = select i1 %failed, i64 $allocate_error, i64 %tagged
+  ret i64 %error
+unchanged:
+  ret i64 %state
+}
+
+IR;
+		return "  $id.wait = call i64 @word.wait.error(i64 $state)\n";
+	}
+
 	private function word_frame_operation(scalar_instruction $step): string
 	{
 		if (!$this->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS)) {
@@ -199,10 +225,12 @@ IR;
 		$result = "%$label.result";
 		$consume = $wait ? '@scpp_r2_word_wait' : '@scpp_r2_word_read';
 		$layout = Llvm2_Return::direct(false);
+		$state = $layout->state($result);
+		$wait_error = $wait ? $this->word_wait_error($result, $state) : '';
 		return $text . "  $result = call {i64, i64} $consume(ptr $child)\n"
 			. $layout->check($result)
 			. "  br i1 $result.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-			. $this->propagate($layout->state($result)) . "$label.ok:\n"
+			. $wait_error . $this->propagate($wait ? "$result.wait" : $state) . "$label.ok:\n"
 			. ($s->direct_task_staging() ? '' : $layout->read($result, $step->result));
 	}
 }
