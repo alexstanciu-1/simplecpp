@@ -1,0 +1,37 @@
+# Runtime 2 worker host primitive proof
+
+Doc Status: planning
+
+This private bridge is based on coordinator `16daeaea8`. It qualifies the Linux x86-64 pthread ABI used by the prior R04 C archive. Scheduling, batch admission, error order, lease ownership, active wait and thread shutdown remain authored responsibilities. The bridge has no application source grant or installed provider.
+
+## Boundary
+
+| Call | LLVM signature and contract |
+| --- | --- |
+| `r2.worker.start` | `i32 (ptr thread_out, ptr callback, ptr context)`. The callback has the C prototype `ptr(ptr)`. Pass default attributes. Publish the thread word only after status zero. The caller keeps context address and lifetime valid through join. |
+| `r2.worker.join` | `i32 (i64 thread)`. Use a null native return-value destination. The authored owner retires the handle after a successful join. |
+| `r2.worker.mutex.init`, `destroy`, `lock`, `unlock` | Each returns raw `i32` and takes `ptr mutex`. Initialization uses default attributes. The caller activates storage only after success, keeps it at a stable address, and destroys it after quiescence. |
+| `r2.worker.condition.init`, `destroy` | Each returns raw `i32` and takes `ptr condition`. Activation and object lifetime follow the same rule as the mutex. |
+| `r2.worker.park` | `i32 (ptr condition, ptr locked_mutex)`. The caller holds the associated mutex and rechecks its authored predicate in a loop after a successful wait. |
+| `r2.worker.wake_one`, `wake_all` | Each returns raw `i32` and takes `ptr condition`. Wake is separate from changing the predicate. |
+| `r2.worker.online_count` | `i64 ()`. Return raw `sysconf(_SC_NPROCESSORS_ONLN)` including `-1`. Its fallback and participant limit belong to the authored caller. |
+
+The storage recipes are an `i64` thread word, `[5 x i64]` mutex, and `[6 x i64]` condition object. C headers and generated LLVM agree on 8/8, 40/8 and 48/8 bytes/alignment. LLVM uses aligned 64-bit arrays so embedding synchronization storage in a larger record preserves alignment. Live native mutex and condition objects require stable addresses and must never be copied. Thread output is staged on the bridge stack because the native output is unspecified on failure. The bridge passes POSIX return codes through unchanged. An authored callback can write an owned tagged outcome into its own live context and returns through the ordinary C ABI.
+
+The qualified clock service already owns `CLOCK_MONOTONIC`, `struct timespec`, `clock_gettime`, `clock_nanosleep` and its interruption policy. The ABI probe reconfirms the headers and layout. The worker bridge does not add another clock implementation.
+
+## Focused WSL evidence
+
+On glibc 2.39 and Clang 18.1.3, the hidden Linux bridge object imports only 11 pthread functions and `sysconf`. The real probe executable depends only on `libc.so.6`. The linked ABI requests GLIBC_2.34 for create and join, GLIBC_2.3.2 for condition operations, and GLIBC_2.2.5 for mutex operations and `sysconf`, matching the prior C archive's symbol floor. No claim is made for other libc layouts or symbol versions.
+
+Nine bounded batches start and join three threads each, using two conditions and one mutex. The probe tests callback context identity, distinct thread execution, wait and both wake forms, a wake with the predicate false, deterministic teardown, and retry after injected start, join, mutex-init, condition-init and wait statuses. Deliberate writes to the native thread output on injected start failure cannot affect the caller's prior handle. Ordinary runs and AddressSanitizer also inject the `sysconf` failure. ThreadSanitizer keeps the `sysconf` binding direct since its own startup uses it. No C scheduling algorithm belongs to the bridge. The C program is a standalone ABI witness.
+
+Run from the checkout root:
+
+```sh
+python3 -B runtime_2/qualification/worker_host/check.py
+ASAN_OPTIONS=detect_leaks=1 python3 -B runtime_2/qualification/worker_host/check.py --sanitize address
+TSAN_OPTIONS=halt_on_error=1 python3 -B runtime_2/qualification/worker_host/check.py --sanitize thread
+```
+
+The remaining qualification is the authored worker and callback path, including its real task-context lifecycle, rollback after partial worker acquisition and installed library closure.

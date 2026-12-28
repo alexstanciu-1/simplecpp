@@ -290,6 +290,15 @@
     "text-truth",
     "canonical-string"
   ],
+  "worker_host": {
+    "thread_bytes": 8,
+    "thread_alignment": 8,
+    "mutex_bytes": 40,
+    "mutex_alignment": 8,
+    "condition_bytes": 48,
+    "condition_alignment": 8,
+    "online_processors": 84
+  },
   "external": {
     "c_string_length": ["strlen", "i64", ["ptr"]],
     "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
@@ -302,6 +311,17 @@
     "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_write": ["fwrite", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_read_error": ["ferror", "i32", ["ptr"]],
+    "worker_thread_start": ["pthread_create", "i32", ["ptr", "ptr", "ptr", "ptr"]],
+    "worker_thread_join": ["pthread_join", "i32", ["i64", "ptr"]],
+    "worker_mutex_init": ["pthread_mutex_init", "i32", ["ptr", "ptr"]],
+    "worker_mutex_destroy": ["pthread_mutex_destroy", "i32", ["ptr"]],
+    "worker_mutex_lock": ["pthread_mutex_lock", "i32", ["ptr"]],
+    "worker_mutex_unlock": ["pthread_mutex_unlock", "i32", ["ptr"]],
+    "worker_condition_init": ["pthread_cond_init", "i32", ["ptr", "ptr"]],
+    "worker_condition_destroy": ["pthread_cond_destroy", "i32", ["ptr"]],
+    "worker_condition_park": ["pthread_cond_wait", "i32", ["ptr", "ptr"]],
+    "worker_condition_wake_one": ["pthread_cond_signal", "i32", ["ptr"]],
+    "worker_condition_wake_all": ["pthread_cond_broadcast", "i32", ["ptr"]],
     "process_current_sysconf": ["sysconf", "i64", ["i32"]],
     "process_current_scan": ["__isoc99_fscanf", "i32", ["ptr", "ptr", "..."]],
     "process_peak_getrusage": ["getrusage", "i32", ["i32", "ptr"]],

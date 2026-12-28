@@ -58,6 +58,39 @@ final class Llvm2_Target
 		return self::datetime_utc();
 	}
 
+	/** Verify the opaque pthread objects and fixed POSIX entry points used by the private bridge.
+	 * @return array{thread_bytes:int,thread_alignment:int,mutex_bytes:int,mutex_alignment:int,condition_bytes:int,condition_alignment:int,online_processors:int}
+	 */
+	public static function worker_host(): array
+	{
+		$facts = self::facts();
+		$layout = $facts['worker_host'] ?? null;
+		$expected = [
+			'worker_thread_start' => ['pthread_create', 'i32', ['ptr', 'ptr', 'ptr', 'ptr']],
+			'worker_thread_join' => ['pthread_join', 'i32', ['i64', 'ptr']],
+			'worker_mutex_init' => ['pthread_mutex_init', 'i32', ['ptr', 'ptr']],
+			'worker_mutex_destroy' => ['pthread_mutex_destroy', 'i32', ['ptr']],
+			'worker_mutex_lock' => ['pthread_mutex_lock', 'i32', ['ptr']],
+			'worker_mutex_unlock' => ['pthread_mutex_unlock', 'i32', ['ptr']],
+			'worker_condition_init' => ['pthread_cond_init', 'i32', ['ptr', 'ptr']],
+			'worker_condition_destroy' => ['pthread_cond_destroy', 'i32', ['ptr']],
+			'worker_condition_park' => ['pthread_cond_wait', 'i32', ['ptr', 'ptr']],
+			'worker_condition_wake_one' => ['pthread_cond_signal', 'i32', ['ptr']],
+			'worker_condition_wake_all' => ['pthread_cond_broadcast', 'i32', ['ptr']],
+			'process_current_sysconf' => ['sysconf', 'i64', ['i32']],
+		];
+		if ($layout !== [
+			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => 40, 'mutex_alignment' => 8,
+			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => 84,
+		]) throw new \RuntimeException('Incompatible private Runtime 2 worker storage');
+		foreach ($expected as $role => $binding) {
+			if (($facts['external'][$role] ?? null) !== $binding) {
+				throw new \RuntimeException("Incompatible private Runtime 2 worker binding: $role");
+			}
+		}
+		return $layout;
+	}
+
 	/** Match the clock ABI probe and the external declaration used by the private clock archive.
 	 * @return array{realtime:int,monotonic:int,timespec_bytes:int,timespec_alignment:int,seconds_offset:int,nanos_offset:int,interrupted:int}
 	 */
