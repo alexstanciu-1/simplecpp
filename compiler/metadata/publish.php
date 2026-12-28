@@ -130,8 +130,12 @@ try {
 		'size' => 32, 'alignment' => 8, 'inert_default' => true, 'fallible_default' => false, 'fallible_copy' => true,
 	], 'Invalid canonical parts builder storage');
 	$authored_results = [];
-	foreach (['result' => 'authored-result-nullable-int', 'result_or_bool' => 'authored-result-or-bool-nullable-int'] as $family => $service) {
-		if (in_array($service, $facts['services'], true)) $authored_results[$family . '<nullable<int64>>'] = true;
+	foreach ([
+		'result<nullable<int64>>' => 'authored-result-nullable-int',
+		'result<nullable<string>>' => 'authored-result-nullable-string',
+		'result_or_bool<nullable<int64>>' => 'authored-result-or-bool-nullable-int',
+	] as $family => $service) {
+		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
 	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'authored_aggregate_results' => $authored_results,

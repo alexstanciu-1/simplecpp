@@ -128,6 +128,7 @@ final class lowered_layout
 	 * @param ?string $reserved_owner Target catalog key for a reserved collection layout.
 	 * @param bool $nullable_vector_element Consumer-side Element descriptor for the canonical nullable word vector.
 	 * @param bool $nullable_inline_element Consumer-side Element descriptor for an inline record with guarded fields.
+	 * @param ?string $checked_result_service Capability for an aggregate using exact-root error ownership.
 	 * @param array<string,true> $root_exception_fields Exact-root owner members in ordinary source records.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
@@ -137,7 +138,7 @@ final class lowered_layout
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
 		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
 		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false,
-		public private(set) bool $nullable_inline_element = false, public private(set) bool $checked_nullable_int = false,
+		public private(set) bool $nullable_inline_element = false, public private(set) ?string $checked_result_service = null,
 		public private(set) array $root_exception_fields = [])
 	{
 		if ($provider) {
@@ -688,11 +689,17 @@ final class Lowered_Declarations
 			$fields = ['present' => 'i64', 'payload' => $kind];
 			if ($optional->has_error_alternative()) $fields['error'] = 'exception';
 			else $fields['alternate'] = 'i64';
-			$checked_nullable_int = Generic_Policy::projected_locals() && isset($fields['error'])
-				&& $type instanceof nullable_type_definition && $type->resolved_payload() === type_int64::instance();
+			$checked_result_service = null;
+			if (Generic_Policy::projected_locals() && isset($fields['error']) && $type instanceof nullable_type_definition) {
+				$checked_result_service = match ($type->resolved_payload()) {
+					type_int64::instance() => 'authored-result-nullable-int',
+					type_string::instance() => 'authored-result-nullable-string',
+					default => null,
+				};
+			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
-				checked_nullable_int: $checked_nullable_int);
+				checked_result_service: $checked_result_service);
 		}
 		$payload = $this->collect_layout($type, $layouts);
 		$reserved = nullable_record_type_definition::reserved_owner($type);

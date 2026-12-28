@@ -116,8 +116,8 @@ final class Runtime_Requirements
 				$this->need('storage:' . $layout->name, 'composed layout');
 			}
 			foreach ($layout->fields as $field => $kind) {
-				if ($layout->checked_nullable_int && $field === 'error') {
-					$this->need('authored-result-nullable-int', $layout->name);
+				if ($layout->checked_result_service !== null && $field === 'error') {
+					$this->need($layout->checked_result_service, $layout->name);
 					continue;
 				}
 				if (isset($layout->root_exception_fields[$field])) {

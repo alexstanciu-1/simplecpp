@@ -34,6 +34,16 @@ function checked_text(int $mode):int {
     }
     return 99;
 }
+function nullable_text_reply(int $mode):result<?string> {
+    if ($mode === 0) {return null;}
+    if ($mode === 3) {return new Exception("long diagnostic from the nullable text producer");}
+    $payload ?string = $mode === 1 ? "" : "text occupying heap storage beyond the inline extent";
+    return $payload;
+}
+function nullable_text_forward(int $mode):result<nullable<string>> {
+    try {return nullable_text_reply($mode);}
+    finally {echo "F";}
+}
 '''
 
 ERROR = 'long authored diagnostic containing a raw\0byte'
@@ -99,6 +109,19 @@ return 99;''', code=1, out=marker + 'keep', err='division_by_zero\n')
         case('authored_text_consume', 'return checked_text(1);', code=1, out='temporary', err=ERROR + '\n')
         case('authored_text_no_error', 'forward_text(1)->error(); return 99;',
              code=1, err='result_no_error\n')
+        case('authored_nullable_text_result', f'''$kept ?string = "prior";
+take($kept,$reason,$ok) = nullable_text_forward(0);
+if (!$ok || $reason || isset($kept)) {{return 1;}}
+take($kept,$reason,$ok) = nullable_text_forward(1);
+if (!$ok || $reason || !isset($kept) || (string)$kept !== "") {{return 2;}}
+take($kept,$reason,$ok) = nullable_text_forward(2);
+if (!$ok || $reason || (string)$kept !== "{HEAP}") {{return 3;}}
+$result = nullable_text_forward(3);
+take($kept,$reason,$ok) = $result;
+if ($ok || !$reason || is_success($result) || (string)$kept !== "{HEAP}") {{return 4;}}
+if ($reason->get_file() !== "app/result_provider.phs") {{return 5;}}
+echo $reason->get_message();
+''', out='FFFFlong diagnostic from the nullable text producer')
         producer = [path.read_text() for path in (work/'authored_text_result'/'gen').glob('llvm-*.ll')]
         joined = '\n'.join(producer)
         assert 'define i64 @fn_authored_text(ptr %out, i64 %p0)' in joined
@@ -119,7 +142,7 @@ return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary
             ('parameter', 'function unsupported(result<string> $r):void {}', 'Result parameters are unavailable'),
             ('reference', 'function unsupported(result<string> &$r):void {}', 'Result parameters are unavailable'),
             ('field', 'struct X { public result<string> $member; }', 'Result protocols cannot be stored'),
-            ('nullable_result', 'function unsupported():result<?string> {return null;}', 'Unavailable runtime specialization'),
+            ('nested_result', 'function unsupported():result<result<string>> {return null;}', 'Unavailable runtime specialization'),
             ('subclass', 'class Child extends Exception{} function unsupported():result<string> { return new Child(); }',
              'Unavailable runtime service: exceptions'),
         ):

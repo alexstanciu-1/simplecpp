@@ -120,7 +120,7 @@ trait Lowered_Errors
 		if ($operand->slot instanceof lowered_optional_record) {
 			$slot = $operand->slot;
 			$error = $slot->error ?? Scalar_Lowering::unsupported($source);
-			if ($this->function->layouts[$slot->storage->type]->checked_nullable_int) {
+			if ($this->function->layouts[$slot->storage->type]->checked_result_service !== null) {
 				return new lowered_root_result_error(root_result_error_operation::read, $error, $destination);
 			}
 			return Native_Carrier_Recipes::error(null, $error, $destination);

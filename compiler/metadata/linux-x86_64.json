@@ -146,6 +146,7 @@
     "authored-result-bool",
     "authored-result-float",
     "authored-result-nullable-int",
+    "authored-result-nullable-string",
     "authored-result-or-bool-nullable-int",
     "authored-root-throw",
     "authored-root-catch",

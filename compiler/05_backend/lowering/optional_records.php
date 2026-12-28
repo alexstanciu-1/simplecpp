@@ -466,7 +466,7 @@ trait Lowered_Optional_Records
 			}
 			if ($slot->error !== null && self::error_type($source->type_def()) === 'exception') {
 				$error = $this->error_value($source, 'exception');
-				$this->function->instructions[] = $this->function->layouts[$slot->storage->type]->checked_nullable_int
+				$this->function->instructions[] = $this->function->layouts[$slot->storage->type]->checked_result_service !== null
 					? new lowered_root_result_error(root_result_error_operation::validate, $error)
 					: Native_Carrier_Recipes::validate_error($error);
 				$this->reset_optional_record($slot);
@@ -634,7 +634,7 @@ trait Lowered_Optional_Records
 	private function require_aggregate_success(lowered_carrier_operand $operand): void
 	{
 		$slot = $operand->slot;
-		if ($this->function->layouts[$slot->storage->type]->checked_nullable_int) {
+		if ($this->function->layouts[$slot->storage->type]->checked_result_service !== null) {
 			$this->function->instructions[] = new lowered_root_result_error(root_result_error_operation::extract, $slot->error, present: $slot->present);
 		} else $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}
