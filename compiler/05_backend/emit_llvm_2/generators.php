@@ -125,6 +125,10 @@ IR;
 					$text .= $this->cursor_output($step, $name, $id);
 					continue;
 				}
+				if ($step instanceof generator_call_statement) {
+					$this->cursor_resume_call($step->call, $name, $text);
+					continue;
+				}
 				if ($step instanceof generator_jump) {
 					$text .= $this->cursor_jump($step, $name, $id);
 				} elseif ($step instanceof generator_operation) {
@@ -181,6 +185,32 @@ IR;
 			$storage = 'i8';
 		}
 		return $text . "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+	}
+
+	/** Evaluate in written order before placing each operand in its prepared parameter slot. */
+	private function cursor_resume_call(generator_word_call $step, string $name, string &$text): string
+	{
+		$args = [];
+		foreach ($step->arguments as $position => $argument) {
+			$args[$position] = match (true) {
+				is_int($argument) => $argument,
+				$argument instanceof generator_word_slot => 'capture',
+				default => $this->cursor_resume_call($argument, $name, $text),
+			};
+		}
+		ksort($args);
+		$signature = $step->signature;
+		$this->imports[$signature->name] = $signature;
+		$layout = $this->result_layout($signature);
+		$id = 'resume.call.' . $this->next++;
+		$call = "%$id";
+		$status = $layout->state($call);
+		$text .= "  $call = call " . $this->signature($signature, $args) . "\n" . $layout->check($call)
+			. "  br i1 $call.failed, label %$id.fail, label %$id.ok\n$id.fail:\n"
+			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
+			. $this->cursor_advance_failed($id) . "$id.ok:\n"
+			. $layout->read($call, "value.$id");
+		return "value.$id";
 	}
 
 	private function cursor_computed_value(generator_operation $step, string $name, string $id): string

@@ -1040,6 +1040,7 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
+			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume($captures === ['i64'])) continue;
 			if ($step instanceof generator_operation && !$captures && $this->contract->value_type === 'i64') {
 				$signature = $step->signature;
 				if ($step->arguments || $signature->inputs || $signature->void || $signature->output !== 'i64'

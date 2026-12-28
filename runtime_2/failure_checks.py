@@ -299,6 +299,52 @@ echo relay(3);'''
         try {foreach (values() as $value) {echo "unexpected";}} finally {echo "C";}
     ''', 1, 'SFC', 'finalizer\n')
 
+    calls = '''
+        function mark(int $n):int {echo $n;return $n;}
+        function pair(int $first, int $second):void {echo "T",$first,$second;}
+        function discard_result(int $n=6):int {echo "N",$n;return 17;}
+    '''
+    case('scalar_cursor_direct_calls', calls + '''
+        function values(int $n):Iterator<int> {
+            try {
+                yield 1;
+                pair(second: mark(2), first: mark($n));
+                discard_result();
+                yield $n;
+            } finally {echo "F";}
+        }
+        values(3);
+        $cursor=values(3);
+        foreach ($cursor as $value) {echo $value;break;}
+        echo "|";
+        foreach ($cursor as $value) {echo $value;}
+    ''',out='1|23T32N63F')
+    case('scalar_cursor_direct_call_failure', calls + '''
+        function fail():int {echo "X";throw new Exception("producer call failed");}
+        function values():Iterator<int> {
+            try {
+                yield 1;
+                pair(second: mark(2), first: fail());
+                discard_result();
+                yield 3;
+            } finally {echo "F";}
+        }
+        try {foreach (values() as $value) {echo $value;}} finally {echo "C";}
+    ''',1,'12XFC','producer call failed\n')
+    case('scalar_cursor_direct_outer_failure', calls + '''
+        function fail(int $n=4):void {echo $n;throw new Exception("direct call failed");}
+        function values():Iterator<int> {
+            try {yield 1;fail();yield 3;} finally {echo "F";}
+        }
+        try {foreach (values() as $value) {echo $value;}} finally {echo "C";}
+    ''',1,'14FC','direct call failed\n')
+
+    build('''
+        function observe(int $n):void {echo $n;}
+        function values(int $n):Iterator<int> {observe($n + 1);yield $n;}
+        foreach (values(2) as $value) {echo $value;}
+    ''',reject='Unavailable runtime service: generator')
+
     from buffer_checks import buffers
     buffers(case, build, verify_ir, inject)
     from text_checks import strings, enum_lookup, general_bytes

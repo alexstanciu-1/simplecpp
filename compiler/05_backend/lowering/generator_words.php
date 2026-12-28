@@ -61,11 +61,30 @@ final readonly class generator_word_binary implements generator_word
 }
 
 /** Arguments retain evaluation order. Their keys identify the destination parameters. */
-final readonly class generator_word_call implements generator_word
+final class generator_word_call implements generator_word
 {
 	/** @param array<int,int|generator_word> $arguments */
-	public function __construct(public scalar_signature $signature, public array $arguments)
+	public function __construct(public private(set) scalar_signature $signature, public private(set) array $arguments)
 	{
+	}
+
+	/** The inline cursor can call ordinary word signatures with literals, its capture or earlier direct results. */
+	public function fits_scalar_resume(bool $integer_capture): bool
+	{
+		$fn = $this->signature;
+		if ($fn->return_origin !== null || $fn->indirect_result() || $fn->shared || $fn->async || $fn->noreturn
+			|| ($fn->output !== 'i64' && !$fn->void) || $fn->owner_payloads || $fn->callbacks
+			|| count($this->arguments) !== count($fn->inputs)) return false;
+		foreach ($fn->inputs as $position => $mode) {
+			if ($mode !== 'value' || ($fn->parameter_types[$position] ?? 'i64') !== 'i64') return false;
+		}
+		foreach ($this->arguments as $argument) {
+			if (is_int($argument)) continue;
+			if ($argument instanceof generator_word_slot && $integer_capture
+				&& $argument->index === null && $argument->storage === 'i64') continue;
+			if (!$argument instanceof self || $argument->signature->void || !$argument->fits_scalar_resume($integer_capture)) return false;
+		}
+		return true;
 	}
 }
 
