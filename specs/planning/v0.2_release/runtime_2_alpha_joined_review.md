@@ -620,6 +620,26 @@ checks also covered a later engine failure and callback exception.
 The publication is
 `8c495d544ec9843d697f3fdc65160ed9aa007fe5f66005d1863cecda6a1009b5`.
 
+On `62ac77825`, the joined regex replay added named PHP callback rows
+for exact `PREG_OFFSET_CAPTURE`. The installed gate passed all four typed
+subject forms, prior archive recovery, checked source signature and flag
+admission. Worker parity and retirement checks covered name order, duplicate
+participation, UTF byte offsets, and prior output preservation on late engine
+failure and an exception from the callback. The publication is
+`4c87e84b365730b5e95d03bfc4f9324a34b79c0be3e38691d2a9704592acdd0b`.
+
+On `b9c5fab3c` and `9cbf7bf2a`, opt-in prepared typed mysqli cursors passed
+native and installed debug and release checks for live streaming, signed
+and floating getters, binary and NULL cells, alias invalidation, and final
+multi-result drain. The detached consumer and previous archive selections
+worked. Forced overflow allocation denial preserved the caller's prior output
+and left the cursor drained for retry. Native preview reported
+`std::bad_alloc` and Runtime 2 reported `allocation_failed`. The publication
+is `b751787a2e7225916f2d06a40f2375cfc188c4101180ea20754f7fab7a0fd165`
+with archive
+`ecc4c7b7388d2c2278c9bc65a410129b7e55376fc2254bdf7ac2c5ab00aad2da`.
+See the [typed cursor evidence](runtime_2_mysqli_typed_cursor.md).
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
