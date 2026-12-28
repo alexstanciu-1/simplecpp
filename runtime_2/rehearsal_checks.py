@@ -584,3 +584,122 @@ echo $sum,"|",$numbers[1];'''
         config.write_bytes(original)
         module.clear()
         module.update(saved)
+
+
+def ordinary_record_archive(work, module, check, build, save):
+    """Import a compact generic record with tagged methods from a source-detached archive."""
+    import hashlib
+
+    name = 'values_reader'
+    provider = work/'generic record source'
+    provider.mkdir()
+    save(provider/'module.json', dict(name=name, kind='library', sources=['record.phs'], general_api=True))
+    (provider/'record.phs').write_text('''export data struct Values<T> implements List<T>,Appendable<T> {
+    private buffer<T> $items;
+    public function append(T $v):void {
+        $this->items->grow_to($this->size()+1);
+        $this->items->construct_next($v);
+    }
+    public function size():int {return $this->items->initialized_count();}
+    public function at(int $i):T {return $this->items->read_initialized($i);}
+}
+export function copy_one<T>(T $x):T {return $x;}
+''')
+    client = '''$numbers Values<int>; $numbers[]=7; $numbers[]=11;
+$names vector<string>=["a name longer than the inline limit"];
+$index hash<vector<string>,string>=["first"=>$names];
+$copy=copy_one<hash<vector<string>,string>>($index);
+$names[0]="changed";
+$store Values<hash<vector<string>,string>>;
+$store[]=$copy;
+$store[]=$index;
+$copy->clear();
+$index["first"]=$names;
+echo count($numbers),":",$numbers[0],":",$numbers[1],":";
+echo $store[0]["first"][0],":",$store[1]["first"][0],":",$index["first"][0];
+$values Values<string>;
+$values[]="another heap allocated string";
+$outer vector<Values<string>>=[$values];
+$values[]="extra";
+echo ":",count($outer[0]),":",$outer[0][0];'''
+    output = '2:7:11:a name longer than the inline limit:a name longer than the inline limit:changed:1:another heap allocated string'
+    config = work/'config.json'
+    original = config.read_bytes()
+    options = dict(json.loads(original), runtime_sources=['collections'])
+    saved = module.copy()
+    try:
+        save(config, options)
+        module['dependencies'] = {name: {'path': '../'+provider.name}}
+        check(client, out=output, name='generic_record_source')
+        package_case = 'generic_record_package'
+        report = build('', package_case, provider)
+        interface = Path(report['interface'])
+        package = json.loads(interface.read_text())
+        record = package['records']['Values']
+        assert record['version'] == 4 and record['abi'] == 'tagged-i64' and record['storage'] == 'compact32'
+        assert record['fields'] == {'items': 'T'} and record['binders'] == {'T': 'Element'}
+
+        relocated = work/'relocated generic record'
+        interface.parent.parent.rename(relocated)
+        provider.rename(work/'detached generic record source')
+        assert {file.suffix for file in relocated.rglob('*') if file.is_file()} == {'.a', '.json'}
+        module['dependencies'][name]['path'] = '../'+relocated.name
+
+        case = 'generic_record_installed'
+        cold = check(client, out=output, name=case)
+        warm = check(client, out=output, name=case)
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        generation = relocated/interface.parent.name
+        [owned] = generation.glob('*.a')
+        manifest = json.loads((work/case/'gen/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(owned)]
+        definitions = ''.join(path.read_text() for path in (work/package_case/'gen/library-llvm').glob('*.ll'))
+        imports = ''.join(path.read_text() for path in (work/case/'gen').glob('llvm-*.ll'))
+        for method, row in record['methods'].items():
+            symbol = row['symbol']
+            parameters = [*row['projection']['providers'],
+                          *(f'p{i}' for i, _ in enumerate(row['projection']['places'])), 'out']
+            signature = 'i64 @'+symbol+'('+', '.join('ptr %'+p for p in parameters)+')'
+            assert 'define '+signature in definitions, method
+            assert 'declare '+signature in imports and 'call i64 @'+symbol+'(ptr ' in imports, method
+            assert 'define '+signature not in imports, method
+        assert any(line.startswith('%r_') and '_Values_' in line and line.endswith(' = type { [2 x i64] }')
+                   for line in imports.splitlines())
+
+        methods = record['methods']
+        wrong_symbol = dict(methods, append=dict(methods['append'], symbol=methods['at']['symbol']))
+        projection = methods['at']['projection']
+        reversed_providers = dict(reversed(list(projection['providers'].items())))
+        wrong_order = dict(methods, at=dict(methods['at'], projection=dict(projection, providers=reversed_providers)))
+        cases = [
+            ('symbol', dict(record, methods=wrong_symbol), 'Invalid member identity: Values::append'),
+            ('order', dict(record, methods=wrong_order), 'Unsupported Runtime 2 member projection: Values::at'),
+            ('legacy', dict(record, version=2), 'Invalid Runtime 2 record interface: Values'),
+        ]
+        for label, bad, reason in cases:
+            stale = work/('generic record '+label)
+            data = json.dumps(dict(package, records={'Values': bad})).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            shutil.copytree(generation, stale/digest)
+            (stale/digest/'interface.json').write_bytes(data)
+            save(stale/'module.json', dict(name=name, kind='archive', publication=digest))
+            module['dependencies'][name]['path'] = '../'+stale.name
+            build(client, case, reject=reason)
+            assert product.read_bytes() == initial
+
+        module['dependencies'][name]['path'] = '../'+relocated.name
+        archive = owned.read_bytes()
+        try:
+            owned.write_bytes(archive[:-1]+bytes([archive[-1] ^ 1]))
+            build(client, case, reject='Missing or stale archive for '+name)
+            assert product.read_bytes() == initial
+        finally:
+            owned.write_bytes(archive)
+        recovered = check(client, out=output, name=case)
+        assert product.read_bytes() == initial and not recovered['linked']
+    finally:
+        config.write_bytes(original)
+        module.clear()
+        module.update(saved)

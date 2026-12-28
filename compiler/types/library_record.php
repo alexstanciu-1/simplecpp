@@ -10,8 +10,16 @@ require_once __DIR__ . '/../04_analyze/prepare/record_projection.php';
 /** Declaration-only record interfaces. The regular record parser owns specialization and method binding. */
 final class Library_Record
 {
+	private const int TAGGED_VERSION = 4;
+	private const string TAGGED_ABI = 'tagged-i64';
+
+	private static function method_symbol(shared_generic_plan $plan, bool $tagged): string
+	{
+		return $tagged ? 'fn_' . $plan->tagged_link_name() : 'scpp_g_' . Link_Identity::symbol($plan->link_name);
+	}
+
 	/** @return array<string,array> */
-	public static function headers(prepared_program $program): array
+	public static function headers(prepared_program $program, bool $tagged = false): array
 	{
 		$records = [];
 		foreach ($program->files as $file) foreach ($file->declaration_nodes as $family) {
@@ -43,18 +51,58 @@ final class Library_Record
 					$params[$p->short_name] = [$p->type_reference->spelling(), $p->mode->name];
 				}
 				$methods[$name] = ['parameters'=>$params, 'result'=>$method->return_type_reference->spelling(),
-					'symbol'=>'scpp_g_' . Link_Identity::symbol($plan->link_name), 'projection'=>$plan->record->interface_data(),
+					'symbol'=>self::method_symbol($plan, $tagged), 'projection'=>$plan->record->interface_data(),
 					'snapshots'=>$plan->snapshots,'uses'=>$plan->uses, 'collection'=>$plan->collection, 'fixed'=>$plan->fixed_result,
 					'binder'=>$plan->result, 'writes'=>$plan->writes, 'equality'=>$plan->equality];
 			}
 			if (!$fields || !$methods) throw new \RuntimeException('Expected exported storage and methods');
 			if (!Generic_Policy::compact_buffers()) throw new \RuntimeException('Record exports require compact buffer storage');
 			$row = ['version'=>$physical ? 3 : 2,'storage'=>$physical ? 'physical32' : 'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
-			self::declaration($family->name(), $row);
+			if ($tagged) {
+				$row['version'] = self::TAGGED_VERSION;
+				$row['abi'] = self::TAGGED_ABI;
+				self::validate_tagged_record($file->type_availability->library, $family->name(), $row);
+			} else self::declaration($family->name(), $row);
 			$records[$family->name()] = $row;
 		}
 		ksort($records);
 		return $records;
+	}
+
+	/** The first tagged header profile carries one compact buffer over its Element binder.
+	 * @param array<string,mixed> $row */
+	public static function validate_tagged_record(string $module, string $name, array $row): void
+	{
+		if (($row['version'] ?? null) !== self::TAGGED_VERSION || ($row['abi'] ?? null) !== self::TAGGED_ABI
+			|| ($row['storage'] ?? null) !== 'compact32' || count($row) !== 7) {
+			throw new \RuntimeException("Invalid Runtime 2 record interface: $name");
+		}
+		self::declaration($name, $row);
+		if (array_values($row['binders']) !== ['Element'] || array_values($row['fields']) !== [array_key_first($row['binders'])]) {
+			throw new \RuntimeException("Unsupported Runtime 2 record storage: $name");
+		}
+		$binder = array_key_first($row['binders']);
+		$field = array_key_first($row['fields']);
+		$member = ['layout0'=>[0, 'buffer'], 'stride0'=>[0, 'stride']];
+		$element = ['d0'=>[0, 'element']];
+		foreach ($row['methods'] as $method => $api) {
+			$identity = library_function::identity($module, "$name::$method");
+			if (($api['symbol'] ?? null) !== 'fn_g.' . Link_Identity::symbol($identity)) {
+				throw new \RuntimeException("Invalid member identity: $name::$method");
+			}
+			$projection = $api['projection'];
+			$providers = match ([$api['result'], array_values($api['parameters']), $api['uses'], $projection['mutates_receiver']]) {
+				['int', [], [], false] => [],
+				[$binder, [['int', 'value']], [], false] => $element + ['dword'=>['word', 'element']] + $member,
+				['void', [[$binder, 'value']], ['insert'=>true], true] => $element + $member + ['transfer0'=>[0, 'transfer']],
+				default => null,
+			};
+			if (($api['collection'] ?? null) !== 'vector' || $api['snapshots'] !== 0
+				|| ($api['writes'] ?? null) !== [] || ($api['equality'] ?? null) !== false
+				|| $projection['vectors'] !== [$field=>0] || $providers === null || $projection['providers'] !== $providers) {
+				throw new \RuntimeException("Unsupported Runtime 2 member projection: $name::$method");
+			}
+		}
 	}
 
 	public static function identifier(string $name): string
@@ -220,7 +268,8 @@ final class Library_Record
 		foreach ($session->type_availability->records as $name => [$module,$row]) {
 			$physical = ($row['storage'] ?? null) === 'physical32';
 			if (!Generic_Policy::compact_buffers() || (!$physical && ($row['storage'] ?? null) !== 'compact32')) throw new \RuntimeException('Incompatible record storage');
-			if (($row['version'] ?? null) !== ($physical ? 3 : 2) || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
+			if ($session->runtime_2) self::validate_tagged_record($module, $name, $row);
+			elseif (($row['version'] ?? null) !== ($physical ? 3 : 2) || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
 			$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
 			$private = [];
 			$source = new source_file($path, self::declaration($name, $row, $private), flavor::php);
@@ -237,7 +286,7 @@ final class Library_Record
 					removal:isset($uses['remove']), replacement:isset($uses['replace']), insert:isset($uses['insert']),
 					equality:$api['equality'], record:$projection, writes:$api['writes']);
 				$plan->qualify($module, true);
-				if ('scpp_g_' . Link_Identity::symbol($plan->link_name) !== $api['symbol']) throw new \RuntimeException('Invalid member identity');
+				if (self::method_symbol($plan, $session->runtime_2) !== $api['symbol']) throw new \RuntimeException('Invalid member identity');
 				$plans[$key] = $plan;
 			}
 			$standard = array_search($name, $session->type_availability->standard_collections, true);

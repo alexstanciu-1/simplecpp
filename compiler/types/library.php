@@ -457,7 +457,10 @@ final class library_package
 		foreach ($records as $key => $record) {
 			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
 		}
-		if ($records) require_once __DIR__ . '/library_record.php';
+		if ($records) {
+			require_once __DIR__ . '/library_record.php';
+			if ($runtime_2) foreach ($records as $key => $record) Library_Record::validate_tagged_record($name, $key, $record);
+		}
 		$services = $meta['services'] ?? null;
 		if (array_key_exists('services', $meta)) {
 			if (!is_array($services) || !array_is_list($services)) throw new \RuntimeException("Invalid service dependencies for $name");

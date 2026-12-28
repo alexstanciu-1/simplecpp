@@ -133,7 +133,7 @@ final class Library_Build
 		try {
 			$program = (new Program_Frontend())->prepare($session, Native_Target::load($this->facts));
 			require_once __DIR__ . '/../types/library_record.php';
-			$records = Library_Record::headers($program);
+			$records = Library_Record::headers($program, $session->runtime_2);
 			$exports = self::declarations($program, $provider !== null || $records !== [], $session->runtime_2);
 			$units = (new Lowering_Publication($program))->finish();
 			// Only the SDK build tool supplies a binding. No manifest can request private publication.
@@ -152,8 +152,7 @@ final class Library_Build
 			foreach ($session->library_services as $uses) {
 				foreach ($uses ?? [] as $role) $requirements[$role] = true;
 			}
-			if ($records && $session->runtime_2) throw new \RuntimeException('runtime_2 requires record support');
-			$needs_support = $this->llvm && $records;
+			$needs_support = $this->llvm && $records && !$session->runtime_2;
 			$failure = null;
 			if ($runtime_guards) {
 				// Only the SDK publisher selects this binding for guard-only implementation units.
