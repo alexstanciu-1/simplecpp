@@ -111,3 +111,32 @@ disallowed evaluation. View aliases observed close and a delivered event
 retained its view across replacement. The fixture obtains events from the
 private Webview owner and uses the GTK app to pump native work. The ordinary
 shared application event queue and public publication remain open.
+
+## Ordinary installed selection
+
+`publish_ui.php --activate-webview` publishes a cumulative `runtime-ui`
+generation and grants `runtime::webview`. Either `webview` alone or
+`ui, webview` selects that generation once. The existing `--activate`
+installs GTK-only UI independently. Dependencies pinned to the GTK-only
+generation require rebuilding to use the cumulative generation.
+
+The authored app queue orders toolkit events by a shared owner-thread
+sequence. A delivered event retains its window and, when present, its view.
+The installed two-unit fixture checks ready before an unrelated window
+close, a real HTML command and success reply, error reply, trusted eval,
+directory assets, navigation to a loopback website, reply ticket
+invalidation and handle alias behavior across close.
+
+The focused Linux x86-64 runs used GTK 3 and WebKitGTK 2.52.6 in a disposable
+Xvfb display. Both selections passed detached Debug and Release builds
+through the installed launcher. Each linked a single desktop archive with
+no application C++ or fallback. The GTK-only fixture also replayed with
+its unchanged preview application and linked GTK without WebKit.
+
+| Selection | Publication | Archive SHA-256 |
+| --- | --- | --- |
+| UI only | `fb3297956ea9cf79cc748f9ed9aecc6cf952b2f8cc373062797d3f6ac4eae862` | `4792f52093be45743ae1896cb052982333cc7fdaf8cb8f0d00b2d45d79889d0b` |
+| Webview, including UI | `1b766846f4f1468eb392cd2d98096e0d250d5c2dd490846545dca98520d09484` | `eeeeb5456f17f14618498604455b53763faaa19983585aab1c1ce57723c2600f` |
+
+Wrong-thread final release, event-delivery allocation failure, and the
+frozen Wide replay remain open.

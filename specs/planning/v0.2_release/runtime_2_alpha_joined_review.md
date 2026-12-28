@@ -660,6 +660,19 @@ with archive
 `6cd14f327da28a563b594e395a86701def1cb77404574e29408339820b505ea9`.
 See the [direct cursor evidence](runtime_2_mysqli_direct_cursor.md).
 
+On `25abf3691`, the regex worker's detached Debug and Release evidence covered
+32 typed ordered callback endpoints, all five earlier callback generations,
+and output retirement after a late regex or callback failure. The selected
+publication is
+`26813817fa036ef419c828b1f985300aaa9d5aadc3a88611715fdc7ea66f7cd9`.
+Callback tables and boxed rows remain open.
+
+On `04cba6c4d`, the ordinary Webview selection installs all twelve Webview
+roles and the GTK API together. Both Webview selection spellings passed
+detached Debug and Release qualification with a single desktop archive and
+real WebKitGTK. The separate GTK-only replay still links without WebKit.
+See the [desktop publication evidence](runtime_2_webview.md).
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

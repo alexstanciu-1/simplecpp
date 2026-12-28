@@ -858,6 +858,17 @@ of header directories for an extracted SDK. Select `runtime::ui` with the
 general API to use the published application, window and event roles. Window
 operations and final release belong to the GTK thread.
 
+## Installed Webview
+
+Publish canonical text first, then run `php8.5 publish_ui.php --activate-webview`
+in the staged SDK with GTK 3, WebKitGTK 4.1 and JSON-GLib development headers
+and their versioned libraries installed. Projects select `runtime::webview`
+to use the Webview and UI general operations. A project can list both modules
+and still selects one desktop archive. A project selecting only `ui` uses the
+separate GTK-only generation installed by `publish_ui.php --activate`.
+Projects with archive dependencies pinned to that generation republish them
+when selecting Webview. See the [desktop contract](../specs/database_desktop_modules.md).
+
 ## Installed FastCGI
 
 On Linux x86-64, run `php8.5 publish_fcgi.php --activate` in the staged SDK
