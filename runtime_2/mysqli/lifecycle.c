@@ -71,3 +71,32 @@ int64_t scpp_mysqli_query(int64_t token, const char *sql, size_t length, int64_t
 int64_t scpp_mysqli_num_rows(int64_t token) { return (int64_t)mysql_num_rows(buffered_result(token)); }
 
 void scpp_mysqli_free_result(int64_t token) { mysql_free_result(buffered_result(token)); }
+
+_Static_assert(_Generic(&mysql_stmt_prepare, int (*)(MYSQL_STMT *, const char *, unsigned long): 1, default: 0),
+    "Connector/C counted statement ABI");
+
+static MYSQL_STMT *statement(int64_t token) { return (MYSQL_STMT *)(uintptr_t)token; }
+
+int64_t scpp_mysqli_stmt_init(int64_t token) { return (int64_t)(uintptr_t)mysql_stmt_init(connection(token)); }
+
+int64_t scpp_mysqli_stmt_prepare(int64_t token, const char *sql, size_t length) {
+    return mysql_stmt_prepare(statement(token), sql, length) == 0;
+}
+
+void scpp_mysqli_stmt_close(int64_t token) { (void)mysql_stmt_close(statement(token)); }
+
+void scpp_mysqli_stmt_free_result(int64_t token) { (void)mysql_stmt_free_result(statement(token)); }
+
+int64_t scpp_mysqli_stmt_param_count(int64_t token) { return (int64_t)mysql_stmt_param_count(statement(token)); }
+
+int64_t scpp_mysqli_stmt_execute(int64_t token) { return mysql_stmt_execute(statement(token)) == 0; }
+
+int64_t scpp_mysqli_stmt_errno(int64_t token) { return mysql_stmt_errno(statement(token)); }
+
+const char *scpp_mysqli_stmt_error(int64_t token) { return mysql_stmt_error(statement(token)); }
+
+int64_t scpp_mysqli_stmt_insert_id(int64_t token) { return (int64_t)mysql_stmt_insert_id(statement(token)); }
+
+int64_t scpp_mysqli_stmt_affected_rows(int64_t token) { return (int64_t)mysql_stmt_affected_rows(statement(token)); }
+
+int64_t scpp_mysqli_stmt_field_count(int64_t token) { return mysql_stmt_field_count(statement(token)); }

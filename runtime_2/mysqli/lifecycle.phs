@@ -23,6 +23,7 @@ data struct mysqli_transaction_state {
 
 class MySqliConnection {
     private int $token = 0;
+    private vector<int> $statements = [];
     private bool $status_reported = false;
     public private(set) int $connect_errno = 0;
     public private(set) string $connect_error = "";
@@ -74,7 +75,7 @@ class MySqliConnection {
 
     public function connected(): bool { return $this->token !== 0; }
 
-    private function live(): bool {
+    public function live(): bool {
         if ($this->token !== 0) { return true; }
         $this->failure(1, "closed connection");
         return false;
@@ -140,8 +141,54 @@ class MySqliConnection {
         }
     }
 
+    public function prepare_token(const string &$sql): int {
+        $token = db_native_stmt_init($this->token);
+        if ($token === 0) {
+            $this->host_failure();
+            return 0;
+        }
+        try {
+            if (db_native_stmt_prepare($token, $sql) === 0) {
+                $this->status_reported = false;
+                $error = db_native_stmt_errno($token);
+                $message = db_native_stmt_error($token);
+                $this->failure($error, move($message));
+                return 0;
+            }
+            $this->statements[] = $token;
+            $handle = $token;
+            $token = 0;
+            $this->failure(0, "");
+            return $handle;
+        } finally {
+            if ($token !== 0) { db_native_stmt_close($token); }
+        }
+    }
+
+    public function release_statement(int $token): void {
+        $length = count($this->statements);
+        for ($i = 0; $i < $length; ++$i) {
+            if ($this->statements[$i] === $token) {
+                $this->statements->remove($i);
+                db_native_stmt_close($token);
+                return;
+            }
+        }
+    }
+
+    public function statement_completed(int $inserted, int $affected, bool $pending): void {
+        $this->status_reported = !$pending;
+        $this->failure(0, "");
+        $this->insert_id = $inserted;
+        $this->affected_rows = $affected;
+    }
+
+    public function statement_failed(): void { $this->status_reported = false; }
+
     public function close(): void {
         if ($this->token === 0) { return; }
+        foreach ($this->statements as $statement) { db_native_stmt_close($statement); }
+        $this->statements->clear();
         db_native_close($this->token);
         $this->token = 0;
     }

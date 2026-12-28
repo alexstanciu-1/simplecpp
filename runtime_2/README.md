@@ -749,6 +749,11 @@ general `db_*` calls. The readonly `mysqli_transaction_state` reports
 `autocommit`, `available` and `in_transaction` from the last usable server
 status. Reading that value sends no command and preserves diagnostics.
 
+The prepared-statement generation adds prepare, zero-argument execute, close
+and scalar statement diagnostics. Aliases share a statement and become
+closed when their connection closes. Executing again releases earlier
+unread rows before the next execution.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

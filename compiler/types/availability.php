@@ -628,6 +628,17 @@ final class type_availability
 			'query'=>[[$word, $text, $word], $word, 2, 4],
 			'num_rows'=>[[$word], $word, 0, 0],
 			'free_result'=>[[$word], type_void::instance(), 0, 0],
+			'stmt_init'=>[[$word], $word, 0, 0],
+			'stmt_prepare'=>[[$word, $text], $word, 2, 0],
+			'stmt_close'=>[[$word], type_void::instance(), 0, 0],
+			'stmt_free_result'=>[[$word], type_void::instance(), 0, 0],
+			'stmt_param_count'=>[[$word], $word, 0, 0],
+			'stmt_execute'=>[[$word], $word, 0, 0],
+			'stmt_errno'=>[[$word], $word, 0, 0],
+			'stmt_error'=>[[$word], $text, 0, 0],
+			'stmt_insert_id'=>[[$word], $word, 0, 0],
+			'stmt_affected_rows'=>[[$word], $word, 0, 0],
+			'stmt_field_count'=>[[$word], $word, 0, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -658,10 +669,21 @@ final class type_availability
 	public function mysqli_member(type_definition $type, string $name, flavor $flavor, string $surface): ?runtime_function
 	{
 		if ($flavor !== flavor::php) return null;
-		$operation = match ($surface) {
+		$operation = $type->name === 'mysqli_stmt' ? match ($surface) {
+			'method' => match ($name) {
+				'execute', 'close' => 'db_statement_' . $name,
+				default => null,
+			},
+			'field' => match ($name) {
+				'errno', 'errno_code' => 'db_stmt_errno_code',
+				'error', 'insert_id', 'affected_rows' => 'db_stmt_' . $name,
+				default => null,
+			},
+			default => null,
+		} : match ($surface) {
 			'new' => $name === 'mysqli' ? 'db_handle' : null,
 			'method' => match ($name) {
-				'query', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
+				'query', 'prepare', 'close', 'set_charset', 'begin_transaction', 'commit', 'rollback', 'transaction_status' => 'db_' . $name,
 				default => null,
 			},
 			'field' => match ($name) {

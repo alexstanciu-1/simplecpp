@@ -11,11 +11,13 @@ trait Llvm2_MySqli
 		[$inputs, $result] = match ($step->operation) {
 			'mysqli.init' => [[], 'i64'],
 			'mysqli.connect' => [['int', 'string', 'string', 'string', 'string', 'int', 'string'], 'i64'],
-			'mysqli.close', 'mysqli.free_result' => [['int'], null],
+			'mysqli.close', 'mysqli.free_result', 'mysqli.stmt_close', 'mysqli.stmt_free_result' => [['int'], null],
 			'mysqli.errno', 'mysqli.insert_id', 'mysqli.affected_rows', 'mysqli.num_rows',
-			'mysqli.begin_transaction', 'mysqli.commit', 'mysqli.rollback', 'mysqli.transaction_status' => [['int'], 'i64'],
-			'mysqli.error' => [['int'], 'string'],
-			'mysqli.charset' => [['int', 'string'], 'i64'],
+			'mysqli.begin_transaction', 'mysqli.commit', 'mysqli.rollback', 'mysqli.transaction_status',
+			'mysqli.stmt_init', 'mysqli.stmt_param_count', 'mysqli.stmt_execute', 'mysqli.stmt_errno',
+			'mysqli.stmt_insert_id', 'mysqli.stmt_affected_rows', 'mysqli.stmt_field_count' => [['int'], 'i64'],
+			'mysqli.error', 'mysqli.stmt_error' => [['int'], 'string'],
+			'mysqli.charset', 'mysqli.stmt_prepare' => [['int', 'string'], 'i64'],
 			'mysqli.query' => [['int', 'string', 'int_ref'], 'i64'],
 		};
 		$output = $step->result;
@@ -36,7 +38,7 @@ trait Llvm2_MySqli
 					. "  $view.ptr = select i1 $view.empty, ptr $empty, ptr $view.data\n";
 				$arguments[] = "ptr $view.ptr";
 				$types[] = 'ptr';
-				if ($step->operation === 'mysqli.query') {
+				if ($step->operation === 'mysqli.query' || $step->operation === 'mysqli.stmt_prepare') {
 					$text .= "  $view.used = sub i64 $view.size, 1\n"
 						. "  $view.count = select i1 $view.empty, i64 0, i64 $view.used\n";
 					$arguments[] = "i64 $view.count";

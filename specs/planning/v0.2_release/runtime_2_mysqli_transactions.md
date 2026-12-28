@@ -38,18 +38,8 @@ no intervening connection command across sixteen status reads.
 The detached ordinary client, wrong member order and type, wrong return
 carrier, readonly write denial and the exact older lifecycle pin are covered.
 
-## Prepared statement boundary
+## Prepared statements
 
-Prepare, zero-parameter execute, statement close and scalar diagnostic reads
-fit the opaque owner and falseable record conventions. Connection close must
-invalidate all live statement aliases without creating an ownership cycle.
-An executed row response keeps connection status unavailable until collected
-or released. Connector/C's statement buffer belongs to the statement, so a
-detached prepared result needs explicit row materialization before
-re-execution or close.
-
-PHP `bind_param` also needs the existing `Bound_Slots` confinement proof,
-with an installed bridge for the retained named slots. General `db_execute`
-accepts packed dynamic values. Dynamic row fetches and cursor `next` require
-owned boxed transport. The typed ID-slice operation has its own vector borrow,
-bounded range and ordered scalar argument contract.
+[The follow-up candidate](runtime_2_mysqli_statements.md) covers prepare,
+zero-argument execute, scalar diagnostics and shared statement lifetime.
+It records the remaining result, parameter and cursor ownership boundaries.

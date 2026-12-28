@@ -1,5 +1,5 @@
 {
     "name": "runtime-mysqli",
     "kind": "library",
-    "sources": ["lifecycle.phs"]
+    "sources": ["lifecycle.phs", "statements.phs"]
 }

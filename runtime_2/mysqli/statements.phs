@@ -1,0 +1,106 @@
+class MySqliStatement {
+    private ?MySqliConnection $connection;
+    private int $token = 0;
+    public private(set) int $errno = 0;
+    public private(set) string $error = "";
+    public private(set) int $insert_id = 0;
+    public private(set) int $affected_rows = 0;
+
+    public function prepare(MySqliConnection $connection, const string &$sql): bool {
+        $this->connection = $connection;
+        $this->token = $connection->prepare_token($sql);
+        return $this->token !== 0;
+    }
+
+    private function fail(int $number, string $message): bool {
+        $this->errno = $number;
+        $this->error = move($message);
+        $this->insert_id = 0;
+        $this->affected_rows = 0;
+        return false;
+    }
+
+    public function execute(): bool {
+        $connection = $this->connection;
+        if ($this->token === 0 || $connection === null || !$connection->connected()) {
+            return $this->fail(1, "closed statement");
+        }
+        // Connector/C must release unread rows even when the new arguments are invalid.
+        db_native_stmt_free_result($this->token);
+        if (db_native_stmt_param_count($this->token) !== 0) {
+            return $this->fail(1, "bound argument count mismatch");
+        }
+        if (db_native_stmt_execute($this->token) === 0) {
+            $connection->statement_failed();
+            $error = db_native_stmt_errno($this->token);
+            $message = db_native_stmt_error($this->token);
+            return $this->fail($error, move($message));
+        }
+
+        $this->errno = 0;
+        $this->error = "";
+        $this->insert_id = db_native_stmt_insert_id($this->token);
+        $this->affected_rows = db_native_stmt_affected_rows($this->token);
+        $pending = db_native_stmt_field_count($this->token) !== 0;
+        $connection->statement_completed($this->insert_id, $this->affected_rows, $pending);
+        return true;
+    }
+
+    public function close(): void {
+        if ($this->token === 0) { return; }
+        $connection = $this->connection;
+        if ($connection !== null && $connection->connected()) {
+            $connection->release_statement($this->token);
+        }
+        $this->token = 0;
+    }
+
+    public function __destruct() { $this->close(); }
+}
+
+struct mysqli_stmt {
+    private ?MySqliStatement $statement;
+
+    public function adopt(MySqliStatement $statement): void { $this->statement = $statement; }
+    public static function owner(const mysqli_stmt &$stmt): ?MySqliStatement { return $stmt->statement; }
+}
+
+export function db_prepare(const mysqli &$db, const string &$sql): result_or_false<mysqli_stmt> {
+    $connection = mysqli::owner($db);
+    if ($connection === null || !$connection->live()) { return false_sentinel; }
+    $owner = new MySqliStatement();
+    if (!$owner->prepare($connection, $sql)) { return false_sentinel; }
+    $statement mysqli_stmt;
+    $statement->adopt($owner);
+    return move($statement);
+}
+
+export function db_statement_execute(const mysqli_stmt &$stmt): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner !== null && $owner->execute();
+}
+
+export function db_statement_close(const mysqli_stmt &$stmt): void {
+    $owner = mysqli_stmt::owner($stmt);
+    if ($owner !== null) { $owner->close(); }
+}
+
+export function db_stmt_errno_code(const mysqli_stmt &$stmt): int {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? 0 : $owner->errno;
+}
+
+export function db_stmt_error(const mysqli_stmt &$stmt): string {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? "" : $owner->error;
+}
+
+export function db_stmt_insert_id(const mysqli_stmt &$stmt): int {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? 0 : $owner->insert_id;
+}
+
+export function db_stmt_affected_rows(const mysqli_stmt &$stmt): int {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? 0 : $owner->affected_rows;
+}

@@ -757,14 +757,19 @@ final class library_function extends runtime_function
 		};
 	}
 
-	/** Closing a mysqli alias uses the checked void ABI. */
+	/** Closing a mysqli connection or statement alias uses the checked void ABI. */
 	public static function mysqli_close_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
-		$db = $parameters[0] ?? null;
-		return $runtime_2 && $module === 'runtime-mysqli' && $key === 'db_close' && $db instanceof record_type_definition
-			&& $db->name === 'mysqli' && ($db->declaration->archive_owner === $module || Library_Opaque_Record::record($db, $module, true) !== null)
-			&& $parameters === [$db] && $labels === ['db'] && $modes === [passing_mode::readonly_reference];
+		$contract = match ($key) {
+			'db_close' => ['mysqli', 'db'],
+			'db_statement_close' => ['mysqli_stmt', 'stmt'],
+			default => null,
+		};
+		$owner = $parameters[0] ?? null;
+		return $runtime_2 && $module === 'runtime-mysqli' && $contract !== null && $owner instanceof record_type_definition
+			&& $owner->name === $contract[0] && ($owner->declaration->archive_owner === $module || Library_Opaque_Record::record($owner, $module, true) !== null)
+			&& $parameters === [$owner] && $labels === [$contract[1]] && $modes === [passing_mode::readonly_reference];
 	}
 
 	/** Injective and independent of installation directory or backend. */

@@ -17,6 +17,8 @@ parser.add_argument('stage', type=Path)
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
 parser.add_argument('--native-transactions', type=Path)
+parser.add_argument('--native-statements', type=Path)
+parser.add_argument('--prior-transactions', type=Path)
 parser.add_argument('--prior-lifecycle', type=Path)
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
@@ -98,6 +100,8 @@ project = app('mysqli public lifecycle')
 defaults = app('mysqli connection defaults', (here/'defaults.phs').read_text())
 allocation = app('mysqli result allocation', (here/'allocation.phs').read_text())
 transactions = app('mysqli transactions', (here/'transactions.phs').read_text())
+statements = app('mysqli statements', (here/'statements.phs').read_text())
+statement_allocation = app('mysqli statement allocation', (here/'statement_allocation.phs').read_text())
 original = json.loads(catalog.read_bytes())
 assert 'mysqli' not in original['modules']
 run(launch, 'check', project, code=1, stderr=b'Unknown submodule: runtime::mysqli')
@@ -107,11 +111,13 @@ metadata = package/generation/'interface.json'
 report = json.loads(metadata.read_bytes())
 assert hashlib.sha256(metadata.read_bytes()).hexdigest() == generation
 status_fields = [['autocommit', 'bool_t'], ['available', 'bool_t'], ['in_transaction', 'bool_t']]
-assert report['records'] == {key:{'storage':'nullable-shared-owner-v3'} for key in ('mysqli','mysqli_result')} | {
+assert report['records'] == {key:{'storage':'nullable-shared-owner-v3'} for key in ('mysqli','mysqli_result','mysqli_stmt')} | {
     'mysqli_transaction_state':{'storage':'inline-readonly-managed-v1', 'fields':status_fields},
 }
 assert report['functions']['db_transaction_status']['result'] == 'inline<mysqli_transaction_state>'
 assert report['functions']['db_transaction_status']['abi'] == 'ordinary-opaque-record-v1'
+assert report['functions']['db_prepare']['result'] == 'result_or_false<mysqli_stmt>'
+assert report['functions']['db_prepare']['abi'] == 'ordinary-opaque-record-v1'
 assert report['functions']['db_query']['abi'] == 'ordinary-opaque-record-v1'
 assert report['functions']['db_query']['result'] == 'result_or_bool<mysqli_result>'
 assert 'mysqli-connector-companion' in report['services']
@@ -149,6 +155,11 @@ def transaction_run(exe, sock):
         assert re.search(rb'\b' + connection + rb'\s+', line) is None, lines[before:after+1]
 
 
+def statement_run(exe, sock):
+    trace = b'8 statements 8 statement closes 3 connection closes 0 allocation denials\n'
+    assert run(exe, sock, stderr=trace, extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_STATEMENTS':'1'}) == b'prepare|reexecute|alias-close'
+
+
 sources = stage/'mysqli'
 moved = sources.rename(work/'detached authoring source')
 try:
@@ -157,9 +168,15 @@ try:
             assert run(args.native.resolve(), sock) == expected
         if args.native_transactions:
             transaction_run(args.native_transactions.resolve(), sock)
+        if args.native_statements:
+            statement_run(args.native_statements.resolve(), sock)
         for mode in ('debug', 'release'):
             assert run(build(project, archive, mode), sock) == expected
             transaction_run(build(transactions, archive, mode), sock)
+            statement_run(build(statements, archive, mode), sock)
+            assert run(build(statement_allocation, archive, mode), sock, code=1,
+                       stderr=b'allocation_failed\n2 statements 2 statement closes 1 connection closes 1 allocation denials\n',
+                       extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_STATEMENT_ALLOCATION':'1'}) == b'prior'
             assert run(build(defaults, archive, mode), stderr=connection_defaults * 2 + trace,
                        extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_DEFAULTS':'1'}) == b'defaults|invalid'
             assert run(build(allocation, archive, mode), sock, code=1,
@@ -186,6 +203,9 @@ $sql = "SELECT FROM";
 if (db_query($db, $sql) !== false) { return 17; }
 $sql = "SELECT 1 UNION ALL SELECT 2";
 $rows mysqli_result = db_query($db, $sql);
+$stmt mysqli_stmt = db_prepare($db, $sql);
+if (!db_statement_execute($stmt) || db_stmt_errno_code($stmt) !== 0) { return 19; }
+db_statement_close($stmt);
 db_close($db);
 if (db_result_num_rows($rows) !== 2) { return 18; }
 echo "detached";
@@ -223,6 +243,8 @@ reject(lambda data: data['records']['mysqli_transaction_state']['fields'][0].__s
        b'Incompatible Runtime 2 mysqli transaction fields')
 reject(lambda data: data['functions']['db_transaction_status'].update(result='result<mysqli_transaction_state>'),
        b'Incompatible Runtime 2 mysqli exports')
+reject(lambda data: data['functions']['db_prepare'].update(result='result_or_bool<mysqli_stmt>'),
+       b'Invalid exported signature')
 damaged = archive.read_bytes()
 try:
     archive.write_bytes(b'changed')
@@ -243,7 +265,13 @@ for name, text, failure, options in (
     ('readonly property', '$db = new mysqli(); $db->errno = 5;', b'read-only', {}),
     ('readonly transaction state', '$db = new mysqli(); $state = $db->transaction_status(); $state->available = true;',
      b'readonly', {}),
-    ('unknown PHP member', '$db = new mysqli(); $db->prepare("SELECT 1");', b'Unknown method', {}),
+    ('unknown PHP member', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $stmt->get_result();',
+     b'Unknown method', {}),
+    ('deferred bound slots', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT ?"); $n = 1; $stmt->bind_param("i", $n);',
+     b'Unknown method', {}),
+    ('deferred packed execute', 'db_execute();', b'Unknown function: db_execute', {}),
+    ('readonly statement property', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $stmt->errno = 5;',
+     b'read-only', {}),
     ('general API required', 'db_connect();', b'Unknown function: db_connect', {'general_api':False}),
 ):
     run(launch, 'check', app(name, text, **options), code=1, stderr=failure)
@@ -277,6 +305,21 @@ if args.prior_lifecycle:
     finally:
         selection.write_bytes(selected)
 
+if args.prior_transactions:
+    prior = args.prior_transactions.resolve()
+    old = (prior/'module.json').read_bytes()
+    pin = json.loads(old)['publication']
+    shutil.copytree(prior/pin, package/pin, dirs_exist_ok=True)
+    old_report = json.loads((package/pin/'interface.json').read_bytes())
+    old_archive, = old_report['archives']
+    try:
+        selection.write_bytes(old)
+        build(transactions, package/pin/(old_archive + '.a'))
+        absent_role = app('prior transactions lacks prepare role', 'db_prepare();')
+        run(launch, 'check', absent_role, code=1, stderr=b'Unknown function: db_prepare')
+    finally:
+        selection.write_bytes(selected)
+
 numeric = app('unrelated numeric client', 'echo 42;', dependencies={'runtime':{'modules':['numeric']}})
 assert run(build(numeric)) == b'42'
-print('mysqli lifecycle, tagged queries, transaction status, rollback and detached archive verified')
+print('mysqli lifecycle, transactions, prepared statements, rollback and detached archive verified')
