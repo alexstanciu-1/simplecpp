@@ -261,6 +261,21 @@ final class Llvm2_Target
 		return $snapshot + self::filesystem_status();
 	}
 
+	/** Verify the descriptor operations used after copy has compared both physical identities. */
+	public static function filesystem_copy(): array
+	{
+		$facts = self::facts();
+		$copy = $facts['filesystem_copy'] ?? null;
+		$external = $facts['external'];
+		if ($copy !== ['open_writeonly'=>1, 'open_create'=>64, 'no_entry'=>2, 'permission_mask'=>4095]
+			|| ($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
+			|| ($external['filesystem_copy_chmod'] ?? null) !== ['fchmod', 'i32', ['i32', 'i32']]
+			|| ($external['write'] ?? null) !== ['write', 'i64', ['i32', 'ptr', 'i64']]) {
+			throw new \RuntimeException('Incompatible Runtime 2 filesystem copy facts');
+		}
+		return $copy + self::filesystem_snapshot();
+	}
+
 	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */
 	public static function filesystem_stage_flags(): int
 	{
@@ -374,6 +389,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')
+			. hash_file('sha256', __DIR__ . '/filesystem_copy.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_stage.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __DIR__ . '/cooperative_words.php')

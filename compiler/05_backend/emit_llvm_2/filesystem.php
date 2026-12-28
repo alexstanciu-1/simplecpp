@@ -265,11 +265,12 @@ IR;
 			'filesystem.remove' => 'filesystem_remove',
 			'filesystem.unlink' => 'filesystem_unlink',
 			'filesystem.touch' => 'filesystem_utimensat',
+			'filesystem.copy' => 'filesystem_snapshot_open',
 			default => throw new \LogicException('Unknown Runtime 2 filesystem mutation'),
 		};
-		$rename = $step->operation === 'filesystem.rename';
+		$two_paths = in_array($step->operation, ['filesystem.rename', 'filesystem.copy'], true);
 		$result = $step->result;
-		if ($result?->type !== 'i64' || count($step->arguments) !== ($rename ? 2 : 1)) {
+		if ($result?->type !== 'i64' || count($step->arguments) !== ($two_paths ? 2 : 1)) {
 			throw new \LogicException('Unqualified Runtime 2 filesystem mutation');
 		}
 		$arguments = [];
@@ -282,7 +283,8 @@ IR;
 		}
 		if (!isset($this->globals[$step->operation])) {
 			if ($step->operation === 'filesystem.touch') $this->filesystem_touch_helper();
-			else $this->filesystem_mutation_helper($step->operation, $target, $rename);
+			elseif ($step->operation === 'filesystem.copy') $this->filesystem_copy_helper();
+			else $this->filesystem_mutation_helper($step->operation, $target, $two_paths);
 		}
 		$input = implode(', ', $arguments);
 		$output = self::operand($result);

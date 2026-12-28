@@ -40,3 +40,8 @@ _Static_assert(ENOENT == 2 && UTIME_NOW == 1073741823 && UTIME_OMIT == 107374182
 _Static_assert(__builtin_types_compatible_p(__typeof__(&utimensat), int (*)(int, const char *, const struct timespec *, int)), "utimensat");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fopen), FILE *(*)(const char *, const char *)), "fopen");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fclose), int (*)(FILE *)), "fclose");
+
+_Static_assert(O_WRONLY == 1 && O_CREAT == 64 && (S_ISUID | S_ISGID | S_ISVTX | S_IRWXU | S_IRWXG | S_IRWXO) == 07777, "copy flags and permissions");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&ftruncate), int (*)(int, off_t)), "ftruncate");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&fchmod), int (*)(int, mode_t)), "fchmod");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&write), ssize_t (*)(int, const void *, size_t)), "write");

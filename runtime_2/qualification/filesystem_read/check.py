@@ -557,6 +557,7 @@ def verify_installed():
         verify_platform(archive)
         path_mutation.verify(work, module, archive, launch, check_source)
         path_mutation.verify_touch(work, module, archive, launch)
+        path_mutation.verify_copy(work, module, archive, launch)
         deletion.verify(work, module, archive, launch, check_source)
         realpath.verify(work, module, archive, launch, check_source, '--sanitize' in sys.argv[2:])
         for fixture in metadata_fixtures:

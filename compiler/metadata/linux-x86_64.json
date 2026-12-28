@@ -177,6 +177,12 @@
     "time_now": 1073741823,
     "time_omit": 1073741822
   },
+  "filesystem_copy": {
+    "open_writeonly": 1,
+    "open_create": 64,
+    "no_entry": 2,
+    "permission_mask": 4095
+  },
   "filesystem_mutation": {
     "mkdir_mode": 511
   },
@@ -352,6 +358,8 @@
     "filesystem_snapshot_fstat": ["fstat", "i32", ["i32", "ptr"]],
     "filesystem_snapshot_read": ["read", "i64", ["i32", "ptr", "i64"]],
     "filesystem_snapshot_close": ["close", "i32", ["i32"]],
+    "filesystem_copy_truncate": ["ftruncate", "i32", ["i32", "i64"]],
+    "filesystem_copy_chmod": ["fchmod", "i32", ["i32", "i32"]],
     "filesystem_stage_reserve": ["mkostemp", "i32", ["ptr", "i32"]],
     "filesystem_snapshot_errno": ["__errno_location", "ptr", []],
     "filesystem_fstatat": ["fstatat", "i32", ["i32", "ptr", "ptr", "i32"]],

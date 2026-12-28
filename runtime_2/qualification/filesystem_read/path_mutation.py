@@ -139,6 +139,52 @@ def verify_touch(work, module, archive, launch):
     print('Filesystem touch preserves bytes and atime, follows links and respects umask')
 
 
+def verify_copy(work, module, archive, launch):
+    payload = bytes(range(256)) * 199 + b'\x00last'
+    for flavor in ('general', 'php'):
+        app = work / ('copy-' + flavor)
+        app.mkdir()
+        (app / 'module.json').write_text(json.dumps(dict(module, general_api=flavor == 'general')))
+        fixtures = work / ('copy-paths-' + flavor)
+        seed(fixtures, {
+            'source': payload, 'prior': b'x' * (len(payload) + 1), 'empty': b'',
+            'source-link': 'source', 'prior-link': 'prior', 'dangling': 'new-target',
+            'same': ('hardlink', 'source'), 'directory': None,
+        })
+        (fixtures / 'source').chmod(0o1754)
+        (fixtures / 'prior').chmod(0o600)
+        os.mkfifo(fixtures / 'fifo')
+        copy = 'fs_copy' if flavor == 'general' else 'copy'
+        pairs = [
+            ('source', 'new'), ('source-link', 'prior-link'), ('source', 'dangling'),
+            ('empty', 'emptied'), ('source', 'source'), ('source', 'same'),
+            ('missing', 'prior'), ('source', 'missing/entry'), ('directory', 'unused'),
+            ('source', 'directory'), ('source', 'fifo'), ('fifo', 'unused'),
+            ('NUL:source', 'prior'), ('source', 'NUL:prior'), ('', 'prior'),
+        ]
+
+        def operand(name):
+            if name.startswith('NUL:'):
+                return json.dumps(str(fixtures / name[4:])) + r' . "\0ignored"'
+            return json.dumps(str(fixtures / name) if name else '')
+
+        (app / 'main.phs').write_text('\n'.join(
+            f'echo {copy}({operand(src)}, {operand(dst)}) ? "1" : "0";' for src, dst in pairs))
+        launch(app, stdout=b'1111' + b'0' * (len(pairs) - 4), umask=0o077)
+        for name in ('source', 'same', 'new', 'prior', 'new-target'):
+            path = fixtures / name
+            expected_mode = 0o1700 if name in ('new', 'new-target') else 0o1754
+            assert path.read_bytes() == payload and stat.S_IMODE(path.stat().st_mode) == expected_mode, path
+        assert (fixtures / 'emptied').read_bytes() == b''
+        assert (fixtures / 'source').samefile(fixtures / 'same')
+        assert (fixtures / 'prior-link').is_symlink() and (fixtures / 'dangling').is_symlink()
+        assert not (fixtures / 'unused').exists() and not (fixtures / 'missing').exists()
+        manifest = json.loads((app / '.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(archive)] and not any(
+            manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    print('Filesystem copy preserves binary bytes and permissions, rejects identical and special files')
+
+
 def verify(work, module, archive, launch, check_source):
     for flavor in ('general', 'php'):
         app = work/('mutation-'+flavor)

@@ -176,7 +176,7 @@ final class type_availability
 			$name = $source->name();
 			$php = match ($name) {
 				'fs_exists' => 'file_exists',
-				'fs_basename', 'fs_dirname', 'fs_is_file', 'fs_is_dir', 'fs_is_link', 'fs_rename', 'fs_mkdir', 'fs_rmdir', 'fs_touch' => substr($name, 3),
+				'fs_basename', 'fs_dirname', 'fs_is_file', 'fs_is_dir', 'fs_is_link', 'fs_rename', 'fs_mkdir', 'fs_rmdir', 'fs_touch', 'fs_copy' => substr($name, 3),
 				default => null,
 			};
 			if (isset($this->imports['func:' . $name]) || ($php !== null && isset($this->imports['func:' . $php]))) {
@@ -321,7 +321,7 @@ final class type_availability
 				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-measure');
 		}
 		foreach (['rename' => [$text, $text], 'mkdir' => [$text], 'rmdir' => [$text],
-			'remove' => [$text], 'unlink' => [$text], 'touch' => [$text]] as $kind => $parameters) {
+			'remove' => [$text], 'unlink' => [$text], 'touch' => [$text], 'copy' => [$text, $text]] as $kind => $parameters) {
 			$name = 'filesystem_path_' . $kind;
 			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, $parameters, type_bool::instance(),
 				'filesystem.' . $kind, '', const_reference_mask: (1 << count($parameters)) - 1,
@@ -763,13 +763,13 @@ final class type_availability
 		if ($this->runtime_filesystem) {
 			$name = match ($key) {
 				'func:file_exists' => $flavor === flavor::php ? 'fs_exists' : null,
-				'func:basename', 'func:dirname', 'func:is_file', 'func:is_dir', 'func:is_link', 'func:rename', 'func:mkdir', 'func:rmdir', 'func:touch'
+				'func:basename', 'func:dirname', 'func:is_file', 'func:is_dir', 'func:is_link', 'func:rename', 'func:mkdir', 'func:rmdir', 'func:touch', 'func:copy'
 					=> $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
 				'func:file_get_contents', 'func:file_put_contents', 'func:filesize', 'func:filemtime', 'func:unlink', 'func:realpath', 'func:scandir'
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

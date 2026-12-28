@@ -29,6 +29,7 @@ require_once __DIR__ . '/datetime.php';
 require_once __DIR__ . '/filesystem.php';
 require_once __DIR__ . '/filesystem_scan_bridge.php';
 require_once __DIR__ . '/filesystem_snapshot.php';
+require_once __DIR__ . '/filesystem_copy.php';
 require_once __DIR__ . '/filesystem_stage.php';
 require_once __DIR__ . '/process_peak_rss.php';
 require_once __DIR__ . '/process_current_rss.php';
@@ -62,7 +63,7 @@ final class Llvm2_Renderer
 	use Llvm2_Entry;
 	use Llvm2_Datetime;
 	use Llvm2_Filesystem, Llvm2_Filesystem_Snapshot, Llvm2_Filesystem_Stage;
-	use Llvm2_Filesystem_Scan_Bridge;
+	use Llvm2_Filesystem_Scan_Bridge, Llvm2_Filesystem_Copy;
 	use Llvm2_Process_Peak_Rss;
 	use Llvm2_Process_Current_Rss;
 	use Llvm2_Io_Stdout;

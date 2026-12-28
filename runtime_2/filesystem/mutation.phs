@@ -23,3 +23,7 @@ export function unlink(const string &$path): bool {
 export function touch(const string &$path): bool {
     return filesystem_path_touch($path);
 }
+
+export function copy(const string &$source, const string &$destination): bool {
+    return filesystem_path_copy($source, $destination);
+}
