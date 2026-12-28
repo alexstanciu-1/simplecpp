@@ -122,13 +122,14 @@ trait Llvm2_Failures
 		$tag = self::pack_owner('%state', '%owner', true);
 		$this->globals['builtin.error'] = <<<IR
 define internal i64 @builtin.error(i64 %code) {
-  %owner = call $allocate(i64 24)
+  %size = ptrtoint ptr getelementptr ({ %control, i64 }, ptr null, i32 1) to i64
+  %owner = call $allocate(i64 %size)
   %failed = icmp eq ptr %owner, null
   br i1 %failed, label %fail, label %publish
 fail:
   ret i64 $fallback
 publish:
-  store %control {i32 1, i32 1, ptr @builtin.finish}, ptr %owner
+  store %control {i32 1, i32 1, i32 1, ptr @builtin.finish}, ptr %owner
   %payload = getelementptr %control, ptr %owner, i32 1
   store i64 %code, ptr %payload
 {$tag}  ret i64 %state
@@ -202,7 +203,7 @@ report:
 inspect:
   %raw = and i64 %failure, -4
   %owner = inttoptr i64 %raw to ptr
-  %where = getelementptr %control, ptr %owner, i32 0, i32 2
+  %where = getelementptr %control, ptr %owner, i32 0, i32 3
   %finish = load ptr, ptr %where
   %builtin = icmp eq ptr %finish, @builtin.finish
   br i1 %builtin, label %decode, label %unknown

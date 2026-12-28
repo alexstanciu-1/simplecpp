@@ -114,6 +114,27 @@ For the optional matched benchmark only, prepare a separate reference
 from this directory on dev002, pinned to an available CPU. The measurement
 driver builds independent executables. The reference SDK uses libc++.
 
+## Thread-confined weak ownership
+
+The versioned Runtime 2 control is 24 bytes with eight-byte alignment.
+Application shared and weak slots each hold one control pointer. The control
+holds 32-bit strong and weak counts, completion state and the finalizer.
+One implicit weak hold survives through the last strong finalization.
+Weak locking returns empty during construction and after final strong
+release. A successful lock retains one strong hold on the original control.
+Final strong release expires observers before running payload destruction.
+Only final weak release frees the coallocated storage.
+
+Constructor observers become lockable after the entire successful constructor
+chain, including a class without a destructor. Failed construction releases
+initialized fields and leaves escaped observers expired. The same versioned
+header carries the built-in owned failure payload. Rebuild consumers and
+republish the canonical text provider and sealed libraries together.
+
+The qualification covers ordinary typed locals, fields and synchronous
+function boundaries. Weak collection descriptors, weak hashes, unqualified
+erased views and concurrent access need separate qualification.
+
 ## Shared Integer conversions
 
 A shared `Integer` function can widen its argument to `int` with

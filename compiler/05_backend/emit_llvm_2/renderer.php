@@ -209,7 +209,7 @@ final class Llvm2_Renderer
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
-				'shared', 'file_link' => 'ptr',
+				'shared', 'weak', 'file_link' => 'ptr',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
@@ -578,7 +578,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_constructed) {
 			$this->ownership();
 			return "  $id = load ptr, ptr %{$step->owner->name}\n"
-				. "  $id.flag = getelementptr %control, ptr $id, i32 0, i32 1\n  store i32 1, ptr $id.flag\n";
+				. "  $id.flag = getelementptr %control, ptr $id, i32 0, i32 2\n  store i32 1, ptr $id.flag\n";
 		}
 		if ($step instanceof integer_quotient) {
 			return $this->quotient($id, self::operand($step->left), self::operand($step->right), $step->remainder, false)

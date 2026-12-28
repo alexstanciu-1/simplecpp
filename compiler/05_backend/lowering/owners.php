@@ -20,7 +20,8 @@ final class lowered_owner_write implements lowered_operation
 	public function __construct(public private(set) scalar_place $slot, public private(set) owner_opcode $op, public private(set) ?scalar_place $source,
 		public private(set) ?lowered_destructor $drop,
 		public private(set) bool $initialize, public private(set) ?scalar_place $initial_value = null,
-		public private(set) ?string $allocated_type = null, public private(set) ?lowered_layout $default_layout = null)
+		public private(set) ?string $allocated_type = null, public private(set) ?lowered_layout $default_layout = null,
+		public private(set) bool $constructing = false)
 	{
 	}
 
@@ -37,10 +38,10 @@ final class lowered_owner_write implements lowered_operation
 	}
 }
 
-/** Arm the authored drop only after the constructor returned normally. */
+/** Publish completion after the entire construction succeeds. */
 final class lowered_owner_constructed implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $owner, public private(set) lowered_destructor $drop,
+	public function __construct(public private(set) scalar_place $owner, public private(set) ?lowered_destructor $drop,
 		public private(set) string $allocated_type)
 	{
 	}
@@ -379,6 +380,13 @@ trait Lowered_Owners
 		return $this->owner_snapshot(builtin_drop::shared, $source, $conversion);
 	}
 
+	private function owner_tracks_completion(scalar_place $slot): bool
+	{
+		if ($slot->type !== 'shared' || !$this->requirements?->provides('owner-completion-v2')) return false;
+		$this->requirements->need('owner-completion-v2', 'shared construction');
+		return true;
+	}
+
 	/** Publish the new owner only after its complete payload has been initialized. */
 	private function initialize_owned_fields(scalar_place $slot, record_type_definition $type, lowered_layout $layout, bool $initialize, ast_keyed_collection_expression|ast_collection_expression|null $source = null): void
 	{
@@ -387,12 +395,15 @@ trait Lowered_Owners
 		$this->scoped(function () use ($slot, $layout, $type, $source) {
 			$values = $source === null ? [] : $this->record_arguments($type, $source, $source->record_call);
 			$tmp = $this->function->place($slot->type);
-			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, allocated_type: $this->allocated_type($type), default_layout: $layout);
+			$tracks_completion = $this->owner_tracks_completion($tmp);
+			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
+				allocated_type: $this->allocated_type($type), default_layout: $layout, constructing: $tracks_completion);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
 			++$this->next_guard;
 			$this->initialize_fields($this->function->require_owner($tmp, $layout), $type, $values, heap: true);
-			if (($drop = $this->declarations->destructors[$type->declaration->name()] ?? null) !== null) {
-				$this->function->destructors[$drop->record] = $drop;
+			$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
+			if ($drop !== null) $this->function->destructors[$drop->record] = $drop;
+			if ($drop !== null || $tracks_completion) {
 				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			}
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Thread-confined strong references. A private header carries count, completion and final release. */
+/** Thread-confined owners and observers share one coallocated control. */
 trait Llvm2_Ownership
 {
 	private scalar_function $function;
@@ -31,7 +31,7 @@ trait Llvm2_Ownership
 		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
-			'shared', 'method' => 'ptr',
+			'shared', 'weak', 'method' => 'ptr',
 			'sequence' => $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),
 			default => isset($this->records[$kind]) ? $this->record_type($this->records[$kind])
@@ -56,22 +56,60 @@ trait Llvm2_Ownership
 	private function ownership(): void
 	{
 		if (isset($this->globals['control'])) return;
+		Llvm2_Target::owner_control();
 		$release = $this->external('release');
 		$exit = $this->external('terminate');
 		$this->globals['control'] = <<<IR
-%control = type { i32, i32, ptr }
-define internal void @retain(ptr %owner) {
-  %empty = icmp eq ptr %owner, null
-  br i1 %empty, label %done, label %hold
-hold:
-  %count = load i32, ptr %owner
+%control = type { i32, i32, i32, ptr }
+define internal void @owner.count.retain(ptr %slot) {
+  %count = load i32, ptr %slot
   %full = icmp eq i32 %count, -1
   %dead = icmp eq i32 %count, 0
   %invalid = or i1 %full, %dead
   br i1 %invalid, label %fatal, label %increment
 increment:
   %next = add nuw i32 %count, 1
-  store i32 %next, ptr %owner
+  store i32 %next, ptr %slot
+  ret void
+fatal:
+  call $exit(i32 1)
+  unreachable
+}
+define internal i1 @owner.count.release(ptr %slot) {
+  %count = load i32, ptr %slot
+  %dead = icmp eq i32 %count, 0
+  br i1 %dead, label %fatal, label %decrement
+decrement:
+  %next = sub nuw i32 %count, 1
+  store i32 %next, ptr %slot
+  %last = icmp eq i32 %next, 0
+  ret i1 %last
+fatal:
+  call $exit(i32 1)
+  unreachable
+}
+define internal void @retain(ptr %owner) {
+  %empty = icmp eq ptr %owner, null
+  br i1 %empty, label %done, label %hold
+hold:
+  call void @owner.count.retain(ptr %owner)
+  br label %done
+done:
+  ret void
+}
+define internal void @release.weak(ptr %owner) {
+  %empty = icmp eq ptr %owner, null
+  br i1 %empty, label %done, label %drop
+drop:
+  %slot = getelementptr %control, ptr %owner, i32 0, i32 1
+  %last = call i1 @owner.count.release(ptr %slot)
+  br i1 %last, label %dispose, label %done
+dispose:
+  %strong = load i32, ptr %owner
+  %expired = icmp eq i32 %strong, 0
+  br i1 %expired, label %free, label %fatal
+free:
+  call $release(ptr %owner)
   br label %done
 fatal:
   call $exit(i32 1)
@@ -83,23 +121,56 @@ define internal void @release(ptr %owner) {
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %done, label %drop
 drop:
-  %count = load i32, ptr %owner
-  %next = sub nuw i32 %count, 1
-  store i32 %next, ptr %owner
-  %last = icmp eq i32 %next, 0
+  %last = call i1 @owner.count.release(ptr %owner)
   br i1 %last, label %destroy, label %done
 destroy:
-  %slot = getelementptr %control, ptr %owner, i32 0, i32 2
+  %slot = getelementptr %control, ptr %owner, i32 0, i32 3
   %finish = load ptr, ptr %slot
-  %flag = getelementptr %control, ptr %owner, i32 0, i32 1
+  %flag = getelementptr %control, ptr %owner, i32 0, i32 2
   %armed = load i32, ptr %flag
   %complete = icmp ne i32 %armed, 0
   %payload = getelementptr %control, ptr %owner, i32 1
   call void %finish(ptr %payload, i1 %complete)
-  call $release(ptr %owner)
+  call void @release.weak(ptr %owner)
   br label %done
 done:
   ret void
+}
+
+IR;
+	}
+
+	/** Retain the control through a weak slot. Lock never exposes an unfinished payload. */
+	private function weak_ownership(): void
+	{
+		$this->ownership();
+		$this->globals['weak_ownership'] ??= <<<'IR'
+define internal void @retain.weak(ptr %owner) {
+  %empty = icmp eq ptr %owner, null
+  br i1 %empty, label %done, label %hold
+hold:
+  %slot = getelementptr %control, ptr %owner, i32 0, i32 1
+  call void @owner.count.retain(ptr %slot)
+  br label %done
+done:
+  ret void
+}
+define internal ptr @lock.weak(ptr %owner) {
+  %empty = icmp eq ptr %owner, null
+  br i1 %empty, label %expired, label %inspect
+inspect:
+  %count = load i32, ptr %owner
+  %live = icmp ne i32 %count, 0
+  %flag = getelementptr %control, ptr %owner, i32 0, i32 2
+  %state = load i32, ptr %flag
+  %complete = icmp ne i32 %state, 0
+  %eligible = and i1 %live, %complete
+  br i1 %eligible, label %hold, label %expired
+hold:
+  call void @owner.count.retain(ptr %owner)
+  ret ptr %owner
+expired:
+  ret ptr null
 }
 
 IR;
@@ -169,6 +240,8 @@ IR;
 				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
 			} elseif ($kind === 'shared') {
 				$text .= $this->reset_owner("%slot.$i", "%child.$i");
+			} elseif ($kind === 'weak') {
+				$text .= $this->reset_owner("%slot.$i", "%child.$i", weak: true);
 			} elseif (isset($this->records[$kind])) {
 				$flag = $layout->owned_subobjects[$field] ?? null;
 				$member = $this->function->destructors[$kind] ?? null;
@@ -219,15 +292,15 @@ IR;
 		$finish = $this->final_release($layout, $drop);
 		$type = $layout ? $this->record_type($layout) : '{}';
 		$allocate = $this->external('allocate');
-		$armed = $drop && ($drop->after_constructor || $step->default_layout !== null) ? 0 : 1;
+		$complete = $step->constructing || ($drop && ($drop->after_constructor || $step->default_layout !== null)) ? 0 : 1;
 		$text = "  $id.end = getelementptr { %control, $type }, ptr null, i32 1\n"
 			. "  $id.size = ptrtoint ptr $id.end to i64\n  $id = call $allocate(i64 $id.size)\n"
 			. "  $id.ok = icmp ne ptr $id, null\n" . $this->guard("$id.ok", 'allocation_failed')
-			. "  store %control { i32 1, i32 $armed, ptr $finish }, ptr $id\n";
+			. "  store %control { i32 1, i32 1, i32 $complete, ptr $finish }, ptr $id\n";
 		if ($layout) {
 			$text .= "  $id.payload = getelementptr %control, ptr $id, i32 1\n";
 			if ($initial) {
-				if (array_intersect(['shared', 'sequence', 'string', ...array_keys(type_registry::NULLABLE_STORAGE)], $layout->fields)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
+				if (array_intersect(['shared', 'weak', 'sequence', 'string', ...array_keys(type_registry::NULLABLE_STORAGE)], $layout->fields)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
 				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $id.payload\n";
 			} else {
 				$text .= "  store $type zeroinitializer, ptr $id.payload\n";
@@ -240,28 +313,33 @@ IR;
 	/** Acquire first so replacement can safely alias the old owner. */
 	private function write_owner(lowered_owner_write $step, string $id): string
 	{
-		$this->ownership();
+		$weak = $step->slot->type === 'weak';
+		if ($weak || $step->op === owner_opcode::lock) $this->weak_ownership();
+		else $this->ownership();
 		$slot = '%' . $step->slot->name;
 		$source = '%' . ($step->source?->name ?? '');
+		$retain = $weak ? '@retain.weak' : '@retain';
+		$release = $weak ? '@release.weak' : '@release';
 		$text = match ($step->op) {
 			owner_opcode::empty => '',
 			owner_opcode::allocate => $this->acquire($step, $id),
-			owner_opcode::retain => "  $id = load ptr, ptr $source\n  call void @retain(ptr $id)\n",
+			owner_opcode::retain, owner_opcode::observe => "  $id = load ptr, ptr $source\n  call void $retain(ptr $id)\n",
 			owner_opcode::take => "  $id = load ptr, ptr $source\n  store ptr null, ptr $source\n",
-			default => throw new \RuntimeException('runtime_2 missing weak ownership'),
+			owner_opcode::lock => "  $id.weak = load ptr, ptr $source\n  $id = call ptr @lock.weak(ptr $id.weak)\n",
 		};
 		$value = $step->op === owner_opcode::empty ? 'null' : $id;
 		if (!$step->initialize) $text .= "  $id.old = load ptr, ptr $slot\n";
 		$text .= "  store ptr $value, ptr $slot\n";
-		if (!$step->initialize) $text .= "  call void @release(ptr $id.old)\n";
+		if (!$step->initialize) $text .= "  call void $release(ptr $id.old)\n";
 		return $text;
 	}
 
 	/** Empty a slot before invoking the last release so parent guards can safely revisit it. */
-	private function reset_owner(string $address, string $id): string
+	private function reset_owner(string $address, string $id, bool $weak = false): string
 	{
 		$this->ownership();
-		return "  $id = load ptr, ptr $address\n  store ptr null, ptr $address\n  call void @release(ptr $id)\n";
+		$release = $weak ? '@release.weak' : '@release';
+		return "  $id = load ptr, ptr $address\n  store ptr null, ptr $address\n  call void $release(ptr $id)\n";
 	}
 
 	/** A completed subobject may own a reverse-order member list in the enclosing plan. */
@@ -279,6 +357,7 @@ IR;
 				$text .= "  $id.$i = getelementptr $type, ptr $receiver, i32 0, i32 $i\n";
 				$text .= match ($kind) {
 					'shared' => $this->reset_owner("$id.$i", "$id.child.$i"),
+					'weak' => $this->reset_owner("$id.$i", "$id.child.$i", weak: true),
 					'nullable_string' => '  call void ' . $this->nullable_ops($kind) . ".drop(ptr $id.$i)\n",
 					'string' => '  call void ' . $this->text_ops() . ".drop(ptr $id.$i)\n",
 					default => throw new \RuntimeException("runtime_2 unsupported completed member $kind"),
@@ -333,6 +412,8 @@ IR;
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === inline_member_reset::shared) {
 				$text .= $this->reset_owner("%$action->name", $id);
+			} elseif ($action->destructor === inline_member_reset::weak || $action->destructor === builtin_drop::weak) {
+				$text .= $this->reset_owner("%$action->name", $id, weak: true);
 			} elseif ($action->destructor === builtin_drop::shared) {
 				$this->ownership();
 				$text .= "  $id = load ptr, ptr %$action->name\n  call void @release(ptr $id)\n";
@@ -353,9 +434,12 @@ IR;
 
 	private function deliver_owner(string $slot): string
 	{
-		$this->ownership();
+		$weak = $this->function->signature->output === 'weak';
+		if ($weak) $this->weak_ownership();
+		else $this->ownership();
+		$retain = $weak ? '@retain.weak' : '@retain';
 		$id = '%return.' . $this->next++;
-		return "  $id = load ptr, ptr $slot\n  call void @retain(ptr $id)\n"
+		return "  $id = load ptr, ptr $slot\n  call void $retain(ptr $id)\n"
 			. $this->drops() . "  store ptr $id, ptr %out\n" . $this->delivery->send('0');
 	}
 }

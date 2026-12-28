@@ -1008,7 +1008,8 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
-				$text .= "  arm.destructor {$step->drop->record} on {$step->owner->name}\n";
+				$text .= $step->drop === null ? "  complete.owner {$step->owner->name}\n"
+					: "  arm.destructor {$step->drop->record} on {$step->owner->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {

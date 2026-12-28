@@ -129,27 +129,30 @@ trait Lowered_Methods
 		$this->scoped(function () use ($slot, $source, $type, $layout, $signature, $constructor, $drop) {
 			$arguments = $this->arguments($source, $signature, true, $constructor);
 			$tmp = $this->function->place($slot->type);
+			$tracks_completion = $this->owner_tracks_completion($tmp);
 			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 				$this->register_owned_layout($layout);
 				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
-					allocated_type: $this->allocated_type($type), default_layout: $layout);
+					allocated_type: $this->allocated_type($type), default_layout: $layout, constructing: $tracks_completion);
 			} else {
 				$initial = $this->function->place($layout->name);
 				$this->zero_payload($initial);
-				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, $initial, $this->allocated_type($type));
+				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
+					$initial, $this->allocated_type($type), constructing: $tracks_completion);
 			}
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
 			++$this->next_guard;
 			$receiver = $this->function->require_owner($tmp, $layout);
-			if ($type->needs_construction_control()) {
+			$observed = $type->needs_construction_control();
+			if ($observed && !$tracks_completion) {
 				// Weak locks must fail until every base and derived initializer has returned.
 				$this->scoped(function () use ($tmp, $type, $receiver, $signature, $arguments) {
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::construction, $tmp);
 					++$this->next_guard;
 					$this->invoke_constructor($type, $receiver, $signature, $arguments, $tmp);
 				});
-			} else $this->invoke_constructor($type, $receiver, $signature, $arguments);
-			if ($drop !== null) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
+			} else $this->invoke_constructor($type, $receiver, $signature, $arguments, $observed ? $tmp : null);
+			if ($drop !== null || $tracks_completion) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
 		});
 	}

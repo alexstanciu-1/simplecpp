@@ -312,6 +312,103 @@ def owner_units(case, module, app, verify_ir, inject):
         provider.unlink()
 
 
+def weak_owners(case, module, app, verify_ir, inject, build):
+    model = app/'weak_model.phs'
+    helper = app/'weak_helpers.phs'
+    old = module.copy()
+    model.write_text('class Node{public int $x=8;public function __destruct(){echo 7;}}')
+    helper.write_text('''
+        function watch(Node $node):weak<Node>{return weak($node);}
+        function relay(weak<Node> $observer):weak<Node>{return $observer;}
+        function grab(const weak<Node> &$observer):?Node{return lock($observer);}
+    ''')
+    try:
+        module.update(entry='main.phs',sources=['main.phs',model.name,helper.name])
+        case('weak_cross_unit','''
+            $empty weak<Node>;echo $empty->is_empty(),lock($empty)===null;
+            $node ?Node=new Node();
+            $watch=watch($node);$copy=relay($watch);$copy=$copy;$taken=move($copy);
+            $kept=grab($taken);echo $kept===$node;
+            $node=null;echo lock($watch)->x;
+            $kept=null;echo $taken->is_empty(),lock($watch)===null;
+            $watch=weak($node);echo $watch->is_empty(),lock($taken)===null;
+        ''',out='truetruetrue87falsetruetruetrue')
+        case('weak_argument_rollback','''
+            function consume(weak<Node> $observer,int $n):void{echo 9;}
+            $node ?Node=new Node();$watch=watch($node);
+            try{consume(relay($watch),5/(cli_argc()-1));}
+            finally{$node=null;echo lock($watch)===null;}
+        ''',1,'7true','division_by_zero\n')
+    finally:
+        module.clear()
+        module.update(old)
+        helper.unlink()
+        model.unlink()
+
+    case('weak_self','''
+        class SelfWatch {
+            public weak<SelfWatch> $self;
+            public function __construct(){$this->self=weak($this);echo lock($this->self)===null;}
+            public function __destruct(){echo 5,lock($this->self)===null;unset($this->self);echo 6;}
+        }
+        $s ?SelfWatch=new SelfWatch();
+        echo lock($s->self)===$s;
+        $s=null;echo 8;
+    ''',out='truetrue5true68')
+    def full_count(ir, strong):
+        prefix = 'store %control { i32 1, i32 1, i32 0, ptr @finish.'
+        counts = 'i32 -1, i32 1' if strong else 'i32 1, i32 -1'
+        assert ir.count(prefix) == 1
+        return ir.replace(prefix, 'store %control { ' + counts + ', i32 0, ptr @finish.')
+    verify_ir('weak_self',1,'true','',lambda ir: full_count(ir,True))
+    verify_ir('weak_self',1,'','',lambda ir: full_count(ir,False))
+    case('weak_base_construction','''
+        class Journal{public weak<Base> $observer;}
+        class Base {
+            public int $n;
+            public function __construct(Journal $j){
+                $j->observer=weak($this);$this->n=8;echo lock($j->observer)===null;
+            }
+        }
+        class Derived extends Base{
+            public function __construct(Journal $j){parent::__construct($j);echo lock($j->observer)===null;}
+        }
+        $j=new Journal();$owner ?Derived=new Derived($j);echo lock($j->observer)->n;
+        $owner=null;echo lock($j->observer)===null;
+    ''',out='truetrue8true')
+    case('weak_failed_construction','''
+        class Journal{public weak<Observed> $observer;}
+        class Child{public function __destruct(){echo 7;}}
+        class Observed {
+            public Child $child;
+            public int $n;
+            public function __construct(Journal $j,int $divisor){
+                $this->child=new Child();$j->observer=weak($this);echo lock($j->observer)===null;
+                $this->n=9/$divisor;
+            }
+            public function __destruct(){echo 5;}
+        }
+        $j=new Journal();$s ?Observed=new Observed($j,1);$prior=$s;
+        try{$s=new Observed($j,0);}
+        finally{echo lock($j->observer)===null,$s===$prior,$s->n;}
+    ''',1,'truetrue7truetrue957','division_by_zero\n')
+    verify_ir('weak_failed_construction',1,'truefalsetrue957','allocation_failed\n',lambda ir: inject(ir,4))
+    case('weak_return_rollback','''
+        class Node{
+            public int $n;
+            public function __construct(int $n){$this->n=$n;}
+            public function __destruct(){echo $this->n;}
+        }
+        function cancelled(weak<Node> $watch,int $divisor):weak<Node>{
+            try{return $watch;}finally{echo 9/$divisor;}
+        }
+        $a ?Node=new Node(3);$b ?Node=new Node(5);$watch=weak($a);
+        try{$watch=cancelled(weak($b),0);}finally{echo lock($watch)===$a;}
+    ''',1,'true53','division_by_zero\n')
+    build('class Node{} $v buffer<weak<Node>>;$v->grow_to(1);$v->construct_next(weak(new Node()));',
+          reject='Unavailable runtime service: buffer-element:weak')
+
+
 def virtual_units(case, module, app, verify_ir, inject):
     base = app/'base.phs'
     base.write_text('''

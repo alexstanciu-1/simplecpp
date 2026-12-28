@@ -18,6 +18,15 @@ final class Llvm2_Target
 		return $facts;
 	}
 
+	/** Match the emitted LLVM control layout to the versioned target contract. */
+	public static function owner_control(): void
+	{
+		if ((self::facts()['owner_control'] ?? null) !== [
+			'version' => 2, 'size' => 24, 'alignment' => 8, 'strong_count_offset' => 0,
+			'weak_count_offset' => 4, 'complete_offset' => 8, 'finish_offset' => 16,
+		]) throw new \RuntimeException('Incompatible runtime_2 owner control layout');
+	}
+
 	public static function abi(): string
 	{
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');

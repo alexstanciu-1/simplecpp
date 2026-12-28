@@ -70,6 +70,15 @@
   "layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
   "char_bits": 8,
   "pointer_bytes": 8,
+  "owner_control": {
+    "version": 2,
+    "size": 24,
+    "alignment": 8,
+    "strong_count_offset": 0,
+    "weak_count_offset": 4,
+    "complete_offset": 8,
+    "finish_offset": 16
+  },
   "cli_helpers": {
     "argument_count": {
       "result": "int64",
@@ -99,6 +108,8 @@
     "checked-shifts",
     "checked-byte",
     "storage:shared",
+    "storage:weak",
+    "owner-completion-v2",
     "storage:method",
     "optional-records",
     "storage:pending",
