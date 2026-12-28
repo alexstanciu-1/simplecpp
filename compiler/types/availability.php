@@ -608,7 +608,7 @@ final class type_availability
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

@@ -28,7 +28,7 @@ try {
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/filesystem", 'runtime-filesystem', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_filesystem($package)) !== 21) {
+	if (count(Authored_Roles::runtime_filesystem($package)) !== 22) {
 		throw new \RuntimeException('Expected the Runtime 2 staged filesystem exports');
 	}
 	$runtime['modules']['filesystem'] = 'filesystem';

@@ -107,9 +107,12 @@ final class Authored_Roles
 		$resolve_services = ['filesystem-realpath', 'authored-result-string'];
 		$access['fs_realpath'] = ['resolve_path', [$text], type_registry::specialize('result', $text), $resolve_services];
 		$access['realpath'] = ['resolve_path_or_false', [$text], type_registry::specialize('result_or_false', $text), $resolve_services];
+		$resolve_count = count($access);
+		$access['fs_is_windows'] = ['is_windows', [], $bool, []];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, $measure_count, $mutation_count, $removal_count, count($access)], true))
+		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, count($access)];
+		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
@@ -123,7 +126,8 @@ final class Authored_Roles
 		}
 		foreach (array_slice($access, 0, $access_count, true) as $name => [$export, $parameters, $result, $services]) {
 			$target = $package->exports['func:filesystem\\' . $export] ?? null;
-			$operation = match ($services[0]) {
+			$operation = match ($services[0] ?? null) {
+				null => 'platform',
 				'filesystem-status' => 'predicate',
 				'filesystem-measure' => 'metadata',
 				'filesystem-mutation' => 'path mutation',

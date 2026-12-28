@@ -284,6 +284,33 @@ def verify_predicates(inputs, archive):
 
 
 
+def verify_platform(archive):
+    for flavor in ('phs', 'cpp', 'js', 'py'):
+        app = work/('platform-' + flavor)
+        app.mkdir()
+        entry = 'main.' + flavor
+        (app/'module.json').write_text(json.dumps(dict(module, sources=[entry], general_api=flavor != 'cpp')))
+        source = 'if fs_is_windows():\n    return 1\nreturn 0\n' if flavor == 'py' else 'if (fs_is_windows()) { return 1; } return 0;'
+        (app/entry).write_text(source)
+        launch(app, stdout=b'')
+        generated = app/'.scpp/debug/compiler/generated'
+        manifest = json.loads((generated/'llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(archive)] and not any(
+            manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        native = app/'.scpp/debug/compiler/native/program'
+        dynamic = subprocess.check_output(['readelf', '-d', native], text=True)
+        assert re.findall(r'\(NEEDED\).*?\[(.*?)\]', dynamic) == ['libc.so.6'], dynamic
+
+    check_source('platform-no-module', 'fs_is_windows();', 'Unknown function: fs_is_windows', dependencies={})
+    check_source('platform-no-general', 'fs_is_windows();', 'Unknown function: fs_is_windows', general_api=False)
+    check_source('platform-ordinary-archive', 'fs_is_windows();', 'Unknown function: fs_is_windows',
+                 dependencies={'runtime-filesystem': {'path': str(archive.parent.parent)}})
+    check_source('platform-private-export', r'filesystem\is_windows();', r'Unknown function: filesystem\is_windows')
+    check_source('platform-no-php-alias', 'is_windows();', 'Unknown function: is_windows')
+    check_source('platform-bad-arity', 'fs_is_windows(".");', 'Argument count mismatch')
+    print('Linux platform query returned false through the installed filesystem archive', flush=True)
+
+
 def verify_metadata(inputs, archive):
     paths = inputs/'predicates'
     (paths/'file').write_bytes(b'A\0B')
@@ -397,7 +424,7 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 21 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 22 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -408,6 +435,8 @@ def verify_installed():
         resolve = metadata['functions']['filesystem\\' + export]
         assert resolve['parameters'] == row['parameters'] and resolve['abi'] == 'ordinary-v2' and resolve['result'] == result
     assert 'filesystem-realpath' in metadata['services']
+    platform = metadata['functions'][r'filesystem\is_windows']
+    assert platform['parameters'] == [] and platform['result'] == 'bool' and platform['abi'] == 'ordinary-v2'
     put_row = metadata['functions'][r'filesystem\write_bytes']
     assert {'filesystem-write', 'authored-result-int'} <= set(metadata['services'])
     assert put_row['result'] == 'result<int64>' and put_row['abi'] == 'ordinary-v2'
@@ -503,6 +532,7 @@ def verify_installed():
         verify_php_write(inputs, archive, put_alias_row)
         verify_predicates(inputs, archive)
         verify_metadata(inputs, archive)
+        verify_platform(archive)
         path_mutation.verify(work, module, archive, launch, check_source)
         deletion.verify(work, module, archive, launch, check_source)
         realpath.verify(work, module, archive, launch, check_source, '--sanitize' in sys.argv[2:])
@@ -568,6 +598,7 @@ def verify_installed():
                 (r'filesystem\mkdir', 'int64', 'managed-v1', 'path mutation'),
                 (r'filesystem\unlink', 'int64', 'managed-v1', 'path mutation'),
                 (r'filesystem\resolve_path_or_false', 'result<string>', 'ordinary-v2', 'canonical path'),
+                (r'filesystem\is_windows', 'result<int64>', 'ordinary-v2', 'platform'),
             ):
                 shutil.rmtree(package)
                 malformed = json.loads((installed/generation/'interface.json').read_text())

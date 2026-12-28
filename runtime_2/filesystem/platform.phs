@@ -1,0 +1,5 @@
+namespace filesystem;
+
+export function is_windows(): bool {
+    return false;
+}
