@@ -158,6 +158,23 @@ return 99;''', code=1, out=marker + 'keep', err='division_by_zero\n')
         case('authored_text_consume', 'return checked_text(1);', code=1, out='temporary', err=ERROR + '\n')
         case('authored_text_no_error', 'forward_text(1)->error(); return 99;',
              code=1, err='result_no_error\n')
+        case('authored_text_operators', f'''$left = forward_text(1);
+$right = forward_text(2);
+if ($left >= $right || $left >= "t") {{return 1;}}
+$joined = $left . $right;
+$joined .= forward_text(1);
+echo $joined;''', out='inline' + HEAP + 'inline')
+        for label, expression, trace in (
+            ('concat_left', '$kept = failed() . right();', 'Lkeep'),
+            ('concat_right', '$kept = right() . failed();', 'RLkeep'),
+            ('order', 'if (failed() < right()) echo "unexpected";', 'Lkeep'),
+        ):
+            case('authored_text_operator_' + label, f'''
+function failed(): result<string> {{echo "L"; return forward_text(3);}}
+function right(): string {{echo "R"; return "right";}}
+$kept = "keep";
+try {{ {expression} }} finally {{echo $kept;}}
+''', code=1, out=trace, err='carrier_no_value\n')
         case('authored_nullable_text_result', f'''$kept ?string = "prior";
 take($kept,$reason,$ok) = nullable_text_forward(0);
 if (!$ok || $reason || isset($kept)) {{return 1;}}

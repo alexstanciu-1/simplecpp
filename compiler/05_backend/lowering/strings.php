@@ -482,7 +482,7 @@ trait Lowered_String_Output
 				$left = $this->join_input($expr->left);
 				$init = new lowered_string_bytes($place, $this->join_input($expr->right), $left);
 			} else {
-				$this->initialize_string($place, $expr->left, $expr->left_conversion);
+				$this->initialize_string_operator_operand($place, $expr->left, $expr->left_conversion);
 				$this->scoped(fn() => $this->append_operand($place, $expr->right, $expr->right_conversion));
 				return;
 			}
@@ -506,16 +506,20 @@ trait Lowered_String_Output
 		if ($plan === byte_comparison::literal_pair) return strcmp($expr->left->bytes(), $expr->right->bytes()) <=> 0;
 		if ($plan === byte_comparison::literal_left || $plan === byte_comparison::literal_right) {
 			$first = $plan === byte_comparison::literal_left;
-			$owner = $first ? $this->string_operand($expr->right, $expr->right_conversion)
-				: $this->string_operand($expr->left, $expr->left_conversion);
+			$owner = $first ? $this->string_operator_operand($expr->right, $expr->right_conversion)
+				: $this->string_operator_operand($expr->left, $expr->left_conversion);
 			$bytes = ($first ? $expr->left : $expr->right)->bytes();
 			$result = $this->function->fresh_word();
 			$this->function->instructions[] = new lowered_literal_comparison($result, $owner, $bytes, $first, $expr->operator->ordering());
 			return $result;
 		}
-		$left = $expr->byte_comparison === byte_comparison::borrow_left
-			? $this->reference($expr->left) : $this->materialize_string($expr->left, $expr->left_conversion);
-		$right = $this->string_operand($expr->right, $expr->right_conversion);
+		if ($expr->byte_comparison === byte_comparison::borrow_left && $expr->left_conversion === value_conversion::identity) {
+			$left = $this->reference($expr->left);
+		} else {
+			$left = $this->function->place('string');
+			$this->initialize_string_operator_operand($left, $expr->left, $expr->left_conversion);
+		}
+		$right = $this->string_operator_operand($expr->right, $expr->right_conversion);
 		return $this->function->define(scalar_opcode::string_compare, [$left, $right]);
 	}
 
@@ -624,15 +628,37 @@ trait Lowered_String_Output
 			if ($bytes !== '') $this->function->instructions[] = new lowered_string_bytes($target, $bytes);
 			return;
 		}
-		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity)
-			&& $input->type_def() instanceof type_result_string && $this->authored_text_result()) {
-			$carrier = $this->native_payload_operand($input);
-			$present = $this->function->define(scalar_opcode::result_present, [$carrier]);
-			$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
-			$payload = $this->function->define(scalar_opcode::result_payload, [$carrier, 1]);
-			$source = new scalar_place($payload, 'string');
-		} else $source = $this->string_operand($input, $conversion);
+		$source = $this->string_operator_operand($input, $conversion);
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $source);
+	}
+
+	private function string_operator_operand(ast_expression $input, int $conversion): scalar_place
+	{
+		return $this->checked_string_operator_payload($input, $conversion) ?? $this->string_operand($input, $conversion);
+	}
+
+	/** Own the left operand across later effects. */
+	private function initialize_string_operator_operand(scalar_place $place, ast_expression $input, int $conversion): void
+	{
+		$source = $this->checked_string_operator_payload($input, $conversion);
+		if ($source === null) {
+			$this->initialize_string($place, $input, $conversion);
+			return;
+		}
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $place, $source);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+		++$this->next_guard;
+	}
+
+	/** Check the result state before exposing its string storage to an eager operation. */
+	private function checked_string_operator_payload(ast_expression $input, int $conversion): ?scalar_place
+	{
+		if ($conversion !== (value_conversion::EXTRACT | value_conversion::identity)
+			|| !$input->type_def() instanceof type_result_string || !$this->authored_text_result()) return null;
+		$carrier = $this->native_payload_operand($input);
+		$present = $this->function->define(scalar_opcode::result_present, [$carrier]);
+		$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
+		return new scalar_place($this->function->define(scalar_opcode::result_payload, [$carrier, 1]), 'string');
 	}
 
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */
