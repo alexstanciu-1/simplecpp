@@ -39,6 +39,9 @@ final class Llvm2_Target
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<hash<string,string>>>'])) {
 			$services['authored-sentinel-vector-named-rows'] = 'llvm';
 		}
+		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS[Library_Regex_Offset::RESULT])) {
+			$services[Library_Regex_Offset::SERVICE] = 'llvm';
+		}
 		$services['datetime-strtotime-companion'] = 'llvm';
 		$services['curl-lifecycle-companion'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {

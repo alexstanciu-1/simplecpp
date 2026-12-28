@@ -16,7 +16,14 @@ final class Library_Inline_Record
 	{
 		if (!$runtime_2 || $owner === null || !$result instanceof aggregate_result_type_definition
 			|| $result->family !== 'result' || !$result->payload_type instanceof record_type_definition) return null;
-		$record = $result->payload_type->declaration;
+		return self::producer_record($result->payload_type, $owner);
+	}
+
+	/** Verify the fields and ownership behind an ordinary inline projection. */
+	public static function producer_record(type_definition $payload, string $owner): ?ast_record_declaration
+	{
+		if (!$payload instanceof record_type_definition) return null;
+		$record = $payload->declaration;
 		if ($record->root()->type_availability->library !== $owner || $record->namespace !== null
 			|| !$record->is_data || $record->kind !== record_kind::structure || $record->generic_origin !== null
 			|| $record->base_reference !== null || $record->interface_references || $record->methods || $record->constants

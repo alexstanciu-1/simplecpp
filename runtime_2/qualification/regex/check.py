@@ -265,6 +265,27 @@ def verify(stage, work):
             split_checks.append((split_app, split_debug, split_program, split_debug.read_bytes()))
             build(stage, split_app, 'release', pin, split_exports)
 
+    offset_result = 'result_or_false<vector<regex_offset_capture>>'
+    offset_record = {
+        'storage': 'inline-readonly-managed-v1',
+        'fields': [['text', 'string'], ['byte_offset', 'int64']],
+    }
+    assert metadata['records'] == {'regex_offset_capture': offset_record}, metadata
+    offset_exports = []
+    for name in ('split_offsets', 'split_offsets_limit', 'split_offsets_flags'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == offset_result and row['abi'] == 'ordinary-v2', row
+        offset_exports.append(row['symbol'])
+    offsets = work / 'split_offsets'
+    offsets.mkdir()
+    (offsets / 'module.json').write_text(json.dumps(preg_config))
+    (offsets / 'main.phs').write_bytes((HERE / 'split_offsets.phs').read_bytes())
+    with replaced(stage / 'regex/offset_capture.phs', b'# Detached archive declaration'):
+        offset_debug, offset_program = build(stage, offsets, 'debug', pin, offset_exports)
+        offset_prior = offset_debug.read_bytes()
+        build(stage, offsets, 'release', pin, offset_exports)
+    split_checks.append((offsets, offset_debug, offset_program, offset_prior))
+
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
         ('split_bad_limit', option_source, b'regex limit must be -1 or nonnegative\n'),
@@ -377,8 +398,14 @@ def verify(stage, work):
         reject(b'regex_pcre2_jit_available')
     with replaced(main, b'regex_require_split_limit(true); return 0;\n'):
         reject(b'regex_require_split_limit')
-    with replaced(main, b'preg_split_offsets("/,/", "a,b"); return 0;\n'):
-        reject(b'preg_split_offsets')
+    with replaced(main, b'regex_split_offsets("/,/", "a,b"); return 0;\n'):
+        reject(b'regex_split_offsets')
+    with replaced(main, b'$forged regex_offset_capture = ["text" => "x", "byte_offset" => 0]; return 0;\n'):
+        reject(b'Archived field projection requires a provider value')
+    with replaced(manifest, json.dumps(without_regex).encode()):
+        with replaced(main, b'data struct regex_offset_capture {public readonly string $text; public readonly int $byte_offset;}\n'
+                            b'function fake(): result_or_false<vector<regex_offset_capture>> {return false_sentinel;} return 0;\n'):
+            reject(b'Unavailable runtime specialization')
     with replaced(main, b'preg_split("/,/", "a,b"); return 0;\n'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'preg_split')
@@ -419,6 +446,29 @@ def verify(stage, work):
         refused = invoke('php', stage / 'publish_regex.php')
         assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 JIT facts' in refused.stderr, refused
         assert (package / 'module.json').read_bytes() == package_stamp
+
+    published_interface = product / 'interface.json'
+    with replaced(published_interface, published_interface.read_bytes() + b' '):
+        rejected = invoke(stage / 'scpp', 'build', offsets)
+        assert rejected.returncode == 1 and b'Stale library interface' in rejected.stderr, rejected
+        assert offset_debug.read_bytes() == offset_prior
+    for fields, error in (
+        ([['byte_offset', 'int64'], ['text', 'string']], b'Incompatible Runtime 2 regex offset record'),
+        ([['text', 'int64'], ['byte_offset', 'int64']], b'Incompatible Runtime 2 regex offset record'),
+        (None, b'Invalid exported signature'),
+    ):
+        records = {} if fields is None else {'regex_offset_capture': dict(offset_record, fields=fields)}
+        malformed = json.dumps(dict(metadata, records=records)).encode()
+        malformed_pin = hashlib.sha256(malformed).hexdigest()
+        candidate = package / malformed_pin
+        candidate.mkdir()
+        (candidate / 'interface.json').write_bytes(malformed)
+        for artifact in (implementation, engine):
+            os.link(artifact, candidate / artifact.name)
+        with replaced(package / 'module.json', json.dumps(dict(json.loads(package_stamp), publication=malformed_pin)).encode()):
+            rejected = invoke(stage / 'scpp', 'build', offsets)
+            assert rejected.returncode == 1 and error in rejected.stderr, rejected
+            assert offset_debug.read_bytes() == offset_prior
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
     wrong_interface = json.dumps(wrong).encode()

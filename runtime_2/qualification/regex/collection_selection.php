@@ -34,3 +34,9 @@ foreach (['preg_all_named_rows', 'preg_all_named_columns'] as $name) {
 		throw new \RuntimeException('Expected PHP named match-all to bind both standard collection families');
 	}
 }
+
+$offsets = $package->exports['func:regex\\split_offsets'];
+if (!$offsets->needs_collections() || $offsets->supports_collections(['hash'=>'Dict'])
+	|| !$offsets->supports_collections(['vector'=>'List'])) {
+	throw new \RuntimeException('Expected PHP split offsets to bind the standard vector family');
+}

@@ -341,6 +341,7 @@ final class Library_Exports
 				|| ($fn->return_type_def() === type_void::instance() && !self::allows_void($fn, $runtime_2))
 				|| (!library_value::prepared($fn->return_type_def(), $runtime_2)?->output($runtime_2)
 					&& Library_Inline_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null
+					&& Library_Regex_Offset::result($fn, $runtime_2) === null
 					&& Library_Opaque_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null)) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $index => $p) {
 				$writable = $file->type_availability->publishes_preg_matches()

@@ -434,6 +434,7 @@ final class type_availability
 		foreach (self::REGEX_PHP_ALIASES as $php => $general) {
 			if (isset($bindings[$general], $this->imports['func:' . $php])) throw $conflict;
 		}
+		$this->bind_nominal_headers('runtime-regex', $package);
 		$this->runtime_regex = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
@@ -1161,7 +1162,7 @@ final class type_availability
 				return $this->runtime_regex[self::REGEX_PHP_ALIASES[$name]][0] ?? null;
 			}
 			$visible = match ($name) {
-				'preg_match', 'preg_match_all' => $flavor === flavor::php,
+				'preg_match', 'preg_match_all', 'preg_split_offsets' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};

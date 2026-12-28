@@ -576,7 +576,9 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		$records = $count === 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36], true)
+			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
@@ -632,9 +634,16 @@ final class Authored_Roles
 				$text, ['text', 'delimiter']];
 			$expected['regex_jit_available'] = [[0=>'jit_available'], [], type_bool::instance(), []];
 		}
-		if ($count === 33) {
+		if ($count >= 33) {
 			$expected['regex_split'] = [[2=>'split', 3=>'split_limit', 4=>'split_flags'], [$text, $text, $word, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'limit', 'flags']];
+		}
+		if ($count === 36) {
+			$offset_result = Library_Regex_Offset::installed_result(Library_Regex_Offset::OWNER, 'regex\\split_offsets', $package->nominal_headers);
+			if ($offset_result === null) throw $invalid;
+			$expected['preg_split_offsets'] = [[2=>'split_offsets', 3=>'split_offsets_limit', 4=>'split_offsets_flags'],
+				[$text, $text, $word, $word], $offset_result, ['pattern', 'subject', 'limit', 'flags']];
+			$services[] = Library_Regex_Offset::SERVICE;
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

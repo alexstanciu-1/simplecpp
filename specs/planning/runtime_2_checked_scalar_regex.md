@@ -117,6 +117,19 @@ can add cells beyond that limit, and the zero and minus-one limits allow
 unlimited fields. The provider keeps binary bytes and discards partially
 collected fields on a regex failure.
 
+The PHP `preg_split_offsets` profile shares that splitter and retains each
+ordinary field's start byte and each delimiter capture's reported start byte.
+It accepts the redundant offset-capture bit. A participating empty capture
+keeps its actual offset, and an interior unset capture has empty text at
+minus one. The ordinary falseable result carries a standard
+`vector<regex_offset_capture>` using the pinned collections generation. The
+producer declares the readonly nominal record and the archive publishes the
+existing managed inline projection with ordered `text:string` and
+`byte_offset:int64` fields. Runtime 2 validates this exact projection before
+binding the ordinary vector carrier. The existing managed Element handles
+the 32-byte, 8-byte-aligned cell and retires staged cells when matching fails.
+The preview publishes this spelling on the PHP surface.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -145,7 +158,7 @@ between a miss and an empty match.
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Split offset captures, and General and PHP grep and filter with the exact keyed, packed, boxed and scalar result forms. |
+| Collections | General and PHP grep and filter with the exact keyed, packed, boxed and scalar result forms. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.

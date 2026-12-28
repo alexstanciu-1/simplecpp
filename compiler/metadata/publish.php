@@ -167,6 +167,7 @@ try {
 	}
 	if (isset($authored_results['result_or_false<vector<string>>']) && isset($nullable_storage['nullable_vector'])) {
 		$authored_results['result_or_false<vector<vector<string>>>'] = true;
+		$authored_results['result_or_false<vector<regex_offset_capture>>'] = true;
 	}
 	if (isset($authored_results['result_or_false<vector<vector<string>>>'], $authored_results['result_or_false<hash<string,string>>'])) {
 		$authored_results['result_or_false<vector<hash<string,string>>>'] = true;

@@ -4,6 +4,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/library_inline_record.php';
 require_once __DIR__ . '/library_opaque_record.php';
+require_once __DIR__ . '/library_regex_offset.php';
 
 /** Injective symbol encoding shared by interface validation and emission. */
 final class Link_Identity
@@ -52,6 +53,19 @@ final class library_collection extends type_definition
 		return $instances[$identity] ??= new self($identity, $family, $value, $key === null ? null : $key::instance());
 	}
 
+	/** Keep the nominal argument from the selected declaration in this exact placeholder. */
+	public static function regex_offset_vector(type_definition $element): ?self
+	{
+		if (!Library_Regex_Offset::admits($element)) return null;
+		static $instances;
+		$instances ??= new \WeakMap();
+		$vector = ($instances[$element] ?? null)?->get();
+		if ($vector !== null) return $vector;
+		$vector = new self(Library_Regex_Offset::VECTOR, 'vector', $element, null);
+		$instances[$element] = \WeakReference::create($vector);
+		return $vector;
+	}
+
 	public function cpp_type(): string
 	{
 		throw new \LogicException('Unresolved standard collection archive slot');
@@ -64,6 +78,8 @@ final class library_collection extends type_definition
 		$origin = $application->origin;
 		$family = $origin->standard_family;
 		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
+		if ($family === 'vector' && count($application->arguments) === 1
+			&& ($offset = self::regex_offset_vector($application->arguments[0])) !== null) return $offset;
 		$resolved = array_map(static fn(type_definition $argument) => self::authored($argument) ?? $argument, $application->arguments);
 		$identity = $family . '<' . implode(',', array_map(static fn(type_definition $argument) => $argument->name, $resolved)) . '>';
 		$collection = self::for_identity($identity);
@@ -207,7 +223,8 @@ enum library_value: string
 	/** Determine the collection dependency from the installed signature identity. */
 	public static function requires_collections(string $identity): bool
 	{
-		return library_collection::for_identity($identity) !== null || self::tryFrom($identity)?->collection_result_family() !== null;
+		return library_collection::for_identity($identity) !== null || $identity === Library_Regex_Offset::RESULT
+			|| self::tryFrom($identity)?->collection_result_family() !== null;
 	}
 
 	/** An ordinary result retains its closed set of qualified delivery conventions. */
@@ -237,6 +254,7 @@ enum library_value: string
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
+				if ($collection?->name === Library_Regex_Offset::VECTOR) return null;
 				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
 					return $writable_collection;
 				}
@@ -421,6 +439,7 @@ final class library_function extends runtime_function
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
+		$offset_element = Library_Regex_Offset::result($fn, $runtime_2);
 		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$has_opaque = $opaque !== null;
 		foreach ($fn->parameters as $index => $p) {
@@ -432,6 +451,7 @@ final class library_function extends runtime_function
 		}
 		$result_type = match (true) {
 			$nominal !== null => 'result<' . $nominal->name() . '>',
+			$offset_element !== null => Library_Regex_Offset::RESULT,
 			$opaque !== null => ($fn->return_type_def() instanceof aggregate_result_type_definition
 				? $fn->return_type_def()->family : 'opaque') . '<' . $opaque->name() . '>',
 			default => $result->value,
@@ -440,6 +460,7 @@ final class library_function extends runtime_function
 		$abi = match (true) {
 			$has_opaque => Library_Opaque_Record::ABI,
 			$nominal !== null => Library_Inline_Record::ABI,
+			$offset_element !== null => 'ordinary-v2',
 			default => self::abi($result, $parameters),
 		};
 		if ($abi !== null) $row['abi'] = $abi;
@@ -452,6 +473,11 @@ final class library_function extends runtime_function
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
 		$nominal_result = null;
+		$offset_result = null;
+		if ($runtime_2 && ($row['result'] ?? null) === Library_Regex_Offset::RESULT
+			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[Library_Regex_Offset::RESULT])) {
+			$offset_result = Library_Regex_Offset::installed_result($module, $key, $nominal);
+		}
 		$opaque_abi = $runtime_2 && ($row['abi'] ?? null) === Library_Opaque_Record::ABI;
 		if ($runtime_2 && (($row['abi'] ?? null) === Library_Inline_Record::ABI || $opaque_abi) && is_string($row['result'] ?? null)
 			&& preg_match('/^result<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
@@ -467,7 +493,7 @@ final class library_function extends runtime_function
 				$has_opaque = true;
 			}
 		}
-		if (($nominal_result === null && !$result?->output($runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
+		if (($nominal_result === null && $offset_result === null && !$result?->output($runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
 			|| ($result?->boxed_result_service() !== null && !library_value::boxed_result_archive($runtime_2))
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
@@ -508,12 +534,13 @@ final class library_function extends runtime_function
 		$abi = match (true) {
 			$has_opaque => Library_Opaque_Record::ABI,
 			$nominal_result !== null => Library_Inline_Record::ABI,
+			$offset_result !== null => 'ordinary-v2',
 			default => self::abi($result, $row['parameters']),
 		};
 		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
-		return new self($key, $symbol, $parameters, $nominal_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
+		return new self($key, $symbol, $parameters, $nominal_result ?? $offset_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
 	}
 
 	/** Return the canonical writable slot identity only for qualified PHP capture endpoints. */
@@ -626,7 +653,9 @@ final class library_package
 		foreach ($records as $key => $record) {
 			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
 			if (!$runtime_2) continue;
-			if (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {
+			if ($name === Library_Regex_Offset::OWNER && $key === Library_Regex_Offset::NAME) {
+				$nominal[$key] = Library_Regex_Offset::read($record);
+			} elseif (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {
 				$nominal[$key] = Library_Inline_Record::read($name, $key, $record);
 				if (Library_Inline_Record::requires_collections($record) && !isset($meta['requires']['collections'])) {
 					throw new \RuntimeException("Missing Runtime 2 collection generation for $key");
