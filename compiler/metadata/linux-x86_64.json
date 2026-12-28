@@ -142,6 +142,8 @@
     "authored-result-or-bool-nullable-int",
     "authored-root-throw",
     "authored-root-catch",
+    "authored-root-fields",
+    "authored-root-result",
     "storage:i64",
     "storage:u64",
     "storage:fixed-bytes",

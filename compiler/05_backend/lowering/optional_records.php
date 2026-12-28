@@ -431,6 +431,8 @@ trait Lowered_Optional_Records
 				$this->clear_direct_carrier($this->function->field($target, $field));
 			} elseif ($nested?->managed_value) {
 				$this->reset_record_members($this->function->field($target, $field));
+			} elseif (isset($layout->root_exception_fields[$field])) {
+				$this->function->define(scalar_opcode::error_assign, [$this->function->field($target, $field), $this->native_value_slot('exception')]);
 			} elseif (($reset = inline_member_reset::tryFrom($kind)) !== null) {
 				$this->reset_inline_member($target, $field, $reset);
 			} elseif (field_lifetime::guarded($kind)) {

@@ -106,6 +106,10 @@ final class Runtime_Requirements
 					$this->need('authored-result-nullable-int', $layout->name);
 					continue;
 				}
+				if (isset($layout->root_exception_fields[$field])) {
+					$this->need('authored-root-fields', "$layout->name.$field");
+					continue;
+				}
 				if ($layout->sparse_field($field)) $this->need('sparse-storage', $layout->name);
 				$this->storage($kind, $layouts, $layout->buffer_slot($field), "$layout->name.$field");
 			}
@@ -142,7 +146,9 @@ final class Runtime_Requirements
 	/** An unused parameter can still require an unavailable header or physical ABI. @param array<string,lowered_layout> $layouts */
 	private function signature(scalar_signature $signature, array $layouts): void
 	{
-		if ($signature->output === 'result_string' && !$signature->async && $signature->return_origin === null
+		if ($signature->root_exception_result) {
+			$this->need('authored-root-result', $signature->name);
+		} elseif ($signature->output === 'result_string' && !$signature->async && $signature->return_origin === null
 			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
 		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null && !$signature->async && $signature->return_origin === null

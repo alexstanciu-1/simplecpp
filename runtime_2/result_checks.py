@@ -215,6 +215,117 @@ finally {echo "F";}
         source.unlink()
 
 
+def root_members_and_returns(case, verify_ir, inject, work, root, module, build):
+    import json
+
+    case('exception_field', (root/'exception_field.phs').read_text(),
+         out='empty:failed:retained:failed:cleared:copied')
+    source = work/'app/root_member_return_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    message = 'long source diagnostic shared with its record'
+    source.write_text(r'''
+class JobRoot {
+    public ?Exception $failure;
+}
+function make_job_root():JobRoot {
+    $job=new JobRoot();
+    $job->failure=make_root_failure();
+    return $job;
+}
+function make_root_failure():Exception {
+    return Exception::make("long source diagnostic shared with its record");
+}
+function save_job_root(bool $cancel):?Exception {
+    $job=make_job_root();
+    try {return $job->failure;}
+    finally {
+        $job->failure=null;
+        echo "F";
+        if ($cancel) throw new Exception("canceled");
+    }
+}
+function empty_root_return():?Exception {return null;}
+function require_root_return():Exception {
+    return empty_root_return();
+}
+class JobConstructorRoot {
+    public ?Exception $failure;
+    public function __construct(int $divisor) {
+        $this->failure=make_root_failure();
+        $ignored=8/$divisor;
+    }
+    public function __destruct() {echo "D";}
+}
+''')
+    try:
+        case('root_member_source_lifetime', f'''
+$held=make_job_root()->failure;
+if ($held->get_message() !== "{message}") return 1;
+$job=make_job_root();
+try {{throw $job->failure;}} catch (Exception $error) {{
+    if ($error->get_message() !== "{message}" || !isset($job->failure)) return 2;
+}}
+$job->failure=$job->failure;
+if ($job->failure->get_message() !== "{message}") return 3;
+$job->failure=empty_root_return();
+if (isset($job->failure)) return 4;
+$held=save_job_root(false);
+if ($held->get_message() !== "{message}") return 5;
+try {{$held=save_job_root(true);}}
+catch (Exception $error) {{echo $error->get_message(),":";}}
+echo $held->get_message();
+''', out='FFcanceled:'+message)
+        case('root_member_inline_copy', '''
+struct RootHolder {public Exception $member;}
+$r RootHolder; echo !$r->member,":";
+$r->member=Exception::make("held");
+$copy=$r;$optional ?RootHolder=$copy;$optional=null;
+$r->member=Exception::make("replaced");
+echo $copy->member->get_message(),":",$r->member->get_message();
+''', out='true:held:replaced')
+        case('root_required_return_empty', '''
+try {require_root_return();}
+catch (Exception $error) {echo "unexpected";}
+finally {echo "F";}
+''', 1, 'F', 'ownership_empty_access\n')
+        case('root_member_constructor_rollback', '''
+try {$job=new JobConstructorRoot(0);}
+finally {echo "F";}
+''', 1, 'F', 'division_by_zero\n')
+        case('root_member_allocation', '''
+$job=new JobRoot();
+$job->failure=new Exception("keep");
+try {$job->failure=make_root_failure();}
+catch (Exception $error) {echo "unexpected";}
+finally {echo $job->failure->get_message();}
+''', out=message)
+        # Fail the coallocation and the two copies inside root.error.make.
+        for allocation in (1, 2, 3):
+            verify_ir('root_member_allocation', 1, 'keep', 'allocation_failed\n',
+                      lambda ir: inject(ir,allocation) if 'define i64 @fn_make_root_failure(' in ir else ir,
+                      provider=True)
+        ir = ''.join(path.read_text() for path in (work/'root_member_source_lifetime/gen').glob('llvm-*.ll'))
+        assert '%r_JobRoot = type { ptr }' in ir
+        for signature in ('i64 @fn_make_root_failure(ptr %out)', 'i64 @fn_save_job_root(ptr %out, i64 %p0)'):
+            assert 'define '+signature in ir
+        assert 'declare i64 @fn_save_job_root(ptr %out, i64 %p0)' in ir
+        assert 'call i64 @fn_save_job_root(ptr ' in ir
+        assert 'define internal void @finish.r_JobRoot(ptr %self, i1 %armed)' in ir
+        build('function unsupported(?Exception $value):?Exception {return $value;} echo unsupported(null) === null;',
+              name='deny_root_member_general_parameter', reject='storage:exception')
+        library = work/'root_exception_archive'
+        library.mkdir()
+        (library/'module.json').write_text(json.dumps(dict(
+            name='root_error_library', kind='library', sources=['provider.phs'], general_api=True)))
+        (library/'provider.phs').write_text('export function unsupported():?Exception {return null;}')
+        build('', 'deny_root_exception_export', library, reject='Unsupported export: unsupported')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def verify_installed(check, build, work, module):
     """Use the ordinary package publisher and remove the producer before replay."""
     import hashlib
@@ -669,7 +780,6 @@ finally {echo $kept ?? 0;}
             ('other', 'function no():result<?bool>{return null;}', 'Unavailable runtime specialization'),
             ('descendant', 'class Child extends Exception{} function no():result<?int>{return new Child();}',
              'Unavailable runtime service: exceptions'),
-            ('exception_field', 'struct R {public Exception $member;} $r R;', 'storage:exception'),
         ):
             build(rejected, name='deny_checked_nullable_int_'+label, reject=reason)
     finally:

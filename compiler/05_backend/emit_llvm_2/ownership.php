@@ -28,7 +28,7 @@ trait Llvm2_Ownership
 	private function member_type(lowered_layout $layout, string $field): string
 	{
 		$kind = $layout->fields[$field];
-		if ($layout->checked_nullable_int && $field === 'error') return 'ptr';
+		if (isset($layout->root_exception_fields[$field]) || ($layout->checked_nullable_int && $field === 'error')) return 'ptr';
 		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
@@ -240,7 +240,7 @@ IR;
 			} elseif (isset(type_registry::NULLABLE_STORAGE[$kind])) {
 				$ops = $this->nullable_ops($kind);
 				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
-			} elseif ($kind === 'shared') {
+			} elseif ($kind === 'shared' || isset($layout->root_exception_fields[$field])) {
 				$text .= $this->reset_owner("%slot.$i", "%child.$i");
 			} elseif ($kind === 'weak') {
 				$text .= $this->reset_owner("%slot.$i", "%child.$i", weak: true);

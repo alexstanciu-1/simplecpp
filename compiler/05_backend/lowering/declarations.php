@@ -128,6 +128,7 @@ final class lowered_layout
 	 * @param ?string $reserved_owner Target catalog key for a reserved collection layout.
 	 * @param bool $nullable_vector_element Consumer-side Element descriptor for the canonical nullable word vector.
 	 * @param bool $nullable_inline_element Consumer-side Element descriptor for an inline record with guarded fields.
+	 * @param array<string,true> $root_exception_fields Exact-root owner members in ordinary source records.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -136,7 +137,8 @@ final class lowered_layout
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
 		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
 		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false,
-		public private(set) bool $nullable_inline_element = false, public private(set) bool $checked_nullable_int = false)
+		public private(set) bool $nullable_inline_element = false, public private(set) bool $checked_nullable_int = false,
+		public private(set) array $root_exception_fields = [])
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -748,6 +750,7 @@ final class Lowered_Declarations
 		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
+		$root_exception_fields = [];
 		$drops = [];
 		$owned_base = false;
 		$owned_member = false;
@@ -808,6 +811,10 @@ final class Lowered_Declarations
 			if ($t instanceof native_field_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof published_collection_optional) {
 				if ((!($t instanceof native_field_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = Scalar_Function_Lowering::native_value_name($t);
+				if ($t instanceof type_exception && Generic_Policy::projected_locals() && !$type->exception_descendant()
+					&& !$record->is_restricted_union && $record->generic_origin === null) {
+					$root_exception_fields[$field->short_name] = true;
+				}
 				continue;
 			}
 			if ($t instanceof type_vector_bool_t && $field->initializer === null && $parent === null && !$slots) {
@@ -967,7 +974,8 @@ final class Lowered_Declarations
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
 			composed_range: ($managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
 			provider: library_value::provider($type),
-			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null);
+			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null,
+			root_exception_fields: $root_exception_fields);
 	}
 
 	/** STATIC METHODS */

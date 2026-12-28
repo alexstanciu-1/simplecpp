@@ -158,6 +158,10 @@ final class Llvm2_Renderer
 			$ops = $this->nullable_ops($value->type);
 			return "  call void $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 		}
+		if ($kind === scalar_return::result && $this->function->signature->root_exception_result) {
+			return "  $id = load ptr, ptr $v\n  store ptr null, ptr $v\n  store ptr $id, ptr %out\n"
+				. $this->drops() . $this->delivery->send('0');
+		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'text_builder') {
 			$ops = $this->buffer_ops($this->builder_key());
 			return "  call void $ops.init(ptr %out)\n" . $this->transfer($value, '%out', true, $id)

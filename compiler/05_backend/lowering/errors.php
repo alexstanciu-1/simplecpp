@@ -138,7 +138,7 @@ trait Lowered_Errors
 		$exact = $requirements?->provides('authored-result-string') && ($source instanceof type_exception || $source === type_null::instance());
 		if ($type === 'exception' && !$exact) $requirements?->require_at('exceptions', $e);
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
-			$slot = $this->error_value($e, $type);
+			$slot = $this->error_value($e, $type, requirements: $requirements, snapshot: $snapshot);
 			if ($exact) $this->function->define(scalar_opcode::error_require, [$slot]);
 			else $this->function->instructions[] = lowered_runtime_call::require_exception($slot);
 			return $slot;
