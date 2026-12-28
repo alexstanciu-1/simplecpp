@@ -143,7 +143,19 @@ def standard(case, verify_ir, inject, work, build):
         $e vector<string> = ["a"]; $e[0].="b"; echo $e[0];
     ''',out='6456falsetrueab')
     ir=bodies(work,'standard_vector',4)
-    assert ir.count(' = private constant %physical {') == 3
+    integer = [line for line in ir.splitlines() if ' = private constant {%physical, i64, i64}' in line]
+    plain = [line for line in ir.splitlines() if ' = private constant %physical {' in line]
+    assert sorted(line.split()[0] for line in integer) == [
+        '@physical.integer.1.1.0.255', '@physical.integer.8.8.-9223372036854775808.9223372036854775807',
+    ]
+    assert sorted(line.split()[0] for line in plain) == ['@physical.string', '@physical.trivial.8.8']
+    scalar = [line for line in integer + plain if not line.startswith('@physical.string ')]
+    for kind, result in [('acquire', 'i1'), ('retire', 'void'), ('replace', 'i1')]:
+        one = f'@trivial.1.{kind}'
+        eight = f'@trivial.8.{kind}'
+        assert ir.count(f'define internal {result} {one}(') == ir.count(f'define internal {result} {eight}(') == 1
+        assert sum(f'ptr {one},' in line for line in scalar) == 1
+        assert sum(f'ptr {eight},' in line for line in scalar) == 2
     case('standard_identity','''
         function probe(const RuntimeVector<int> &$a):int {return $a[0];}
         function add(vector<int> &$a):void {$a[]=$a[0];}
