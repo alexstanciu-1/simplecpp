@@ -91,7 +91,8 @@ def verify(stage, work):
     assert imports.returncode == 0
     for symbol in (b'pcre2_compile_8', b'pcre2_match_8', b'pcre2_match_data_create_from_pattern_8'):
         assert b'U ' + symbol in imports.stdout, symbol
-    assert b'U pcre2_pattern_info_8' in imports.stdout
+    for symbol in (b'pcre2_pattern_info_8', b'pcre2_config_8', b'pcre2_jit_compile_8'):
+        assert b'U ' + symbol in imports.stdout, symbol
     exports = [metadata['functions']['regex\\' + name]['symbol'] for name in ('test', 'find_span')]
     debug, program = build(stage, app, 'debug', pin, exports)
     build(stage, app, 'release', pin, exports)
@@ -226,6 +227,25 @@ def verify(stage, work):
     prior_preg_columns = preg_columns_debug.read_bytes()
     build(stage, preg_columns, 'release', pin, preg_columns_exports)
 
+    utilities_exports = []
+    for name in ('quote', 'quote_with_delimiter', 'jit_available'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == ('bool' if name == 'jit_available' else 'string'), row
+        utilities_exports.append(row['symbol'])
+    utility_source = (HERE / 'utilities.phs').read_bytes()
+    with replaced(stage / 'regex/utilities.phs', b'# Detached archive build'):
+        for name, general, source in (
+            ('utilities', True, utility_source),
+            ('php_utilities', False, utility_source.replace(b'regex_quote(', b'preg_quote(')
+                 .replace(b'regex_jit_available(', b'preg_jit_available(')),
+        ):
+            utility_app = work / name
+            utility_app.mkdir()
+            (utility_app / 'module.json').write_text(json.dumps(dict(config, general_api=general)))
+            (utility_app / 'main.phs').write_bytes(source)
+            build(stage, utility_app, 'debug', pin, utilities_exports)
+            build(stage, utility_app, 'release', pin, utilities_exports)
+
     plain_flags_error = b'unsupported match flags\n'
     for fixture, output, error in (
         ('preg_flags_failure', b'prior:77:1', plain_flags_error),
@@ -318,6 +338,14 @@ def verify(stage, work):
             reject(b'PREG_SET_ORDER')
     with replaced(main, b'regex_require_plain_match_flags(true); return 0;\n'):
         reject(b'regex_require_plain_match_flags')
+    with replaced(main, b'regex_pcre2_jit_available(); return 0;\n'):
+        reject(b'regex_pcre2_jit_available')
+    with replaced(main, b'regex_quote("a"); return 0;\n'):
+        with replaced(manifest, json.dumps(dict(config, general_api=False)).encode()):
+            reject(b'regex_quote')
+    with replaced(main, b'preg_quote("a"); return 0;\n'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'preg_quote')
     with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'preg_match')
@@ -342,6 +370,13 @@ def verify(stage, work):
             refused = invoke('php', stage / 'publish_regex.php')
             assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 repeated match facts' in refused.stderr, refused
             assert (package / 'module.json').read_bytes() == package_stamp
+
+    jit_facts = stage / 'compiler/metadata/regex_pcre2_jit.json'
+    incompatible = dict(json.loads(jit_facts.read_bytes()), config_jit=2)
+    with replaced(jit_facts, json.dumps(incompatible).encode()):
+        refused = invoke('php', stage / 'publish_regex.php')
+        assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 JIT facts' in refused.stderr, refused
+        assert (package / 'module.json').read_bytes() == package_stamp
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
     wrong_interface = json.dumps(wrong).encode()

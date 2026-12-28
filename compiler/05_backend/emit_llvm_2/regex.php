@@ -23,6 +23,80 @@ trait Llvm2_Regex
 		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);
 	}
 
+	/** Report whether this process can JIT a compiled pattern with the selected PCRE2. */
+	private function regex_jit_available(lowered_runtime_call $step, string $id): string
+	{
+		if ($step->header !== '' || $step->arguments || $step->result?->type !== 'i64'
+			|| ($step->declaration[0] ?? null) !== 'regex-pcre2') throw new \LogicException('Invalid PCRE2 JIT binding');
+		$this->requirements->need('regex-pcre2');
+		$query = $this->regex_jit_helper();
+		return "  $id = call i64 $query()\n  store i64 $id, ptr %{$step->result->name}\n";
+	}
+
+	/** One caller performs the probe. The atomic state publishes the result to all other callers. */
+	private function regex_jit_helper(): string
+	{
+		$name = '@regex.pcre2.jit.available';
+		if (isset($this->globals[$name])) return $name;
+		$facts = Llvm2_Target::regex_pcre2_jit();
+		$config = $this->external('regex_config', $facts['external']);
+		$jit = $this->external('regex_jit_compile', $facts['external']);
+		$compile = $this->regex_compile_helper();
+		$free = $this->external('regex_code_free');
+		$config_jit = $facts['config_jit'];
+		$jit_complete = $facts['jit_complete'];
+		$this->globals[$name] = <<<IR
+@regex.jit.pattern = private constant [3 x i8] c"/a/"
+@regex.jit.state = internal global i8 0, align 1
+
+define internal i64 $name() {
+entry:
+  %configured = alloca i32, align 4
+  br label %load
+load:
+  %cached = load atomic i8, ptr @regex.jit.state acquire, align 1
+  switch i8 %cached, label %load [
+    i8 0, label %claim
+    i8 2, label %unavailable
+    i8 3, label %available
+  ]
+claim:
+  %attempt = cmpxchg ptr @regex.jit.state, i8 0, i8 1 acq_rel acquire
+  %claimed = extractvalue {i8,i1} %attempt, 1
+  br i1 %claimed, label %configuration, label %load
+configuration:
+  %read = call $config(i32 $config_jit, ptr %configured)
+  %read.ok = icmp eq i32 %read, 0
+  br i1 %read.ok, label %enabled, label %reject
+enabled:
+  %setting = load i32, ptr %configured, align 4
+  %can.jit = icmp ne i32 %setting, 0
+  br i1 %can.jit, label %compile, label %reject
+compile:
+  %code = call ptr $compile(ptr @regex.jit.pattern, i64 1, i64 0)
+  %code.ok = icmp ne ptr %code, null
+  br i1 %code.ok, label %probe, label %reject
+probe:
+  %jit.result = call $jit(ptr %code, i32 $jit_complete)
+  call $free(ptr %code)
+  %jit.ok = icmp eq i32 %jit.result, 0
+  br i1 %jit.ok, label %accept, label %reject
+accept:
+  store atomic i8 3, ptr @regex.jit.state release, align 1
+  br label %available
+reject:
+  store atomic i8 2, ptr @regex.jit.state release, align 1
+  br label %unavailable
+available:
+  ret i64 1
+unavailable:
+  ret i64 0
+}
+
+IR;
+		return $name;
+	}
+
 	/** Translate only the publisher's normalized pattern body and its two writable outputs. */
 	private function regex_search(lowered_runtime_call $step, string $id): string
 	{

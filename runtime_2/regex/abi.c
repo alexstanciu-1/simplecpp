@@ -9,6 +9,8 @@ typedef pcre2_match_data *(*new_capture_data_fn)(const pcre2_code *, pcre2_gener
 typedef int (*match_fn)(const pcre2_code *, PCRE2_SPTR, PCRE2_SIZE, PCRE2_SIZE, uint32_t, pcre2_match_data *, pcre2_match_context *);
 typedef PCRE2_SIZE *(*bounds_fn)(pcre2_match_data *);
 typedef uint32_t (*count_fn)(pcre2_match_data *);
+typedef int (*config_fn)(uint32_t, void *);
+typedef int (*jit_compile_fn)(pcre2_code *, uint32_t);
 typedef int (*info_fn)(const pcre2_code *, uint32_t, void *);
 typedef void (*free_data_fn)(pcre2_match_data *);
 typedef void (*free_code_fn)(pcre2_code *);
@@ -21,6 +23,8 @@ REQUIRE(pcre2_match, match_fn);
 REQUIRE(pcre2_get_ovector_pointer, bounds_fn);
 REQUIRE(pcre2_get_ovector_count, count_fn);
 REQUIRE(pcre2_pattern_info, info_fn);
+REQUIRE(pcre2_config, config_fn);
+REQUIRE(pcre2_jit_compile, jit_compile_fn);
 REQUIRE(pcre2_match_data_free, free_data_fn);
 REQUIRE(pcre2_code_free, free_code_fn);
 
@@ -32,6 +36,7 @@ _Static_assert(PCRE2_CASELESS == 8 && PCRE2_MULTILINE == 1024 && PCRE2_DOTALL ==
 _Static_assert((PCRE2_UTF | PCRE2_UCP) == 655360 && PCRE2_EXTENDED == 128, "PCRE2 modifiers u, x");
 _Static_assert(PCRE2_ANCHORED == 2147483648u && PCRE2_DOLLAR_ENDONLY == 16 && PCRE2_UNGREEDY == 262144, "PCRE2 modifiers A, D, U");
 
+_Static_assert(PCRE2_CONFIG_JIT == 1 && PCRE2_JIT_COMPLETE == 1, "PCRE2 JIT selectors");
 _Static_assert(sizeof(uintptr_t) == 8, "Private PCRE2 handles use pointer-sized words");
 _Static_assert(PCRE2_INFO_ALLOPTIONS == 0 && PCRE2_INFO_CAPTURECOUNT == 4 && PCRE2_UTF == 524288 && PCRE2_NOTEMPTY_ATSTART == 8, "PCRE2 repeat options");
 
@@ -107,5 +112,7 @@ int main(void) {
         && memcmp(table, expected, sizeof expected) == 0;
     pcre2_code_free(code);
     if (!matches || !table_ok) return 6;
-    return check_repeat() ? 0 : 7;
+    if (!check_repeat()) return 7;
+    uint32_t jit;
+    return pcre2_config(PCRE2_CONFIG_JIT, &jit) == 0 && jit <= 1 ? 0 : 8;
 }

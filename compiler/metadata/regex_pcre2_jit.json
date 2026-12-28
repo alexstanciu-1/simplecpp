@@ -1,0 +1,8 @@
+{
+  "config_jit": 1,
+  "jit_complete": 1,
+  "external": {
+    "regex_config": ["pcre2_config_8", "i32", ["i32", "ptr"]],
+    "regex_jit_compile": ["pcre2_jit_compile_8", "i32", ["ptr", "i32"]]
+  }
+}

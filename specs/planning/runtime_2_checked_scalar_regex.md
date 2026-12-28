@@ -99,6 +99,15 @@ mutation. Both shapes use a fresh authored draft and clear the caller's
 destination on regex failure. Their archives require both vector and hash
 bindings from the consuming collections generation.
 
+The General and PHP quote aliases share the authored byte-wise escape
+rules. They escape the preview punctuation set and the first delimiter
+byte, including a zero byte, and retain every other source byte. The JIT
+aliases return the current process's capability. The bridge checks PCRE2's
+JIT configuration, then compiles and JITs a minimal pattern before freeing
+it. A private atomic state publishes the first probe's result to subsequent
+callers. The versioned optional facts qualify the query prototypes and
+selectors independently of the base target ABI.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -126,7 +135,7 @@ between a miss and an empty match.
 | --- | --- |
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
-| Quoting and capabilities | `regex_quote`, `preg_quote`, `regex_jit_available`, `preg_jit_available` and the pinned grapheme provider. |
+| Capabilities | The pinned grapheme provider. |
 | Collections | General and PHP split, grep and filter, including split offsets and the exact keyed, packed, boxed and scalar result forms. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |
 

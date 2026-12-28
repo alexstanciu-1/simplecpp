@@ -134,6 +134,22 @@ final class Llvm2_Target
 		}
 	}
 
+	/** Verify the optional PCRE2 JIT query without changing the existing regex ABI.
+	 * @return array{config_jit:int,jit_complete:int,external:array<string,array{string,string,list<string>}>} */
+	public static function regex_pcre2_jit(): array
+	{
+		self::regex_pcre2();
+		$source = dirname(__DIR__, 2) . '/metadata/regex_pcre2_jit.json';
+		$facts = json_decode((string)@file_get_contents($source), true);
+		if ($facts !== [
+			'config_jit'=>1, 'jit_complete'=>1, 'external'=>[
+				'regex_config'=>['pcre2_config_8', 'i32', ['i32', 'ptr']],
+				'regex_jit_compile'=>['pcre2_jit_compile_8', 'i32', ['ptr', 'i32']],
+			],
+		]) throw new \RuntimeException('Incompatible Runtime 2 PCRE2 JIT facts');
+		return $facts;
+	}
+
 	/** Verify the optional capture prototypes without replacing the base scalar ABI.
 	 * @return array<string,array{string,string,list<string>}> */
 	public static function regex_pcre2_captures(): array

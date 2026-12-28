@@ -519,7 +519,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
@@ -565,10 +565,15 @@ final class Authored_Roles
 				[$text, $text, library_collection::for_identity('vector<hash<string,string>>'), $word, $word],
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
 		}
-		if ($count === 27) {
+		if ($count >= 27) {
 			$expected['preg_match_all_named_columns'] = [[3=>'preg_all_named_columns', 4=>'preg_all_named_columns_flags', 5=>'preg_all_named_columns_from'],
 				[$text, $text, library_collection::for_identity('hash<vector<string>,string>'), $word, $word],
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
+		}
+		if ($count === 30) {
+			$expected['regex_quote'] = [[1=>'quote', 2=>'quote_with_delimiter'], [$text, $text],
+				$text, ['text', 'delimiter']];
+			$expected['regex_jit_available'] = [[0=>'jit_available'], [], type_bool::instance(), []];
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

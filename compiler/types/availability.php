@@ -52,6 +52,10 @@ final class type_availability
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
+	private const array REGEX_PHP_ALIASES = [
+		'preg_quote' => 'regex_quote',
+		'preg_jit_available' => 'regex_jit_available',
+	];
 	private const array REGEX_PREG_VARIANTS = [
 		'hash<string,string>' => 'preg_match_named',
 		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
@@ -318,6 +322,8 @@ final class type_availability
 				type_void::instance(), 'regex.require_named_rows_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_named_columns_order' => new runtime_function('regex_require_named_columns_order', [type_bool::instance()],
 				type_void::instance(), 'regex.require_named_columns_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_pcre2_jit_available' => new runtime_function('regex_pcre2_jit_available', [],
+				type_bool::instance(), 'regex.pcre2_jit_available', '', service_name: 'regex-pcre2'),
 			'func:regex_pcre2_search' => new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
 				$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_numbered' => new runtime_function('regex_pcre2_numbered', [$text, $text, $word, $word, $word, $word],
@@ -395,6 +401,9 @@ final class type_availability
 		$bindings = Authored_Roles::runtime_regex($package);
 		foreach ($bindings as [$source]) {
 			if (isset($this->imports['func:' . $source->name()])) throw $conflict;
+		}
+		foreach (self::REGEX_PHP_ALIASES as $php => $general) {
+			if (isset($bindings[$general], $this->imports['func:' . $php])) throw $conflict;
 		}
 		$this->runtime_regex = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
@@ -1073,6 +1082,9 @@ final class type_availability
 		}
 		if ($this->runtime_regex && str_starts_with($key, 'func:')) {
 			$name = substr($key, 5);
+			if ($flavor === flavor::php && isset(self::REGEX_PHP_ALIASES[$name])) {
+				return $this->runtime_regex[self::REGEX_PHP_ALIASES[$name]][0] ?? null;
+			}
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => false,

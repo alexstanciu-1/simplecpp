@@ -845,6 +845,9 @@ final class Llvm2_Renderer
 			], true)) {
 			return $this->regex_require_match_order($step, $id);
 		}
+		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_jit_available') {
+			return $this->regex_jit_available($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_search') return $this->regex_search($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['regex.pcre2_numbered', 'regex.pcre2_named'], true)) {
 			return $this->regex_captures($step, $id);

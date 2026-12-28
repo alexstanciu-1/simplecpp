@@ -1,5 +1,5 @@
 {
     "name": "runtime-regex",
     "kind": "library",
-    "sources": ["scalar.phs", "numbered.phs", "named.phs", "repeated.phs", "repeated_named.phs", "preg_numbered.phs", "preg_named.phs", "preg_named_columns.phs"]
+    "sources": ["scalar.phs", "numbered.phs", "named.phs", "repeated.phs", "repeated_named.phs", "preg_numbered.phs", "preg_named.phs", "preg_named_columns.phs", "utilities.phs"]
 }
