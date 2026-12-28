@@ -112,8 +112,14 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 I/O stream exports');
 		$stream = Library_Opaque_Record::installed_type('file_stream', $package->nominal_headers);
 		$count = count($package->exports);
-		if ($stream === null || $package->records !== ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]]
-			|| !in_array($count, [2, 7, 10, 13, 18, 21], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
+		$unix = $count === 31;
+		$records = ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]];
+		if ($unix) $records += [
+			'unix_connection'=>['storage'=>Library_Opaque_Record::STORAGE],
+			'unix_listener'=>['storage'=>Library_Opaque_Record::STORAGE],
+		];
+		if ($stream === null || $package->records !== $records
+			|| !in_array($count, [2, 7, 10, 13, 18, 21, 31], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
 		$text = type_string::instance();
 		$integer = type_int64::instance();
 		$truth = type_bool::instance();
@@ -154,12 +160,31 @@ final class Authored_Roles
 			]];
 		}
 		$standard = in_array(Runtime_Requirements::IO_STDIO, $package->services ?? [], true);
-		if ($standard !== ($count === 21)) throw $invalid;
+		if ($standard !== ($count >= 21)) throw $invalid;
 		if ($standard) $extra += [
 			'io_stdin'=>[$stream, ['stream_standard_input'=>[]]],
 			'io_stdout'=>[$stream, ['stream_standard_output'=>[]]],
 			'io_stderr'=>[$stream, ['stream_standard_error'=>[]]],
 		];
+		$listener = Library_Opaque_Record::installed_type('unix_listener', $package->nominal_headers);
+		$connection = Library_Opaque_Record::installed_type('unix_connection', $package->nominal_headers);
+		if ($unix !== in_array(Runtime_Requirements::IO_UNIX, $package->services ?? [], true)) throw $invalid;
+		if ($unix) {
+			if ($listener === null || $connection === null) throw $invalid;
+			$unit = type_void::instance();
+			$extra += [
+				'io_unix_listen'=>[$listener, ['endpoint_listen'=>['path'=>$text]]],
+				'io_unix_listening'=>[$truth, ['endpoint_listening'=>['listener'=>$listener]]],
+				'io_unix_accept'=>[$connection, ['endpoint_accept'=>['listener'=>$listener, 'seconds'=>type_float64::instance()]]],
+				'io_unix_connect'=>[$connection, ['endpoint_connect'=>['path'=>$text]]],
+				'io_unix_connected'=>[$truth, ['endpoint_connected'=>['stream'=>$connection]]],
+				'io_unix_close_listener'=>[$unit, ['endpoint_close_listener'=>['listener'=>$listener]]],
+				'io_unix_close_connection'=>[$unit, ['endpoint_close_connection'=>['stream'=>$connection]]],
+				'io_unix_read_line'=>[type_nullable_string::instance(), ['endpoint_read_line'=>['stream'=>$connection, 'width'=>$integer]]],
+				'io_unix_set_timeout'=>[$unit, ['endpoint_set_timeout'=>['stream'=>$connection, 'seconds'=>$integer]]],
+				'io_unix_write_all'=>[$unit, ['endpoint_write_all'=>['stream'=>$connection, 'bytes'=>$text]]],
+			];
+		}
 		$operations = [
 			'io_open'=>[aggregate_result_type_definition::of('result_or_false', $stream), ['stream_open'=>['path'=>$text, 'mode'=>$text]]],
 			'io_close'=>[$truth, ['stream_close'=>['stream'=>$stream]]],
@@ -174,7 +199,7 @@ final class Authored_Roles
 					|| $target->return_type_def() !== $result || $target->parameter_names !== array_keys($slots)) throw $invalid;
 				$readonly = 0;
 				foreach ($parameters as $slot => $type) {
-					$borrow = $type === $text || $type === $stream || $type === $fields;
+					$borrow = $type === $text || $type === $stream || $type === $fields || $type === $listener || $type === $connection;
 					if ($target->is_const_reference($slot) !== $borrow || $target->is_reference($slot)) throw $invalid;
 					if ($borrow) $readonly |= 1 << $slot;
 				}

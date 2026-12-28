@@ -70,7 +70,8 @@ final class Library_Build
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}
 			if (($io = $loader->runtime_io_package()) !== null) {
-				$session->bind_io_stream(in_array(Runtime_Requirements::IO_STDIO, $io->services ?? [], true));
+				$session->bind_io_stream(in_array(Runtime_Requirements::IO_STDIO, $io->services ?? [], true),
+					in_array(Runtime_Requirements::IO_UNIX, $io->services ?? [], true));
 				$session->type_availability->bind_runtime_io($io);
 				$session->entry->dependencies['runtime-io'] = $session->modules['runtime-io'];
 			}
@@ -185,13 +186,13 @@ final class Library_Build
 	 * @return array<string,mixed>
 	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
-		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = [], array $curl_ir = [], ?string $process_ir = null): array
+		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = [], array $curl_ir = [], ?string $process_ir = null, ?string $unix_ir = null): array
 	{
 		$worker_source = $worker_loop = $worker_schedule = null;
 		if ($worker_host) {
 			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
 			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
-				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir || $curl_ir !== [] || $process_ir !== null
+				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir || $curl_ir !== [] || $process_ir !== null || $unix_ir !== null
 				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_lifetime.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
 				throw new \RuntimeException('Expected the trusted Runtime 2 worker publisher');
 			}
@@ -224,6 +225,11 @@ final class Library_Build
 			&& $session->type_availability->runtime_function('func:process_child_launch', flavor::php) !== null;
 		if (($process_ir !== null) !== $process_provider || ($process_provider && ($provider !== null || $process_ir === ''))) {
 			throw new \RuntimeException('Expected private Runtime 2 process host support');
+		}
+		$unix_provider = $session->runtime_2 && $session->entry->name === 'runtime-io'
+			&& isset($session->services[Runtime_Requirements::IO_UNIX]);
+		if (($unix_ir !== null) !== $unix_provider || ($unix_provider && ($provider !== null || $unix_ir === ''))) {
+			throw new \RuntimeException('Expected the trusted Runtime 2 Unix endpoint companion');
 		}
 		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
 			throw new \RuntimeException('Expected an independent LLVM library consumer');
@@ -319,7 +325,8 @@ final class Library_Build
 					}
 				}
 			}
-			foreach (['date'=>$date_ir, 'strtotime'=>$strtotime_ir, 'curl'=>$curl_ir, 'process'=>$process_ir === null ? [] : ['child'=>$process_ir]]
+			foreach (['date'=>$date_ir, 'strtotime'=>$strtotime_ir, 'curl'=>$curl_ir, 'process'=>$process_ir === null ? [] : ['child'=>$process_ir],
+				'unix'=>$unix_ir === null ? [] : ['endpoint'=>$unix_ir]]
 				as $family => $companions) {
 				foreach ($companions as $name => $contents) {
 					$base = hash('sha256', "private-runtime-2-$family:$name");

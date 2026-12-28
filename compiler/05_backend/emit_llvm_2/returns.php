@@ -243,6 +243,7 @@ IR;
 		$diagnostics = Llvm2_Target::facts()['diagnostics'] + Llvm2_Target::boxed_json_diagnostics();
 		if ($this->requirements->provides(Runtime_Requirements::IO_STREAM)) $diagnostics += Llvm2_Target::io_stream_diagnostics();
 		if ($this->requirements->provides(Runtime_Requirements::IO_STDIO)) $diagnostics += Llvm2_Target::io_stdio_output_diagnostic();
+		if ($this->requirements->provides(Runtime_Requirements::IO_UNIX)) $diagnostics += Llvm2_Target::io_unix_diagnostics();
 		if ($this->requirements->provides(Runtime_Requirements::REGEX_PREG_NUMBERED)) $diagnostics += Llvm2_Target::regex_preg_diagnostics();
 		foreach ($diagnostics + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';

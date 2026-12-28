@@ -148,6 +148,17 @@ final class Llvm2_Target
 		return $codes;
 	}
 
+	public static function io_unix_diagnostics(): array
+	{
+		$codes = ['Invalid Unix stream timeout'=>296, 'Cannot set Unix stream timeout'=>297, 'Cannot write service message'=>298];
+		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics();
+		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
+			throw new \LogicException('Conflicting Unix stream diagnostics');
+		}
+		return $codes;
+	}
+
 	/** One stdout policy for the whole selected target, including independently published archives. */
 	public static function buffered_stdout(): bool
 	{

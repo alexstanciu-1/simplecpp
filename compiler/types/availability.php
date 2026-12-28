@@ -399,6 +399,39 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
+	/** Admit raw Unix descriptors only to the library that owns the endpoint states. */
+	public function bind_runtime_unix_endpoints(): void
+	{
+		if ($this->library !== 'runtime-io' || !$this->runtime_io_stream_owner) {
+			throw new \LogicException('Expected an authorized Runtime 2 Unix endpoint publisher');
+		}
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$float = type_float64::instance();
+		$bool = type_bool::instance();
+		$unit = type_void::instance();
+		$bindings = [
+			'listen'=>[[$text, $word, $word], $word, 6, 1],
+			'unlink'=>[[$text, $word, $word], $unit, 0, 1],
+			'connect'=>[[$text], $word, 0, 1],
+			'accept'=>[[$word, $float], $word, 0, 0],
+			'valid_seconds'=>[[$float], $bool, 0, 0],
+			'close'=>[[$word], $unit, 0, 0],
+			'receive'=>[[$word, $word], $text, 2, 0],
+			'send'=>[[$word, $text, $word], $word, 0, 2],
+			'set_timeout'=>[[$word, $word], $bool, 0, 0],
+			'require_timeout'=>[[$bool], $unit, 0, 0],
+			'require_updated'=>[[$bool], $unit, 0, 0],
+			'require_write'=>[[$bool], $unit, 0, 0],
+		];
+		foreach ($bindings as $role => [$parameters, $result, $write, $borrow]) {
+			$name = 'unix_host_' . $role;
+			$this->runtime_io_stream_owner["func:$name"] = new runtime_function($name, $parameters,
+				$result, "io.unix_$role", '', reference_mask: $write, const_reference_mask: $borrow,
+				synchronous_reader: true, fresh_owner: $role === 'receive', service_name: Runtime_Requirements::IO_UNIX);
+		}
+	}
+
 	/** Only the isolated byte-sink publisher requests this private host operation. */
 	public function bind_runtime_io_stdout(): void
 	{
@@ -613,15 +646,12 @@ final class type_availability
 		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		$bindings = Authored_Roles::runtime_io($package);
 		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error', 'io_seek', 'io_rewind', 'io_read', 'io_read_line',
-			'io_stdin', 'io_stdout', 'io_stderr', 'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets', 'fputcsv'] as $name) {
+			'io_stdin', 'io_stdout', 'io_stderr', 'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets', 'fputcsv',
+			'io_unix_listen', 'io_unix_listening', 'io_unix_accept', 'io_unix_connect', 'io_unix_connected',
+			'io_unix_close_listener', 'io_unix_close_connection', 'io_unix_read_line', 'io_unix_set_timeout', 'io_unix_write_all'] as $name) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		}
-		$file = $package->nominal_headers['file_stream'];
-		if (isset($this->records['file_stream']) && ($this->nominal_headers['file_stream'] ?? null) !== $file) {
-			throw new \RuntimeException('Conflicting library record: file_stream');
-		}
-		$this->records['file_stream'] = ['runtime-io', $package->records['file_stream']];
-		$this->nominal_headers['file_stream'] = $file;
+		$this->bind_nominal_headers('runtime-io', $package);
 		$this->runtime_io = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
@@ -1297,7 +1327,10 @@ final class type_availability
 				'func:fgets' => $flavor === flavor::php ? 'io_read_line' : null,
 				'func:fputcsv' => $flavor === flavor::php ? 'fputcsv' : null,
 				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error',
-				'func:io_seek', 'func:io_rewind', 'func:io_read', 'func:io_read_line', 'func:io_stdin', 'func:io_stdout', 'func:io_stderr' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:io_seek', 'func:io_rewind', 'func:io_read', 'func:io_read_line', 'func:io_stdin', 'func:io_stdout', 'func:io_stderr',
+				'func:io_unix_listen', 'func:io_unix_listening', 'func:io_unix_accept', 'func:io_unix_connect', 'func:io_unix_connected',
+				'func:io_unix_close_listener', 'func:io_unix_close_connection', 'func:io_unix_read_line',
+				'func:io_unix_set_timeout', 'func:io_unix_write_all' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
 			if ($name !== null) return $this->runtime_io[$name][0] ?? null;

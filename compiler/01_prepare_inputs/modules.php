@@ -212,7 +212,7 @@ final class compilation_session
 	}
 
 	/** The trusted publisher or an installed catalog package selects the file-stream diagnostic extension. */
-	public function bind_io_stream(bool $standard): void
+	public function bind_io_stream(bool $standard, bool $unix = false): void
 	{
 		if (!$this->runtime_2 || !$this->type_availability->allows('runtime-io')
 			|| isset($this->services[Runtime_Requirements::IO_STREAM])) {
@@ -223,6 +223,10 @@ final class compilation_session
 		if ($standard) {
 			Llvm2_Target::io_standard_streams();
 			$this->services[Runtime_Requirements::IO_STDIO] = 'llvm';
+		}
+		if ($unix) {
+			Llvm2_Target::io_unix_diagnostics();
+			$this->services[Runtime_Requirements::IO_UNIX] = 'llvm';
 		}
 	}
 
