@@ -48,6 +48,30 @@ def declarative(ctx, profile, name, source, expectation, origin, *, modules=(), 
     return [ctx.reject(name, profile, mode, app, expectation, reference=origin, regex=regex) for mode in MODES]
 
 
+ARITY_APPLICATION_BODIES = {
+    'fn_g.Q_3_Six_member_4_last',
+    'fn_g.Q_6_Packet_member_5_extra',
+    'fn_g.Q_6_Packet_member_5_third',
+    'fn_g.Q_6_Packet_member_7_current',
+    'fn_g.Q_6_Triple_member_4_last',
+    'fn_g.roll',
+}
+ARITY_HASH_BODIES = {
+    'fn_g.Q_11_RuntimeHash_member_11_cache_limit',
+    'fn_g.Q_11_RuntimeHash_member_11_put_storage',
+    'fn_g.Q_11_RuntimeHash_member_15_remove_position',
+    'fn_g.Q_11_RuntimeHash_member_15_reserve_storage',
+    'fn_g.Q_11_RuntimeHash_member_2_at',
+    'fn_g.Q_11_RuntimeHash_member_3_has',
+    'fn_g.Q_11_RuntimeHash_member_3_put',
+    'fn_g.Q_11_RuntimeHash_member_4_size',
+    'fn_g.Q_11_RuntimeHash_member_6_remove',
+    'fn_g.runtime_hash_position',
+    'fn_g.runtime_hash_rebuild',
+    'fn_g.runtime_hash_vacancy',
+}
+
+
 def arity_bodies(observation, app, variant):
     from support_composition import SHARED_DEFINITION
 
@@ -55,14 +79,37 @@ def arity_bodies(observation, app, variant):
         return
     generated = app / '.scpp' / variant / 'compiler/generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_text())
-    body = '\n'.join((generated / manifest['sources'][source]).read_text()
-                     for source in observation['artifacts']['llvm_units'])
-    shared = [symbol for linkage, symbol, _ in SHARED_DEFINITION.findall(body)
-              if 'available_externally' not in linkage.split()]
-    concrete = re.findall(r'^define [^\n@]*@(fn_\w+_internal_7_generic_internal_\w+)\(', body, re.M)
-    observation.update(shared_bodies=sorted(shared), concrete_bodies=sorted(concrete))
-    if len(shared) != 6 or len(set(shared)) != 6 or concrete:
-        observation.update(state='failed', reason='Expected six shared bodies and no concrete generic definitions')
+    application_owner = 'app/records.phs'
+    hash_owner = 'r2_collections/hash.phs'
+    owned = {}
+    optimizer = {}
+    concrete = []
+    unexpected_hash_references = []
+    for source in observation['artifacts']['llvm_units']:
+        unit = (generated / manifest['sources'][source]).read_text()
+        for linkage, symbol, _ in SHARED_DEFINITION.findall(unit):
+            definitions = optimizer if 'available_externally' in linkage.split() else owned
+            definitions.setdefault(symbol, []).append(source)
+        concrete.extend(re.findall(r'^define [^\n@]*@(fn_\w+_internal_7_generic_internal_\w+)\(', unit, re.M))
+        if source != hash_owner and any(f'@{symbol}(' in unit for symbol in ARITY_HASH_BODIES):
+            unexpected_hash_references.append(source)
+
+    expected_application = {symbol: [application_owner] for symbol in ARITY_APPLICATION_BODIES}
+    expected_hash = {symbol: [hash_owner] for symbol in ARITY_HASH_BODIES}
+    application = {symbol: owners for symbol, owners in owned.items() if symbol not in ARITY_HASH_BODIES}
+    provider = {symbol: owners for symbol, owners in owned.items() if symbol in ARITY_HASH_BODIES}
+    observation.update(shared_bodies=sorted(application), shared_body_owners=application,
+                       provider_shared_body_owners=provider, optimizer_body_sources=optimizer,
+                       concrete_bodies=sorted(concrete), unexpected_hash_references=unexpected_hash_references)
+    # The weak identity source can request hash plans while preparing this app.
+    # An unused provider may be absent, or retain its own complete known set.
+    if application != expected_application or concrete:
+        observation.update(state='failed', reason='Expected six exact record-unit shared bodies and no concrete generic definitions')
+    elif provider not in ({}, expected_hash) or unexpected_hash_references:
+        observation.update(state='failed', reason='Unexpected arity collection definitions, owners or provider references')
+    elif any(symbol not in owned or len(sources) != len(set(sources))
+             or any(source in owned[symbol] for source in sources) for symbol, sources in optimizer.items()):
+        observation.update(state='failed', reason='A shared optimizer copy lacks an independent owner or appears more than once')
 
 
 def arity(ctx, row, profile):
