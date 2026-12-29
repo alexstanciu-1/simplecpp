@@ -147,10 +147,16 @@ source-only stage, publish it after publishing the compiler catalog.
 php8.5 publish_sparse_cursor.php
 ```
 
+Run the same publisher with `--archive` to select the detached form for the
+same installed catalog entry. An archive client needs the selected package
+generation. The publisher and provider source can be removed from its SDK.
+
 An application opts in with
 `"dependencies":{"runtime":{"modules":["sparse-cursor"]}}`. The normal
-`scpp build` launcher verifies the installed provider generation and compiles
-its sealed PHS source in a separate unit. A PHS generator can traverse
+`scpp build` launcher verifies the installed provider generation. The source
+form compiles the sealed PHS source in a separate unit. The archive form
+links the prebuilt implementation and recreates its declaration header from
+validated metadata. A PHS generator can traverse
 `SparseProbe<int,int>` through a by-value parameter or a field pinned by a
 captured shared receiver. The provider keeps the checked slot reads and both
 traversal bounds. The build manifest pins the emitted provider unit.
@@ -160,9 +166,9 @@ units. A value parameter traverses its own snapshot. A pinned shared field
 or a whole-slot reference observes live slot changes within the original
 extent. The loop delivers copied keys and values.
 
-The private storage operations belong to the verified provider source.
-General sparse collections, managed element descriptors and archive
-publication remain outside this profile.
+The provider receipt limits detached publication to `SparseProbe<int,int>`.
+General sparse collections and managed element descriptors remain outside
+this profile.
 
 ## Installed checked and numbered regex
 

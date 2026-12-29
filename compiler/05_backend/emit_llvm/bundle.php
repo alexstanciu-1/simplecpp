@@ -242,9 +242,13 @@ final class Llvm_Bundle
 		}
 		if (array_key_exists('private_sparse_cursor_pin', $data)) {
 			$pin = $data['private_sparse_cursor_pin'];
-			if (!is_string($pin) || !preg_match('/\A[a-f0-9]{64}\z/', $pin)
-				|| !isset($data['sources'][Llvm2_Sparse_Provider::MODULE . "/$pin/table.phs"])) {
+			if (!is_string($pin) || !preg_match('/\A[a-f0-9]{64}\z/', $pin)) {
 				throw new \RuntimeException('Missing or invalid Runtime 2 sparse cursor source pin');
+			}
+			if (!isset($data['sources'][Llvm2_Sparse_Provider::MODULE . "/$pin/table.phs"])) {
+				$root = dirname(__DIR__, 3) . '/runtime_2/' . Llvm2_Sparse_Provider::ALIAS;
+				if (!in_array(Llvm2_Sparse_Provider::archive_input($pin, $root), $data['link_inputs'], true))
+					throw new \RuntimeException('Missing Runtime 2 sparse archive link input');
 			}
 		}
 		foreach ($data['link_inputs'] as $path) {

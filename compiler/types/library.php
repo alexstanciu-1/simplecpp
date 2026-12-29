@@ -1115,7 +1115,7 @@ final class library_package
 	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records @param array<string,ast_file_node> $nominal_headers */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
 		public private(set) array $providers, public private(set) array $records, public private(set) ?array $services,
-		public private(set) array $nominal_headers)
+		public private(set) array $nominal_headers, public private(set) ?string $sparse_cursor = null)
 	{
 	}
 
@@ -1145,13 +1145,13 @@ final class library_package
 	}
 
 	/** Load without consulting the provider checkout or its private bindings. */
-	public static function load(string $root, string $name, string $digest, ?string $string_abi = null): self
+	public static function load(string $root, string $name, string $digest, ?string $string_abi = null, bool $installed_sparse = false): self
 	{
 		if (!preg_match('/^[a-f0-9]{64}$/D', $digest)) {
 			throw new \RuntimeException("Invalid library generation: $name. Restore $root/module.json from the published package.");
 		}
 		try {
-			return self::verify($root, $name, $digest, $string_abi);
+			return self::verify($root, $name, $digest, $string_abi, $installed_sparse);
 		}
 		catch (\RuntimeException $error) {
 			throw new \RuntimeException($error->getMessage() . " (library $name at $root/$digest). "
@@ -1160,7 +1160,7 @@ final class library_package
 	}
 
 	/** Validate the interface, archive identities and transitive closure together. */
-	private static function verify(string $root, string $name, string $digest, ?string $string_abi): self
+	private static function verify(string $root, string $name, string $digest, ?string $string_abi, bool $installed_sparse): self
 	{
 		$bytes = @file_get_contents("$root/$digest/interface.json");
 		if ($bytes === false || hash('sha256', $bytes) !== $digest) {
@@ -1177,6 +1177,12 @@ final class library_package
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
 		if ($required !== self::value_contract($string_abi ?? self::VALUE_ABIS['string'])) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$runtime_2 = str_starts_with($string_abi ?? '', 'runtime_2-');
+		$sparse = null;
+		if (array_key_exists('sparse_cursor', $meta)) {
+			if (!$runtime_2 || !$installed_sparse || $name !== Llvm2_Sparse_Provider::MODULE)
+				throw new \RuntimeException('Expected an installed Runtime 2 sparse cursor provider');
+			$sparse = Llvm2_Sparse_Provider::archive_input($digest, $root);
+		}
 		$records = $meta['records'] ?? [];
 		if (!is_array($records)) throw new \RuntimeException("Invalid record inventory in $name");
 		$nominal = [];
@@ -1204,7 +1210,7 @@ final class library_package
 			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE
 				|| ($name === 'runtime-json-document' && $key === 'json_node' && $record === Library_Opaque_Record::JSON_NODE_HEADER)) {
 				$nominal[$key] = Library_Opaque_Record::read($name, $key, $record);
-			} else Library_Record::validate_tagged_record($name, $key, $record);
+			} elseif ($sparse === null) Library_Record::validate_tagged_record($name, $key, $record);
 		}
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
@@ -1258,7 +1264,7 @@ final class library_package
 				$last = $service;
 			}
 		}
-		return new self($exports, $artifacts, $providers, $records, $services, $nominal);
+		return new self($exports, $artifacts, $providers, $records, $services, $nominal, $sparse);
 	}
 }
 

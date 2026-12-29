@@ -197,6 +197,11 @@ final class Module_Loader
 		if (!is_bool($reflection)) throw new \RuntimeException('reflection must be a boolean');
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection, $library);
+		if (str_starts_with($this->value_abi ?? '', 'runtime_2-') && in_array(Llvm2_Sparse_Provider::ALIAS, $this->runtime_requested, true)
+			&& ($this->packages[Llvm2_Sparse_Provider::MODULE]->sparse_cursor ?? null) !== null) {
+			$name = Llvm2_Sparse_Provider::MODULE;
+			$session->entry->dependencies[$name] = $session->modules[$name];
+		}
 		if ($library || $this->packages) {
 			$imports = $records = $nominal_headers = [];
 			$collection_bindings = $this->runtime_collections_generation !== null ? compilation_session::RUNTIME_COLLECTIONS : ($this->standard_collections['bindings'] ?? []);
@@ -398,7 +403,10 @@ final class Module_Loader
 		if ($kind === 'archive' && $path === $this->entry_manifest) throw new \RuntimeException('An installed archive is a dependency only');
 		if ($kind && $path !== $this->entry_manifest) {
 			if ($artifacts || $document['defaults'] || get_object_vars($document['modules'])) throw new \RuntimeException('Authored dependencies require a single published interface');
-			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi)
+			$sparse = str_starts_with($this->value_abi ?? '', 'runtime_2-') && $this->runtime !== null && $name === Llvm2_Sparse_Provider::MODULE
+				&& in_array(Llvm2_Sparse_Provider::ALIAS, $this->runtime_requested, true)
+				&& $path === $this->runtime . '/' . Llvm2_Sparse_Provider::ALIAS . '/module.json';
+			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi, $sparse)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
 			$this->verify_runtime_collections($name, $package);
 			if (in_array($name, ['runtime-json-document', 'runtime-json-reader'], true)
@@ -670,20 +678,21 @@ final class Module_Loader
 		return $this->runtime_workers_selected ? $this->installed_runtime_package('worker-probe', 'worker') : null;
 	}
 
-	/** Resolve a direct source-provider request against the installation's catalog and generation.
-	 * @return array{string,string}|null */
-	public function runtime_sparse_cursor(): ?array
+	/** Resolve a direct provider request against the installation's catalog and generation.
+	 * @return library_package|array{string,string}|null */
+	public function runtime_sparse_cursor(): library_package|array|null
 	{
 		$alias = Llvm2_Sparse_Provider::ALIAS;
 		if (!in_array($alias, $this->runtime_requested, true)) return null;
 		$catalog = $this->manifest_path($this->runtime);
 		$root = dirname($catalog) . '/' . $alias;
+		$package = $this->packages[Llvm2_Sparse_Provider::MODULE] ?? null;
 		if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias
 			|| ($this->paths[Llvm2_Sparse_Provider::MODULE] ?? null) !== "$root/module.json"
-			|| isset($this->packages[Llvm2_Sparse_Provider::MODULE])) {
+			|| ($package !== null && $package->sparse_cursor === null)) {
 			throw new \RuntimeException('Expected an installed Runtime 2 sparse cursor provider');
 		}
-		return Llvm2_Sparse_Provider::verify($root);
+		return $package ?? Llvm2_Sparse_Provider::verify($root);
 	}
 
 	/** A project path or an ordinary dependency cannot select an installation role. */

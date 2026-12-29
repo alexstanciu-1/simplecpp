@@ -179,6 +179,16 @@ under ASan and UBSan with counted allocation denial.
 python3 -B "$q/sparse/check_synchronous.py" "$stage" "$work/synchronous-sparse"
 ```
 
+The archive qualifier publishes the detached sparse provider in a disposable
+SDK, removes the publisher and seed, relocates the installation, and runs
+both traversal fixtures. It checks that invalid receipts preserve both warm
+products. With `--sanitize`, the allocation probe instruments the emitted
+provider IR before linking it with the consumer witnesses.
+
+```bash
+python3 -B "$q/sparse/check_archive.py" "$stage" "$work/sparse-archive" --sanitize
+```
+
 Run the private JSON document reader check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against

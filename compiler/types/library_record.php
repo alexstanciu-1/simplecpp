@@ -77,7 +77,9 @@ final class Library_Record
 			if (!$fields || !$methods) throw new \RuntimeException('Expected exported storage and methods');
 			if (!Generic_Policy::compact_buffers()) throw new \RuntimeException('Record exports require compact buffer storage');
 			$row = ['version'=>$physical ? 3 : 2,'storage'=>$physical ? 'physical32' : 'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
-			if ($tagged) {
+			if ($tagged && $program->session?->publishes_sparse_cursor($family->name())) {
+				self::declaration($family->name(), $row);
+			} elseif ($tagged) {
 				$row['version'] = self::TAGGED_VERSION;
 				$row['abi'] = self::TAGGED_ABI;
 				self::validate_tagged_record($file->type_availability->library, $family->name(), $row);
@@ -295,12 +297,14 @@ final class Library_Record
 			}
 			$physical = ($row['storage'] ?? null) === 'physical32';
 			if (!Generic_Policy::compact_buffers() || (!$physical && ($row['storage'] ?? null) !== 'compact32')) throw new \RuntimeException('Incompatible record storage');
-			if ($session->runtime_2) self::validate_tagged_record($module, $name, $row);
+			$sparse = $session->sparse_cursor_archive !== null && $module === Llvm2_Sparse_Provider::MODULE && $name === Llvm2_Sparse_Provider::RECORD;
+			if ($session->runtime_2 && !$sparse) self::validate_tagged_record($module, $name, $row);
 			elseif (($row['version'] ?? null) !== ($physical ? 3 : 2) || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
 			$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
 			$private = [];
 			$source = new source_file($path, self::declaration($name, $row, $private), flavor::php);
 			$availability = $session->type_availability;
+			if ($sparse) $availability = $availability->with_buffer_operations()->with_sparse_cursor();
 			$file = (new Source_Frontend())->collect($source, null, $physical ? $availability->with_record_layout($private) : $availability);
 			$family = $file->declaration_nodes[count($private)];
 			$plans = [];

@@ -50,7 +50,8 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
-			if ($sparse !== null) $session->attach_sparse_cursor(...$sparse);
+			if ($sparse instanceof library_package) $session->attach_sparse_archive($sparse);
+			elseif ($sparse !== null) $session->attach_sparse_cursor(...$sparse);
 			if ($session->type_availability->library === null && async_task_binding::cooperative_words()
 				&& ($pin = Llvm2_Cooperative_Archive::selection()) !== null) {
 				$session->bind_installed_cooperative_words($pin);
@@ -166,9 +167,11 @@ final class Library_Build
 			}
 		}
 		if ($session->services !== null) {
-			$services = $session->services;
-			if ($session->runtime_2) unset($services[Llvm2_Sparse_Provider::SERVICE]);
 			foreach ($session->library_services as $name => $uses) {
+				$services = $session->services;
+				if ($session->runtime_2 && ($session->sparse_cursor_archive === null || $name !== Llvm2_Sparse_Provider::MODULE)) {
+					unset($services[Llvm2_Sparse_Provider::SERVICE]);
+				}
 				if ($uses === null) throw new \RuntimeException("Republish $name with physical service requirements");
 				$required = new Runtime_Requirements();
 				foreach ($uses as $role) {
@@ -309,6 +312,14 @@ final class Library_Build
 			$records = Library_Record::headers($program, $session->runtime_2);
 			$exports = self::declarations($program, $provider !== null || $records !== [], $session->runtime_2);
 			$units = (new Lowering_Publication($program))->finish();
+			$sparse = null;
+			if ($session->runtime_2 && $session->publishes_sparse_cursor(Llvm2_Sparse_Provider::RECORD)) {
+				if (array_keys($records) !== [Llvm2_Sparse_Provider::RECORD] || $exports !== [] || count($units) !== 1
+					|| $session->entry->dependencies || $session->native_abi !== null) {
+					throw new \RuntimeException('Expected the trusted Runtime 2 sparse archive publisher');
+				}
+				$sparse = new llvm2_sparse_scope($units, archive: true);
+			}
 			// Only the SDK build tool supplies a binding. No manifest can request private publication.
 			if ($provider !== null) {
 				if ($exports || $records || count($units) !== 1 || $session->entry->dependencies || $session->native_abi !== null) {
@@ -355,7 +366,7 @@ final class Library_Build
 				$throw = $path === $value_errors?->key ? 'scpp_sdk_value_error' : null;
 				$exception = $throw === null ? null : 'scpp_sdk_exception_value_error';
 				if ($session->runtime_2) {
-					$contents = (new Llvm2_Renderer(archive: true))->render($unit, $path);
+					$contents = (new Llvm2_Renderer(trusted_sparse: $sparse, archive: true))->render($unit, $path);
 				} else {
 					$emitter = $this->llvm
 						? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),
@@ -370,7 +381,7 @@ final class Library_Build
 				$bytes_emitted += strlen($contents);
 				self::write("$dir/$source", $contents);
 				$objects["$base.o"] = $source;
-				$unit->requirements->validate($session->services, $path);
+				$unit->requirements->validate($sparse === null ? $session->services : $session->services + [Llvm2_Sparse_Provider::SERVICE=>'private-archive'], $path);
 				$requirements += $unit->requirements->all();
 			}
 			if ($worker_host) {
@@ -452,14 +463,16 @@ final class Library_Build
 				}
 				if ($timelib_notice === null) throw new \RuntimeException('Missing bundled timelib notice in the strtotime dependency closure');
 			}
-			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target($session->value_abi()),
-				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$requires, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+			$metadata = ['schema'=>1, 'module'=>$name, 'target'=>library_package::target($session->value_abi()),
+				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$requires, 'archives'=>array_keys($archives)];
+			if ($sparse !== null) $metadata['sparse_cursor'] = Llvm2_Sparse_Provider::archive_receipt($records[Llvm2_Sparse_Provider::RECORD], array_key_first($archives));
+			$bytes = json_encode($metadata, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));
 			if ($timelib_notice !== null) self::write("$generation/LICENSE.timelib.rst", $timelib_notice);
 			self::write("$generation/interface.json", $bytes);
-			$package = library_package::load($root, $name, $digest, $session->value_abi());
+			$package = library_package::load($root, $name, $digest, $session->value_abi(), $sparse !== null);
 			self::write("$root/module.json", json_encode(['name'=>$name,'kind'=>'archive','publication'=>$digest], JSON_THROW_ON_ERROR));
 			$this->built[$session->entry->manifest] = $package;
 			return ['module'=>$name,'exports'=>count($exports) + count($records),'units'=>count($units),'emitted_bytes'=>$bytes_emitted,'rebuilt'=>$rebuilt,

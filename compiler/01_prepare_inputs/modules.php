@@ -62,6 +62,7 @@ final class compilation_session
 	public private(set) ?string $cooperative_archive_pin = null;
 	public private(set) ?string $runtime_collections_generation = null;
 	public private(set) ?string $sparse_cursor_generation = null;
+	public private(set) ?string $sparse_cursor_archive = null;
 	public private(set) bool $independent_llvm = false;
 
 	public private(set) ?string $sdk_generation = null;
@@ -381,6 +382,32 @@ final class compilation_session
 		$this->sparse_cursor_generation = $pin;
 		$this->services[Llvm2_Sparse_Provider::SERVICE] = 'private-source';
 		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':sparse-cursor:' . $pin);
+	}
+
+	/** Install the verified archive's layout and storage authority before preparation. */
+	public function attach_sparse_archive(library_package $package): void
+	{
+		$name = Llvm2_Sparse_Provider::MODULE;
+		$module = $this->modules[$name] ?? null;
+		$archive = $package->sparse_cursor;
+		$pin = $package->providers[$name] ?? null;
+		if (!$this->runtime_2 || $this->type_availability->library !== null || !$module || $module->sources
+			|| $module->dependencies || $archive === null || $module->artifacts !== [$archive] || $pin === null
+			|| $this->sparse_cursor_generation !== null || !isset($this->type_availability->records[Llvm2_Sparse_Provider::RECORD])) {
+			throw new \RuntimeException('Expected an application and the installed Runtime 2 sparse cursor archive');
+		}
+		$this->entry->dependencies[$name] = $module;
+		$this->sparse_cursor_generation = $pin;
+		$this->sparse_cursor_archive = $archive;
+		$this->services[Llvm2_Sparse_Provider::SERVICE] = $archive;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':sparse-cursor-archive:' . $pin);
+	}
+
+	/** The hosted publisher alone can export the qualified sparse record. */
+	public function publishes_sparse_cursor(string $record): bool
+	{
+		return $this->runtime_2 && $this->type_availability->library === Llvm2_Sparse_Provider::MODULE
+			&& $this->runtime_sparse_cursor?->module === $this->entry && $record === Llvm2_Sparse_Provider::RECORD;
 	}
 
 	/** Only the publisher can bind an offline-qualified private provider to its own sources. */

@@ -132,7 +132,7 @@ final class llvm_program_output
 		if ($this->sparse_generation !== null && array_any($units, static fn(structured_unit $unit): bool =>
 			isset($unit->requirements->all()[Llvm2_Sparse_Provider::SERVICE]))) {
 			require_once __DIR__ . '/../emit_llvm_2/sparse.php';
-			$sparse = new llvm2_sparse_scope($units);
+			$sparse = new llvm2_sparse_scope($units, archive: $program->session?->sparse_cursor_archive !== null);
 		}
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {

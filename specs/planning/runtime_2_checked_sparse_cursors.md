@@ -146,8 +146,37 @@ through `finally`. Both native preview comparators matched all nine traces
 using explicit checked calls on the writable alias for the const-view loops.
 
 The evidence covers the explicitly selected PHS source provider and its
-plain integer pair. Exported generic sparse archives, managed or arbitrary
+plain integer pair. Generalized sparse archive export, managed or arbitrary
 element descriptors, runtime-selected layouts, writable iteration,
 async sparse `foreach`, arbitrary suspended
 captures and the other source flavors remain open. The private sparse
 method check continues to qualify storage independently of traversal.
+
+## Detached archive publication
+
+The installed sparse publisher accepts `--archive` for the same catalog
+entry. The ordinary package interface binds one archive's digest, the
+tagged ABI, the exact `SparseProbe<int,int>` specialization, the physical
+owner and integer-pair layout, the four checked entry identities, and the
+compiler-generated owner copy and drop contract. The installer remains the
+authority for that receipt. The loader rechecks the exact generation and
+the LLVM manifest pins the verified archive in its link inputs. Preparation
+rebuilds the declaration-only header and common lowering keeps progress,
+initial extent, live extent and cleanup. Written methods through a const
+view still reject. Lowering uses the existing 40-byte owner with a 24-byte
+sparse header and 16-byte relocation plan, with two eight-byte row words.
+
+The relocated SDK passed nine synchronous and four generator traces in
+Debug and Release after the publisher, seed and old source generations were
+removed. Link manifests contain a verified static archive and an empty
+declaration interface unit. The executables depend only on libc. An ordinary
+path dependency cannot select the receipt. A missing receipt, a corrupted
+archive and re-pinned receipts with mismatched specialization, layout,
+ownership, archive digest or traversal entries preserved both previous
+executables and LLVM manifests. Restoring the original selection recovered
+the LLVM artifact hashes and byte-identical executables. Instrumenting the
+same published IR with ASan and UBSan passed seven snapshot and five aliased
+mutation allocation denials per profile with zero tracked live allocations.
+LeakSanitizer was disabled in WSL.
+
+[Detached archive qualifier](../../runtime_2/qualification/sparse/check_archive.py)

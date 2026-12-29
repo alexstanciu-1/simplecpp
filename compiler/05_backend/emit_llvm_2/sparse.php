@@ -10,7 +10,7 @@ final class llvm2_sparse_scope
 	private array $units;
 
 	/** @param array<string,structured_unit> $units All lowered units of the private generation. */
-	public function __construct(array $units)
+	public function __construct(array $units, bool $archive = false)
 	{
 		if ([sparse_header::DATA, sparse_header::CONTROLS, sparse_header::LIVE, sparse_header::LIMIT] !== [0, 8, 16, 20]) {
 			throw new \LogicException('Unqualified Runtime 2 sparse header');
@@ -20,6 +20,9 @@ final class llvm2_sparse_scope
 		foreach ($units as $unit) {
 			$this->units[spl_object_id($unit)] = $unit;
 			$records += $unit->provider_layouts;
+			foreach ($archive ? $unit->symbols : [] as $symbol) {
+				if ($symbol instanceof structured_function_symbol && $symbol->body !== null) $records += $symbol->body->layouts;
+			}
 		}
 		$verified = false;
 		foreach ($records as $layout) foreach (array_keys($layout->sequence_elements) as $name) {
@@ -28,6 +31,11 @@ final class llvm2_sparse_scope
 			if (!$entry || array_values($entry->fields) !== ['i64', 'i64'] || $entry->managed_value || $entry->provider
 				|| $entry->subobject_drops || $entry->union_words || $entry->active_cases) {
 				throw new \RuntimeException('Unqualified Runtime 2 sparse product');
+			}
+			if ($archive && ($name !== 'slots' || $layout->fields !== ['slots'=>'sequence', 'plan'=>'sequence']
+				|| $layout->sparse_field('plan') || $layout->buffer_slot('plan') !== 'i64' || $layout->subobject_drops
+				|| $entry->fields !== ['key'=>'i64', 'value'=>'i64'] || sequence_header::compact->size() !== 16)) {
+				throw new \RuntimeException('Unqualified Runtime 2 sparse archive owner');
 			}
 			$verified = true;
 		}

@@ -59,7 +59,7 @@ def check_artifacts(stage, generated, pin):
     verify_ir(walk, ir[f'runtime-sparse-cursor/{pin}/table.phs'], kinds=())
 
 
-def check_allocations(app, generated, work):
+def check_allocations(app, generated, work, provider_units=()):
     link = app / 'gen'
     link.symlink_to(generated)
     environment = dict(os.environ, ASAN_OPTIONS='halt_on_error=1:detect_leaks=0')
@@ -67,7 +67,7 @@ def check_allocations(app, generated, work):
         for mode, option in ((0, None), (1, 'live')):
             audit = work / ('faults-' + str(mode))
             audit.mkdir(parents=True)
-            observed = rollback.compile_probe(app, audit, True, subject_argument=option)
+            observed = rollback.compile_probe(app, audit, True, provider_units=provider_units, subject_argument=option)
             count, output = rollback.run(observed, 0, environment)
             assert output == EXPECTED[mode][1] and count > 0, (mode, count, output)
             for ordinal in range(1, count + 1):
