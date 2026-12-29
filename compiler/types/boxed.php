@@ -53,7 +53,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	/** The full publication can normalize a carrier before boxing its active scalar value. */
-	public function supports_box_carrier_input(): bool
+	public function supports_box_carrier_input(type_definition $source, flavor $flavor): bool
 	{
 		return true;
 	}
@@ -608,9 +608,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_tables();
 	}
 
-	public function supports_box_carrier_input(): bool
+	public function supports_box_carrier_input(type_definition $source, flavor $flavor): bool
 	{
-		return false;
+		$payload = Resolved_Value::implicit_nullable_payload($source);
+		return $flavor === flavor::php && self::has_private_packed_history()
+			&& $payload !== null && $this->accepts_scalar($payload);
 	}
 
 	public function structural_encoding(): ?encoding_shape

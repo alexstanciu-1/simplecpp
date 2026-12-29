@@ -1934,7 +1934,7 @@ abstract class type_definition
 				$source->require_extraction($value, $context);
 				return value_conversion::EXTRACT | value_conversion::identity;
 			}
-			if ($this instanceof boxed_type_definition && !$this->supports_box_carrier_input()) {
+			if ($this instanceof boxed_type_definition && !$this->supports_box_carrier_input($source, $value->source()->flavor)) {
 				throw new diagnostic($value->source(), $value->byte_start(), 'Boxing a carrier requires a box carrier-input provider');
 			}
 			if ($source === $this) return $this->prepare_identity($value);

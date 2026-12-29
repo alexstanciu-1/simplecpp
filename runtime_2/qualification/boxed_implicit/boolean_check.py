@@ -40,7 +40,6 @@ def run(*command):
 
 boolean = project('checked_boxed_bool', (here/'boolean.phs').read_text())
 full_source = program()
-full = project('published_boxed_conversions', full_source, ('numeric',))
 prefix, boundary, _ = full_source.partition('$optional ?int16 = $short;')
 assert boundary
 prefix = project('published_boolean_prefix', prefix + '''
@@ -51,8 +50,6 @@ return 0;
 
 code, _, stderr = run(previous/'scpp', 'check', boolean)
 assert code == 1 and b'Unsupported boxed conversion to bool_t' in stderr, stderr
-code, _, stderr = run(stage/'scpp', 'check', full)
-assert code == 1 and b'Boxing a carrier requires a box carrier-input provider' in stderr, stderr
 
 boolean_cases = [
     (0, b'zero|minimum|signed-zero|fraction|bool|infinity|nan|assignment|absence', b''),

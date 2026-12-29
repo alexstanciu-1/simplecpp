@@ -700,6 +700,10 @@ trait Lowered_Boxes
 	{
 		$type = $source->type_def();
 		$out = $this->empty_box(self::box_kind($target));
+		if ($target instanceof inline_box_type_definition) {
+			$this->lower_nullable_into_box($source, $out);
+			return $out;
+		}
 		if ($this->carrier_name($type) === null) {
 			$input = $this->native_payload_operand($source);
 			$body = $target->lower_cpp_conversion(value_conversion::box_nullable, 'input', $source);
@@ -726,6 +730,30 @@ trait Lowered_Boxes
 		$this->jump($done);
 		$this->function->instructions[] = $done;
 		return $out;
+	}
+
+	/** Use the existing carrier presence check and box only a live scalar payload. */
+	private function lower_nullable_into_box(ast_expression $source, scalar_place $out): void
+	{
+		$this->begin_flow();
+		$this->scoped(function () use ($source, $out) {
+			$carrier = $this->evaluate_carrier($source);
+			$payload = $source->type_def()->payload_type;
+			$this->on_success($this->carrier_success($carrier), function () use ($carrier, $payload, $out) {
+				if ($carrier->storage === carrier_storage::nullable_text) {
+					// A present canonical nullable string has the ordinary text layout.
+					$this->function->define(scalar_opcode::box_string, [$out, new scalar_place($carrier->place()->name, 'string')]);
+					return;
+				}
+				$op = match ($payload->scalar_kind()) {
+					value_kind::integer => scalar_opcode::box_integer,
+					value_kind::boolean => scalar_opcode::box_boolean,
+					value_kind::floating => scalar_opcode::box_floating,
+					default => throw new \LogicException('Unqualified nullable box payload'),
+				};
+				$this->function->define($op, [$out, $this->carrier_word($carrier, true)]);
+			});
+		});
 	}
 
 	/** Create a scoped boxed argument, applying the prepared extraction or scalar conversion. */
