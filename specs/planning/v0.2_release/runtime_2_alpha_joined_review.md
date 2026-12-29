@@ -2840,6 +2840,14 @@ release inventories remain open.
   with successful retry and zero tracked live allocations. The detached
   JSON control still returned absent source IDs. Archive callbacks are
   deferred. [Selector identity evidence](../runtime_2_selector_occurrence_rows.md)
+  The detached shallow Invoice projection at `8263770ae` uses
+  `inline-readonly-projection-v2` for typed nullable fields and the empty
+  `DeliveryNote` child. Debug and Release each matched 12 native selected
+  encodes and 12 checked failures. The authored traversal and row binder
+  matched expectations derived from the native decoded output. Each mode
+  passed 100 counted allocation denials. Four mismatched metadata re-pins
+  preserved both warm products. The exact Customer v1 archive still loads.
+  [Invoice presence contract and evidence](../runtime_2_selector_nominal_publication.md#approved-typed-invoice-presence-contract)
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. At `368792a74` the
   detached `SparseProbe<int,int>` archive passed the joined installed
