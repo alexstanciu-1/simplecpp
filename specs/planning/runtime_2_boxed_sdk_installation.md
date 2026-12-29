@@ -49,7 +49,7 @@ observed stops on the selected installation.
 
 | Published surface | Observed stop |
 | --- | --- |
-| `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
+| Other direct boxed arithmetic and comparisons | The published bitwise and shift fixture passes. Addition, ordering and other direct operator rows still need separate replay. |
 | `boxed_conversions.py` | The workload now reaches typed boxed Boolean extraction. Checked numeric extraction and scalar family conversion are qualified below. |
 | Computed dynamic write variants | Plain named and computed access passed. Compounds, updates and named static storage still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
@@ -148,6 +148,23 @@ output and executable. The earlier v5 SDK rejects the packed canonical ABI.
 | --- | --- | --- |
 | Element leaf | `4777bc6cd05df6b551f3037e6aed27be47f4dd76e9abc6e8c8703f5790aec36e` | `486c0bf961af037bdd8226c97f7ac5c323b7cf316990850170fb81df7b6fb168` |
 | Element relay | `f21e285a47ba29b83e991a71a20ffbcab9e2bcfdaf2867666f4fe679a9c7b463` | `64bff9d5be76b7a2d6bc9811a929d7a32de56557ed77143d180b62401fb83c31` |
+
+## Boxed integer operators
+
+The packed-history SDK admits homogeneous boxed `&`, `|`, `^`, `<<` and
+`>>`, including a compatible ordinary integer peer in either order. The
+compiler evaluates both operands before it validates their original kinds.
+Lowering uses common int64 arithmetic and checked shifts and returns a
+scalar integer. Invalid kinds take precedence over shift-count validation.
+Complement uses the existing `boxed_expected_integer` preview diagnostic.
+
+The [qualifier](../../runtime_2/qualification/boxed_integer/check.py)
+checks the unchanged preview fixture and an integer-peer witness in Debug
+and Release. It verifies effect order and an unchanged prior destination
+when a shift fails. A detached ordinary archive advertises
+`boxed-integer-complement-v1`. The previous same-layout SDK rejects the
+archive before linking. Focused Simple C++ and JavaScript syntax probes
+also passed in both installed build modes.
 
 ## PHP boxed member and output policy
 

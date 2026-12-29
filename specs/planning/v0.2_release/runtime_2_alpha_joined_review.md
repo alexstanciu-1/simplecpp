@@ -1278,6 +1278,31 @@ installed vector rejects that element before worker admission. The current
 ordinary inline-record archive profile requires nonempty fields. Keep this
 gap open pending a positive stride and archive contract for empty elements.
 
+On `7edc7ad2b`, the [inline worker qualifier](../../../runtime_2/qualification/workers_threaded/check_record_parity.py)
+now reproduces all 264 native comparisons from a fresh staged SDK. The
+[empty-record evidence](../runtime_2_worker_inline_record_parity.md)
+covers target layout queries, ordinary vector admission and detached value
+publication. Changing the empty-record stride or publishing an empty
+archive value needs its own contract decision.
+
+On `47ebb6b66`, the packed SDK supplies both boxed Element descriptors
+through a source-free relay and an exact retained leaf archive. The installed
+consumer preserves mixed copy-on-write and dynamic shared mutation across
+return. The post-return failure leaves the prior destination and retires
+the temporary. All 22 focused allocation denials leave zero live blocks.
+A damaged retained archive and explicit generation conflict fail before
+replacing the warm build. Restoring the previous selection recovers both
+modes. [Detached boxed Element evidence](../runtime_2_boxed_sdk_installation.md#detached-generic-elements)
+
+Through `759d4bb71`, installed scalar family casts and boxed integer
+operators match the focused native cases in Debug and Release. Explicit
+family casts preserve counted text and signed zero. Empty and nested table
+casts leave the destination and aliases available before reporting failure.
+Boxed integer expressions validate kinds after both operands execute and
+reuse checked int64 operations. Both detached qualification archives deny
+an older same-layout SDK that lacks the corresponding diagnostic service.
+[Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
