@@ -3400,7 +3400,13 @@ final class Preparation
 			}
 			$carrier = $left instanceof carrier_type_definition ? $left : $right;
 			if ($carrier instanceof carrier_type_definition) {
-				$comparison = peer_equality_binding($left, $right, $syntax->source()->flavor, $syntax->operator);
+				$peer = $carrier === $left ? $right : $left;
+				if ($syntax->source()->flavor === flavor::php && $peer === type_null::instance()
+					&& $carrier->has_error_alternative() && $carrier->payload_type instanceof boxed_type_definition
+					&& in_array($syntax->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+					$comparison = new prepared_peer_equality(binary_operator::identical, type_bool::instance(),
+						observation: result_observation::null_payload);
+				} else $comparison = peer_equality_binding($left, $right, $syntax->source()->flavor, $syntax->operator);
 				if ($comparison !== null) {
 					if ($comparison->observation === result_observation::null_payload) {
 						if ($comparison->operator !== binary_operator::identical) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use strict comparison to test for a null result payload');

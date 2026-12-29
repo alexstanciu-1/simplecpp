@@ -83,6 +83,22 @@ if (cli_argc() === 12) {
     return 99;
 }
 
+if (cli_argc() === 13) {
+    $failed = load_dynamic(true);
+    echo $failed->error()->get_message(), "|";
+    echo (int)($failed === null);
+    return 99;
+}
+if (cli_argc() === 14) {
+    echo (int)(null !== load_mixed(true));
+    return 99;
+}
+if (cli_argc() === 15) {
+    echo (int)(null === load_dynamic(false)), (int)(load_dynamic(false) !== null),
+        (int)(null === load_mixed(false)), (int)(load_mixed(false) !== null);
+    return 0;
+}
+
 $successful_mixed = load_mixed(false);
 if (!is_success($successful_mixed) || $successful_mixed === null) { return 4; }
 $value mixed = $successful_mixed;

@@ -184,7 +184,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 			$type instanceof shared_record_type_definition => '!' . $type->lower_cpp_condition('r.checked_ref()'),
 			default => throw new \LogicException('Expected a null-capable result payload'),
 		};
-		return '([](const auto& r) { return r.has_value() && (' . $null . '); }(' . $value . '))';
+		$present = $this->has_error_alternative() ? '' : 'r.has_value() && ';
+		return '([](const auto& r) { return ' . $present . '(' . $null . '); }(' . $value . '))';
 	}
 
 	/** Compare only active payloads and negate the completed equality once.

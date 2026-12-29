@@ -197,6 +197,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             (['isset-failure'] * 9, (1, b'F', b'carrier_no_value\n')),
             (['foreach-failure'] * 10, (1, b'F', b'carrier_no_value\n')),
             (['success-null-error'] * 11, (1, b'D', b'result_no_error\n')),
+            (['failed-null-comparison'] * 12, (1, b'Fboxed extraction failed|', b'carrier_no_value\n')),
+            (['failed-reverse-null-comparison'] * 13, (1, b'F', b'carrier_no_value\n')),
+            (['null-comparison'] * 14, (0, b'D1D0M0M1', b'')),
         ],
         'falseable_mixed': [([], (0, b'Vpresent:false:Msentinel:Mfalse:NULL', b''))],
         'boxed_integer_operators': [

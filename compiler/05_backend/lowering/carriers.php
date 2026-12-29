@@ -1037,9 +1037,20 @@ trait Lowered_Carriers
 				return true;
 			}
 		}
-		if ($peer->observation !== null) {
+		if ($peer->observation === result_observation::null_payload) {
+			$carrier_first = $right === type_null::instance();
+			$result = $carrier_first ? $left : $right;
+			if (($slot = self::boxed_result_slot($result)) !== null) {
+				if (!$carrier_first) $this->value($e->left);
+				$source = $carrier_first ? $e->left : $e->right;
+				$carrier = $this->error_value($source, $slot);
+				$payload = new scalar_place($this->function->define(scalar_opcode::result_payload, [$carrier]), $result->payload_type->name);
+				$present = $this->boxed_present($result->payload_type, $payload);
+				if ($carrier_first) $this->value($e->right);
+				$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+				return true;
+			}
 			// A split sentinel and its scalar payload are both distinct from null.
-			$result = $left === type_null::instance() ? $right : $left;
 			if ($this->carrier_name($result) === null || $result->can_hold_null_payload()) return false;
 			$execution = null;
 		}
