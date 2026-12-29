@@ -3742,8 +3742,13 @@ final class Preparation
 	/** Resolve a typed literal from its first entry and prepare every entry once. */
 	private function installed_regex_callback_table(ast_expression $argument): ?library_collection
 	{
+		$availability = $argument->root()->type_availability;
+		$boxed = $availability->publishes_regex_callback_table(Library_Regex_Callback::BOXED)
+			? Library_Regex_Callback::placeholder(Library_Regex_Callback::BOXED) : null;
 		if (!$argument instanceof ast_keyed_collection_expression) {
-			$this->value($argument);
+			$context = $boxed !== null && $argument instanceof ast_collection_expression && !$argument->elements
+				? $this->runtime_collection(library_collection::regex_callback_table($boxed), $argument) : null;
+			$this->value($argument, destination: $context);
 			return library_collection::authored($argument->type_def());
 		}
 		$first = $argument->entries[0];
@@ -3760,10 +3765,11 @@ final class Preparation
 			$annotation = $value->parameters[0]->type_reference ?? null;
 			$row = $annotation === null ? null : Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent,
 				$this->dependencies, watcher: $this->owner);
-			$callback = $row === null ? null : Library_Regex_Callback::type($row);
+			$callback = $row === null ? ($annotation === null ? $boxed : null) : Library_Regex_Callback::type($row);
 		}
 		$table = $callback === null ? null : Library_Regex_Callback::authored_table($callback);
-		if ($table === null) return null;
+		$identity = $table === null ? null : Library_Regex_Callback::table_identity($table->name);
+		if ($table === null || ($identity === Library_Regex_Callback::BOXED && $boxed === null)) return null;
 		$record = $this->runtime_collection($table, $argument);
 		self::standard_literal($argument, $record, function ($operand, $type) use ($first, $prepared) {
 			if ($operand !== $first->key && (!$prepared || $operand !== $first->value)) {

@@ -571,7 +571,9 @@ final class Type_Resolution
 				$arguments[] = self::argument($site, $symbols, $namespace, $watcher, $dependencies);
 			}
 			if ($regex_table && !isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
-				&& ($arguments[1] !== type_string::instance() || Library_Regex_Callback::signature_identity($element->signature) === null)) {
+				&& ($arguments[1] !== type_string::instance()
+					|| ($identity = Library_Regex_Callback::signature_identity($element->signature)) === null
+					|| ($identity === Library_Regex_Callback::BOXED && !$selection->publishes_regex_callback_table($identity)))) {
 				throw new diagnostic($child->source(), $child->byte_start(), 'Unsupported typed regex callback table');
 			}
 			$next = $child;

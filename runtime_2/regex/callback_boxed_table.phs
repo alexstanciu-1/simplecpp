@@ -1,0 +1,70 @@
+namespace regex;
+
+function validate_boxed_callback_table(int $limit, int $flags): void {
+    \regex_require_callback_flags(($flags & 768) === $flags);
+    \regex_require_limit($limit >= -1);
+}
+
+export function callback_table_boxed_scalar(const hash<function<string(mixed)>,string> &$pattern, const string &$subject,
+                                            int $limit, int &$count, int $flags): result_or_false<string> {
+    validate_boxed_callback_table($limit, $flags);
+    $rules = $pattern;
+    $value = $subject;
+    $total = 0;
+    foreach ($rules as $expression => $callback) {
+        $step = 0;
+        take($value, $ok) = callback_boxed_scalar($expression, $callback, $value, $limit, $step, $flags);
+        if (!$ok) {return false_sentinel;}
+        $total += $step;
+    }
+    $count = $total;
+    return $value;
+}
+
+export function callback_table_boxed_vector(const hash<function<string(mixed)>,string> &$pattern, const vector<string> &$subject,
+                                            int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    validate_boxed_callback_table($limit, $flags);
+    $rules = $pattern;
+    $values = $subject;
+    $total = 0;
+    foreach ($rules as $expression => $callback) {
+        $step = 0;
+        take($values, $ok) = callback_boxed_vector($expression, $callback, $values, $limit, $step, $flags);
+        if (!$ok) {return false_sentinel;}
+        $total += $step;
+    }
+    $count = $total;
+    return move($values);
+}
+
+function collect_boxed_callback_table_hash<K>(const hash<function<string(mixed)>,string> &$pattern, const hash<string,K> &$subject,
+                                              int $limit, int &$count, int $flags, hash<string,K> &$output): bool where K:HashKey {
+    validate_boxed_callback_table($limit, $flags);
+    $rules = $pattern;
+    $values = $subject;
+    $total = 0;
+    foreach ($rules as $expression => $callback) {
+        $step = 0;
+        $next hash<string,K> = [];
+        if (!collect_boxed_callback_hash<K>($expression, $callback, $values, $limit, $step, $flags, $next)) {return false;}
+        $total += $step;
+        $values = move($next);
+    }
+    $count = $total;
+    $output = move($values);
+    return true;
+}
+
+export function callback_table_boxed_int_keys(const hash<function<string(mixed)>,string> &$pattern, const hash<string,int> &$subject,
+                                              int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $output hash<string,int> = [];
+    if (!collect_boxed_callback_table_hash<int>($pattern, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_boxed_string_keys(const hash<function<string(mixed)>,string> &$pattern, const hash<string,string> &$subject,
+                                                 int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $output hash<string,string> = [];
+    if (!collect_boxed_callback_table_hash<string>($pattern, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}

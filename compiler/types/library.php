@@ -188,9 +188,6 @@ final class Library_Regex_Callback
 	{
 		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 1 || !str_starts_with($key, 'regex\\callback_')) return null;
 		$operation = substr($key, strlen('regex\\callback_'));
-		if (str_starts_with($operation, 'boxed_') && in_array(substr($operation, 6), self::SUBJECTS, true)) {
-			return inline_box_type_definition::has_private_packed_history() ? self::BOXED : null;
-		}
 		if (str_starts_with($operation, 'rules_')) $operation = substr($operation, strlen('rules_'));
 		return self::operation_identity($operation);
 	}
@@ -203,6 +200,9 @@ final class Library_Regex_Callback
 
 	private static function operation_identity(string $operation): ?string
 	{
+		if (str_starts_with($operation, 'boxed_') && in_array(substr($operation, 6), self::SUBJECTS, true)) {
+			return inline_box_type_definition::has_private_packed_history() ? self::BOXED : null;
+		}
 		foreach (self::PREFIXES as $identity => $prefix) {
 			if (str_starts_with($operation, $prefix) && in_array(substr($operation, strlen($prefix)), self::SUBJECTS, true)) return $identity;
 		}
@@ -258,13 +258,14 @@ final class Library_Regex_Callback
 	{
 		if (!str_starts_with($name, 'hash<') || !str_ends_with($name, ',string>')) return null;
 		$identity = substr($name, 5, -strlen(',string>'));
-		return self::recognizes($identity) ? $identity : null;
+		return self::recognizes($identity) || ($identity === self::BOXED && inline_box_type_definition::has_private_packed_history())
+			? $identity : null;
 	}
 
 	public static function authored_table(owned_callable_type $callback): ?library_collection
 	{
 		$identity = self::signature_identity($callback->signature);
-		if ($identity === null || !self::recognizes($identity)) return null;
+		if ($identity === null) return null;
 		$row = library_collection::authored($callback->signature->inputs[0]);
 		$normalized = self::placeholder($identity, $row?->element);
 		return $normalized === null ? null : library_collection::regex_callback_table($normalized);

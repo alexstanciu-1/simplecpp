@@ -390,13 +390,25 @@ a caller-owned snapshot. Regex failure discards staged output and
 publishes the invocation total. A throwing callback contributes to the
 total and its exception propagates with the prior destination intact.
 
+The packed-history ordered-pattern and callback-table profiles use this
+same boxed callable snapshot. Ordered vector and keyed patterns visit
+all rules for each subject row and publish the invocation total through
+regex failure or exception. A callback table applies each pattern over
+the whole current subject before moving to the next pattern. It delivers
+the total only after the last pass succeeds. Both profiles validate limits
+and flags before invoking callbacks and stage output through the final
+pattern. A boxed table uses string pattern keys and a bare empty table
+or an unannotated first inline callback selects the boxed row.
+
+The packed-history SDK supplies `result_or_false<mixed>` for checked
+boxed PHP grep and filter, including ordered filter rules.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep and filter, including ordered filter rules. The packed-history SDK supplies `result_or_false<mixed>` for their checked exports. |
-| Replacement | Boxed callback rows for ordered patterns and tables, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
+| Replacement | The General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

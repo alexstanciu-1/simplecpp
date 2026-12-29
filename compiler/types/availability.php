@@ -1805,9 +1805,10 @@ final class type_availability
 		'hash<string,string>' => 'string_keys',
 	];
 
-	public function publishes_regex_callback_table(): bool
+	public function publishes_regex_callback_table(?string $identity = null): bool
 	{
-		return $this->publishes_preg_matches() || isset($this->runtime_regex['preg_replace_callback_array']);
+		$role = $identity === null ? 'preg_replace_callback_array' : self::regex_callback_role(type_string::instance(), $identity, true);
+		return $this->publishes_preg_matches() || isset($this->runtime_regex[$role]);
 	}
 
 	private static function regex_callback_role(type_definition $subject, string $identity, bool $table = false): ?string

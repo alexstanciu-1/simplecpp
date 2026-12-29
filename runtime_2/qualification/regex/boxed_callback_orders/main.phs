@@ -1,0 +1,150 @@
+class BoxedTrace {
+    public static string $log = "";
+    public static int $count = 97;
+}
+
+function boxed_step(mixed $row): string {
+    $text = (string)$row[0];
+    BoxedTrace::$log .= $text;
+    return match ($text) {"a" => "A", "b" => "B", "A" => "X", "B" => "Y", default => $text};
+}
+
+function boxed_throw(mixed $row): string {
+    $text = (string)$row[0];
+    BoxedTrace::$log .= $text;
+    BoxedTrace::$count = 81;
+    if ($text === "B") {throw new Exception("boxed callback refused");}
+    return $text === "a" ? "A" : "B";
+}
+
+function boxed_offset(mixed $row): string {
+    if ((string)$row[0][0] === "é") {return "αx";}
+    return (string)$row[0][1] . (is_null($row["tail"][0]) && (int)$row["tail"][1] === -1 ? "none" : "bad");
+}
+
+function boxed_modes(mixed $row): string {
+    if (is_string($row[0])) {
+        return is_null($row["tail"]) ? "null" : "empty";
+    }
+    return (string)$row[0][1] . ":" . (is_null($row["tail"][0]) ? "null" : "empty");
+}
+
+$patterns vector<string> = ["/[ab]/", "/[AB]/"];
+$table hash<function<string(mixed)>,string> = ["/[ab]/" => boxed_step(...), "/[AB]/" => boxed_step(...)];
+$subjects vector<string> = ["aa", "bb", "q"];
+$packed vector<string> = ["prior"];
+$count = 1;
+take($packed, $ok) = preg_replace_callback($patterns, boxed_step(...), $subjects, $count, $count);
+if (!$ok || $packed[0] !== "Xa" || $packed[1] !== "Yb" || $packed[2] !== "q"
+    || $count !== 4 || BoxedTrace::$log !== "aAbB") {return 1;}
+echo "ordered vector ", BoxedTrace::$log, ":", $count, "\n";
+
+BoxedTrace::$log = "";
+$count = 1;
+take($packed, $ok) = preg_replace_callback_array($table, $subjects, $count, $count);
+if (!$ok || $packed[0] !== "Xa" || $packed[1] !== "Yb" || $packed[2] !== "q"
+    || $count !== 4 || BoxedTrace::$log !== "abAB") {return 2;}
+echo "table vector ", BoxedTrace::$log, ":", $count, "\n";
+
+$ints hash<string,int> = [-3 => "aa", 8 => "bb", 1 => "q"];
+$rules_i hash<string,int> = [70 => "/[ab]/", 2 => "/[AB]/"];
+$int_out hash<string,int> = [];
+take($int_out, $ok) = preg_replace_callback($rules_i, boxed_step(...), $ints, 1, $count);
+if (!$ok || $count !== 4) {return 3;}
+foreach ($int_out as $key => $value) {echo "ordered int ", $key, ":", $value, "\n";}
+take($int_out, $ok) = preg_replace_callback_array($table, $ints, 1, $count);
+if (!$ok || $count !== 4) {return 4;}
+foreach ($int_out as $key => $value) {echo "table int ", $key, ":", $value, "\n";}
+
+$keys hash<string,string> = ["z" => "aa", "a" => "bb", "q" => ""];
+$keyed hash<string,string> = [];
+take($keyed, $ok) = preg_replace_callback(["z" => "/[ab]/", "a" => "/[AB]/"], boxed_step(...), $keys, 1, $count);
+if (!$ok || $count !== 4) {return 5;}
+foreach ($keyed as $key => $value) {echo "ordered key ", $key, ":", $value, "\n";}
+take($keyed, $ok) = preg_replace_callback_array(["/[ab]/" => boxed_step(...), "/[AB]/" => boxed_step(...)], $keys, 1, $count);
+if (!$ok || $count !== 4) {return 6;}
+foreach ($keyed as $key => $value) {echo "table key ", $key, ":", $value, "\n";}
+
+$probe = "/(?<token>a)(?<tail>x)?()/";
+$modes vector<int> = [0, PREG_OFFSET_CAPTURE, PREG_UNMATCHED_AS_NULL, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL];
+$out = "prior";
+foreach ($modes as $mode) {
+    take($out, $ok) = preg_replace_callback([$probe], boxed_modes(...), "_a", -1, $count, $mode);
+    if (!$ok || $count !== 1) {return 21;}
+    echo "ordered flags ", $mode, ":", $out, "\n";
+    take($out, $ok) = preg_replace_callback_array([$probe => boxed_modes(...)], "_a", -1, $count, $mode);
+    if (!$ok || $count !== 1) {return 22;}
+    echo "table flags ", $mode, ":", $out, "\n";
+}
+
+$rules_utf hash<string,string> = ["first" => "/(?<original>é)(?<old_tail>q)?/u", "second" => "/(x)(?<tail>r)?/u"];
+$flags = PREG_UNMATCHED_AS_NULL | PREG_OFFSET_CAPTURE;
+take($out, $ok) = preg_replace_callback($rules_utf, boxed_offset(...), "πé", -1, $count, $flags);
+if (!$ok || $out !== "πα4none" || $count !== 2) {return 7;}
+take($out, $ok) = preg_replace_callback_array(["/(?<original>é)(?<old_tail>q)?/u" => boxed_offset(...),
+                                              "/(x)(?<tail>r)?/u" => boxed_offset(...)], "πé", -1, $count, $flags);
+if (!$ok || $out !== "πα4none" || $count !== 2) {return 8;}
+echo "utf ", $out, ":", $count, "\n";
+
+take($out, $ok) = preg_replace_callback_array(["/(?<token>a)/" => fn($row) => (string)$row["token"] . "b",
+                                              "/b/" => fn($row) => ""], "a");
+if (!$ok || $out !== "a") {return 9;}
+take($out, $ok) = preg_replace_callback_array([], "same", -1, $count);
+if (!$ok || $out !== "same" || $count !== 0) {return 10;}
+take($out, $ok) = preg_replace_callback([], boxed_step(...), "same", -1, $count);
+if (!$ok || $out !== "same" || $count !== 0) {return 23;}
+
+$invalid vector<string> = ["/[ab]/", "/[/", "/[AB]/"];
+$invalid_table hash<function<string(mixed)>,string> = ["/[ab]/" => boxed_step(...), "/[/" => boxed_step(...)];
+BoxedTrace::$log = "";
+$count = 97;
+take($out, $ok) = preg_replace_callback($invalid, boxed_step(...), "ab", -1, $count);
+if ($ok || $out !== "same" || BoxedTrace::$log !== "ab" || $count !== 2) {return 11;}
+echo "ordered invalid ", BoxedTrace::$log, ":", $count, "\n";
+
+BoxedTrace::$log = "";
+$count = 97;
+take($out, $ok) = preg_replace_callback_array($invalid_table, "ab", -1, $count);
+if ($ok || $out !== "same" || BoxedTrace::$log !== "ab" || $count !== 97) {return 12;}
+echo "table invalid ", BoxedTrace::$log, ":", $count, "\n";
+
+$empty_subject vector<string> = [];
+take($packed, $ok) = preg_replace_callback($invalid, boxed_step(...), $empty_subject, 0, $count);
+if ($ok || $packed[0] !== "Xa" || BoxedTrace::$log !== "ab" || $count !== 0) {return 13;}
+$count = 97;
+take($packed, $ok) = preg_replace_callback_array($invalid_table, $empty_subject, 0, $count);
+if ($ok || $packed[0] !== "Xa" || BoxedTrace::$log !== "ab" || $count !== 97) {return 14;}
+
+$limit_pattern = "/(*LIMIT_MATCH=100)(*NO_AUTO_POSSESS)(*NO_START_OPT)(a|(b+)+$)/";
+$late vector<string> = ["aa", "abbbbbbbbbbbbbbbbbbbbbbbbbb!"];
+take($packed, $ok) = preg_replace_callback(["/z/", $limit_pattern], boxed_step(...), $late, -1, $count);
+if ($ok || $packed[0] !== "Xa" || $count !== 3) {return 15;}
+$count = 97;
+take($packed, $ok) = preg_replace_callback_array(["/z/" => boxed_step(...), $limit_pattern => boxed_step(...)], $late, -1, $count);
+if ($ok || $packed[0] !== "Xa" || $count !== 97) {return 16;}
+
+BoxedTrace::$log = "";
+BoxedTrace::$count = 97;
+$count = 97;
+try {
+    take($keyed, $ok) = preg_replace_callback($patterns, boxed_throw(...), $keys, 1, $count);
+    return 17;
+} catch (Exception $error) {
+    if ($error->get_message() !== "boxed callback refused" || $count !== 4 || BoxedTrace::$count !== 81
+        || $keyed["z"] !== "Xa" || $keyed["a"] !== "Yb" || BoxedTrace::$log !== "aAbB") {return 18;}
+    echo "ordered throw ", BoxedTrace::$log, ":", $count, "\n";
+}
+
+BoxedTrace::$log = "";
+BoxedTrace::$count = 97;
+$count = 97;
+try {
+    take($keyed, $ok) = preg_replace_callback_array(["/[ab]/" => boxed_step(...), "/[AB]/" => boxed_throw(...)],
+                                                   $keys, 1, $count);
+    return 19;
+} catch (Exception $error) {
+    if ($error->get_message() !== "boxed callback refused" || $count !== 97 || BoxedTrace::$count !== 81
+        || $keyed["z"] !== "Xa" || $keyed["a"] !== "Yb" || BoxedTrace::$log !== "abAB") {return 20;}
+    echo "table throw ", BoxedTrace::$log, ":", $count, "\n";
+}
+return 0;
