@@ -30,6 +30,7 @@ final class Lowered_Callables
 	{
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		if ($type->matches(callback_type_definition::byte_predicate())) return true;
+		if ($collections && Type_Resolution::borrowed_collection_callback($type)) return true;
 		if ($owned && Type_Resolution::managed_record_callback($type)) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
 		// A vector predicate uses the same readonly slot as a word reader. Boolean delivery uses the tagged word result.
@@ -393,7 +394,8 @@ trait Lowered_Closures
 	{
 		$type = $e->type_def();
 		if (!$type->has_capture && $type->signature->matches(callback_type_definition::byte_predicate())) return true;
-		if (!$type->has_capture && Type_Resolution::process_output_callback($type->signature)) return true;
+		if (!$type->has_capture && (Type_Resolution::process_output_callback($type->signature)
+			|| Type_Resolution::borrowed_collection_callback($type->signature))) return true;
 		if (Library_Regex_Callback::signature_identity($type->signature) === Library_Regex_Callback::BOXED) {
 			if (!$type->has_borrow) return true;
 			// A direct mixed-row renderer may borrow one original writable integer local.
@@ -559,6 +561,7 @@ trait Lowered_Closures
 			&& (Type_Resolution::boxed_transform_callback($signature) || Type_Resolution::process_output_callback($signature))) return true;
 		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
 			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true, scoped_regex: $scoped_regex)) return false;
+		if (Type_Resolution::borrowed_collection_callback($signature)) return !$type->has_borrow && !$type->has_defaults;
 		if ($scoped_regex && Library_Regex_Callback::signature_identity($signature) !== null) return true;
 		if ($signature->result === type_int64::instance()) {
 			if (count($signature->inputs) !== 1) return false;
@@ -644,14 +647,15 @@ trait Lowered_Closures
 		return $slot;
 	}
 
-	/** The existing owned callable payload can retain one immutable mapper word. */
+	/** The existing owned callable payload can retain one immutable integer. */
 	private function owned_word_mapper(ast_lambda_expression $expression): bool
 	{
 		$type = $expression->type_def();
 		$signature = $type->signature;
 		return $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
 			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
-			&& $signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value
+			&& (($signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value)
+				|| Type_Resolution::borrowed_collection_callback($signature))
 			&& $signature->reference_origin === null && $signature->variadic_slot === null
 			&& in_array($signature->result, [type_int64::instance(), type_string::instance()], true)
 			&& count($expression->captures) === 1 && $expression->captures[0]->type_def() === type_int64::instance();

@@ -4777,6 +4777,7 @@ final class Preparation
 		$inputs = [];
 		$modes = [];
 		$optional = false;
+		$writable_collection = null;
 		foreach ($lambda->parameters as $index => $parameter) {
 			$name = $parameter->declaration_key();
 			if (isset($locals[$name])) {
@@ -4801,7 +4802,9 @@ final class Preparation
 				$boxed_parameter = $boxed_transform && $type === $boxed_element && $parameter->mode === passing_mode::value;
 				$managed_parameter = $managed_callback && $type === $expected->inputs[$index]
 					&& $parameter->mode === $expected->input_mode($index);
-				if (!$regex_row && !$boxed_parameter && !$managed_parameter
+				$writable_parameter = $parameter->mode === passing_mode::reference && Type_Resolution::writable_callback_collection($type);
+				if ($writable_parameter) $writable_collection = $parameter;
+				if (!$regex_row && !$boxed_parameter && !$managed_parameter && !$writable_parameter
 					&& !($infer_process_callback && $type === $result && $parameter->mode === passing_mode::value)) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 				}
@@ -4874,6 +4877,9 @@ final class Preparation
 		$signature = new callback_type_definition($result, $inputs, $modes, $origin, $variadic);
 		if ($infer_process_callback && !Type_Resolution::process_output_callback($signature)) {
 			throw new diagnostic($lambda->source(), $lambda->byte_start(), 'Lambda requires a supported process output signature');
+		}
+		if ($writable_collection !== null && !Type_Resolution::borrowed_collection_callback($signature)) {
+			throw new diagnostic($writable_collection->source(), $writable_collection->byte_start(), 'Lambda requires a supported writable collection signature');
 		}
 		$type = new lambda_type_definition($signature, $lambda->captures !== [],
 			$scope->borrows_receiver, $scope->borrows_receiver || $borrowed !== [], $optional);

@@ -222,7 +222,7 @@ final class Type_Resolution
 		$types = [];
 		$modes = [];
 		$variadic = null;
-		$boxed_part = $owner_part = null;
+		$boxed_part = $owner_part = $collection_part = null;
 		for ($part = $syntax->first_child; $part !== null; $part = $part->next_sibling) {
 			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === []);
 			if ($types !== [] && $type !== null) self::require_parameter($type, $part);
@@ -241,9 +241,12 @@ final class Type_Resolution
 					&& inline_box_type_definition::has_private_packed_history();
 				$owned_record = $syntax->name === 'function' && !$part instanceof ast_callable_reference_component
 					&& (Library_Opaque_Record::has_single_owner_layout($type) || Library_Inline_Record::is_process_output($type));
+				$writable_collection = $part instanceof ast_callable_reference_component
+					&& $part->mode === passing_mode::reference && self::writable_callback_collection($type);
 				if ($boxed_row && !$regex_row) $boxed_part = $part;
 				if ($owned_record) $owner_part = $part;
-				if (!$regex_row && !$boxed_row && !$owned_record) {
+				if ($writable_collection) $collection_part = $part;
+				if (!$regex_row && !$boxed_row && !$owned_record && !$writable_collection) {
 					throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
 				}
 			}
@@ -270,6 +273,9 @@ final class Type_Resolution
 		}
 		if ($owner_part !== null && !self::managed_record_callback($signature)) {
 			throw new diagnostic($owner_part->source(), $owner_part->byte_start(), 'Unsupported callback signature component: ' . $owner_part->spelling());
+		}
+		if ($collection_part !== null && !self::borrowed_collection_callback($signature)) {
+			throw new diagnostic($collection_part->source(), $collection_part->byte_start(), 'Unsupported callback signature component: ' . $collection_part->spelling());
 		}
 		return $signature;
 	}
@@ -311,6 +317,22 @@ final class Type_Resolution
 		return $origin?->standard_family === 'hash'
 			&& $origin->root()->type_availability->source_collection === 'hash'
 			&& $application->arguments === [type_int64::instance(), type_string::instance()];
+	}
+
+	/** The writable callback argument uses an existing verified collection slot. */
+	public static function writable_callback_collection(?type_definition $type): bool
+	{
+		return $type !== null && Generic_Policy::projected_locals() && (self::authored_callback_hash($type)
+			|| library_collection::authored($type)?->name === 'vector<int64>');
+	}
+
+	/** One readonly view and one writable reference can alias the same ordinary slot. */
+	public static function borrowed_collection_callback(callback_type_definition $type): bool
+	{
+		$input = $type->inputs[0] ?? null;
+		return $input !== null && $type->inputs === [$input, $input] && $type->result === type_int64::instance()
+			&& $type->input_mode(0) === passing_mode::readonly_reference && $type->input_mode(1) === passing_mode::reference
+			&& $type->reference_origin === null && $type->variadic_slot === null && self::writable_callback_collection($input);
 	}
 
 	/** Ordinary readonly word callbacks borrow the caller's qualified collection slot. */
