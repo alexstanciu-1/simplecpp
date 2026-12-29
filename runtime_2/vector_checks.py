@@ -615,6 +615,8 @@ def managed_by_value_callables(case, build):
         ('byte_vector', 'vector<byte>', '[(byte)252]'),
         ('float_vector', 'vector<float>', '[4.5]'),
         ('byte_value_hash', 'hash<byte,string>', '["a heap-backed key abcdefghijklmnop"=>(byte)252]'),
+        ('text_hash', 'hash<string,string>',
+         '["a heap-backed key abcdefghijklmnop"=>"a heap-backed value abcdefghijklmnop\\0tail"]'),
         ('integer_hash', 'hash<int,int>', '[4=>5]'),
         ('byte_key_hash', 'hash<int,byte>', '[(byte)4=>5]'),
         ('integer_key_hash', 'hash<string,int>', '[4=>"a heap-backed value abcdefghijklmnop"]'),
@@ -652,8 +654,31 @@ echo $named_text($original),"|",$lambda_text($original),"|",count($original);
                             '$row Row; $row->n=4; $row->text="original heap-backed row text abcdefghijklmnop";')
         case(f'owned_and_borrowed_{name}_transport',
              declarations + body.replace('COLLECTION', collection).replace('INITIAL', initial), out=expected)
-    build('$f function<int(hash<string,string>)>=function(hash<string,string> $copy):int {return count($copy);};',
-          reject='Unsupported callback signature component: hash<string,string>')
+    case('owned_text_hash_callback_rollback', r'''
+        $key = "original heap-backed key abcdefghijklmnop\0tail";
+        $text = "original heap-backed text abcdefghijklmnop\0tail";
+        $input hash<string,string> = [$key=>$text];
+        $identity function<hash<string,string>(hash<string,string>)> = fn($copy) => $copy;
+        $result = $identity($input);
+        $result["separate"] = "output-only";
+        $cancelMap function<hash<string,string>(hash<string,string>)> = function($copy) {
+            $copy->clear();
+            throw Exception::make("map cancelled");
+        };
+        $cancelText function<string(hash<string,string>)> = function($copy) {
+            $copy->clear();
+            throw Exception::make("text cancelled");
+        };
+        $answer = "prior owning text";
+        try { $result=$cancelMap($input); return 1; }
+        catch (Exception $failure) { echo $failure->get_message(), "|"; }
+        try { $answer=$cancelText($input); return 2; }
+        catch (Exception $failure) { echo $failure->get_message(), "|"; }
+        if (count($input) !== 1 || $input[$key] !== $text || count($result) !== 2
+            || $result[$key] !== $text || $result["separate"] !== "output-only" || $answer !== "prior owning text") return 3;
+    ''', out='map cancelled|text cancelled|')
+    build('$f function<int(hash<byte,int>)>=function(hash<byte,int> $copy):int {return count($copy);};',
+          reject='Unsupported callback signature component: hash<byte,int>')
     build('$f function<int(const vector<float>&)>=function(const vector<float> &$copy):int {return count($copy);};',
           reject='Unavailable runtime service: closures')
 

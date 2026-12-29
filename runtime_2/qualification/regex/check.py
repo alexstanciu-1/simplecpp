@@ -1272,11 +1272,15 @@ def verify(stage, work):
         with replaced(main, b'data struct regex_offset_capture {public readonly string $text; public readonly int $byte_offset;}\n'
                             b'function fake(): result_or_false<vector<regex_offset_capture>> {return false_sentinel;} return 0;\n'):
             reject(b'Unavailable runtime specialization')
-    with replaced(main, b'$renderer function<string(hash<string,string>)>; return 0;'):
-        with replaced(manifest, json.dumps(without_regex).encode()):
-            reject(b'Unsupported callback signature component')
-    with replaced(main, b'$renderer function<int(hash<string,string>)>; return 0;'):
-        reject(b'Unsupported callback signature component')
+    with replaced(manifest, json.dumps(without_regex).encode()):
+        with replaced(main, b'$renderer function<string(hash<string,string>)> = fn($row) => $row["x"]; '
+                            b'preg_replace_callback("/(?<x>a)/", $renderer, "a"); return 0;'):
+            reject(b'preg_replace_callback')
+        with replaced(main, b'$table hash<function<string(hash<string,string>)>,string>; return 0;'):
+            reject(b'Type does not accept arguments: function')
+    with replaced(main, b'$renderer function<int(hash<string,string>)> = fn($row) => count($row); '
+                        b'preg_replace_callback("/(?<x>a)/", $renderer, "a"); return 0;'):
+        reject(b'preg_replace_callback requires function')
     with replaced(main, b'$renderer function<string(vector<?string>)>; return 0;'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'Unsupported callback signature component')

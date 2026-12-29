@@ -292,15 +292,14 @@ final class Type_Resolution
 		}
 	}
 
-	/** Share the managed call proof and retain the regex contract for text-map signatures. */
+	/** Use the verified managed collection transport for ordinary by-value callbacks. */
 	public static function authored_callback_collection(?type_definition $type): bool
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
 		// The published vector call adapters also serve profiles without compact collection slots.
 		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)
 			|| self::authored_callback_hash($type)) return true;
-		return self::authored_value_call_collection($type)
-			&& library_collection::authored($type)?->name !== 'hash<string,string>';
+		return self::authored_value_call_collection($type);
 	}
 
 	/** The qualified word hash keeps its compiler-selected source origin. */
