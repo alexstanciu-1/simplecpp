@@ -306,6 +306,16 @@ these 8-byte elements is 255 with compact counters and 254 with wide
 counters. The original compact capacity-127 case still fits. Capacity 128
 also fits with the Runtime 2 layout.
 
+An inline Runtime 2 `buffer<nullable<string>,N>` uses an 8-byte slot
+aligned to eight. A null reference represents absence. A present slot
+retains a private immutable text cell, including when its value is
+the empty string. The element enters and leaves the buffer through
+the ordinary nullable text carrier. Range copies retain cells,
+relocation transfers them, and retirement releases them. A read
+acquires its own canonical text value. Growing the buffer preserves
+the slot representation. The zero-extent buffer and ordinary
+nullable text retain their existing layouts.
+
 ### Runtime 2 shared dense storage
 
 Qualify the published basic scalar representations and canonical string for
