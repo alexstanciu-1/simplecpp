@@ -602,11 +602,12 @@ final class Type_Resolution
 		return "Type requires exactly $count: $family";
 	}
 
-	/** Ordinary source collections store a signed unary callable under positional or string keys. */
+	/** Ordinary source collections store a nullary or signed unary integer callable under positional or string keys. */
 	private static function source_collection_callable(callback_type_definition $signature, ?type_definition $key): bool
 	{
 		return ($key === null || $key === type_string::instance()) && $signature->result === type_int64::instance()
-			&& $signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value
+			&& ($signature->inputs === [] || ($signature->inputs === [type_int64::instance()]
+				&& $signature->input_mode(0) === passing_mode::value))
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 

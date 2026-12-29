@@ -634,6 +634,19 @@ trait Lowered_Closures
 			&& !$expression->captures[0]->by_reference && $expression->captures[0]->type_def() instanceof weak_record_type_definition;
 	}
 
+	/** A nullary integer callback may own one scalar snapshot or one shared receiver. */
+	private function owned_nullary_integer_capture(ast_lambda_expression $expression): bool
+	{
+		$type = $expression->type_def();
+		$signature = $type->signature;
+		if ($type->borrows_receiver || $type->has_borrow || $type->has_defaults
+			|| $signature->inputs !== [] || $signature->result !== type_int64::instance()
+			|| $signature->reference_origin !== null || $signature->variadic_slot !== null
+			|| count($expression->captures) !== 1) return false;
+		$capture = $expression->captures[0]->type_def();
+		return $capture === type_int64::instance() || $capture instanceof shared_record_type_definition;
+	}
+
 	/** Place immutable captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize, ?lowered_closure $lexical = null): void
 	{
@@ -648,7 +661,8 @@ trait Lowered_Closures
 			&& Lowered_Callables::owned_managed_capture($e);
 		$regex_capture = $e->regex_capture_snapshot && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED);
 		$weak_query = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_weak_query($e);
-		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $managed_capture || $weak_query;
+		$nullary_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_nullary_integer_capture($e);
+		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $managed_capture || $weak_query || $nullary_capture;
 		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
 		elseif (!$capture_free && !$runtime_body) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);

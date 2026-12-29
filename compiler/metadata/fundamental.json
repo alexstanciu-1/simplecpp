@@ -1525,6 +1525,10 @@
     "provider": "core.conversions",
     "symbol_prefix": "checked_"
   },
+  "buffer": {
+    "source_type": "buffer",
+    "source_families": {"buffer": ["owned_callable_element"]}
+  },
   "value_kinds": [
     {
       "name": "null",
