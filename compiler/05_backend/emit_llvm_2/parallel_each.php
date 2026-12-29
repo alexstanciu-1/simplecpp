@@ -191,8 +191,8 @@ IR;
 			. "  store ptr $thunk, ptr $id.thunk\n"
 			. "  store $pair zeroinitializer, ptr $id.state\n  store i64 $grant_count, ptr $id.grants\n";
 		foreach ($grants as $i => [$owner, $offset, $length, $read, $stride, $kind]) {
-			$elements[] = $this->caller_grant_element($owner, $stride, $kind);
-			$ops = $this->buffer_ops($owner->buffer);
+			$elements[] = $element = $this->caller_grant_element($owner, $stride, $kind);
+			$view = $this->caller_grant_view($owner, $element);
 			$base = "getelementptr $layout, ptr $id, i32 0, i32 1, i32 $i";
 			$source = "getelementptr $layout, ptr %context, i32 0, i32 1, i32 $i";
 			foreach ([
@@ -200,7 +200,7 @@ IR;
 				['i64', self::operand($offset)],
 				['i64', self::operand($length)],
 				['i1', (int)$read],
-				['ptr', "$ops.view"],
+				['ptr', $view],
 			] as $field => [$type, $value]) {
 				$text .= "  $id.g.$i.$field = $base, i32 $field\n  store $type $value, ptr $id.g.$i.$field\n";
 				if ($field >= 3) continue;

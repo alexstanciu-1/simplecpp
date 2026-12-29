@@ -79,7 +79,7 @@ def check(stage, work):
         ('struct R {public int $x;} function f(read_segment<R> $r):int{$r[0]->x=7;return 0;}',
          b'Cannot write through a read-only segment'),
         ('struct R {public int $x;} function f(read_hash_segment<R,int> $r):int{return 0;}',
-         b'MT segments unavailable in this runtime'),
+         b'Caller job requires a supported vector or integer hash segment'),
     ):
         source.write_text(text)
         result = run(build, check=False)

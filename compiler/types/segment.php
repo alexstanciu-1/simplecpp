@@ -38,10 +38,11 @@ final class segment_type extends type_definition implements python_index_read_ty
 		return 'scpp::mt::segment';
 	}
 
-	/** The staged pool also lends inline records with fully checked scalar fields. */
-	public function is_caller_vector(bool $inline_records = false): bool
+	/** The installed pool lends qualified integer hashes and vectors of plain inline records. */
+	public function is_caller_grant(bool $worker_pool = false): bool
 	{
-		return $this->key === null && self::caller_vector_element($this->element, $inline_records);
+		if ($this->key === null) return self::caller_vector_element($this->element, $worker_pool);
+		return $worker_pool && $this->key === type_int64::instance() && $this->element === type_int64::instance();
 	}
 
 	public static function caller_vector_element(type_definition $element, bool $inline_records): bool

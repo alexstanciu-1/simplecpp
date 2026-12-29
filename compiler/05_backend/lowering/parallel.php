@@ -29,6 +29,15 @@ final readonly class lowered_segment_value_slot implements lowered_operation
 	}
 }
 
+/** A stable pair of physical buffers in one prepared insertion-ordered hash grant. */
+final class lowered_hash_grant
+{
+	public function __construct(public private(set) lowered_layout $layout,
+		public private(set) int $values, public private(set) int $keys)
+	{
+	}
+}
+
 /** Fixed batch of workers. Each range is evaluated before the runtime admits the batch. */
 final readonly class lowered_parallel_join implements lowered_operation
 {
@@ -37,11 +46,11 @@ final readonly class lowered_parallel_join implements lowered_operation
 	public int|string $workers;
 	public ?scalar_place $batch;
 	public bool $threaded;
-	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> */
+	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|lowered_hash_grant|null,int}>,list<int|string>}> */
 	public array $jobs;
 
 	/** CONSTRUCTOR */
-	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> $jobs */
+	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|lowered_hash_grant|null,int}>,list<int|string>}> $jobs */
 	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null, bool $threaded = false)
 	{
 		$this->output = $output;
@@ -187,7 +196,7 @@ trait Lowered_Parallel
 
 	/**
 	 * Collect the worker entry, grants and bound scalar arguments.
-	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}
+	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|lowered_hash_grant|null,int}>,list<int|string>}
 	 */
 	private function parallel_job(ast_call_expression $call, ?string $index = null, bool $caller_segment = false): array
 	{
@@ -209,7 +218,15 @@ trait Lowered_Parallel
 			$record = null;
 			$vector = $this->reference($grant->arguments[0]);
 			[$offset, $length] = $this->segment_bounds($grant);
-			if ($type instanceof record_type_definition) {
+			if (($projection = $grant->segment_projection) !== null) {
+				$layout = $this->function->layouts[$vector->type];
+				if ($layout->buffer_slot($projection->values) !== 'i64' || $layout->buffer_slot($projection->keys) !== 'i64'
+					|| $layout->sparse_field($projection->keys) || $layout->sparse_field($projection->values)) {
+					throw new \LogicException('Expected dense integer hash segment buffers');
+				}
+				$kind = 1;
+				$record = new lowered_hash_grant($layout, $layout->indices[$projection->values], $layout->indices[$projection->keys]);
+			} elseif ($type instanceof record_type_definition) {
 				// Keep the owner address until every bound has been evaluated. The
 				// provider resolves the live backing and checks all overlaps at join.
 				if ($segment->key === null) $vector = $this->collection_prefix($vector, $type);

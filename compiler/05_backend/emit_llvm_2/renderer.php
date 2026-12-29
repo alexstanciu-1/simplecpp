@@ -543,6 +543,10 @@ final class Llvm2_Renderer
 			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
 			return $this->caller_segment_access($step, $id);
 		}
+		if ($this->function->signature->caller_vector_segment
+			&& in_array($step->op, [scalar_opcode::segment_next, scalar_opcode::segment_key, scalar_opcode::segment_value], true)) {
+			return $this->caller_hash_segment_access($step, $id);
+		}
 		if (in_array($step->op, [scalar_opcode::worker_limit, scalar_opcode::each_bound], true)) {
 			$cap = self::operand($args[0]);
 			[$comparison, $diagnostic] = $step->op === scalar_opcode::worker_limit
@@ -781,6 +785,10 @@ final class Llvm2_Renderer
 			return $this->balanced_segment_range($step);
 		}
 		if ($step instanceof lowered_segment_slot) return $this->caller_segment_slot($step);
+		if ($step instanceof lowered_segment_value_slot && $this->function->signature->caller_vector_segment && $step->slot->type === 'i64') {
+			$id = self::operand($step->slot);
+			return $this->caller_hash_item_address(self::operand($step->segment), self::operand($step->position), $id, $id);
+		}
 		if ($step instanceof lowered_batch_create) return $this->each_batch_create($step);
 		if ($step instanceof lowered_batch_entry) return $this->each_batch_entry($step);
 		if ($step instanceof lowered_batch_finish) return $this->each_batch_finish($step);

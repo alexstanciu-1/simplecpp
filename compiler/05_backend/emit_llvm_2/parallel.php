@@ -9,6 +9,7 @@ require_once __DIR__ . '/worker_binding.php';
 trait Llvm2_Parallel
 {
 	private const string CALLER_SEGMENT = '{ptr, i64}';
+	private const string CALLER_HASH_SEGMENT = '{ptr, i64, ptr}';
 
 	/** Check the published domains before invoking the authored partition helper. */
 	private function balanced_segment_range(lowered_runtime_call $step): string
@@ -84,13 +85,64 @@ trait Llvm2_Parallel
 		return $this->record_type($layout);
 	}
 
-	private function caller_grant_element(scalar_place $owner, int|string|null $stride, int $kind): string
+	private function caller_grant_element(scalar_place $owner, int|string|lowered_hash_grant|null $stride, int $kind): string|lowered_hash_grant
 	{
+		if ($stride instanceof lowered_hash_grant) return $stride;
 		if ($kind !== 0 || $owner->buffer === null) throw new \LogicException('Expected canonical vector storage');
 		$element = compact_buffer::child($owner->buffer);
 		if ($stride === 8 && $element === 'i64') return 'i64';
 		if ($stride !== $element) throw new \LogicException('Mismatched vector segment layout');
 		return $this->caller_segment_record($element);
+	}
+
+	/** For hashes, admission uses the canonical owner because there are two physical buffers. */
+	private function caller_grant_view(scalar_place $owner, string|lowered_hash_grant $element): string
+	{
+		if (!$element instanceof lowered_hash_grant) {
+			$ops = $this->buffer_ops($owner->buffer);
+			return "$ops.view";
+		}
+		$record = $this->record_type($element->layout);
+		$name = '@segment.hash.view.' . $element->layout->name;
+		$ops = $this->buffer_ops('i64');
+		$view = "$ops.view";
+		$this->globals[$name] = <<<IR
+define internal {ptr,i64,i64} $name(ptr %owner) {
+entry:
+  %values = getelementptr $record, ptr %owner, i32 0, i32 $element->values
+  %view = call {ptr,i64,i64} $view(ptr %values)
+  %result = insertvalue {ptr,i64,i64} %view, ptr %owner, 0
+  ret {ptr,i64,i64} %result
+}
+
+IR;
+		return $name;
+	}
+
+	/** The grant traversal produces one-based positions, as in common lowering. */
+	private function caller_hash_segment_access(scalar_instruction $step, string $id): string
+	{
+		$view = self::CALLER_HASH_SEGMENT;
+		$segment = self::operand($step->arguments[0]);
+		$position = self::operand($step->arguments[1]);
+		if ($step->op === scalar_opcode::segment_next) {
+			return "  $id.limit.addr = getelementptr $view, ptr $segment, i32 0, i32 1\n"
+				. "  $id.limit = load i64, ptr $id.limit.addr\n  $id.position = load i64, ptr $position\n"
+				. "  $id.ready = icmp ult i64 $id.position, $id.limit\n"
+				. "  $id = zext i1 $id.ready to i64\n  $id.next = add i64 $id.position, $id\n"
+				. "  store i64 $id.next, ptr $position\n";
+		}
+		$key = $step->op === scalar_opcode::segment_key;
+		return $this->caller_hash_item_address($segment, $position, $id, "$id.item", $key) . "  $id = load i64, ptr $id.item\n";
+	}
+
+	private function caller_hash_item_address(string $segment, string $position, string $id, string $target, bool $key = false): string
+	{
+		$view = self::CALLER_HASH_SEGMENT;
+		$field = $key ? 2 : 0;
+		return "  $id.addr = getelementptr $view, ptr $segment, i32 0, i32 $field\n"
+			. "  $id.base = load ptr, ptr $id.addr\n  $id.index = sub i64 $position, 1\n"
+			. "  $target = getelementptr i64, ptr $id.base, i64 $id.index\n";
 	}
 
 	/** The grant first borrows the current owner after all offsets and scalar values have been evaluated. */
@@ -117,7 +169,7 @@ trait Llvm2_Parallel
 		foreach ($values as $value) $args[] = 'i64 ' . self::operand($value);
 		$arguments = implode(', ', $args);
 		$ops = $this->buffer_ops($out->buffer);
-		return $this->caller_segment_bounds($vector, $offset, $length, $id)
+		return $this->caller_segment_bounds($vector, $element, $offset, $length, $id)
 			. "  $call = call $type $helper($arguments)\n" . $layout->check($call)
 			. "  br i1 $call.failed, label $id.fail, label $id.ok\n" . substr($id, 1) . ".fail:\n"
 			. $this->propagate($layout->state($call)) . substr($id, 1) . ".ok:\n"
@@ -127,9 +179,11 @@ trait Llvm2_Parallel
 	}
 
 	/** Check coordinates against the live backing before forming an endpoint. */
-	private function caller_segment_bounds(scalar_place $vector, string $offset, string $length, string $id): string
+	private function caller_segment_bounds(scalar_place $owner, string|lowered_hash_grant $element, string $offset, string $length, string $id): string
 	{
-		return $this->view($vector, $id)
+		$view = $this->caller_grant_view($owner, $element);
+		return "  $id.v = call {ptr,i64,i64} $view(ptr %$owner->name)\n"
+			. "  $id.data = extractvalue {ptr,i64,i64} $id.v, 0\n  $id.size = extractvalue {ptr,i64,i64} $id.v, 1\n"
 			. "  $id.start = icmp ule i64 $offset, $id.size\n" . $this->checked("$id.start", 'Segment bounds')
 			. "  $id.remaining = sub nuw i64 $id.size, $offset\n  $id.length = icmp ule i64 $length, $id.remaining\n"
 			. $this->checked("$id.length", 'Segment bounds');
@@ -169,11 +223,11 @@ trait Llvm2_Parallel
 			if (!$worker->caller_vector_segment || !$grants) throw new \LogicException('Expected a prepared caller segment job');
 			$args = $elements = [];
 			foreach ($grants as [$vector, $offset, $length, $read, $stride, $kind]) {
-				$elements[] = $this->caller_grant_element($vector, $stride, $kind);
+				$elements[] = $element = $this->caller_grant_element($vector, $stride, $kind);
 				$id = '%segment.admit.' . $this->next++;
 				$offset = self::operand($offset);
 				$length = self::operand($length);
-				$text .= $this->caller_segment_bounds($vector, $offset, $length, $id)
+				$text .= $this->caller_segment_bounds($vector, $element, $offset, $length, $id)
 					. "  $id.end = add nuw i64 $offset, $length\n  $id.nonempty = icmp ne i64 $length, 0\n"
 					. $this->caller_segment_overlap($id, $offset, $read, $prior);
 				$prior[] = [$id, $offset, $read];
@@ -375,8 +429,28 @@ IR;
 		return $text . "  call void $ops.publish(ptr %$out->name, i64 $count)\n";
 	}
 
+	/** Load both column bases while the admitted source owner remains borrowed. */
+	private function caller_hash_view(lowered_hash_grant $element, string $suffix): string
+	{
+		$shape = self::CALLER_HASH_SEGMENT;
+		$record = $this->record_type($element->layout);
+		$ops = $this->buffer_ops('i64');
+		$view = "$ops.view";
+		$text = "  %view$suffix = alloca $shape, align 8\n";
+		foreach (['values'=>0, 'keys'=>2] as $column => $field) {
+			$prefix = "%$column$suffix";
+			$text .= "  $prefix.owner = getelementptr $record, ptr %data$suffix, i32 0, i32 {$element->$column}\n"
+				. "  $prefix.view = call {ptr,i64,i64} $view(ptr $prefix.owner)\n"
+				. "  $prefix.base = extractvalue {ptr,i64,i64} $prefix.view, 0\n"
+				. "  $prefix.start = getelementptr i64, ptr $prefix.base, i64 %offset$suffix\n"
+				. "  $prefix.target = getelementptr $shape, ptr %view$suffix, i32 0, i32 $field\n"
+				. "  store ptr $prefix.start, ptr $prefix.target\n";
+		}
+		return $text;
+	}
+
 	/** The borrowed view stays within the call even when the join occurs inside a source loop.
-	 * @param list<string> $elements Checked physical base type for each prepared grant.
+	 * @param list<string|lowered_hash_grant> $elements Checked physical base type for each prepared grant.
 	 */
 	private function caller_segment_invoke(scalar_signature $worker, array $elements): string
 	{
@@ -392,10 +466,16 @@ IR;
 				$element = $elements[$grant++];
 				array_push($parameters, "ptr %data$suffix", "i64 %offset$suffix", "i64 %length$suffix");
 				$args[] = "ptr %view$suffix";
-				$views .= "  %view$suffix = alloca $view, align 8\n"
-					. "  %start$suffix = getelementptr $element, ptr %data$suffix, i64 %offset$suffix\n"
-					. "  store ptr %start$suffix, ptr %view$suffix\n"
-					. "  %length.addr$suffix = getelementptr $view, ptr %view$suffix, i32 0, i32 1\n"
+				if ($element instanceof lowered_hash_grant) {
+					$shape = self::CALLER_HASH_SEGMENT;
+					$views .= $this->caller_hash_view($element, $suffix);
+				} else {
+					$shape = $view;
+					$views .= "  %view$suffix = alloca $view, align 8\n"
+						. "  %start$suffix = getelementptr $element, ptr %data$suffix, i64 %offset$suffix\n"
+						. "  store ptr %start$suffix, ptr %view$suffix\n";
+				}
+				$views .= "  %length.addr$suffix = getelementptr $shape, ptr %view$suffix, i32 0, i32 1\n"
 					. "  store i64 %length$suffix, ptr %length.addr$suffix\n";
 			} else {
 				$value = "i64 %value.$index";

@@ -6535,7 +6535,7 @@ final class Preparation
 	}
 
 	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
-	private static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
+	public static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
 	{
 		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)) return null;
 		$projection = $site->root()->type_availability->collection_projections[$family] ?? [];

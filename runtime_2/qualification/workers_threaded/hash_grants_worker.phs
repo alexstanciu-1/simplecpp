@@ -1,0 +1,10 @@
+function read_keys(read_hash_segment<int,int> $slice): int {
+    $ordered = 0;
+    foreach ($slice as $key => $value) {$ordered = $ordered * 10 + $key;}
+    return $ordered + count($slice) * 1000;
+}
+function change_values(hash_segment<int,int> $slice): int {
+    $total = 0;
+    foreach ($slice as $key => $value) {$value = $value + $key; $total += $value;}
+    return $total;
+}
