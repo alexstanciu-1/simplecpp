@@ -1,0 +1,16 @@
+function publish_view(const ui_window &$window): void {
+    $view webview = webview_create($window);
+}
+$app ui_app = ui_app_create();
+$window ui_window = ui_window_create($app, "Ready retention", 120, 80);
+publish_view($window);
+$event = ui_app_next_event($app);
+if (!isset($event)) { echo "missing ready"; return 1; }
+$ready ui_event = $event;
+if (ui_event_type($ready) !== "webview_ready") { return 2; }
+$retained = ui_event_webview($ready);
+if (!isset($retained)) { return 3; }
+$view webview = $retained;
+webview_close($view);
+ui_app_exit($app);
+echo "ready retained";

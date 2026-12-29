@@ -55,11 +55,9 @@ class WebviewState implements UiEventSource {
             return null;
         }
         $owner->app_page = true;
-        $kind string = "webview_ready";
-        $empty string = "";
-        $payload string = "null";
-        $event = new WebviewObservation(ui_host_event_order(), $kind, $empty, $empty, 0, $empty, $payload);
-        $owner->enqueue($event);
+        $event = new UiEvent();
+        $event->set_observation($window, $owner, ui_host_event_order(), "webview_ready", "", "", 0, "", "null");
+        $window->publish_event($event);
         return $owner;
     }
 

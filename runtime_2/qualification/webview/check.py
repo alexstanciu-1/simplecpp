@@ -43,12 +43,40 @@ assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
 meta = json.loads(interface.read_bytes())
 assert len(meta['functions']) == 24 and set(meta['records']) == {'ui_app', 'ui_event', 'ui_window', 'webview'}, meta
 archive = package/pin/(meta['archives'][0] + '.a')
+assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+
+
+def build(project, mode):
+    options = ['--release'] if mode == 'release' else []
+    built = run(launcher, 'build', *options, project)
+    assert not built.stderr, built
+    exe = Path(built.stdout.decode().strip())
+    generated = project/'.scpp'/mode/'compiler/generated/llvm-manifest.json'
+    manifest = json.loads(generated.read_bytes())
+    assert manifest['link_inputs'] == [str(archive)], manifest
+    assert not any(manifest.get(k) for k in ('support_sources', 'native_sources', 'helper_calls', 'bindings')), manifest
+    assert all(manifest.get('runtime_webview_' + part) for part in ('webkit', 'jsc', 'json', 'gio')), manifest
+    linked = run('readelf', '-d', exe).stdout
+    assert b'[libwebkit2gtk-4.1.so.0]' in linked and b'libstdc++' not in linked and b'libc++' not in linked, linked
+    return exe
+
+
+early_release = work/'early-release'
+early_release.mkdir()
+shutil.copyfile(here/'ready_release.phs', early_release/'main.phs')
+(early_release/'module.json').write_text(json.dumps({
+    'name':'early_release', 'general_api':True, 'sources':['main.phs'],
+    'dependencies':{'runtime':{'modules':['webview']}},
+}))
+
 detached = work/'detached'
 detached.mkdir()
 sources = [path for path in (stage/'ui', stage/'webview', stage/'webview-build/source') if path.exists()]
 try:
     for source in sources:
         source.rename(detached/source.name)
+    for mode in ('debug', 'release'):
+        assert run(build(early_release, mode)).stdout == b'ready retained'
     for modules in (['webview'], ['ui', 'webview']):
         project = work/'-'.join(modules)
         project.mkdir()
@@ -60,17 +88,7 @@ try:
             'dependencies': {'runtime': {'modules': modules}},
         }))
         for mode in ('debug', 'release'):
-            options = ['--release'] if mode == 'release' else []
-            built = run(launcher, 'build', *options, project)
-            assert not built.stderr, built
-            exe = Path(built.stdout.decode().strip())
-            generated = project/'.scpp'/mode/'compiler/generated/llvm-manifest.json'
-            manifest = json.loads(generated.read_bytes())
-            assert manifest['link_inputs'] == [str(archive)], manifest
-            assert not any(manifest.get(k) for k in ('support_sources', 'native_sources', 'helper_calls', 'bindings')), manifest
-            assert all(manifest.get('runtime_webview_' + part) for part in ('webkit', 'jsc', 'json', 'gio')), manifest
-            linked = run('readelf', '-d', exe).stdout
-            assert b'[libwebkit2gtk-4.1.so.0]' in linked and b'libstdc++' not in linked and b'libc++' not in linked, linked
+            exe = build(project, mode)
             assets = project/'assets'
             assets.mkdir(exist_ok=True)
             (assets/'index.html').write_text('<script src="asset.js"></script>')

@@ -41,6 +41,11 @@ class UiWindow {
         if ($app !== null) { $app->collect_events(); }
     }
 
+    public function publish_event(UiEvent $event): void {
+        $app = lock($this->app);
+        if ($app !== null) { $app->insert_event($event); }
+    }
+
     public function live_host_token(): int { return $this->active() ? $this->widget : 0; }
 
     public function close_order(): int {
@@ -156,7 +161,8 @@ class UiApp {
         }
     }
 
-    private function insert_event(UiEvent $event): void {
+    public function insert_event(UiEvent $event): void {
+        if ($this->exited) { return; }
         $last = $this->last;
         if ($last === null) {
             $this->first = $event;
