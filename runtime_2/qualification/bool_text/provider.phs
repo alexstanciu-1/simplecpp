@@ -1,0 +1,14 @@
+function select_text(int $mode): result_or_bool<string> {
+    if ($mode === 0) return false_sentinel;
+    if ($mode === 1) return true_sentinel;
+    if ($mode === 2) return "";
+    if ($mode === 3) return "a\0b";
+    if ($mode === 4) return "1234567890123456789012";
+    if ($mode === 5) return "12345678901234567890123";
+    return "A heap-backed text payload.\0end";
+}
+
+function relay_text(int $mode): result_or_bool<string> {
+    try { return select_text($mode); }
+    finally { echo "F"; }
+}

@@ -682,6 +682,9 @@ final class Lowered_Declarations
 		if (isset($layouts[$name])) return $layouts[$name];
 		$type = $optional->payload_type;
 		if ($optional instanceof aggregate_result_type_definition) {
+			if ($optional->has_reserved_text_alternatives()) {
+				return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, ['payload'=>'string'], managed_value: true);
+			}
 			$carrier = $this->carrier($type);
 			$boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($optional->family, $type);
 			$kind = $boxed_sentinel ? $type->name : (self::owner_kind($type)?->value ?? $carrier?->direct);
@@ -1288,7 +1291,9 @@ final class Lowered_Declarations
 	/** Use a separate ABI name from every source record layout. */
 	public static function optional_record_name(nullable_record_type_definition|aggregate_result_type_definition $type): string
 	{
-		if ($type instanceof aggregate_result_type_definition) return $type->cpp_type();
+		if ($type instanceof aggregate_result_type_definition) {
+			return $type->has_reserved_text_alternatives() ? 'ir_bool_text' : $type->cpp_type();
+		}
 		return self::OPTIONAL_RECORD_PREFIX . self::symbol($type->payload_type->name);
 	}
 

@@ -116,7 +116,7 @@ trait Lowered_Record_Values
 	/** Initialize managed member storage and register cleanup in construction order. */
 	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true, bool $staged_copy = false): void
 	{
-		if ($layout->reserved_owner !== null) return;
+		if ($layout->name === 'ir_bool_text' || $layout->reserved_owner !== null) return;
 		foreach ($layout->fields as $field => $kind) {
 			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
 				$member = $this->function->field($slot, $field);

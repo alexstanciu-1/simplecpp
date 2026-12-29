@@ -14,11 +14,17 @@ trait Llvm2_Nullable
 		$header = sequence_header::owner($key);
 		$extent = compact_buffer::extent($key);
 		$physical = $header->layout(1, 1, $extent);
-		if ($layout !== (Llvm2_Target::facts()['nullable_storage'][$slot] ?? null)
+		$target = Llvm2_Target::facts()['nullable_storage'];
+		$expected = $slot === 'ir_bool_text'
+			? json_decode(file_get_contents(__DIR__ . '/../../metadata/reserved-text-sentinel.json'), true, flags: JSON_THROW_ON_ERROR)
+			: ($target[$slot] ?? null);
+		if ($layout !== $expected
+			|| ($slot === 'ir_bool_text' && ($layout !== array_diff_key($target['nullable_string'], ['null'=>true]) + ['false'=>255, 'true'=>254]
+				|| $layout['true'] <= (128 | $extent)))
 			|| $layout['payload'] !== 'string' || $layout['kind'] !== 'reserved_byte'
 			|| $header !== sequence_header::wide || $physical['size'] !== $layout['size']
 			|| $physical['tag'] !== $layout['offset'] || $layout['alignment'] !== 8
-			|| $extent > 127 || $layout['null'] <= (128 | $extent)) {
+			|| $extent > 127 || ($layout['null'] ?? $layout['false']) <= (128 | $extent)) {
 			throw new \RuntimeException("Incompatible runtime_2 nullable storage $slot");
 		}
 		return $this->buffer_type($key);
@@ -32,6 +38,8 @@ trait Llvm2_Nullable
 		$record = $this->records[$slot] ?? null;
 		if ($record?->nullable_inline_element) return $this->nullable_inline_ops($record, $name);
 		$compound = null;
+		$after_drop = '';
+		$copy_absent = "  call void $name.drop(ptr %dst)\n";
 		if (($profile = $record?->reserved_owner) !== null) {
 			$layout = type_registry::NULLABLE_STORAGE[$profile];
 			$payload = $this->records[$record->fields['payload']];
@@ -77,7 +85,7 @@ IR;
 		} else {
 			$type = $this->nullable_type($slot);
 			$layout = type_registry::NULLABLE_STORAGE[$slot];
-			[$offset, $null, $align, $size] = [$layout['offset'], $layout['null'], $layout['alignment'], $layout['size']];
+			[$offset, $null, $align, $size] = [$layout['offset'], $layout['null'] ?? $layout['false'], $layout['alignment'], $layout['size']];
 			$key = $this->text_key();
 			$init = <<<IR
   store $type zeroinitializer, ptr %slot
@@ -91,6 +99,26 @@ IR;
   %live = icmp ne i8 %state, $null
   ret i1 %live
 IR;
+			if ($slot === 'ir_bool_text') {
+				$true = $layout['true'];
+				$present = <<<IR
+  %tag = getelementptr i8, ptr %slot, i64 $offset
+  %state = load i8, ptr %tag
+  %not.false = icmp ne i8 %state, $null
+  %not.true = icmp ne i8 %state, $true
+  %live = and i1 %not.false, %not.true
+  ret i1 %live
+IR;
+				$after_drop = "  call void $name.init(ptr %slot)\n";
+				$copy_absent = <<<IR
+  %src.tag = getelementptr i8, ptr %src, i64 $offset
+  %state = load i8, ptr %src.tag
+  call void $name.drop(ptr %dst)
+  %dst.tag = getelementptr i8, ptr %dst, i64 $offset
+  store i8 %state, ptr %dst.tag
+
+IR;
+			}
 		}
 		if ($compound === null) {
 			$ops = $this->buffer_ops($key);
@@ -106,7 +134,7 @@ IR;
 			// Compound acquisition retires its initialized prefix before returning failure.
 			$rollback = '';
 		}
-		$retire = $drop('%slot') . "  call void $name.init(ptr %slot)\n";
+		$retire = $drop('%slot') . ($after_drop === '' ? "  call void $name.init(ptr %slot)\n" : '');
 		$take = '';
 		if ($profile !== null) {
 			$drop_old = $drop('%old');
@@ -138,7 +166,7 @@ define internal void $name.drop(ptr %slot) {
 retire:
 {$retire}  br label %done
 done:
-  ret void
+{$after_drop}  ret void
 }
 define internal void $name.deliver(ptr %dst, ptr %src) {
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
@@ -176,8 +204,7 @@ copy:
   %ok = call i1 $name.wrap(ptr %dst, ptr %src)
   ret i1 %ok
 clear:
-  call void $name.drop(ptr %dst)
-  ret i1 true
+{$copy_absent}  ret i1 true
 }
 
 IR;
@@ -283,26 +310,38 @@ IR;
 		$a = self::operand($step->arguments[0]);
 		$b = self::operand($step->arguments[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::result_alternate:
+				$layout = type_registry::NULLABLE_STORAGE[$slot->type];
+				$this->nullable_ops($slot->type);
+				return "  $id.tag = getelementptr i8, ptr $a, i64 {$layout['offset']}\n"
+					. "  $id.state = load i8, ptr $id.tag\n  $id.true = icmp eq i8 $id.state, {$layout['true']}\n"
+					. "  $id = zext i1 $id.true to i64\n";
+			case scalar_opcode::result_set_alternate:
+				$layout = type_registry::NULLABLE_STORAGE[$slot->type];
+				$ops = $this->nullable_ops($slot->type);
+				$state = $step->arguments[1] === 1 ? $layout['true'] : $layout['false'];
+				return "  call void $ops.drop(ptr $a)\n  $id.tag = getelementptr i8, ptr $a, i64 {$layout['offset']}\n"
+					. "  store i8 $state, ptr $id.tag\n";
 			case scalar_opcode::error_init:
 				return '  call void ' . $this->nullable_ops($slot->type) . ".init(ptr $a)\n";
 			case scalar_opcode::result_present:
 				$ops = $this->nullable_ops($slot->type);
 				return "  $id.live = call i1 $ops.present(ptr $a)\n  $id = zext i1 $id.live to i64\n";
 			case scalar_opcode::result_copy_payload:
-				if ($slot->type !== 'nullable_string') return null;
+				if (!in_array($slot->type, ['nullable_string', 'ir_bool_text'], true)) return null;
 				$ops = $this->nullable_ops($slot->type);
 				$tmp = '%text.extract.' . $this->next++;
 				$payload = new scalar_place($slot->name, 'string');
 				return "  $tmp.live = call i1 $ops.present(ptr $b)\n"
 					. $this->guard("$tmp.live", 'carrier_no_value') . $this->transfer($payload, $a, false, $tmp);
 			case scalar_opcode::error_assign:
-				if ($slot->type !== 'nullable_string' && ($this->records[$slot->type]->reserved_owner ?? null) === null) return null;
+				if (!in_array($slot->type, ['nullable_string', 'ir_bool_text'], true) && ($this->records[$slot->type]->reserved_owner ?? null) === null) return null;
 				$id = '%nullable.copy.' . $this->next++;
 				$ops = $this->nullable_ops($slot->type);
 				return "  $id.ok = call i1 $ops.assign(ptr $a, ptr $b)\n" . $this->guard("$id.ok", 'allocation_failed');
 			case scalar_opcode::nullable_take:
 				$ops = $this->nullable_ops($slot->type);
-				if ($slot->type !== 'nullable_string') return "  call void $ops.take(ptr $a, ptr $b)\n";
+				if (!in_array($slot->type, ['nullable_string', 'ir_bool_text'], true)) return "  call void $ops.take(ptr $a, ptr $b)\n";
 				// The disjoint source is an acquired ordinary text value and keeps its ordinary cleanup.
 				$text = $this->text_ops();
 				$bytes = type_registry::NULLABLE_STORAGE[$slot->type]['size'];

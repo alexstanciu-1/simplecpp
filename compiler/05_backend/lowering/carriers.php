@@ -693,6 +693,7 @@ trait Lowered_Carriers
 	/** Some published wrappers provide their observation through a native recipe. */
 	private static function native_observation(type_definition $type, bool $success): bool
 	{
+		if ($type instanceof aggregate_result_type_definition && $type->has_reserved_text_alternatives()) return false;
 		return self::text_result($type) || self::reserved_text_sentinel($type) || ($type instanceof carrier_type_definition && ($success || $type->family === 'result')
 			&& (self::native_handle($type->payload_type) || self::boxed_carrier($type)));
 	}
@@ -743,7 +744,11 @@ trait Lowered_Carriers
 	private function sentinel_word(lowered_carrier_operand $operand): int|string
 	{
 		$slot = $operand->slot;
-		if ($slot instanceof lowered_optional_record) return $this->function->load($slot->alternate);
+		if ($slot instanceof lowered_optional_record) {
+			return $slot->storage->type === 'ir_bool_text'
+				? $this->function->define(scalar_opcode::result_alternate, [$slot->storage])
+				: $this->function->load($slot->alternate);
+		}
 		if ($operand->source->type_def()->false_only_sentinel()) return 0;
 		return $operand->storage === carrier_storage::split ? $this->function->load($this->function->field($slot, 'payload'))
 			: $this->native_carrier_presence($operand->source, $slot);

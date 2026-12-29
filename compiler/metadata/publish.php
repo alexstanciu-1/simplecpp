@@ -118,6 +118,13 @@ try {
 			'homogeneous_coalescing' => true,
 		];
 	}
+	// The second reserved state shares the verified text geometry, with a different carrier identity.
+	$bool_text = json_decode(file_get_contents(__DIR__ . '/reserved-text-sentinel.json'), true, flags: JSON_THROW_ON_ERROR);
+	$expected_text_shape = array_diff_key($nullable_storage['nullable_string'] ?? [], ['null'=>true]);
+	requireThat($expected_text_shape !== [] && $bool_text === $expected_text_shape + ['false'=>255, 'true'=>254]
+		&& $bool_text['true'] > (128 | $facts['text']['inline']),
+		'Invalid reserved string boolean sentinel layout');
+	$nullable_storage['ir_bool_text'] = $bool_text;
 	// Authored results use the tagged return contract, separate from split carriers.
 	$families['result'] = CARRIER_FAMILIES['result'];
 	$carriers[] = $families['result'] + [
@@ -172,6 +179,7 @@ try {
 	] as $family => $service) {
 		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
 	}
+	$authored_results['result_or_bool<string>'] = true;
 	// The same aggregate sentinel convention encloses a qualified managed hash.
 	if (isset($authored_results['result_or_false<vector<string>>']) && isset($nullable_storage['nullable_hash'])) {
 		$authored_results['result_or_false<hash<string,string>>'] = true;

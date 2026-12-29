@@ -728,6 +728,18 @@ final class aggregate_result_type_definition extends result_type_definition
 {
 	use composed_async_task;
 
+	/** The inline text sentinel uses the published scalar string protocols. */
+	public function has_reserved_text_alternatives(): bool
+	{
+		return $this->family === 'result_or_bool' && $this->payload_type === type_string::instance()
+			&& isset(type_registry::NULLABLE_STORAGE['ir_bool_text']);
+	}
+
+	public function checked_payload_operators(): bool
+	{
+		return $this->has_reserved_text_alternatives();
+	}
+
 	/** CONSTRUCTOR */
 	private function __construct(string $family, type_definition $payload)
 	{

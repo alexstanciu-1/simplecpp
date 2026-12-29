@@ -108,7 +108,7 @@ trait Lowered_Optional_Records
 	/** Resolve the presence flag and authored reset operation for any initialized storage. */
 	private function optional_record_parts(scalar_place $storage): lowered_optional_record
 	{
-		if ($this->function->layouts[$storage->type]->reserved_owner !== null) {
+		if ($storage->type === 'ir_bool_text' || $this->function->layouts[$storage->type]->reserved_owner !== null) {
 			return new lowered_optional_record($storage, $this->function->field($storage, 'payload'), null,
 				[new lowered_cleanup_local(builtin_drop::nullable_owner, $storage)]);
 		}
@@ -844,12 +844,22 @@ trait Lowered_Optional_Records
 				return;
 			}
 			if ($conversion === value_conversion::sentinel_carrier) {
+				if ($slot->storage->type === 'ir_bool_text') {
+					$this->function->define(scalar_opcode::result_set_alternate, [$slot->storage, (int)($source->type_def()->state === 'true')]);
+					return;
+				}
 				if (!$fresh && $slot->payload->type === 'mixed') $this->reset_optional_record($slot);
 				$this->function->store($slot->alternate, $source->type_def()->state === 'true' ? 1 : 0);
 				$this->function->store($slot->present, 0);
 				return;
 			}
 			if ($conversion & value_conversion::RESULT_SUCCESS) {
+				if ($slot->storage->type === 'ir_bool_text') {
+					$stage = $this->function->place('string');
+					$this->initialize_string($stage, $source, $conversion & ~value_conversion::RESULT_SUCCESS);
+					$this->publish_optional_record($slot, $stage);
+					return;
+				}
 				$this->construct_success($slot, $source, $conversion & ~value_conversion::RESULT_SUCCESS);
 				$this->function->store($slot->present, 1);
 				return;
@@ -909,6 +919,10 @@ trait Lowered_Optional_Records
 	/** Copy or consume one live field through the ordinary value transfer operations. */
 	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume, bool $fresh = false, bool $heap = false): void
 	{
+		if ($from->storage->type === 'ir_bool_text') {
+			$this->function->define(scalar_opcode::result_copy_payload, [$target, $from->storage]);
+			return;
+		}
 		if ($consume && in_array($target->type, ['shared', 'weak', 'unique'], true)) {
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {

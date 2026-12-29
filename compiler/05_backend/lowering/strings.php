@@ -342,6 +342,11 @@ trait Lowered_String_Output
 	{
 		if ($expr instanceof ast_field_expression) $expr = $expr->archive_read ?? $expr;
 		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
+		if ($conversion === value_conversion::identity && ($selected = $this->selected_string_operand($expr)) !== null) {
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $place, $selected);
+			$this->guard_native_slot($place);
+			return;
+		}
 		if ($conversion === value_conversion::identity && self::buffer_read($expr)) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
@@ -371,7 +376,8 @@ trait Lowered_String_Output
 		}
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
 			if ($expr->alternative_conversion !== null && ($expr->operand->has_projected_sentinel()
-				|| $this->split_sentinel($expr->operand->type_def()))) {
+				|| $this->split_sentinel($expr->operand->type_def())
+				|| ($expr->operand->type_def() instanceof aggregate_result_type_definition && $expr->operand->type_def()->has_reserved_text_alternatives()))) {
 				$this->function->instructions[] = new lowered_string_init($place, '');
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 				++$this->next_guard;
@@ -549,9 +555,20 @@ trait Lowered_String_Output
 	/** Reuse borrowed storage or materialize an owned expression in the active scope. */
 	private function string_operand(ast_expression $expr, int $conversion = value_conversion::identity): scalar_place
 	{
+		if ($conversion === value_conversion::identity && ($selected = $this->selected_string_operand($expr)) !== null) return $selected;
 		if ($expr instanceof ast_field_expression) $expr = $expr->archive_read ?? $expr;
 		if ($this->borrowed_string($expr, $conversion)) return $this->reference($expr);
 		return $this->materialize_string($expr, $conversion);
+	}
+
+	/** Borrow a selected string only after its compact carrier has been checked. */
+	private function selected_string_operand(ast_expression $expr): ?scalar_place
+	{
+		$selected = $this->staged_operands[spl_object_id($expr)] ?? null;
+		if ($selected?->type === 'string') return $selected;
+		$carrier = $expr->checked_result;
+		return $carrier instanceof aggregate_result_type_definition && $carrier->has_reserved_text_alternatives()
+			? $this->checked_record_payload($expr) : null;
 	}
 
 	/** Construct an independently owned operand in the active scope. */
@@ -678,8 +695,10 @@ trait Lowered_String_Output
 	/** Check the result state before exposing its string storage to an eager operation. */
 	private function checked_string_operator_payload(ast_expression $input, int $conversion): ?scalar_place
 	{
-		if ($conversion !== (value_conversion::EXTRACT | value_conversion::identity)
-			|| !$input->type_def() instanceof type_result_string || !$this->authored_text_result()) return null;
+		if ($conversion !== (value_conversion::EXTRACT | value_conversion::identity)) return null;
+		$type = $input->type_def();
+		if ($type instanceof aggregate_result_type_definition && $type->has_reserved_text_alternatives()) return $this->checked_record_payload($input);
+		if (!$type instanceof type_result_string || !$this->authored_text_result()) return null;
 		$carrier = $this->native_payload_operand($input);
 		$present = $this->function->define(scalar_opcode::result_present, [$carrier]);
 		$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
@@ -853,6 +872,10 @@ trait Lowered_String_Output
 				++$this->next_guard;
 				$this->function->instructions[] = new lowered_string_echo($message);
 			});
+			return;
+		}
+		if ($payload_slot !== null && $type === type_string::instance()) {
+			$this->function->instructions[] = new lowered_string_echo($payload_slot);
 			return;
 		}
 		if ($payload_slot !== null && $type->scalar_kind() === value_kind::floating) {
