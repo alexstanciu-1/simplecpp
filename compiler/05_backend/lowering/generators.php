@@ -770,7 +770,7 @@ final class lowered_generator
 			$slots[$id] = $position;
 		}
 		$capture_field_read = $this->contract->owned_word_capture && $source instanceof ast_field_expression
-			&& $source->type_def() === type_int64::instance() && self::owner_field($source)
+			&& $source->type_def() === $this->yield_type && self::owner_field($source)
 			&& $source->receiver instanceof ast_name_expression && $source->receiver->local_binding() === $capture;
 		$weak_lock_value = $this->contract->shared_lock_yield && $kind === builtin_drop::shared
 			&& $source instanceof ast_ownership_expression && $source->operation === 'lock'
@@ -1512,8 +1512,12 @@ final class lowered_generator
 	private function fits_owned_word_capture_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
-		if (!in_array($captures, [['unique'], ['unique', 'i64'], ['shared']], true) || $this->contract->value_type !== 'i64'
-			|| $this->contract->key_type !== null || $this->locals || $this->word_count() || $this->owner_count()
+		$supported = match ($this->contract->value_type) {
+			'i64' => in_array($captures, [['unique'], ['unique', 'i64'], ['shared']], true),
+			'u8' => $captures === ['shared'],
+			default => false,
+		};
+		if (!$supported || $this->contract->key_type !== null || $this->locals || $this->word_count() || $this->owner_count()
 			|| $this->text_count() || $this->has_handles() || count($this->states) > 0x7FFFFFFF) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_operation && $step->capture_field_read && !$step->signature->void

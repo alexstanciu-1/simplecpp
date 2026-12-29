@@ -1,0 +1,48 @@
+if (cli_argc() === 2) {
+    $absent shared<FrameProjection>;
+    $tag byte = (byte)7;
+    try {
+        foreach (frame_projection_byte($absent) as $tag) { return 1; }
+    } finally { echo "prior", (int)$tag; }
+    return 2;
+}
+$source shared<FrameProjection> = new FrameProjection();
+$watch = weak($source);
+if (cli_argc() === 3) {
+    $source->tag = (byte)0;
+    foreach (frame_projection_byte($source) as $tag) { echo (int)$tag, "|"; }
+    return 0;
+}
+if (cli_argc() === 4) {
+    try {
+        foreach (frame_projection_byte($source) as $tag) {
+            echo (int)$tag, "|";
+            $source = null;
+            throw new Exception("consumer");
+        }
+    } catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo "caller finally"; }
+    if (lock($watch) !== null || $watch->is_empty()) return 3;
+    return 0;
+}
+if (cli_argc() === 5) {
+    if (true) {
+        $unopened = frame_projection_byte($source);
+        $source = null;
+        if (lock($watch) === null) return 4;
+        echo "unopened|";
+    }
+    if (lock($watch) !== null || $watch->is_empty()) return 5;
+    echo "|expired";
+    return 0;
+}
+$cursor = frame_projection_byte($source);
+$source->tag = (byte)255;
+$source = null;
+if (lock($watch) === null) return 6;
+foreach ($cursor as $tag) { echo (int)$tag, "|break|"; break; }
+if (lock($watch) === null) return 7;
+foreach ($cursor as $tag) { return 8; }
+if (lock($watch) !== null || $watch->is_empty()) return 9;
+echo "|expired";
+return 0;

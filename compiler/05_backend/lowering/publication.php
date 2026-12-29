@@ -178,13 +178,14 @@ final class Lowering_Publication
 								|| ($capture_type instanceof shared_record_type_definition && !$capture_type->required
 									&& $capture_type->payload === $yield_type->payload
 									&& Scalar_Function_Lowering::error_type($capture_type) === null))));
-						$owned_word_capture = $direct_frame && $type->iteration_value_type() === type_int64::instance()
-							&& $capture?->mode === passing_mode::value
-							&& (($capture_type instanceof shared_record_type_definition && $capture_type->required && $single_value
-									&& Scalar_Function_Lowering::error_type($capture_type) === null)
-								|| ($capture_type instanceof unique_record_type_definition && $unit->requirements->provides('storage:unique')
-									&& ($single_value || (count($decl->parameters) === 2 && $second->mode === passing_mode::value
-										&& $second->type_def() === type_int64::instance()))));
+						$shared_projection = $single_value && $capture_type instanceof shared_record_type_definition
+							&& Scalar_Function_Lowering::error_type($capture_type) === null
+							&& ($capture_type->required ? $yield_type === type_int64::instance() : $yield_type === type_uint8::instance());
+						$unique_projection = $yield_type === type_int64::instance() && $capture_type instanceof unique_record_type_definition
+							&& $capture->mode === passing_mode::value && $unit->requirements->provides('storage:unique')
+							&& ($single_value || (count($decl->parameters) === 2 && $second->mode === passing_mode::value
+								&& $second->type_def() === type_int64::instance()));
+						$owned_word_capture = $direct_frame && ($shared_projection || $unique_projection);
 						$shared_lock_yield = $unit->requirements->provides('scalar-generator') && $single_value
 							&& $type->iteration_key_type() === null && $capture_type instanceof weak_record_type_definition
 							&& $yield_type instanceof shared_record_type_definition && !$yield_type->required

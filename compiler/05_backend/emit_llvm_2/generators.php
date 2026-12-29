@@ -480,8 +480,7 @@ IR;
 			$error = self::diagnostic('integer_cast_out_of_range');
 			$text = "  %valid.$id = icmp ule i64 $value, 255\n"
 				. "  br i1 %valid.$id, label %yield.ok.$id, label %yield.fail.$id\nyield.fail.$id:\n"
-				. "  %status.$id = call i64 @cursor_drain_{$contract->name}(ptr %frame, i32 0, i64 $error)\n"
-				. $this->cursor_advance_failed($contract->name, $id) . "yield.ok.$id:\n"
+				. $this->cursor_fail($contract->name, "narrow.$id", $error) . "yield.ok.$id:\n"
 				. "  %narrow.$id = trunc i64 $value to i8\n";
 			$value = "%narrow.$id";
 			$storage = 'i8';
