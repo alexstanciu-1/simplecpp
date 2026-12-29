@@ -36,7 +36,8 @@ final class Lowered_Callables
 			if ($mode === passing_mode::readonly_reference && $collections
 				&& (Type_Resolution::authored_callback_hash($input)
 					|| ($owned && $type->result === type_int64::instance() && count($type->inputs) === 1
-						&& Generic_Policy::projected_locals() && library_collection::authored($input)?->name === 'vector<int64>'))) continue;
+						&& Generic_Policy::projected_locals()
+						&& in_array(library_collection::authored($input)?->name, ['vector<int64>', 'vector<string>'], true)))) continue;
 			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
 		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
