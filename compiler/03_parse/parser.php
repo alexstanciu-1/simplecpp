@@ -1711,7 +1711,8 @@ final class Parser
 		if ($tokens->source->flavor === flavor::python) return false;
 		$historical_cast = $tokens->source->flavor === flavor::php && ($type === 'object' || $type === 'array');
 		if (!$historical_cast && !isset($this->cast_parameters[$type]) && type_registry::resolve($type) === null && $type !== 'void'
-			&& $this->availability->installed_opaque_value($type) === null) {
+			&& $this->availability->installed_opaque_value($type) === null
+			&& ($type !== Library_Inline_Record::FILE_STAMP || $this->availability->installed_file_stamp() === null)) {
 			return false;
 		}
 		$has_operand = in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::keyword,

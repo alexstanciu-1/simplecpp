@@ -1770,6 +1770,17 @@ final class type_availability
 		return $type !== null && ($this->records[$name][0] ?? null) === $type->declaration->archive_owner ? $type : null;
 	}
 
+	/** Only the installed filesystem role can admit a cast to its canonical inline stamp. */
+	public function installed_file_stamp(): ?record_type_definition
+	{
+		$name = Library_Inline_Record::FILE_STAMP;
+		if (($this->records[$name] ?? null) !== ['runtime-filesystem', Library_Inline_Record::FILE_STAMP_HEADER]) return null;
+		$record = $this->nominal_headers[$name]->declaration_nodes[0] ?? null;
+		$result = ($this->runtime_filesystem['fs_file_stamp'][0] ?? null)?->return_type_def();
+		return $record instanceof ast_record_declaration && $result instanceof aggregate_result_type_definition
+			&& $result->family === 'result' && $result->payload_type === $record->definition ? $record->definition : null;
+	}
+
 	public function allows_type(string $module, string $name): bool
 	{
 		return $this->allows($module) || isset($this->partial_types[$module][$name]);

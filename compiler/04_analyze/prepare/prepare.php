@@ -3103,8 +3103,10 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_cast_expression) {
 			$written = $syntax->type_reference;
-			$opaque = $syntax->lexical_root()->type_availability->installed_opaque_value($written->name);
-			$type = $opaque === null ? Type_Resolution::resolve($written, watcher: $this->owner)
+			$availability = $syntax->lexical_root()->type_availability;
+			$opaque = $availability->installed_opaque_value($written->name);
+			$stamp = $written->name === Library_Inline_Record::FILE_STAMP ? $availability->installed_file_stamp() : null;
+			$type = $opaque === null && $stamp === null ? Type_Resolution::resolve($written, watcher: $this->owner)
 				: Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
 			$this->value($syntax->operand, $initializing, destination: $type instanceof boxed_type_definition ? $type : null);
 			if ($type === null) {
@@ -3115,6 +3117,10 @@ final class Preparation
 			if ($opaque !== null && ($type !== $opaque || $syntax->operand->checked_result?->payload_type !== $opaque
 				|| !$opaque->supports_carrier_storage() || !$opaque->supports_value_copy())) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), "Cast to $opaque->name requires a checked result with the same opaque value");
+			}
+			if ($stamp !== null && ($type !== $stamp || $syntax->operand->checked_result?->family !== 'result'
+				|| $syntax->operand->checked_result->payload_type !== $stamp)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cast to file_stamp requires result<file_stamp>');
 			}
 			if ($type instanceof type_string) {
 				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));

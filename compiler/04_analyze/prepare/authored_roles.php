@@ -443,7 +443,7 @@ final class Authored_Roles
 		$touch_count = count($access);
 		$access['fs_copy'] = ['copy', [$text, $text], $bool, ['filesystem-mutation']];
 		$copy_count = count($access);
-		$file_stamp = ($package->nominal_headers['file_stamp'] ?? null)?->declaration_nodes[0];
+		$file_stamp = ($package->nominal_headers[Library_Inline_Record::FILE_STAMP] ?? null)?->declaration_nodes[0];
 		$stamp_result = $file_stamp?->definition->record_result();
 		$access['fs_file_stamp'] = ['filesystem_stamp', [$text], $stamp_result, ['filesystem-measure']];
 		$stamp_count = count($access);
@@ -471,7 +471,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
 		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, $touch_count, $copy_count, $stamp_count, $pin_count, count($access)];
 		$records = $access_count > $copy_count
-			? ['file_stamp'=>['storage'=>Library_Inline_Record::STORAGE, 'fields'=>['mtime', 'size']]] : [];
+			? [Library_Inline_Record::FILE_STAMP=>Library_Inline_Record::FILE_STAMP_HEADER] : [];
 		if ($access_count > $stamp_count) $records['file_pin_handle'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($access_count > $pin_count) $records['file_lock_handle'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		ksort($records);

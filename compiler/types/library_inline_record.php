@@ -9,6 +9,8 @@ final class Library_Inline_Record
 	public const string ABI = 'ordinary-inline-record-v1';
 	public const string STORAGE = 'inline-readonly-words-v1';
 	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
+	public const string FILE_STAMP = 'file_stamp';
+	public const array FILE_STAMP_HEADER = ['storage'=>self::STORAGE, 'fields'=>['mtime', 'size']];
 	public const string PROCESS_FRAGMENT = 'function_fragment';
 	public const array PROCESS_FRAGMENT_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
 		['ok', 'bool_t'], ['parameters', 'vector<string>'], ['body_start', 'int64'], ['body_end', 'int64'],

@@ -382,6 +382,15 @@ trait Lowered_Record_Values
 			&& self::record_hash($source->left->receiver->type_def()) !== null;
 	}
 
+	/** A checked cast to the installed stamp yields an ordinary inline value. */
+	private static function checked_stamp_cast(ast_cast_expression $source): bool
+	{
+		$type = $source->type_def();
+		$result = $source->operand->checked_result;
+		return $source->conversion() === value_conversion::identity && $result?->family === 'result'
+			&& $result->payload_type === $type && $type === $source->root()->type_availability->installed_file_stamp();
+	}
+
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
@@ -403,7 +412,8 @@ trait Lowered_Record_Values
 			: $this->record_slot($type);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source instanceof ast_cast_expression && $source->conversion() === value_conversion::identity
-			&& $source->operand->checked_result?->payload_type === $type && $type->declaration->archive_opaque) {
+			&& $source->operand->checked_result?->payload_type === $type
+			&& ($type->declaration->archive_opaque || self::checked_stamp_cast($source))) {
 			$this->scoped(fn() => $this->copy_record($slot, $this->checked_record_payload($source->operand), fresh: true));
 		}
 		elseif ($source instanceof ast_call_expression) {

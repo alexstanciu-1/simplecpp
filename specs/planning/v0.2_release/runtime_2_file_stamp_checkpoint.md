@@ -47,3 +47,25 @@ reordered field metadata, then recovered after restoring the generation.
 A joined client composed the stamp, `regex_match_named` and `dt_parse`.
 Opaque `file_stream` publication still needs a managed declaration and
 lifetime policy under the same general SDK boundary.
+
+## Checked explicit cast
+
+The installed cast spelling `(file_stamp)fs_file_stamp(path)` recognizes
+the selected filesystem package's exact readonly stamp declaration. Its
+operand must be `result<file_stamp>` with that same payload identity.
+The cast checks success before copying the two words into the value
+destination. It evaluates the path once. An absent path reports
+`carrier_no_value` and leaves the previous stamp visible in `finally`.
+
+The [focused cast qualifier](../../../runtime_2/qualification/filesystem_stamp_cast/check.py)
+uses packed filesystem pin
+`bd11a446fda608a416145eb6932fd6699b6af9a1c5d7a4dfdc37a97d187f19e1`.
+Installed Debug and Release and both native previews match `1:9:9` on
+success and `1:-4:3` on failure. The archive ABI is unchanged.
+
+At joined `7ce08b587`, the unchanged runtime module stopped at
+`main.phs:4:35: Expected ;`. With the cast it reaches independent
+function availability diagnostics, beginning with
+`collection_helpers.phs:5:13: Unknown function: array_filter`.
+An isolated client combines the new cast with the original CPP padding
+and member units and the JS member unit through LLVM 2 in both modes.
