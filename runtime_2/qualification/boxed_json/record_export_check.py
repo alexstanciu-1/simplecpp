@@ -36,10 +36,7 @@ def published_cases():
         folder = FIXTURES/f'boxed_record_{leaf}'
         sources = {path.name: path.read_text() for path in sorted(folder.iterdir()) if path.suffix in ('.phs', '.cpp', '.js')}
         main = sources['main.phs']
-        if leaf == 'casts':
-            # Interface dispatch has its own focused qualification.
-            main = main[:main.index('interface ReplyConsumer')] + main[main.index('$p Packet ='):]
-        else:
+        if leaf == 'vectors':
             # Keep source mutation and separately qualify the indexed copy and write lifetimes.
             main = main.replace('echo "["; copyPoint($v); echo "]";\n', '')
             main = main.replace('$v[0]=$b;', '$v=[];')

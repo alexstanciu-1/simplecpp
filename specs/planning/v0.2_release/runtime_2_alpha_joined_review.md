@@ -1384,9 +1384,18 @@ focused cast paths in Debug and Release. Cross-unit schema errors preserved
 the previous build and restored on a valid edit. Each installed mode passed
 29 allocation denials with zero live blocks under sanitizers. Nine mixed
 and nine dynamic cast failures per mode reached and preserved the prior
-destination. The focused replay isolates the separate boxed interface
-dispatch and indexed record copy and write lifetime work.
+destination. The vector cast witness uses whole-vector clearing to isolate
+structural snapshots from the separately tracked indexed copy and write
+lifetime differences.
 [Record cast qualifier](../../../runtime_2/qualification/boxed_json/record_export_check.py)
+
+On `3483678e9`, fixed by-value `mixed` PHP interface parameters and overrides
+use the existing caller-owned dispatch snapshot and return ABI. The full
+published record-cast fixture now matches native in installed Debug and
+Release. The separate dispatch witness preserves the heap-backed sender on
+return and throw, and 15 injected allocation failures per mode left no live
+blocks. A rejected signature edit leaves the previous executable available.
+[Dispatch qualifier](../../../runtime_2/qualification/boxed_json/dispatch_check.py)
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
