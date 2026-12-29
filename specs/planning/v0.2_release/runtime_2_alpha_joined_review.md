@@ -977,6 +977,17 @@ The same SDK still qualifies the associative mysqli archive at the exact
 prior joined pin with the new vector and regex slices present.
 [Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
 
+On `96fe1eb88`, boxed PHP `preg_match_all` covers the status-only call
+and all 12 flag forms with writable boxed capture output. Detached Debug
+and Release matched native for capture and duplicate-name order, UTF byte
+offsets, binary input, misses, and late engine failure. Both modes passed
+69 pattern-order and 70 set-order allocation denials. The joined pin
+`30dbdddc3648dab7e4043aa7d59e3be7fd82c319f55bcad22460d63ad0330e53`
+replayed the exact single-match predecessor, recovered the candidate
+selection, and kept the stock publication reproducible at
+`65c9b47354272ac92406ab60b049955829fa4855e6dfd543d4dadffe33db29eb`.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
