@@ -52,6 +52,16 @@ final class Lowered_Callables
 			&& $type->inputs === [$type->result] && $type->input_mode(0) === passing_mode::reference;
 	}
 
+	/** A named scalar editor receives the original writable place and returns a checked word. */
+	private static function synchronous_scalar_editor(callback_type_definition $type): bool
+	{
+		return $type->variadic_slot === null && $type->reference_origin === null
+			&& $type->result === type_int64::instance() && count($type->inputs) === 1
+			&& $type->input_mode(0) === passing_mode::reference
+			&& Lowered_Declarations::word_value($type->inputs[0])
+			&& Lowered_Declarations::scalar_storage($type->inputs[0]) !== null;
+	}
+
 	/** Reference modes and dedicated carriers use different call contracts. */
 	private static function synchronous_value(type_definition $type, bool $collections): bool
 	{
@@ -191,7 +201,8 @@ final class Lowered_Callables
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
 			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result),
-			synchronous_named_callback: !$closure && (self::synchronous_named($type, collections: true) || self::synchronous_unique_reference($type)));
+			synchronous_named_callback: !$closure && (self::synchronous_named($type, collections: true)
+				|| self::synchronous_unique_reference($type) || self::synchronous_scalar_editor($type)));
 	}
 }
 
