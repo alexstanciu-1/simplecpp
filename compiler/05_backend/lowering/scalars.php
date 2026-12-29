@@ -220,14 +220,13 @@ final class Scalar_Lowering
 			elseif ($type === type_segment_range::instance()) $parameter_types[$i] = 'ir_segment_range';
 			elseif (($error_type = $input_storage?->error_slot($type)) !== null) {
 				$parameter_types[$i] = $error_type;
-				if ($error_type === 'exception' && $type instanceof shared_record_type_definition && $p->mode !== passing_mode::value) {
+				$source_snapshot = $p->mode === passing_mode::value && Generic_Policy::projected_locals()
+					&& !$fn->is_async && !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
+				if ($error_type === 'exception' && $type instanceof shared_record_type_definition
+					&& ($p->mode !== passing_mode::value || ($source_snapshot && $type->required && $fn->reference_return_origin === null))) {
 					$derived_exception_inputs[$i] = true;
 				}
-				if ($type instanceof type_exception && !$type->nullable && $p->mode === passing_mode::value
-					&& Generic_Policy::projected_locals() && !$fn->is_async && !$fn->exported
-					&& !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters) {
-					$root_exception_inputs[$i] = true;
-				}
+				if ($source_snapshot && $type instanceof type_exception && !$type->nullable) $root_exception_inputs[$i] = true;
 			}
 			elseif ($type instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);

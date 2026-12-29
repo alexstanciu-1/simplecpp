@@ -1070,7 +1070,7 @@ final class Llvm2_Renderer
 			$slot = $s->parameter_types[$i] ?? 'i64';
 			$transport = match ($kind) {
 				'value' => match (true) {
-					isset($s->root_exception_inputs[$i]) => 'ptr',
+					isset($s->root_exception_inputs[$i]), isset($s->derived_exception_inputs[$i]) => 'ptr',
 					isset($s->callbacks[$i]), isset($s->owner_payloads[$i]), $slot === 'string', $s->caller_vector_segment && $slot === 'segment' => 'ptr',
 					isset($this->records[$slot]) => $this->record_type($this->records[$slot]),
 					default => 'i64',
