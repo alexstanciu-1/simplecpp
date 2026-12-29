@@ -162,3 +162,51 @@ XDEBUG_MODE=off python3 -B runtime_2/qualification/workers_threaded/check_scalar
 
 [Final qualifier log](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/qualification-final.log) ·
 [Warm layout and rejection controls](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/layout-edit.log)
+
+## Mixed-width trivial arm parity
+
+Frozen Preview `e826418d3cca00c49e01da3d9712c06af550a586` and the installed
+Core worker SDK at `e2f792270a58fad94d2cbec60cdb9a5ab48792e6` both reject
+`read_segment<Row>` when Row owns a `string` field or has a nullable `int`
+field. Both report `Segment requires isolated inline elements`. The
+ordinary signed record control passes in active and sleep modes and keeps
+its previous result after a rejected range.
+
+The mixed-width variant of the existing multiword fixture changes
+`Pair.left` to `int16` and initializes it with `(int16)7`. `Pair.right`
+stays `int`, and the other arm of `Row` stays `bool`. On the original
+installed SDK, the local layout and field reads agreed with Preview at
+`24:8:8|7|20`. Its vector-only reduction failed with
+`Unavailable experimental buffer layout: Row`, while Preview counted
+three entries. The joined fixture failed at both named worker signatures
+in installed Debug and Release. Preview accepted the same source and
+produced all three published multiword traces under both waits. The
+vector-only reduction locates the missing proof in canonical Element
+storage before worker admission.
+
+At `3f27357c2d14f58c866fab5c8bf38c117546211e`, common physical preparation
+accepts `int16` alongside `int` in an isolated inline integer record arm.
+It computes the ordered field offsets and checks 8-byte word spacing,
+alignment and the existing extent bound before publishing the established
+union descriptor. The runtime keeps the existing tag, active-arm checks,
+24-byte stride and typed worker projection. The staged compiler input
+digest is `6c608af92031674f49a10b7b11b411ee5237c77137ae9f4876963b3fbf1adabf`.
+The selected worker publication remained
+`b2d6a18c4883f3d30afd447fe80501ea6597e998ec7b94ad7932ef451e76d5cf`.
+
+The existing [scalar-union qualifier](../../runtime_2/qualification/workers_threaded/check_scalar_union.py)
+passed 72 comparisons, including the original all-`int` control and the
+new mixed-width disjoint write, inactive arm and overlap cases in Debug
+and Release under active and sleep waits. A warm cross-unit edit grew
+`Row` to a 32-byte stride. Deleting its declaration preserved the last
+successful executable and manifest. Restoring the source returned the
+24-byte layout. The recovered executable matched its original bytes, and
+both the executable and manifest matched a clean build after restoration.
+Other field kinds and managed arms remain outside this qualification.
+
+[Managed negative controls](/tmp/scpp-r2-r04-segment-e2f.td86xyHw/report.json) ·
+[Preview and original worker comparison](/tmp/scpp-r2-r04-segment-e2f.td86xyHw/mixed-width-report.json) ·
+[Local and vector-only reductions](/tmp/scpp-r2-r04-segment-e2f.td86xyHw/storage-report.json) ·
+[Qualified SDK](/tmp/scpp-r2-r04-segment-e2f.td86xyHw/postfix-sdk.json) ·
+[72-comparison replay](/tmp/scpp-r2-r04-segment-e2f.td86xyHw/full-qualifier.log) ·
+[Warm recovery](/tmp/scpp-r2-r04-segment-e2f.td86xyHw/warm-report.json)
