@@ -1589,8 +1589,13 @@ skipped language catches, ordered finally effects and preserved bytes.
 On `bb84e36ae`, checked scalar casts from nullable integers and floats use
 the same direct conversion as unwrapped values after the presence check.
 The joined installed qualifier passes eight cases per mode, including
-absence, NaN and infinity, single evaluation and prior destination.
-[Nullable numeric cast qualifier](../../../runtime_2/qualification/numeric_transport/nullable_cast_check.py)
+absence, NaN and infinity, single evaluation and prior destination. On
+`29768b6c4`, nullable byte, Boolean and float format conversions use the
+same authored text providers as their unwrapped values. Four focused cases
+per mode cover signed zero, finite and nonfinite values, and null
+preserving the prior string.
+[Nullable numeric cast qualifier](../../../runtime_2/qualification/numeric_transport/nullable_cast_check.py) ·
+[Nullable format qualifier](../../../runtime_2/qualification/numeric_transport/nullable_format_check.py)
 
 `229b103dc` and `aec090467` publish the PHP form parser and query builder
 through verified ordinary archives. The joined stock and packed
