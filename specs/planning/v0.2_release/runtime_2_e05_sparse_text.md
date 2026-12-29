@@ -74,3 +74,38 @@ detached archive receipt still cover the separately qualified
 [Sparse LLVM 2 leaf](../../../compiler/05_backend/emit_llvm_2/sparse.php#L79)
 [Checked traversal admission](../../../compiler/04_analyze/prepare/collection_roles.php#L131)
 [Detached receipt](../../../compiler/05_backend/emit_llvm_2/sparse_provider.php#L17)
+
+## Source text-pair follow-up
+
+Candidate `640e327d19f73e426723d4b6fe50a9362675fa71` passed the unchanged
+string-pair example on installed Core and Wide in Debug and Release. All
+341 staged compiler inputs matched
+`0b2abe080664f9022a88f99824afee5daa0fb0e6e9cf346f8d8a998cc84a9334`.
+The SDK catalogs and verified sparse source generation above still apply.
+
+The shared methods use the existing Element descriptor for the 48-byte
+canonical-text entry, with alignment eight and the existing 24-byte sparse
+header. The source qualifier exercises counted NUL bytes in inline and heap
+text, two different suffixes after a NUL in keys, copy isolation, a member
+read during replacement, erase, clear, reset, and relocation. The same
+application uses the integer-pair source provider. It verifies the LLVM
+units and links without application C++ or fallback inputs.
+
+In each profile Debug injected 148 allocation denials, with 14 reaching
+insertion, copy or growth and observing the prior state. Release injected
+143 denials, with 13 prior-state observations. The checks include both field
+acquisitions during insertion, occupied row acquisition during copy, and both
+backing allocations during growth. Every run retired its tracked allocations.
+After each fault group the same installed executable reran successfully
+with allocation enabled. The ordinary runtime failure path runs `finally`
+before exiting, so recovery is exercised in a fresh invocation.
+[Text-pair qualifier](../../../runtime_2/qualification/sparse/check_text_pairs.py)
+
+The integer-pair source and detached archive qualifiers also passed.
+The detached archive generation remained
+`6b9ff41f528d50faa4027d9d9c0224b1f2965ae613eb45504e257dde3f2c1035`.
+The archive consumer rejects a text-pair specialization, and the source
+consumer rejects text-pair cursor traversal. The original nested
+`SparseProbe<string,int>` field remains an outstanding compatibility case.
+[Source traversal qualifier](../../../runtime_2/qualification/sparse/check_synchronous.py)
+[Detached qualifier](../../../runtime_2/qualification/sparse/check_archive.py)
