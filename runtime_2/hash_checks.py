@@ -486,7 +486,75 @@ def owned_row_staging(case, verify_ir, work):
         verify_ir(name,1,'prior|AF|1|2|prior',FAILURE,lambda ir: fail_stage(ir,stage))
 
 
+def embedded_authored_rows(case, verify_ir, inject):
+    name = 'hash_embedded_authored_row_rollback'
+    retired = 'E2D2E1D1E2D2P8E1D1P7'
+    case(name, '''
+struct Item {
+    public int $id;
+    public function __destruct() { echo "P", $this->id; }
+}
+struct Row {
+    public vector<int> $units;
+    public shared<Item> $item;
+    public string $label;
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+
+struct Envelope {
+    public Row $row;
+    public string $tail;
+    public int $tag;
+    public function __destruct() { echo "E", $this->tag; }
+}
+function replacement():void {
+    $old Envelope;
+    $old->tag = 1;
+    $old->tail = "original trailing text lives on heap";
+    $old->row->id = 1;
+    $old->row->units = [11];
+    $old->row->label = "original text too long for inline";
+    $old_item shared<Item> = new Item();
+    $old_item->id = 7;
+    $old->row->item = $old_item;
+    $fresh Envelope;
+    $fresh->tag = 2;
+    $fresh->tail = "replacement trailing text lives on heap";
+    $fresh->row->id = 2;
+    $fresh->row->units = [22];
+    $fresh->row->label = "replacement text too long for inline";
+    $new_item shared<Item> = new Item();
+    $new_item->id = 8;
+    $fresh->row->item = $new_item;
+    $rows hash<Envelope,string> = ["left"=>$old, "right"=>$old];
+    $complete = false;
+    echo "armed|";
+    try {
+        $rows["left"] = $fresh;
+        $complete = true;
+    } finally {
+        echo "saved:";
+        foreach ($rows as $key => $value) {
+            echo $key,$value->row->id,":",$value->row->units[0],":",$value->row->item->id,",";
+        }
+        echo "|";
+        if (!$complete) {
+            echo "retry|";
+            $rows["left"] = $fresh;
+        }
+    }
+    echo "exit|";
+}
+replacement();
+    ''', out='armed|saved:left2:22:8,right1:11:7,E1D1|exit|' + retired)
+    # The trailing heap text fails after acquiring the inline Row.
+    verify_ir(name, 1, 'armed|saved:left1:11:7,right1:11:7,E1D1|retry|' + retired,
+              FAILURE, lambda ir: inject(ir, 28))
+
+
 def maps(case,verify_ir,inject,work,root,build,check):
+    embedded_authored_rows(case, verify_ir, inject)
     from composition_checks import map_factories, enum_storage, optional_storage
     enum_storage(case,work,build)
     optional_storage(case,work,build)

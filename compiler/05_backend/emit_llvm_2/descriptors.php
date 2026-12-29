@@ -62,7 +62,7 @@ trait Llvm2_Descriptors
 			$this->requirements->need(Runtime_Requirements::AUTHORED_HASH_RANGE);
 			$ordinary = $this->physical_descriptor("element_$slot");
 			$retire = $this->bound_call($ordinary, 'retire');
-			$discard = "call void @compound.retire(ptr $ordinary, ptr %base, i64 %count)";
+			$discard = "call void @compound.discard(ptr $ordinary, ptr %base, i64 %count)";
 			$life = $stem;
 			$this->authored_forward_operations($stem, $ordinary);
 		} else {
@@ -100,7 +100,7 @@ IR;
 		return $name;
 	}
 
-	/** The discard callback bypasses only the row's destructor. Its fields must be ordinary lifetimes. */
+	/** A forward range needs verified ordinary lifetimes for its inline members. */
 	private function supports_authored_forward_fields(lowered_layout $record): bool
 	{
 		$direct = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'nullable_string', 'shared'];
@@ -108,10 +108,14 @@ IR;
 			if ($mode !== lowered_layout::DIRECT_FIELD) return false;
 			if (in_array($child, $direct, true)) continue;
 			if (!$record->composed_range || $guard) return false;
+			$member = $this->records[$child] ?? null;
+			if (!$member?->composed_range) return false;
+			if ($member->range_source !== null) {
+				if (!isset($this->function->destructors[$child]) || !$this->supports_authored_forward_fields($member)) return false;
+				continue;
+			}
 			// The installed vector is an inline provider record over one compact integer buffer.
-			$vector = $this->records[$child] ?? null;
-			if (!$vector || $vector->range_source !== null || !$vector->composed_range
-				|| array_values($vector->physical_fields()) !== [['i64', 32, 0]]) return false;
+			if (array_values($member->physical_fields()) !== [['i64', 32, 0]]) return false;
 		}
 		return true;
 	}
@@ -121,11 +125,7 @@ IR;
 	{
 		$this->globals["$stem.acquire"] = <<<IR
 define internal i1 $stem.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
-  %scratch = alloca %physical, align 8
-  %normal = load %physical, ptr $ordinary
-  %unpublished = insertvalue %physical %normal, ptr @compound.retire, 3
-  store %physical %unpublished, ptr %scratch
-  %ok = call i1 @compound.acquire(ptr %scratch, ptr %dst, ptr %src, i64 %count)
+  %ok = call i1 @compound.acquire(ptr $ordinary, ptr %dst, ptr %src, i64 %count)
   ret i1 %ok
 }
 define internal i1 $stem.replace(ptr %ctx, ptr %dst, ptr %src) {

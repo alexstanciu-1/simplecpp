@@ -164,7 +164,7 @@ IR;
 			. "  $slot.ready = icmp ne ptr $slot, null\n" . $this->guard("$slot.ready", 'allocation_failed');
 	}
 
-	/** Roll back only completed fields. Assignment keeps inline record lifetimes and drops replaced dense prefixes. */
+	/** Release initialized storage separately from retiring published inline records. */
 	private function compound_ops(): void
 	{
 		if (isset($this->globals['compound'])) return;
@@ -172,7 +172,7 @@ IR;
 		$scratch = $this->scratch_storage();
 		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR
-define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %assigning) {
+define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %members_only) {
 entry:
   %tab = getelementptr %physical, ptr %ctx, i32 0, i32 6
   %fields = load ptr, ptr %tab
@@ -194,9 +194,9 @@ owner:
   call void $dense.drop(ptr %child, ptr %slot)
   br label %next
 direct:
-  br i1 %assigning, label %assign, label %retire
-assign:
-  call void @compound.release_for_assignment(ptr %child, ptr %slot)
+  br i1 %members_only, label %discard, label %retire
+discard:
+  call void @compound.release_members(ptr %child, ptr %slot)
   br label %next
 retire:
   %addr = getelementptr %physical, ptr %child, i32 0, i32 3
@@ -208,7 +208,7 @@ next:
 done:
   ret void
 }
-define internal void @compound.release_for_assignment(ptr %ctx, ptr %row) {
+define internal void @compound.release_members(ptr %ctx, ptr %row) {
   %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
   %n = load i64, ptr %np
   %leaf = icmp eq i64 %n, 0
@@ -223,6 +223,14 @@ retire:
   ret void
 }
 define internal void @compound.retire(ptr %ctx, ptr %base, i64 %count) {
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 false)
+  ret void
+}
+define internal void @compound.discard(ptr %ctx, ptr %base, i64 %count) {
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true)
+  ret void
+}
+define internal void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 %members_only) {
 entry:
   %width = load i64, ptr %ctx
   %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
@@ -236,7 +244,7 @@ drop:
   %i = sub nuw i64 %left, 1
   %off = mul nuw i64 %i, %width
   %row = getelementptr i8, ptr %base, i64 %off
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 false)
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 %members_only)
   br label %test
 done:
   ret void
@@ -301,10 +309,8 @@ advance:
   %next = add nuw i64 %i, 1
   br label %rows
 fail:
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %j, i1 false)
-  %retire.addr = getelementptr %physical, ptr %ctx, i32 0, i32 3
-  %retire = load ptr, ptr %retire.addr
-  call void %retire(ptr %ctx, ptr %dst, i64 %i)
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %j, i1 true)
+  call void @compound.discard(ptr %ctx, ptr %dst, i64 %i)
   ret i1 false
 done:
   ret i1 true
@@ -336,7 +342,7 @@ acquire:
 commit:
   br i1 %assigning, label %assign, label %retire
 assign:
-  call void @compound.release_for_assignment(ptr %ctx, ptr %dst)
+  call void @compound.release_members(ptr %ctx, ptr %dst)
   br label %publish
 retire:
   %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
