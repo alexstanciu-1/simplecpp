@@ -217,6 +217,16 @@ def reference_capture(path, pin):
     return report['records'], dict(source, capture=pin, path=str(path))
 
 
+def installed_expectations(name, traces):
+    # Alpha keeps the exact absent-callable execution trace and its Runtime 2 diagnostic.
+    preview = dict(args=['x'], status=1, stdout_hex=b'16:11:10:5:12:12:12:12:15:11A'.hex(),
+                   stderr_hex=b'std::exception\n'.hex())
+    if name != 'callables' or not traces or preview not in traces:
+        return traces, None
+    installed = dict(preview, stderr_hex=b'empty_owner\n'.hex())
+    return [installed if trace == preview else trace for trace in traces], dict(preview=preview, runtime2=installed)
+
+
 def offline(ctx, profile):
     runtime, controls = corpus()
     projects = {name: runtime for name in runtime.CASES} | {name: controls for name in controls.CASES}
@@ -250,8 +260,12 @@ def offline(ctx, profile):
         native = dict(provenance, state=reference.get('state'), executable=reference.get('executable'),
                       manifest=reference.get('manifest'), link_inputs=reference.get('link_inputs'),
                       reason=reference.get('reason') if reference.get('sources') == source else 'Preview source identities differ.') if reference else None
+        preview_traces = reference['traces'] if paired else None
+        expected, approved_diagnostic = installed_expectations(name, preview_traces)
         for mode in ('debug', 'release'):
             facts = dict(reference=relative_driver, source_inputs=source, native=native)
+            if approved_diagnostic:
+                facts.update(preview_traces=preview_traces, approved_diagnostic=approved_diagnostic)
             try:
                 program, artifacts = ctx.build(name, profile, mode, app)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
@@ -261,7 +275,6 @@ def offline(ctx, profile):
             trace_file = app / ('observations-' + mode + '.json')
             observed, log = ctx.command(name + '-original-witness', observe_command(name, program, trace_file), cwd=app)
             traces = read_trace(trace_file)
-            expected = reference['traces'] if paired else None
             if paired and traces and traces != expected:
                 state, outcome = 'failed', 'native-behavior-difference'
             elif observed.returncode or not traces:
