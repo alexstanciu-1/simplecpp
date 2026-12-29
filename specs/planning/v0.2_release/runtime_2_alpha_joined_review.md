@@ -930,6 +930,15 @@ library, with archive-only JSON linkage. All 70 allocation denials leave
 zero live blocks. The stock JSON publication remains
 `e599b98cc82cd46ac10cecdc6d448e0f267b5860593f43edd6aa5f5be01c214c`.
 
+The normal packed-history SDK qualifies associative mysqli fetch for raw
+column names, duplicate replacement in original key order, binary and null
+cells, and cursor position shared with packed fetch. Installed and detached
+Debug and Release match the native fixture. Three injected denials preserve
+the destination and release the partial row. Packed and typed predecessors
+replay under their matching profile before restoring the joined pin
+`3ffbf802095887610913b78e2a012058ca61819f88dc54f58da8c4926bfe0a38`.
+[Associative MySQLi evidence](runtime_2_mysqli_boxed_assoc.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

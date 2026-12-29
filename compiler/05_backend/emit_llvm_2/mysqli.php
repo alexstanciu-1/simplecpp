@@ -150,6 +150,18 @@ trait Llvm2_MySqli
 
 	private function mysqli_connector(lowered_runtime_call $step, string $id): string
 	{
+		if ($step->operation === 'mysqli.boxed_store_column') {
+			if (!inline_box_type_definition::has_private_materialized() || $step->result !== null
+				|| array_column($step->arguments, 'kind') !== ['dynamic_ref', 'string', 'dynamic']) {
+				throw new \LogicException('Unqualified Runtime 2 mysqli result column');
+			}
+			$this->private_boxed_tables();
+			[$row, $name, $value] = array_map(static fn(lowered_runtime_argument $arg) => self::operand($arg->value), $step->arguments);
+			// Column names enter the string-key path without source subscript normalization.
+			return "  $id.value = load %boxed.value, ptr $value\n"
+				. "  $id.state = call i64 @boxed.set(ptr $row, i1 false, i1 true, i1 false, i1 false, i64 -1, ptr $name, %boxed.value $id.value)\n"
+				. $this->private_boxed_check("$id.state", $id);
+		}
 		if ($step->operation === 'mysqli.boxed_result_mode' && !$step->arguments && $step->result?->type === 'i64') {
 			$enabled = (int)inline_box_type_definition::has_private_materialized();
 			return "  store i64 $enabled, ptr " . self::operand($step->result) . "\n";
@@ -175,7 +187,7 @@ trait Llvm2_MySqli
 			'mysqli.buffered_bytes' => [['int', 'int', 'int', 'int_ref'], 'string'],
 			'mysqli.buffered_classify' => [['int', 'string', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader' => [['int', 'int_ref'], 'i64'],
-			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string', 'mysqli.direct_string' => [['int', 'int'], 'string'],
+			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string', 'mysqli.direct_string', 'mysqli.buffered_name' => [['int', 'int'], 'string'],
 			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.bound_execute',
 			'mysqli.batch_column_new', 'mysqli.batch_array_size' => [['int', 'int'], 'i64'],
 			'mysqli.batch_column_null', 'mysqli.batch_bulk_drop' => [['int', 'int'], null],
@@ -225,7 +237,7 @@ trait Llvm2_MySqli
 				$arguments[] = "$type " . self::operand($value);
 			}
 		}
-		$counted = in_array($step->operation, ['mysqli.stmt_reader_name', 'mysqli.stmt_reader_bytes', 'mysqli.stmt_typed_string', 'mysqli.direct_string', 'mysqli.buffered_bytes'], true);
+		$counted = in_array($step->operation, ['mysqli.stmt_reader_name', 'mysqli.stmt_reader_bytes', 'mysqli.stmt_typed_string', 'mysqli.direct_string', 'mysqli.buffered_bytes', 'mysqli.buffered_name'], true);
 		if ($counted) {
 			$text .= "  $id.length.slot = alloca i64, align 8\n";
 			$types[] = 'ptr';

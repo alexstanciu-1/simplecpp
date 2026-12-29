@@ -808,12 +808,15 @@ A selected row runs through ordinary prepared execution. The bulk
 mode before releasing its temporary bind arrays.
 
 On an explicitly selected materialized v5 SDK, the mysqli publisher also
-installs PHP `mysqli_result::fetch_row()` and general `db_fetch_row`.
-They return a packed `dynamic` row or boxed null at exhaustion. Query and
-prepared results capture typed cells and own their text bytes before delivery.
-Aliases advance one shared position, and fetched values survive connection
-and statement close. The [boxed row qualifier](qualification/mysqli/boxed_row/check.py)
-compares direct and prepared rows with the native preview.
+installs PHP `mysqli_result::fetch_row()` and `fetch_assoc()` and their
+general names `db_fetch_row` and `db_fetch_assoc`. They return packed and
+associative `dynamic` rows respectively, or boxed null at exhaustion.
+Query and prepared results capture typed cells, column names and counted
+value bytes before delivery. Aliases advance one shared position, and
+fetched values survive connection and statement close. The
+[packed](qualification/mysqli/boxed_row/check.py) and
+[associative](qualification/mysqli/boxed_assoc/check.py) qualifiers compare
+direct and prepared rows with the native preview.
 
 ## Public launcher proof
 

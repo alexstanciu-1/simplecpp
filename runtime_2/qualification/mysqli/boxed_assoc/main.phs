@@ -1,0 +1,53 @@
+function check_assoc(dynamic $row, int $number): void {
+    if (!is_array($row) || count($row) !== 7) { throw new Exception("wrong associative column count"); }
+    $i = 0;
+    $labels vector<string> = ["0", "dup", "bin", "01", "null_value", "4294967295", "ordinary"];
+    foreach ($row as $key => $value) {
+        if (!is_string($key) || (string)$key !== $labels[$i]) { throw new Exception("wrong raw key order"); }
+        if ($i === 0 && (!is_int($value) || (int)$value !== $number + 10)) {
+            throw new Exception("numeric string duplicate did not retain the last value");
+        }
+        if ($i === 5 && !is_null($value)) { throw new Exception("missing nullable wide numeric key"); }
+        ++$i;
+    }
+    $binary = "a\0" . str_repeat("x", 257) . chr(255);
+    if (!is_null($row[0]) || !is_null($row["0"]) || !is_int($row["dup"]) || (int)$row["dup"] !== $number + 72
+        || !is_string($row["bin"]) || (string)$row["bin"] !== $binary || !is_null($row["null_value"])
+        || (string)$row["01"] !== "lead" || (string)$row["ordinary"] !== "done") { throw new Exception("wrong associative value"); }
+}
+
+function check_packed(dynamic $row, int $number): void {
+    if (!is_array($row) || count($row) !== 9 || !is_int($row[0]) || (int)$row[0] !== $number
+        || (int)$row[1] !== 123 || (int)$row[5] !== $number + 72 || (int)$row[6] !== $number + 10) {
+        throw new Exception("wrong packed position");
+    }
+}
+
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "test", 0, $cli[1]);
+if ($db->connect_errno !== 0) { return 61; }
+$sql = "SELECT id AS `0`, 123 AS dup, CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS bin, 'lead' AS `01`, NULL AS null_value, id+72 AS dup, id+10 AS `0`, NULL AS `4294967295`, 'done' AS ordinary FROM (SELECT 1 AS id UNION ALL SELECT 2 UNION ALL SELECT 3) AS numbers ORDER BY id";
+$direct mysqli_result = $db->query($sql);
+$stmt mysqli_stmt = $db->prepare($sql);
+if (!$stmt->execute()) { return 62; }
+$prepared mysqli_result = $stmt->get_result();
+if (!$stmt->execute()) { return 63; }
+$repeated mysqli_result = $stmt->get_result();
+$stmt->close();
+$db->close();
+if ($direct->num_rows !== 3 || $prepared->num_rows !== 3 || $repeated->num_rows !== 3) { return 64; }
+
+$direct_alias = $direct;
+check_packed($direct_alias->fetch_row(), 1);
+$detached = db_fetch_assoc($direct);
+check_assoc($detached, 2);
+check_assoc($direct_alias->fetch_assoc(), 3);
+if (!is_null($direct->fetch_assoc()) || !is_null(db_fetch_row($direct_alias))) { return 65; }
+$prepared_alias = $prepared;
+check_assoc($prepared_alias->fetch_assoc(), 1);
+check_packed(db_fetch_row($prepared), 2);
+check_assoc(db_fetch_assoc($prepared_alias), 3);
+if (!is_null(db_fetch_assoc($prepared))) { return 66; }
+check_assoc($repeated->fetch_assoc(), 1);
+check_assoc($detached, 2);
+echo "raw|string|duplicate|binary|null|alias|mixed-fetch|detached";

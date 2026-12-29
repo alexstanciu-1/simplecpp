@@ -844,6 +844,7 @@ final class type_availability
 			'boxed_real'=>[[$word], type_float64::instance(), 0, 0],
 			'buffered_width'=>[[$word], $word, 0, 0],
 			'buffered_type'=>[[$word, $word], $word, 0, 0],
+			'buffered_name'=>[[$word, $word], $text, 0, 0],
 			'buffered_next'=>[[$word], $word, 0, 0],
 			'buffered_bytes'=>[[$word, $word, $word, $word], $text, 0, 8],
 			'buffered_classify'=>[[$word, $text, $word], $word, 2, 4],
@@ -919,6 +920,13 @@ final class type_availability
 		}
 		$this->runtime_mysqli_engine['func:db_failure'] = new runtime_function('db_failure', [$text], type_registry::exception(),
 			'exception.originless', '', const_reference_mask: 1, synchronous_reader: true);
+		if (inline_box_type_definition::has_private_materialized()) {
+			$dynamic = library_value::dynamic_box->canonical(true);
+			$this->runtime_mysqli_engine['func:db_boxed_store_column'] = new runtime_function('db_boxed_store_column',
+				[$dynamic, $text, $dynamic], type_void::instance(), 'mysqli.boxed_store_column', '',
+				reference_mask: 1, const_reference_mask: 6, borrowed_local: 1,
+				synchronous_reader: true, service_name: 'mysqli-connector-companion');
+		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-mysqli');
 	}
 
@@ -984,7 +992,7 @@ final class type_availability
 				default => null,
 			},
 			'mysqli_result' => match ($surface) {
-				'method' => $name === 'fetch_row' ? 'db_fetch_row' : null,
+				'method' => in_array($name, ['fetch_row', 'fetch_assoc'], true) ? 'db_' . $name : null,
 				'field' => $name === 'num_rows' ? 'db_result_num_rows' : null,
 				default => null,
 			},

@@ -60,7 +60,8 @@ class PreparedMySqliRows {
     public function capture_buffered(int $result): void {
         $width = db_native_buffered_width($result);
         for ($i = 0; $i < $width; ++$i) {
-            $column PreparedMySqliColumn = ["name"=>"", "type"=>db_native_buffered_type($result, $i)];
+            $name = db_native_buffered_name($result, $i);
+            $column PreparedMySqliColumn = ["name"=>move($name), "type"=>db_native_buffered_type($result, $i)];
             $this->columns[] = $column;
         }
         for ($row = db_native_buffered_next($result); $row !== 0; $row = db_native_buffered_next($result)) {

@@ -879,7 +879,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 mysqli exports');
 		$records = ['mysqli'=>['storage'=>Library_Opaque_Record::STORAGE], 'mysqli_result'=>['storage'=>Library_Opaque_Record::STORAGE]];
 		$count = count($package->exports);
-		$boxed_rows = $count === 59 && inline_box_type_definition::has_private_materialized();
+		$boxed_rows = in_array($count, [59, 60], true) && inline_box_type_definition::has_private_materialized();
 		if ($count >= 35) $records['mysqli_stmt'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($count >= 28) $records[Library_Inline_Record::MYSQLI_STATUS] = Library_Inline_Record::MYSQLI_STATUS_HEADER;
 		if ($count >= 46) {
@@ -923,6 +923,7 @@ final class Authored_Roles
 			'db_result_num_rows'=>[[$rows], ['result'], $word, 1],
 		];
 		if ($boxed_rows) $operations['db_fetch_row'] = [[$rows], ['result'], library_value::dynamic_box->canonical(true), 1];
+		if ($count === 60) $operations['db_fetch_assoc'] = [[$rows], ['result'], library_value::dynamic_box->canonical(true), 1];
 		if ($count >= 28) {
 			$status = $package->nominal_headers[Library_Inline_Record::MYSQLI_STATUS]->declaration_nodes[0]->definition;
 			$operations['db_transaction_status'] = [[$db], ['db'], $status, 1];

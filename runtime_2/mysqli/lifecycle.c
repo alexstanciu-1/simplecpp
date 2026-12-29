@@ -136,6 +136,12 @@ static struct scpp_mysqli_prepared_reader *prepared_reader(int64_t token) {
     return (struct scpp_mysqli_prepared_reader *)(uintptr_t)token;
 }
 
+static const char *result_column_name(MYSQL_RES *result, int64_t index, int64_t *length) {
+    const MYSQL_FIELD *field = &mysql_fetch_fields(result)[index];
+    *length = field->name_length;
+    return field->name;
+}
+
 static void release_prepared_reader(struct scpp_mysqli_prepared_reader *reader) {
     if (reader->metadata) mysql_free_result(reader->metadata);
     if (reader->columns) {
@@ -231,9 +237,7 @@ int64_t scpp_mysqli_stmt_reader_real_bits(int64_t token, int64_t index) {
 }
 
 const char *scpp_mysqli_stmt_reader_name(int64_t token, int64_t index, int64_t *length) {
-    MYSQL_FIELD *field = &mysql_fetch_fields(prepared_reader(token)->metadata)[index];
-    *length = field->name_length;
-    return field->name;
+    return result_column_name(prepared_reader(token)->metadata, index, length);
 }
 
 /* Copy a complete long cell into storage owned by the active reader. */
@@ -426,6 +430,10 @@ int64_t scpp_mysqli_buffered_width(int64_t token) { return mysql_num_fields(buff
 
 int64_t scpp_mysqli_buffered_type(int64_t token, int64_t index) {
     return mysql_fetch_fields(buffered_result(token))[index].type;
+}
+
+const char *scpp_mysqli_buffered_name(int64_t token, int64_t index, int64_t *length) {
+    return result_column_name(buffered_result(token), index, length);
 }
 
 int64_t scpp_mysqli_buffered_next(int64_t token) {
