@@ -1959,9 +1959,19 @@ in Debug and Release. Both the composed replay and the worker's source
 pin `ecd5f85f1` pass 145 allocation denials per mode, preserving the prior
 value and releasing each completed row once with zero live allocations.
 Native preview rejects the exact nested-vector field, so this witness
-establishes Runtime 2 behavior only. Inline-root vectors and recursive authored
-cleanup still need their own lifetime qualification.
+establishes Runtime 2 behavior only.
 [Nested JSON vector qualifier](../../../runtime_2/qualification/json_reader/nested_vector_check.py)
+
+On `c632aef7f`, `take` consumes the payload of a fresh checked result
+when its existing layout supports move and staged replacement. A retained
+result still supports repeated copies. The joined SDK passes inline and
+class-owned JSON vector growth, late row failure, trailing-byte rejection
+and pull-reader cleanup. Each installed mode passes 116 inline-root and 118
+class-owned allocation denials, with prior destinations preserved and zero
+live allocations. The five unchanged JSON outcomes also pass in both modes.
+Native preview rejects the exact inline vector schema. Recursive authored
+cleanup remains a separate parity gap.
+[Inline JSON vector qualifier](../../../runtime_2/qualification/json_reader/inline_vector_check.py)
 
 The focused Webview replay on the relocated `8cb6efa3a` packed Wide SDK
 passes Webview-only and combined UI/Webview selection in Debug and Release
@@ -1994,6 +2004,18 @@ observations and zero live acquisitions. The caller emits the 4,120-byte,
 8-byte-aligned physical descriptor and links the detached archive without
 application C++ or fallback.
 [Installed heap staging qualifier](../../../runtime_2/qualification/installed_generic_heap/check.py)
+
+On `abeceed29`, managed MySQLi callback and virtual dispatch transport reuse
+the verified single-owner record layout, owned capture environment and typed
+result slot. The joined packed SDK and both native preview backends pass all
+seven Unix-socket cases of the unchanged fixture. Its C++-flavor source unit
+is lowered to LLVM IR. The manifests link mysqli publication
+`0b815439ff14b6915d6b4401d78005d46fa534801f3294fb7a8654855f07c0b7`
+without application C++ or fallback. Both modes also reject a malformed
+callback signature and recover the previous build. On worker source
+`ae1bda26d`, both injected capture acquisitions preserve the prior statement.
+The optional TCP default-endpoint case remains open.
+[Installed MySQLi qualifier](../../../runtime_2/qualification/mysqli/frozen_check.py)
 
 The separate installed Numeric module fixture matches all 15 outcomes in
 both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
