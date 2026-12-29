@@ -1,0 +1,24 @@
+enum Reading {
+    case Missing;
+    case Measured(int);
+    case Enabled(bool);
+}
+
+function mark_index(segment<int> $trace, int $digit, int $index): int {
+    $trace[0] = $trace[0] * 10 + $digit;
+    return $index;
+}
+
+function copy_within(segment<Reading> $values, segment<int> $trace, int $left, int $right): int {
+    $values[mark_index($trace, 1, $left)] = $values[mark_index($trace, 2, $right)];
+    return count($values);
+}
+
+function copy_between(segment<Reading> $out, read_segment<Reading> $in, segment<int> $trace): int {
+    $out[mark_index($trace, 1, 0)] = $in[mark_index($trace, 2, 0)];
+    return count($out);
+}
+
+function observe(read_segment<int> $values): int {
+    return count($values);
+}

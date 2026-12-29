@@ -31,6 +31,15 @@ NESTED = (
     (1, b'24:8:8|11:1|8:42|13:1|99', b'Segment index\n'),
     (0, b'1|13|13:8', b''),
 )
+REPLACEMENT = (
+    (0, b'12|-1:-1:0|4:-1|3', b''),
+    (1, b'1|4:-1:0|4:-1|99', b'Segment index\n'),
+    (1, b'12|4:-1:0|4:-1|99', b'Segment index\n'),
+    (0, b'12|4:-1:0|4:-1|3', b''),
+    (1, b'0|4:-1:0|4:-1|99', b'Overlapping read and write segments\n'),
+    (0, b'12|0:-1:0|4:-1|1', b''),
+    (0, b'12|4:4:0|4:-1|3', b''),
+)
 
 
 def compare(sdk, work, checkout, archive, clang, pin, fixture, expected, layout):
@@ -74,6 +83,10 @@ def qualify(stage, work, checkout, archive, clang):
         b'%r_Row, ptr null, i32 0, i32 1) to i64), ptr @physical.r_Reading',
     ))
 
+    compare(sdk, work, checkout, archive, clang, pin, 'read_enum_replacement', REPLACEMENT, (
+        b'getelementptr %r_Reading, ptr ', b'load %r_Reading', b'store %r_Reading',
+    ))
+
     blocked = (
         ('read_heap_enum', 'read_segment<Reading>', 'case Measured(string);',
          'return count($values);', b'Segment requires isolated inline elements'),
@@ -82,9 +95,8 @@ def qualify(stage, work, checkout, archive, clang):
         ('worker_match', 'read_segment<Reading>', 'case Measured(int);',
          'return match ($values[0]) { Reading::Missing => 0, Reading::Measured($n) => $n };',
          b'MT safety: unsupported operation scpp\\compiler\\ast_match_expression'),
-        ('worker_replace', 'segment<Reading>', 'case Measured(int);',
-         '$values[0] = $values[1]; return count($values);',
-         b'Unsupported scalar lowering: scpp\\compiler\\ast_index_assignment'),
+        ('readonly_worker_replace', 'read_segment<Reading>', 'case Measured(int);',
+         '$values[0] = $values[1]; return count($values);', b'Cannot write through a read-only segment'),
         ('nested_heap_enum', 'read_segment<Row>', 'case Measured(string);',
          'return count($values);', b'Segment requires isolated inline elements'),
     )
@@ -105,7 +117,7 @@ echo mt_join(size(segment($rows, 0, 0)))[0];
                              manifest, work / ('native-' + name)], check=False)
         assert native_denial.returncode == 1 and diagnostic in native_denial.stderr, native_denial
 
-    print(f'Enum vector and hash grants matched native in {(len(EXPECTED) + len(NESTED)) * 4} runs with worker provider {pin}.')
+    print(f'Enum vector and hash grants matched native in {(len(EXPECTED) + len(NESTED) + len(REPLACEMENT)) * 4} runs with worker provider {pin}.')
 
 
 if __name__ == '__main__':

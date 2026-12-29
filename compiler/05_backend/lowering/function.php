@@ -972,9 +972,11 @@ final class Scalar_Function_Lowering
 				}
 				if ($statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
 				if ($element instanceof record_type_definition) {
-					if ($this->function->signature->caller_vector_segment && $element->declaration instanceof ast_payload_enum_declaration)
-						Scalar_Lowering::unsupported($statement);
 					$layout = $this->declarations->layout($element, $this->function);
+					if ($this->function->signature->caller_vector_segment
+						&& $element->declaration instanceof ast_payload_enum_declaration
+						&& (!$layout->inert_words() || !$layout->composed_range || ($layout->fields['case_tag'] ?? null) !== 'i64'))
+						Scalar_Lowering::unsupported($statement);
 					if (!$layout->scalar_fields_only($this->function->layouts, $this->function->signature->caller_vector_segment))
 						Scalar_Lowering::unsupported($statement);
 					$receiver = $this->reference($statement->receiver);
