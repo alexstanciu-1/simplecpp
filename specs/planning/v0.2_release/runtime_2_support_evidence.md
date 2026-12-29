@@ -1078,3 +1078,23 @@ and Release, with 42 allocation denials per mode, zero live blocks,
 and matching warm and fresh LLVM.
 [Composed Core and Wide evidence](/tmp/scpp-r2-keyed-expired-joined.fsFzbsrq)
 · [Frozen expiry comparison](/tmp/scpp-r2-h02-keyed-expired.fVYUa3Ro)
+
+### Keyed unique-owner handoff
+
+At `979b04a83eddf9614fd32f2190d38b20126b3460`, installed Core and
+Wide Debug and Release passed the keyed unique-owner handoff
+qualifier. The cursor stages its key before evaluating the value call.
+A failure preserves the caller's previous key and value. Written
+argument order determines whether a moved owner retires before the
+producer finally or the frame owner retires afterward. The installed
+Wide expired-identity, owned capture and pinned sparse regressions
+passed. The two SDK catalogs and 342 verified inputs were unchanged.
+
+The independent `b7ae9c2b5` replay matched six cases on both frozen
+preview backends and passed LLVM verification, ASan, UBSan and
+LeakSanitizer. An injected staged-key allocation failure skipped both
+call arguments, ran the finalizers and retired the unique owner once.
+The unchanged H02 fixture reaches `frame_labels` at line 890 in both
+installed modes.
+[Composed Core and Wide evidence](/tmp/scpp-r2-key-argument-joined.cAnjLnAC)
+· [Frozen comparisons and fault replay](/tmp/scpp-r2-h02-key-argument.dR6vSonO)
