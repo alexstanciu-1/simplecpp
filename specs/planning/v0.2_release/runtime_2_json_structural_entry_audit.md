@@ -80,6 +80,19 @@ Alpha approves extending existing v2 metadata through a verified compact
 vector of nullable selector rows. Reject incompatible archive metadata before
 linking. Preserve the existing source selector syntax and identity rules.
 
+## Joined qualification
+
+The implementation landed in `93472fec4`. Installed Wide at `30efc68ac`
+matched ten native outcomes per mode, including omitted, null, and zero
+and a vector growing to 25 heap-backed text rows. Each mode passed 744
+allocation denials during growth and 635 during late-error handling. The
+prior destination survived and the observer finished with no live blocks.
+The old reader denied this detached archive. Seven re-pinned metadata
+mismatches per mode preserved the retained products, and restoring each
+pin recovered the exact build. [Joined log](/tmp/scpp-r2-alpha-30ef.y5f60gun/selectors.log)
+
+## Descriptor and lifetime design
+
 Use the existing v2 storage tag transitively for an owning readonly
 record that contains a compact vector of a qualified v2 element. Start
 with this acyclic element closure: scalar and owned text fields,

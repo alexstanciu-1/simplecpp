@@ -119,7 +119,20 @@ destination. The installed qualifier exercises both waits, replacement,
 and cancellation after either the producer or relay owns a staged error.
 The destructor trace checks exactly-once retirement at each edge.
 
-H03 remains open for the remaining async carriers and inputs.
+Joined `30efc68ac` delivers direct `shared<T>` and `weak<T>` record handles
+through the existing eight-byte owner layouts and typed staging. The
+installed tests execute the original frozen owner producers and cover
+named and moved returns, shared identity, empty handles, weak expiration,
+and replacement or wait failure while a finalizer is suspended. The prior
+destination survives and the allocation observer finishes with no live
+blocks. Composed owner results and checked unique still need separate
+qualification.
+
+The exact H03 replay at `30efc68ac` matches the original generator fixture
+in both modes. The async fixture now reports 15 diagnostics per mode,
+down from 17 at `765116f2a`. Inline and class-backed value records, vectors,
+hashes, one by-value hash input, and checked unique results remain open.
+[Joined H03 replay](/tmp/scpp-r2-alpha-30ef.y5f60gun/h03/report.json)
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·

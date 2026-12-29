@@ -2965,6 +2965,11 @@ by this change.
   rejection, and restoring the original publication. The staged executable
   and authored skip helper are covered by exact candidate attestation.
   [SDK workflow](../../../runtime_2/README.md#installed-typed-selector-libraries)
+  Joined `93472fec4` propagates existing v2 metadata through a verified
+  compact vector of selected nullable integer rows. The detached qualifier
+  checks the exact 56-byte element stride, heap-text retirement and prior
+  output preservation under allocation denial, old-reader rejection, and
+  warm recovery from mismatched metadata. [Nullable vector-row qualifier](../../../runtime_2/qualification/selector_customer/README.md)
 - Close required capability and provider gaps against the preview matrix.
   The capability audit is complete and implementation is underway in the
   sister checkout. At `368792a74` the
