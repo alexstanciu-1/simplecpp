@@ -156,7 +156,8 @@ final class Lowering_Publication
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
 						$private_snapshot = $collection_frame && $capture_type instanceof record_type_definition
 							? $this->cursor_collection_kind($capture_type, $decl) : null;
-						if ($collection_frame && $type->admits_boxed_capture($decl, $capture, $capture_type)) {
+						if ($unit->requirements->provides('scalar-generator') && $capture !== null
+							&& $type->admits_boxed_capture($decl, $capture, $capture_type)) {
 							$private_snapshot = cursor_snapshot_kind::boxed_values;
 						}
 						$borrowed_collection = $collection_frame && $capture_type instanceof shared_record_type_definition

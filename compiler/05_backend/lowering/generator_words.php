@@ -42,14 +42,17 @@ final class generator_boxed_advance
 	public private(set) generator_word_slot $limit;
 	public private(set) generator_target $body;
 	public private(set) generator_target $end;
+	public private(set) bool $keyed;
 
-	public function __construct(string $kind, generator_word_slot $position, generator_word_slot $limit, generator_target $body, generator_target $end)
+	public function __construct(string $kind, generator_word_slot $position, generator_word_slot $limit, generator_target $body,
+		generator_target $end, bool $keyed)
 	{
 		$this->kind = $kind;
 		$this->position = $position;
 		$this->limit = $limit;
 		$this->body = $body;
 		$this->end = $end;
+		$this->keyed = $keyed;
 	}
 }
 

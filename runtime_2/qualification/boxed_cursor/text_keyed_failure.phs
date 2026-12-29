@@ -1,0 +1,10 @@
+$d dynamic=[7=>true,"second long key is staged before the bad value\0tail"=>"cannot become an int"];
+$value int = 0;
+$old_key = "";
+try {
+	foreach (dynamic_text_keys($d) as $key => $value) {
+		$old_key = $key;
+		echo $key, ":", $value, ";";
+	}
+} catch (Exception $err) { echo "catch"; }
+finally { echo ":", $value, ":", $old_key; }

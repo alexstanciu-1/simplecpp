@@ -174,7 +174,7 @@ trait Llvm2_Text
 	/** Call a prepared provider signature. A failed second append retires the unpublished prefix.
 	 * @param list<string> $args
 	 */
-	private function text_call(string $role, array $args, string $result = '', string $rollback = ''): string
+	private function text_call(string $role, array $args, string $result = '', string $rollback = '', ?\Closure $fail = null): string
 	{
 		$this->text_key();
 		$s = Llvm2_Target::text()['roles'][$role];
@@ -192,7 +192,8 @@ trait Llvm2_Text
 		$id = "%$label";
 		return "  $id = call $name(" . implode(', ', $values) . ")\n" . $layout->check($id)
 			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-			. $rollback . $this->propagate($layout->state($id)) . "$label.ok:\n" . $layout->read($id, $result);
+			. $rollback . ($fail === null ? $this->propagate($layout->state($id)) : $fail($layout->state($id)))
+			. "$label.ok:\n" . $layout->read($id, $result);
 	}
 
 	/** Borrow a sized foreign byte range for a subsequent canonical text copy. */

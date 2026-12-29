@@ -63,12 +63,14 @@ The packed-history SDK admits PHP-flavor `Iterator<int>` and
 `Iterator<int,int>` producers with one required by-value `mixed` or
 `dynamic` parameter and value-only traversal of that parameter. An explicit
 integer yield key uses the existing checked cursor outputs and may be
-discarded by the consumer. A private shared snapshot owns the capture and
-the reached boxed row using the ordinary boxed field lifetime. Mixed copies preserve
-their value across caller mutation. Dynamic aliases continue sharing live
-rows, bounded by the initial extent. Row conversion completes before the
-caller's destination changes. Early close, exhaustion and failed advance
-drain active producer cleanup before releasing the capture.
+discarded by the consumer. The focused `Iterator<int,string>` slice accepts
+keyed traversal with `yield (string)$key => (int)$item`, reusing the existing
+owned text output slot. A private shared snapshot owns the capture and the
+reached boxed row. A text-key producer also has a managed reached key.
+Mixed copies preserve their value across caller mutation. Dynamic aliases
+continue sharing live rows, bounded by the initial extent. Early close,
+exhaustion and failed advance drain producer cleanup before releasing
+the capture.
 
 The frozen `boxed_delivery` source runs with its ordinary numeric grant.
 Run `python3 -B runtime_2/qualification/boxed_cursor/check.py RELOCATED_SDK NEW_WORK_DIRECTORY`
@@ -76,13 +78,17 @@ for both installed modes, cross-source lifetime and diagnostic traces,
 compiler edit and recovery, exact archive checks and counted failure
 cleanup. The focused traces agree with both preview backends, including
 the caller's previous value and both `finally` effects after failure.
-The producer can yield repeated or signed integer keys independently of
-the source table's keys. Both native preview backends accept counted string
-keys obtained by `(string)$key` inside keyed boxed traversal. The installed
-path still needs a reached boxed key slot and an owned string key stage.
-The stage must be discarded on failed value conversion and committed
-only after both outputs are ready. Both preview
-backends deny directly casting the traversed boxed key to an integer.
+A producer can yield repeated or signed integer keys independently of
+the source table's keys. The string key is converted in written order
+before the row value, even when the consumer discards keys. A separate
+owned temporary holds counted key bytes, including embedded NUL. The
+temporary moves to the existing text output only after the value
+conversion succeeds. On failure it is released before producer cleanup,
+and the caller keeps its prior value. A marker-armed allocation denial
+in each preview backend and Runtime 2 preempts the wrong-kind value
+diagnostic. The previews print `allocation failed` and Runtime 2 prints
+`allocation_failed`. Both preview backends deny directly casting the
+traversed boxed key to an integer.
 The relocated stage used compiler inventory
 `f99f1e0b11b98e8658bea0cfe85e4ce70f818551a4f4b0a7e19713c7c2d7a2ec`
 and its ambient fields interface

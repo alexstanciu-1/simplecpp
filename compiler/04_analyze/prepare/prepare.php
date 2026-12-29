@@ -1291,7 +1291,8 @@ final class Preparation
 			$producer = $capture instanceof ast_parameter_declaration && $function instanceof ast_function_declaration
 				&& generator_type_definition::produces($function) && ($iterator = $function->return_type_def()) instanceof generator_type_definition
 				&& $iterator->admits_boxed_capture($function, $capture, $source_type)
-				&& $statement->value::class === ast_produced_binding::class && $statement->key === null && !$statement->keys_only;
+				&& $statement->value::class === ast_produced_binding::class && !$statement->keys_only
+				&& ($statement->key === null || $iterator->iteration_key_type() === type_string::instance());
 			if ($source->flavor !== flavor::php || ($suspended && !$producer) || !$statement->source_value instanceof ast_name_expression) {
 				throw new diagnostic($source, $statement->byte_start(), 'Private boxed table traversal requires a named synchronous PHP-flavor collection');
 			}

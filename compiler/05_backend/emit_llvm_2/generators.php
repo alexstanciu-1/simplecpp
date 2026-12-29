@@ -151,6 +151,11 @@ IR;
 		$text = $this->cursor_drain($generator, $name, $frame);
 		$text .= "define {i64, i64} @fn_Q_cursor_next_$name(ptr %frame, ptr %out$key_output) {\nentry:\n"
 			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n";
+		if ($generator->contract->key_type === 'string') {
+			$key_slot = $this->buffer_type($this->text_key());
+			$ops = $this->text_ops();
+			$text .= "  %key.stage = alloca $key_slot, align 8\n  call void $ops.init(ptr %key.stage)\n";
+		}
 		if ($generator->contract->capture_type !== null) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 			if (!$collection) $text .= "  %capture = load i64, ptr %input\n";
@@ -186,7 +191,10 @@ IR;
 					continue;
 				}
 				if ($step instanceof generator_key) {
-					$key = $this->cursor_local_word($step->value, $name, "key.$id", $text);
+					if ($step->value instanceof generator_box_key) {
+						$text .= $this->cursor_boxed_key($step->value, $name, $id);
+						$key = '%key.stage';
+					} else $key = $this->cursor_local_word($step->value, $name, "key.$id", $text);
 					continue;
 				}
 				if ($step instanceof generator_operation && $step->signature->void) {
@@ -258,14 +266,14 @@ IR;
 	{
 		if (is_int($value)) return (string)$value;
 		if ($value instanceof generator_box_integer) {
-			$text .= $this->cursor_boxed_slot($value->kind, $id, 'current');
+			$text .= $this->cursor_boxed_slot($value->kind, $name, $id, 'current');
 			$guard = fn(string $valid, string $message): string => $this->cursor_guard($valid, $message, $name, substr($valid, 1));
 			$text .= $this->inline_box_to_int($this->inline_box_type($value->kind), "%box.slot.$id", "%word.$id",
 				type_registry::INLINE_BOXED_SCALARS['tags'], guard: $guard);
 			return "%word.$id";
 		}
 		if ($value instanceof generator_boxed_limit) {
-			$text .= $this->cursor_boxed_slot($value->kind, $id, 'items')
+			$text .= $this->cursor_boxed_slot($value->kind, $name, $id, 'items')
 				. "  %word.$id = call i64 @boxed.limit(ptr %box.slot.$id)\n"
 				. "  %valid.$id = icmp sge i64 %word.$id, 0\n"
 				. $this->cursor_guard("%valid.$id", 'boxed_expected_container', $name, $id);
@@ -291,10 +299,10 @@ IR;
 	}
 
 	/** Project the stored box from the active frame's ordinary private snapshot. */
-	private function cursor_boxed_slot(string $kind, string $id, string $field): string
+	private function cursor_boxed_slot(string $kind, string $name, string $id, string $field): string
 	{
 		$this->private_boxed_tables();
-		$layout = lowered_cursor_contract::boxed_snapshot($kind);
+		$layout = lowered_cursor_contract::boxed_snapshot($kind, $this->cursor_plan($name)->key_type === 'string');
 		$type = $this->record_type($layout);
 		return "  %box.owner.$id = load ptr, ptr %input\n"
 			. "  %box.payload.$id = getelementptr %control, ptr %box.owner.$id, i32 1\n"
@@ -303,22 +311,51 @@ IR;
 
 	private function cursor_boxed_advance(generator_boxed_advance $step, string $name, string $id): string
 	{
-		return $this->cursor_boxed_slot($step->kind, "$id.items", 'items')
-			. $this->cursor_boxed_slot($step->kind, "$id.current", 'current')
+		$key = $step->keyed ? "%box.slot.$id.key" : 'null';
+		return $this->cursor_boxed_slot($step->kind, $name, "$id.items", 'items')
+			. $this->cursor_boxed_slot($step->kind, $name, "$id.current", 'current')
+			. ($step->keyed ? $this->cursor_boxed_slot($step->kind, $name, "$id.key", 'key') : '')
 			. "  %limit.$id = load i64, ptr %local.word.{$step->limit->index}\n"
-			. "  %ready.$id = call i64 @boxed.next(ptr %box.slot.$id.items, ptr %local.word.{$step->position->index}, i64 %limit.$id, ptr %box.slot.$id.current, ptr null)\n"
+			. "  %ready.$id = call i64 @boxed.next(ptr %box.slot.$id.items, ptr %local.word.{$step->position->index}, i64 %limit.$id, ptr %box.slot.$id.current, ptr $key)\n"
 			. "  %valid.$id = icmp sge i64 %ready.$id, 0\n"
 			. $this->cursor_guard("%valid.$id", 'boxed_expected_container', $name, $id)
 			. "  %reached.$id = icmp ne i64 %ready.$id, 0\n"
 			. "  br i1 %reached.$id, label %resume.{$step->body->state}, label %resume.{$step->end->state}\n";
 	}
 
+	/** Stage the canonical spelling before evaluating the yielded row value. */
+	private function cursor_boxed_key(generator_box_key $key, string $name, string $id): string
+	{
+		$type = $this->inline_box_type($key->kind);
+		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
+		return $this->cursor_boxed_slot($key->kind, $name, $id, 'key')
+			. "  %key.box.$id = load $type, ptr %box.slot.$id\n"
+			. "  %key.tag.$id = extractvalue $type %key.box.$id, 0\n  %key.word.$id = extractvalue $type %key.box.$id, 1\n"
+			. "  switch i64 %key.tag.$id, label %key.invalid.$id [i64 {$tags['string']}, label %key.text.$id i64 {$tags['int64']}, label %key.number.$id]\n"
+			. "key.invalid.$id:\n" . $this->cursor_fail($name, "$id.key.invalid", self::diagnostic('boxed_scalar_kind'))
+			. "key.text.$id:\n  %key.owner.$id = inttoptr i64 %key.word.$id to ptr\n"
+			. "  %key.payload.$id = getelementptr %control, ptr %key.owner.$id, i32 1\n"
+			. $this->text_call('append_text', ['%key.stage', "%key.payload.$id"], fail: fn(string $status): string => $this->cursor_fail($name, "$id.key.text", $status))
+			. "  br label %key.done.$id\nkey.number.$id:\n"
+			. $this->text_call('format_decimal', ['%key.stage', "%key.word.$id"], fail: fn(string $status): string => $this->cursor_fail($name, "$id.key.number", $status))
+			. "  br label %key.done.$id\nkey.done.$id:\n";
+	}
+
+	private function cursor_fail(string $name, string $id, string $status): string
+	{
+		$drop = '';
+		if ($this->cursor_plan($name)->key_type === 'string') {
+			$ops = $this->text_ops();
+			$drop = "  call void $ops.drop(ptr %key.stage)\n";
+		}
+		return $drop . "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
+			. $this->cursor_advance_failed($name, $id);
+	}
+
 	private function cursor_guard(string $valid, string $message, string $name, string $id): string
 	{
-		$error = self::diagnostic($message);
 		return "  br i1 $valid, label %guard.ok.$id, label %guard.fail.$id\nguard.fail.$id:\n"
-			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
-			. $this->cursor_advance_failed($name, $id) . "guard.ok.$id:\n";
+			. $this->cursor_fail($name, $id, self::diagnostic($message)) . "guard.ok.$id:\n";
 	}
 
 	/** The byte check finishes before the yielded output or next resume index is published. */
@@ -337,7 +374,9 @@ IR;
 			$storage = 'i8';
 		}
 		if (($key !== null) !== ($contract->key_type !== null)) throw new \LogicException('Invalid cursor key publication');
-		if ($key !== null) $text .= "  store i64 $key, ptr %key.out\n";
+		if ($contract->key_type === 'string') {
+			$text .= $this->transfer(new scalar_place('key.stage', 'string'), '%key.out', true, "%commit.key.$id");
+		} elseif ($key !== null) $text .= "  store i64 $key, ptr %key.out\n";
 		return $text . "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
 	}
 
@@ -383,8 +422,7 @@ IR;
 		}, $step->arguments);
 		return "  $call = call {$layout->type()} $target(" . implode(', ', $arguments) . ")\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %computed.fail.$id, label %computed.ok.$id\ncomputed.fail.$id:\n"
-			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
-			. $this->cursor_advance_failed($name, $id) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
+			. $this->cursor_fail($name, $id, $status) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
 	}
 
 	/** Perform a literal write and drain the producer if the write fails. */

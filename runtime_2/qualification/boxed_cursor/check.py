@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -20,6 +21,10 @@ CASES = (
     ('bad_root', (1, b'mcaller', b'boxed_expected_container\n')),
     ('keyed', (0, b'-7:1;-8:2;-9:3;m11:9;16d', b'')),
     ('keyed_failure', (1, b'11:1;d:1', b'boxed_scalar_kind\n')),
+    ('text_keyed', (0, b'7:1;first long key from the mixed capture\0tail:2;last:3;m|last|4;16d|'
+                       b'first long key from the dynamic capture\0tail', b'')),
+    ('text_keyed_failure', (1, b'7:1;d:1:7', b'boxed_scalar_kind\n')),
+    ('text_keyed_order', (1, b'ARMd:17', b'boxed_scalar_kind\n')),
 )
 MODES = (('debug', ()), ('release', ('--release',)))
 
@@ -56,6 +61,27 @@ def observe(executable, expected):
     assert (result.returncode, result.stdout, result.stderr) == expected, result
 
 
+def audit_allocations(work, generated, name, expected, sanitize):
+    audit = work / f'{name}_allocations'
+    audit.mkdir()
+    (audit / 'gen').symlink_to(generated)
+    probe = rollback.compile_probe(audit, audit, sanitize)
+    if expected[0] == 0:
+        count, output = rollback.run(probe, 0)
+        assert count > 0 and output == expected[1]
+    else:
+        result = run(probe)
+        assert (result.returncode, result.stdout, result.stderr[:-16]) == expected, result
+        count, live = struct.unpack('<qq', result.stderr[-16:])
+        assert count > 0 and live == 0, (count, live)
+    for ordinal in range(1, count + 1):
+        _, output = rollback.run(probe, ordinal)
+    if name == 'text_keyed_order':
+        # The last acquisition is after ARM and before the intentionally invalid value conversion.
+        assert output == expected[1], output
+    print(f'{name}: {count} allocation denials retired all owned values.', flush=True)
+
+
 def qualify(stage, work, sanitize):
     work.mkdir()
     for name, expected in CASES:
@@ -70,16 +96,8 @@ def qualify(stage, work, sanitize):
         for mode, flags in MODES:
             executable, generated = build(stage, project, mode, flags)
             observe(executable, expected)
-            if name in ('lifetime', 'keyed') and mode == 'debug':
-                audit = work / f'{name}_allocations'
-                audit.mkdir()
-                (audit / 'gen').symlink_to(generated)
-                probe = rollback.compile_probe(audit, audit, sanitize)
-                count, output = rollback.run(probe, 0)
-                assert count > 0 and output == expected[1]
-                for ordinal in range(1, count + 1):
-                    rollback.run(probe, ordinal)
-                print(f'{name}: {count} allocation denials retired all owned values.', flush=True)
+            if mode == 'debug' and name in ('lifetime', 'keyed', 'text_keyed', 'text_keyed_failure', 'text_keyed_order'):
+                audit_allocations(work, generated, name, expected, sanitize)
             if name == 'lifetime':
                 original = producer.read_text()
                 producer.write_text(original.replace('echo "m";', 'echo "M";'))

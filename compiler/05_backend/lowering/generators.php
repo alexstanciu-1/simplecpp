@@ -83,9 +83,11 @@ final class lowered_cursor_contract
 
 	/** STATIC METHODS */
 	/** Use ordinary boxed field lifetime for the capture and the row reached by the cursor. */
-	public static function boxed_snapshot(string $kind): lowered_layout
+	public static function boxed_snapshot(string $kind, bool $keyed): lowered_layout
 	{
-		return new lowered_layout('r_Q_cursor_' . $kind, ['items' => $kind, 'current' => $kind], managed_value: true);
+		$fields = ['items' => $kind, 'current' => $kind];
+		if ($keyed) $fields['key'] = $kind;
+		return new lowered_layout(($keyed ? 'r_Q_keyed_cursor_' : 'r_Q_cursor_') . $kind, $fields, managed_value: true);
 	}
 
 	/** Store standard collection records and native string vectors in private frame owners. */
@@ -102,6 +104,7 @@ final class lowered_cursor_frame_plan
 {
 	public private(set) int $size /** uint32 */;
 	public private(set) int $alignment /** uint32 */;
+	public private(set) ?string $key_type;
 	/** @var list<array{kind:string,offset:int,role:string}> */
 	public private(set) array $slots;
 	/** @var list<array{parent:int,kind:string,target:string,fields:list<int>}> */
@@ -111,6 +114,7 @@ final class lowered_cursor_frame_plan
 	public function __construct(lowered_generator $producer)
 	{
 		$this->alignment = 8;
+		$this->key_type = $producer->contract->key_type;
 		$this->slots = [
 			['kind' => 'i32', 'offset' => 0, 'role' => 'resume'],
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
@@ -757,14 +761,15 @@ final class lowered_generator
 		$body = new generator_target($live);
 		$body->state = $advance->state + 1;
 		$end = new generator_target($live);
-		$this->end_state($state, new generator_boxed_advance($kind, $position, $limit, $body, $end));
+		$this->end_state($state, new generator_boxed_advance($kind, $position, $limit, $body, $end, $s->key !== null));
 		$this->boxed_element = $s->value;
+		$this->iteration_key = $s->key;
 		$id = spl_object_id($s);
 		$this->loop_targets[$id] = [$end, $advance];
 		$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $live);
 		$this->goto_state($state, $advance, $inner);
 		$end->state = count($this->states);
-		$this->boxed_element = null;
+		$this->boxed_element = $this->iteration_key = null;
 		unset($this->loop_targets[$id]);
 	}
 
@@ -1034,7 +1039,8 @@ final class lowered_generator
 				&& $this->contract->private_snapshot === cursor_snapshot_kind::boxed_values && $capture !== null
 				&& $s->source_value instanceof ast_name_expression && $s->source_value->local_binding() === $capture
 				&& $s->value::class === ast_produced_binding::class && $s->destination === $s->value
-				&& $s->key === null && !$s->keys_only && $s->conversion === value_conversion::identity) {
+				&& ($s->key === null || $this->contract->key_type === 'string') && !$s->keys_only
+				&& $s->conversion === value_conversion::identity) {
 				$this->boxed_collection_loop($s, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $element === null
 				&& $s->value::class === ast_produced_binding::class
@@ -1283,7 +1289,7 @@ final class lowered_generator
 	public function fits_integer_collection_frame(): bool
 	{
 		if (!$this->contract->collection_frame() || $this->contract->capture_types !== ['shared']
-			|| !in_array($this->contract->key_type, [null, 'i64'], true)
+			|| (!in_array($this->contract->key_type, [null, 'i64'], true) && !$this->boxed_text_key())
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true)
 			|| $this->owner_count() !== (int)$this->contract->borrowed_collection || $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
@@ -1297,8 +1303,10 @@ final class lowered_generator
 				&& ($this->locals[$step->activate - 1] ?? null) === $step->target
 				&& $step->source instanceof generator_owner_value && $step->source->slot === null && $step->source->require) continue;
 			if ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values && $step instanceof generator_boxed_advance
-				&& $this->collection_word_slot($step->position) && $this->collection_word_slot($step->limit)) continue;
-			if ($step instanceof generator_key && !$step->format_integer && $this->collection_word($step->value)) continue;
+				&& (!$step->keyed || $this->boxed_text_key()) && $this->collection_word_slot($step->position)
+				&& $this->collection_word_slot($step->limit)) continue;
+			if ($step instanceof generator_key && !$step->format_integer && ($this->boxed_text_key()
+				? $step->value instanceof generator_box_key && !$step->value->temporary : $this->collection_word($step->value))) continue;
 			if ($step instanceof generator_word_write && $this->collection_word_slot($step->slot)
 				&& ($this->collection_word($step->value) || ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values
 					&& $step->value instanceof generator_boxed_limit))) continue;
@@ -1308,6 +1316,11 @@ final class lowered_generator
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;
+	}
+
+	private function boxed_text_key(): bool
+	{
+		return $this->contract->private_snapshot === cursor_snapshot_kind::boxed_values && $this->contract->key_type === 'string';
 	}
 
 	private function collection_pin(mixed $slot): bool
@@ -1482,10 +1495,6 @@ trait Lowered_Cursors
 			$name = 'r_Q_cursor_' . $kind->value;
 			return $this->function->layouts[$name] ??= new lowered_layout($name, ['items' => $kind->value], managed_value: true);
 		}
-		if ($type instanceof inline_box_type_definition) {
-			$layout = lowered_cursor_contract::boxed_snapshot($type->name);
-			return $this->function->layouts[$layout->name] ??= $layout;
-		}
 		$name = $this->carrier_name($type) ?? throw new \LogicException('Unqualified cursor snapshot');
 		$this->carrier_layout($name);
 		return $this->function->layouts[$name];
@@ -1498,9 +1507,11 @@ trait Lowered_Cursors
 	}
 
 	/** Publish a private value only after all fallible source and allocation work succeeds. */
-	private function cursor_value_snapshot(type_definition $type, ast_expression $source, int $conversion = value_conversion::identity): scalar_place
+	private function cursor_value_snapshot(type_definition $type, ast_expression $source, int $conversion = value_conversion::identity,
+		?lowered_layout $layout = null): scalar_place
 	{
-		$layout = $this->cursor_snapshot_layout($type);
+		$layout ??= $this->cursor_snapshot_layout($type);
+		$this->function->layouts[$layout->name] ??= $layout;
 		$stage = $this->record_layout_slot($layout);
 		if ($type instanceof record_type_definition) $this->initialize_record_value($stage, $source, fresh: true);
 		elseif ($type instanceof vector_type_definition) {
@@ -1522,7 +1533,10 @@ trait Lowered_Cursors
 	private function open_ordered_cursor(ast_call_expression $call, scalar_place $frame, lowered_cursor_contract $contract): void
 	{
 		if (($first = $contract->snapshot_parameter($call->implementation())) !== null) {
-			$owner = $this->cursor_value_snapshot($first->type_def(), $call->arguments[0]);
+			$type = $first->type_def();
+			$layout = $contract->private_snapshot === cursor_snapshot_kind::boxed_values
+				? lowered_cursor_contract::boxed_snapshot($type->name, $contract->key_type === 'string') : null;
+			$owner = $this->cursor_value_snapshot($type, $call->arguments[0], layout: $layout);
 			$this->function->instructions[] = new lowered_cursor_open($frame, $owner, $contract);
 			return;
 		}
