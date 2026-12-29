@@ -540,17 +540,22 @@ trait Lowered_Closures
 			if ($capture->by_reference) return false;
 			$capture_type = $capture->type_def();
 			$application = $capture_type instanceof record_type_definition ? $capture_type->application : null;
-			if (count($e->captures) === 1 && Generic_Policy::compact_buffers() && $application?->origin->standard_family === 'vector'
+			if (Generic_Policy::compact_buffers() && $application?->origin->standard_family === 'vector'
 				&& $application->origin->root()->type_availability->source_collection === 'vector'
 				&& $application->arguments === [type_uint8::instance()] && Lowered_Declarations::managed_record($capture_type)
-				&& $capture_type->supports_value_copy()) return true;
+				&& $capture_type->supports_value_copy()) {
+				$kinds[] = 'vector<uint8>';
+				continue;
+			}
 			$kinds[] = library_collection::authored($capture_type)?->name;
 		}
 		sort($kinds);
 		return in_array($kinds, [
 			['vector<int64>'],
 			['vector<string>'],
+			['vector<uint8>'],
 			['hash<string,string>', 'vector<string>'],
+			['hash<string,string>', 'vector<uint8>'],
 			['hash<string,string>', 'vector<int64>'],
 		], true);
 	}

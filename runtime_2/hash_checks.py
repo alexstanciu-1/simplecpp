@@ -459,7 +459,7 @@ echo "ok";
 try { $text=$alias(9); }
 finally { echo "K",$text; }
 ''', 1, 'FKoriginal output', 'sequence_index_out_of_range\n')
-        source.write_text('''function make_reader():function<string(int)> {
+        pair = '''function make_reader():function<string(int)> {
     $labels vector<int>=[17,36];
     $details hash<string,string>=["a"=>"captured text beyond inline storage:","b"=>"another saved entry"];
     echo "B";
@@ -473,19 +473,22 @@ finally { echo "K",$text; }
     echo "F";
     return $reader;
 }
-''')
-        name = 'escaping_integer_collection_reader'
-        success = 'BFcaptured text beyond inline storage:17|captured text beyond inline storage:36'
-        case(name, setup + '''$first=$alias(0);
+'''
+        byte_pair = (pair.replace('vector<int>=[17,36]', 'vector<byte>=[(byte)17,(byte)252]')
+                     .replace('$labels[0]=42;', '$labels[0]=(byte)42;'))
+        for kind, pair_source, second in [('integer', pair, 36), ('byte', byte_pair, 252)]:
+            source.write_text(pair_source)
+            name = f'escaping_{kind}_collection_reader'
+            success = f'BFcaptured text beyond inline storage:17|captured text beyond inline storage:{second}'
+            case(name, setup + '''$first=$alias(0);
 $again=$alias;
 unset($alias);
 echo $first,"|",$again(1);
 unset($again);
 ''', out=success)
-        # Fail the environment allocation, each hash snapshot acquisition, and the final vector copy.
-        # The probe verifies that cleanup leaves no live allocations in every failure path.
-        verify_rollback(name, range(10, 17), 'B', success)
-        case('escaping_integer_collection_reader_failure', setup + '''
+            # Fail environment allocation, each hash snapshot acquisition, and the final vector copy.
+            verify_rollback(name, range(10, 17), 'B', success)
+            case(name + '_failure', setup + '''
 try { $text=$alias(9); }
 finally { echo "K",$text; }
 ''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
