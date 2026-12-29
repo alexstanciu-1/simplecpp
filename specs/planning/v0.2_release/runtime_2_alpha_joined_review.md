@@ -3094,6 +3094,47 @@ by this change.
   production switch and release remain separate approvals.
 
 
+## Freeze decision at `48ccf3c48`
+
+Hold the Alpha freeze on `48ccf3c489b279e5936241cfec5e9b180c25b47c`.
+Fresh Core and Wide installs verified 342 compiler inputs and the
+regenerated platform metadata. H02 passed all 34 original observations,
+including the successful original ownership program and all seven failure
+inputs in both build modes. The remaining confirmed source failures are in
+the capability workstream.
+[Fresh installed evidence](runtime_2_support_evidence.md#h02-on-freshly-staged-capability-metadata)
+
+The detached `SparseProbe<int,int>` archive repeated nine synchronous
+and four cursor traces in each Core build mode. Mismatched metadata,
+a damaged archive, and rejected source edits preserved both warm
+products. Restoring generation
+`aa2b4c15c02faa313de026bae22ebf1e261323afe9d7a66d0fbf91f8adcf1f8f`
+recovered the original executable bytes and recorded manifest identities.
+The stage attestation matched before and after the replay.
+[Detached sparse replay](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/sparse-detached-review)
+
+| Support row | Freeze requirement |
+| --- | --- |
+| E01 | The installed replay passes 18 of 26 observations. The document collection assignment, callable Element declaration, active-case mixed enum range, and `Detail` exception buffer element fail in both modes. Re-run all original Element cases against the joined fixes. |
+| E06 | The installed replay passes 8 of 10 observations. `keep<?Wide>` fails through both detached and source-local shared generics while a concrete `?Wide` call passes. The original `physical_large` client passed ASan and LeakSanitizer in both modes. Verify the remaining original caller after the composed presence-aware lifetime fix. [Reduction](runtime_2_support_evidence.md#e06-nullable-shared-call-on-de880156d) · [Sanitizer evidence](runtime_2_e06_sanitizer_audit.md) |
+| P01 | The original Regex case still rejects its escaping shared struct capture, and the original selector case still requires memberwise transfer. Re-run those sources with pinned Preview references. The full qualification uses a single verified reference for 145 offline cases, with independent hosted observations for Curl, MySQLi, FastCGI, GTK and WebKit. [Regex reduction and native capture instructions](runtime_2_support_evidence.md#complete-p01-native-capture-readiness) |
+
+Once those source cases pass, choose one exact candidate and retain the
+following release evidence against its published Core and Wide stages.
+
+| Release gate | Evidence to attach to the chosen candidate |
+| --- | --- |
+| R01 and R02 | Ordinary installed provider and LLVM 2 selection, source and detached library parity, retained and fresh equivalence, and artifact and compiler-job evidence of no application C++ or fallback. Rehearse selection and rollback using disposable installations and retain executable and manifest identities. [Switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md) |
+| R03 | All required support-matrix rows with their original fixtures. Include the G03/G04 full composition projections and denial inventory and the G05 independent detached publication witness. [Support replay](runtime_2_support_evidence.md#replaying-individual-rows) |
+| R04 | Exact-pin reliability and sanitizer evidence, allocation rollback and retained recovery. Attach the H03 worker and cooperative lifecycle qualifiers to the same installed Wide pin, covering active and sleep waits, denied startup and exactly-once retirement. [H03 inputs](runtime_2_h03_suspension_gaps.md#optional-exact-pin-lifecycle-evidence) |
+| R05 | Checksummed reproducible Core and Wide payloads, ordinary launcher and retained frontend on the extracted SDKs, verified notices, and a fresh receiving host with the required Wide companions and hosted fixtures. [Receiving-host preflight](runtime_2_r05_distribution.md#freeze-preflight-at-299851bb4) |
+| RT1 | Reconciled native-service and archive inventory for both profiles, with actual LLVM-only client link maps, ordinary detached ownership, and reverse-import evidence under the selected providers. [Native inventory](rt1_runtime_2_inventory.md) |
+
+Full dev002 qualification stays paused before the freeze. The exact
+matched performance comparison and any surviving regressions belong in
+that review. Production defaults, production integration, and release
+publication each remain subject to the user's approval.
+
 ## Performance dispositions for the freeze
 
 The user accepted material regressions that survive optimization, with
