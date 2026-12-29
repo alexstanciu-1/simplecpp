@@ -77,3 +77,11 @@ export function find_span(const string &$pattern, const string &$subject, int $o
     }
     return new Exception("regex_find_span: matching failed");
 }
+
+export function preg_without_output(const string &$pattern, const string &$subject): result_or_false<int> {
+    $start = 0;
+    $end = 0;
+    $status = search($pattern, $subject, 0, $start, $end);
+    if ($status === 0 || $status === 1) {return $status;}
+    return false_sentinel;
+}

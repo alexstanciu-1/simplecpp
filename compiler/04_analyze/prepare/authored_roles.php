@@ -1184,7 +1184,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1339,10 +1339,21 @@ final class Authored_Roles
 					['pattern', 'subject', 'matches', 'flags', 'offset']];
 			}
 		}
+		$fixed = [];
+		if ($count >= 256) {
+			$expected['preg_match'][0] = [2=>'preg_without_output'] + $expected['preg_match'][0];
+			$fixed = Library_Regex_Fixed_Order::routes();
+			foreach ($fixed as $role => [, $operation, $identity]) {
+				$output = library_collection::for_identity($identity) ?? library_collection::nullable_regex_row($identity)
+					?? Library_Regex_Offset::installed_match_output($identity, $package->nominal_headers) ?? throw $invalid;
+				$expected[$role] = [[3=>$operation, 4=>$operation . '_from'], [$text, $text, $output, $word],
+					library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'offset']];
+			}
+		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
-			$writable = match ($name) {
+			$writable = isset($fixed[$name]) ? 4 : match ($name) {
 				'regex_find_span' => 8,
 				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_match_nullable_numbered', 'preg_match_nullable_named', 'preg_match_offset_numbered', 'preg_match_offset_named',
@@ -1370,7 +1381,7 @@ final class Authored_Roles
 				}
 				$targets[$arity] = $export;
 			}
-			$public_name = match ($name) {
+			$public_name = $fixed[$name][0] ?? match ($name) {
 				'preg_match_named', 'preg_match_nullable_numbered', 'preg_match_nullable_named',
 				'preg_match_offset_numbered', 'preg_match_offset_named',
 				'preg_match_nullable_offset_numbered', 'preg_match_nullable_offset_named' => 'preg_match',

@@ -278,6 +278,97 @@ def verify_offset_allocations(app, profile, exports, repeated=False, with_offset
             raise AssertionError((profile, args, 'Allocation sweep did not reach success'))
 
 
+def fixed_order_source(cell_type, nullable, offsets):
+    def cell(text, start=-1):
+        content = '<null>' if text is None and nullable else '[' + (text or '') + ']'
+        return content + (f'@{start}' if offsets else '') + ';'
+
+    absent, a, b, empty = cell(None), cell('a', 1), cell('b', 2), cell('', 3)
+    numbered_columns = [a + b, a + absent, absent + b, absent + empty, absent * 2]
+    first_named = f'0:{a}x:{a}1:{a}'
+    second_named = f'0:{b}x:{b}1:{absent}2:{b}empty:{empty}3:{empty}'
+    if nullable:
+        first_named += f'2:{absent}empty:{absent}3:{absent}tail:{absent}4:{absent}'
+        second_named += f'tail:{absent}4:{absent}'
+    alias_order = [('0', 0), ('x', 2), ('1', 1), ('2', 2), ('empty', 3), ('3', 3), ('tail', 4), ('4', 4)]
+    unicode = cell('é', 2)
+    if offsets:
+        text = '$cell->text'
+        location = ' . "@" . (string)$cell->byte_offset . ";"'
+    else:
+        text = '$cell'
+        location = ' . ";"'
+    present = '"[" . (string)' + text + ' . "]"'
+    if nullable:
+        present = f'(isset({text}) ? {present} : "<null>")'
+
+    tokens = {
+        'CAPTURE_CELL': cell_type,
+        'CAPTURE_TEXT': present + location,
+        'NUMBERED_FIRST_ROW': json.dumps(a * 2 + (absent * 3 if nullable else '')),
+        'NUMBERED_SECOND_ROW': json.dumps(b + absent + b + empty + (absent if nullable else '')),
+        'NUMBERED_FIRST_GROUP': json.dumps(numbered_columns[1]),
+        'NUMBERED_EMPTY_GROUP': json.dumps(numbered_columns[3]),
+        'NUMBERED_TRAILING_GROUP': json.dumps(numbered_columns[4]),
+        'NAMED_FIRST_ROW': json.dumps(first_named),
+        'NAMED_SECOND_ROW': json.dumps(second_named),
+        'NAMED_COLUMNS': json.dumps(''.join(f'{key}:{{{numbered_columns[index]}}};' for key, index in alias_order)),
+        'UNICODE_COLUMNS': json.dumps(f'0:{{{unicode}}};point:{{{unicode}}};1:{{{unicode}}};', ensure_ascii=False),
+    }
+    source = (HERE / 'preg_fixed_order.phs.in').read_text()
+    for token, value in tokens.items():
+        source = source.replace(token, value)
+    return source
+
+
+def verify_fixed_order_matches(stage, work, pin, metadata, config):
+    profiles = (
+        ('', 'string', 'string', False, False),
+        ('offset_', 'regex_offset_capture', 'regex_offset_capture', False, True),
+        ('nullable_', '?string', 'nullable<string>', True, False),
+        ('nullable_offset_', 'regex_nullable_offset_capture', 'regex_nullable_offset_capture', True, True),
+    )
+    with replaced(stage / 'regex/preg_fixed_order.phs', b'# Detached archive'):
+        for prefix, cell_type, archive_type, nullable, offsets in profiles:
+            app = work / ('preg_fixed_' + (prefix.rstrip('_') or 'plain'))
+            app.mkdir()
+            (app / 'module.json').write_text(json.dumps(config))
+            (app / 'main.phs').write_text(fixed_order_source(cell_type, nullable, offsets))
+            exports = []
+            for order, shape, keys in (
+                ('set', f'vector<vector<{archive_type}>>', 'numbered'),
+                ('pattern', f'vector<vector<{archive_type}>>', 'numbered'),
+                ('set', f'vector<hash<{archive_type},string>>', 'named'),
+                ('pattern', f'hash<vector<{archive_type}>,string>', 'named'),
+            ):
+                parameters = [
+                    {'name': 'pattern', 'mode': 'readonly_reference', 'type': 'string'},
+                    {'name': 'subject', 'mode': 'readonly_reference', 'type': 'string'},
+                    {'name': 'matches', 'mode': 'reference', 'type': shape},
+                ]
+                stem = 'regex\\preg_fixed_' + order + '_' + prefix + keys
+                for role, expected in ((stem, parameters), (stem + '_from', [*parameters, {
+                    'name': 'offset', 'mode': 'value', 'type': 'int64',
+                }])):
+                    row = metadata['functions'][role]
+                    assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+                    assert row['parameters'] == expected, row
+                    exports.append(row['symbol'])
+            for profile in ('debug', 'release'):
+                build(stage, app, profile, pin, exports)
+
+    status = work / 'preg_match_status'
+    status.mkdir()
+    (status / 'module.json').write_text(json.dumps(config))
+    (status / 'main.phs').write_bytes((HERE / 'preg_match_status.phs').read_bytes())
+    row = metadata['functions']['regex\\preg_without_output']
+    assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+    assert row['parameters'] == [{'name': name, 'mode': 'readonly_reference', 'type': 'string'}
+                                 for name in ('pattern', 'subject')], row
+    for profile in ('debug', 'release'):
+        build(stage, status, profile, pin, [row['symbol']])
+
+
 def verify(stage, work):
     app = work / 'app'
     app.mkdir(parents=True)
@@ -448,6 +539,7 @@ def verify(stage, work):
     verify_offset_matches(stage, work, pin, metadata, preg_config, nullable=True)
     for variant in ('offset', 'nullable', 'nullable_offset'):
         verify_all_capture_matches(stage, work, pin, metadata, preg_config, variant)
+    verify_fixed_order_matches(stage, work, pin, metadata, preg_config)
 
     preg_rows = work / 'preg_rows'
     preg_rows.mkdir()
@@ -1064,8 +1156,18 @@ def verify(stage, work):
         reject(b'preg_match_named')
     with replaced(main, b'$captures vector<int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
-    with replaced(main, b'preg_match("/a/", "a"); return 0;\n'):
+    with replaced(main, b'preg_match("/a/"); return 0;\n'):
         reject(b'Argument count mismatch')
+    with replaced(main, b'$rows vector<hash<?string,string>>; preg_match_all_pattern_order("/a/", "a", $rows); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$columns hash<vector<?string>,string>; preg_match_all_set_order("/a/", "a", $columns); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$rows vector<vector<string>>; preg_fixed_set_numbered("/a/", "a", $rows); return 0;\n'):
+        reject(b'preg_fixed_set_numbered')
+    with replaced(main, b'$rows vector<hash<?string,string>>; preg_match_all_set_order_nullable_named("/a/", "a", $rows); return 0;\n'):
+        reject(b'preg_match_all_set_order_nullable_named')
+    with replaced(main, b'$rows vector<vector<string>>; preg_match_all_set_order(pattern: "/a/", subject: "a", matches: $rows, flags: 1); return 0;\n'):
+        reject(b'flags')
     with replaced(main, b'$captures vector<hash<string,int>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_all("/a/", "a", $captures); return 0;\n'):

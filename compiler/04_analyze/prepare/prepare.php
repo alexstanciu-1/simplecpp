@@ -3928,7 +3928,8 @@ final class Preparation
 			$slots = $call->named->slots;
 		}
 		$operands = $call->runtime_operands($runtime instanceof runtime_function ? $runtime : null);
-		if ($runtime instanceof runtime_function && in_array($runtime->name(), ['preg_match', 'preg_match_all'], true)) {
+		if ($runtime instanceof runtime_function && in_array($runtime->name(),
+			['preg_match', 'preg_match_all', Library_Regex_Fixed_Order::SET, Library_Regex_Fixed_Order::PATTERN], true)) {
 			$index = $slots === null ? 2 : array_search(2, $slots, true);
 			$output = $index === false ? null : ($operands[$index] ?? null);
 			// Select from the declared storage. Prepare the operand later in written order.

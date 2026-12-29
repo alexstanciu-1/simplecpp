@@ -5,6 +5,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/library_inline_record.php';
 require_once __DIR__ . '/library_opaque_record.php';
 require_once __DIR__ . '/library_regex_offset.php';
+require_once __DIR__ . '/library_regex_fixed_order.php';
 
 /** Injective symbol encoding shared by interface validation and emission. */
 final class Link_Identity
@@ -934,7 +935,7 @@ final class library_function extends runtime_function
 			'regex\\preg_all_nullable_offset_numbered', 'regex\\preg_all_nullable_offset_numbered_flags', 'regex\\preg_all_nullable_offset_numbered_from' => Library_Regex_Offset::NULLABLE_NUMBERED_MATRIX,
 			'regex\\preg_all_nullable_offset_named_rows', 'regex\\preg_all_nullable_offset_named_rows_flags', 'regex\\preg_all_nullable_offset_named_rows_from' => Library_Regex_Offset::NULLABLE_NAMED_ROWS,
 			'regex\\preg_all_nullable_offset_named_columns', 'regex\\preg_all_nullable_offset_named_columns_flags', 'regex\\preg_all_nullable_offset_named_columns_from' => Library_Regex_Offset::NULLABLE_NAMED_COLUMNS,
-			default => null,
+			default => Library_Regex_Fixed_Order::writable_slot($key),
 		};
 	}
 

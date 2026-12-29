@@ -68,6 +68,11 @@ bypasses a language `Exception` catch and runs `finally`, as the preview
 `ValueError` does. Only the trusted provider's three exact endpoints use the
 writable canonical vector slot.
 
+The two-argument PHP `preg_match` uses the checked scalar search
+without creating a capture row. It returns one for a hit including an
+empty full match, zero for a miss, and the false alternative for a
+pattern or engine error.
+
 The named PHP `preg_match` variants select the exact writable
 `hash<string,string>` from the declared output local under the same PHP name
 and arities. They reuse the validated named snapshot. Authored row assembly
@@ -141,6 +146,15 @@ last participating value, and named column aliases select the rightmost
 declared group. Both profiles validate the exact modifier and order before
 replacing the output, and retire incomplete collections on allocation
 failure.
+
+The fixed PHP helpers `preg_match_all_set_order` and
+`preg_match_all_pattern_order` select the typed capture modifiers from
+the exact writable destination. Their numbered and named shapes cover
+plain, nullable, offset, and nullable-offset cells. Each authored wrapper
+selects its order and modifiers before using the corresponding
+previously checked collector. The fourth argument selects a starting
+byte offset, with negative values measured from the end. Each wrapper preserves the collector's
+staged publication, misses, and regex-failure clearing.
 
 Named PHP `preg_match_all` selects `vector<hash<string,string>>` for set
 order and `hash<vector<string>,string>` for pattern order. Set order shares
@@ -337,7 +351,7 @@ between a miss and an empty match.
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument and boxed `preg_match` forms, the boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument `preg_match_all` form and boxed `preg_match` and `preg_match_all` outputs. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |

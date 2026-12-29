@@ -1,0 +1,166 @@
+namespace regex;
+
+const int FIXED_PATTERN_ORDER = 1;
+const int FIXED_SET_ORDER = 2;
+const int FIXED_OFFSET_CAPTURE = 256;
+const int FIXED_UNMATCHED_AS_NULL = 512;
+
+export function preg_fixed_set_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_numbered_from($pattern, $subject, $matches, FIXED_SET_ORDER, $offset);
+}
+
+export function preg_fixed_set_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<string>> &$matches): result_or_false<int> {
+    return preg_fixed_set_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_named_from(const string &$pattern, const string &$subject,
+                                             vector<hash<string,string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_named_rows_from($pattern, $subject, $matches, FIXED_SET_ORDER, $offset);
+}
+
+export function preg_fixed_set_named(const string &$pattern, const string &$subject,
+                                        vector<hash<string,string>> &$matches): result_or_false<int> {
+    return preg_fixed_set_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_offset_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<\regex_offset_capture>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_offset_numbered_from($pattern, $subject, $matches, FIXED_SET_ORDER | FIXED_OFFSET_CAPTURE, $offset);
+}
+
+export function preg_fixed_set_offset_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<\regex_offset_capture>> &$matches): result_or_false<int> {
+    return preg_fixed_set_offset_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_offset_named_from(const string &$pattern, const string &$subject,
+                                             vector<hash<\regex_offset_capture,string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_offset_named_rows_from($pattern, $subject, $matches, FIXED_SET_ORDER | FIXED_OFFSET_CAPTURE, $offset);
+}
+
+export function preg_fixed_set_offset_named(const string &$pattern, const string &$subject,
+                                        vector<hash<\regex_offset_capture,string>> &$matches): result_or_false<int> {
+    return preg_fixed_set_offset_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_nullable_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<?string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_numbered_from($pattern, $subject, $matches, FIXED_SET_ORDER | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_set_nullable_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<?string>> &$matches): result_or_false<int> {
+    return preg_fixed_set_nullable_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_nullable_named_from(const string &$pattern, const string &$subject,
+                                             vector<hash<?string,string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_named_rows_from($pattern, $subject, $matches, FIXED_SET_ORDER | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_set_nullable_named(const string &$pattern, const string &$subject,
+                                        vector<hash<?string,string>> &$matches): result_or_false<int> {
+    return preg_fixed_set_nullable_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_nullable_offset_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<\regex_nullable_offset_capture>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_offset_numbered_from($pattern, $subject, $matches, FIXED_SET_ORDER | FIXED_OFFSET_CAPTURE | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_set_nullable_offset_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<\regex_nullable_offset_capture>> &$matches): result_or_false<int> {
+    return preg_fixed_set_nullable_offset_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_set_nullable_offset_named_from(const string &$pattern, const string &$subject,
+                                             vector<hash<\regex_nullable_offset_capture,string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_offset_named_rows_from($pattern, $subject, $matches, FIXED_SET_ORDER | FIXED_OFFSET_CAPTURE | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_set_nullable_offset_named(const string &$pattern, const string &$subject,
+                                        vector<hash<\regex_nullable_offset_capture,string>> &$matches): result_or_false<int> {
+    return preg_fixed_set_nullable_offset_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_numbered_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER, $offset);
+}
+
+export function preg_fixed_pattern_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<string>> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_named_from(const string &$pattern, const string &$subject,
+                                             hash<vector<string>,string> &$matches, int $offset): result_or_false<int> {
+    return preg_all_named_columns_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER, $offset);
+}
+
+export function preg_fixed_pattern_named(const string &$pattern, const string &$subject,
+                                        hash<vector<string>,string> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_offset_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<\regex_offset_capture>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_offset_numbered_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER | FIXED_OFFSET_CAPTURE, $offset);
+}
+
+export function preg_fixed_pattern_offset_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<\regex_offset_capture>> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_offset_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_offset_named_from(const string &$pattern, const string &$subject,
+                                             hash<vector<\regex_offset_capture>,string> &$matches, int $offset): result_or_false<int> {
+    return preg_all_offset_named_columns_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER | FIXED_OFFSET_CAPTURE, $offset);
+}
+
+export function preg_fixed_pattern_offset_named(const string &$pattern, const string &$subject,
+                                        hash<vector<\regex_offset_capture>,string> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_offset_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_nullable_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<?string>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_numbered_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_pattern_nullable_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<?string>> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_nullable_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_nullable_named_from(const string &$pattern, const string &$subject,
+                                             hash<vector<?string>,string> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_named_columns_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_pattern_nullable_named(const string &$pattern, const string &$subject,
+                                        hash<vector<?string>,string> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_nullable_named_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_nullable_offset_numbered_from(const string &$pattern, const string &$subject,
+                                             vector<vector<\regex_nullable_offset_capture>> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_offset_numbered_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER | FIXED_OFFSET_CAPTURE | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_pattern_nullable_offset_numbered(const string &$pattern, const string &$subject,
+                                        vector<vector<\regex_nullable_offset_capture>> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_nullable_offset_numbered_from($pattern, $subject, $matches, 0);
+}
+
+export function preg_fixed_pattern_nullable_offset_named_from(const string &$pattern, const string &$subject,
+                                             hash<vector<\regex_nullable_offset_capture>,string> &$matches, int $offset): result_or_false<int> {
+    return preg_all_nullable_offset_named_columns_from($pattern, $subject, $matches, FIXED_PATTERN_ORDER | FIXED_OFFSET_CAPTURE | FIXED_UNMATCHED_AS_NULL, $offset);
+}
+
+export function preg_fixed_pattern_nullable_offset_named(const string &$pattern, const string &$subject,
+                                        hash<vector<\regex_nullable_offset_capture>,string> &$matches): result_or_false<int> {
+    return preg_fixed_pattern_nullable_offset_named_from($pattern, $subject, $matches, 0);
+}

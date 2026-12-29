@@ -1710,7 +1710,7 @@ final class type_availability
 	{
 		$name = $source->name();
 		if ($source !== ($this->runtime_regex[$name][0] ?? null)) return null;
-		$key = self::REGEX_PREG_VARIANTS[$output->name] ?? null;
+		$key = Library_Regex_Fixed_Order::role($name, $output->name) ?? self::REGEX_PREG_VARIANTS[$output->name] ?? null;
 		$target = $key !== null ? ($this->runtime_regex[$key][0] ?? null) : null;
 		return $target?->name() === $name ? $target : null;
 	}
@@ -1827,7 +1827,8 @@ final class type_availability
 		};
 		$role = $source->name() === 'preg_replace_callback' && $subject !== null
 			? self::regex_callback_role($subject, $source->parameters[1]->name)
-			: ($variants[$subject?->name ?? ''] ?? null);
+			: (Library_Regex_Fixed_Order::role($source->name(), $subject?->name ?? '')
+				?? $variants[$subject?->name ?? ''] ?? null);
 		if ($source->name() === 'preg_replace_callback_array'
 			&& ($identity = Library_Regex_Callback::table_identity($source->parameters[0]->name)) !== null) {
 			$role = self::regex_callback_role($source->parameters[1], $identity, true);
@@ -1971,8 +1972,10 @@ final class type_availability
 			if ($name === 'preg_grep') return $flavor === flavor::php ? $this->runtime_preg_grep : null;
 			if ($name === 'preg_filter') return $flavor === flavor::php ? $this->runtime_preg_filter : null;
 			if ($name === 'preg_replace') return $flavor === flavor::php ? $this->runtime_preg_replace : null;
-			$visible = !str_starts_with($name, 'preg_replace_callback_array_') && match ($name) {
-				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback', 'preg_replace_callback_array' => $flavor === flavor::php,
+			$fixed = Library_Regex_Fixed_Order::routes()[$name] ?? null;
+			$visible = !str_starts_with($name, 'preg_replace_callback_array_') && ($fixed === null || $fixed[0] === $name) && match ($name) {
+				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback', 'preg_replace_callback_array',
+				Library_Regex_Fixed_Order::SET, Library_Regex_Fixed_Order::PATTERN => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_match_nullable_numbered', 'preg_match_nullable_named',
 				'preg_match_offset_numbered', 'preg_match_offset_named',
