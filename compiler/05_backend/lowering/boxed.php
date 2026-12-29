@@ -287,7 +287,7 @@ trait Lowered_Boxes
 			return;
 		}
 		$source_type = $source->type_def();
-		if ($source_type instanceof carrier_type_definition && $source_type->family === 'result'
+		if ($source_type instanceof carrier_type_definition && ($source_type->family === 'result' || $source_type instanceof aggregate_result_type_definition)
 			&& self::native_extract($local->type_def(), $source, $local->initialization())) {
 			$this->locals[spl_object_id($local)] = $this->converted_carrier_box($local->type_def(), $source, $local->initialization());
 			return;
@@ -864,6 +864,12 @@ trait Lowered_Boxes
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if ($operand->checked_result instanceof aggregate_result_type_definition
+			&& aggregate_result_type_definition::authored_boxed_sentinel($operand->checked_result->family, $operand->type_def())) {
+			$slot = $this->empty_box($kind);
+			$this->scoped(fn() => $this->function->define(scalar_opcode::box_assign, [$slot, $this->checked_record_payload($operand)]));
+			return $slot;
+		}
 		if ($operand instanceof ast_call_expression && ($entry = $operand->runtime_binding()) instanceof prepared_mixed_arguments) {
 			return $this->mixed_entry_arguments($operand, $entry);
 		}

@@ -306,6 +306,7 @@ enum library_value: string
 {
 	public const string BOXED_SERVICE = 'boxed-table-archive-v1';
 	public const string MIXED_RESULT_SERVICE = 'authored-result-mixed';
+	public const string MIXED_SENTINEL_SERVICE = 'authored-sentinel-mixed';
 	public const string DYNAMIC_RESULT_SERVICE = 'authored-result-dynamic';
 
 	case unit = 'void';
@@ -317,6 +318,7 @@ enum library_value: string
 	case boolean = 'bool';
 	case mixed_box = 'mixed';
 	case mixed_result = 'result<mixed>';
+	case sentinel_mixed = 'result_or_false<mixed>';
 	case dynamic_result = 'result<dynamic>';
 	case dynamic_box = 'dynamic';
 	case optional_word = 'nullable<int64>';
@@ -346,7 +348,7 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating, self::dynamic_box => $mode === passing_mode::value,
 			self::mixed_box => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::mixed_result, self::dynamic_result, self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_indexed_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
+			self::mixed_result, self::sentinel_mixed, self::dynamic_result, self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_indexed_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
 			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -370,6 +372,7 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::mixed_result => self::MIXED_RESULT_SERVICE,
+			self::sentinel_mixed => self::MIXED_SENTINEL_SERVICE,
 			self::dynamic_result => self::DYNAMIC_RESULT_SERVICE,
 			default => null,
 		};
@@ -457,6 +460,7 @@ enum library_value: string
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
 		if ($value?->boxed() && (!self::boxed_archive($runtime_2) || !$type instanceof inline_box_type_definition)) return null;
 		if ($value?->boxed_result_service() !== null && !self::boxed_result_archive($runtime_2)) return null;
+		if ($value === self::sentinel_mixed && !inline_box_type_definition::has_private_packed_history()) return null;
 		if (!$runtime_2 && in_array($value, [self::unsigned_word, self::text_result, self::word_result, self::boolean_result, self::optional_bool, self::optional_float], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
@@ -533,6 +537,7 @@ enum library_value: string
 				?? throw new \LogicException('Missing canonical boolean result'),
 			self::sentinel_word => type_result_or_false_int64::instance(),
 			self::sentinel_text => type_result_or_false_string::instance(),
+			self::sentinel_mixed => aggregate_result_type_definition::of('result_or_false', type_registry::resolve('mixed')),
 			self::mixed_result => type_registry::specialize('result', type_registry::resolve('mixed'))
 				?? throw new \LogicException('Missing canonical mixed result'),
 			self::dynamic_result => type_registry::specialize('result', type_dynamic::instance())
@@ -801,6 +806,7 @@ final class library_function extends runtime_function
 		}
 		if (($nominal_result === null && $offset_result === null && !self::admits_result($result, $module, $key, $runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
 			|| ($result?->boxed_result_service() !== null && !library_value::boxed_result_archive($runtime_2))
+			|| ($result === library_value::sentinel_mixed && !inline_box_type_definition::has_private_packed_history())
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;

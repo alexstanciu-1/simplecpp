@@ -768,6 +768,9 @@ trait Lowered_Optional_Records
 	/** Reset releases owned payload members without constructing a new source value. */
 	private function reset_optional_record(lowered_optional_record $slot): void
 	{
+		if ($slot->payload->type === 'mixed') {
+			$this->function->instructions[] = new lowered_record_reset(lowered_cleanup_local::owned_storage($slot->payload));
+		}
 		if ($slot->present === null || $slot->error !== null || $slot->alternate !== null || !$this->function->layouts[$slot->payload->type]->managed_value) {
 			$this->retire_optional_record($slot);
 			return;
@@ -841,6 +844,7 @@ trait Lowered_Optional_Records
 				return;
 			}
 			if ($conversion === value_conversion::sentinel_carrier) {
+				if (!$fresh && $slot->payload->type === 'mixed') $this->reset_optional_record($slot);
 				$this->function->store($slot->alternate, $source->type_def()->state === 'true' ? 1 : 0);
 				$this->function->store($slot->present, 0);
 				return;
@@ -894,6 +898,10 @@ trait Lowered_Optional_Records
 		elseif ($layout?->optional_payload !== null) $this->initialize_optional_record($this->optional_record_parts($target), $source, $conversion);
 		elseif (lowered_layout::direct_carrier($kind)) $this->write_direct_carrier($target, $source, $conversion);
 		elseif ($layout !== null) $this->construct_payload($target, $source, false);
+		elseif ($kind === 'mixed') {
+			$payload = $this->boxed_input(type_registry::resolve('mixed'), $source, $conversion);
+			$this->function->define(scalar_opcode::box_assign, [$target, $payload]);
+		}
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $target, $this->string_operand($source, $conversion));
 		else $this->function->store($target, $this->word_operand($kind === 'f64' ? type_float64::instance() : type_int64::instance(), $source, $conversion));
 	}
@@ -907,7 +915,12 @@ trait Lowered_Optional_Records
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
 				move_strings: $consume, transfer_members: $consume, fresh: $fresh);
 		}
-		if ($consume) $this->function->store($from->present, 0);
+		if ($consume) {
+			if ($from->payload->type === 'mixed') {
+				$this->function->instructions[] = new lowered_record_reset(lowered_cleanup_local::owned_storage($from->payload));
+			}
+			$this->function->store($from->present, 0);
+		}
 	}
 
 	/** Successful inline records are truthy, so a present left arm already selects its payload. */

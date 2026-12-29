@@ -3317,11 +3317,15 @@ final class Preparation
 				&& !(type_registry::is_numeric_scalar($left) && type_registry::is_numeric_scalar($right))) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands: Python bitwise operators require integer scalars');
 			}
-			// A successful sentinel protocol cannot contain a boolean payload.
+			// A projected sentinel shorthand requires a payload domain disjoint from booleans.
 			if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
 				&& (($syntax->left->has_projected_sentinel() && $right === type_bool::instance())
 					|| ($syntax->right->has_projected_sentinel() && $left === type_bool::instance()))) {
-				$syntax->settle_binary(type_bool::instance(), $syntax->left->checked_result ?? $syntax->right->checked_result);
+				$carrier = $syntax->left->checked_result ?? $syntax->right->checked_result;
+				if ($carrier->payload_type instanceof inline_box_type_definition) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported boxed binary operands or operator');
+				}
+				$syntax->settle_binary(type_bool::instance(), $carrier);
 				return;
 			}
 			// A Python owner identity test accepts any two shared views of an allocation.

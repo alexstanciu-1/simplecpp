@@ -356,7 +356,8 @@ trait Lowered_Carriers
 
 	public static function boxed_carrier(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && in_array($type->family, ['result', 'result_or_false'], true)
+		return $type instanceof carrier_type_definition && !$type instanceof aggregate_result_type_definition
+			&& in_array($type->family, ['result', 'result_or_false'], true)
 			&& self::box_kind($type->payload_type) !== null;
 	}
 
@@ -388,6 +389,12 @@ trait Lowered_Carriers
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
 		$operand = $this->evaluate_carrier($source, $read);
 		$payload_conversion = $conversion & ~value_conversion::EXTRACT;
+		if ($operand->slot instanceof lowered_optional_record && $target instanceof inline_box_type_definition
+			&& $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
+			$this->require_aggregate_success($operand);
+			$this->transfer_success($out, $operand->slot, false);
+			return;
+		}
 		if (self::boxed_result_slot($type) !== null && $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
 			$this->function->define(scalar_opcode::result_copy_payload, [$out, $operand->place()]);
 			return;
@@ -693,7 +700,7 @@ trait Lowered_Carriers
 	/** A comparison already owns its snapshot. Read it without evaluating the source again. */
 	private function snapshot_success(lowered_carrier_operand $operand): string
 	{
-		return $operand->storage === carrier_storage::split ? $this->carrier_success($operand)
+		return in_array($operand->storage, [carrier_storage::split, carrier_storage::aggregate], true) ? $this->carrier_success($operand)
 			: $this->native_carrier_presence($operand->source, $operand->place(), success: true);
 	}
 

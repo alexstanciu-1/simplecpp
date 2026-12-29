@@ -842,6 +842,13 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>']);
 	}
 
+	/** The packed-history catalog supplies a complete managed false-only box carrier. */
+	public static function authored_boxed_sentinel(string $family, type_definition $type): bool
+	{
+		return $family === 'result_or_false' && $type instanceof inline_box_type_definition && $type->name === 'mixed'
+			&& inline_box_type_definition::has_private_packed_history();
+	}
+
 	/** Source publication requires a complete transfer strategy for the success slot. */
 	public static function eligible(type_definition $type): bool
 	{

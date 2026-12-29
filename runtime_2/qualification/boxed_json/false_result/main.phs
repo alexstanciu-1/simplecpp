@@ -1,0 +1,16 @@
+$first mixed="prior";
+if (take($first)=load_table(0)) return 4;
+echo (string)$first,"|";
+if (!(take($first)=load_table(1))) return 5;
+echo count($first),"|";
+$saved=load_table(2);
+take($first)=$saved;
+$first["value"]="changed in consumer";
+$explicit=(mixed)$saved;
+$explicit["value"]="changed in explicitly extracted copy";
+$extracted mixed=$saved;
+echo (string)$extracted["value"],"|",is_success($saved),"|";
+try { take($first)=load_table(3); }
+catch (Exception $error) { echo $error->get_message(),":",(string)$first["value"],"|"; }
+$last=extract_table();
+echo (string)$last["value"];

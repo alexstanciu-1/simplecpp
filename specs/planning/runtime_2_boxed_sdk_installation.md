@@ -98,3 +98,27 @@ fixture tests both aliases without `general_api`, across source units, and
 mutates one snapshot before obtaining another. The qualifier checks exact raw
 argument bytes, arity and flavor boundaries, warm recovery, earlier profile
 pins, and counted allocation rollback for both spellings.
+
+## False-only mixed result carrier
+
+The packed-history profile can deliver `result_or_false<mixed>` from ordinary
+source functions and verified archives. The lowering uses the existing tagged
+aggregate. Its eight-byte presence word is at offset 0, the canonical 24-byte
+mixed slot starts at offset 8, and the eight-byte false alternative is at
+offset 32. The 40-byte record has eight-byte alignment. The producer receives
+caller storage and returns the ordinary tagged exit word. The archive uses
+`ordinary-v2` with `boxed-table-archive-v1` and `authored-sentinel-mixed`.
+
+A successful payload owns its normal mixed value, including false, null, and an
+empty container. Extraction retains the payload with the usual copy-on-write
+semantics. The false alternative has an inert payload slot. Failed `take`
+preserves the destination. Checked extraction raises `carrier_no_value`, and an
+exception from a producer's finally retires the saved result before the caller
+can publish it. The preview rejects uninitialized declarations, whole-result
+copy, and direct comparison with a boolean. The staged profile follows those
+boundaries. Public regex overloads have their own publication checks.
+
+`runtime_2/qualification/boxed_json/false_result_check.py` compares the unchanged
+`falseable_mixed` fixture and the managed producer/consumer against native,
+validates the detached archive contract, checks producer edit/delete recovery,
+and counts allocation rollback in ordinary and cancelling returns.

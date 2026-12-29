@@ -1927,7 +1927,9 @@ abstract class type_definition
 		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
-			if ($context === conversion_context::explicit_cast && $source->family === 'result' && $source->payload_type === $this
+			if ($source->payload_type === $this
+				&& (($context === conversion_context::explicit_cast && $source->family === 'result')
+					|| ($source instanceof aggregate_result_type_definition && aggregate_result_type_definition::authored_boxed_sentinel($source->family, $this)))
 				&& $this instanceof inline_box_type_definition && inline_box_type_definition::has_private_json_probe()) {
 				$source->require_extraction($value, $context);
 				return value_conversion::EXTRACT | value_conversion::identity;

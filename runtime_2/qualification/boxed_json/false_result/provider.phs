@@ -1,0 +1,13 @@
+function load_table(int $mode):result_or_false<mixed> {
+    echo "P";
+    if ($mode===0) return false_sentinel;
+    if ($mode===1) { $empty mixed=[]; return $empty; }
+    $table mixed=["value"=>"a long heap-backed value"];
+    try { return $table; }
+    finally {
+        echo "F";
+        if ($mode===3) throw new Exception("cancel");
+        $table["value"]="mutated in finally";
+    }
+}
+function extract_table():mixed { return (mixed)load_table(2); }

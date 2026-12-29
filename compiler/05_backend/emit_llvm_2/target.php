@@ -70,6 +70,7 @@ final class Llvm2_Target
 			$services[library_value::MIXED_RESULT_SERVICE] = 'llvm';
 			$services[library_value::DYNAMIC_RESULT_SERVICE] = 'llvm';
 		}
+		if (inline_box_type_definition::has_private_packed_history()) $services[library_value::MIXED_SENTINEL_SERVICE] = 'llvm';
 		return $services;
 	}
 

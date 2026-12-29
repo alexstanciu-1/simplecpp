@@ -676,7 +676,8 @@ final class Lowered_Declarations
 		$type = $optional->payload_type;
 		if ($optional instanceof aggregate_result_type_definition) {
 			$carrier = $this->carrier($type);
-			$kind = self::owner_kind($type)?->value ?? $carrier?->direct;
+			$boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($optional->family, $type);
+			$kind = $boxed_sentinel ? $type->name : (self::owner_kind($type)?->value ?? $carrier?->direct);
 			if ($carrier?->split() !== null) {
 				$layouts[$kind] = $this->split_layout($kind);
 			} elseif ($type instanceof nullable_record_type_definition) {
@@ -717,7 +718,7 @@ final class Lowered_Declarations
 					&& $site->root()->type_availability->json_owner_result($type)))) {
 				$checked_result_service = 'authored-result-owner';
 			}
-			$sentinel_result_service = null;
+			$sentinel_result_service = $boxed_sentinel ? library_value::MIXED_SENTINEL_SERVICE : null;
 			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
 				if ($optional->has_error_alternative()) $checked_result_service = 'authored-result-vector-string';
 				else $sentinel_result_service = match (library_collection::authored($type)->name) {
