@@ -316,8 +316,80 @@ def verify_reserved_text_range(case, build, verify_rollback):
         echo isset($cleared), ":", $from_buffer[0], "|", isset($absent_generic), ":", $from_generic[0];
     ''', out=f'false:false:{shared_text}|false:{shared_text}|false:{shared_text}')
 
-    for neighbor in ('byte', 'bool', 'float'):
-        build(f'$rows vector<?vector<{neighbor}>>; echo count($rows);', reject='Unavailable experimental buffer layout')
+def verify_reserved_scalar_vector_range(case, build, verify_rollback):
+    for scalar, literal, rendered in (
+        ('byte', ('(byte)0', '(byte)255'), ('0', '255')),
+        ('bool', ('false', 'true'), ('false', 'true')),
+        ('float', ('0.0', '7.5'), ('0', '7.5')),
+    ):
+        def fill(source):
+            return source.replace('@type@', scalar).replace('@zero@', literal[0]).replace('@other@', literal[1])
+
+        zero, other = rendered
+        case(f'nullable_{scalar}_vector_range_consumers', fill('''
+            struct Layout {public ?vector<@type@> $item;}
+            function snapshot<T>(T $value):T {return $value;}
+            echo layout_sizeof(Layout), ":", layout_alignof(Layout), ":", layout_field_sizeof(Layout,item), "|";
+
+            $source vector<@type@> = [@zero@,@other@];
+            $empty vector<@type@>;
+            $rows vector<?vector<@type@>> = [null, $empty, $source];
+            $copy = $rows;
+            $rows[0] = $source;
+            $rows[2] = null;
+            $source[1] = @zero@;
+            echo isset($copy[0]), ":", isset($rows[1]), ":", count($rows[1]), ":",
+                $rows[0][1], ":", isset($rows[2]), ":", $copy[2][1], "|";
+
+            $original ?vector<@type@> = $copy[2];
+            $none ?vector<@type@> = null;
+            $items hash<?vector<@type@>,string> = ["absent"=>$none, "present"=>$original];
+            $saved = $items;
+            $items["absent"] = $original;
+            $items["present"] = null;
+            echo isset($saved["absent"]), ":", $saved["present"][1], ":", $items["absent"][0], ":",
+                isset($items["present"]), "|";
+
+            $buffer buffer<?vector<@type@>>;
+            $buffer->grow_to(2);
+            $buffer->construct_next($none);
+            $buffer->construct_next($original);
+            $buffer->replace_initialized(0,$original);
+            $buffer->replace_initialized(1,$none);
+            $from_buffer ?vector<@type@> = $buffer->read_initialized(0);
+            $cleared ?vector<@type@> = $buffer->read_initialized(1);
+            $from_generic ?vector<@type@> = snapshot($original);
+            $absent_generic ?vector<@type@> = snapshot($none);
+            $original = null;
+            echo $from_buffer[0], ":", isset($cleared), ":", $from_generic[1], ":", isset($absent_generic);
+        '''), out=f'16:8:16|false:true:0:{other}:false:{other}|false:{other}:{zero}:false|{zero}:false:{other}:false')
+
+        name = f'nullable_{scalar}_vector_range_growth'
+        grown = f'3:12:false:0:{other}'
+        case(name, fill('''
+            $source vector<@type@> = [@zero@,@other@];
+            $empty vector<@type@>;
+            $rows vector<?vector<@type@>> = [null, $empty, $source];
+            $completed = false;
+            try {
+                $rows->reserve(12);
+                $completed = true;
+            } finally {
+                if (!$completed) {
+                    echo "saved:", count($rows), ":", $rows->capacity(), ":", isset($rows[0]), ":",
+                        count($rows[1]), ":", $rows[2][1], "|";
+                    $rows->reserve(12);
+                    echo "retry|";
+                }
+                echo count($rows), ":", $rows->capacity(), ":", isset($rows[0]), ":",
+                    count($rows[1]), ":", $rows[2][1];
+            }
+        '''), out=grown)
+        # The reserve follows the six acquisitions for the inner input and the original range.
+        verify_rollback(name, (7,), f'saved:3:3:false:0:{other}|retry|' + grown, grown)
+
+    build('struct Field {public int $value;} $rows vector<?vector<Field>>; echo count($rows);',
+          reject='Unavailable experimental buffer layout')
 
 
 def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_rollback):
@@ -355,6 +427,7 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
     verify_authored_inline(case, verify_rollback)
     verify_nested_inline(case, verify_rollback)
     verify_reserved_text_range(case, build, verify_rollback)
+    verify_reserved_scalar_vector_range(case, build, verify_rollback)
     case('nullable_vector_zero', '''
         $none ?vector<int> =null;$empty vector<int>;
         $v ?vector<int> =$empty;$copy ?vector<int> =$v;$moved ?vector<int> =move($copy);

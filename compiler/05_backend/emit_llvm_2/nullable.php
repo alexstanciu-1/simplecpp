@@ -46,7 +46,7 @@ trait Llvm2_Nullable
 			$key = $payload->buffer_slot($layout['member']);
 			$physical = $this->geometry($payload->name);
 			$element_layout = match ($profile) {
-				'nullable_vector' => $key === 'i64' || $key === 'string',
+				'nullable_vector' => in_array($key, ['i64', 'string', 'u8', 'f64'], true),
 				'nullable_hash' => $key === 'string' && in_array($payload->buffer_slot('values'), ['string', 'i64'], true),
 				default => false,
 			};
