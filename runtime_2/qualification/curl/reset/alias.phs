@@ -1,0 +1,5 @@
+function proof_reset(const curl_handle &$alias, bool $expect_cached, bool &$clean): result<bool> {
+    $result = curl_request_reset($alias);
+    $clean = curl_errno($alias) === 0 && curl_error($alias) === "";
+    return $result;
+}

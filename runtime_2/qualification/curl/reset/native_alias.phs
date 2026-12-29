@@ -1,0 +1,14 @@
+function proof_reset(const curl_handle &$alias, bool $expect_cached, bool &$clean): result<bool> {
+    if ($expect_cached && !is_success(curl_request_getinfo($alias, CURLINFO_RESPONSE_CODE))) {
+        throw new Exception("missing successful curl cache");
+    }
+    $result = curl_request_reset($alias);
+    $clean = curl_errno($alias) === 0 && curl_error($alias) === "";
+    if ($expect_cached) {
+        $cached = curl_request_getinfo($alias, CURLINFO_RESPONSE_CODE);
+        if (is_success($cached) || $cached->error()->get_message() !== "no curl response available") {
+            throw new Exception("general reset retained the curl cache");
+        }
+    }
+    return $result;
+}

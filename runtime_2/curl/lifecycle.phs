@@ -243,6 +243,12 @@ export function diagnostic_text(const curl_handle &$handle): string {
     return $state === null ? "" : $state->message;
 }
 
+export function lifecycle_reset(const curl_handle &$handle): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return $state->reset();
+}
+
 export function lifecycle_php_reset(const curl_handle &$handle): bool {
     $state = curl_handle::owner($handle);
     return $state !== null && is_success($state->reset());

@@ -1,0 +1,28 @@
+$argv = cli_arguments();
+$url = $argv[1];
+$handle curl_handle = curl_request_init($url);
+$alias = $handle;
+if (curl_setopt($handle, CURLOPT_URL, "bad\0url") || curl_errno($alias) !== 43) { return 61; }
+$clean = false;
+$ready bool = proof_reset($alias, false, $clean);
+if (!$ready || !$clean || curl_errno($handle) !== 0 || curl_error($handle) !== "") { return 62; }
+
+if (!curl_setopt($handle, CURLOPT_URL, $url) || !curl_setopt($handle, CURLOPT_HTTPHEADER, ["X-Curl-Proof: original"])) { return 63; }
+$snapshot curl_response = curl_request_exec($handle);
+if ($snapshot->body !== "original" || $snapshot->effective_url !== $url) { return 64; }
+$clean = false;
+take($ready, $failure, $ok) = proof_reset($alias, true, $clean);
+if (!$ok || !$ready || !$clean) { return 65; }
+$unconfigured = curl_request_exec($handle);
+if (is_success($unconfigured) || $unconfigured->error()->get_message() !== "curl URL is required"
+    || curl_errno($alias) !== 43 || curl_error($alias) !== "curl URL is required") { return 66; }
+if (!curl_setopt($alias, CURLOPT_URL, $url)) { return 67; }
+$after string = curl_exec($handle);
+if ($after !== "none" || $snapshot->body !== "original" || $snapshot->effective_url !== $url) { return 68; }
+
+if (!curl_close($handle)) { return 69; }
+$denied = proof_reset($alias, false, $clean);
+if (take($ready) = $denied) { return 70; }
+if (!$ready || $clean || $denied->error()->get_message() !== "invalid or closed curl handle"
+    || curl_errno($handle) !== 43 || curl_error($handle) !== "invalid or closed curl handle") { return 71; }
+echo "reset|alias|headers|snapshot|checked";

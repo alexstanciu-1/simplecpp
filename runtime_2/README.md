@@ -961,10 +961,11 @@ PHP `curl_exec(handle)` uses the same transfer and cached response. Its
 an empty body, and false on a libcurl failure. Failed extraction preserves
 the caller's previous string.
 
-PHP `curl_reset(handle)` resets options, cached response and diagnostics
-on the shared live handle. Aliases observe the reset, while returned results
-retain their bytes. PHP `curl_strerror(code)` reads the qualified libcurl
-message and returns `Unknown error` outside the installed header's code range.
+`curl_request_reset(handle)` returns `result<bool>`. PHP `curl_reset(handle)`
+returns `bool`. Both reset options, cached response and diagnostics on the
+shared live handle. Aliases observe the reset, while returned results retain
+their bytes. PHP `curl_strerror(code)` reads the qualified libcurl message
+and returns `Unknown error` outside the installed header's code range.
 
 The verified archive selects the system `libcurl.so.4` through the same
 fixed linker policy as the strtotime math library. Boxed options and info
@@ -982,3 +983,5 @@ uses local files. Select `--loopback` to also exercise HTTP status,
 redirects and binary request bodies on a local server.
 The focused `runtime_2/qualification/curl/headers/check.py` compares header
 order, replacement, clearing and allocation rollback with the native preview.
+`runtime_2/qualification/curl/reset/check.py` compares checked reset, cache
+invalidation and prior archive selection.

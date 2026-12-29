@@ -93,6 +93,9 @@ if 'lifecycle_php_execute' in meta['functions']:
     results['lifecycle_php_execute'] = 'result_or_false<string>'
 if 'lifecycle_php_reset' in meta['functions']:
     results |= dict(lifecycle_php_reset='bool', lifecycle_php_strerror='string')
+general_reset = 'lifecycle_reset' in meta['functions']
+if general_reset:
+    results['lifecycle_reset'] = 'result<bool_t>'
 assert {key:row['result'] for key,row in meta['functions'].items()} == results, meta['functions']
 for key, row in meta['functions'].items():
     expected = 'managed-v1' if key == 'lifecycle_php_strerror' else 'ordinary-opaque-record-v1'
@@ -195,12 +198,16 @@ assert execute(core_exe) == b'core' and dynamic(core_exe) == {b'libc.so.6'}
 controls = [
     ('no-selection', 'curl_init();', (), False, b'curl_init'),
     ('general-denied', 'curl_request_init();', ('curl',), False, b'curl_request_init'),
+    ('reset-general-visibility', '$handle curl_handle=curl_init(); curl_request_reset($handle);',
+     ('curl',), False, b'curl_request_reset'),
     ('private-denied', 'curl_native_global_init();', ('curl',), True, b'curl_native_global_init'),
-    ('reset-general-denied', 'curl_request_reset(curl_request_init());', ('curl',), True, b'curl_request_reset'),
     ('init-arity', 'curl_init("a", "b");', ('curl',), False, b'Argument count mismatch'),
     ('close-arity', 'curl_request_close();', ('curl',), True, b'Argument count mismatch'),
     ('invalid-default', '$handle curl_handle;', ('curl',), False, b'requires an initializer'),
 ]
+if not general_reset:
+    controls.append(('reset-general-denied', '$handle curl_handle=curl_request_init(); curl_request_reset($handle);',
+                     ('curl',), True, b'curl_request_reset'))
 for name, text, modules, general, error in controls:
     execute(launch, 'check', project(name, text, modules, general), expected=1, stderr=error)
 

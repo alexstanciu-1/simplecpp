@@ -740,7 +740,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify both arities of each opening role and the shared opaque close operand. */
+	/** Verify each generation's curl signatures before binding public roles. */
 	public static function runtime_curl(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 curl lifecycle exports');
@@ -755,17 +755,19 @@ final class Authored_Roles
 				['request_size', 'int64'], ['redirect_count', 'int64'],
 			]];
 		}
-		if ($handle === null || !in_array($exports, [6, 14, 15, 16, 18, 20], true)
+		if ($handle === null || !in_array($exports, [6, 14, 15, 16, 18, 20, 21], true)
 			|| $package->records !== $records || array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
 		$bool = type_bool::instance();
+		$checked = type_registry::specialize('result', $bool);
 		$roles = [
 			'curl_request_init'=>[['lifecycle_open', 'lifecycle_open_url'], [$text], ['url'], $handle->record_result(), false],
 			'curl_init'=>[['lifecycle_php_open', 'lifecycle_php_open_url'], [$text], ['url'],
 				aggregate_result_type_definition::of('result_or_false', $handle), true],
-			'curl_request_close'=>[['lifecycle_close'], [$handle], ['handle'], type_registry::specialize('result', $bool), false],
+			'curl_request_close'=>[['lifecycle_close'], [$handle], ['handle'], $checked, false],
 			'curl_close'=>[['lifecycle_php_close'], [$handle], ['handle'], $bool, true],
 		];
+		if ($exports === 21) $roles['curl_request_reset'] = [['lifecycle_reset'], [$handle], ['handle'], $checked, false];
 		$bindings = [];
 		foreach ($roles as $name => [$operations, $inputs, $labels, $result, $php]) {
 			$required = count($operations) === 2 ? 0 : 1;
@@ -785,8 +787,7 @@ final class Authored_Roles
 		if ($exports === 6) return $bindings;
 
 		$integer = type_int64::instance();
-		$checked = type_registry::specialize('result', $bool);
-		$headers = $exports === 20 ? library_collection::for_identity('vector<string>') : null;
+		$headers = $exports >= 20 ? library_collection::for_identity('vector<string>') : null;
 		$options = ['text'=>$text, 'integer'=>$integer, 'boolean'=>$bool];
 		if ($headers !== null) $options['headers'] = $headers;
 		foreach (['curl_request_setopt'=>['option_', $checked, false], 'curl_setopt'=>['option_php_', $bool, true]]
