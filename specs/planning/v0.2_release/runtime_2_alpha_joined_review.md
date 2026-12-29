@@ -2798,8 +2798,13 @@ release inventories remain open.
   shape produced a new pin. Four re-pinned metadata mismatches preserved
   both warm products and the original selection recovered them. Each mode
   passed 288 allocation denials with the previous destination intact and
-  zero tracked allocations. Typed traversal, row binding and the remaining
-  codec shapes are open.
+  zero tracked allocations. The authored Customer occurrence traversal
+  and row binder at `975442488` matched seven native transcripts in both
+  modes with the provider sources absent. Each mode passed 64 counted
+  allocation denials and preserved the three prior buffers. This witness
+  copies the prior batch and leaves source IDs absent. The broader selector
+  surface and remaining codec shapes are open. The approved producer-local
+  typed source ID reader has a separate qualification slice.
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. At `368792a74` the
   detached `SparseProbe<int,int>` archive passed the joined installed
