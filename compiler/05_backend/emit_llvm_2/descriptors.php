@@ -30,6 +30,13 @@ trait Llvm2_Descriptors
 			}
 			foreach ($s->descriptors as $i => $id) {
 				[$slot, $kind] = $projections[$providers[$i]];
+				if ($kind === generic_projection::delivery) {
+					$index = array_search("d$slot", $providers, true);
+					$descriptor = $index === false ? null : $s->descriptors[$index];
+					if ($id === null || $descriptor === null) throw new \LogicException('Unpaired projected delivery');
+					$args[] = 'ptr ' . $this->bound_delivery($s, $id, $descriptor);
+					continue;
+				}
 				$limit = $plan->record?->limits[$slot] ?? null;
 				if ($limit && !$s->forwarded && $kind === generic_projection::element) {
 					[, $key] = explode('_', $id, 2);
@@ -42,6 +49,58 @@ trait Llvm2_Descriptors
 		}
 		$args[] = $out === '' ? 'ptr null' : "ptr %$out";
 		return 'i64 @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
+	}
+
+	/** Private delivery entries pair a checked callback with the ordinary descriptor argument. */
+	private function bound_delivery(scalar_signature $call, string $input, string $descriptor): string
+	{
+		if ($call->forwarded) {
+			$providers = $this->function->signature->shared?->record?->providers;
+			[$slot, $kind] = $providers[$input] ?? [null, null];
+			if ($kind === generic_projection::delivery && ($providers[$descriptor] ?? null) === [$slot, generic_projection::element]) return "%$input";
+			if ($kind !== generic_projection::element || $input !== $descriptor) throw new \LogicException('Inconsistent forwarded delivery');
+			return $this->delivery_adapter(false);
+		}
+		$required = $input === 'element_required';
+		if ($input !== $descriptor && (!$required || $descriptor !== 'element_shared')) {
+			throw new \LogicException('Inconsistent projected delivery');
+		}
+		return $this->delivery_adapter($required);
+	}
+
+	/** Translate checked field delivery to the existing tagged exit without changing range callbacks. */
+	private function delivery_adapter(bool $required): string
+	{
+		$this->descriptor_types();
+		$copy = '@delivery.copy';
+		$failure = self::diagnostic('allocation_failed');
+		$this->globals[$copy] ??= <<<IR
+define internal i64 $copy(ptr %descriptor, ptr %out, ptr %source) {
+  %entry = getelementptr %physical, ptr %descriptor, i32 0, i32 2
+  %acquire = load ptr, ptr %entry
+  %ok = call i1 %acquire(ptr %descriptor, ptr %out, ptr %source, i64 1)
+  %state = select i1 %ok, i64 0, i64 $failure
+  ret i64 %state
+}
+
+IR;
+		if (!$required) return $copy;
+		$check = '@delivery.required';
+		$failure = self::diagnostic('ownership_empty_access');
+		$this->globals[$check] ??= <<<IR
+define internal i64 $check(ptr %descriptor, ptr %out, ptr %source) {
+  %owner = load ptr, ptr %source
+  %live = icmp ne ptr %owner, null
+  br i1 %live, label %copy, label %absent
+copy:
+  %state = call i64 $copy(ptr %descriptor, ptr %out, ptr %source)
+  ret i64 %state
+absent:
+  ret i64 $failure
+}
+
+IR;
+		return $check;
 	}
 
 	/** A map destroys published values in insertion order, with the ordinary per-slot lifetime. */
@@ -409,6 +468,13 @@ IR;
 			element_action::replace => 'replace',
 			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
 		};
+		$providers = $this->function->signature->shared?->record?->providers;
+		if (($providers[$d][1] ?? null) === generic_projection::delivery) {
+			$slot = $providers[$d][0];
+			if ($op !== 'acquire' || isset($this->function->staged_storage[$step->to->name])
+				|| ($providers["d$slot"] ?? null) !== [$slot, generic_projection::element]) throw new \LogicException('Unqualified projected delivery');
+			return $this->sparse_status($id, "call i64 %$d(ptr %d$slot, ptr $to, ptr $from)");
+		}
 		$count = $op === 'acquire' ? ', i64 1' : '';
 		if (str_starts_with($d, 'element_')) {
 			$descriptor = $this->physical_descriptor($d);

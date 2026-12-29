@@ -261,6 +261,18 @@ final class Element_Contract
 		return true;
 	}
 
+	/** Charge a copy of a directly projected value or readonly input field at descriptor width. */
+	private function projected_input_snapshot(ast_expression $value): bool
+	{
+		if (!Generic_Policy::projected_locals() || !$this->record || !$value instanceof ast_field_expression
+			|| !$value->type_def() instanceof generic_parameter_type || !$value->receiver instanceof ast_name_expression
+			|| !($parameter = $value->receiver->local_binding()) instanceof ast_parameter_declaration
+			|| !in_array($parameter->mode, [passing_mode::value, passing_mode::readonly_reference], true)
+			|| ($slot = record_projection::position($value->type_def(), $this->binders)) === null) return false;
+		$this->record->snapshot($slot);
+		return true;
+	}
+
 	/** Consume a settled statement in the original preparation traversal. */
 	public function observe(ast_statement $s): bool
 	{
@@ -532,6 +544,10 @@ final class Element_Contract
 					&& isset($this->record->providers['init']);
 			}
 			if (!$this->delivery($s->value)) return false;
+			// The constructor already reserved a place per argument. Charge the projected copies at their actual convention.
+			if ($this->record && ($constructor = $s->value->record_call ?? null)) {
+				foreach ($constructor->arguments as $argument) $this->projected_input_snapshot($argument);
+			}
 		} else return false;
 		return true;
 	}
@@ -633,6 +649,9 @@ final class Element_Contract
 			$compare = !$type->promises(Generic_Capabilities::INTEGER);
 			if ($this->record) {
 				if (!$this->record->require_type($type, $this->binders, $compare)) return false;
+				if ($compare) foreach ([$value->left, $value->right] as $operand) {
+					if ($this->projected_input_snapshot($operand)) ++$this->slots;
+				}
 			} elseif ($this->collection instanceof hash_type_definition || $type !== $this->element) return false;
 			$this->equality = $this->equality || $compare;
 			return $this->expression($value->left) && $this->expression($value->right);
