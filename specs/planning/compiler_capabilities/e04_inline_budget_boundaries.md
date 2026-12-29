@@ -96,3 +96,52 @@ the unchanged E04 row.
 
 [Original joined E04 report](/tmp/scpp-r2-alpha-joined-d038.pRfMPuao/element-boundaries/report.json) ·
 [Reduced native and installed results, commands and prepared facts](/tmp/scpp-r2-e04-inline-budget.xudPQ1Nl)
+
+## Qualified SharedSlots slice
+
+Candidate `641232cab` on joined `b4131ec9d` admits exactly two
+alternatives with a single required string in their common position and
+one empty alternative, independent of case names and order. The existing
+prepared enum map supplies the inactive tag. The Runtime 2 physical layout
+remains 32 bytes aligned to eight, with a 2024-byte inline owner at extent
+63. A generic borrowed capacity call verifies the same descriptor, and
+extent 64 now fails the existing source budget check. Other managed enum
+shapes, including one string alternative, mixed scalar and text
+alternatives, and a multi-payload alternative, keep their range denials.
+
+The tag-aware leaf reuses canonical checked text operations and the
+existing acquire/retire/replace loop. It publishes the new active tag
+after acquisition and retires only an active text slot. The borrowed
+descriptor keeps its existing width. The grow and erase paths use the
+existing nonthrowing relocation of owned bytes. Dropping private staging
+and retiring a published cell both release only the active string.
+
+The unchanged [focused fixture](../../../runtime_2/qualification/tagged_text_buffer/main.phs)
+matches frozen C++ and LLVM 1 across four modes in installed
+Core and Wide, each in Debug and Release. It covers copy-range rollback, replacement, growth, owner copy,
+erase, reset and retained snapshots with both active tags, the empty
+case, present empty text and counted NUL bytes. An allocation observer
+denied all seven allocations before publication in each installed build
+(two range copies, two replacement-path allocations, one grow and two
+owner-copy allocations). Failure left the prior capacity, count and
+values visible, retried successfully in the same process, and reported
+zero live tracked allocations. All four installed builds used ordinary LLVM 2
+without application C++ or fallback.
+
+```sh
+for profile in core wide; do
+  XDEBUG_MODE=off python3 -B runtime_2/qualification/tagged_text_buffer/check.py \
+    "/tmp/scpp-r2-e04-tagged-text-b413.iLifFIbt/$profile" "/tmp/scpp-tagged-text-replay-$profile" \
+    --native-reference /tmp/scpp-r2-e04-tagged-text.eUjLjqYP/native-cpp/bin/program \
+    --native-reference /tmp/scpp-r2-e04-tagged-text.eUjLjqYP/native-llvm/bin/program
+done
+```
+
+[Joined SDK attestation and qualification](/tmp/scpp-r2-e04-tagged-text-b413.iLifFIbt)
+records 342 candidate compiler inputs per profile and the updated target-facts
+digest `a4674f8ddccf87af60ed98221f7e99bbbe9098cea8c1aa89f3de6fb6ce0ddd08`.
+The original [frozen build capture](/tmp/scpp-r2-e04-tagged-text.eUjLjqYP)
+records the native commands and executables. Both native sources matched the
+rebased fixture exactly. The copied catalogs and archive pins match their
+joined package selections. Problem and nullable text remain separate from this
+scope, so the complete unchanged E04 row remains open.
