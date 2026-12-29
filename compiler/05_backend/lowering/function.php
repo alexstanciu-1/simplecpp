@@ -161,13 +161,24 @@ final class Scalar_Function_Lowering
 		return $this->function;
 	}
 
-	/** Lower statements in order with storage owned by this invocation. */
-	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null, ?scalar_signature $signature = null): scalar_function
+	/** Lower statements in order with storage owned by this invocation.
+	 * @param list<lowered_global> $startup_globals */
+	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null, ?scalar_signature $signature = null,
+		array $startup_globals = []): scalar_function
 	{
 		$this->destination = $destination;
 		$body = $fn->body();
 		$body->require_prepared();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
+		foreach ($startup_globals as $global) {
+			$this->requirements->global_storage($global->type, $global->owner_global_service);
+			$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true,
+				owner_global_service: $global->owner_global_service);
+			if ($init = $global->text_startup()) $this->function->define(scalar_opcode::call, [], $init);
+			$drop = $global->owner_global_service !== null ? inline_member_reset::shared : builtin_drop::from($global->type);
+			$this->function->instructions[] = new lowered_cleanup_local($drop, $place);
+			++$this->next_guard;
+		}
 		$this->native_return_storage = $this->function->signature->native_result_storage;
 		$result = $fn->return_type_def();
 		$this->sequence_return_storage = $result instanceof dense_storage_type ? $result : null;

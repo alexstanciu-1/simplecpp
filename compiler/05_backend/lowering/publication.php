@@ -112,13 +112,16 @@ final class Lowering_Publication
 	/** @var array<string,ast_function_declaration> */
 	private array $generators = [];
 	private bool $cursor_plans_ready = false;
+	/** @var list<lowered_global> Managed application globals in source and declaration order. */
+	private array $startup_globals = [];
 
 	/** @var array<string,array<string,Destination_Plan>> */
 	private readonly array $destination_plans;
 
 	/** CONSTRUCTOR */
 	/** Publish every contract before a caller can request a body. @param array<string,array<string,Destination_Plan>> $destination_plans */
-	public function __construct(private readonly prepared_entry|prepared_program $prepared, array $destination_plans = [])
+	public function __construct(private readonly prepared_entry|prepared_program $prepared, array $destination_plans = [],
+		bool $entry_startup = false)
 	{
 		$this->destination_plans = $destination_plans;
 		$prepared->require_prepared();
@@ -358,9 +361,34 @@ final class Lowering_Publication
 				} else Scalar_Lowering::unsupported($decl);
 			}
 		}
+		if ($entry_startup) $this->publish_startup_globals();
 	}
 
 	/** METHODS */
+	/** Keep managed definitions in a participating unit in one retirement sequence. */
+	private function publish_startup_globals(): void
+	{
+		foreach ($this->units as $unit) {
+			if (!array_any($unit->symbols, static fn($symbol) => $symbol instanceof lowered_global
+				&& lowered_layout::owned_text_global_name($symbol->type))) continue;
+			foreach ($unit->symbols as $symbol) {
+				if (!$symbol instanceof lowered_global) continue;
+				if ($symbol->owner_global_service === null && !lowered_layout::owned_text_global_name($symbol->type)
+					&& !lowered_layout::owned_dynamic_global_name($symbol->type)) continue;
+				$unit->entry_globals[$symbol->name] = true;
+				$this->startup_globals[] = $symbol;
+			}
+		}
+	}
+
+	/** Stable entry inputs exclude literal payloads held in the defining unit.
+	 * @return list<array{string,string,?string}> */
+	public function startup_shape(): array
+	{
+		return array_map(static fn(lowered_global $global) => [$global->name, $global->type, $global->owner_global_service],
+			$this->startup_globals);
+	}
+
 	/** Request one body from this exact prepared generation. */
 	public function body(string $path, string $key): scalar_function
 	{
@@ -381,7 +409,9 @@ final class Lowering_Publication
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
-			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $this->units[$path]->requirements))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
+			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $this->units[$path]->requirements))
+				->body($fn, $this->destination_plans[$path][$fn->name()] ?? null,
+					startup_globals: $fn->is_implicit_entry ? $this->startup_globals : []);
 			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
 				$companion = new structured_function_symbol($reader);
 				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)

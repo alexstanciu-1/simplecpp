@@ -80,6 +80,8 @@ final class llvm_program_output
 	private ?string $sparse_generation;
 	private bool $archive_stdout;
 	private bool $buffered_stdout;
+	/** @var list<array{string,string,?string}> Ordered app entry storage outside the source body. */
+	private array $startup_shape;
 	public private(set) bool $source_path = false;
 	public private(set) ?string $bindings = null;
 
@@ -116,7 +118,13 @@ final class llvm_program_output
 				!== array_intersect_key($this->optimization, $old->provider_calls)) $selected[$path] = true;
 		}
 		if ($previous && $previous->archive_stdout !== $this->archive_stdout) $selected[$this->entry_path] = true;
-		$publication = $selected ? new Lowering_Publication($program, $plans) : null;
+		$runtime_2 = $program->session?->runtime_2 ?? false;
+		$startup_inputs_changed = $runtime_2 && $previous !== null
+			&& array_keys($previous->sources) !== array_keys($program->files);
+		$publication = $selected || $startup_inputs_changed
+			? new Lowering_Publication($program, $plans, entry_startup: $runtime_2) : null;
+		$this->startup_shape = $publication?->startup_shape() ?? $previous?->startup_shape ?? [];
+		if ($previous && $this->startup_shape !== $previous->startup_shape) $selected[$this->entry_path] = true;
 		if ($program->session?->runtime_2) {
 			$retained = $previous?->cursor_plans ?? [];
 			$this->cursor_plans = $publication === null ? $retained : $publication->cursor_plans($selected, $retained);

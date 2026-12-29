@@ -57,8 +57,11 @@ fingerprint uses the canonical text bytes and the dependency links no archive.
 The pilot covers synchronous scalar functions, variables, ordinary direct
 calls, branch and loop control, integer operations, selected binary64
 operations, checked conversions, checked integral powers and integer output.
-Static word globals use the existing lowered initial bits. Managed globals
-remain unavailable. Both argument-count spellings read the startup count,
+Static word globals use the existing lowered initial bits. Application-owned
+string and nullable-string globals preserve the prepared literal bytes at
+startup. The entry constructs long values before source execution and
+retires the initialized slots after source cleanup. Both argument-count
+spellings read the startup count,
 including slot zero. With the canonical collection provider, the general
 `cli_arguments()` operation copies the C startup slots into a fresh
 `vector<string>`. It preserves raw argument bytes and leaves the destination

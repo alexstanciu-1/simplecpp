@@ -1,0 +1,10 @@
+namespace Startup;
+global $first string = "first long global includes \0é";
+class Tracked {
+    public function __destruct() { echo "owner|", $first, "|"; }
+}
+class Root { public static ?Tracked $current = null; }
+global $second ?string = "second long nullable global \0text";
+function install():void {
+    Root::$current = new Tracked();
+}

@@ -444,6 +444,13 @@ final class lowered_global
 		$value = is_string($this->initial) ? 'bytes(' . bin2hex($this->initial) . ')' : ($this->initial ?? 'null');
 		return "global.$this->type $this->name = $value\n";
 	}
+
+	/** Internal app entry and the defining unit spell this helper from the same storage identity. */
+	public function text_startup(): ?scalar_signature
+	{
+		return lowered_layout::owned_text_global_name($this->type)
+			? new scalar_signature('Q_startup_' . $this->name, [], null, true) : null;
+	}
 }
 
 /** Compute the address of a concrete field without reading its contents. */

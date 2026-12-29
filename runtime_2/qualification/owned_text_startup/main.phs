@@ -1,0 +1,9 @@
+echo "entry|";
+Startup\install();
+try {
+    echo Startup\$first, "|", Startup\$second, "|";
+    Startup\$first = "changed first global is heap-backed";
+    if (cli_argc() > 1) throw new Exception("entry failure");
+} finally {
+    echo "finally|", Startup\$first, "|";
+}

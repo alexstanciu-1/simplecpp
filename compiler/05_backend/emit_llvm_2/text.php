@@ -126,19 +126,50 @@ trait Llvm2_Text
 	}
 
 	/** Inline literals establish the mutable slot before entry without allocation. */
-	private function global_text_definition(lowered_global $global): string
+	private function global_text_definition(lowered_global $global, bool $entry_owned): string
 	{
 		$type = $this->global_text_type($global->type);
 		$extent = compact_buffer::extent($this->text_key());
 		$bytes = $global->initial;
-		if ($global->initializer !== null || ($bytes !== null && (!is_string($bytes) || strlen($bytes) >= $extent))) {
+		if ($global->initializer !== null || ($bytes !== null && !is_string($bytes))) {
 			throw new \RuntimeException("Unavailable in runtime_2: owned text global startup for $global->name");
+		}
+		if ($bytes !== null && !$this->inline_global_text($bytes)) {
+			if (!$entry_owned) throw new \RuntimeException("Unavailable in runtime_2: owned text global startup for $global->name");
+			$bytes = $global->type === 'nullable_string' ? null : '';
 		}
 		$tag = $bytes === null ? type_registry::NULLABLE_STORAGE['nullable_string']['null']
 			: (128 | ($bytes === '' ? 0 : strlen($bytes) + 1));
 		$words = unpack('P*', str_pad($bytes ?? '', $extent, "\0") . chr($tag));
 		$initial = implode(', ', array_map(static fn(int $word) => "i64 $word", $words));
 		return "@r2.$global->name = hidden global $type [$initial], align 8\n";
+	}
+
+	private function inline_global_text(string $bytes): bool
+	{
+		return strlen($bytes) < compact_buffer::extent($this->text_key());
+	}
+
+	/** The defining unit materializes a long literal, while entry owns successful activation. */
+	private function text_global_startup(lowered_global $global, scalar_signature $signature): string
+	{
+		$fn = new scalar_function($signature);
+		$fn->return_kind = scalar_return::absent;
+		$bytes = $global->initial;
+		if (is_string($bytes) && !$this->inline_global_text($bytes)) {
+			$slot = $fn->globals[$global->name] = new scalar_place($global->name, $global->type, global: true);
+			// A present nullable uses the same canonical storage as plain text.
+			$payload = new scalar_place($slot->name, 'string', global: true);
+			$fn->instructions = [
+				new lowered_region(),
+				new lowered_member_init($payload),
+				new lowered_cleanup_local(inline_member_reset::text, $payload),
+				new lowered_string_bytes($payload, $bytes),
+				new lowered_scope_publish_record($payload),
+			];
+			(new Cleanup_Planner())->finish($fn);
+		}
+		return $this->body($fn, hidden: true);
 	}
 
 	/** Read-only static storage. No writable owner or cleanup ever refers to this address. */

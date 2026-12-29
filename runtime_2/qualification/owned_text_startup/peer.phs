@@ -1,0 +1,2 @@
+namespace Peer;
+global $last string = "third long provider-only string";

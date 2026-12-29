@@ -147,7 +147,15 @@ final class Llvm2_Renderer
 				continue;
 			}
 			if ($symbol instanceof lowered_global) {
-				$this->globals[$symbol->name] = $this->global_definition($symbol);
+				$entry_owned = isset($unit->entry_globals[$symbol->name]);
+				$this->globals[$symbol->name] = $this->global_definition($symbol, $entry_owned);
+				if ($entry_owned) {
+					if ($init = $symbol->text_startup()) {
+						$defined[$init->name] = true;
+						$text .= $this->text_global_startup($symbol, $init);
+					}
+					continue;
+				}
 				if ($symbol->owner_global_service !== null || lowered_layout::owned_text_global_name($symbol->type)
 					|| lowered_layout::owned_dynamic_global_name($symbol->type)) {
 					$owned_globals[] = $symbol;
@@ -187,10 +195,10 @@ final class Llvm2_Renderer
 	}
 
 	/** Emit prepared startup values without a runtime constructor. */
-	private function global_definition(lowered_global $global): string
+	private function global_definition(lowered_global $global, bool $entry_owned): string
 	{
 		if ($global->owner_global_service !== null) return "@r2.$global->name = hidden global ptr null, align 8\n";
-		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global);
+		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global, $entry_owned);
 		if (lowered_layout::owned_dynamic_global_name($global->type)) {
 			$type = $this->inline_box_type($global->type);
 			$this->private_boxed_tables();
@@ -390,7 +398,7 @@ final class Llvm2_Renderer
 	}
 
 	/** Consume the structured control flow and its precomputed cleanup edges. */
-	private function body(scalar_function $fn, bool $visible = false, bool $internal = false): string
+	private function body(scalar_function $fn, bool $visible = false, bool $internal = false, bool $hidden = false): string
 	{
 		$this->function = $fn;
 		$this->records += $fn->layouts;
@@ -400,7 +408,7 @@ final class Llvm2_Renderer
 		$linkage = match (true) {
 			$internal => 'internal ',
 			$visible => 'available_externally ',
-			$fn->signature->async => 'hidden ',
+			$hidden || $fn->signature->async => 'hidden ',
 			default => '',
 		};
 		$direct_task = $fn->task_frame !== null;

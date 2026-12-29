@@ -89,6 +89,8 @@ final class structured_unit
 	/** PROPERTIES */
 	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
 	public array $symbols = [];
+	/** @var array<string,true> Definitions whose active values retire from app entry. */
+	public array $entry_globals = [];
 	/** @var array<string,lowered_cursor_frame_plan> Plans published before LLVM cursor storage is emitted. */
 	public array $cursor_plans = [];
 	public private(set) Runtime_Requirements $requirements;
