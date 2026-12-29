@@ -1,0 +1,92 @@
+# Runtime 2 relocated retained frontend
+
+Doc Status: planning
+
+[The R01 provider checkpoint](r01_results.md) qualified the preview PHP
+analysis service against the same provider as the build path. The
+[R05 workflow results](r05_results.md) timed ordinary commands with no
+resident frontend. The Alpha replay keeps [ordinary distribution](runtime_2_r05_distribution.md),
+the retained compiler and the PHP service as separate checks.
+
+## Relocated Wide retained compiler
+
+On WSL, a fresh stage from `e22acb03a8cdeb7a85b5cdc892707f5ba3b87482`
+used `--boxed-sdk --wide --cooperative-async` and moved to a separate SDK
+directory before use. The support replay attested 341 installed compiler
+and launcher inputs, with file inventory digest
+`a46fb3667713392b516cc79bb9c80174386a941b2de04a5843f767cc3dbf24a9`
+and Wide catalog
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+
+The existing [retained Wide qualifier](../../../runtime_2/qualification/retained_wide.php)
+uses the installed PHP host, the trusted collection sources and the selected
+JSON archive. It passed Debug and Release. Each cold run prepared 29 bodies;
+the no-op reused all 29 and emitted no units. A same-size JS edit at a fixed
+timestamp prepared one body and reused 28. A rejected edit preserved the
+previous LLVM manifest and executable. Rewind matched fresh LLVM artifact
+identities and native executable bytes. Ordinary `scpp check` and
+`scpp run` also passed on the same restored client in both modes and printed
+the JSON string containing an escaped NUL. Both paths used LLVM 2 without
+application C++ sources, adapters or fallback. The selected JSON publication
+was `0a73d4b367bba1bbd3639595f38a6ea2e9a6eeff50931e1b921fb589325120c0`
+and its archive was
+`c2d36d1bc4f7b8838155097fd84f9f42efdf34e04419aae7425b21e56c1866a3`.
+
+## PHP analysis service boundary
+
+The relocated Runtime 2 `scpp frontend` exits 2 with
+`Invalid arguments. See scpp --help.` The stage also copies
+`compiler/main.php` and the PHP analysis daemon. A direct invocation through
+that entry point starts the Unix socket, but two requests return exit 1 and
+`Missing or invalid standard SDK selection. Build scpp_standard_sdk or reinstall the SDK.`
+The same daemon responds to `status` at generation zero and stops normally.
+This happens with both the Wide JSON client and the three-source, service-free
+[records fixture](../../../compiler/tests/fixtures/lowered_ir/records)
+used by the switch rehearsal.
+
+As a positive control, the matched preview SDK from source
+`e826418d3cca00c49e01da3d9712c06af550a586` and selection
+`ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127`
+accepted the same three-source application. The same daemon reported
+generation 1 with three added roots and generation 2 with all three roots reused.
+
+[The service](../../../compiler/host/frontend_service.php) calls
+`Library_Build::with_project`, which resolves the preview consumer and
+its `native-layout/facts.json`. [The Runtime 2 launcher](../../../runtime_2/scpp)
+selects the installed scalar target independently through
+`Developer_Command`. The unresolved item is a packaged analysis-service
+entry bound to the same trusted Runtime 2 SDK as application builds, or
+an explicit release scope decision for the PHP service. A retained in-process
+build with an explicitly bound target does not supply that entry. The
+translated native frontend has a separate development-only disposition
+in R01.
+
+## Focused replay
+
+Use the stage's usual Wide host prerequisites, PHP 8.5 and a local Unix
+socket. Set `ROOT` to a new disposable directory outside the checkout.
+Set `PREVIEW` to the matched preview installation. The existing switch
+rehearsal supplies its unchanged three-source application and manifest;
+copy its application inputs twice to compare the two socket services.
+
+```sh
+export XDEBUG_MODE=off
+bash runtime_2/stage.sh "$ROOT/stage" --boxed-sdk --wide --cooperative-async
+mkdir "$ROOT/relocated"
+mv "$ROOT/stage" "$ROOT/relocated/sdk"
+SDK="$ROOT/relocated/sdk"
+for mode in debug release; do
+  php8.5 runtime_2/qualification/retained_wide.php "$SDK" "$ROOT/$mode" "$mode"
+done
+"$SDK/scpp" check "$ROOT/debug/app"
+"$SDK/scpp" run "$ROOT/debug/app" --release
+"$SDK/scpp" frontend "$ROOT/debug/app"
+for action in frontend frontend status stop; do
+  php8.5 "$SDK/compiler/main.php" frontend "$ROOT/debug/app" "$action"
+  php8.5 "$PREVIEW/compiler/main.php" frontend "$PREVIEW_APP" "$action"
+done
+```
+
+[WSL capture](/tmp/scpp-r2-r05-live-retained.39pRrOTG) includes SDK
+attestation, both retained reports, ordinary executable products and the
+socket diagnostic on the service-free Runtime 2 client.
