@@ -103,3 +103,38 @@ payload and identity, host prerequisites, and transfer through the
 reviewed release workflow. The existing active-source release attachment
 does not publish an installed Runtime 2 SDK. The tar.gz and checksum are
 local evidence for this layout and host. No dev002 run was used.
+
+## Repeatable installed archive qualification
+
+The repository's [distribution qualifier](../../../runtime_2/qualification/distribution.py)
+accepts a staged Core or Wide SDK and an independent compiler revision,
+catalog pin, and generated fundamentals pin. It checks the staged compiler
+and package inputs, packages the runtime payload twice with normalized
+ownership and timestamps, compares the archives, and rechecks the extracted
+files and package IDs. The unchanged R05 public workflow consumes a private
+relocated copy through PHP 8.5 and Clang. A successful run writes the archive
+SHA-256, source and extracted identities, and launcher call count to
+`distribution.json`. The supplied SDK remains untouched.
+
+```bash
+XDEBUG_MODE=off python3 -B runtime_2/qualification/distribution.py \
+  "$SDK" "$NEW_WORK" --revision "$REVISION" --profile "$PROFILE" \
+  --catalog "$CATALOG_SHA256" --fundamentals "$FUNDAMENTALS_SHA256"
+```
+
+This command qualifies a local archive with the destination host's existing
+tools. Publication through release tooling and clean-host hosted module
+qualification remain open.
+
+At `75fdd6ab6`, Core and Wide each passed all 43 public workflow calls from
+their extracted payload. Both installations verified the 340 staged input
+files. Separate runs rejected a wrong catalog pin and a work directory inside
+the supplied SDK before creating output.
+
+| Profile | Archive bytes | SHA-256 |
+| --- | ---: | --- |
+| Core | 1,614,689 | `4094fba871146d6e0a480da7b6e034f52660c04359c0d98837f3a1291a2bd44c` |
+| Wide | 2,805,366 | `8d35f30aeafed41b1ce71b4614ea896b6fb9eaa08af7445fa09251d8f21fb9a8` |
+
+[Core receipt](/tmp/scpp-r2-r05-75fdd-core.2iexlnwp/package/distribution.json) ·
+[Wide receipt](/tmp/scpp-r2-r05-75fdd-wide.lccjso25/package/distribution.json)

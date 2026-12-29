@@ -2983,6 +2983,12 @@ by this change.
   waits. It exercised overlapping borrows, independent worker-local copies,
   partial startup retry, worker-copy and after-join allocation rollback,
   and warm recovery matching a fresh build. The worker archive was unchanged.
+  The prepared overlay now accepts direct integer-word record arms in
+  restricted unions. The joined Core worker-provider stage at `75fdd6ab6`
+  matched 60 native observations, including the 24-byte union's disjoint
+  updates and rollback on inactive arms and overlapping grants under both
+  wait policies. Managed arms and normal profile activation remain separate
+  work. [Multiword worker overlay proof](../runtime_2_worker_multiword_overlay.md)
 - Attach exact installed evidence to all required rows in the
   [support evidence index](runtime_2_support_evidence.md). The installed
   runner routes all 19 rows and retains missing evidence explicitly. Focused
