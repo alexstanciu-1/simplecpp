@@ -788,3 +788,19 @@ with zero tracked allocations. The prior destination survived failures at
 each of the checked predicate-visit boundaries. Neighboring keyed,
 closure and nullable-Boolean cases kept their expected diagnostics.
 [Exact joined rehearsal](/tmp/scpp-r2-alpha-7d50.f14Q0B4m)
+
+### Joined controlled cursor captures
+
+The installed Wide stage attested all 342 compiler inputs at joined
+`8f6d1cf20`. Both build modes passed the focus on controlled unique and
+required shared captures, including named argument order, a throwing
+later suffix, an already-empty unique capture, required-owner rejection
+before open, and successful warm recovery. A connected unique capture
+uses the existing controlled representation. An unrelated private owner
+in the same function keeps direct payload allocation.
+
+The isolated worker also verified shared and weak regression witnesses and
+instrumented LLVM. A forced capture allocation failure cleaned up without
+opening the frame. The unchanged H02 ownership corpus reaches
+`checked_frame_replacement` at line 286 in each mode.
+[Installed and frozen comparator evidence](/tmp/scpp-r2-h02-controlled-owner-cursor.cMOEs60G)
