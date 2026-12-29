@@ -411,6 +411,8 @@ final class scalar_signature
 	public private(set) ?string $element_member = null;
 	/** @var array<int,string> Field projection for each managed input, independent of the result. */
 	public private(set) array $input_members = [];
+	/** The source pack has an ordinary by-value authored vector slot. */
+	public private(set) bool $authored_int_pack;
 
 	/** CONSTRUCTOR */
 	/**
@@ -425,7 +427,7 @@ final class scalar_signature
 		bool $synchronous_named_callback = false, public private(set) array $derived_exception_inputs = [],
 		public private(set) bool $internal_helper = false, public private(set) array $root_exception_inputs = [],
 		public private(set) bool $staged_task_scalar = false, public private(set) bool $staged_task_record = false,
-		public private(set) bool $staged_task_owner = false, public private(set) bool $staged_task_collection = false)
+		public private(set) bool $staged_task_owner = false, public private(set) bool $staged_task_collection = false, bool $authored_int_pack = false)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
@@ -436,6 +438,7 @@ final class scalar_signature
 		$this->output = $output;
 		$this->defaults = $defaults;
 		$this->variadic = $variadic;
+		$this->authored_int_pack = $authored_int_pack;
 		$this->owner_result_payload = $owner_result_payload;
 		$this->async = $async;
 		$this->callbacks = $callbacks;

@@ -1,0 +1,9 @@
+function total(int $base = 7, int ...$values):int {
+    echo "enter:", $base, ":", count($values), "|";
+    $sum = $base;
+    foreach ($values as $value) { $sum += $value; }
+    if (count($values) > 0) $values[0] = 77;
+    $values[] = 88;
+    if ($base < 0) throw new Exception("body");
+    return $sum;
+}

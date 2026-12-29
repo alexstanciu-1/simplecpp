@@ -491,7 +491,12 @@ final class Function_Preparation
 						|| $declaration->is_destructor() || $declaration->is_async || $is_producer) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Variadic parameters require a synchronous function or ordinary method with a supported vector element');
 					}
-					self::require_pack_type($parameter, $parameter_type);
+					$source_pack = $declaration->source()->flavor === flavor::php && !$declaration->exported
+						&& !$declaration->returns_reference && !$declaration->parent instanceof ast_method_owner
+						&& !$declaration->generic_parameters && !$declaration->generic_arguments
+						&& $parameter->mode === passing_mode::value && !$parameter->is_readonly_pack()
+						&& Type_Resolution::authored_int_pack($parameter_type);
+					if (!$source_pack) self::require_pack_type($parameter, $parameter_type);
 				}
 				$parameter->settle_type($parameter_type);
 				if ($types_only) continue;

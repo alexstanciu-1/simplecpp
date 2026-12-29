@@ -96,6 +96,7 @@ final class Scalar_Lowering
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
 		$derived_exception_inputs = $root_exception_inputs = [];
+		$authored_int_pack = false;
 		$defaults = $default_symbols = [];
 		foreach ($fn->parameters as $i => $p) {
 			$type = $binding?->parameter_type($i) ?? $p->type_def();
@@ -129,7 +130,7 @@ final class Scalar_Lowering
 				};
 				continue;
 			}
-			if ($p->type_reference instanceof ast_variadic_type_reference && $type === type_vector_int64::instance()) {
+			if ($p->type_reference instanceof ast_variadic_type_reference && $type instanceof type_vector_int64) {
 				$inputs[] = 'pack';
 				continue;
 			}
@@ -206,6 +207,9 @@ final class Scalar_Lowering
 			if ($p->mode === passing_mode::value && Lowered_Declarations::managed_record($type)) {
 				$inputs[] = 'snapshot';
 				$parameter_types[$i] = 'r_' . Lowered_Declarations::symbol($type->name);
+				if ($p->type_reference instanceof ast_variadic_type_reference) {
+					$authored_int_pack = Type_Resolution::authored_int_pack($type);
+				}
 				continue;
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
@@ -373,7 +377,8 @@ final class Scalar_Lowering
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
 			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,
 			derived_exception_inputs: $derived_exception_inputs, root_exception_inputs: $root_exception_inputs,
-			staged_task_scalar: $staged_task_scalar, staged_task_record: $staged_task_record, staged_task_owner: $staged_task_owner, staged_task_collection: $staged_task_collection);
+			staged_task_scalar: $staged_task_scalar, staged_task_record: $staged_task_record, staged_task_owner: $staged_task_owner, staged_task_collection: $staged_task_collection,
+			authored_int_pack: $authored_int_pack);
 		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
 			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
 		}

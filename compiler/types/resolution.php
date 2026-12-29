@@ -17,6 +17,12 @@ final class Type_Resolution
 			&& self::collection(self::VARIADIC_FAMILY, $published->write_type(), null) === $published;
 	}
 
+	/** Runtime 2 builds this pack as the ordinary authored integer vector. */
+	public static function authored_int_pack(?type_definition $type): bool
+	{
+		return Generic_Policy::projected_locals() && library_collection::authored($type)?->name === 'vector<int64>';
+	}
+
 	/** Pack eligibility belongs to the source publication. Use the actual element identity in the body. */
 	public static function pack_element(type_definition $type): type_definition
 	{

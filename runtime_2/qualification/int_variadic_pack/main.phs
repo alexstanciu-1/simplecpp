@@ -1,0 +1,56 @@
+function effect(string $label, int $number):int {
+    echo $label, "|";
+    return $number;
+}
+
+function source(int &$calls):vector<int> {
+    $calls += 1;
+    echo "spread|";
+    return [7, 9];
+}
+
+function later():int {
+    echo "later|";
+    throw new Exception("operand");
+}
+
+function verify_allocation():void {
+    $source vector<int> = [2, 3, 5, 7];
+    $prior = 42;
+    echo "arm|";
+    try {
+        $prior = total(effect("fixed", 1), ...$source);
+        echo "commit|";
+    } finally {
+        echo "state:", $prior, ":", count($source), ":", $source[0], "|";
+    }
+}
+
+if (cli_argc() > 1) { verify_allocation(); return 0; }
+
+echo total(), "|", total(effect("one-prefix", 10), effect("one", 3)), "|";
+echo total(effect("many-prefix", 1), effect("first", 2), effect("second", 3)), "|";
+$calls = 0;
+echo total(effect("spread-prefix", 5), ...source($calls)), "|";
+if ($calls !== 1) return 1;
+$words vector<int> = [3, 4];
+echo total(base: effect("named-prefix", 2), ...$words), "|";
+if (count($words) !== 2 || $words[0] !== 3) return 2;
+$empty vector<int>;
+echo total(6, ...$empty), "|";
+
+$prior = 42;
+try {
+    $prior = total(effect("failed-prefix", 1), effect("before", 2), later(), effect("unreached", 3));
+    return 3;
+} catch (Exception $error) {
+    if ($error->get_message() !== "operand" || $prior !== 42) return 4;
+    echo "caught operand|";
+}
+try {
+    $prior = total(-1, ...$words);
+    return 5;
+} catch (Exception $error) {
+    if ($error->get_message() !== "body" || $prior !== 42 || count($words) !== 2 || $words[0] !== 3) return 6;
+    echo "caught body|";
+}

@@ -282,7 +282,8 @@ final class Runtime_Requirements
 		}
 		if ($signature->async && async_task_binding::cooperative_words()) $this->need(self::COOPERATIVE_WORDS, $signature->name);
 		if (($signature->async && !async_task_binding::cooperative_words()) || $signature->native_headers
-			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
+			|| ($signature->variadic !== null && !$signature->authored_int_pack)
+			|| ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
 	}
 
 	/** Record the boxed payload services needed by a supported checked result slot. */
