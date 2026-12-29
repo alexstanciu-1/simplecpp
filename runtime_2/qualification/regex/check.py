@@ -1245,7 +1245,9 @@ def verify(stage, work):
         (b'$suffix = "x"; preg_replace_callback("/a/", function(vector<string> $row) use (&$suffix): string {return $suffix;}, "a"); return 0;',
          b'preg_replace_callback requires function'),
         (b'preg_replace_callback_array(["/a/" => fn($row) => "x"], "a"); return 0;', b'Unsupported typed regex callback table'),
-        (b'$table hash<function<int(int)>,string>; return 0;', b'Unsupported typed regex callback table'),
+        (b'function signed(int $value):int { return $value; } '
+         b'$table hash<function<int(int)>,string> = ["/a/" => signed(...)]; '
+         b'preg_replace_callback_array($table, "a"); return 0;', b'Unsupported typed regex callback table'),
         (b'$table hash<function<string(vector<string>)>,int>; return 0;', b'Unsupported typed regex callback table'),
         (b'regex_require_callback_flags(true); return 0;', b'regex_require_callback_flags'),
     ):

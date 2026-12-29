@@ -1,0 +1,36 @@
+function add_one(int $value):int { return $value + 1; }
+
+function adder(int $offset):function<int(int)> {
+    return fn(int $value):int => $value + $offset;
+}
+
+function replace_vector(vector<function<int(int)>> &$items):int {
+    $items[0] = adder(10);
+    echo 'vector argument|';
+    return 2;
+}
+
+function replace_hash(hash<function<int(int)>,string> &$items):int {
+    $items["long binary\0callable key past inline"] = adder(20);
+    echo 'hash argument|';
+    return 3;
+}
+
+function index_once(int &$calls):int {
+    $calls++;
+    return 0;
+}
+
+function key_once(int &$calls):string {
+    $calls++;
+    return "long binary\0callable key past inline";
+}
+
+function argument_once():int {
+    echo 'late argument|';
+    return 4;
+}
+
+function fail_after_owned_element():function<int(int)> {
+    throw Exception::make('second element failed');
+}

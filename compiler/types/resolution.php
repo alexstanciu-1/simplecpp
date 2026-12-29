@@ -549,6 +549,14 @@ final class Type_Resolution
 		return "Type requires exactly $count: $family";
 	}
 
+	/** Ordinary source collections store a signed unary callable under positional or string keys. */
+	private static function source_collection_callable(callback_type_definition $signature, ?type_definition $key): bool
+	{
+		return ($key === null || $key === type_string::instance()) && $signature->result === type_int64::instance()
+			&& $signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value
+			&& $signature->reference_origin === null && $signature->variadic_slot === null;
+	}
+
 	/** Preserve simple-name lookup; validate arity and resolve each argument once before specialization lookup. */
 	public static function resolve(ast_type_reference $syntax, bool $allow_void = false, ?scope $symbols = null,
 		?string $namespace = null, ?dependency_watcher $watcher = null, ?Dependency_Watches $dependencies = null): ?type_definition
@@ -633,19 +641,27 @@ final class Type_Resolution
 		$source_callable = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null;
 		$regex_table = $source_callable && $provider !== null && $family === 'hash'
 			&& $selection->publishes_regex_callback_table();
-		$element = $source_callable && (isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family]) || $regex_table)
-			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
-			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
+		$native_callable_element = isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family]);
+		$source_callable_element = $source_callable && $selection->allows_source_owned_callable_element($family);
+		$signature = $source_callable && ($native_callable_element || $regex_table || $source_callable_element)
+			? self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies) : null;
+		$element = $signature === null ? self::argument($child, $symbols, $namespace, $watcher, $dependencies)
+			: callable_signature_index::element($signature);
 		if ($record_family !== null) {
 			$arguments = [$element];
 			for ($site = $second; $site !== null; $site = $site->next_sibling) {
 				$arguments[] = self::argument($site, $symbols, $namespace, $watcher, $dependencies);
 			}
-			if ($regex_table && !isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
-				&& ($arguments[1] !== type_string::instance()
-					|| ($identity = Library_Regex_Callback::signature_identity($element->signature)) === null
-					|| ($identity === Library_Regex_Callback::BOXED && !$selection->publishes_regex_callback_table($identity)))) {
-				throw new diagnostic($child->source(), $child->byte_start(), 'Unsupported typed regex callback table');
+			if ($signature !== null && !$native_callable_element
+				&& !($source_callable_element && self::source_collection_callable($signature, $arguments[1] ?? null))) {
+				if (!$regex_table) {
+					throw new diagnostic($child->source(), $child->byte_start(), 'Type does not accept arguments: function');
+				}
+				$identity = Library_Regex_Callback::signature_identity($signature);
+				if ($arguments[1] !== type_string::instance() || $identity === null
+					|| ($identity === Library_Regex_Callback::BOXED && !$selection->publishes_regex_callback_table($identity))) {
+					throw new diagnostic($child->source(), $child->byte_start(), 'Unsupported typed regex callback table');
+				}
 			}
 			$next = $child;
 			$flavor = $record_family->source()->flavor;

@@ -198,6 +198,8 @@ final class type_availability
 	public private(set) bool $explicit_collections = false;
 	/** Host-attached definitions bind by canonical role outside the application class namespace. */
 	private bool $private_collection_symbols = false;
+	/** Only the host-attached source collections publish ordinary owned callable elements. */
+	private bool $source_owned_callable_elements = false;
 	public private(set) ?string $interface_digest = null;
 
 	/** @var bool[] Native owning membership index; no module or session references. */
@@ -1674,9 +1676,10 @@ final class type_availability
 	{
 		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->private_collection_symbols = true;
+		$this->source_owned_callable_elements = true;
 		$this->caller_vector_segment = $profile['caller_vector_segment'] ?? false;
 		$this->bind_collection_roles($profile, $explicit);
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols'
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols|owned_callable_element'
 			. ($this->caller_vector_segment ? '|caller-vector-segment' : ''));
 	}
 
@@ -1697,6 +1700,13 @@ final class type_availability
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $profile['fill_factories'] ?? [], $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->authored_aliases, $this->unavailable_roles, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
+	}
+
+	/** Read the private source provider's owned_callable_element grant for one family. */
+	public function allows_source_owned_callable_element(string $family): bool
+	{
+		return $this->source_owned_callable_elements && isset($this->standard_collections[$family])
+			&& in_array($family, ['vector', 'hash'], true);
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */

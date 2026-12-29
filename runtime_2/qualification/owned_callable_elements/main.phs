@@ -1,0 +1,48 @@
+$key = "long binary\0callable key past inline";
+$values vector<function<int(int)>> = [add_one(...)];
+$named hash<function<int(int)>,string> = [$key => adder(5)];
+
+if (cli_argc() === 2) {
+    echo 'arm|';
+    try {
+        $values = [adder(30), adder(40)];
+        $named = ["next heap-backed key past inline" => $values[0], "more heap-backed key past inline" => $values[1]];
+        echo 'commit|';
+    } finally {
+        echo 'observe|', $values[0](1), "|";
+        if (isset($named[$key])) { echo $named[$key](1), "|"; }
+        else { echo $named["next heap-backed key past inline"](1), "|"; }
+    }
+    return 0;
+}
+
+$copied_values = $values;
+$copied_named = $named;
+$calls int = 0;
+if ($values[index_once($calls)](replace_vector($values)) !== 3 || $values[0](2) !== 12 || $copied_values[0](2) !== 3) { return 1; }
+if ($named[key_once($calls)](replace_hash($named)) !== 8 || $named[$key](3) !== 23 || $copied_named[$key](3) !== 8) { return 2; }
+if ($calls !== 2) { return 3; }
+
+$held = $named[$key];
+$named->clear();
+$values[] = $held;
+if ($held(4) !== 24 || $values[1](5) !== 25 || isset($named[$key])) { return 4; }
+
+$empty function<int(int)>;
+$values[] = $empty;
+$named[$key] = $empty;
+if (isset($values[2]) || isset($named[$key]) || !isset($values[1])) { return 5; }
+if (cli_argc() === 3) { echo $values[99](argument_once()); return 6; }
+if (cli_argc() === 4) { echo $named['missing'](argument_once()); return 7; }
+if (cli_argc() === 5) { echo $values[2](argument_once()); return 8; }
+if (cli_argc() === 6) { echo $named[$key](argument_once()); return 9; }
+
+try { $copied_values = [adder(99), fail_after_owned_element()]; return 14; }
+catch (Exception $error) {
+    if ($error->get_message() !== 'second element failed' || $copied_values[0](1) !== 2) { return 15; }
+}
+try { $copied_named = [$key => adder(99), 'fails' => fail_after_owned_element()]; return 16; }
+catch (Exception $error) {
+    if ($error->get_message() !== 'second element failed' || $copied_named[$key](1) !== 6) { return 17; }
+}
+echo 'owned|';
