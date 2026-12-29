@@ -33,5 +33,15 @@ printing. Keep owned payloads and errors live through their observation.
 The exact joined packed SDK passes all 12 unchanged error and record Result
 outcomes in Debug and Release, with no application native inputs or forward
 adapters. The worker also checked the scalar Result diagnostic without JSON
-or packed modules. The published direct scalar, nominal, array and map
-roots and recursive shapes require their own installed replay.
+or packed modules.
+
+On `074cdde44`, direct acyclic data structs and classes use the same
+prepared shape and rendering path. The unchanged two-unit witness in the
+joined Core SDK passes in Debug and Release without JSON. It covers absent
+and present records, inherited field order, shared sibling observations,
+counted NUL bytes, single evaluation, and producer cleanup. The worker's
+22 allocation denials left zero live blocks. Direct scalar and boxed roots,
+typed collections and recursive nominal schemas still require installed
+coverage.
+
+[Direct record witness](../../runtime_2/qualification/direct_record_diagnostics/check.py)

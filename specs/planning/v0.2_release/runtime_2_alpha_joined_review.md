@@ -1553,8 +1553,11 @@ one without a label reports `result_error_source_label_missing`. All 12
 modes of unchanged `error_result` and `record_result_fields` pass the
 existing runtime oracle on the joined installed SDK in Debug and Release.
 The four manifests have no native or support sources, adapters, binding
-module or helper calls. Direct structural roots, typed collection payloads
-and recursive nominal shapes remain open.
+module or helper calls. On `074cdde44`, the same visitor accepts direct
+acyclic data structs and classes. The joined Core SDK passes the two-unit
+record diagnostic witness without JSON in Debug and Release. The worker's
+22 allocation denials left zero live blocks. Direct scalar and boxed roots,
+typed collections and recursive nominal shapes remain open.
 [Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
 [Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
 
