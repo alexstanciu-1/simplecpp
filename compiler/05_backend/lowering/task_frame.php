@@ -12,6 +12,8 @@ final class lowered_task_frame_plan
 	public private(set) array $places = [];
 	/** @var array<int,string> */
 	public private(set) array $owned_inputs = [];
+	/** @var array<string,lowered_projection> */
+	public private(set) array $projections = [];
 	/** @var array<int,array{resume:int,child:?int,cleanup:list<lowered_cleanup_local>}> */
 	public private(set) array $suspensions = [];
 	public private(set) int $size = 56;
@@ -31,8 +33,16 @@ final class lowered_task_frame_plan
 			['kind' => 'i32', 'offset' => 52, 'role' => 'active_cleanup'],
 		];
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
+		$vector_inputs = [];
 		foreach ($body->signature->inputs as $index => $mode) {
 			$type = $body->signature->parameter_types[$index] ?? null;
+			$record = $body->layouts[$type] ?? null;
+			if ($mode === 'snapshot' && $record?->managed_value && $record->physical_fields() === ['items' => ['i64', 32, 0]]) {
+				$this->places["p$index"] = $this->add_slot($type, 'owned_input', compact_buffer::bytes('i64'));
+				$this->owned_inputs[$index] = 'vector_int64';
+				$vector_inputs[$type] = true;
+				continue;
+			}
 			if ($mode !== ($type === 'nullable_string' ? 'snapshot' : 'value'))
 				throw new \RuntimeException('Private direct task requires owned value parameters');
 			if (in_array($type, ['string', 'nullable_string'], true)
@@ -55,6 +65,10 @@ final class lowered_task_frame_plan
 		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
+			if (isset($vector_inputs[$place->type])) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', compact_buffer::bytes('i64'));
+				continue;
+			}
 			if ($record !== null && $record->fields && !array_diff($record->fields, ['i64', 'f64'])) {
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', count($record->fields) * 8);
 				continue;
@@ -82,6 +96,11 @@ final class lowered_task_frame_plan
 			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);
 		}
 		foreach ($body->instructions as $step) {
+			if ($step instanceof lowered_projection && isset($vector_inputs[$step->base->type], $this->places[$step->base->name])
+				&& $step->index === 0) {
+				// Recompute the inline buffer address on each activation and on cancellation.
+				$this->projections[$step->result->name] = $step;
+			}
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$operation = $edge?->step ?? $step;
 			if (!$operation instanceof scalar_instruction

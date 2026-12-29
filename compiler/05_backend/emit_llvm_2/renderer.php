@@ -1024,8 +1024,8 @@ final class Llvm2_Renderer
 			return "  store $type zeroinitializer, ptr %{$step->slot->name}\n";
 		}
 		if ($step instanceof lowered_projection) {
-			$type = $this->record_type($step->layout);
-			return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";
+			if (isset($this->function->task_frame?->projections[$step->result->name])) return '';
+			return $this->record_projection($step);
 		}
 		if ($step instanceof lowered_method_binding) {
 			$this->imports[$this->identity($step->target)] = $step->target;
@@ -1064,6 +1064,12 @@ final class Llvm2_Renderer
 				. "  store i64 $id, ptr %{$step->out->name}\n";
 		}
 		throw new \RuntimeException('runtime_2 unsupported operation ' . $step::class);
+	}
+
+	private function record_projection(lowered_projection $step): string
+	{
+		$type = $this->record_type($step->layout);
+		return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";
 	}
 
 	/** Share one ABI between declarations, definitions and calls.

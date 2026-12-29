@@ -102,10 +102,11 @@ IR;
 					. "  call void $ops.deliver(ptr %capture.$index, ptr %p$index)\n";
 				continue;
 			}
-			if ($kind === 'string') {
+			if ($kind === 'string' || $kind === 'vector_int64') {
 				$slot = $plan->places["p$index"];
-				$ops = $this->text_ops();
-				$bytes = compact_buffer::bytes($this->text_key());
+				$key = $kind === 'vector_int64' ? 'i64' : $this->text_key();
+				$ops = $this->buffer_ops($key);
+				$bytes = compact_buffer::bytes($key);
 				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
 					. "  call void @llvm.memcpy.p0.p0.i64(ptr %capture.$index, ptr %p$index, i64 $bytes, i1 false)\n"
 					. "  call void $ops.init(ptr %p$index)\n";
@@ -142,6 +143,7 @@ IR;
 		foreach ($this->function->task_frame->places as $name => $index) {
 			$text .= "  %$name = getelementptr $type, ptr %frame, i32 0, i32 $index\n";
 		}
+		foreach ($this->function->task_frame->projections as $projection) $text .= $this->record_projection($projection);
 		if (!$resume) return $text;
 		if ($this->function->signature->direct_task_staging()) {
 			$output = $this->function->signature->record_result ? '%result' : '%out';
@@ -185,7 +187,11 @@ IR;
 			if (in_array($kind, ['shared', 'unique', 'weak'], true)) {
 				$inputs .= $this->reset_owner("%p$index", "%release.input.$index", weak: $kind === 'weak');
 			} else {
-				$ops = $kind === 'nullable_string' ? $this->nullable_ops($kind) : $this->text_ops();
+				$ops = match ($kind) {
+					'nullable_string' => $this->nullable_ops($kind),
+					'vector_int64' => $this->buffer_ops('i64'),
+					'string' => $this->text_ops(),
+				};
 				$inputs .= "  call void $ops.drop(ptr %p$index)\n";
 			}
 		}

@@ -1,0 +1,25 @@
+function later(vector<int> &$source, bool $rebind, bool $fail, bool $abort):bool {
+    echo "arg|";
+    if ($rebind) $source = [7,11,15];
+    else {
+        $source[0] = 33;
+        $source[] = 12;
+    }
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$input vector<int> = [3,8];
+$mode = cli_argc() - 1;
+$rebind = $mode % 4 >= 2 || $mode >= 8;
+$fail = $mode % 2 === 1;
+$prior = 42;
+try {
+    if ($mode < 4 || $mode === 8)
+        $prior = async_wait(inspect_vector($input, later($input, $rebind, $fail, $mode === 8)));
+    else $prior = async_wait(relay_vector($input, later($input, $rebind, $fail, $mode === 9)));
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    $tail = count($input) === 3 ? $input[2] : 0;
+    echo "delivery:", $prior, ":", count($input), ":", $input[0], ":", $tail, "|";
+}

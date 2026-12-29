@@ -45,3 +45,40 @@ A later operand throw and frame allocation denial therefore retire the
 still-caller-owned stage. Host wait failure walks the existing suspended
 chain and retires its initialized weak storage. The existing cooperative
 header and archive serve all of these paths.
+
+## Owned integer vector
+
+On the isolated branch from weak candidate `02d983880`, the installed
+nominal `vector<int>` uses the ordinary by-value record snapshot
+transport. The caller copies the initialized elements before evaluating a
+later argument. Its existing guard owns the copy until the frame is
+allocated. The maker then transfers the single compact i64 buffer at
+offset zero into the private typed record slot and initializes the
+caller stage to empty. The destroy entry uses the ordinary i64 buffer
+drop. The relay uses the existing checked copy for its child, and
+recomputes the address of the child's guarded staging buffer from its
+own frame on resume and cancellation. The scheduler sees the same
+header and archive.
+
+`runtime_2/qualification/authored_scheduler/check_vector_inputs.py` runs
+the same two-unit source in both preview backends and installed LLVM 2
+Debug and Release. Sibling writes and rebinds preserve the original
+two-element snapshot. The producer waits, reserves new storage, mutates
+and appends, then waits again in its finalizer. A finalizer exception
+preserves the prior result of 42. A later operand exception starts no
+task and makes no wait. First and second host-wait denial preserve the
+prior value and release all tracked allocations with either direct or
+relayed capture. The allocator probe denies the caller snapshot, both
+root frame allocations, relay child snapshot and frame allocation, and
+resize in both routes. Each denial retains the correct caller vector and
+prior result and leaves no live tracked allocations. Both installed
+manifests select the existing scheduler archive
+`4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`
+and verify with no application native inputs or coroutine intrinsics.
+The focused qualifier also rebuilds after a body edit and after a
+rejected neighboring `vector<bool>` input.
+
+The frame case is scoped to the verified nominal integer-vector input
+and its same-typed local staging. General vector locals in tasks
+without that input, other element types, borrowed collections and
+other source carriers have separate admission gates.
