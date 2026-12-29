@@ -148,7 +148,7 @@ trait Lowered_Field_Places
 	}
 
 	/** Acquire in written order and bind each successful acquisition to its canonical field. @return array<string,scalar_place> */
-	private function acquire_fields(ast_expression $source): array
+	private function acquire_fields(ast_expression $source, bool $scoped_result = false): array
 	{
 		$fields = $source->type_def()->declaration->fields;
 		$result = [];
@@ -165,8 +165,11 @@ trait Lowered_Field_Places
 			$names = array_keys($fields);
 			foreach ($call->arguments as $i => $arg) {
 				// A member copied into another struct field keeps the field's own absence policy.
-				$result[$names[$call->named->slots[$i] ?? $i]] = $arg instanceof ast_field_expression
+				$slot = $arg instanceof ast_field_expression
 					? $this->copy_leaf($this->reference($arg), $arg->type_def()) : $this->element_acquire($arg);
+				$result[$names[$call->named->slots[$i] ?? $i]] = $slot;
+				if ($scoped_result && $arg instanceof ast_field_expression && $arg->receiver instanceof ast_this_expression
+					&& $arg->type_def() instanceof generic_parameter_type) $this->function->allow_scratch_reuse($slot);
 			}
 		} else {
 			foreach ($this->field_source($source) as $name => $place) $result[$name] = $this->copy_leaf($place, $fields[$name]->type_def());
@@ -196,7 +199,7 @@ trait Lowered_Field_Places
 			return;
 		}
 		$fields = $value->type_def()->declaration->fields;
-		$source = isset($value->record_call) ? $this->acquire_fields($value) : $this->field_source($value);
+		$source = isset($value->record_call) ? $this->acquire_fields($value, scoped_result: true) : $this->field_source($value);
 		// A partially delivered result is private until all fields have been acquired.
 		$result = new scalar_place('out', 'element');
 		$this->scoped(function () use ($out, $fields, $source, $result) {

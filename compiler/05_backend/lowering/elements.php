@@ -306,13 +306,23 @@ trait Lowered_Elements
 			$this->function->instructions[] = new lowered_element(element_action::replace, $target, $source, $provider, $destination !== null);
 			return;
 		}
-		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination) {
-			$temp = $this->function->place('element');
-			$this->function->forwarded_storage[$temp->name] = $this->element_descriptor($type);
+		$temp = $this->function->place('element');
+		$descriptor = $this->element_descriptor($type);
+		$receiver_copy = $storage === null && $this->function->signature->shared?->record
+			&& $type instanceof generic_parameter_type && $value->type_def() === $type
+			&& $value instanceof ast_field_expression && $value->receiver instanceof ast_this_expression;
+		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination, $temp, $descriptor, $receiver_copy) {
+			$this->function->forwarded_storage[$temp->name] = $descriptor;
 			$this->element_construct($temp, $value, $type);
+			if ($receiver_copy) {
+				// Transfer the checked copy into the local before leaving this scope.
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $temp);
+				++$this->next_guard;
+				$this->function->allow_scratch_reuse($temp);
+			}
 			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
 			$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider, $destination !== null);
-		});
+		}, $receiver_copy ? $temp : null);
 	}
 
 	/** Arm managed cleanup only after acquisition succeeds. */

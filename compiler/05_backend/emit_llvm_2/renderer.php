@@ -355,8 +355,10 @@ final class Llvm2_Renderer
 		foreach ($fn->scratch_backing as $name => $backing) {
 			$descriptor = $fn->forwarded_storage[$name] ?? null;
 			$slot = $record?->providers[$descriptor][0] ?? null;
-			if (!isset($record->limits[$slot]) || isset($fn->staged_storage[$name])) continue;
-			$groups[$backing][$name] = [$descriptor, max(Generic_Capabilities::SLOT_BYTES, $record->local_limit($slot))];
+			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
+			$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
+			$groups[$backing][$name] = [isset($record->limits[$slot]) ? $descriptor : null,
+				max(Generic_Capabilities::SLOT_BYTES, $limit)];
 		}
 		$text = '';
 		$reused = [];
@@ -364,9 +366,10 @@ final class Llvm2_Renderer
 		foreach ($groups as $backing => $members) {
 			if (count($members) < 2) continue;
 			$base = "%scratch.$backing";
-			$width = '0';
-			$descriptors = array_unique(array_column($members, 0));
-			foreach ($descriptors as $i => $descriptor) {
+			$widths = array_unique(array_column($members, 0));
+			$width = in_array(null, $widths, true) ? (string)Generic_Capabilities::SLOT_BYTES : '0';
+			foreach ($widths as $i => $descriptor) {
+				if ($descriptor === null) continue;
 				$id = "$base.$i";
 				$text .= "  $id.width = load i64, ptr %$descriptor, align 8\n";
 				if ($width === '0') $width = "$id.width";
