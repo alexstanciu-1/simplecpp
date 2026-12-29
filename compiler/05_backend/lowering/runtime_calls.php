@@ -380,6 +380,7 @@ trait Lowered_Runtime_Calls
 				type_int64::instance() => 'int_ref',
 				type_float64::instance() => 'float_ref',
 				type_string::instance() => 'string_ref',
+				library_value::mixed_box->canonical(runtime_2: true) => 'mixed_ref',
 				default => throw new \LogicException('Unexpected prepared retained slot'),
 			};
 			$arguments[] = new lowered_runtime_argument($kind, $this->reference($argument));

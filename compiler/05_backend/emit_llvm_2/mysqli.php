@@ -21,10 +21,12 @@ trait Llvm2_MySqli
 	/** The transient table only carries already-proven source slots to the verified authored entry. */
 	private function mysqli_retained_slots(lowered_runtime_call $step, string $id): string
 	{
-		$bridge = library_function::identity('runtime-mysqli', mysqli_retained_binding::BRIDGE);
+		$bridge = $step->operation;
+		$typed = library_function::identity('runtime-mysqli', mysqli_retained_binding::BRIDGE);
+		$mixed = library_function::identity('runtime-mysqli', mysqli_retained_binding::MIXED_BRIDGE);
 		[$receiver, $codes] = $step->arguments;
 		$slots = array_slice($step->arguments, 2);
-		if ($step->operation !== $bridge || $receiver->kind !== 'mysqli_stmt' || $codes->kind !== 'string' || !$slots) {
+		if (!in_array($bridge, [$typed, $mixed], true) || $receiver->kind !== 'mysqli_stmt' || $codes->kind !== 'string' || !$slots) {
 			throw new \LogicException('Invalid retained-slot bridge call');
 		}
 		$text_view = '@r2.mysqli.retained.text_view';
@@ -36,6 +38,8 @@ trait Llvm2_MySqli
 				. "  %used = sub i64 %retained.size, 1\n  %length = select i1 %empty, i64 0, i64 %used\n"
 				. "  store ptr %data, ptr %data_out\n  store i64 %length, ptr %length_out\n  ret void\n}\n";
 		}
+		$views = in_array('mixed_ref', array_column($slots, 'kind'), true)
+			? $this->mysqli_retained_box_views($bridge === $mixed, $text_view) : $text_view;
 		$shape = '{i64, ptr}';
 		$count = count($slots);
 		$text = $this->mysqli_argument_pack($id, $shape, $count);
@@ -44,6 +48,7 @@ trait Llvm2_MySqli
 				'int_ref' => [105, ['i64']],
 				'float_ref' => [100, ['i64', 'f64']],
 				'string_ref' => [115, ['string']],
+				'mixed_ref' => [109, ['mixed']],
 				default => throw new \LogicException('Unexpected retained slot mode'),
 			};
 			if (!$slot->value instanceof scalar_place || !in_array($slot->value->type, $allowed, true)) {
@@ -57,8 +62,50 @@ trait Llvm2_MySqli
 		$text .= "  $id.pack = ptrtoint ptr $id.slots to i64\n";
 		return $text . $this->mysqli_bridge_call($bridge, $step, $id, [
 			['ptr', self::operand($receiver->value)], ['ptr', self::operand($codes->value)],
-			['i64', "$id.pack"], ['i64', (string)$count], ['i64', "ptrtoint (ptr $text_view to i64)"],
+			['i64', "$id.pack"], ['i64', (string)$count], ['i64', "ptrtoint (ptr $views to i64)"],
 		]);
+	}
+
+	/** Borrow a live boxed payload only for the synchronous Connector/C capture. */
+	private function mysqli_retained_box_views(bool $verified, string $text_view): string
+	{
+		if (!$verified) throw new \LogicException('Mixed retained slot requires verified mysqli bridge');
+		$views = '@r2.mysqli.retained.views';
+		if (isset($this->globals[$views])) return $views;
+		$this->private_boxed_tables();
+		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
+		$this->globals[$views] = <<<IR
+$views = private constant {ptr, ptr} {ptr $text_view, ptr @r2.mysqli.retained.mixed_view}
+define internal i64 @r2.mysqli.retained.mixed_view(ptr %slot, ptr %bits, ptr %data_out, ptr %length_out) {
+entry:
+  %value = load %boxed.value, ptr %slot
+  %kind = extractvalue %boxed.value %value, 0
+  %word = extractvalue %boxed.value %value, 1
+  switch i64 %kind, label %unsupported [
+    i64 {$tags['null_t']}, label %null
+    i64 {$tags['int64']}, label %integer
+    i64 {$tags['float64']}, label %real
+    i64 {$tags['string']}, label %text
+  ]
+null:
+  ret i64 110
+integer:
+  store i64 %word, ptr %bits
+  ret i64 105
+real:
+  store i64 %word, ptr %bits
+  ret i64 100
+text:
+  %owner = inttoptr i64 %word to ptr
+  %payload = getelementptr %control, ptr %owner, i32 1
+  call void $text_view(ptr %payload, ptr %data_out, ptr %length_out)
+  ret i64 115
+unsupported:
+  ret i64 0
+}
+
+IR;
+		return $views;
 	}
 
 	/** Complete the canonical ID borrow and counted tail after source evaluation. */

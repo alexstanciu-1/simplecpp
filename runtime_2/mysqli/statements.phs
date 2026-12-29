@@ -73,13 +73,14 @@ class MySqliStatement {
             // Discard the prior response after the new arguments have been captured.
             $this->pending_rows = false;
             db_native_stmt_free_result($this->token);
+            if ($capture < 0) { return $this->fail(1, "bound argument type mismatch"); }
             if ($retained === 0 && db_native_stmt_param_count($this->token) !== 0) {
                 return $this->fail(1, "bound argument count mismatch");
             }
             $executed = $capture === 0 ? db_native_stmt_execute($this->token)
                 : db_native_bound_execute($this->token, $capture);
         } finally {
-            db_native_bind_storage_drop($capture);
+            if ($capture > 0) { db_native_bind_storage_drop($capture); }
         }
         return $this->finish_execute($connection, $executed);
     }

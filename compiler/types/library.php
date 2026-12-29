@@ -1205,18 +1205,23 @@ final class library_package
 	}
 }
 
-/** Prepared entry for the private PHP mysqli retained-slot witness. */
+/** Prepared entry for the confined PHP mysqli retained-slot binding. */
 final class mysqli_retained_binding extends runtime_function
 {
 	public const string SERVICE = 'mysqli-retained-slot-proof-v1';
 	public const string BRIDGE = 'db_retained_slot_bridge';
+	public const string MIXED_BRIDGE = 'db_retained_mixed_slot_bridge';
 
-	public function __construct(type_definition $stmt, library_function $bridge)
+	public function __construct(type_definition $stmt, library_function $bridge, bool $mixed = false)
 	{
+		$types = [type_int64::class=>true, type_float64::class=>true, type_string::class=>true];
+		if ($mixed) {
+			$box = library_value::mixed_box->canonical(runtime_2: true);
+			$types[$box::class] = true;
+		}
 		parent::__construct('bind_param', [$stmt, type_string::instance()], type_bool::instance(), $bridge->symbol, '',
 			const_reference_mask: 3, receiver_method: true, retains_receiver: false, required_module: 'runtime-mysqli',
-			retained_slot_types: [type_int64::class=>true, type_float64::class=>true, type_string::class=>true],
-			service_name: self::SERVICE);
+			retained_slot_types: $types, service_name: self::SERVICE);
 	}
 }
 

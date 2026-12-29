@@ -9,6 +9,7 @@ extern void *__libc_malloc(size_t);
 extern void *__libc_calloc(size_t, size_t);
 extern void __libc_free(void *);
 static const char *fault;
+static unsigned width = 3;
 static unsigned inspections, attempts, denial, executions;
 static void *slots[8], *captures[8];
 static unsigned slot_allocated, slot_freed, capture_allocated, capture_freed;
@@ -16,12 +17,13 @@ static int arm_stage, arm_capture;
 
 __attribute__((constructor)) static void activate(void) {
     fault = getenv("SCPP_MYSQLI_RETAINED_FAULT");
+    if (fault && !strcmp(fault, "observe")) width = 4;
 }
 
 unsigned long mysql_stmt_param_count(MYSQL_STMT *stmt) {
     unsigned long (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_param_count");
     const unsigned long count = next(stmt);
-    if (fault && count == 3) {
+    if (fault && count == width) {
         ++inspections;
         arm_stage = 1;
     }
@@ -42,7 +44,7 @@ void mysql_close(MYSQL *db) {
 }
 
 void *malloc(size_t size) {
-    if (arm_stage && size == 64) {
+    if (arm_stage && size == 24 + 16 * width) {
         arm_stage = 0;
         if (++attempts == 2 && !strcmp(fault, "stage")) {
             ++denial;
@@ -57,7 +59,7 @@ void *malloc(size_t size) {
 }
 
 void *calloc(size_t count, size_t size) {
-    if (fault && count == 3 && size == sizeof(MYSQL_BIND) + sizeof(unsigned long)) {
+    if (fault && count == width && size == sizeof(MYSQL_BIND) + sizeof(unsigned long)) {
         if (arm_capture && !strcmp(fault, "capture")) {
             arm_capture = 0;
             ++denial;

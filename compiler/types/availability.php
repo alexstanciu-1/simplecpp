@@ -1744,7 +1744,7 @@ final class type_availability
 	{
 		$value = $this->imports[$key] ?? null;
 		return $value instanceof library_function
-			&& in_array($key, ['func:' . mysqli_retained_binding::BRIDGE, 'func:' . mysqli_id_slice_binding::BRIDGE], true)
+			&& in_array($key, ['func:' . mysqli_retained_binding::BRIDGE, 'func:' . mysqli_retained_binding::MIXED_BRIDGE, 'func:' . mysqli_id_slice_binding::BRIDGE], true)
 			&& $value->symbol === library_function::identity('runtime-mysqli', substr($key, 5)) ? null : $value;
 	}
 

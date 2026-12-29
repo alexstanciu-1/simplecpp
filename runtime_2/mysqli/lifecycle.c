@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -516,10 +517,19 @@ struct scpp_mysqli_slot {
     const void *address;
 };
 typedef void (*scpp_mysqli_text_view)(const void *slot, const char **data, unsigned long *size);
+typedef int64_t (*scpp_mysqli_mixed_view)(const void *slot, uint64_t *bits, const char **data, unsigned long *size);
+
+enum { scpp_mysqli_mixed_slot = 0x100u };
+
+struct scpp_mysqli_slot_views {
+    scpp_mysqli_text_view text;
+    scpp_mysqli_mixed_view mixed;
+};
+
 
 struct scpp_mysqli_retained {
     size_t count;
-    scpp_mysqli_text_view text_view;
+    struct scpp_mysqli_slot_views views;
     struct scpp_mysqli_slot slots[];
 };
 
@@ -529,18 +539,23 @@ _Static_assert(sizeof(MYSQL_BIND) % _Alignof(uint64_t) == 0, "mysqli bind scratc
 
 int64_t scpp_mysqli_retained_stage(const char *types, int64_t pack, int64_t count, int64_t text_view) {
     const struct scpp_mysqli_slot *slots = (const struct scpp_mysqli_slot *)(uintptr_t)pack;
+    bool mixed = false;
     for (int64_t i = 0; i < count; ++i) {
         const unsigned char code = types[i];
+        const uint64_t kind = slots[i].kind;
         if ((code != 'i' && code != 'd' && code != 's' && code != 'b')
-            || slots[i].kind != (uint64_t)(code == 'b' ? 's' : code)) return -1;
+            || (kind != 'm' && kind != (uint64_t)(code == 'b' ? 's' : code))) return -1;
+        mixed |= kind == 'm';
     }
     if ((uint64_t)count > (SIZE_MAX - sizeof(struct scpp_mysqli_retained)) / sizeof(*slots)) return 0;
     struct scpp_mysqli_retained *retained = malloc(sizeof(*retained) + (size_t)count * sizeof(*slots));
     if (!retained) return 0;
     retained->count = (size_t)count;
-    retained->text_view = (scpp_mysqli_text_view)(uintptr_t)text_view;
+    retained->views = mixed ? *(const struct scpp_mysqli_slot_views *)(uintptr_t)text_view
+        : (struct scpp_mysqli_slot_views){.text = (scpp_mysqli_text_view)(uintptr_t)text_view};
     for (size_t i = 0; i < retained->count; ++i) {
-        retained->slots[i].kind = (unsigned char)types[i];
+        const uint64_t code = (unsigned char)types[i];
+        retained->slots[i].kind = code | (slots[i].kind == 'm' ? scpp_mysqli_mixed_slot : 0u);
         retained->slots[i].address = slots[i].address;
     }
     return (int64_t)(uintptr_t)retained;
@@ -558,15 +573,29 @@ int64_t scpp_mysqli_retained_capture(int64_t token) {
     for (size_t i = 0; i < count; ++i) {
         const struct scpp_mysqli_slot *slot = &retained->slots[i];
         MYSQL_BIND *bind = &bindings[i];
-        if (slot->kind == 'i' || slot->kind == 'd') {
+        const unsigned char code = (unsigned char)slot->kind;
+        const char *data = NULL;
+        if (slot->kind & scpp_mysqli_mixed_slot) {
+            const int64_t kind = retained->views.mixed(slot->address, &bits[i], &data, &bind->buffer_length);
+            if (kind == 'n') {
+                bind->buffer_type = MYSQL_TYPE_NULL;
+                continue;
+            }
+            if (kind != (code == 'b' ? 's' : code)) {
+                free(bindings);
+                return -1;
+            }
+        } else if (code == 'i' || code == 'd') {
             memcpy(&bits[i], slot->address, sizeof(bits[i]));
-            bind->buffer = &bits[i];
-            bind->buffer_type = slot->kind == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
         } else {
-            const char *data;
-            retained->text_view(slot->address, &data, &bind->buffer_length);
+            retained->views.text(slot->address, &data, &bind->buffer_length);
+        }
+        if (code == 'i' || code == 'd') {
+            bind->buffer = &bits[i];
+            bind->buffer_type = code == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
+        } else {
             bind->buffer = (void *)data;
-            bind->buffer_type = slot->kind == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
+            bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
         }
     }
     return (int64_t)(uintptr_t)bindings;
