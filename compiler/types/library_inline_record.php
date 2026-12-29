@@ -163,6 +163,15 @@ final class Library_Inline_Record
 		return $record !== null && self::header($record) === self::JSON_PARSE_ERROR_HEADER ? $record : null;
 	}
 
+	/** Match the consumer's declaration to the exact installed diagnostic carrier. */
+	public static function installed_json_parse_diagnostic(record_type_definition $type, type_availability $availability): bool
+	{
+		if ($type->name !== self::JSON_PARSE_ERROR || ($availability->records[self::JSON_PARSE_ERROR] ?? null)
+			!== ['runtime-json-document', self::JSON_PARSE_ERROR_HEADER]) return false;
+		$record = $availability->nominal_headers[self::JSON_PARSE_ERROR]->declaration_nodes[0] ?? null;
+		return $record === $type->declaration;
+	}
+
 	private static function json_sequence_stage(?string $module, string $name): bool
 	{
 		return ($module === 'runtime-json-structural' && $name === self::JSON_STAGE)

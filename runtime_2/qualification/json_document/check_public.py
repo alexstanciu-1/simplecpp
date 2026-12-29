@@ -14,6 +14,7 @@ parser.add_argument('stage', type=Path)
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
 parser.add_argument('--native-casts', type=Path)
+parser.add_argument('--native-reference', type=Path)
 parser.add_argument('--sanitize', action='store_true')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
@@ -43,6 +44,9 @@ def project(name, units):
 app = project('json_document_check', {'main.phs':'document_public_main.phs', 'owner.phs':'document_public_owner.phs'})
 casts = project('json_document_casts', {'main.phs':'document_casts.phs'})
 elements = project('json_document_elements', {'main.phs':'document_elements.phs'})
+reference = project('json_document_reference', {
+    'main.phs':'document_reference_main.phs', 'helpers.phs':'document_reference_helpers.phs',
+})
 catalog = stage/'runtime_2/module.json'
 original = json.loads(catalog.read_bytes())
 assert 'json' in original['modules'] and 'json-document' not in original['modules']
@@ -69,6 +73,9 @@ def check_casts(exe):
 
 if args.native_casts:
     check_casts(args.native_casts.resolve())
+reference_output = b'73|duplicate_key|8'
+if args.native_reference:
+    assert run(args.native_reference.resolve()) == reference_output
 
 
 def build(mode, project=app):
@@ -99,6 +106,7 @@ try:
         assert run(build(mode)) == b'verified'
         check_casts(build(mode, casts))
         assert run(build(mode, elements)) == b'73|41|2|0'
+        assert run(build(mode, reference)) == reference_output
     saved = archive.read_bytes()
     try:
         archive.write_bytes(b'damaged archive')
@@ -111,6 +119,20 @@ finally:
         moved = detached/source.name
         if moved.exists():
             moved.rename(source)
+
+lookalike = work/'lookalike'
+lookalike.mkdir()
+(lookalike/'module.json').write_bytes((reference/'module.json').read_bytes())
+(lookalike/'main.phs').write_text('''namespace Other;
+data struct json_parse_error {
+    public readonly string $category;
+    public readonly int $byte_offset;
+    public readonly string $message;
+}
+function clear(?json_parse_error &$value): void { $value = null; }
+''')
+(lookalike/'helpers.phs').write_text('function ignore(): void {}')
+run(launcher, 'check', lookalike, code=1, diagnostic=b'Nullable records require a synchronous by-value parameter')
 
 if args.sanitize:
     sys.path.insert(0, str(here.parent))

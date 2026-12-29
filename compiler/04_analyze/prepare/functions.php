@@ -416,11 +416,12 @@ final class Function_Preparation
 				if ($parameter_type instanceof nullable_record_type_definition && $parameter->mode !== passing_mode::value) {
 					// These borrows address the entire carrier with its presence state.
 					$published = Type_Resolution::published_collection($parameter_type->payload_type);
-					$json_diagnostic = $declaration->exported && $parameter->mode === passing_mode::reference
-						&& ($declaration->parameters[1] ?? null) === $parameter
-						&& $parameter_type->resolved_payload()->name === Library_Inline_Record::JSON_PARSE_ERROR
-						&& Library_Inline_Record::json_parse_output($declaration->root()->type_availability->library,
-							$declaration->name(), 1, Generic_Policy::projected_locals());
+					$availability = $declaration->root()->type_availability;
+					$payload = $parameter_type->resolved_payload();
+					$json_diagnostic = $parameter->mode === passing_mode::reference && ($declaration->exported
+						? ($declaration->parameters[1] ?? null) === $parameter && $payload->name === Library_Inline_Record::JSON_PARSE_ERROR
+							&& Library_Inline_Record::json_parse_output($availability->library, $declaration->name(), 1, Generic_Policy::projected_locals())
+						: Library_Inline_Record::installed_json_parse_diagnostic($payload, $availability));
 					if (!$json_diagnostic && nullable_record_type_definition::reserved_owner($parameter_type->payload_type) === null
 						&& (!$published || !Type_Resolution::nullable_value($published))) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');

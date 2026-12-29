@@ -1,0 +1,11 @@
+function parse_json(string $source, ?json_parse_error &$detail): result<json_document> {
+    return json_document_parse($source, $detail);
+}
+
+function forward_parse(string $source, ?json_parse_error &$detail): result<json_document> {
+    return parse_json($source, $detail);
+}
+
+function clear_parse_detail(?json_parse_error &$detail): void {
+    $detail = null;
+}
