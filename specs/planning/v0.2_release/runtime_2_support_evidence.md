@@ -1058,3 +1058,23 @@ ASan and UBSan ran with LeakSanitizer disabled for this counted replay.
 · [Frozen expiry comparison](/tmp/scpp-r2-h02-expired-key.6Y79UDuM)
 · [Frozen keyed-weak comparison](/tmp/scpp-r2-h02-keyed-weak.CUkLl0xX)
 · [Derived exception replay](/tmp/scpp-r2-expired-key-joined.1iMIZRvf/derived-qualified)
+
+### Keyed delivery of an expired weak identity
+
+At `da25941a23730a6e427509cabfe3ba891c9fb849`, installed Wide
+Debug and Release passed the keyed expired-identity witness and its
+keyed weak, owned capture and pinned sparse regressions. The existing
+typed frame publishes the signed key and retains the original weak
+identity. A second-resume error replaced by a finalizer preserves
+the caller's prior pair and drains the nested cleanup. Both staged
+SDKs retained their catalogs and 342 verified inputs.
+
+The isolated `e14cb6851` compiler matched six traces on both frozen
+preview backends and passed LLVM verification, ASan, UBSan and
+LeakSanitizer. In that exact installed replay the unchanged H02
+source reaches `frame_key_argument_failure` at line 819. The composed
+Core compiler also passed all three named input transforms in Debug
+and Release, with 42 allocation denials per mode, zero live blocks,
+and matching warm and fresh LLVM.
+[Composed Core and Wide evidence](/tmp/scpp-r2-keyed-expired-joined.fsFzbsrq)
+· [Frozen expiry comparison](/tmp/scpp-r2-h02-keyed-expired.fVYUa3Ro)

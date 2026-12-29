@@ -112,3 +112,19 @@ python3 -B runtime_2/qualification/installed_frontend_service.py \
 [WSL capture](/tmp/scpp-r2-r05-live-retained.39pRrOTG) includes SDK
 attestation, both retained reports, ordinary executable products and the
 socket diagnostic on the service-free Runtime 2 client.
+
+## Replay after keyed weak delivery
+
+The Wide SDK at `25f016463b5b342443a12756f85503520b0f69da` passed the
+retained Debug and Release replay for a counted heap label across
+PHP and JavaScript units. Cold, unchanged, edited, rejected,
+restored, and fresh builds used the LLVM 2 path. The ordinary Preview
+SDK and two relocated Runtime 2 SDKs also passed the three-daemon
+qualifier. A stale archive and mismatched target facts kept the affected
+generation and left the other processes available. Restoring each input
+reused the same daemon. Stopping through an SDK alias left the other
+daemons running, and a restart at the original path used a new process.
+The daemon replay used approved disposable Unix sockets in WSL.
+[Retained Debug report](/tmp/r2f25.S9kdKm/retained-debug.json)
+· [Retained Release report](/tmp/r2f25.S9kdKm/retained-release.json)
+· [Three-daemon replay](/tmp/r2f25.S9kdKm/socket-authorized.json)
