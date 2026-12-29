@@ -1008,3 +1008,53 @@ controls, a detached library with an internal catch, an earlier
 compatible Dict archive, counted allocation failures and warm artifact
 recovery passed. Each SDK matched 342 compiler inputs before and after
 the replay. [Checked buffer evidence](runtime_2_checked_buffer_bounds.md)
+
+### Focused freeze gate refresh at b79e7a0e0
+
+The installed Core and Wide SDKs matched 342 compiler inputs at
+`b79e7a0e010f1cc825e0d259ea79e4e7dcb3edf6`. The stage inventories
+remained unchanged after these replays.
+
+- E01 passed 18 observations. The document collection assignment,
+  callable Element syntax, active-case enum buffer read, and Detail
+  exception layout each reject in both build modes. Provider-specific
+  edit states and instrumentation also need coverage.
+- E06 passed eight detached physical-export observations. Both
+  `physical` builds still reject `ir_optional_record_Wide`. This is
+  the remaining caller-side composed nullable record case.
+- The paired P01 `flow_guard.phs` case matches the pinned native
+  trace across all four invocations in each installed Wide mode.
+  `selector_model` still rejects memberwise transfer and
+  `regex_tables` still rejects closure selection in both builds.
+  The pinned Preview for this replay lacks Regex. Other offline and
+  hosted cases are outside this selection.
+
+[E01 report](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/freeze-e01-refresh/report.json)
+· [E06 report](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/freeze-e06-refresh/report.json)
+· [Paired P01 report](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/freeze-p01-paired/report.json)
+
+### Expired-key and keyed-weak delivery
+
+At `946c25d56b7d0725616db43d301df3394b669bfa`, the installed Wide
+SDK passed expired-key and keyed-weak delivery plus the existing
+weak-capture and pinned sparse regressions. Debug and Release preserve
+the caller's previous key and value on failure and recover warm
+artifacts after rejected edits. The keyed weak observer survives
+cursor retirement while the object's strong lifetime ends at its
+existing cleanup point. The composed stage retained the existing
+package catalogs and all 342 compiler inputs.
+
+The isolated `ff6de8c64` and `f5cd478ff` comparators matched both
+frozen preview backends. Both passed LLVM verification, ASan, UBSan
+and LeakSanitizer, including denied allocation during second-resume
+key staging. The original H02 source now reaches
+`frame_keyed_expired` at line 752 in both installed modes.
+
+The installed Core derived-exception constructor and rethrow qualifier
+also passed after its inspection used the manifest entry. Each mode
+passed 24 injected allocation denials with zero counted live allocations.
+ASan and UBSan ran with LeakSanitizer disabled for this counted replay.
+[Composed keyed and sparse evidence](/tmp/scpp-r2-keyed-weak-joined.0livfADQ)
+· [Frozen expiry comparison](/tmp/scpp-r2-h02-expired-key.6Y79UDuM)
+· [Frozen keyed-weak comparison](/tmp/scpp-r2-h02-keyed-weak.CUkLl0xX)
+· [Derived exception replay](/tmp/scpp-r2-expired-key-joined.1iMIZRvf/derived-qualified)

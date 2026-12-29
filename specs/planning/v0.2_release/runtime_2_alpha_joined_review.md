@@ -3021,11 +3021,13 @@ by this change.
   runner routes all 19 rows and retains missing evidence explicitly. Focused
   replay found compile failures in the original E01 and E06 witnesses at
   `a6d05c4b0`. Joined P01 and G03/G04 adapters now run focused subsets.
-  P01 has two native-positive build gaps. The unchanged `flow_guard`
-  variadic Element and `selector_model` memberwise transfer cases still
-  fail in both installed Wide modes with staged compiler inputs matching
-  `884c3fa44`. The installed regex closure failure was last reproduced on
-  `1fe4aaa5e`. The original G03
+  The focused replay at `b79e7a0e0` matches the verified preview for
+  `flow_guard` in both installed Wide modes. `selector_model` still
+  requires memberwise transfer, and `regex_tables` still rejects the
+  closure service. The latter case still needs a Regex-enabled preview
+  capture. At the same pin E01 passed 18 of 26 and E06 passed 8 of 10
+  observations. [Current focused evidence](runtime_2_support_evidence.md#focused-freeze-gate-refresh-at-b79e7a0e0)
+  The original G03
   `methods/same/plus/int8` case now passes both modes on that pin. The full
   G03/G04 evidence remains open. The installed Core replay at `246204393`
   called all five shared physical exports from the pinned detached archive.
