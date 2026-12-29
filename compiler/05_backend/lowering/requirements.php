@@ -243,6 +243,7 @@ final class Runtime_Requirements
 		}
 		foreach ($signature->parameter_types as $index => $storage) {
 			if ($storage === 'segment' && $signature->caller_vector_segment) $this->need('caller-vector-segment');
+			elseif (isset($signature->root_exception_inputs[$index])) $this->authored_text_result();
 			elseif (isset($signature->derived_exception_inputs[$index])) $this->need('authored-derived-exception', $signature->name);
 			elseif ($signature->internal_helper && $storage === 'result_string' && $signature->inputs[$index] === 'place') $this->authored_text_result();
 			else $this->storage($storage, $layouts, $signature->buffers[$index] ?? null);

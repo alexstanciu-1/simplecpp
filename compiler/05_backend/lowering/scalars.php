@@ -91,7 +91,7 @@ final class Scalar_Lowering
 	{
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
-		$derived_exception_inputs = [];
+		$derived_exception_inputs = $root_exception_inputs = [];
 		$defaults = $default_symbols = [];
 		foreach ($fn->parameters as $i => $p) {
 			$type = $binding?->parameter_type($i) ?? $p->type_def();
@@ -223,6 +223,11 @@ final class Scalar_Lowering
 				if ($error_type === 'exception' && $type instanceof shared_record_type_definition && $p->mode !== passing_mode::value) {
 					$derived_exception_inputs[$i] = true;
 				}
+				if ($type instanceof type_exception && !$type->nullable && $p->mode === passing_mode::value
+					&& Generic_Policy::projected_locals() && !$fn->is_async && !$fn->exported
+					&& !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters) {
+					$root_exception_inputs[$i] = true;
+				}
 			}
 			elseif ($type instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);
@@ -343,7 +348,7 @@ final class Scalar_Lowering
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
 			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,
-			derived_exception_inputs: $derived_exception_inputs);
+			derived_exception_inputs: $derived_exception_inputs, root_exception_inputs: $root_exception_inputs);
 		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
 			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
 		}

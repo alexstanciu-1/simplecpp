@@ -414,12 +414,13 @@ final class scalar_signature
 	 * @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string|null> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers
 	 * @param array<int,string> $default_symbols @param array<int|string,string> $buffers
 	 * @param array<int,true> $derived_exception_inputs Addressable derived exception parameters and the hidden receiver.
+	 * @param array<int,true> $root_exception_inputs Caller-owned snapshots of required root exception parameters.
 	 */
 	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false, public private(set) array $buffers = [], public private(set) bool $c_linkage = false,
 		public private(set) bool $caller_vector_segment = false, public private(set) bool $root_exception_result = false,
 		public private(set) bool $lexical_owner_closure = false, public private(set) bool $synchronous_named_callable = false,
 		bool $synchronous_named_callback = false, public private(set) array $derived_exception_inputs = [],
-		public private(set) bool $internal_helper = false)
+		public private(set) bool $internal_helper = false, public private(set) array $root_exception_inputs = [])
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
