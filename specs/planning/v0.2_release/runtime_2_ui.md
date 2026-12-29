@@ -71,5 +71,29 @@ checks all twelve operations, the headless diagnostic, invalid-title rollback,
 window retention by a delivered event, acceptance of preview nullable handle
 operands, and exit through an alias. It also checks denial without the general
 API, wrong optional record metadata and restoration of the valid archive.
-The wrong-thread final-release subprocess through the managed archive remains
-open. The authored destructors already route to the native thread guard.
+## Managed final release
+
+The ordinary installed guideposts are the authored GTK state and the
+owner-thread contract. An installed source attempt to send a delivered
+`ui_event` through a read segment is rejected with
+`Segment requires isolated inline elements`. The focused host observer
+takes the identified sole strong owner from an ordinary app at its cleanup
+boundary and invokes the executable's emitted release on a joined POSIX
+worker. This tests each of `ui_app`, `ui_window`, and `ui_event` with
+the same detached GTK archive in Debug and Release. Each wrong-thread
+release terminates with `SIGABRT` after consuming the last strong count,
+with the remaining managed allocation bytes intact and before any
+toolkit retirement.
+
+The owner-thread controls destroy, disconnect, and unref the window once.
+A delivered event retains its window after the original window local
+expires. The same event is readable after final release of its app.
+The focused stage used publication
+`69ec6e32e590ee3aa175c0685daf7564d03a5d92ede400d2302c368e34ce192c`.
+
+With GTK 3 and an active local display, run the focused qualifier against a
+disposable staged SDK. It accepts a stage with UI already activated.
+
+```sh
+xvfb-run -a python3 -B runtime_2/qualification/ui/check.py "$stage" "$work" --final-release
+```

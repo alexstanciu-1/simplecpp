@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path)
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
+parser.add_argument('--final-release', action='store_true', help='verify the managed GTK owner-thread guard')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
 work.mkdir()
@@ -61,11 +62,14 @@ main = app('ui-public', {'main.phs': (here/'main.phs').read_bytes(), 'events.phs
 window = here.parents[2]/'compiler/tests/fixtures/resource_modules/window.phs'
 stock = app('preview-window', {'main.phs': window.read_bytes()})
 original = json.loads(catalog.read_bytes())
-assert 'ui' not in original['modules']
-run(launcher, 'check', main, code=1, diagnostic=b'Unknown submodule: runtime::ui')
-pin = run('php8.5', stage/'publish_ui.php', '--activate').decode().strip()
-assert json.loads(catalog.read_bytes()) == original | {'modules': original['modules'] | {'ui': 'ui'}}
 select = package/'module.json'
+if args.final_release and original['modules'].get('ui') == 'ui':
+    pin = json.loads(select.read_bytes())['publication']
+else:
+    assert 'ui' not in original['modules']
+    run(launcher, 'check', main, code=1, diagnostic=b'Unknown submodule: runtime::ui')
+    pin = run('php8.5', stage/'publish_ui.php', '--activate').decode().strip()
+    assert json.loads(catalog.read_bytes()) == original | {'modules': original['modules'] | {'ui': 'ui'}}
 selected = select.read_bytes()
 assert json.loads(selected)['publication'] == pin
 interface = package/pin/'interface.json'
@@ -73,6 +77,7 @@ assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
 meta = json.loads(interface.read_bytes())
 assert set(meta['records']) == {'ui_app', 'ui_event', 'ui_window'} and len(meta['functions']) == 12, meta
 archive = package/pin/(meta['archives'][0] + '.a')
+assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
 without_display = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'WAYLAND_DISPLAY')}
 
 if args.native:
@@ -82,6 +87,12 @@ source = stage/'ui'
 detached = work/'detached-ui-source'
 source.rename(detached)
 try:
+    if args.final_release:
+        from final_release import verify
+        denied = app('ui-worker-denial', {'main.phs': (here / 'worker_denial.phs').read_bytes()})
+        run(launcher, 'check', denied, code=1, diagnostic=b'Segment requires isolated inline elements')
+        verify(here, work, app, build, archive, run)
+        raise SystemExit(0)
     for mode in ('debug', 'release'):
         witness = build(main, mode, archive)
         assert run(witness, code=40, env=without_display) == b'GTK display unavailable or called outside UI thread'

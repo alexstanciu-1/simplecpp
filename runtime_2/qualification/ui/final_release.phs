@@ -1,0 +1,48 @@
+function pending_close(const ui_app &$app): ui_event {
+    $window ui_window = ui_window_create($app, "Retained by close event", 120, 80);
+    ui_window_close($window);
+    $event ui_event = ui_app_next_event($app);
+    return $event;
+}
+
+function read_event(const ui_event &$event): void {
+    if (ui_event_type($event) !== "window_close" || !isset(ui_event_window($event))) {
+        throw new Exception("missing delivered window");
+    }
+}
+
+function retire_window(): void {
+    $app ui_app = ui_app_create();
+    $window ui_window = ui_window_create($app, "Open on owner thread", 120, 80);
+    echo "WINDOW|";
+}
+
+function retire_event(): void {
+    $app ui_app = ui_app_create();
+    $event = pending_close($app);
+    read_event($event);
+    echo "retained|";
+    echo "EVENT|";
+}
+
+function retire_app(): ui_event {
+    $app ui_app = ui_app_create();
+    $event = pending_close($app);
+    read_event($event);
+    echo "retained|";
+    echo "APP|";
+    return $event;
+}
+
+function read_after_app_release(): void {
+    $event = retire_app();
+    read_event($event);
+    echo "preserved|";
+}
+
+$args = cli_arguments();
+if ($args[1] === "window") { retire_window(); }
+elseif ($args[1] === "event") { retire_event(); }
+else { read_after_app_release(); }
+echo "released|";
+return 0;
