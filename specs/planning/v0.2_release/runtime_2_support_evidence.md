@@ -529,3 +529,25 @@ XDEBUG_MODE=off python3 -B runtime_2/qualification/support_replay.py \
 [H04 report](/tmp/scpp-r2-h04-publication.aCuRlEjc/final-replay/report.json) ·
 [Preview and installed traces](/tmp/scpp-r2-h04-publication.aCuRlEjc/advanced-candidate.log) ·
 [Warm and export controls](/tmp/scpp-r2-h04-publication.aCuRlEjc/warm-candidate.log)
+
+### Focused replay of the updates through `e6f18e17f`
+
+On the installed WSL stage attested against `61121ae11`, the tracked
+inline JSON vector replay passed in Debug and Release. It covered growth,
+a late row error, trailing-byte rollback, cursor unwinding, temporary
+ownership transfer, reverse row cleanup and preservation of the prior
+destination. The computed cursor calls from `e0abadcaf` also matched both
+expected transcripts, including producer cleanup before caller cleanup
+on division by zero. LLVM verification passed on those cursor units.
+
+Worker enum replacement from `d4b7e4f92` matched all 28 expected installed
+traces across Debug and Release with active and sleep waits. The installed
+launcher linked the selected worker archive and emitted the enum loads
+and stores directly in LLVM. The native comparator passed the preceding
+84 vector, hash and nested enum traces, then rejected the replacement
+fixture before code generation with
+`Unsupported scalar lowering: scpp\\compiler\\ast_index_assignment`.
+The replacement traces have installed evidence. The differential still
+needs a native reference that accepts that fixture.
+
+[WSL stage and focused work directories](/tmp/scpp-r2-alpha-611.twkfio9g)
