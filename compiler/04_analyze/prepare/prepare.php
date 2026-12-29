@@ -4076,7 +4076,11 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
-			$payload = $type->result_protocol()?->has_error_alternative() ? $type->payload_type : $type;
+			$checked = $type->result_protocol()?->has_error_alternative();
+			if ($runtime->portable_results_only && !$checked) {
+				throw new diagnostic($arg->source(), $arg->byte_start(), 'Runtime 2 var_dump requires a checked Result');
+			}
+			$payload = $checked ? $type->payload_type : $type;
 			$seen = $collections = [];
 			$this->require_encoding($payload, $arg, $seen, $collections);
 			$call->settle_runtime(new dump_function($type, $collections));

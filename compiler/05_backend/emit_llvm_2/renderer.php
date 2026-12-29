@@ -21,6 +21,8 @@ require_once __DIR__ . '/nullable.php';
 require_once __DIR__ . '/text_result.php';
 require_once __DIR__ . '/word_result.php';
 require_once __DIR__ . '/root_error.php';
+require_once __DIR__ . '/dump.php';
+require_once __DIR__ . '/dump_box.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/parallel_each.php';
@@ -62,7 +64,7 @@ final class Llvm2_Renderer
 	use Llvm2_Nullable;
 	use Llvm2_Text_Result;
 	use Llvm2_Word_Result;
-	use Llvm2_Root_Error;
+	use Llvm2_Root_Error, Llvm2_Dump, Llvm2_Dump_Box;
 	use Llvm2_Numeric;
 	use Llvm2_Inline_Boxes, Llvm2_Private_Boxed_Tables;
 	use Llvm2_Keys;
@@ -790,6 +792,7 @@ final class Llvm2_Renderer
 	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
 	private function operation(object $step): string
 	{
+		if ($step instanceof lowered_dump) return $this->result_dump($step, '%dump.' . $this->next++);
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'worker.balanced_range') {
 			return $this->balanced_segment_range($step);

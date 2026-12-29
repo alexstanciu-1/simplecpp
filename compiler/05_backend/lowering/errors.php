@@ -41,7 +41,7 @@ final class lowered_derived_exception implements lowered_operation
 	/** @param list<string> $ancestry */
 	public function __construct(public private(set) scalar_place $out, public private(set) lowered_layout $layout,
 		public private(set) scalar_place $message, public private(set) scalar_place $file, public private(set) int $line,
-		public private(set) array $ancestry, public private(set) ?lowered_destructor $drop)
+		public private(set) array $ancestry, public private(set) ?lowered_destructor $drop, public private(set) string $source_label)
 	{
 	}
 
@@ -338,7 +338,7 @@ trait Lowered_Errors
 		$drop = $this->declarations->destructors[$record->declaration->name()] ?? null;
 		$this->register_owned_layout($layout);
 		$this->function->instructions[] = new lowered_derived_exception($slot, $layout, $this->string_literal_slot('Exception'),
-			$file, $line, array_map(Lowered_Declarations::symbol(...), $ancestry), $drop);
+			$file, $line, array_map(Lowered_Declarations::symbol(...), $ancestry), $drop, $ancestry[0]);
 		if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
 		else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);
 		$this->function->instructions[] = new lowered_owner_constructed($slot, $drop, $layout->name);

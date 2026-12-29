@@ -1,0 +1,275 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Visit a checked Result using the existing stdout policy and borrowed storage. */
+trait Llvm2_Dump
+{
+	private function result_dump(lowered_dump $dump, string $id): string
+	{
+		$this->requirements->need(Runtime_Requirements::RESULT_DIAGNOSTICS);
+		if ($dump->shape->shape !== encoding_shape::result || !$dump->value instanceof scalar_place) {
+			throw new \LogicException('Expected a prepared checked Result diagnostic');
+		}
+		$source = self::operand($dump->value);
+		$kind = $dump->value->type;
+		$closed = substr($id, 1);
+		$aggregate = $this->records[$kind] ?? null;
+		if ($aggregate?->checked_result_service !== null) {
+			$type = $this->record_type($aggregate);
+			$payload = "$id.payload";
+			$storage = $this->member_type($aggregate, 'payload');
+			$start = "  $id.present.addr = getelementptr $type, ptr $source, i32 0, i32 0\n"
+				. "  $id.present = load i64, ptr $id.present.addr\n  $id.live = icmp ne i64 $id.present, 0\n";
+			$success = "  $payload = getelementptr $type, ptr $source, i32 0, i32 1\n";
+			$failure = "  $id.error.addr = getelementptr $type, ptr $source, i32 0, i32 2\n"
+				. "  $id.error = load ptr, ptr $id.error.addr\n";
+		} elseif (($word = lowered_word_result::tryFrom($kind)) !== null) {
+			$this->requirements->need($word->service());
+			$payload = $source;
+			$storage = 'i64';
+			$start = $this->word_result_state($source, "$id.state") . "  $id.live = icmp eq i64 $id.state, 0\n";
+			$success = '';
+			$failure = self::word_result_owner("$id.state", "$id.error");
+		} elseif (in_array($kind, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+			$type = $this->indirect_result_type($kind);
+			$payload = "$id.payload";
+			$storage = $kind === 'result_string' ? 'string' : '%boxed.value';
+			$start = "  $id.state = load i64, ptr $source\n  $id.live = icmp eq i64 $id.state, 0\n";
+			$success = "  $payload = getelementptr $type, ptr $source, i32 0, i32 1\n";
+			$failure = self::indirect_result_error("$id.state", "$id.error");
+		} else {
+			throw new \RuntimeException("Unavailable in runtime_2: diagnostic result storage $kind");
+		}
+		return $start . "  br i1 $id.live, label %$closed.success, label %$closed.failure\n$closed.success:\n"
+			. $success . $this->dump_bytes("object(result)(1) {\n  [\"success\"]=>\n")
+			. $this->dump_shape($dump, $dump->shape->element, $payload, $storage, 1, [])
+			. "  br label %$closed.done\n$closed.failure:\n" . $failure
+			. $this->dump_stored_error("$id.error", "$id.failure")
+			. "  br label %$closed.done\n$closed.done:\n" . $this->dump_bytes("}\n");
+	}
+
+	private function dump_bytes(string $bytes): string
+	{
+		return $this->output_bytes($this->literal($bytes), (string)strlen($bytes), '%dump.bytes.' . $this->next++);
+	}
+
+	private function dump_stored_error(string $owner, string $id): string
+	{
+		$this->result_error_label();
+		$text = "  $id.label = call {ptr, i64} @root.error.source_label(ptr $owner)\n"
+			. "  $id.label.data = extractvalue {ptr, i64} $id.label, 0\n"
+			. "  $id.label.length = extractvalue {ptr, i64} $id.label, 1\n"
+			. "  $id.named = icmp ne ptr $id.label.data, null\n"
+			. $this->guard("$id.named", Runtime_Requirements::MISSING_RESULT_ERROR_LABEL,
+				Runtime_Requirements::MISSING_RESULT_ERROR_LABEL_CODE);
+		$type = $this->root_error_type();
+		$text .= $this->dump_bytes("object(result)(1) {\n  [\"failure\"]=>\n  object(")
+			. $this->output_bytes("$id.label.data", "$id.label.length", "$id.label.bytes")
+			. $this->dump_bytes(")(3) {\n")
+			. "  $id.root = getelementptr %control, ptr $owner, i32 1\n";
+		foreach (['message', 'file'] as $index => $field) {
+			$position = $index + 1;
+			$text .= "  $id.$field = getelementptr $type, ptr $id.root, i32 0, i32 $position\n"
+				. $this->dump_bytes("    [\"$field\"]=>\n")
+				. $this->dump_text("$id.$field", '    ');
+		}
+		return $text . "  $id.line.addr = getelementptr $type, ptr $id.root, i32 0, i32 3\n"
+			. "  $id.line = load i64, ptr $id.line.addr\n" . $this->dump_bytes("    [\"line\"]=>\n    int(")
+			. $this->print_word("$id.line") . $this->dump_bytes(")\n  }\n");
+	}
+
+	private function result_error_label(): void
+	{
+		if (isset($this->globals['root.error.source_label'])) return;
+		$this->language_error_membership();
+		$marker = $this->owner_key('exception', 'source-label');
+		$root = $this->literal('Exception');
+		$this->globals['root.error.source_label'] = <<<IR
+define internal {ptr,i64} @root.error.source_label(ptr %owner) {
+entry:
+  %language = call i1 @root.error.is_language(ptr %owner)
+  br i1 %language, label %inspect, label %missing
+inspect:
+  %finish = call ptr @owner.finish(ptr %owner)
+  %exact = icmp eq ptr %finish, @root.error.finish
+  br i1 %exact, label %root, label %descriptor
+root:
+  ret {ptr,i64} {ptr $root, i64 9}
+descriptor:
+  %addr = getelementptr %control, ptr %owner, i32 0, i32 3
+  %owner.descriptor = load ptr, ptr %addr
+  %field = getelementptr %owner_descriptor, ptr %owner.descriptor, i32 0, i32 1
+  %members = load ptr, ptr %field
+  %empty = icmp eq ptr %members, null
+  br i1 %empty, label %missing, label %search
+search:
+  %row = phi ptr [%members, %descriptor], [%next, %advance]
+  %key = load ptr, ptr %row
+  %end = icmp eq ptr %key, null
+  br i1 %end, label %missing, label %compare
+compare:
+  %marked = icmp eq ptr %key, $marker
+  br i1 %marked, label %terminator, label %advance
+advance:
+  %next = getelementptr ptr, ptr %row, i64 1
+  br label %search
+terminator:
+  %stop = getelementptr ptr, ptr %row, i64 1
+  %zero = load ptr, ptr %stop
+  %valid = icmp eq ptr %zero, null
+  br i1 %valid, label %label, label %missing
+label:
+  %ext = getelementptr ptr, ptr %stop, i64 1
+  %result = load {ptr,i64}, ptr %ext
+  %data = extractvalue {ptr,i64} %result, 0
+  %length = extractvalue {ptr,i64} %result, 1
+  %present = icmp ne ptr %data, null
+  %nonempty = icmp sgt i64 %length, 0
+  %named = and i1 %present, %nonempty
+  br i1 %named, label %available, label %missing
+available:
+  ret {ptr,i64} %result
+missing:
+  ret {ptr,i64} zeroinitializer
+}
+
+IR;
+	}
+
+	private function dump_text(string $source, string $indent): string
+	{
+		$id = '%dump.text.' . $this->next++;
+		$size = substr($id, 1) . '.length';
+		return $this->text_call('size_of', [$source], $size)
+			. $this->view(new scalar_place(substr($source, 1), 'string'), $id)
+			. $this->dump_bytes($indent . 'string(') . $this->print_word("%$size")
+			. $this->dump_bytes(') "') . $this->output_bytes("$id.data", "%$size", $id)
+			. $this->dump_bytes("\"\n");
+	}
+
+	/** Physical shape has already been selected by semantic preparation and lowering. */
+	private function dump_shape(lowered_dump $dump, lowered_structural_shape $shape, string $source, string $storage,
+		int $depth, array $ancestors): string
+	{
+		$indent = str_repeat('  ', $depth);
+		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes($indent . "NULL\n");
+		if ($shape->storage === 'string') return $this->dump_text($source, $indent);
+		$id = '%dump.value.' . $this->next++;
+		if ($shape->storage === 'f64') {
+			if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: floating Result diagnostics require an application unit');
+			$this->dump_float_helpers();
+			return $this->dump_bytes($indent) . "  $id.word = load i64, ptr $source\n"
+				. $this->dump_call_status("@dump.float(i64 $id.word)", $id);
+		}
+		if ($shape->shape === encoding_shape::record || $shape->shape === encoding_shape::owner) {
+			return $this->dump_record($dump, $shape, $source, $depth, $ancestors, $id);
+		}
+		if ($shape->shape === encoding_shape::optional) {
+			return $this->dump_nullable($dump, $shape, $source, $depth, $ancestors, $id);
+		}
+		if (in_array($shape->storage, ['mixed', 'dynamic'], true)) {
+			return $this->dump_box($shape->storage, $source, $depth, $id);
+		}
+		if ($shape->shape === encoding_shape::signed_integer || $shape->shape === encoding_shape::unsigned_integer
+			|| $shape->storage === 'bool') {
+			$unsigned = $shape->shape === encoding_shape::unsigned_integer;
+			$word = "$id.word";
+			$text = "  $word = load $storage, ptr $source\n";
+			if ($storage !== 'i64') {
+				$extend = $unsigned ? 'zext' : 'sext';
+				$text .= "  $id.ext = $extend $storage $word to i64\n";
+				$word = "$id.ext";
+			}
+			if ($shape->storage === 'bool') return $text . $this->dump_boolean($word, $indent);
+			return $text . $this->dump_bytes($indent . 'int(') . $this->print_word($word, $unsigned) . $this->dump_bytes(")\n");
+		}
+		throw new \RuntimeException("Unavailable in runtime_2: Result diagnostic payload {$shape->shape->name} ($shape->storage)");
+	}
+
+	/** Read fields in prepared schema order, following the owner's physical base paths. */
+	private function dump_record(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
+		array $ancestors, string $id): string
+	{
+		$name = $shape->record;
+		if (isset($ancestors[$name])) throw new \RuntimeException('Unavailable in runtime_2: recursive Result diagnostic schema');
+		$ancestors[$name] = true;
+		$record = $dump->records[$name];
+		$layout = $this->records[$name];
+		$indent = str_repeat('  ', $depth);
+		$label = substr($id, 1);
+		$shared = $shape->shape === encoding_shape::owner;
+		$text = '';
+		if ($shared) {
+			$this->ownership();
+			$text = "  $id.owner = load ptr, ptr $source\n  $id.present = icmp ne ptr $id.owner, null\n"
+				. "  br i1 $id.present, label %$label.record, label %$label.absent\n$label.record:\n"
+				. "  $id.record.base = getelementptr %control, ptr $id.owner, i32 1\n";
+			$source = "$id.record.base";
+		}
+		$text .= $this->dump_bytes($indent . "object($record->name)(" . count($record->fields) . ") {\n");
+		foreach ($record->fields as $field => $member) {
+			$base = $layout;
+			$container = $source;
+			$cursor = '%dump.field.' . $this->next++;
+			foreach ($record->bases[$field] ?? [] as $index => $next) {
+				$offset = $base->indices[lowered_layout::BASE];
+				$type = $this->record_type($base);
+				$address = "$cursor.base$index";
+				$text .= "  $address = getelementptr $type, ptr $container, i32 0, i32 $offset\n";
+				$container = $address;
+				$base = $this->records[$next];
+			}
+			$type = $this->record_type($base);
+			$index = $base->indices[$field];
+			$text .= $this->dump_bytes($indent . "  [\"$field\"]=>\n")
+				. "  $cursor = getelementptr $type, ptr $container, i32 0, i32 $index\n"
+				. $this->dump_shape($dump, $member, $cursor, $this->member_type($base, $field), $depth + 1, $ancestors);
+		}
+		$text .= $this->dump_bytes($indent . "}\n");
+		if (!$shared) return $text;
+		return $text . "  br label %$label.done\n$label.absent:\n" . $this->dump_bytes($indent . "NULL\n")
+			. "  br label %$label.done\n$label.done:\n";
+	}
+
+	private function dump_nullable(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
+		array $ancestors, string $id): string
+	{
+		$kind = $shape->storage;
+		$label = substr($id, 1);
+		if ($kind === 'nullable_string') {
+			$ops = $this->nullable_ops($kind);
+			$start = "  $id.present = call i1 $ops.present(ptr $source)\n";
+			$address = '';
+			$payload = $source;
+			$storage = 'string';
+		} elseif (($layout = $this->records[$kind] ?? null) !== null && array_keys($layout->fields) === ['present', 'payload']
+			&& $layout->reserved_owner === null) {
+			$type = $this->record_type($layout);
+			$present = $this->member_type($layout, 'present');
+			$start = "  $id.flag = getelementptr $type, ptr $source, i32 0, i32 0\n"
+				. "  $id.state = load $present, ptr $id.flag\n  $id.present = icmp ne $present $id.state, 0\n";
+			$address = "  $id.payload = getelementptr $type, ptr $source, i32 0, i32 1\n";
+			$payload = "$id.payload";
+			$storage = $this->member_type($layout, 'payload');
+		} else {
+			throw new \RuntimeException("Unavailable in runtime_2: Result diagnostic nullable storage $kind");
+		}
+		return $start . "  br i1 $id.present, label %$label.live, label %$label.absent\n$label.live:\n"
+			. $address . $this->dump_shape($dump, $shape->element, $payload, $storage, $depth, $ancestors)
+			. "  br label %$label.done\n$label.absent:\n" . $this->dump_bytes(str_repeat('  ', $depth) . "NULL\n")
+			. "  br label %$label.done\n$label.done:\n";
+	}
+
+	private function dump_boolean(string $word, string $indent): string
+	{
+		$id = '%dump.bool.' . $this->next++;
+		$yes = $this->literal("bool(true)\n");
+		$no = $this->literal("bool(false)\n");
+		return $this->dump_bytes($indent)
+			. "  $id.truth = icmp ne i64 $word, 0\n  $id.data = select i1 $id.truth, ptr $yes, ptr $no\n"
+			. "  $id.length = select i1 $id.truth, i64 11, i64 12\n"
+			. $this->output_bytes("$id.data", "$id.length", $id);
+	}
+}

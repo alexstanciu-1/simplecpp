@@ -628,7 +628,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function structural_encoding(): ?encoding_shape
 	{
-		return null;
+		return self::has_private_packed_history() ? encoding_shape::leaf : null;
 	}
 
 	public function text_output(flavor $flavor): ?text_output_transport

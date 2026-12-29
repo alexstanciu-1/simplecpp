@@ -215,8 +215,18 @@ IR;
 		$members = "@derived.error.members.$layout->name";
 		$keys = ['ptr ' . $this->owner_key('exception', 'prefix')];
 		foreach ($step->ancestry as $type) $keys[] = 'ptr ' . $this->owner_key('type', $type);
-		$keys[] = 'ptr null';
-		$this->globals[$members] = "$members = private constant [" . count($keys) . ' x ptr] [' . implode(', ', $keys) . "]\n";
+		if ($this->requirements->provides(Runtime_Requirements::RESULT_DIAGNOSTICS)) {
+			$keys[] = 'ptr ' . $this->owner_key('exception', 'source-label');
+			$keys[] = 'ptr null';
+			$table = '[' . count($keys) . ' x ptr]';
+			$label = $this->literal($step->source_label);
+			$length = strlen($step->source_label);
+			$this->globals[$members] = "$members = private constant { $table, {ptr, i64} } { $table ["
+				. implode(', ', $keys) . "], {ptr, i64} { ptr $label, i64 $length } }\n";
+		} else {
+			$keys[] = 'ptr null';
+			$this->globals[$members] = "$members = private constant [" . count($keys) . ' x ptr] [' . implode(', ', $keys) . "]\n";
+		}
 		$this->globals[$descriptor] = "$descriptor = private constant %owner_descriptor {ptr $finish, ptr $members, ptr null}\n";
 		$type = $this->derived_error_type($layout);
 		$drop = '';

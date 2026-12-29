@@ -1,0 +1,25 @@
+$reason = new BookingFailure();
+$calls = 0;
+$stored = stored_price(true, $reason, $calls);
+if ($calls !== 1 || is_success($stored)) return 1;
+if (cli_argc() === 1) {
+    var_dump(stored_price(false, $reason, $calls));
+    var_dump($stored);
+    var_dump(binary_name());
+    var_dump(root_failure());
+    var_dump(measured_price(-0.0));
+    var_dump(measured_price(1e-5));
+    var_dump(measured_price(1e-4));
+    var_dump(measured_price(1e5));
+    var_dump(measured_price(1e4));
+    if ($calls !== 2 || is_success($stored)) return 2;
+}
+try {
+    throw $stored->error();
+} catch (BookingFailure $original) {
+    if ($original !== $reason) return 3;
+    echo "original\n";
+} catch (Exception $wrong) {
+    return 4;
+}
+return 0;

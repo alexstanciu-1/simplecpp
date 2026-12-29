@@ -1,0 +1,19 @@
+class BookingFailure extends Exception {}
+
+function stored_price(bool $failed, Exception $reason, int &$calls):result<int> {
+    $calls++;
+    if ($failed) return $reason;
+    return 0;
+}
+
+function measured_price(float $price):result<float> {
+    return $price;
+}
+
+function binary_name():result<string> {
+    return "a\0b";
+}
+
+function root_failure():result<string> {
+    return new Exception("root\0error");
+}

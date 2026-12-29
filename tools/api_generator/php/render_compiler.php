@@ -503,11 +503,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             $methods .= "\n\tpublic function integer_value_bits(): ?int /** ?uint8 */ { return $bits; }\n";
             if ($types[$identity]['signed']) $methods .= "\n\tpublic function integer_is_signed(): bool { return true; }\n";
         }
-        if (isset($runtime['structural_encoder'])) {
+        if (isset($runtime['structural_encoder']) || ($intrinsics['authored_result_diagnostics'] ?? false)) {
             $encoding = match (true) {
                 isset($types[$identity]) => $types[$identity]['signed'] ? 'signed_integer' : 'unsigned_integer',
                 $kind === 'null' => 'null_value',
-                isset($runtime['structural_encoder'][$identity]) => 'leaf',
+                isset($runtime['structural_encoder'][$identity]),
+                ($intrinsics['authored_result_diagnostics'] ?? false) && in_array($identity, ['bool_t', 'float64', 'string'], true) => 'leaf',
                 default => null,
             };
             if ($encoding !== null) $methods .= "\n\tpublic function structural_encoding(): ?encoding_shape { return encoding_shape::$encoding; }\n";
@@ -785,6 +786,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     if (isset($runtime['structural_encoder'])) {
         $context = isset($runtimeTypes['mixed']) ? 'type_mixed::instance()' : 'null';
         $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], list_context: $context),";
+    }
+    if ($intrinsics['authored_result_diagnostics'] ?? false) {
+        $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], portable_results_only: true),";
     }
     if (isset($runtime['query_builder'])) $runtimeCases[] = compilerQueryBuilder($runtime['query_builder'], $runtimeTypes);
     foreach ($runtime['regex']['callbacks'] ?? [] as $name => $binding) {

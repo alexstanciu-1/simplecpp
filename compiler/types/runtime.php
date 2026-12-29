@@ -294,6 +294,11 @@ final class rewrite_rule_overloads extends runtime_overloads
 /** A PHP observation resolved through the operand's structural encoding capability. */
 final class dump_contract extends runtime_overloads
 {
+	public function __construct(array $by_arity, ?type_definition $list_context = null,
+		public private(set) bool $portable_results_only = false)
+	{
+		parent::__construct($by_arity, list_context: $list_context);
+	}
 }
 
 /** A declaration-based intrinsic with no runtime operands. */

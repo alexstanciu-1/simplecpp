@@ -254,6 +254,14 @@ IR;
 				$diagnostics[$message] = $code;
 			}
 		}
+		if ($this->requirements->provides(Runtime_Requirements::RESULT_DIAGNOSTICS)) {
+			$message = Runtime_Requirements::MISSING_RESULT_ERROR_LABEL;
+			$code = Runtime_Requirements::MISSING_RESULT_ERROR_LABEL_CODE;
+			if (isset($diagnostics[$message]) || in_array($code, $diagnostics, true)) {
+				throw new \LogicException('Conflicting Result diagnostic');
+			}
+			$diagnostics[$message] = $code;
+		}
 		foreach ($diagnostics + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';
 			// Preserve the installed text provider's status while reporting the preview bounds diagnostic.
