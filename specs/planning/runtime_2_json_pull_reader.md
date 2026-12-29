@@ -154,7 +154,23 @@ probes verify that the diagnostic and staged values are released.
 | Reader publication with owner schemas | `7338eb2ac6335812a8af7ec349f80905d20d99c5be1538a98d59209b29841c41` |
 | Reader archive with owner schemas | `2d0efe35ece1be27bcd354959110df95862830febb0230236347a97c04e635db` |
 
-The parent class may have authored cleanup. Child types using authored
-cleanup need an earlier construction boundary to match preview's
-destruction after late grammar failure. Recursive schemas, further
-scalar kinds and the frozen consumer matrix remain open.
+## Recursive schemas and child cleanup
+
+Common lowering emits private typed builders for recursive schemas. Builders
+borrow the same validated staging pools at each call and accept a row index.
+Each schema uses its required inline and shared delivery modes. The reader
+archive and its schema format remain compatible. Native and installed replay
+agree on recursive classes, a 32-level walk, the reader depth limit, cursor
+continuation and preservation of the prior destination. Installed cases also
+cover a recursive vector of owners and one struct used inline and as an
+explicit shared owner. All 322 acquisition denials across the three
+recursive fixtures leave zero live allocations.
+
+Roots may have authored cleanup. Child types with authored cleanup remain
+gated. In the native late-failure trace, JSON writes the second field before
+the first. Both completed children are destroyed in reverse field order
+before the checked error becomes visible. When only the first child
+completed, the cursor trace destroys that child before the caller's
+`finally` observes the previous destination. Construction must occur when
+each child completes so the parent can retain it until commit or unwind.
+Further supported leaf types and the frozen consumer matrix remain open.

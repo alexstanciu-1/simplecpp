@@ -837,6 +837,36 @@ acquisition denials across the two owner fixtures. Child types with
 authored cleanup and recursive schemas remain open.
 [Reader evidence](../runtime_2_json_pull_reader.md)
 
+On `74dbe0129` and `623ee835d`, materialized v5 supports plain boxed
+bracket stores through live instance fields and nested local paths. The
+joined checks matched native evaluation and rebinding order. The 35
+field and 47 local allocation denials retired all staged owners. Late
+failures preserved previous aliases and completed RHS effects.
+Compound stores and ordinary activation remain open.
+[Boxed evidence](../runtime_2_boxed_materialized_proof.md)
+
+Through `4a949b3f2`, recursive JSON schemas use typed local builders
+with separate inline and shared delivery modes. The archive pin is
+unchanged. Native and installed traces match on recursive values, depth
+limits and prior-destination preservation. `b7ef09c5d` records the native
+late-failure traces that still gate authored child cleanup. All 322
+recursive acquisition denials left zero live allocations.
+[Reader evidence](../runtime_2_json_pull_reader.md)
+
+On `9c7ba5903`, PHP `preg_match_all` supports numbered and named offset
+captures in set and pattern order. The focused archive fixture covers
+empty-match progress, byte offsets and rollback after the first hit.
+Both installed modes preserved the prior output across 193 injected
+failures per mode. The nullable match-all profiles remain open.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+The mixed curl header option needs the boxed table's prior packed state.
+Native accepts a newly decoded empty object and rejects an object emptied
+after removing its string key. Both encode as `{}`. A materialized v5
+archive built before the history change can erase that distinction. The
+mixed option remains outside the joined publisher while the opt-in ABI
+revision and old-package behavior are being qualified.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
