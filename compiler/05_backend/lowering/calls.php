@@ -1216,7 +1216,8 @@ trait Scalar_Calls
 					}
 				} elseif ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
 					&& ($parameter_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
-					$args[$slot] = $this->snapshot_record($parameter_type, $operand);
+					$args[$slot] = $this->snapshot_record($parameter_type, $operand,
+						staged_copy: $parameter_type instanceof vector_type_definition);
 				} else $args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
 				continue;
 			}

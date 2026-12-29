@@ -13,6 +13,27 @@ trait Llvm2_Buffers
 		return "[$words x i64]";
 	}
 
+	/** Destroy private copied storage without retiring its unpublished elements. */
+	private function discard_buffer(string $key, string $ops): string
+	{
+		$name = "$ops.discard";
+		if (isset($this->globals[$name]) || str_starts_with(compact_buffer::provider($key), 'forward_')) return $name;
+		$descriptor = $this->physical_descriptor('element_' . compact_buffer::child($key));
+		$this->globals[$name] = <<<IR
+define internal void $name(ptr %buffer) {
+  %view = call {ptr,i64,i64} $ops.view(ptr %buffer)
+  %data = extractvalue {ptr,i64,i64} %view, 0
+  %count = extractvalue {ptr,i64,i64} %view, 1
+  call void @compound.discard(ptr $descriptor, ptr %data, i64 %count)
+  call void $ops.publish(ptr %buffer, i64 0)
+  call void $ops.drop(ptr %buffer)
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
 	/** One private projection and growth implementation per policy in this source. */
 	private function buffer_ops(?string $key, ?scalar_place $projection = null): string
 	{

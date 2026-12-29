@@ -99,9 +99,9 @@ trait Lowered_Record_Values
 		return $fn;
 	}
 
-	private function record_slot(record_type_definition $type): scalar_place
+	private function record_slot(record_type_definition $type, bool $staged_copy = false): scalar_place
 	{
-		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
+		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true), $staged_copy);
 	}
 
 	private function record_layout_slot(lowered_layout $layout, bool $staged_copy = false): scalar_place
@@ -127,8 +127,10 @@ trait Lowered_Record_Values
 			if ($kind === 'sequence') {
 				$member = $this->function->field($slot, $field);
 				if ($initialize) $this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
-				$unpublished = $staged_copy && $member->buffer !== null
-					&& str_starts_with(compact_buffer::provider($member->buffer), 'forward_');
+				$buffer = $member->buffer === null ? null : compact_buffer::provider($member->buffer);
+				$child = $buffer === null ? null : ($this->function->layouts[$buffer] ?? null);
+				$unpublished = $staged_copy && $buffer !== null
+					&& (str_starts_with($buffer, 'forward_') || ($child?->composed_range && $child->range_source !== null));
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member,
 					unpublished_buffer: $unpublished);
 				++$this->next_guard;
@@ -356,9 +358,9 @@ trait Lowered_Record_Values
 	}
 
 	/** A by-value argument or capture owns its snapshot before evaluating later operands. */
-	private function snapshot_record(record_type_definition $type, ast_expression $source): scalar_place
+	private function snapshot_record(record_type_definition $type, ast_expression $source, bool $staged_copy = false): scalar_place
 	{
-		$slot = $this->record_slot($type);
+		$slot = $this->record_slot($type, $staged_copy);
 		if ($source->constructs_inline_record()) $this->initialize_record($slot, $source);
 		else $this->scoped(fn() => $this->initialize_record_value($slot, $source, fresh: true));
 		$this->complete_record($type, $slot, $source->constructs_inline_record());
