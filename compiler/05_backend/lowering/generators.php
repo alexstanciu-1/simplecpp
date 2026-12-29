@@ -33,7 +33,7 @@ final class lowered_cursor_contract
 	public private(set) ?cursor_snapshot_kind $private_snapshot;
 	/** The sole parameter owns a shared receiver from which traversal pins a collection field. */
 	public private(set) bool $borrowed_collection;
-	/** The sole parameter occupies canonical inline text storage in the direct frame. */
+	/** The text parameter occupies canonical inline text storage in the direct frame. */
 	public private(set) bool $owned_text_capture;
 
 	/** CONSTRUCTOR */
@@ -112,6 +112,12 @@ final class lowered_cursor_frame_plan
 	public private(set) array $slots;
 	/** @var list<array{parent:int,kind:string,target:string,fields:list<int>}> */
 	public private(set) array $cleanup;
+	/** @var array<int,int> Capture word index to physical field. */
+	public private(set) array $captures = [];
+	/** @var list<int> Suspended word-local fields in binding order. */
+	public private(set) array $words = [];
+	/** @var list<int> Suspended text-local fields in binding order. */
+	public private(set) array $text = [];
 
 	/** Publish qualified frame storage without retaining lowered bodies or AST bindings. */
 	public function __construct(lowered_generator $producer)
@@ -128,12 +134,28 @@ final class lowered_cursor_frame_plan
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
 		$first_local = count($this->slots);
 		if ($producer->contract->owned_text_capture) {
-			$this->slots[] = ['kind' => 'string', 'offset' => 8, 'role' => 'owned_text_capture'];
-			$this->size = 8 + lowered_slot_layout::TEXT_WORDS * 8;
+			$offset = 8;
+			foreach ($producer->contract->capture_types as $index => $kind) {
+				$this->captures[$producer->contract->capture_offsets[$index]] = count($this->slots);
+				$role = $kind === 'string' ? 'owned_text_capture' : 'capture';
+				$offset = $this->append_slot($kind, $role, $offset);
+			}
+			for ($i = 0; $i < $producer->word_count(); ++$i) {
+				$this->words[] = count($this->slots);
+				$offset = $this->append_slot('i64', 'local', $offset);
+			}
+			for ($i = 0; $i < $producer->text_count(); ++$i) {
+				$this->text[] = count($this->slots);
+				$offset = $this->append_slot('string', 'text_local', $offset);
+			}
+			$this->size = $offset;
 		} else {
 			$words = $collection ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
 			$role = !$collection && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
-			for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
+			for ($i = 0; $i < $words; ++$i) {
+				$this->words[] = count($this->slots);
+				$this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
+			}
 			$this->size = (count($this->slots) - 1) * 8;
 		}
 		$this->cleanup = [];
@@ -143,19 +165,40 @@ final class lowered_cursor_frame_plan
 				'parent' => $producer->parents[$slot],
 				'kind' => match (true) {
 					$local instanceof generator_owner_slot => 'iteration_pin',
+					$local instanceof generator_text_slot => 'text_drop',
 					$operation === null => 'destructor',
 					default => 'finally',
 				},
-				'target' => $local instanceof generator_owner_slot ? $local->kind->value : ($operation?->signature->name ?? $local->record),
-				'fields' => $local instanceof generator_owner_slot ? [3] : array_map(
-					static fn(generator_owner_slot|generator_word_slot|null $value): int => match (true) {
-						$value === null => 2,
-						$value instanceof generator_owner_slot => 3,
-						default => $first_local + $value->index,
-					},
-					$operation?->arguments ?? []),
+				'target' => match (true) {
+					$local instanceof generator_owner_slot => $local->kind->value,
+					$local instanceof generator_text_slot => 'string',
+					default => $operation?->signature->name ?? $local->record,
+				},
+				'fields' => match (true) {
+					$local instanceof generator_owner_slot => [3],
+					$local instanceof generator_text_slot => [$this->binding_field($local)],
+					default => array_map($this->binding_field(...), $operation?->arguments ?? []),
+				},
 			];
 		}
+	}
+
+	private function append_slot(string $kind, string $role, int $offset): int
+	{
+		$this->slots[] = ['kind' => $kind, 'offset' => $offset, 'role' => $role];
+		return $offset + ($kind === 'string' ? lowered_slot_layout::TEXT_WORDS * 8 : 8);
+	}
+
+	/** Resolve the qualified logical value to the same physical field for all consumers. */
+	public function binding_field(generator_word_slot|generator_text_slot|generator_owner_slot|null $slot): int
+	{
+		return match (true) {
+			$slot === null => 2,
+			$slot instanceof generator_owner_slot => 3,
+			$slot->parameter => $this->captures[$slot->index],
+			$slot instanceof generator_text_slot => $this->text[$slot->index],
+			default => $this->words[$slot->index],
+		};
 	}
 }
 
@@ -1264,6 +1307,7 @@ final class lowered_generator
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
+		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$local_word = !$captures && in_array($this->word_count(), [1, 2], true) && !$this->owner_count()
 			&& !$this->text_count() && !$this->has_handles();
 		if (($captures !== [] && $captures !== ['i64'] && !$this->contract->owned_text_capture) || $this->contract->key_type !== null
@@ -1295,6 +1339,57 @@ final class lowered_generator
 			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
 				&& !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
+
+	/** One word and one text capture, each with at most one suspended local of its kind. */
+	private function fits_mixed_capture_frame(): bool
+	{
+		if ($this->contract->key_type !== null || $this->contract->value_type !== 'i64'
+			|| $this->word_count() > 1 || $this->text_count() > 1 || $this->owner_count() || $this->has_handles()
+			|| iterator_to_array($this->typed_slots()) !== [] || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
+			if ($local instanceof generator_text_slot && !$local->parameter && $local->index < $this->text_count()) continue;
+			if (!$local instanceof generator_finalizer || !$this->fits_mixed_frame_helper($local->operation)) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($this->mixed_frame_word($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
+				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			if ($step instanceof generator_test && $this->mixed_frame_word($step->left) && $this->mixed_frame_word($step->right)) continue;
+			if ($step instanceof generator_word_write && !$step->slot->parameter && $this->mixed_frame_word($step->slot)
+				&& $this->mixed_frame_word($step->value)) continue;
+			if ($step instanceof generator_text_write && !$step->target->parameter && $this->mixed_frame_slot($step->target) === 'string'
+				&& $step->value->bytes !== null && $step->activate !== null) continue;
+			if ($step instanceof generator_operation && $this->fits_mixed_frame_helper($step)) continue;
+			return false;
+		}
+		return true;
+	}
+
+	private function mixed_frame_word(mixed $value): bool
+	{
+		return is_int($value) || ($value instanceof generator_word_slot && $this->mixed_frame_slot($value) === 'i64');
+	}
+
+	private function mixed_frame_slot(generator_word_slot|generator_text_slot $slot): ?string
+	{
+		if ($slot instanceof generator_word_slot && $slot->index === 0 && $slot->storage === 'i64'
+			&& ($slot->parameter || $this->word_count())) return 'i64';
+		if ($slot instanceof generator_text_slot && $slot->index === ($slot->parameter ? 1 : 0)
+			&& ($slot->parameter || $this->text_count())) return 'string';
+		return null;
+	}
+
+	private function fits_mixed_frame_helper(generator_operation $operation): bool
+	{
+		$signature = $operation->signature;
+		if (!$signature->void || count($signature->parameter_types) !== count($operation->arguments)
+			|| $signature->inputs !== array_fill(0, count($operation->arguments), 'place')) return false;
+		foreach ($operation->arguments as $index => $slot) {
+			if ((!$slot instanceof generator_word_slot && !$slot instanceof generator_text_slot)
+				|| ($kind = $this->mixed_frame_slot($slot)) === null || $kind !== $signature->parameter_types[$index]) return false;
 		}
 		return true;
 	}

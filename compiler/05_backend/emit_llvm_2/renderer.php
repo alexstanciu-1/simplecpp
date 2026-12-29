@@ -815,6 +815,7 @@ final class Llvm2_Renderer
 			return $step->batch ? $this->each_batch_snapshot($step) : $this->caller_vector_join($step);
 		}
 		if ($step instanceof lowered_cursor_open) {
+			if ($step->contract->owned_text_capture && $step->arguments) return $this->cursor_open_mixed_capture($step);
 			$collection = $step->contract->collection_frame();
 			if ($step->arguments || !in_array($step->contract->capture_types, $collection ? [['shared']] : [[], ['i64'], ['string']], true)) {
 				throw new \LogicException('Unsupported cursor capture');

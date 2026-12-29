@@ -36,7 +36,7 @@ trait Llvm2_Generators
 			$kind = match (true) {
 				$index < 2 => 'i32',
 				$index === 2 && $slot['role'] === 'owned_capture' => 'ptr',
-				$index === 2 && $slot['role'] === 'owned_text_capture' => 'string',
+				in_array($slot['role'], ['owned_text_capture', 'text_local'], true) => 'string',
 				$index === 3 && $slot['role'] === 'iteration_pin' => 'ptr',
 				default => 'i64',
 			};
@@ -58,6 +58,27 @@ trait Llvm2_Generators
 	private function cursor_slot_type(string $kind): string
 	{
 		return $kind === 'string' ? $this->buffer_type($this->text_key()) : $kind;
+	}
+
+	/** Capture staging is complete before the opener transfers any ownership. */
+	private function cursor_open_mixed_capture(lowered_cursor_open $step): string
+	{
+		$name = $step->frame->cursor_producer;
+		if ($name !== $step->contract->name || $step->contract->capture_types !== ['i64', 'string'] || count($step->arguments) !== 2) {
+			throw new \LogicException('Invalid mixed cursor capture');
+		}
+		[$word, $text] = $step->arguments;
+		if (!$text instanceof scalar_place || $text->type !== 'string') throw new \LogicException('Invalid cursor text capture');
+		$type = $this->cursor_frame($name);
+		[$word_field, $text_field] = array_values($this->cursor_plan($name)->captures);
+		$frame = self::operand($step->frame);
+		$value = self::operand($word);
+		$id = '%capture.' . $this->next++;
+		$ops = $this->text_ops();
+		return "  store $type zeroinitializer, ptr $frame\n"
+			. "  $id.word = getelementptr $type, ptr $frame, i32 0, i32 $word_field\n  store i64 $value, ptr $id.word\n"
+			. "  $id.text = getelementptr $type, ptr $frame, i32 0, i32 $text_field\n  call void $ops.init(ptr $id.text)\n"
+			. $this->transfer($text, "$id.text", true, "$id.move");
 	}
 
 	private function close_cursor(lowered_cursor_contract $contract, string $slot): string
@@ -114,6 +135,11 @@ IR;
 				$place = "%pin.$index";
 				$cleanups .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
 				$cleanups .= $this->reset_owner($place, "%pin.owner.$index");
+			} elseif ($cleanup['kind'] === 'text_drop') {
+				$field = $cleanup['fields'][0];
+				$ops = $this->text_ops();
+				$cleanups .= "  %local.$index = getelementptr $frame, ptr %frame, i32 0, i32 $field\n"
+					. "  call void $ops.drop(ptr %local.$index)\n";
 			} else {
 				$signature = $local->operation->signature;
 				$this->imports[$signature->name] = $signature;
@@ -155,7 +181,6 @@ IR;
 	/** Emit resume states and retire the frame capture after the last active cleanup. */
 	private function generator(lowered_generator $generator): string
 	{
-		$collection = $generator->contract->collection_frame();
 		if (!$generator->fits_scalar_frame() && !$generator->fits_integer_collection_frame()) throw new \LogicException('Invalid cursor frame');
 		$name = $generator->contract->name;
 		$this->cursor_closes[$name] = true;
@@ -174,13 +199,12 @@ IR;
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 			if ($generator->contract->capture_type === 'i64') $text .= "  %capture = load i64, ptr %input\n";
 		}
-		$first_local = $collection ? 3 : 2;
 		if ($generator->contract->borrowed_collection) {
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
-			++$first_local;
 		}
+		$plan = $this->cursor_plan($name);
 		for ($slot = 0; $slot < $generator->word_count(); ++$slot) {
-			$field = $slot + $first_local;
+			$field = $plan->words[$slot];
 			$text .= "  %local.word.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
 		}
 		$text .= "  %resume = load i32, ptr %frame\n  switch i32 %resume, label %closed [\n";
@@ -222,6 +246,10 @@ IR;
 				if ($step instanceof generator_word_write) {
 					$value = $this->cursor_local_word($step->value, $name, "write.$id", $text);
 					$text .= "  store i64 $value, ptr %local.word.{$step->slot->index}\n";
+					continue;
+				}
+				if ($step instanceof generator_text_write) {
+					$text .= $this->cursor_text_local($step, $name, $frame, $id);
 					continue;
 				}
 				if ($step instanceof generator_boxed_advance) {
@@ -298,7 +326,9 @@ IR;
 			return "%value.$id";
 		}
 		if ($value instanceof generator_word_slot) {
-			$text .= "  %word.$id = load i64, ptr %local.word.{$value->index}\n";
+			$place = "%local.word.{$value->index}";
+			if ($value->parameter) $place = $this->cursor_binding($value, $name, "word.$id", $text);
+			$text .= "  %word.$id = load i64, ptr $place\n";
 		} else {
 			$left = $this->cursor_local_word($value->left, $name, "left.$id", $text);
 			$right = $this->cursor_local_word($value->right, $name, "right.$id", $text);
@@ -429,14 +459,42 @@ IR;
 		$layout = $this->result_layout($signature);
 		$call = "%yield.$id";
 		$status = $layout->state($call);
-		$arguments = array_map(static fn(generator_owner_slot|generator_word_slot|null $slot): string => match (true) {
-			$slot === null => 'ptr %input',
-			$slot instanceof generator_owner_slot => 'ptr %iteration.pin',
-			default => "ptr %local.word.$slot->index",
-		}, $step->arguments);
-		return "  $call = call {$layout->type()} $target(" . implode(', ', $arguments) . ")\n" . $layout->check($call)
+		$addresses = '';
+		$arguments = [];
+		foreach ($step->arguments as $index => $slot) {
+			$place = match (true) {
+				$slot === null => '%input',
+				$slot instanceof generator_owner_slot => '%iteration.pin',
+				$slot instanceof generator_word_slot && !$slot->parameter => "%local.word.$slot->index",
+				default => $this->cursor_binding($slot, $name, "helper.$id.$index", $addresses),
+			};
+			$arguments[] = "ptr $place";
+		}
+		return $addresses . "  $call = call {$layout->type()} $target(" . implode(', ', $arguments) . ")\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %computed.fail.$id, label %computed.ok.$id\ncomputed.fail.$id:\n"
 			. $this->cursor_fail($name, $id, $status) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
+	}
+
+	private function cursor_binding(generator_word_slot|generator_text_slot $slot, string $name, string $id, string &$text): string
+	{
+		$frame = $this->cursor_frame($name);
+		$field = $this->cursor_plan($name)->binding_field($slot);
+		$place = "%slot.$id";
+		$text .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
+		return $place;
+	}
+
+	/** A local text lifetime begins only after its ordinary construction succeeds. */
+	private function cursor_text_local(generator_text_write $step, string $name, string $frame, string $id): string
+	{
+		$field = $this->cursor_plan($name)->binding_field($step->target);
+		$place = "%text.local.$id";
+		$ops = $this->text_ops();
+		$bytes = $step->value->bytes ?? throw new \LogicException('Unqualified text local source');
+		return "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n  call void $ops.init(ptr $place)\n"
+			. ($bytes === '' ? '' : $this->text_call('append_text', [$place, $this->text_input($bytes)],
+				rollback: "  call void $ops.drop(ptr $place)\n", fail: fn(string $status): string => $this->cursor_fail($name, "text.$id", $status)))
+			. "  store i32 {$step->activate}, ptr %active\n";
 	}
 
 	/** Perform a literal write and drain the producer if the write fails. */
@@ -481,12 +539,14 @@ IR;
 	/** Retire the capture after lexical drain. Clearing the slot makes later close harmless. */
 	private function cursor_capture_release(string $name): string
 	{
-		$role = $this->cursor_plan($name)->slots[2]['role'];
-		if ($role !== 'owned_capture' && $role !== 'owned_text_capture') return '';
+		$roles = array_column($this->cursor_plan($name)->slots, 'role');
+		$index = array_search('owned_text_capture', $roles, true);
+		$owned_text = $index !== false;
+		if (!$owned_text && ($index = array_search('owned_capture', $roles, true)) === false) return '';
 		$key = "cursor-retire:$name";
 		if (!isset($this->globals[$key])) {
 			$type = $this->cursor_frame($name);
-			if ($role === 'owned_text_capture') {
+			if ($owned_text) {
 				$ops = $this->text_ops();
 				$release = "  call void $ops.drop(ptr %slot)\n  call void $ops.init(ptr %slot)\n";
 			} else {
@@ -495,7 +555,7 @@ IR;
 			}
 			$this->globals[$key] = <<<IR
 define internal void @cursor_retire_$name(ptr %frame) {
-  %slot = getelementptr $type, ptr %frame, i32 0, i32 2
+  %slot = getelementptr $type, ptr %frame, i32 0, i32 $index
 {$release}  ret void
 }
 

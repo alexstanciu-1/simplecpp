@@ -60,6 +60,22 @@ EXPECTED = (
 )
 
 
+FROZEN = Path(__file__).resolve().parents[3] / 'compiler/tests/compiler_capabilities'
+NESTED_EXPECTED = b'1A2DIS5RO5!E1ADIS5O5!E1ADIS5O5!ECnew1ADIS5O5!E1ADIS5O5!ECkept'
+NESTED_MOVE = r'''function relay(cursor<nested> $source):cursor<nested> { return move($source); }
+function unopened(string $suffix):void { $unused = nested(0, $suffix); echo "U"; }
+$suffix = "heap-backed suffix surviving the move\0tail";
+unopened($suffix);
+$a = nested(0, $suffix);
+foreach ($a as $v) { echo $v; break; }
+$b = relay(move($a));
+$suffix = "rebound";
+foreach ($b as $v) { echo $v; }
+foreach ($b as $v) { echo "unexpected"; }
+'''
+NESTED_MOVE_EXPECTED = b'U12DIS5RO5heap-backed suffix surviving the move\0tailE'
+
+
 def run(*command):
     result = subprocess.run(command, env=os.environ | {'XDEBUG_MODE': 'off'},
                             capture_output=True, timeout=30)
@@ -97,9 +113,43 @@ def check(sdk, app):
         print(f'{mode}: unstarted cleanup, move, early close, exhaustion and failed advance matched.', flush=True)
 
 
+def check_nested(sdk, app):
+    provider = (FROZEN / 'generator_finally_provider.phs').read_text()
+    original = (FROZEN / 'generator_finally.phs').read_text()
+    guards = provider.split('\n\n', 1)[0]
+    nested = provider[provider.index('function nested('):provider.index('function repeat_regions(')]
+    caller = original[:original.index('function consumer_failure(')]
+    caller += '\n'.join(line for line in original.splitlines() if line.startswith('run_nested(')) + '\n'
+    for name, main, expected in [('nested', caller, NESTED_EXPECTED), ('nested_move', NESTED_MOVE, NESTED_MOVE_EXPECTED)]:
+        project = app / name
+        project.mkdir()
+        (project / 'provider.phs').write_text(guards + '\n\n' + nested)
+        (project / 'main.phs').write_text(main)
+        (project / 'module.json').write_text(json.dumps(dict(
+            name=name, entry='main.phs', sources=['main.phs', 'provider.phs'],
+        )))
+        for mode, flags in [('debug', []), ('release', ['--release'])]:
+            product = Path(os.fsdecode(run(sdk / 'scpp', 'build', project, *flags).strip()))
+            assert run(product) == expected
+            emitted = project / '.scpp' / mode / 'compiler/generated'
+            manifest = json.loads((emitted / 'llvm-manifest.json').read_bytes())
+            assert manifest['format'] == 'scpp-llvm-text-v1', manifest
+            assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
+            assert not any(manifest['adapters'].values()), manifest
+            frame = b'%r2.cursor.frame.nested = type { i32, i32, i64, [3 x i64], i64, [3 x i64] }'
+            for source in ('main.phs', 'provider.phs'):
+                unit = emitted / manifest['sources'][f'{name}/{source}']
+                assert frame in unit.read_bytes(), unit
+            needed = run('readelf', '-d', product)
+            assert needed.count(b'(NEEDED)') == 1 and b'[libc.so.6]' in needed
+            print(f'{name} {mode}: exact nested finalization matched.', flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', type=Path)
     parser.add_argument('app', type=Path)
     args = parser.parse_args()
-    check(args.sdk.resolve(), args.app.resolve())
+    sdk, app = args.sdk.resolve(), args.app.resolve()
+    check(sdk, app)
+    check_nested(sdk, app)

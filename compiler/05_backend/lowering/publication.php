@@ -148,8 +148,12 @@ final class Lowering_Publication
 						$direct_frame = $unit->requirements->provides('scalar-generator') && $type->iteration_key_type() === null
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
 						$single_value = $capture !== null && count($decl->parameters) === 1 && $capture->mode === passing_mode::value;
-						$text_frame = $direct_frame && $single_value && $capture->type_def() === type_string::instance()
-							&& $unit->requirements->provides('canonical-string');
+						$second = $decl->parameters[1] ?? null;
+						$text_frame = $direct_frame && $unit->requirements->provides('canonical-string')
+							&& (($single_value && $capture->type_def() === type_string::instance())
+								|| (count($decl->parameters) === 2 && $type->iteration_value_type() === type_int64::instance()
+									&& $capture->mode === passing_mode::value && $capture->type_def() === type_int64::instance()
+									&& $second->mode === passing_mode::value && $second->type_def() === type_string::instance()));
 						$scalar_frame = $direct_frame && ($capture === null || ($single_value && $capture->type_def() === type_int64::instance()));
 						$capture_type = $capture?->type_def();
 						$collection_frame = $unit->requirements->provides('scalar-generator') && count($decl->parameters) === 1
