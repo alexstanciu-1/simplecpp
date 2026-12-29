@@ -1,0 +1,24 @@
+class Subject { public int $id; public function __construct(set:$id) {} }
+$cache weak_hash<Subject,uint32> = [];
+$last uint32 = 4294967295;
+$first uint32 = 0;
+$dead ?Subject = new Subject(1);
+$kept = new Subject(2);
+$cache[$last] = weak($dead);
+$cache[$first] = weak($kept);
+$dead = null;
+$count = 0;
+foreach ($cache as $key => $value) {
+    if ($key !== $first || $value !== $kept) return 31;
+    $count = $count + 1;
+}
+if ($count !== 1 || $cache->lock($last) !== null || $cache->prune_expired() !== 0
+    || $cache->lock($first) !== $kept) return 32;
+$cache[$last] = weak($kept);
+$seen = 0;
+foreach ($cache as $key => $value) {
+    if (($seen === 0 && $key !== $first) || ($seen === 1 && $key !== $last) || $value !== $kept) return 33;
+    $seen = $seen + 1;
+}
+if ($seen !== 2) return 34;
+echo "uint32 keys\n";

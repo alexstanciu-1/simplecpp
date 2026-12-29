@@ -14,6 +14,10 @@ TRACE = b'first,later,last,|\nfirst:1\nlast:1\nfirst,last,|\nlive cache\n'
 DENIALS = {
     '$not_allowed = $cache["first"];': b'Use lock(key) to read a weak_hash',
     '$cache->remove_position(0);': b'Unknown method',
+    'function bad_lock(const weak_hash<Subject,string> &$cache):void { $cache->lock("first"); }':
+        b'Cannot write through read-only reference',
+    'function bad_prune(const weak_hash<Subject,string> &$cache):void { $cache->prune_expired(); }':
+        b'Cannot write through read-only reference',
 }
 
 

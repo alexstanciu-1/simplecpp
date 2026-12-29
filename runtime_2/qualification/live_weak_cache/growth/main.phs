@@ -1,0 +1,42 @@
+class Subject { public int $id = 7; }
+$cache weak_hash<Subject,string> = [];
+$first = new Subject();
+$i = 0;
+while ($i < 16) {
+    $cache["key" . (string)$i] = weak($first);
+    $i = $i + 1;
+}
+$published = false;
+try {
+    $cache["final\0key with a heap-backed byte sequence"] = weak($first);
+    $published = true;
+} finally {
+    if (!$published) {
+        if (count($cache) !== 16 || hash_contains($cache, "final\0key with a heap-backed byte sequence")) throw new Exception("unexpected rollback 21");
+        $index = 0;
+        foreach ($cache as $key => $value) {
+            if ($key !== ("key" . (string)$index) || $value !== $first) throw new Exception("unexpected rollback 22");
+            $index = $index + 1;
+        }
+        if ($index !== 16) throw new Exception("unexpected rollback 23");
+        echo "retained|";
+        $cache["final\0key with a heap-backed byte sequence"] = weak($first);
+        if (count($cache) !== 17 || $cache->lock("final\0key with a heap-backed byte sequence") !== $first) throw new Exception("unexpected rollback 24");
+        echo "retried|";
+    }
+}
+$copy = $cache;
+while ($i < 79) {
+    $cache["key" . (string)$i] = weak($first);
+    $i = $i + 1;
+}
+$j = 0;
+foreach ($cache as $key => $value) {
+    if ($value !== $first) return 31;
+    if ($j === 16) {
+        if ($key !== "final\0key with a heap-backed byte sequence") return 32;
+    } elseif ($key !== ("key" . (string)($j > 16 ? $j - 1 : $j))) return 33;
+    $j = $j + 1;
+}
+if ($j !== 80 || count($copy) !== 17 || hash_contains($copy, "key78")) return 34;
+echo "growth and isolation\n";

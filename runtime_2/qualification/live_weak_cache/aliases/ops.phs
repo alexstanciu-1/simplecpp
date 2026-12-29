@@ -1,0 +1,14 @@
+class Subject { public int $id; public function __construct(set:$id) {} }
+
+function change(weak_hash<Subject,string> &$alias, Subject $owner):void {
+    echo $alias->prune_expired(), "|";
+    $alias["second"] = weak($owner);
+    $alias["appended"] = weak($owner);
+}
+
+function visit(weak_hash<Subject,string> &$iterated, weak_hash<Subject,string> &$alias, Subject $replacement):void {
+    foreach ($iterated as $key => $value) {
+        echo $key, ":", $value->id, "|";
+        if ($key === "first") change($alias, $replacement);
+    }
+}

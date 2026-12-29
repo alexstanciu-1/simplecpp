@@ -16,7 +16,7 @@ void *__wrap_malloc(size_t size) {
     const char *deny = getenv("SCPP_STARTUP_DENY");
     unsigned next = ++calls;
     if (next >= sizeof(live) / sizeof(*live)) _Exit(99);
-    if (deny && (unsigned)(deny[0] - '0') == next) {
+    if (deny && (unsigned)strtoul(deny, NULL, 10) == next) {
         mark('!', next);
         return NULL;
     }

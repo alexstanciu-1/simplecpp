@@ -1,0 +1,17 @@
+class Subject { public int $id = 7; }
+$cache weak_hash<Subject,string> = [];
+$first = new Subject();
+$cache["first"] = weak($first);
+$cache["first"] = weak($first);
+$published = false;
+try {
+    $cache["second"] = weak($first);
+    $published = true;
+} finally {
+    if (!$published) {
+        if (count($cache) !== 1 || $cache->lock("first") !== $first || hash_contains($cache, "second")) throw new Exception("unexpected rollback 22");
+        echo "exhaustion preserved cache\n";
+    }
+}
+if (count($cache) !== 2) return 21;
+echo "room\n";
