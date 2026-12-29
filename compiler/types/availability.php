@@ -141,6 +141,13 @@ final class type_availability
 	private array $runtime_fields = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
 	private array $runtime_field_exports = [];
+	private ?runtime_archive_collection_overloads $runtime_query = null;
+	/** @var array<string,runtime_function> */
+	private array $runtime_query_source = [];
+	/** @var array<string,array{runtime_function,array<int,library_function>}> */
+	private array $runtime_query_exports = [];
+	/** @var array<string,true> */
+	private array $runtime_query_symbols = [];
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
@@ -1475,6 +1482,46 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
+	/** Bind PHP query operations only through the installed canonical collection generation. */
+	public function bind_runtime_query(library_package $package): void
+	{
+		if (!$this->allows(Library_Query::MODULE) || $this->runtime_query !== null
+			|| !isset($this->standard_collections['vector']) || isset($this->imports['func:http_build_query'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 query provider');
+		}
+		[$this->runtime_query, $this->runtime_query_exports] = Library_Query::bind($package);
+		foreach ($this->runtime_query_exports as [, $targets]) {
+			foreach ($targets as $target) $this->runtime_query_symbols[$target->symbol] = true;
+		}
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	public function has_runtime_query(): bool
+	{
+		return $this->runtime_query !== null;
+	}
+
+	public function is_runtime_query_export(library_function $target): bool
+	{
+		return isset($this->runtime_query_symbols[$target->symbol]);
+	}
+
+	/** Install the private query formatting operations only in the trusted publisher. */
+	public function bind_runtime_query_source(): void
+	{
+		if ($this->library !== Library_Query::MODULE || $this->runtime_query_source) {
+			throw new \LogicException('Expected an unbound Runtime 2 query publisher');
+		}
+		$this->runtime_query_source = [
+			'func:runtime_query_finite_decimal' => new runtime_function('runtime_query_finite_decimal', [type_float64::instance()],
+				type_string::instance(), Library_Query::FLOAT_FORMAT, '', php_exact_inputs: 1, fresh_owner: true,
+				service_name: Library_Query::FLOAT_FORMAT),
+			'func:runtime_query_nan_warning' => new runtime_function('runtime_query_nan_warning', [], type_void::instance(),
+				'query.nan_warning', '', service_name: 'query.nan_warning'),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-query-format');
+	}
+
 	/** Bind typed boxed operations only for a trusted JSON publication. */
 	public function bind_runtime_boxed_json_source(bool $qualification = false): void
 	{
@@ -1949,7 +1996,7 @@ final class type_availability
 		}
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
-		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
+		$fields = $this->runtime_field_exports[$source->symbol] ?? $this->runtime_query_exports[$source->symbol] ?? null;
 		if ($fields !== null && $source === $fields[0]) return $fields[1][$arity] ?? null;
 		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
 		return $alias === null ? null : $this->imports[$alias];
@@ -2144,6 +2191,8 @@ final class type_availability
 				? $flavor === flavor::php : ($this->general_api || $flavor === flavor::cpp);
 			if ($visible && isset($this->runtime_datetime[$name])) return $this->runtime_datetime[$name][0];
 		}
+		if ($flavor === flavor::php && isset($this->runtime_query_source[$key])) return $this->runtime_query_source[$key];
+		if ($flavor === flavor::php && $key === 'func:http_build_query' && $this->runtime_query !== null) return $this->runtime_query;
 		$fields = $this->runtime_fields[$flavor->name . ':' . $key] ?? null;
 		if ($fields !== null) return $fields;
 		$call = runtime_functions::free($key, $flavor);
@@ -2160,6 +2209,14 @@ final class type_availability
 
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant
 	{
+		if ($flavor === flavor::php && $this->runtime_query !== null) {
+			$encoding = match ($key) {
+				'const:PHP_QUERY_RFC1738' => 1,
+				'const:PHP_QUERY_RFC3986' => 2,
+				default => null,
+			};
+			if ($encoding !== null) return new runtime_integer_constant($key, $encoding, Library_Query::MODULE);
+		}
 		if ($flavor === flavor::php && $key === 'const:PREG_OFFSET_CAPTURE'
 			&& isset($this->runtime_regex['preg_replace_callback_offset_scalar'])) {
 			return new runtime_integer_constant($key, 256, 'runtime-regex');

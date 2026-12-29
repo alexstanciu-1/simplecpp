@@ -64,6 +64,7 @@ final class Runtime_Requirements
 	private array $uses = [];
 	public private(set) bool $uses_json_structural = false;
 	public private(set) bool $uses_runtime_form = false;
+	public private(set) bool $uses_runtime_query = false;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,string>|null $available Verified service map shared by the generation. */
@@ -80,6 +81,11 @@ final class Runtime_Requirements
 	public function use_json_structural(): void
 	{
 		$this->uses_json_structural = true;
+	}
+
+	public function use_runtime_query(): void
+	{
+		$this->uses_runtime_query = true;
 	}
 
 	/** Only select a direct instruction when the target explicitly publishes it. */

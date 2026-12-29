@@ -490,9 +490,24 @@ function format_binary64(StringStorage &$out,int $bits):void {
     decimal_render($out,$exact,$rank,$exponent,$digits);
 }
 
-// JSON has already rejected nonfinite inputs. Round the exact digits to the
-// classic general-format precision, then select notation using the rounded exponent.
 function format_json_binary64(StringStorage &$out, int $bits): void {
+    format_significant_binary64($out, $bits, 17, 100000000000000000, false);
+}
+
+// The query writer warns for NaN before it reaches this formatter.
+function format_query_binary64(StringStorage &$out, int $bits): void {
+    if ((($bits >> 52) & 2047) === 2047) {
+        if ($bits < 0) { $out->push((byte)45); }
+        $out->push((byte)73);
+        $out->push((byte)78);
+        $out->push((byte)70);
+        return;
+    }
+    format_significant_binary64($out, $bits, 14, 100000000000000, true);
+}
+
+// Round the exact digits first so a carry can change the notation.
+function format_significant_binary64(StringStorage &$out, int $bits, int $precision, int $carry, bool $query): void {
     $biased = ($bits >> 52) & 2047;
     $mantissa = $bits & 4503599627370495;
     if ($bits < 0) { $out->push((byte)45); }
@@ -510,7 +525,7 @@ function format_json_binary64(StringStorage &$out, int $bits): void {
     $rank = $exact->initialized_count() * 9;
     while (decimal_digit($exact, $rank - 1) === 0) { --$rank; }
     $exponent = $rank - 1 + ($power < 0 ? $power : 0);
-    $kept = $rank > 17 ? $rank - 17 : 0;
+    $kept = $rank > $precision ? $rank - $precision : 0;
     $rounded = 0;
     for ($place = $rank - 1; $place >= $kept; --$place) {
         $rounded = $rounded * 10 + decimal_digit($exact, $place);
@@ -519,7 +534,7 @@ function format_json_binary64(StringStorage &$out, int $bits): void {
     // An exact tie increments only an odd retained significand.
     if ($discarded > 5 || ($discarded === 5 && ($rounded % 2 !== 0 || decimal_trailing($exact) < $kept - 1))) {
         ++$rounded;
-        if ($rounded === 100000000000000000) {
+        if ($rounded === $carry) {
             $rounded = $rounded / 10;
             ++$exponent;
         }
@@ -529,20 +544,24 @@ function format_json_binary64(StringStorage &$out, int $bits): void {
     format_decimal($digits, $rounded);
     $count = $digits->length();
 
-    if ($exponent < -4 || $exponent >= 17) {
+    if ($exponent < -4 || $exponent >= $precision) {
         $out->append($digits, 0, 1);
         if ($count > 1) {
             $out->push((byte)46);
             $out->append($digits, 1, $count - 1);
         }
-        $out->push((byte)101);
+        else if ($query) {
+            $out->push((byte)46);
+            $out->push((byte)48);
+        }
+        $out->push((byte)($query ? 69 : 101));
         if ($exponent < 0) {
             $out->push((byte)45);
             $exponent = 0 - $exponent;
         } else {
             $out->push((byte)43);
         }
-        if ($exponent < 10) { $out->push((byte)48); }
+        if (!$query && $exponent < 10) { $out->push((byte)48); }
         format_decimal($out, $exponent);
     } else if ($exponent < 0) {
         $out->push((byte)48);

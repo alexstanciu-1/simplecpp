@@ -6,6 +6,7 @@ require_once __DIR__ . '/library_inline_record.php';
 require_once __DIR__ . '/library_opaque_record.php';
 require_once __DIR__ . '/library_regex_offset.php';
 require_once __DIR__ . '/library_regex_fixed_order.php';
+require_once __DIR__ . '/library_query.php';
 
 /** Injective symbol encoding shared by interface validation and emission. */
 final class Link_Identity
@@ -37,9 +38,13 @@ final class library_collection extends type_definition
 		'vector<vector<string>>' => ['vector', 'vector<string>', null],
 		'vector<hash<string,string>>' => ['vector', 'hash<string,string>', null],
 		'vector<int64>' => ['vector', type_int64::class, null],
+		'vector<bool_t>' => ['vector', type_bool::class, null],
 		'vector<float64>' => ['vector', type_float64::class, null],
 		'hash<string,int64>' => ['hash', type_string::class, type_int64::class],
 		'hash<string,string>' => ['hash', type_string::class, type_string::class],
+		'hash<int64,int64>' => ['hash', type_int64::class, type_int64::class],
+		'hash<int64,string>' => ['hash', type_int64::class, type_string::class],
+		'hash<uint8,int64>' => ['hash', type_uint8::class, type_int64::class],
 		'hash<vector<string>,string>' => ['hash', 'vector<string>', type_string::class],
 	];
 
@@ -745,7 +750,7 @@ final class library_function extends runtime_function
 			$table = $fn->root()->type_availability->publishes_preg_matches()
 				? Library_Regex_Callback::table_slot($module, $fn->name(), $index, $runtime_2) : null;
 			$type = self::prepared_input($p, $module, $runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table,
-				batch_float: self::mysqli_batch_float_slot($module, $fn->name(), $index, $runtime_2));
+				batch_float: self::readonly_float_vector_slot($module, $fn->name(), $index, $runtime_2));
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
@@ -838,7 +843,7 @@ final class library_function extends runtime_function
 			$writable = self::regex_preg_matches_slot($module, $key, $index, $runtime_2);
 			$type = $mode && is_string($slot['type'] ?? null)
 				? library_value::parameter($slot['type'], $mode, $runtime_2, $writable,
-					self::mysqli_batch_float_slot($module, $key, $index, $runtime_2)) : null;
+					self::readonly_float_vector_slot($module, $key, $index, $runtime_2)) : null;
 			if ($type === null && $writable !== null && $mode === passing_mode::reference && ($slot['type'] ?? null) === $writable) {
 				$type = Library_Regex_Offset::installed_match_output($writable, $nominal);
 			}
@@ -1043,6 +1048,13 @@ final class library_function extends runtime_function
 	{
 		return $runtime_2 && $module === 'runtime-mysqli' && $key === 'db_cursor_next' && $slot === 1
 			&& inline_box_type_definition::has_private_packed_history();
+	}
+
+	/** Only selected provider roles borrow the qualified readonly float vector. */
+	public static function readonly_float_vector_slot(?string $module, string $key, int $slot, bool $runtime_2): bool
+	{
+		return self::mysqli_batch_float_slot($module, $key, $slot, $runtime_2)
+			|| Library_Query::float_slot($module, $key, $slot, $runtime_2);
 	}
 
 	/** The batch float column is the qualified readonly float-vector archive input. */

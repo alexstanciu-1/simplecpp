@@ -1,0 +1,35 @@
+namespace fields;
+
+function query_float_text(float $value): string {
+    if ($value !== $value) {
+        \runtime_query_nan_warning();
+        return "NAN";
+    }
+    return \runtime_query_finite_decimal($value);
+}
+
+export function query_floats_mode(const vector<float> &$data, const string &$prefix, const ?string &$separator, int $mode): string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $text = query_float_text($value);
+        $out .= encode_url_bytes($text, $raw);
+    }
+    return move($out);
+}
+
+export function query_floats_separator(const vector<float> &$data, const string &$prefix, const ?string &$separator): string {
+    return query_floats_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_floats_prefix(const vector<float> &$data, const string &$prefix): string {
+    $separator ?string = null;
+    return query_floats_separator($data, $prefix, $separator);
+}
+
+export function query_floats(const vector<float> &$data): string {
+    $prefix = "";
+    return query_floats_prefix($data, $prefix);
+}

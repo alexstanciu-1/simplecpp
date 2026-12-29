@@ -110,6 +110,11 @@ final class Llvm_Bundle
 			$links = array_values(array_diff($links, $program->session->modules['runtime-form']->artifacts));
 			unset($library_services['runtime-form']);
 		}
+		if ($program->session?->type_availability->has_runtime_query() && !array_any($output->sources,
+			static fn(llvm_source_output $unit): bool => $unit->requirements->uses_runtime_query)) {
+			$links = array_values(array_diff($links, $program->session->modules[Library_Query::MODULE]->artifacts));
+			unset($library_services[Library_Query::MODULE]);
+		}
 		$files = $sources = $adapters = $calls = [];
 		foreach ($output->sources as $path => $unit) {
 			$name = self::unit($path);

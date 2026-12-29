@@ -1,0 +1,89 @@
+namespace fields;
+
+function stage_query_children(const mixed &$table, const string &$parent, const string &$prefix, bool $root, bool $raw,
+    vector<mixed> &$values, vector<string> &$paths): void {
+    $first = count($values);
+    foreach ($table as $key => $value) {
+        if (is_null($value)) { continue; }
+        $name string = "";
+        if (is_int($key)) {
+            $name = (string)(int)$key;
+            if ($root) { $name = $prefix . $name; }
+        } else {
+            $text = (string)$key;
+            $name = encode_url_bytes($text, $raw);
+        }
+        $paths[] = $root ? $name : $parent . "%5B" . $name . "%5D";
+        $values[] = $value;
+    }
+
+    // The pending children form a LIFO stack. Reverse only the new siblings.
+    $last = count($values) - 1;
+    while ($first < $last) {
+        $path = $paths[$first];
+        $value = $values[$first];
+        $paths[$first] = $paths[$last];
+        $values[$first] = $values[$last];
+        $paths[$last] = $path;
+        $values[$last] = $value;
+        ++$first;
+        --$last;
+    }
+}
+
+export function query_mixed_mode(mixed $data, const string &$prefix, const ?string &$separator, int $mode): string {
+    if (!is_array($data)) {
+        throw new Exception("http_build_query(): expected a mixed table with scalar or table entries");
+    }
+    $values vector<mixed> = [];
+    $paths vector<string> = [];
+    $root = "";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    stage_query_children($data, $root, $prefix, true, $raw, $values, $paths);
+    $out string = "";
+    $sep = $separator ?? "&";
+    while (count($values) !== 0) {
+        $index = count($values) - 1;
+        $value = $values[$index];
+        $path = $paths[$index];
+        $values->remove($index);
+        $paths->remove($index);
+        if (is_array($value)) {
+            stage_query_children($value, $path, $prefix, false, $raw, $values, $paths);
+            continue;
+        }
+        $leaf string = "";
+        if (is_string($value)) {
+            $text = (string)$value;
+            $leaf = encode_url_bytes($text, $raw);
+        } else if (is_bool($value)) {
+            $leaf = (bool)$value ? "1" : "0";
+        } else if (is_int($value)) {
+            $leaf = (string)(int)$value;
+        } else if (is_float($value)) {
+            $text = query_float_text((float)$value);
+            $leaf = encode_url_bytes($text, $raw);
+        } else {
+            throw new Exception("http_build_query(): expected a mixed table with scalar or table entries");
+        }
+        if (strlen($out) !== 0) { $out .= $sep; }
+        $out .= $path;
+        $out .= "=";
+        $out .= $leaf;
+    }
+    return move($out);
+}
+
+export function query_mixed_separator(mixed $data, const string &$prefix, const ?string &$separator): string {
+    return query_mixed_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_mixed_prefix(mixed $data, const string &$prefix): string {
+    $separator ?string = null;
+    return query_mixed_separator($data, $prefix, $separator);
+}
+
+export function query_mixed(mixed $data): string {
+    $prefix = "";
+    return query_mixed_prefix($data, $prefix);
+}

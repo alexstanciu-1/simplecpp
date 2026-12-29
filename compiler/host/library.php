@@ -136,6 +136,10 @@ final class Library_Build
 				if (($workers = $loader->runtime_workers_package()) !== null) {
 					$session->type_availability->bind_runtime_worker_batch($workers);
 				}
+				if (($query = $loader->runtime_query_package()) !== null) {
+					$session->type_availability->bind_runtime_query($query);
+					$session->entry->dependencies[Library_Query::MODULE] = $session->modules[Library_Query::MODULE];
+				}
 				if (($installed_fields = $loader->runtime_fields_package()) !== null) {
 					if ($fields) throw new \RuntimeException('Conflicting Runtime 2 fields providers');
 					$session->type_availability->bind_runtime_fields($installed_fields);

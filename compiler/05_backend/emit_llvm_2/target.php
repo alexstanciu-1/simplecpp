@@ -28,6 +28,7 @@ final class Llvm2_Target
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::BINARY64_POWER] = 'llvm';
+		if (self::query_float_format()) $services[Library_Query::FLOAT_FORMAT] = 'llvm';
 		$services['buffer-element:u64'] = 'llvm';
 		$services[Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD] = 'llvm';
 		if (inline_box_type_definition::has_private_packed_history()) $services['boxed-integer-complement-v1'] = 'llvm';
@@ -85,6 +86,20 @@ final class Llvm2_Target
 			$services[Runtime_Requirements::BOXED_FAMILY_CONVERSION] = 'llvm';
 		}
 		return $services;
+	}
+
+	/** The optional query role must exist in the installation's sealed text generation. */
+	private static function query_float_format(): bool
+	{
+		try {
+			$text = self::text();
+		} catch (\RuntimeException) {
+			return false;
+		}
+		$name = $text['calls'][Library_Query::FLOAT_FORMAT][1] ?? null;
+		$role = $name === 'format_query_binary64' ? ($text['roles'][$name] ?? null) : null;
+		return ($role['inputs'] ?? null) === ['place', 'value'] && ($role['void'] ?? null) === true
+			&& ($role['output'] ?? null) === 'i64';
 	}
 
 	/** Keep the I/O-only tagged errors independent of the Core target and value ABI. */

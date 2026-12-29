@@ -66,6 +66,7 @@ final class Module_Loader
 	private array $runtime_requested = [];
 	private bool $runtime_fields_selected = false;
 	private bool $runtime_form_selected = false;
+	private bool $runtime_query_selected = false;
 	private bool $runtime_workers_selected = false;
 
 	/** CONSTRUCTOR */
@@ -92,7 +93,8 @@ final class Module_Loader
 		$this->entry_manifest = $manifest;
 		$this->dependency_roots = [];
 		$this->runtime_requested = [];
-		$this->runtime_fields_selected = $this->runtime_form_selected = $this->runtime_workers_selected = false;
+		$this->runtime_fields_selected = $this->runtime_form_selected = false;
+		$this->runtime_workers_selected = $this->runtime_query_selected = false;
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
@@ -106,7 +108,8 @@ final class Module_Loader
 			$this->runtime_fields_selected = (!$library || $entry !== 'runtime-fields') && in_array('fields', $defaults, true);
 			$this->runtime_workers_selected = !$library && in_array('worker-probe', $defaults, true);
 			$this->runtime_form_selected = !$library && in_array('form', $defaults, true);
-			if ($this->runtime_fields_selected || $this->runtime_form_selected || $this->runtime_workers_selected) {
+			$this->runtime_query_selected = !$library && in_array('query', $defaults, true);			if ($this->runtime_fields_selected || $this->runtime_form_selected
+				|| $this->runtime_query_selected || $this->runtime_workers_selected) {
 				if ($this->register($catalog, $document) !== 'runtime') {
 					throw new \RuntimeException('Built-in runtime manifest must be named runtime');
 				}
@@ -627,6 +630,11 @@ final class Module_Loader
 	public function runtime_fields_package(): ?library_package
 	{
 		return $this->runtime_fields_selected ? $this->installed_runtime_package('fields', 'fields') : null;
+	}
+
+	public function runtime_query_package(): ?library_package
+	{
+		return $this->runtime_query_selected ? $this->installed_runtime_package('query', 'query') : null;
 	}
 
 	public function runtime_workers_package(): ?library_package

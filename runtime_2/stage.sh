@@ -67,6 +67,8 @@ cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive
 cp -r runtime_2/form runtime_2/publish_form.php "$dest/"
 cp -r runtime_2/process runtime_2/publish_process_peak_rss.php "$dest/"
 cp -r runtime_2/regex runtime_2/publish_regex.php "$dest/"
+cp -r runtime_2/query runtime_2/publish_query.php "$dest/"
+cp runtime_next/src/fields/queries.phs "$dest/query/typed.phs"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"
 cp -r runtime_2/ui runtime_2/webview runtime_2/publish_ui.php "$dest/"
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"
@@ -98,6 +100,7 @@ cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_re
 if [[ -n "$install_root" ]]; then
   php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   php8.5 "$dest/publish_text.php"
+  php8.5 "$dest/publish_query.php" >/dev/null
   if $activate_boxed; then
     php8.5 "$dest/publish_form.php" >/dev/null
     php8.5 "$dest/publish_json.php"

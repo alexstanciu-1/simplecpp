@@ -945,6 +945,12 @@ final class Llvm2_Renderer
 			return $this->webview_host($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'form.stderr_warning') return $this->form_stderr_warning($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'query.nan_warning') {
+			$warning = "Warning: unexpected NAN value was coerced to string\n";
+			$literal = $this->literal($warning);
+			$write = $this->external('write');
+			return "  call $write(i32 2, ptr $literal, i64 " . strlen($warning) . ")\n";
+		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->declaration[0] ?? null, ['io-stream-owner-proof', Runtime_Requirements::IO_STREAM, Runtime_Requirements::IO_STDIO], true)) {
 			return $this->io_stream_owner($step, $id);

@@ -356,7 +356,7 @@ final class Library_Exports
 				$lock = library_function::filesystem_lock_output_slot($file->type_availability->library, $name, $index, $runtime_2);
 				if ($p->type_def() instanceof text_builder_type || library_function::prepared_input($p, $file->type_availability->library,
 						$runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table,
-						batch_float: library_function::mysqli_batch_float_slot($file->type_availability->library, $name, $index, $runtime_2)) === null
+						batch_float: library_function::readonly_float_vector_slot($file->type_availability->library, $name, $index, $runtime_2)) === null
 					|| $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}
