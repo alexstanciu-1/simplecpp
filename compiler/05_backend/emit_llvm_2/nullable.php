@@ -45,9 +45,14 @@ trait Llvm2_Nullable
 			$payload = $this->records[$record->fields['payload']];
 			$key = $payload->buffer_slot($layout['member']);
 			$physical = $this->geometry($payload->name);
+			$element_layout = match ($profile) {
+				'nullable_vector' => $key === 'i64',
+				'nullable_hash' => $key === 'string' && $payload->buffer_slot('values') === 'string',
+				default => false,
+			};
 			if ($layout !== Llvm2_Target::facts()['nullable_storage'][$profile]
 				|| $layout['kind'] !== 'reserved_owner' || $layout['offset'] !== 0 || $key === null
-				|| ($record->nullable_vector_element && ($profile !== 'nullable_vector' || $key !== 'i64'))
+				|| ($record->nullable_reserved_element && (!$layout['shared_value'] || !$element_layout))
 				|| !compact_buffer::erased_owner($key) || $physical->stride !== $layout['size']
 				|| $physical->alignment !== $layout['alignment'] || $layout['counter_bits'] !== 32 || $layout['null'] !== [null, 1, 0]) {
 				throw new \RuntimeException("Incompatible runtime_2 nullable storage $slot");

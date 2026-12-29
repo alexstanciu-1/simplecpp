@@ -1179,7 +1179,7 @@ trait Scalar_Calls
 					continue;
 				}
 				if (isset($target->physical_inputs[$slot]) && $signature->inputs[$slot] === 'view') {
-					$optional = Element_Provider::nullable_vector_element($input) || Element_Provider::nullable_inline_element($input);
+					$optional = Element_Provider::nullable_reserved_element($input) || Element_Provider::nullable_inline_element($input);
 					$args[$slot] = $optional ? $this->optional_record_operand($operand)->storage : $this->reference($operand);
 					continue;
 				}

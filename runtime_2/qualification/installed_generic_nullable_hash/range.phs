@@ -1,0 +1,14 @@
+$empty hash<string,string> = [];
+$full hash<string,string> = ["some long key beyond inline storage" => "some long value beyond inline storage"];
+$present ?hash<string,string> = $full;
+$empty_slot ?hash<string,string> = $empty;
+$rows vector<?hash<string,string>> = [null, $empty_slot, $present];
+for ($i = 0; $i < 9; $i += 1) { $rows[] = $present; }
+$copy = $rows;
+$rows[2] = null;
+$present = null;
+$copied = $copy[2];
+echo count($copy), "|", $rows[2] === null, "|", $copy[0] === null, "|";
+$none = $copy[1];
+if ($none !== null) echo count($none), "|";
+if ($copied !== null) echo $copied["some long key beyond inline storage"];

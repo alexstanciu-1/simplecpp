@@ -41,7 +41,7 @@ trait Llvm2_Composition
 			$this->record_type($r);
 			return $this->dimensions[$slot] = $r->scalar_union_slot;
 		}
-		if ($r->nullable_vector_element) {
+		if ($r->nullable_reserved_element) {
 			$this->record_type($r);
 			return $this->dimensions[$slot] = $this->geometry($r->fields['payload']);
 		}

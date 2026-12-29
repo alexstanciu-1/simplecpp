@@ -18,12 +18,17 @@ final class Element_Provider
 			&& Generic_Capabilities::supports_element($type) ? $slot : null;
 	}
 
-	/** Only this reserved owner has a qualified shared value descriptor. */
-	public static function nullable_vector_element(type_definition $type): bool
+	/** Qualified reserved compact layouts reuse their presence-aware payload lifetime. */
+	public static function nullable_reserved_element(type_definition $type): bool
 	{
-		return Generic_Policy::projected_locals() && $type instanceof nullable_record_type_definition
-			&& $type->payload_type->application?->arguments === [type_registry::integer()]
-			&& (nullable_record_type_definition::reserved_owner($type->payload_type)['payload'] ?? null) === 'vector';
+		if (!Generic_Policy::projected_locals() || !$type instanceof nullable_record_type_definition) return false;
+		$payload = $type->payload_type;
+		$arguments = $payload->application?->arguments;
+		return match (nullable_record_type_definition::reserved_owner($payload)['payload'] ?? null) {
+			'vector' => $arguments === [type_registry::integer()],
+			'hash' => $arguments === [type_string::instance(), type_string::instance()],
+			default => false,
+		};
 	}
 
 	/** Managed inline optionals use the payload descriptor under a presence guard. */
@@ -173,7 +178,7 @@ final class Element_Provider
 	{
 		if ($type instanceof buffer_type_definition || $type instanceof sparse_buffer_type_definition) return self::range($type->element_type);
 		if ($type instanceof nullable_record_type_definition) {
-			if (self::nullable_vector_element($type)) return true;
+			if (self::nullable_reserved_element($type)) return true;
 			if (nullable_record_type_definition::reserved_owner($type->payload_type) !== null || !self::composed_record($type->payload_type)) return false;
 			// A standard provider's compact buffer uses the composed range lifetime.
 			// Preserve the corresponding published optional element permission.

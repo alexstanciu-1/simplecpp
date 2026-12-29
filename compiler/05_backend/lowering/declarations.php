@@ -128,7 +128,7 @@ final class lowered_layout
 	 * @param array<string,list<int>> $active_cases Tags by physical field, ordered by payload position.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
 	 * @param ?string $reserved_owner Target catalog key for a reserved collection layout.
-	 * @param bool $nullable_vector_element Consumer-side Element descriptor for the canonical nullable word vector.
+	 * @param bool $nullable_reserved_element Consumer-side Element descriptor for a qualified nullable collection owner.
 	 * @param bool $nullable_inline_element Consumer-side Element descriptor for an inline record with guarded fields.
 	 * @param ?string $checked_result_service Capability for an aggregate using exact-root error ownership.
 	 * @param array<string,true> $root_exception_fields Exact-root owner members in ordinary source records.
@@ -142,7 +142,7 @@ final class lowered_layout
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
 		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null,
-		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false,
+		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_reserved_element = false,
 		public private(set) bool $nullable_inline_element = false, public private(set) ?string $checked_result_service = null,
 		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null,
 		public private(set) ?string $sentinel_result_service = null, public private(set) ?lowered_slot_layout $scalar_union_slot = null)
@@ -178,7 +178,7 @@ final class lowered_layout
 	/** METHODS */
 	public function nullable_element(): bool
 	{
-		return $this->nullable_vector_element || $this->nullable_inline_element;
+		return $this->nullable_reserved_element || $this->nullable_inline_element;
 	}
 
 	/** Publish the transitive lifetime data only for records used as physical elements.
@@ -773,7 +773,7 @@ final class Lowered_Declarations
 			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 				['payload' => $payload->name], managed_value: true, optional_payload: $type->name,
-				reserved_owner: 'nullable_' . $family, nullable_vector_element: Element_Provider::nullable_vector_element($optional));
+				reserved_owner: 'nullable_' . $family, nullable_reserved_element: Element_Provider::nullable_reserved_element($optional));
 		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,

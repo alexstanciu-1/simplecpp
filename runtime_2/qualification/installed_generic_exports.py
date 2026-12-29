@@ -15,7 +15,8 @@ def run(command, code=0):
 
 
 def write_manifest(project, name, source, dependencies, *, library=False):
-    data = {'name': name, 'sources': [source],
+    sources = [source] if isinstance(source, str) else source
+    data = {'name': name, 'sources': sources,
             'dependencies': {key: {'path': '../' + value} for key, value in dependencies.items()}}
     data.update({'kind': 'library'} if library else {'general_api': True})
     (project / 'module.json').write_text(json.dumps(data))
@@ -64,11 +65,7 @@ def check_nullable_exception(launcher, work, archives):
     fixture = Path(__file__).with_name('installed_generic_exception')
     project = work / 'nullable-exception'
     shutil.copytree(fixture, project)
-    write_manifest(project, 'nullable_exception_roundtrip', 'main.phs', {'pick': 'detached-pick'})
-    manifest_path = project / 'module.json'
-    manifest = json.loads(manifest_path.read_text())
-    manifest['sources'].append('relay.phs')
-    manifest_path.write_text(json.dumps(manifest))
+    write_manifest(project, 'nullable_exception_roundtrip', ['main.phs', 'relay.phs'], {'pick': 'detached-pick'})
     expected = (
         b'arg|incoming diagnostic longer than inline text',
         b'arg|destination empty',
@@ -86,6 +83,36 @@ def check_nullable_exception(launcher, work, archives):
         ir = '\n'.join(unit.read_text() for unit in generated.glob('llvm-*.ll'))
         assert '@physical.shared = private constant %physical {i64 8, i64 8,' in ir
     print('Nullable Exception uses the 8-byte owner descriptor across the detached generic call.')
+
+
+def check_nullable_hash(launcher, work, archives):
+    fixture = Path(__file__).with_name('installed_generic_nullable_hash')
+    project = work / 'nullable-hash'
+    range_project = work / 'nullable-hash-range'
+    project.mkdir()
+    range_project.mkdir()
+    for name in ('main.phs', 'relay.phs'):
+        shutil.copyfile(fixture / name, project / name)
+    shutil.copyfile(fixture / 'range.phs', range_project / 'main.phs')
+    write_manifest(project, 'nullable_hash_generic', ['main.phs', 'relay.phs'], {'pick': 'detached-pick'})
+    write_manifest(range_project, 'nullable_hash_range', 'main.phs', {})
+    copied = (b'copy|count:2|first long key beyond inline storage=first long value beyond inline storage|'
+              b'second=other long value beyond inline storage|')
+    expected = (copied, b'copy|count:0|', b'copy|absent', copied)
+    for mode, flags in (('debug', ()), ('release', ('--release',))):
+        executable = Path(run([launcher, 'build', project, *flags]).decode().strip())
+        for argc, output in enumerate(expected):
+            assert run([executable, *(['mode'] * argc)]) == output, (mode, argc)
+        generated = project / '.scpp' / mode / 'compiler/generated'
+        receipt = json.loads((generated / 'llvm-manifest.json').read_text())
+        assert archives <= set(map(Path, receipt['link_inputs'])), receipt
+        assert not any(receipt[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls')), receipt
+        unit = '\n'.join(path.read_text() for path in generated.glob('llvm-*.ll'))
+        assert any(' = private constant %physical {i64 64, i64 8,' in line and line.startswith('@physical.ir_optional_record_') and '.acquire, ptr @element.' in line
+                   for line in unit.splitlines()), mode
+        executable = Path(run([launcher, 'build', range_project, *flags]).decode().strip())
+        assert run([executable]) == b'12|true|true|0|some long value beyond inline storage', mode
+    print('Nullable text hash copies use the existing reserved owner layout for detached generics and vector elements.')
 
 
 def verify(sdk, work):
@@ -140,6 +167,7 @@ def verify(sdk, work):
     assert run([executable], code=42) == b''
     print(f'Source and detached Debug/Release, checked Integer admission, and warm recovery passed for {pin} and {relay_pin}.')
     check_nullable_exception(launcher, work, base_archives)
+    check_nullable_hash(launcher, work, base_archives)
 
 
 if __name__ == '__main__':
