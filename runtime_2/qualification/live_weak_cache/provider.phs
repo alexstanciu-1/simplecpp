@@ -1,0 +1,7 @@
+class Subject { public int $id; public function __construct(set:$id) {} }
+
+function has_live(const weak_hash<Subject,string> &$cache, string $key): bool {
+    return !empty($cache) && hash_contains($cache, $key) && $cache->has($key);
+}
+
+function save_cache(weak_hash<Subject,string> $cache): weak_hash<Subject,string> { return $cache; }
