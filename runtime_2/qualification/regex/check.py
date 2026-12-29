@@ -381,8 +381,7 @@ def verify_fixed_order_matches(stage, work, pin, metadata, config):
                 build(stage, app, profile, pin, exports)
 
     for operation in ('preg_without_output', 'preg_all_without_output'):
-        if 'regex\\' + operation in metadata['functions']:
-            verify_match_status(stage, work, pin, metadata, config, operation)
+        verify_match_status(stage, work, pin, metadata, config, operation)
 
 
 def verify_match_status(stage, work, pin, metadata, config, operation):

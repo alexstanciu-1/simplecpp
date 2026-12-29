@@ -988,6 +988,23 @@ selection, and kept the stock publication reproducible at
 `65c9b47354272ac92406ab60b049955829fa4855e6dfd543d4dadffe33db29eb`.
 [Regex evidence](../runtime_2_checked_scalar_regex.md)
 
+On `e55988b7f`, status-only `preg_match_all` is installed in stock.
+The ordinary archive routes the two-argument call through the shared
+repeated-match traversal. Native and installed Debug and Release matched
+on counts, zero hits, empty-match UTF progression, counted binary subject,
+malformed inputs and a late engine error. The exact predecessor loaded
+and the new stock pin recovered. Boxed capture replay passed again.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+On `3deeed0b7`, fixed FastCGI provider errors run `finally` and bypass
+source catches as in preview. Five native and detached installed cases
+agree on diagnostics, replies and listener path cleanup. Normal application
+exceptions remain catchable. A combined stock application counts matches,
+then observes the FastCGI failure and runs `finally`. Its Debug and Release
+manifests link only the chosen regex and FastCGI archives. Syscall-specific
+listener diagnostics are still open.
+[FastCGI evidence](runtime_2_fcgi.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

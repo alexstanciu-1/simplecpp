@@ -62,3 +62,23 @@ Cookie headers, rollback on a read through a retired alias, oversized-body drain
 explicit abandon, last-owner fallback, listener alias closure and path removal.
 It also denies a missing general API grant and tampered snapshot field order,
 and verifies recovery after restoring the generation.
+
+## Native failure parity
+
+The preview's validation errors use its private native `ValueError` class,
+and transport errors use native exceptions. The installed provider now
+uses Runtime 2's noncatchable diagnostic path for these fixed messages.
+It runs source `finally`, unwinds retained listener and exchange owners,
+and reports the diagnostic at entry. A normal exception raised by the
+application still reaches its source catch.
+
+Publication `af3b7dea2879db3d5041665b9734090a743e2dfda4c8f231603267e13c4c49ca`
+uses archive `61c963723daf5859b770acc924a723288e5a94713056295f83eba279faf9cacd`.
+The detached Debug and Release replay matches native for a relative socket
+path, a retired exchange through an alias, a busy listener, an invalid
+response status, and an injected write failure. The captured replies and
+listener path removal also match. The previous publication still links.
+The occupied-path case preserves the file and runs `finally` in both
+implementations. Native reports `FastCGI bind: Address already in use`.
+The installed provider currently reports `FastCGI listen failed`. The
+syscall-specific listener diagnostics remain open.
