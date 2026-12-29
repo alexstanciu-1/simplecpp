@@ -68,12 +68,12 @@ def verify_ir(app, mode):
         assert verified.returncode == 0, verified
 
 
-def reject(stage, project, source, diagnostic=b'Unsupported scalar lowering'):
+def reject(stage, project, source):
     project.mkdir()
     (project / 'module.json').write_text('{"entry":"main.phs","general_api":true,"sources":["main.phs"]}\n')
     (project / 'main.phs').write_text(source)
     result = run(stage / 'scpp', 'build', project)
-    assert result.returncode == 1 and diagnostic in result.stderr, result
+    assert result.returncode == 1 and b'Unsupported scalar lowering' in result.stderr, result
 
 
 def verify(stage, work):
@@ -106,9 +106,6 @@ def verify(stage, work):
     reject(stage, work / 'bool-result',
            'function read(const vector<string> &$x):bool {return count($x) > 0;} '
            '$v vector<string> = ["word"]; $op function<bool(const vector<string>&)> = read(...); echo $op($v);')
-    reject(stage, work / 'value-lambda',
-           '$v vector<string> = ["word"]; $op function<int(vector<string>)> = fn($x) => count($x); echo $op($v);',
-           b'Unavailable runtime service: closures')
 
 
 if __name__ == '__main__':

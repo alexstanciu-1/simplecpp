@@ -487,6 +487,44 @@ finally { echo "K",$answer,"|",$original[0]; }
           reject='Unavailable runtime service: closures')
 
 
+    value_transport = '''
+        $original vector<string>=["caller retains this long original string","second"];
+        $read function<int(vector<string>)>=function(vector<string> $copy):int {
+            $count=count($copy);$copy->clear();return $count;
+        };
+        $produce function<vector<string>(vector<string>)>=function(vector<string> $copy):vector<string> {
+            $copy[0]="independently mutated long callback string";
+            return move($copy);
+        };
+    '''
+    case('capture_free_text_vector_value_transport', value_transport + '''
+        $result=$produce($original);
+        $count=$read($original);
+        if ($count!==2 || count($original)!==2 || $original[0]!=="caller retains this long original string") return 1;
+        if ($result[0]!=="independently mutated long callback string" || $result[1]!=="second") return 2;
+        echo "ok";
+    ''', out='ok')
+    case('capture_free_text_vector_word_failure', value_transport + '''
+        $fail function<int(vector<string>)>=function(vector<string> $copy):int {
+            $copy->clear();
+            throw new Exception("word result");
+        };
+        $result=19;
+        try {$result=$fail($original);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$result,":",count($original);}
+    ''', out='word result:19:2')
+    case('capture_free_text_vector_record_failure', value_transport + '''
+        $cancel function<vector<string>(vector<string>)>=function(vector<string> $copy):vector<string> {
+            $copy[0]="private mutation before the finally guard";
+            try {return move($copy);}
+            finally {throw new Exception("record result");}
+        };
+        $result vector<string>=["prior destination"];
+        try {$result=$cancel($original);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$result[0],"|",$original[0];}
+    ''', out='record result:prior destination|caller retains this long original string')
+
+
 def exercise(case, verify_ir, inject, work, build):
     build('$b buffer<int>; $b->construct_repeated(3,529);',reject='Unknown buffer method construct_repeated')
     case('authored_vector_diagnostic_spelling','throw new Exception("negative_vector_size");',1,'','negative_vector_size\n')
