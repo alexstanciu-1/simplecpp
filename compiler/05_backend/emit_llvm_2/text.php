@@ -197,15 +197,16 @@ trait Llvm2_Text
 	}
 
 	/** Borrow a sized foreign byte range for a subsequent canonical text copy. */
-	private function foreign_byte_range(string $id, string $address, string $count): string
+	private function foreign_byte_range(string $id, string $address, string $count, ?string $view = null): string
 	{
+		$allocation = $view === null ? "  $id.view = alloca {ptr,i64,i64}, align 8\n" : '';
+		$view ??= "$id.view";
 		return <<<IR
   $id.used = add nuw i64 $count, 1
   $id.range.start = insertvalue {ptr,i64,i64} poison, ptr $address, 0
   $id.range.used = insertvalue {ptr,i64,i64} $id.range.start, i64 $id.used, 1
   $id.range = insertvalue {ptr,i64,i64} $id.range.used, i64 $id.used, 2
-  $id.view = alloca {ptr,i64,i64}, align 8
-  store {ptr,i64,i64} $id.range, ptr $id.view, align 8
+{$allocation}  store {ptr,i64,i64} $id.range, ptr $view, align 8
 
 IR;
 	}

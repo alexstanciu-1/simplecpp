@@ -348,6 +348,7 @@ trait Lowered_Runtime_Calls
 				&& (($fn->name() === 'vector_filled' && $slot === 0) || ($fn->header === '' && $fn->service_name !== null))
 				&& in_array($site->conversion($i), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven], true)) continue;
 			if ($site->conversion($i) !== value_conversion::identity) return null;
+			if ($slot === 0 && $fn->service_name === 'filesystem-scan-bridge' && $type instanceof record_type_definition) continue;
 			if (($fn instanceof borrowed_slot_function || $fn instanceof native_abi_function) && $fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot)) continue;
 			if (self::native_integer_hash($type) !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
@@ -463,6 +464,11 @@ trait Lowered_Runtime_Calls
 		foreach ($operands as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $fn->parameters[$slot];
+			if ($slot === 0 && $fn->service_name === 'filesystem-scan-bridge' && $type instanceof record_type_definition) {
+				$prefix = $this->collection_prefix($this->reference($argument), $type);
+				$args[$slot] = new lowered_runtime_argument('sequence_ref', $prefix);
+				continue;
+			}
 			if ($fn instanceof native_abi_function && $fn->is_reference($slot)) {
 				// Capture only the owner. Evaluate the live suffix after later operand effects.
 				$args[$slot] = new lowered_runtime_argument('writable_bytes', $this->byte_owner($argument));

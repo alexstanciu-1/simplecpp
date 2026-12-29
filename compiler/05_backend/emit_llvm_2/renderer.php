@@ -929,7 +929,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['datetime.utc_calendar', 'datetime.local_calendar'], true)) {
 			return $this->datetime_calendar($step, $id);
 		}
-		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.read', 'filesystem.realpath', 'filesystem.scan_framed', 'filesystem.snapshot', 'filesystem.stage'], true)) {
+		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.read', 'filesystem.realpath', 'filesystem.snapshot', 'filesystem.stage'], true)) {
 			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::IO_UNIX) {
@@ -957,6 +957,9 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['io.stdout_flush', 'io.stdout_error'], true)) {
 			return $this->io_stdout_flag($step, $id);
+		}
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-scan-bridge') {
+			return $this->filesystem_scan_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);

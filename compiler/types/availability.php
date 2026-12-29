@@ -1244,8 +1244,13 @@ final class type_availability
 		}
 		$this->runtime_filesystem_operations['func:filesystem_resolve_path'] = new runtime_function('filesystem_resolve_path', [$text],
 			$read, 'filesystem.realpath', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-realpath');
-		$this->runtime_filesystem_operations['func:filesystem_scan_framed'] = new runtime_function('filesystem_scan_framed', [$text],
-			$read, 'filesystem.scan_framed', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
+		$names = library_collection::for_identity('vector<string>');
+		$this->runtime_filesystem_operations['func:filesystem_scan_into'] = new runtime_function('filesystem_scan_into', [$names, $text],
+			$write, 'filesystem.scan_into', '', reference_mask: 1, const_reference_mask: 2, service_name: 'filesystem-scan-bridge');
+		$this->runtime_filesystem_operations['func:filesystem_scan_compare'] = new runtime_function('filesystem_scan_compare', [$names, $word, $word],
+			$word, 'filesystem.scan_compare', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
+		$this->runtime_filesystem_operations['func:filesystem_scan_swap'] = new runtime_function('filesystem_scan_swap', [$names, $word, $word],
+			type_void::instance(), 'filesystem.scan_swap', '', reference_mask: 1, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot', [$text, $word, $word],
 			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
 		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path', [$text],

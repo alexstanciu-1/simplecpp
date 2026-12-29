@@ -1,21 +1,19 @@
 namespace filesystem;
 
-function framed_names(const string &$path): result<string> {
-    return \filesystem_scan_framed($path);
-}
-
 export function scan_names(const string &$path): result<vector<string>> {
-    $framed string;
-    take($framed, $error, $ok) = framed_names($path);
-    if (!$ok) { return $error; }
+    $names vector<string> = [];
+    $status = \filesystem_scan_into($names, $path);
+    if (!is_success($status)) { return $status->error(); }
 
-    return ordered_names($framed);
+    sort_names($names);
+    return move($names);
 }
 
 export function scan_names_or_false(const string &$path): result_or_false<vector<string>> {
-    $framed string;
-    take($framed, $error, $ok) = framed_names($path);
-    if (!$ok) { return false_sentinel; }
+    $names vector<string> = [];
+    $status = \filesystem_scan_into($names, $path);
+    if (!is_success($status)) { return false_sentinel; }
 
-    return ordered_names($framed);
+    sort_names($names);
+    return move($names);
 }

@@ -14,7 +14,6 @@ trait Llvm2_Filesystem
 		$service = match ($step->operation) {
 			'filesystem.read' => 'filesystem-read',
 			'filesystem.realpath' => 'filesystem-realpath',
-			'filesystem.scan_framed' => 'filesystem-scan-bridge',
 			'filesystem.snapshot' => 'filesystem-snapshot',
 			'filesystem.stage' => 'filesystem-stage',
 		};
@@ -36,7 +35,6 @@ trait Llvm2_Filesystem
 			match ($step->operation) {
 				'filesystem.read' => $this->filesystem_read_helper(),
 				'filesystem.realpath' => $this->filesystem_realpath_helper(),
-				'filesystem.scan_framed' => $this->filesystem_scan_bridge_helper(),
 				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
 				'filesystem.stage' => $this->filesystem_stage_helper(),
 			};

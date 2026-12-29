@@ -3978,6 +3978,11 @@ final class Preparation
 		if ($runtime instanceof regex_callback_function && isset($availability->callback_groups[$runtime->name()])) {
 			return $this->installed_renderer($runtime, $site);
 		}
+		if ($runtime->service_name === 'filesystem-scan-bridge' && ($runtime->parameters[0] ?? null) instanceof library_collection) {
+			$inputs = $runtime->parameters;
+			$inputs[0] = $this->runtime_collection($inputs[0], $site);
+			return $runtime->with_inputs($inputs, '');
+		}
 		if (!$availability->collection_io) return $runtime;
 		$arity = $site instanceof ast_call_expression ? count($site->runtime_operands($runtime)) : count($site->arguments);
 		$symbol = $availability->collection_io[$runtime->role_key()][$arity] ?? null;

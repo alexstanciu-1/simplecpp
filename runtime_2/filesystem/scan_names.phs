@@ -1,82 +1,26 @@
 namespace filesystem;
 
-function compare_names(const string &$framed, const vector<int> &$starts,
-    const vector<int> &$lengths, int $left, int $right): int {
-    $left_length = $lengths[$left];
-    $right_length = $lengths[$right];
-    $common = $left_length;
-    if ($right_length < $common) { $common = $right_length; }
-
-    $left_start = $starts[$left];
-    $right_start = $starts[$right];
-    for ($index = 0; $index < $common; ++$index) {
-        $a = (int)$framed[$left_start + $index];
-        $b = (int)$framed[$right_start + $index];
-        if ($a !== $b) { return $a <=> $b; }
-    }
-    return $left_length <=> $right_length;
-}
-
-function merge_name_indices(const string &$framed, const vector<int> &$starts,
-    const vector<int> &$lengths, const vector<int> &$from, vector<int> &$into, int $width): void {
-    $length = count($from);
-    for ($base = 0; $base < $length; $base += 2 * $width) {
-        $middle = $base + $width;
-        if ($middle > $length) { $middle = $length; }
-        $end = $middle + $width;
-        if ($end > $length) { $end = $length; }
-
-        $left = $base;
-        $right = $middle;
-        for ($destination = $base; $destination < $end; ++$destination) {
-            if ($right >= $end || ($left < $middle
-                && compare_names($framed, $starts, $lengths, $from[$left], $from[$right]) <= 0)) {
-                $into[$destination] = $from[$left];
-                ++$left;
-            } else {
-                $into[$destination] = $from[$right];
-                ++$right;
-            }
+function sift_names(vector<string> &$names, int $root, int $length): void {
+    while ($root * 2 + 1 < $length) {
+        $child = $root * 2 + 1;
+        $right = $child + 1;
+        if ($right < $length && \filesystem_scan_compare($names, $child, $right) < 0) {
+            $child = $right;
         }
+        if (\filesystem_scan_compare($names, $root, $child) >= 0) { return; }
+        \filesystem_scan_swap($names, $root, $child);
+        $root = $child;
     }
 }
 
-function ordered_names(const string &$framed): vector<string> {
-    $starts vector<int> = [];
-    $lengths vector<int> = [];
-    $order vector<int> = [];
-    $start = 0;
-    $size = strlen($framed);
-    for ($end = 0; $end < $size; ++$end) {
-        if ((int)$framed[$end] === 0) {
-            $order[] = count($starts);
-            $starts[] = $start;
-            $lengths[] = $end - $start;
-            $start = $end + 1;
-        }
+function sort_names(vector<string> &$names): void {
+    $length = count($names);
+    // Build a max heap, then move each largest name into its final slot.
+    for ($remaining = $length >> 1; $remaining > 0; --$remaining) {
+        sift_names($names, $remaining - 1, $length);
     }
-
-    $length = count($order);
-    $scratch vector<int> = [];
-    for ($index = 0; $index < $length; ++$index) { $scratch[] = 0; }
-    $in_order = true;
-    for ($width = 1; $width < $length; $width *= 2) {
-        if ($in_order) { merge_name_indices($framed, $starts, $lengths, $order, $scratch, $width); }
-        else { merge_name_indices($framed, $starts, $lengths, $scratch, $order, $width); }
-        $in_order = !$in_order;
+    for ($end = $length - 1; $end > 0; --$end) {
+        \filesystem_scan_swap($names, 0, $end);
+        sift_names($names, 0, $end);
     }
-
-    $sorted vector<string> = [];
-    $sorted->resize($length, "");
-    foreach ($sorted as $position => &$name) {
-        $index = $in_order ? $order[$position] : $scratch[$position];
-        $name_start = $starts[$index];
-        $name_length = $lengths[$index];
-        $materialized = str_repeat("\0", $name_length);
-        for ($offset = 0; $offset < $name_length; ++$offset) {
-            $materialized[$offset] = $framed[$name_start + $offset];
-        }
-        $name = move($materialized);
-    }
-    return move($sorted);
 }

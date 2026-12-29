@@ -150,7 +150,8 @@ def verify_package(stage, work, package, archive, reference):
     run(launcher(stage, php), cwd=listing/'empty', expected=(0, b'0', b''))
     probe = project(work, 'general-denied', 'fs_scan(".");', general_api=False)
     deny(stage, probe, 'Unknown function: fs_scan')
-    for private in ('filesystem_scan_framed', r'filesystem\scan_names', r'filesystem\scan_names_or_false'):
+    for private in ('filesystem_scan_framed', 'filesystem_scan_into', 'filesystem_scan_compare',
+                    'filesystem_scan_swap', r'filesystem\scan_names', r'filesystem\scan_names_or_false'):
         probe = project(work, private.split('\\')[-1], private+'(".");')
         deny(stage, probe, 'Unknown function: '+private)
     for flavor in ('cpp', 'js', 'py'):
@@ -196,6 +197,7 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('work', type=Path)
     parser.add_argument('--native-reference', type=Path)
+    parser.add_argument('--allocation-baseline', type=Path, help='Previously published staged SDK for phase and peak comparison')
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     stage, work = args.stage.resolve(), args.work.resolve()
@@ -216,7 +218,7 @@ def main():
         assert json.loads(catalog.read_bytes()) == expected
         package = stage/'runtime_2/filesystem'
         interface = json.loads((package/generation/'interface.json').read_text())
-        assert len(interface['functions']) == 26
+        assert len(interface['functions']) == 39
         for name, result in [('scan_names', 'result<vector<string>>'), ('scan_names_or_false', 'result_or_false<vector<string>>')]:
             row = interface['functions']['filesystem\\'+name]
             assert row['result'] == result and row['abi'] == 'ordinary-v2', row
@@ -231,7 +233,7 @@ def main():
             verify_package(stage, work, package, archive, args.native_reference)
             frozen(stage, work)
             if args.sanitize:
-                verify_ownership(stage, work, project, launcher)
+                verify_ownership(stage, work, project, launcher, args.allocation_baseline.resolve() if args.allocation_baseline else None)
         finally:
             detached.rename(sources)
     finally:
