@@ -28,6 +28,9 @@ final class Llvm2_Target
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::BINARY64_POWER] = 'llvm';
+		// Unsigned words reuse the published checked-result layout.
+		$services['authored-result-uint8'] = 'llvm';
+		$services['authored-result-uint32'] = 'llvm';
 		if (self::query_float_format()) $services[Library_Query::FLOAT_FORMAT] = 'llvm';
 		$services['buffer-element:u64'] = 'llvm';
 		$services[Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD] = 'llvm';
