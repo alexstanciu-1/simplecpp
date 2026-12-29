@@ -74,7 +74,7 @@ def strings(case, verify_ir, inject):
     case('text_truth','''$s="";if($s){echo 1;}$s="0";if($s){echo 2;}$s="00";if($s){echo 3;}
         if($s==="00"){echo 4;} $t="001"; echo $s <=> $t; if($t>$s){echo 5;}''',out='34-15')
     case('text_bytes','$s="a\x00bé";echo strlen($s);echo (int)$s[1];echo (int)$s[3];echo "a\x00b";',out='50195a\0b')
-    case('text_bounds','$s="'+long[:22]+'";echo strlen($s);$s.="!";echo strlen($s);echo (int)$s[22];echo (int)$s[23];',1,'222333','string_index_out_of_range\n')
+    case('text_bounds','$s="'+long[:22]+'";echo strlen($s);$s.="!";echo strlen($s);echo (int)$s[22];echo (int)$s[23];',1,'222333','sequence_index_out_of_range\n')
 
 def text_builder(case):
     words = 'x\0false-9223372036854775808true'
@@ -135,10 +135,10 @@ def byte_writes(case):
         function key():int{echo 1;return 1;}
         function val(string &$s):byte{echo 2;$s="z";return (byte)120;}
         $s="abc";try{$s[key()]=val($s);}finally{echo $s;}
-    ''',1,'12z','string_index_out_of_range\n')
+    ''',1,'12z','sequence_index_out_of_range\n')
     case('text_write_bounds','''
         $s="abc";try{$s[-1]=(byte)97;}finally{echo $s;}
-    ''',1,'abc','string_index_out_of_range\n')
+    ''',1,'abc','sequence_index_out_of_range\n')
 
 
 def decimals(case):

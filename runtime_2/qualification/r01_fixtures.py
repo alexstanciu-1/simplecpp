@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT/'compiler/tests'
 FIXTURES = TESTS/'fixtures/lowered_ir'
 ERROR_ORACLES = ('boxed_result_extraction', 'string_result_dispatch',
-                 'nullable_float_updates', 'braced_interpolation', 'falseable_mixed')
+                 'nullable_float_updates', 'braced_interpolation', 'falseable_mixed', 'error_exits')
 
 sys.path.insert(0, str(TESTS))
 from collection_place_cases import outcomes
@@ -53,7 +53,7 @@ def verify(sdk, work):
         for count, trace in enumerate(expected):
             result = subprocess.run([program, *(['arg']*count)], capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == trace, (mode, count, result)
-        print(f'{mode}: five carrier fixtures and all {len(expected)} nullable-place outcomes passed.', flush=True)
+        print(f'{mode}: {len(ERROR_ORACLES)} carrier and unwind fixtures and all {len(expected)} nullable-place outcomes passed.', flush=True)
 
 
 if __name__ == '__main__':

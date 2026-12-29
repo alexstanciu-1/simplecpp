@@ -256,6 +256,8 @@ IR;
 		}
 		foreach ($diagnostics + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';
+			// Preserve the installed text provider's status while reporting the preview bounds diagnostic.
+			if ($message === 'string_index_out_of_range') $message = 'sequence_index_out_of_range';
 			$n = strlen($message) + 1;
 			$this->globals[$label] = "@$label = private constant [$n x i8] c\"$message\\0A\"\n";
 			if ($code) $text .= '    i64 ' . $code . ", label %$label\n";
