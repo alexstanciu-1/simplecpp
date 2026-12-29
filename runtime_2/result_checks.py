@@ -898,7 +898,8 @@ def compact_collection_results(case, verify_ir, inject, work, module, build):
     original_config = config.read_bytes()
     source = work / 'app/compact_collection_provider.phs'
     original_module = module.copy()
-    module.update(entry='main.phs', sources=['main.phs', source.name])
+    module.update(entry='main.phs', sources=['main.phs', source.name],
+                  dependencies=dict(runtime=dict(modules=['numeric'])))
     config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
     try:
         vectors = (
@@ -906,11 +907,24 @@ def compact_collection_results(case, verify_ir, inject, work, module, build):
             ('vector_bool', 'vector<bool>', '0', '', 'false', 'true'),
             ('vector_float', 'vector<float>', '0', '', '2.5', '7.25'),
         )
-        values = (('int', '45', '87'), ('string', '"selected heap-backed hash text"', '"prior heap-backed hash text"'))
-        keys = (('int', '7'), ('string', '"heap-backed key that stays owned"'))
+        int_value = ('int', '45', '87')
+        text_value = ('string', '"selected heap-backed hash text"', '"prior heap-backed hash text"')
+        int_key = ('int', '7')
+        text_key = ('string', '"heap-backed key that stays owned"')
+        hash_shapes = (
+            (int_value, int_key),
+            (int_value, text_key),
+            (text_value, int_key),
+            (text_value, text_key),
+            (('byte', '(byte)254', '(byte)2'), text_key),
+            (('bool', 'false', 'true'), text_key),
+            (('float', '2.5', '7.25'), text_key),
+            (text_value, ('byte', '(byte)251')),
+            (text_value, ('int16', '(int16)-302')),
+        )
         hashes = tuple(
             (f'hash_{value_type}_{key_type}', f'hash<{value_type},{key_type}>', key, f'{key}=>', value, replacement)
-            for value_type, value, replacement in values for key_type, key in keys
+            for (value_type, value, replacement), (key_type, key) in hash_shapes
         )
         for label, payload, index, input_key, value, replacement in vectors + hashes:
             for protocol, failure, check_alternate in (
@@ -960,6 +974,20 @@ echo 'ok';
         for _, payload, *_ in vectors + hashes:
             signature = f'result<{payload}>'
             build(f'function unsupported({signature} $value):void {{}}',
+                  reject=f'Unavailable runtime specialization: {signature}')
+        for protocol in ('result', 'result_or_false', 'result_or_bool'):
+            signature = f'{protocol}<hash<string,int16>>'
+            for declaration in (
+                f'async function unsupported():{signature} {{}}',
+                f'function unsupported({signature} $value):void {{}}',
+                f'struct Wrapper {{public function unsupported():{signature} {{}}}}',
+            ):
+                build(declaration, reject=f'Unavailable runtime specialization: {signature}')
+        module.pop('entry')
+        module.update(kind='library', sources=['main.phs'])
+        for protocol in ('result', 'result_or_false', 'result_or_bool'):
+            signature = f'{protocol}<hash<string,int16>>'
+            build(f'export function unsupported():{signature} {{}}',
                   reject=f'Unavailable runtime specialization: {signature}')
     finally:
         module.clear()

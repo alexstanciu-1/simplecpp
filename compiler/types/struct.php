@@ -614,12 +614,23 @@ final class record_type_definition extends inheritable_type_definition implement
 			|| !$this->supports_carrier_storage() || !$this->supports_value_copy() || !Value_Storage::can_replace($this->storage)) return null;
 		$word = type_registry::integer();
 		$text = type_string::instance();
+		$byte = type_uint8::instance();
+		$scalars = [$word, $byte, type_bool::instance(), type_float64::instance()];
 		[$value, $key] = $this->application->arguments + [1 => null];
-		if ($family === 'vector' && in_array($value, [$word, type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) {
+		if ($family === 'vector') {
+			if (!in_array($value, $scalars, true)) return null;
 			$elements = [$value];
-		} elseif ($family === 'hash' && in_array($value, [$word, $text], true) && in_array($key, [$word, $text], true)) {
+		}
+		else {
+			$qualified = match ($key) {
+				$word => in_array($value, [$word, $text], true),
+				$text => $value === $text || in_array($value, $scalars, true),
+				$byte, type_int16::instance() => $value === $text,
+				default => false,
+			};
+			if (!$qualified) return null;
 			$elements = [$key, $value, $word, $word];
-		} else return null;
+		}
 		$fields = array_values($this->declaration->fields);
 		if (count($fields) !== count($elements)) return null;
 		foreach ($fields as $i => $field) {
