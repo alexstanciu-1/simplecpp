@@ -2871,7 +2871,8 @@ release inventories remain open.
   preserved both warm products. The exact Customer v1 archive still loads.
   [Invoice presence contract and evidence](../runtime_2_selector_nominal_publication.md#approved-typed-invoice-presence-contract)
 - Close required capability and provider gaps against the preview matrix.
-  The broader capability audit is still in progress. At `368792a74` the
+  The capability audit is complete and implementation is underway in the
+  sister checkout. At `368792a74` the
   detached `SparseProbe<int,int>` archive passed the joined installed
   Debug and Release replay after removal of provider sources and publisher.
   Nine synchronous and four generator traces per mode covered private
@@ -2893,8 +2894,10 @@ release inventories remain open.
   replay found compile failures in the original E01 and E06 witnesses at
   `a6d05c4b0`. Joined P01 and G03/G04 adapters now run focused subsets.
   P01 has two native-positive build gaps and one installed-only regex
-  failure. G03 rejects the original `methods/same/plus/int8` case. E01 and
-  E06 remain assigned to the capability audit. Hosted Wide smoke passes.
+  failure, all reproduced on `1fe4aaa5e`. The original G03
+  `methods/same/plus/int8` case now passes both modes on that pin. The full
+  G03/G04 evidence remains open. E01 and E06 remain assigned to the
+  capability work. Hosted Wide smoke passes.
   Ordinary Wide dependency discovery and focused deployment passed in an
   isolated WSL package view. Release distribution qualification remains open.
 - Freeze a single candidate for the full release replay, including retained

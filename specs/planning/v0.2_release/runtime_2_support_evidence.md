@@ -227,3 +227,18 @@ The remaining 136 offline projects and hosted witnesses were outside this
 focused run. The native reference capture digest is
 `2d01f6b2bf72d875b284761a2fbc79a856770271cd8ddf562c105e4d2874f325`.
 [Joined WSL report](/tmp/scpp-r2-p01-joined.YIjhONgR/run/report.json)
+
+### Known-blocker replay on `1fe4aaa5e`
+
+The focused replay used fresh installed Core and Wide SDKs. The original
+G03 `methods/same/plus/int8` case matched its oracle in Debug and Release,
+with one source-owned shared LLVM definition and zero concrete plans per
+mode. This closes the individual failure observed at `e30b65e55`. The
+other generated cases remain outside this run.
+
+The same P01 probes still fail in both installed modes. `flow_guard.phs`
+rejects the variadic Element type. `selector_model` requires memberwise
+transfer. `regex_tables` rejects the closure role, and its preview regex
+comparison remains unavailable. The SDK fingerprints stayed unchanged.
+No hosted or dev002 tests ran.
+[Focused WSL report](/tmp/scpp-r2-readiness.XgDGmEjB/replay/report.json)
