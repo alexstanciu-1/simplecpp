@@ -126,3 +126,13 @@ The native preview and detached installed Debug and Release match eight traces. 
 ASan, LSan, and UBSan report zero live blocks on the ordinary duplicate failure and all 19 injected acquisition failures. Source deletion, warm recovery, C++ and JS positional controls, PHP empty forms and the exact prior pins passed. The larger unchanged `boxed_elements_records.phs` now reaches only its two implicit record Element checks. Computed and unary-negative boxed literal keys remain outside the preview's lowered admission.
 
 Run the installed and counted allocation witness with `runtime_2/qualification/boxed_json/keyed_check.py`.
+
+## Composed Element lifetime for boxed fields
+
+An admitted opt-in v5 instance field contributes its existing nonthrowing boxed copy, relocation and destruction facts to its enclosing record. The range descriptor uses the settled member layout and composes its existing record operations with boxed retain, assignment and reset. The leaf callbacks share the same 24-byte slot geometry for mixed and dynamic. The field transport keeps mixed value semantics and dynamic alias identity. Records still need the ordinary copy and range evidence for every other member. A standalone boxed collection element keeps its previous admission.
+
+The unchanged `boxed_elements_records.phs` passes with the matching installed preview C++ and LLVM collection SDKs and detached Runtime 2 Debug and Release. It exercises an implicit shared-generic snapshot, vector growth and copying, nested vectors, hash replacement, and buffer cleanup through a catch. A separate cross-source case qualifies vector suffix rollback, buffer initialized-count preservation and hash destination rollback with boxed fields preceding a fallibly copied string. The focused runner also checks ABI pins and source deletion and recovery after a record layout edit.
+
+The native comparison in `runtime_2/qualification/boxed_json/element_check.py` takes the preview compiler checkout and the directory containing its matching `sdk-cpp` and `sdk-llvm` publications. The uninstalled native-reference profile alone does not publish the collection path used by the frozen fixture.
+
+ASan, LSan, and UBSan found zero live blocks after all 44 acquisition denials. Five failures during vector growth and suffix construction preserve the old size and prefix, two buffer failures preserve the initialized count, and two hash failures preserve the old boxed values and managed label.

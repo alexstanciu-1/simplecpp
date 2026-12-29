@@ -151,7 +151,8 @@ final class Element_Provider
 			$t = $field->type_def();
 			if ($t instanceof record_type_definition) {
 				if (!self::composed_record($t)) return false;
-			} elseif (!self::range($t)) return false;
+			} elseif (!self::range($t)
+				&& !($t instanceof inline_box_type_definition && $t->supports_composed_element_field())) return false;
 		}
 		return true;
 	}

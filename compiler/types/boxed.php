@@ -643,6 +643,12 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_materialized();
 	}
 
+	/** A record descriptor can acquire, relocate and retire this field under the v5 profile. */
+	public function supports_composed_element_field(): bool
+	{
+		return self::has_private_materialized();
+	}
+
 	public function supports_static_property(): bool
 	{
 		return false;

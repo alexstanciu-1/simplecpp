@@ -27,7 +27,8 @@ trait Llvm2_Composition
 			$slot = $child;
 		}
 		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
-		return $this->requirements->provides(isset($this->records[$slot]) ? 'composed-elements' : "buffer-element:$slot");
+		return $this->requirements->provides(isset($this->records[$slot]) || self::boxed_element_slot($slot)
+			? 'composed-elements' : "buffer-element:$slot");
 	}
 
 	/** Match natural LLVM struct padding, including narrow fields and final array stride. */

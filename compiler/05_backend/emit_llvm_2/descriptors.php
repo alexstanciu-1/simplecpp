@@ -68,7 +68,7 @@ trait Llvm2_Descriptors
 		if (($record && !$record->nullable_element()) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
 		}
-		$this->requirements->need($owner === null && !$record ? "buffer-element:$slot" : 'composed-elements');
+		$this->requirements->need($owner === null && !$record && !self::boxed_element_slot($slot) ? "buffer-element:$slot" : 'composed-elements');
 		$width = $layout->stride;
 		$limit = $owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES;
 		// A record descriptor carries its full stride. Each caller already checks its private scratch budget.

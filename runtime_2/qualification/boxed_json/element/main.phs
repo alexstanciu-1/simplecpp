@@ -1,0 +1,35 @@
+$prior=make_row(7,"prior label longer than inline storage");
+$new=make_row(8,"incoming label longer than inline storage");
+$rows vector<Row>=[$prior];
+$slots buffer<Row>;
+$slots->grow_to(3);
+$slots->construct_next($prior);
+$map hash<Row,string>=["key"=>$prior];
+$ok=false;
+$stop=0;
+echo "begin|";
+try {
+    $rows->resize(4,$new);
+    $stop=1;
+    $slots->construct_next($new);
+    $stop=2;
+    $map["key"]=$new;
+    $stop=3;
+    $ok=true;
+} finally {
+    if (!$ok) {
+        $element=$rows[0];
+        $found=$map["key"];
+        echo $stop,":",count($rows),":",$slots->initialized_count(),":",(int)$element->value["x"],":",(int)$found->shared["x"],
+            ":",$found->label==="prior label longer than inline storage";
+    }
+}
+echo "committed|";
+$last=$rows[3];
+$seen=$map["key"];
+$stored=$slots->read_initialized(1);
+$shared=$stored->shared;
+$shared["x"]=9;
+$mixed=$last->value;
+$mixed["x"]=6;
+echo count($rows),$slots->initialized_count(),(int)$seen->shared["x"],(int)$new->shared["x"],(int)$last->value["x"],(int)$mixed["x"];

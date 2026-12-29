@@ -1,0 +1,10 @@
+data struct Row {
+    public mixed $value;
+    public dynamic $shared;
+    public string $label;
+}
+function make_row(int $n, string $label): Row {
+    $value mixed=["x"=>$n];
+    $shared dynamic=["x"=>$n];
+    return {value:$value,shared:$shared,label:$label};
+}

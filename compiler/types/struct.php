@@ -551,7 +551,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
 				}
 				$bytes += $field_bytes;
-				$storage = Value_Storage::member($storage, $type);
+				$storage = Value_Storage::member($storage, $type, instance_field: true);
 				$field->settle_type($type);
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);

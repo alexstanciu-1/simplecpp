@@ -6,6 +6,59 @@ namespace scpp\compiler;
 /** Private boxed tables use the target's shared control and one ordered row buffer. */
 trait Llvm2_Private_Boxed_Tables
 {
+	/** Only the materialized profile exposes this box as a composed record child. */
+	private static function boxed_element_slot(string $slot): bool
+	{
+		return inline_box_type_definition::has_private_materialized() && isset(type_registry::BOXED_STORAGE[$slot]);
+	}
+
+	/** Adapt the same retained slot operations to the existing range descriptor. */
+	private function boxed_element_ops(): string
+	{
+		$name = '@element.boxed';
+		if (isset($this->globals[$name])) return $name;
+		$this->private_boxed_tables();
+		$this->globals[$name] = <<<IR
+define internal i1 $name.acquire(ptr %context, ptr %dst, ptr %src, i64 %count) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %copy]
+  %end = icmp eq i64 %i, %count
+  br i1 %end, label %done, label %copy
+copy:
+  %to = getelementptr %boxed.value, ptr %dst, i64 %i
+  %from = getelementptr %boxed.value, ptr %src, i64 %i
+  call void @boxed.copy(ptr %to, ptr %from)
+  %next = add nuw i64 %i, 1
+  br label %test
+done:
+  ret i1 true
+}
+define internal void $name.retire(ptr %context, ptr %base, i64 %count) {
+entry:
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %drop]
+  %empty = icmp eq i64 %left, 0
+  br i1 %empty, label %done, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %slot = getelementptr %boxed.value, ptr %base, i64 %i
+  call void @boxed.reset(ptr %slot)
+  br label %test
+done:
+  ret void
+}
+define internal i1 $name.replace(ptr %context, ptr %dst, ptr %src) {
+  call void @boxed.assign(ptr %dst, ptr %src)
+  ret i1 true
+}
+
+IR;
+		return $name;
+	}
+
 	/** Render the bounded table operations and their existing unwind edges.
 	 * @param array<string,int> $tags
 	 */

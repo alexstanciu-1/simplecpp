@@ -149,9 +149,12 @@ final class Value_Storage
 	}
 
 	/** Compose source copy permission without turning a source promise into native evidence. */
-	public static function member(int $facts /** uint32 */, type_definition $member): int /** uint32 */
+	public static function member(int $facts /** uint32 */, type_definition $member, bool $instance_field = false): int /** uint32 */
 	{
 		$operations = $member->storage_facts() & ~self::SOURCE_COPY;
+		if ($instance_field && $member instanceof inline_box_type_definition && $member->supports_composed_element_field()) {
+			$operations |= self::NATIVE;
+		}
 		if ($member->supports_value_copy()) $operations |= self::SOURCE_COPY;
 		return self::compose($facts, $operations);
 	}

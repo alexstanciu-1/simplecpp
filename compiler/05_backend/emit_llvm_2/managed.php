@@ -38,6 +38,7 @@ IR;
 		if (compact_buffer::trivial($slot)) return null;
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
+		if (self::boxed_element_slot($slot)) return $this->boxed_element_ops();
 		if ($slot === 'nullable_string' || ($this->records[$slot] ?? null)?->nullable_element()) {
 			$ops = $this->nullable_ops($slot);
 			$copy = "$ops.assign";
