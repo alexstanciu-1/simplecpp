@@ -50,7 +50,7 @@ observed stops on the selected installation.
 | Published surface | Observed stop |
 | --- | --- |
 | Other direct boxed arithmetic and comparisons | The published bitwise and shift fixture passes. Addition, ordering and other direct operator rows still need separate replay. |
-| `boxed_conversions.py` | The workload now reaches typed boxed Boolean extraction. Checked numeric extraction and scalar family conversion are qualified below. |
+| `boxed_conversions.py` | The workload reaches boxing of a nullable `int16` at line 148. Checked extraction and scalar family conversion are qualified below. |
 | Computed dynamic write variants | Plain named and computed access passed. Compounds, updates and named static storage still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
@@ -80,9 +80,9 @@ and the existing byte, int8, int32, uint16, and uint32 rules. Rebuilt SDK
 runtime packages were byte-identical to the previous selection.
 
 The complete native `boxed_conversions.py` workload passes. The installed
-workload advances through checked narrow extraction and scalar family
-conversion. Its next denial is `Unsupported boxed conversion to bool_t`
-at line 143, where a mixed value initializes a typed Boolean.
+workload advances through checked numeric and Boolean extraction and scalar
+family conversion. It reaches `Boxing a carrier requires a box carrier-input
+provider` at line 148, where a nullable `int16` initializes a mixed value.
 
 ## Explicit scalar conversion between boxed families
 
@@ -110,6 +110,25 @@ with producer archive
 The previous same-layout SDK rejects the new archive via its physical
 `boxed-scalar-family-conversion-v1` requirement. Existing SDK packages
 retain their archived value layouts and generation pins.
+
+## Checked boxed Boolean extraction
+
+The opt-in packed-history SDK admits typed and explicit Boolean extraction
+from a boxed Boolean, integer, or float. Numeric conversions use the existing
+zero/nonzero rule, including false for both signed zeros and true for
+infinity and NaN. Reassignment to an existing Boolean requires a stored
+Boolean. Wrong kinds report `boxed_scalar_kind` before updating the
+destination. A by-value `?bool` argument keeps boxed null as absence and
+applies typed extraction to a present value.
+
+The [focused qualifier](../../runtime_2/qualification/boxed_implicit/boolean_check.py)
+compares nine native outcomes in installed Debug and Release. It checks
+one operand evaluation, failure cleanup, preserved destination values and
+the distinction between nullable absence and present false. The original
+conversion program's prefix through its Boolean and keyed-numeric rows
+matches all four native outcomes in both modes. The full unchanged program
+still gates nullable carrier-to-box input. Runtime packages, physical
+layouts and diagnostic numbers are unchanged.
 
 ## Standalone boxed Elements
 

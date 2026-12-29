@@ -1,0 +1,61 @@
+function to_bool(dynamic $value): bool { return $value; }
+function bool_arg(bool $value): bool { return $value; }
+function read_once(mixed $value, int &$calls): mixed { ++$calls; return $value; }
+function above_range(float $value): float { return $value * 2.0; }
+function difference(float $a, float $b): float { return $a - $b; }
+function nullable_bool_arg(?bool $value): string {
+    if ($value === null) { return "absent"; }
+    $truth bool = $value;
+    if ($truth) { return "true"; }
+    return "false";
+}
+
+$mode = cli_argc() - 1;
+if ($mode !== 0) {
+    $old bool = true;
+    $calls = 0;
+    $text mixed = "0";
+    $container dynamic = [7];
+    $integer dynamic = -1;
+    $floating mixed = 1.25;
+    $empty dynamic = null;
+    try {
+        if ($mode === 1) { $old = (bool)read_once($text, $calls); }
+        elseif ($mode === 2) { $old = $integer; }
+        elseif ($mode === 3) { $old = $floating; }
+        elseif ($mode === 4) { $old = to_bool($container[99]); }
+        elseif ($mode === 5) { $old = (bool)$container; }
+        elseif ($mode === 6) { $old = bool_arg($empty); }
+        elseif ($mode === 7) { $bad bool = $text; }
+        elseif ($mode === 8) { $old = nullable_bool_arg($text) === "true"; }
+    } finally { echo $calls, "|", $old; }
+    return 17;
+}
+
+$zero mixed = 0;
+$minimum dynamic = -9223372036854775808;
+$positive_zero mixed = 0.0;
+$negative_zero dynamic = -0.0;
+$fraction mixed = -0.25;
+$true dynamic = true;
+$false mixed = false;
+$infinite dynamic = above_range(1.7e308);
+$nan mixed = difference(above_range(1.7e308), above_range(1.7e308));
+$a bool = $zero;
+$b bool = $minimum;
+$c bool = $positive_zero;
+$d bool = $negative_zero;
+$e bool = $fraction;
+$f bool = $true;
+$g bool = $false;
+$h bool = $infinite;
+$i bool = $nan;
+$reassigned bool = true;
+$reassigned = $false;
+if ($a || !$b || $c || $d || !$e || !$f || $g || !$h || !$i || $reassigned
+    || (bool)$negative_zero || !(bool)$minimum || (bool)$false || !(bool)$nan
+    || !to_bool($minimum) || bool_arg($fraction) === false) { return 18; }
+$none dynamic = null;
+if (nullable_bool_arg($none) !== "absent" || nullable_bool_arg($negative_zero) !== "false"
+    || nullable_bool_arg($minimum) !== "true") { return 19; }
+echo "zero|minimum|signed-zero|fraction|bool|infinity|nan|assignment|absence";

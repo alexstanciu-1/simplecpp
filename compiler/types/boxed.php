@@ -645,7 +645,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	{
 		if (self::has_private_packed_history()
 			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment, conversion_context::explicit_cast], true)) {
-			if ($target === type_float64::instance() || $target === type_int64::instance()) return true;
+			if (in_array($target, [type_bool::instance(), type_float64::instance(), type_int64::instance()], true)) return true;
 			if (self::integer_input($target)) return $context !== conversion_context::assignment;
 			if ($this->name === 'dynamic' && $target === type_string::instance()) return true;
 		}

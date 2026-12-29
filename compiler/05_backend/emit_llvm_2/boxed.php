@@ -201,6 +201,7 @@ trait Llvm2_Inline_Boxes
 		$target = match ($complement ? value_kind::integer : $step->box_plan?->kind) {
 			value_kind::integer => 'int64',
 			value_kind::floating => 'float64',
+			value_kind::boolean => 'bool_t',
 			value_kind::string => 'string',
 			default => throw new \LogicException('Unqualified Runtime 2 boxed extraction type'),
 		};
@@ -219,12 +220,20 @@ trait Llvm2_Inline_Boxes
 			. "  $id.tag = extractvalue %boxed.value $id.value, 0\n"
 			. "  $id.word = extractvalue %boxed.value $id.value, 1\n"
 			. "  $id.same = icmp eq i64 $id.tag, {$tags[$target]}\n";
-		if ($convert_numeric && $target === 'float64') {
-			return $text . "  $id.integer = icmp eq i64 $id.tag, {$tags['int64']}\n"
-				. "  $id.boolean = icmp eq i64 $id.tag, {$tags['bool_t']}\n"
-				. "  $id.integral = or i1 $id.integer, $id.boolean\n  $id.accepted = or i1 $id.same, $id.integral\n"
-				. $this->guard("$id.accepted", 'boxed_scalar_kind')
-				. "  $id.real = sitofp i64 $id.word to double\n  $id.bits = bitcast double $id.real to i64\n"
+		if ($convert_numeric && ($target === 'float64' || $target === 'bool_t')) {
+			$logical = $target === 'bool_t';
+			$peer = $logical ? 'float64' : 'bool_t';
+			$text .= "  $id.integer = icmp eq i64 $id.tag, {$tags['int64']}\n"
+				. "  $id.peer = icmp eq i64 $id.tag, {$tags[$peer]}\n"
+				. "  $id.numeric = or i1 $id.integer, $id.peer\n  $id.accepted = or i1 $id.same, $id.numeric\n"
+				. $this->guard("$id.accepted", 'boxed_scalar_kind');
+			if ($logical) {
+				return $text . "  $id.magnitude = and i64 $id.word, " . PHP_INT_MAX . "\n"
+					. "  $id.truth.word = select i1 $id.peer, i64 $id.magnitude, i64 $id.word\n"
+					. "  $id.truth = icmp ne i64 $id.truth.word, 0\n  $id.result = zext i1 $id.truth to i64\n"
+					. "  store i64 $id.result, ptr $out\n";
+			}
+			return $text . "  $id.real = sitofp i64 $id.word to double\n  $id.bits = bitcast double $id.real to i64\n"
 				. "  $id.result = select i1 $id.same, i64 $id.word, i64 $id.bits\n  store i64 $id.result, ptr $out\n";
 		}
 		if ($complement) $this->requirements->need('boxed-integer-complement-v1');

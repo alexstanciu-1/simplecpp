@@ -1249,6 +1249,28 @@ trait Lowered_Boxes
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination, $target->scalar_kind() === value_kind::floating);
 	}
 
+	/** A boxed null gives an absent nullable argument without extracting a Boolean. */
+	private function boxed_nullable_bool_argument(ast_expression $operand, inline_box_type_definition $type): scalar_place
+	{
+		$box = $this->box_operand($operand);
+		$this->carrier_layout('ir_nullable_bool_t');
+		$out = $this->function->place('ir_nullable_bool_t');
+		$present = $this->function->field($out, 'present');
+		$payload = $this->function->field($out, 'payload');
+		$this->function->store($present, 0);
+		$this->function->store($payload, 0);
+		$this->begin_flow();
+		$value = $this->label('boxed_bool_present');
+		$done = $this->label('boxed_bool_ready');
+		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $box), 0, $value, $done);
+		$this->function->instructions[] = $value;
+		$this->unbox_word($payload, type_bool::instance(), $type, $box, value_conversion::unbox_typed);
+		$this->function->store($present, 1);
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+		return $out;
+	}
+
 	private function checked_box_extraction(scalar_place $out, scalar_place $source, value_kind $target, int $conversion): lowered_runtime_call
 	{
 		$context = match ($conversion) {

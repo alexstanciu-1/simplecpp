@@ -1307,6 +1307,12 @@ trait Scalar_Calls
 					? $this->string_vector_operand($operand, true) : $this->reference($operand);
 				continue;
 			}
+			if ($conversion === value_conversion::boxed_nullable_argument && $type === 'ir_nullable_bool_t'
+				&& ($boxed = $operand->type_def()) instanceof inline_box_type_definition) {
+				$out = $this->boxed_nullable_bool_argument($operand, $boxed);
+				$args[$slot] = $signature->inputs[$slot] === 'view' ? $out : $this->function->load($out);
+				continue;
+			}
 			if ($conversion === value_conversion::boxed_nullable_argument && lowered_carrier_descriptor::boxed_argument($type)) {
 				$recipe = $parameter_type->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
 				$box = $this->box_operand($operand);

@@ -31,9 +31,9 @@ not_admitted = work/'unsupported'
 not_admitted.mkdir()
 shutil.copyfile(here/'module.json', not_admitted/'module.json')
 source = not_admitted/'main.phs'
-source.write_text('$value dynamic = true; $unsupported bool = $value;')
+source.write_text('function accept_reference(bool &$slot): void {} $value dynamic = true; accept_reference($value);')
 result = run(stage/'scpp', 'check', not_admitted)
-assert result[0] == 1 and b'Unsupported boxed conversion to bool_t' in result[2], result
+assert result[0] == 1 and b'Reference argument requires exact' in result[2], result
 source.write_text('$value dynamic = null; echo $value == null;')
 result = run(stage/'scpp', 'check', not_admitted)
 assert result[0] == 1 and b'Boxed operators are unavailable' in result[2], result
