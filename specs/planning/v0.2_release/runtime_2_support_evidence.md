@@ -817,3 +817,21 @@ layouts apply. The unchanged ownership corpus now reaches
 `frame_lock_value` at line 452.
 [Joined replay](/tmp/scpp-r2-alpha-347.re6NFvck)
 · [Frozen comparisons and sanitizer logs](/tmp/scpp-r2-h02-checked-frame-replace.14LUYZK6)
+
+### Weak lock and shared cursor delivery
+
+At `27c8f75281de6f1dd5def520e7d8ee867a7927b7`, the installed Wide SDK
+passed the lock, checked replacement and weak-capture qualifiers in
+Debug and Release. All 342 compiler inputs and the catalog were
+unchanged after the replay. The lock qualifier covers an owner dying
+between advances, expiry before first resume, an empty capture,
+caller-held delivery, abandonment, and a throwing consumer. It also
+checks warm failure and clean recovery. The lock and advance helpers
+reuse the existing owner and cursor layouts and allocate no new owner.
+
+On the isolated `4d979722b` compiler, those six cases matched both
+frozen preview backends and passed ASan, UBSan and LeakSanitizer. The
+unchanged H02 corpus reaches `frame_projection_byte` at line 542 on
+that pin in both modes.
+[Joined replay](/tmp/scpp-r2-composed-lock.KAMY6ZWN)
+· [Frozen comparisons and sanitizer logs](/tmp/scpp-r2-h02-lock-value-cursor.8lXsKxHq)
