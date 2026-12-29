@@ -1,0 +1,54 @@
+function read_dynamic(dynamic $source, int &$calls): dynamic { ++$calls; return $source; }
+function read_mixed(mixed $source, int &$calls): mixed { ++$calls; return $source; }
+$calls = 0;
+$binary = "owned text\0" . str_repeat("x", 71) . chr(255);
+$dynamic_child dynamic = ["leaf"=>$binary];
+$dynamic_parent dynamic = ["nested"=>$dynamic_child];
+$dynamic_alias = $dynamic_parent;
+
+$mixed_child mixed = ["leaf"=>$binary];
+$mixed_parent mixed = ["nested"=>$mixed_child];
+$mixed_copy = $mixed_parent;
+$mixed_copy["nested"]["leaf"] = "copy";
+if ((string)$mixed_parent["nested"]["leaf"] !== $binary || (string)$mixed_copy["nested"]["leaf"] !== "copy") { return 11; }
+
+$mode = cli_argc() - 1;
+if ($mode === 1 || $mode === 2) {
+    $source dynamic = [];
+    if ($mode === 2) { $source = $dynamic_parent; }
+    try { $mixed_parent = (mixed)read_dynamic($source, $calls); }
+    finally { echo $calls, "|", (string)$mixed_parent["nested"]["leaf"] === $binary, "|", (string)$mixed_copy["nested"]["leaf"]; }
+    return 12;
+}
+if ($mode === 3 || $mode === 4) {
+    $source mixed = [];
+    if ($mode === 4) { $source = $mixed_parent; }
+    try { $dynamic_parent = (dynamic)read_mixed($source, $calls); }
+    finally {
+        $dynamic_alias["nested"]["leaf"] = "after";
+        echo $calls, "|", (string)$dynamic_parent["nested"]["leaf"], "|", (string)$mixed_parent["nested"]["leaf"] === $binary;
+    }
+    return 13;
+}
+$copied_mixed = (mixed)read_dynamic($dynamic_parent["nested"]["leaf"], $calls);
+$copied_dynamic = (dynamic)read_mixed($mixed_parent["nested"]["leaf"], $calls);
+$dynamic_alias["nested"]["leaf"] = "shared";
+$mixed_parent = null;
+$mixed_child = null;
+if ((string)$dynamic_parent["nested"]["leaf"] !== "shared"
+    || (string)$copied_mixed !== $binary || (string)$copied_dynamic !== $binary || $calls !== 2) { return 14; }
+$dynamic_parent = null;
+$dynamic_alias = null;
+$dynamic_child = null;
+if ((string)$copied_mixed !== $binary || (string)$copied_dynamic !== $binary) { return 15; }
+
+$null dynamic = null;
+$bool mixed = true;
+$word dynamic = -9223372036854775808;
+$floating mixed = -0.0;
+$empty dynamic = "";
+if (!is_null((mixed)$null) || !is_bool((dynamic)$bool) || (int)(dynamic)$bool !== 1
+    || !is_int((mixed)$word) || (int)(mixed)$word !== -9223372036854775808
+    || !is_float((dynamic)$floating) || (string)(dynamic)$floating !== "-0"
+    || !is_string((mixed)$empty) || (string)(mixed)$empty !== "") { return 16; }
+echo "null|bool|word|signed-zero|binary|ownership|once";

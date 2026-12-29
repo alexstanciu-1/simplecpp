@@ -292,10 +292,15 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return null;
 	}
 
+	protected function supports_scalar_crossing_from(boxed_type_definition $source): bool
+	{
+		return $this->scalar_crossing_factory($source) !== null;
+	}
+
 	/** Reject a known container before requesting checked conversion of an unknown boxed kind. */
 	public function admits_scalar_crossing(ast_expression $value, boxed_type_definition $source): bool
 	{
-		if ($this->scalar_crossing_factory($source) === null) return false;
+		if (!$this->supports_scalar_crossing_from($source)) return false;
 		$operand = $value;
 		while ($operand instanceof ast_cast_expression && $operand->conversion() === value_conversion::identity) $operand = $operand->operand;
 		if ($operand instanceof ast_collection_literal || ($operand instanceof ast_cast_expression
@@ -629,6 +634,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		$kind = $source->scalar_kind();
 		return self::integer_input($source) || ($kind !== null && $kind !== value_kind::integer
 			&& ($this->possible_kinds() & $kind->value) !== 0);
+	}
+
+	protected function supports_scalar_crossing_from(boxed_type_definition $source): bool
+	{
+		return self::has_private_packed_history() && $source instanceof self && $source !== $this;
 	}
 
 	public function admits_extraction(type_definition $target, conversion_context $context): bool

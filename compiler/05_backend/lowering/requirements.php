@@ -34,6 +34,7 @@ final class Runtime_Requirements
 	public const string WEBVIEW_HOST = 'webview-host-v1';
 	public const string PROCESS_SHELL = 'process-shell-pipe-v1';
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
+	public const string BOXED_FAMILY_CONVERSION = 'boxed-scalar-family-conversion-v1';
 	public const string PROCESS_CHILD = 'process-child-posix-v1';
 	public const string PROCESS_CHANNEL = 'process-channel-posix-v1';
 	public const string PROCESS_FRAGMENT = 'process-fragment-posix-v1';

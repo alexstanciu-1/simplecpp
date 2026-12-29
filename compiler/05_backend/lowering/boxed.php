@@ -923,6 +923,14 @@ trait Lowered_Boxes
 			if ($operand->conversion() === value_conversion::box_nullable) return $this->box_nullable($operand->type_def(), $source);
 			if ($operand->conversion() === value_conversion::box_family_scalar) {
 				$out = $this->empty_box($kind);
+				if ($type instanceof inline_box_type_definition) {
+					$this->scoped(function () use ($source, $out) {
+						$box = $this->box_operand($source);
+						$this->function->instructions[] = new lowered_runtime_call('boxed.cross_family', '',
+							[new lowered_runtime_argument($box->type, $box)], $out);
+					});
+					return $out;
+				}
 				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
 				$this->scoped(function () use ($source, $recipe, $out) {
 					$box = $this->box_operand($source);

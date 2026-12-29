@@ -50,7 +50,7 @@ observed stops on the selected installation.
 | Published surface | Observed stop |
 | --- | --- |
 | `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
-| `boxed_conversions.py` | The full workload next reaches explicit conversion between boxed families. The float and narrow-integer extraction paths are qualified below. |
+| `boxed_conversions.py` | The workload now reaches typed boxed Boolean extraction. Checked numeric extraction and scalar family conversion are qualified below. |
 | Computed dynamic write variants | Plain named and computed access passed. Compounds, updates and named static storage still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
@@ -80,9 +80,36 @@ and the existing byte, int8, int32, uint16, and uint32 rules. Rebuilt SDK
 runtime packages were byte-identical to the previous selection.
 
 The complete native `boxed_conversions.py` workload passes. The installed
-workload advances to its explicit `dynamic` to `mixed` conversion on line 18.
-Family conversion, broader boxed operations and default activation remain
-separate work.
+workload advances through checked narrow extraction and scalar family
+conversion. Its next denial is `Unsupported boxed conversion to bool_t`
+at line 143, where a mixed value initializes a typed Boolean.
+
+## Explicit scalar conversion between boxed families
+
+The packed-history SDK admits explicit `mixed` to `dynamic` and `dynamic`
+to `mixed` casts for null, Boolean, signed integer, float, and string.
+Runtime 2 copies the scalar representation and retains the existing
+immutable text owner. The receiving slot is written only after the
+source kind passes the check. Packed, keyed, empty, and nested containers
+are rejected with `boxed_container_family_conversion`. Preparation
+continues to reject obvious container literals and implicit family
+conversion. Same-family mixed copy-on-write and dynamic shared table
+writes retain their existing contract.
+
+The [focused qualifier](../../runtime_2/qualification/boxed_implicit/family_check.py)
+replays five native cases in installed Debug and Release. It covers both
+cast directions, retained counted text, signed zero, single evaluation,
+and empty and nested container failures that preserve the destination
+and its aliases. The unchanged conversion workload advances to its typed
+Boolean line. A prefix ending immediately before that line matches all
+four native outcomes in both installed modes, including the original
+scalar round trip and container failure. A detached ordinary archive selected publication
+`72aacac3193c97b06a5484d26973849d9ca1196793073a7ac9e67f151f3f2a6a`
+with producer archive
+`2d7754b523b2d7e22dbf62dd3bf2eae2e46e399daeeaa3bb56749efa5e172177`.
+The previous same-layout SDK rejects the new archive via its physical
+`boxed-scalar-family-conversion-v1` requirement. Existing SDK packages
+retain their archived value layouts and generation pins.
 
 ## Standalone boxed Elements
 

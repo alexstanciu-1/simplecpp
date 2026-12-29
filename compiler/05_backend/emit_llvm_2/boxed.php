@@ -173,6 +173,26 @@ trait Llvm2_Inline_Boxes
 			. "  store %boxed.value $id, ptr $out\n";
 	}
 
+	/** Cross-family casts copy only scalar slots and retain immutable text. */
+	private function private_boxed_cross_family(lowered_runtime_call $step, string $id, scalar_place $source): string
+	{
+		$families = type_registry::INLINE_BOXED_SCALARS['families'];
+		if (!inline_box_type_definition::has_private_packed_history() || $step->result === null
+			|| $source->type === $step->result->type || !isset($families[$source->type], $families[$step->result->type])) {
+			throw new \LogicException('Unqualified Runtime 2 boxed family conversion');
+		}
+		$this->requirements->need(Runtime_Requirements::BOXED_FAMILY_CONVERSION);
+		$this->private_boxed_tables();
+		$from = self::operand($source);
+		$to = self::operand($step->result);
+		$label = substr($id, 1);
+		$text = "  $id.value = load %boxed.value, ptr $from\n  $id.tag = extractvalue %boxed.value $id.value, 0\n"
+			. "  switch i64 $id.tag, label %$label.container [\n";
+		foreach (type_registry::INLINE_BOXED_SCALARS['tags'] as $tag) $text .= "    i64 $tag, label %$label.scalar\n";
+		return $text . "  ]\n$label.container:\n" . $this->propagate(self::diagnostic('boxed_container_family_conversion'))
+			. "$label.scalar:\n  call void @boxed.assign(ptr $to, ptr $from)\n";
+	}
+
 	/** Checked conversion accepts numeric peers where preparation permits them. */
 	private function private_boxed_extract(lowered_runtime_call $step, string $id, scalar_place $source): string
 	{
