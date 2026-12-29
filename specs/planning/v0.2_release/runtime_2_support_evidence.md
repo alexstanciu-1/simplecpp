@@ -855,3 +855,38 @@ at `Box::replace`.
 
 [Composition report](/tmp/scpp-r2-composed-lock.KAMY6ZWN/composition-targets/report.json)
 · [Installed generic export artifacts](/tmp/scpp-r2-composed-lock.KAMY6ZWN/g05-detached)
+
+### Composed byte and weak observer projections
+
+The installed Wide SDK at `b6d0f0964a54f8db48f5d6e6ff8628ab8618e908`
+passed direct byte and weak observer projection in Debug and Release.
+Each observer read locks at its original resume point and releases the
+temporary owner before delivery. An expired or empty owner leaves the
+caller's previous value in place. Warm rejected edits and restoration
+preserved the expected application state. All 342 staged compiler
+inputs and both SDK catalogs were unchanged after the focused replay.
+
+The exact observer comparison at `2499f8684` matched both frozen preview
+backends and passed ASan, UBSan and LeakSanitizer. The unchanged H02
+fixture advances to `frame_field_operators` on line 585. The direct byte
+fixture matched the frozen LLVM preview. A frozen C++ code-generation
+defect in the existing-destination case was isolated by a fresh iteration
+binding followed by explicit assignment. Both previews matched that
+control. The installed qualifier also covers the existing destination.
+
+The composed Core SDK passed checked generic record replacement from
+source and detached archives in both modes. Bad bounds and re-pinned
+metadata conformance checks preserve the prior values or warm artifacts,
+respectively. The original generic record suite still reaches an open
+`Box::get` projection. [Replacement evidence](runtime_2_tagged_generic_record_replace.md)
+
+On the preceding staged pin `4851f4449`, the corrected nullable-map
+qualifier used the manifest's qualified source keys and passed 11
+allocation denials per mode, with no tracked live blocks. It also
+passed source edit, rejection, restoration and fresh LLVM comparisons.
+The installed Wide nominal Boolean JSON vector check passed strict
+decode, failed replacement and cursor delivery in both modes.
+
+[Composed Core and Wide replay](/tmp/scpp-r2-observer-composed.OjIz1GXs)
+· [Frozen observer comparison](/tmp/scpp-r2-h02-observer-field.raYuUDmJ)
+· [Rebased nullable and JSON replay](/tmp/scpp-r2-byte-replace-rebase.98tX0au8)
