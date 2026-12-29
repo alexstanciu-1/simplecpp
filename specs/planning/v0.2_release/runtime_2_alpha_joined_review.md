@@ -1423,6 +1423,16 @@ deny the published optional record collection fixture with an authored
 destructor at `ir_optional_record_Point`.
 [Indexed replacement qualifier](../../../runtime_2/qualification/record_vector_copy/replacement_check.py)
 
+On `801ce32dd`, nullable inline records in vectors guard authored retirement
+with the stored presence word. The joined packed SDK matches the pinned
+native traces for managed text and scalar-only records, including present
+replacement and clear. Seven overwrite and eleven vector-copy allocation
+denials per mode leave zero live blocks. The last vector-copy denial
+retires the first completed row and preserves the previous destination.
+The unchanged optional-record collection fixture still needs the forward
+hash value descriptor and independent rollback and retirement ordering.
+[Nullable vector checks](../../../runtime_2/nullable_vector_checks.py)
+
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
 covered typed options, boxed options, counted file data and header history.
@@ -1452,6 +1462,37 @@ replay selected stock regex generation
 and packed generation
 `324a4a002c55ebbe780e0a13454cfe891f1f80125ab280cfad5ae63999977cff`.
 [Regex receiver qualifier](../../../runtime_2/qualification/regex/receiver_layouts/check.py)
+
+On `e4646124c`, the Webview rollback qualifier joins the detached GTK/WebKit
+proof from its worker pin. Ready delivery and close each passed twelve
+allocation denials per build mode under a local display. Failed delivery
+preserved the previous event and queued view. Every attached view finalized
+once, with zero tracked application and archive allocations. The frozen
+desktop replay and wrong-thread final release remain separate gates.
+[Webview rollback evidence](runtime_2_webview.md#ready-event-and-close-allocation-rollback)
+
+On `cd7c36aa7`, the existing streaming JSON typed plan accepts qualified
+class-owned vectors of inline records with an authored root destructor.
+The joined modes passed growth, partial row failure, trailing input and
+cursor unwind with the same detached reader generation
+`51a11f6f506c5550599c198b58e96209ef7b26a78f1360a6a929b94db6140210`.
+The worker's two sanitizer runs each denied 118 allocations with zero
+live blocks, reverse retirement of the completed prefix, and prior
+destination preservation. This is Runtime 2 evidence. The preview C++
+lowerer rejects the exact vector field. Inline parent structs and recursive
+authored-vector schemas remain outside this qualified slice.
+[Inline vector reader qualifier](../../../runtime_2/qualification/json_reader/inline_vector_check.py)
+
+On `42c2e1d01` and `cc1be483e`, boxed null supplies an absent PHP nullable
+argument, while present text and numbers follow their checked payload
+operations. Required by-value `Exception` inputs to synchronous source
+functions borrow a caller-owned snapshot. All nine modes of the unchanged
+R01 `scalar_carrier_calls` fixture match native in installed Debug and
+Release. The focused text case covers counted bytes, later-argument
+rebinding, and a rejected kind before the next argument runs. Its sanitized
+replay passed five allocation denials per mode, with both reached failures
+preserving the prior output.
+[Boxed and Exception argument qualifier](../../../runtime_2/qualification/boxed_nullable/argument_check.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
