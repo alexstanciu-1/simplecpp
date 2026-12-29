@@ -3981,6 +3981,38 @@ corpus has yet to run on a new exact candidate.
 [Combined stored record and G03](/tmp/scpp-r2-p01-combined-collections.naW2xYOT/stored/report.json)
 · [Combined transforms](/tmp/scpp-r2-p01-combined-collections.naW2xYOT/transforms/report.json)
 
+Combined `1d99cfcd2835ffe3b93f7be671f759a4c01d9c6b` adds checked
+virtual and interface returns for canonical shared-element collections
+and snapshots the verified authored text hash for lexical transforms.
+The unchanged `vector_returns` and `hash_callback_capture` match the
+certified Preview traces in both modes. The hash qualifier also covers
+pre-mutation order, missing-key and allocation failure, and warm recovery.
+This raises the focused count to ten of the 31 original P01 failures.
+`hash_nested_fields` advances beyond virtual return admission to a
+missing weak-cache specialization and four unsupported table cleanup
+operations.
+[Combined vector return](/tmp/scpp-r2-p01-combined-dispatch.rOUUf9SV/vector/report.json)
+· [Combined hash callback](/tmp/scpp-r2-p01-combined-dispatch.rOUUf9SV/hash/report.json)
+
+The same integration includes the Process `process_output` owned
+callback. Its existing managed snapshots and checked return retain
+captured stdout and stderr, including counted NUL bytes, on successful
+calls and preserve the prior destination on a throw. The unchanged
+supplemental fixture passed installed Debug and Release with the
+original Process archive. The combined pin also passed both Process
+and virtual I/O probes in both modes.
+[Process callback report](/tmp/scpp-r2-process-owned-callback.Zsyuyt7k/report.json)
+· [Process callback lifetime](/tmp/scpp-r2-process-owned-callback.Zsyuyt7k/lifetime.json)
+· [Combined module smoke](/tmp/scpp-r2-p01-combined-dispatch.rOUUf9SV/modules.log)
+
+The exact baseline cursor controls for `suspension/generator.phs`
+isolate a shared capture and an authored lexical guard. Each builds
+and retires correctly by itself. Their combination in the original
+still rejects before publishing a program. Keep the existing typed
+producer frame and qualify cleanup on unopened retirement, early
+abandonment and exhaustion for the combined producer.
+[Generator reductions](/tmp/scpp-r2-p01-generator-reduce.yW2aN9Np/report.json)
+
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
