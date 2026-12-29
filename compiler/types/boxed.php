@@ -533,6 +533,12 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_tables() && $this->name === 'mixed';
 	}
 
+	/** A packed dynamic alias may change its container through a readonly binding. */
+	public function mutates_referenced_value(): bool
+	{
+		return self::has_private_packed_history() && $this->name === 'dynamic';
+	}
+
 	public static function has_private_tables(): bool
 	{
 		return type_registry::INLINE_BOXED_SCALARS['private_tables'] ?? false;

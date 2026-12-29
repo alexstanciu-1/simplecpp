@@ -42,15 +42,26 @@ def project(work, name, files):
     return path
 
 
-def qualify(stage, work, native, native_paths):
+def qualify(stage, work, native, native_paths, native_readonly):
     work.mkdir()
     launcher = stage / 'scpp'
     published = project(work, 'published_computed_mutation', published_sources())
     paths = project(work, 'paths', {'main.phs': (HERE / 'mutation_paths.phs').read_text()})
+    field_source = (HERE / 'readonly_update.phs').read_text()
+    readonly = project(work, 'readonly_update', {'main.phs': field_source})
+    field_cases = ((0, b'6', b''),)
+    for name, contents in (
+        ('readonly_replace', field_source.replace('$holder->value->{"leaf"} += 2;', '$holder->value = $alias;')),
+        ('readonly_mixed', field_source.replace('dynamic', 'mixed').replace('->{"leaf"}', '["leaf"]')),
+    ):
+        denied = project(work, name, {'main.phs': contents})
+        result = run(launcher, 'check', denied)
+        assert result.returncode == 1 and b'Cannot modify readonly property value' in result.stderr, result
     verify(native, PUBLISHED_CASES)
     verify(native_paths, PATH_CASES)
+    verify(native_readonly, field_cases)
     for mode, flags in [('debug', ()), ('release', ('--release',))]:
-        for app, cases in ((published, PUBLISHED_CASES), (paths, PATH_CASES)):
+        for app, cases in ((published, PUBLISHED_CASES), (paths, PATH_CASES), (readonly, field_cases)):
             built = run(launcher, 'build', *flags, app)
             assert (built.returncode, built.stderr) == (0, b''), built
             manifest_path = app / '.scpp' / mode / 'compiler/generated/llvm-manifest.json'
@@ -58,11 +69,11 @@ def qualify(stage, work, native, native_paths):
             assert manifest['format'] == 'scpp-llvm-text-v1', manifest
             assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
             verify(Path(built.stdout.decode().strip()), cases)
-    print('Four native-matched computed mutation outcomes passed in both installed modes.')
+    print('Five native-matched computed mutation outcomes passed in both installed modes.')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('stage', 'work', 'native', 'native_paths'):
+    for name in ('stage', 'work', 'native', 'native_paths', 'native_readonly'):
         parser.add_argument(name, type=Path)
     qualify(*(path.resolve() for path in vars(parser.parse_args()).values()))

@@ -1,0 +1,9 @@
+class Holder {
+    public readonly dynamic $value;
+    public function __construct(dynamic $value) { $this->value = $value; }
+}
+$alias dynamic = ["leaf" => 3];
+$holder Holder = new Holder($alias);
+$holder->value->{"leaf"} += 2;
+++$holder->value->{"leaf"};
+echo (int)$alias["leaf"];
