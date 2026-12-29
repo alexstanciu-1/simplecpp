@@ -354,9 +354,12 @@ echo $values[$alias][0];
     return observations
 
 
+ELEMENT_GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement',
+                  'callable', 'enums', 'exceptions', 'budget', 'fixed')
+
+
 def element_copy(ctx, row, profile):
-    groups = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement',
-              'callable', 'enums', 'exceptions', 'budget', 'fixed') if row == 'E01' else ('nested', 'identity', 'deep', 'siblings')
+    groups = ELEMENT_GROUPS if row == 'E01' else ('nested', 'identity', 'deep', 'siblings')
     special = {'enums': '[D]enums', 'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432',
                'exceptions': '[D][D!', 'callable': '[D12]'}
     observations = []
@@ -368,8 +371,8 @@ def element_copy(ctx, row, profile):
             observations.append(ctx.execute(name, profile, mode, app, one_output(special.get(name, name)),
                                             reference=reference(source)))
     if row == 'E01':
-        return observations, ['The original provider-specific Element edit states and instrumentation must be matched '
-                              'before calling the whole storage/copy family qualified.']
+        return observations, ['The installed E01 provider, warm edits and instrumented lifetime receipt is required '
+                              'to qualify this row. Select --e01-lifecycle-work to produce it.']
     observations.extend(element_key_and_access(ctx, profile))
     sparse = ctx.stage_reports[profile]['packages'].get('sparse-cursor', {})
     if sparse.get('source'):

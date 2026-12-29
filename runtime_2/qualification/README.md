@@ -322,44 +322,58 @@ after checking the archive bytes, profile, compiler, authored inputs and
 release notices. Run the installed replay against
 `$run/installed/Core SDK/simplecpp` and `$run/installed/Wide SDK/simplecpp`.
 
-### E01 installed edit and allocation evidence
+### E01 installed provider, edit, and allocation evidence
 
-First seal the ordinary E01 replay from the same product commit and the
-original Core and Wide stages. A partial exit is expected from this
-source-only route. Check that the selected E01 observations match, and keep
-its `report.json`, `report.sha256`, and build tree.
+Use an exact Core/Wide stage pair from the selected product commit. To qualify
+the E01 row, request a separate lifecycle output directory outside the
+SDK and replay trees. The lifecycle command covers all thirteen originals in
+both builds, with leak checking, and may need a higher command timeout.
 
 ```bash
 python3 -B "$q/support_replay.py" "$work/e01-original" \
-  --core "$core" --wide "$wide" --revision "$revision" --row E01
+  --core "$core" --wide "$wide" --revision "$revision" --row E01 \
+  --e01-lifecycle-work "$work/e01-controls" --timeout 1200
 ```
 
-Record the replay SHA-256 separately and pass it with the original Core stage.
-Use a fresh output directory outside both trees.
+The runner seals the ordinary report before running the lifecycle companion.
+It accepts a passing companion only for the same product, exact Core stage,
+ordinary receipt and full observation set. The closing report includes the
+companion's receipt path and SHA-256. With the lifecycle option omitted, the
+ordinary E01 route remains partial.
+
+The companion verifies that the installed vector and hash sources match the
+candidate and that each called shared method has one owned definition in its
+provider unit. It checks the original generic body counts, exception-buffer
+calls, physical owner widths and declaration denials. The budget check
+rejects 256 slots for the Runtime 2 layout with eight-byte Exception
+fields. The installed provider fault checks use the
+canonical text input and its seal, a correctly repinned but incompatible text
+input, and the required collection source on a private SDK copy. The
+frozen Preview provider archive and fixed symbol role checks remain
+part of the original Preview replay.
+
+Failed warm edits and provider failures compare bytes and mtimes of the
+ordinary executable, generated LLVM, native objects and build receipts.
+After correction, restored and fresh products are compared separately.
+The sanitizer check verifies the emitted LLVM, copies its units, and relinks
+with the same verified installed archive inputs. Archive inputs remain
+unmodified. ASan, UBSan and LeakSanitizer run by default. Allocation denials
+must leave zero outstanding allocations. The focused vector assignment must
+preserve the prior destination when either of its last two acquisitions
+fails.
+
+To replay only individual controls on an existing ordinary report, pass its
+independently recorded SHA-256 and the original Core stage. Keep the report
+and its ordinary build tree together. For example, on an ordinary report
+containing the original managed case:
 
 ```bash
-python3 -B "$q/e01_qualification.py" "$work/e01-controls" \
+python3 -B "$q/e01_qualification.py" "$work/e01-focused" \
   --core "$core" --revision "$revision" --replay "$work/e01-original/report.json" \
-  --replay-sha256 "$replay_sha256"
+  --replay-sha256 "$replay_sha256" --case managed --mode debug \
+  --warm-group identity --sample
 ```
 
-The companion receipt distinguishes original source observations, the fixed,
-identity, retirement and cross-source budget edit checks, and instrumented
-copy and allocation checks. A failed warm edit compares bytes and mtimes of
-the ordinary executable, generated LLVM, native objects and build receipts.
-After correction, restored and fresh products are compared separately.
-
-The sanitizer check verifies the emitted LLVM, copies its units, and relinks
-with the same verified installed archive inputs. The archives remain ordinary
-unmodified link inputs. AddressSanitizer, UndefinedBehaviorSanitizer and leak
-checking run by default. The counter checks reached denials and zero
-outstanding allocations, and the focused vector assignment checks the prior
-destination when either of the final two acquisitions fails.
-
-Use `--case managed --mode debug --warm-group identity --sample` for a small
-local replay. If LeakSanitizer cannot attach on the host, the default invocation
-records `leak-check-unavailable`. An explicit `--no-leak-check` runs the other
-checks and retains partial status. The companion's `complete` field applies to
-its full selection. Preview provider corruption and other provider-specific
-declaration and code-shape oracles still have their own original replay. The
-ordinary support row is not promoted by a companion receipt.
+The focused receipt remains partial. If LeakSanitizer cannot attach on the
+host, its status is `leak-check-unavailable`. An explicit
+`--no-leak-check` runs the other checks and also retains partial status.

@@ -506,6 +506,45 @@ def stage_inputs_unchanged(stages, records, inputs, object_format):
         return False
 
 
+def e01_lifecycle(ctx, report, work):
+    row = report['rows']['E01']
+    expected = {(name, variant) for name in witnesses.ELEMENT_GROUPS for variant in VARIANTS}
+    observed = {(item['case'], item['variant']) for item in row['observations'] if item['state'] == 'observed'}
+    if not report['stage_inputs_unchanged'] or observed != expected or len(row['observations']) != len(expected):
+        return
+    ordinary = ctx.work / 'e01-ordinary.json'
+    ordinary_sha = digest_receipt(ordinary, report)
+    script = HERE / 'e01_qualification.py'
+    for name in (script.name, 'e01_provider.py', 'rollback.py', 'switch_rehearsal.py'):
+        report['runner'][name] = digest(HERE / name)
+    result, log = ctx.command('e01-provider-edits-and-lifetime',
+                              [sys.executable, '-Bu', script, work, '--core', ctx.stages['core'],
+                               '--revision', report['revision'], '--replay', ordinary,
+                               '--replay-sha256', ordinary_sha])
+    receipt = work / 'report.json'
+    try:
+        evidence = json.loads(receipt.read_bytes())
+        pin = digest(receipt)
+        sealed = receipt.with_suffix('.sha256').read_text().split() == [pin, receipt.name]
+    except (OSError, ValueError):
+        evidence, pin, sealed = {}, None, False
+    passed = (result.returncode == 0 and sealed and digest(ordinary) == ordinary_sha
+              and evidence.get('format') == 'runtime-2-e01-qualification-v2'
+              and evidence.get('revision') == report['revision'] and evidence.get('ordinary_replay') == ordinary_sha
+              and evidence.get('sdk') == report['sdks']['core'] and evidence.get('inputs_unchanged') is True
+              and evidence.get('full_selection') is True and evidence.get('complete') is True)
+    phases = ('provider_recovery', 'declaration_guards', 'warm_edits', 'counted', 'targeted_copy')
+    failed = (result.returncode == 0 or (not sealed and result.returncode not in (124, 125))
+              or any(item.get('state') == 'failed' for phase in phases for item in evidence.get(phase, {}).values()))
+    row['observations'].append(ctx.case('provider-edits-and-lifetime', ['core'], None,
+                                      state='observed' if passed else ('failed' if failed else 'unavailable'),
+                                      log=log, status=result.returncode, source_replay=ordinary_sha,
+                                      receipt=dict(path=str(receipt), sha256=pin) if sealed else None))
+    if passed:
+        row['gaps'].clear()
+    row['state'] = report_state(row['observations'], row['gaps'])
+
+
 def e06_lifecycle(ctx, report, work):
     row = report['rows']['E06']
     cases = sorted({item['case'] for item in row['observations'] if 'physical_projections' in item})
@@ -570,6 +609,7 @@ def main():
                         help='maximum concurrent G03/G04 cases (default: 1)')
     parser.add_argument('--timeout', type=int, default=120, help='seconds per individual command')
     parser.add_argument('--sanitize', action='store_true', help='also run instrumented variants in supported installed drivers')
+    parser.add_argument('--e01-lifecycle-work', type=Path, help='new separate directory for the E01 provider and lifecycle evidence')
     parser.add_argument('--e06-sanitizer-work', type=Path, help='new separate directory for the E06 caller and provider sanitizer')
     parser.add_argument('--display', help='prepared X11 display for optional Wide hosted smoke')
     parser.add_argument('--service', action='append', default=[], choices=('curl', 'mysqli', 'fcgi'),
@@ -614,12 +654,15 @@ def main():
     if args.h03_preview is not None and any(path.is_relative_to(args.h03_preview) or args.h03_preview.is_relative_to(path)
                                             for path in (work, *stages.values())):
         parser.error('The H03 Preview input must be separate from work and both SDKs')
-    if args.e06_sanitizer_work is not None:
-        sanitizer = args.e06_sanitizer_work.resolve()
-        protected = (work, *stages.values(), *([args.h03_preview] if args.h03_preview else []))
-        if ('E06' not in selected or sanitizer.exists()
-                or any(sanitizer.is_relative_to(path) or path.is_relative_to(sanitizer) for path in protected)):
-            parser.error('The new E06 sanitizer work must be separate from replay work, SDK and Preview inputs')
+    protected = [work, *stages.values(), *([args.h03_preview] if args.h03_preview else [])]
+    for row, output in (('E01', args.e01_lifecycle_work), ('E06', args.e06_sanitizer_work)):
+        if output is None:
+            continue
+        path = output.resolve()
+        if (row not in selected or path.exists()
+                or any(path.is_relative_to(other) or other.is_relative_to(path) for other in protected)):
+            parser.error(f'The new {row} evidence directory must be separate from replay work, SDK and Preview inputs')
+        protected.append(path)
     work.mkdir(parents=True)
     inputs = compiler_inputs(revision)
     object_format = git('rev-parse', '--show-object-format')
@@ -676,8 +719,13 @@ def main():
     report['oracle_files'] = {str(source.relative_to(ROOT)): digest(source) for source in sorted(references) if source.is_file()}
     unchanged = stage_inputs_unchanged(stages, sdk_records, inputs, object_format)
     report['stage_inputs_unchanged'] = unchanged
+    if args.e01_lifecycle_work is not None:
+        e01_lifecycle(context, report, args.e01_lifecycle_work.resolve())
+        unchanged = unchanged and stage_inputs_unchanged(stages, sdk_records, inputs, object_format)
+        report['stage_inputs_unchanged'] = unchanged
+        print('E01 with provider and lifecycle evidence', recorded['E01']['state'], flush=True)
     if args.e06_sanitizer_work is not None:
-        e06_lifecycle(context, report, sanitizer)
+        e06_lifecycle(context, report, args.e06_sanitizer_work.resolve())
         unchanged = unchanged and stage_inputs_unchanged(stages, sdk_records, inputs, object_format)
         report['stage_inputs_unchanged'] = unchanged
         print('E06 with lifecycle evidence', recorded['E06']['state'], flush=True)

@@ -16,6 +16,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
+ABSENT_TEXT = ('$b buffer<?string,128>; $none ?string=null; $b->construct_next($none); '
+               '$s string=$b->read_initialized(0); echo $s; return 0;')
 GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable', 'enums', 'exceptions', 'budget', 'fixed')
 
 
@@ -71,6 +73,13 @@ def retirement_edits(client):
     print(client.name, 'cross-unit retirement edits passed', flush=True)
 
 
+def budget_denials(client, source, problem_capacity=128):
+    for element in ('mixed,86', 'dynamic,86,64', 'BoxedRow,86', f'Problem,{problem_capacity}', 'Padded,86',
+                    'SharedSlots,64', 'buffer<byte,23,64>,86', 'byte,2044', 'byte,2040,64'):
+        case = source.split('$m buffer<')[0] + '$bad buffer<' + element + '>;'
+        client.build('over-budget', case, error='exceeds local storage budget')
+
+
 def budget_edits(client, source, text):
     # Check physical owner bytes, independently of the size admission query.
     expected = [2048, 2048, 2048, 2040, 2048, 2024, 1032, 128, 144, 2048]
@@ -81,10 +90,7 @@ def budget_edits(client, source, text):
     for size in set(expected):
         assert sizes.count(size) >= expected.count(size), (size, sizes)
 
-    for element in ('mixed,86', 'dynamic,86,64', 'BoxedRow,86', 'Problem,128', 'Padded,86',
-                    'SharedSlots,64', 'buffer<byte,23,64>,86', 'byte,2044', 'byte,2040,64'):
-        case = source.split('$m buffer<')[0] + '$bad buffer<' + element + '>;'
-        client.build('over-budget', case, error='exceeds local storage budget')
+    budget_denials(client, source)
     # The same client must reconsider layout when a child changes in another unit.
     main = '$rows buffer<Row,85>; $v vector<int> = []; $v[]=4; echo $rows->capacity(),$v[0]; return 0;'
     for i, extra in enumerate(('', 'public int $more;', '')):
@@ -140,6 +146,31 @@ def reject_invalid_provider(pkg):
         reject('SDK pin mismatch')
 
 
+def declaration_denials(client, group):
+    if group == 'enums':
+        client.build('nominal', 'enum Left:int {case Z=0;} enum Right:int {case Z=0;} '
+                     '$v buffer<?Left>; $r ?Right=Right::Z; $v->construct_next($r);',
+                     error='construct_next requires')
+    if group == 'callable':
+        client.build('borrowed', '$b buffer<callback_view<void>>;',
+                     error='Type does not accept arguments: callback_view')
+        client.build('escape', '$b buffer<function<int()>>; $n=1; '
+                     '$b->construct_next(function() use (&$n):int {return $n;});',
+                     error='construct_next requires')
+        client.build('erasure', '$b buffer<function<int()>>; $n=1; '
+                     '$op function<int()> = function() use (&$n):int {return $n;}; $b->construct_next($op);',
+                     error='Owned callable cannot erase a borrowed environment')
+        client.build('origin', '$b buffer<function<int&()>>;',
+                     error='Reference return requires exactly one writable parameter')
+        client.build('signature', '$b buffer<function<int()>>; $op function<int(int)> = fn($x)=>$x; '
+                     '$b->construct_next($op);', error='construct_next requires')
+    if group == 'managed':
+        client.build('budget', '$b buffer<buffer<int,128>,3>;', error='exceeds local storage budget')
+        client.build('policy', 'function invalid(buffer<int,2,64> &$x):void { '
+                     '$y buffer<buffer<int,2,32>>; $y->construct_next($x); }',
+                     error='construct_next requires')
+
+
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
@@ -154,9 +185,7 @@ def exercise(client, groups, symbols, sanitized):
         if group == 'fixed':
             fixed_edits(client)
         if group == 'enums':
-            client.build('nominal', 'enum Left:int {case Z=0;} enum Right:int {case Z=0;} '
-                         '$v buffer<?Left>; $r ?Right=Right::Z; $v->construct_next($r);',
-                         error='construct_next requires')
+            declaration_denials(client, group)
         counts = {'budget': 1, 'documents': 5, 'exceptions': 3, 'callable': 1, 'enums': 1}
         if group in counts:
             text = '\n'.join(file.read_text() for file in (out / 'gen').rglob('*')
@@ -166,9 +195,7 @@ def exercise(client, groups, symbols, sanitized):
             assert 'fn_Q_0__internal_7_generic_internal_' not in text, group
         if group == 'budget':
             budget_edits(client, source, text)
-            absent = ('$b buffer<?string,128>; $none ?string=null; $b->construct_next($none); '
-                      '$s string=$b->read_initialized(0); echo $s; return 0;')
-            failed, _, links = client.check('missing-string', absent, 'carrier_no_value', failure=True)
+            failed, _, links = client.check('missing-string', ABSENT_TEXT, 'carrier_no_value', failure=True)
             if sanitized:
                 client.sanitize(failed, links, sanitized, 'carrier_no_value', failure=True)
         if group == 'exceptions':
@@ -179,24 +206,8 @@ def exercise(client, groups, symbols, sanitized):
             retirement_edits(client)
         if group == 'identity':
             identity_edits(client, source)
-        if group == 'callable':
-            client.build('borrowed', '$b buffer<callback_view<void>>;',
-                         error='Type does not accept arguments: callback_view')
-            client.build('escape', '$b buffer<function<int()>>; $n=1; '
-                         '$b->construct_next(function() use (&$n):int {return $n;});',
-                         error='construct_next requires')
-            client.build('erasure', '$b buffer<function<int()>>; $n=1; '
-                         '$op function<int()> = function() use (&$n):int {return $n;}; $b->construct_next($op);',
-                         error='Owned callable cannot erase a borrowed environment')
-            client.build('origin', '$b buffer<function<int&()>>;',
-                         error='Reference return requires exactly one writable parameter')
-            client.build('signature', '$b buffer<function<int()>>; $op function<int(int)> = fn($x)=>$x; '
-                         '$b->construct_next($op);', error='construct_next requires')
-        if group == 'managed':
-            client.build('budget', '$b buffer<buffer<int,128>,3>;', error='exceeds local storage budget')
-            client.build('policy', 'function invalid(buffer<int,2,64> &$x):void { '
-                         '$y buffer<buffer<int,2,32>>; $y->construct_next($x); }',
-                         error='construct_next requires')
+        if group != 'enums':
+            declaration_denials(client, group)
         print(client.name, group, 'passed', flush=True)
 
 

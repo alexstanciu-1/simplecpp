@@ -107,15 +107,15 @@ def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None
     return exe
 
 
-def run(exe, nth, environment=None):
+def run(exe, nth, environment=None, *, status=0, diagnostic=b''):
     env = dict(os.environ if environment is None else environment)
     env.setdefault('ASAN_OPTIONS', 'halt_on_error=1:detect_leaks=1')
     result = subprocess.run([exe]+['x']*nth, capture_output=True, timeout=10, env=env)
     log = result.stderr
-    if len(log)<16 or log[:-16] != (b'allocation_failed\n' if nth else b''):
+    if len(log)<16 or log[:-16] != (b'allocation_failed\n' if nth else diagnostic):
         raise AssertionError((nth,result.returncode,result.stdout[:80],log[:500]))
     calls, live = struct.unpack('<qq',log[-16:])
-    assert live == 0 and result.returncode == int(nth!=0) and calls >= nth, (nth,calls,live,result.returncode)
+    assert live == 0 and result.returncode == (1 if nth else status) and calls >= nth, (nth,calls,live,result.returncode)
     return calls, result.stdout
 
 

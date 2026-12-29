@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 
+from e01_provider import code_shape, provider_recovery, source_pins
 from rollback import compile_probe, run as run_rollback
 from support_replay import (
     FATAL, ROOT, VARIANTS, artifact_record, compiler_inputs, digest, git, member, stage_info, write_json,
@@ -224,7 +225,8 @@ def warm_edits(sdk, mode, work, group, original):
     return result
 
 
-def instrument(app, mode, artifacts, work, expected, *, leak_check, sample, tail=None):
+def instrument(app, mode, artifacts, work, expected, *, leak_check, sample, tail=None,
+               status=0, diagnostic=b''):
     generated = app/'.scpp'/mode/'compiler/generated'
     manifest = json.loads((generated/'llvm-manifest.json').read_bytes())
     (work/'gen').mkdir(parents=True)
@@ -245,7 +247,7 @@ def instrument(app, mode, artifacts, work, expected, *, leak_check, sample, tail
         program = compile_probe(work, work, True, after_globals=True, link_inputs=manifest['link_inputs'])
         evidence.update(executable=digest(program), counter_ir=digest(work/'probe.ll'),
                         instrumented_units={name: digest(work/filename) for name, filename in manifest['sources'].items()})
-        calls, stdout = run_rollback(program, 0, env)
+        calls, stdout = run_rollback(program, 0, env, status=status, diagnostic=diagnostic)
         if stdout != expected or calls < 0 or (tail is not None and calls < 2):
             raise ValueError('Instrumented E01 success differs from the sealed ordinary behavior')
         trials = range(1, calls + 1)
@@ -291,6 +293,25 @@ def targeted_copy(sdk, mode, work, *, leak_check):
     return evidence
 
 
+def source_guards(sdk, mode, work, group, original, *, leak_check):
+    client = InstalledEdits(sdk, work, mode)
+    result = dict(state='observed', declarations=client.events)
+    original['declaration_denials'](client, group)
+    if group == 'exceptions':
+        client.build('root-exception-budget', '$b buffer<?Exception,256>;', error='exceeds local storage budget')
+    if group == 'budget':
+        original['budget_denials'](client, (ELEMENT/'budget.phs').read_text(), problem_capacity=256)
+        built, _, _ = client.build('missing-string', original['ABSENT_TEXT'])
+        app = built / 'app'
+        expected = (1, b'', b'carrier_no_value\n')
+        if outcome(run(built/'bin/program')) != expected:
+            raise ValueError('Absent buffer text did not produce the original checked failure')
+        evidence = instrument(app, mode, client.events[-1]['artifacts'], work/'absent-counted', b'',
+                              leak_check=leak_check, sample=False, status=expected[0], diagnostic=expected[2])
+        result.update(state=evidence['state'], absent_text=evidence)
+    return result
+
+
 def verify(args):
     original = runpy.run_path(str(ORACLE))
     groups = args.case or list(original['GROUPS'])
@@ -302,8 +323,10 @@ def verify(args):
         raise ValueError('Use a new work directory separate from the SDK and ordinary replay')
     replay, before, rows = read_replay(args.replay,args.replay_sha256,args.revision,args.core,groups,modes)
     original_sources = {source: digest(source) for source in (ORACLE, *(ELEMENT/(name+'.phs') for name in original['GROUPS']),
-                        COPY/'assignment.phs', COPY/'assignment_check.py', Path(__file__), Path(compile_probe.__code__.co_filename))}
+                        COPY/'assignment.phs', COPY/'assignment_check.py', Path(__file__), Path(compile_probe.__code__.co_filename),
+                        Path(code_shape.__code__.co_filename))}
     initial_tree = tree(args.core)
+    provider_sources = source_pins(args.core, args.revision)
     args.work.mkdir()
     direct = {'enums':'[D]enums','siblings':'D2P2D1P1|D2P2D1P1!','retirement':'12|12|12|21|[3]4432',
               'exceptions':'[D][D!','callable':'[D12]'}
@@ -311,6 +334,9 @@ def verify(args):
     counted = {}
     warm = {}
     targeted = {}
+    provider = {}
+    declarations = {}
+    shared_code = {}
     for mode in modes:
         for group in groups:
             key = f'{group}-{mode}'
@@ -321,6 +347,7 @@ def verify(args):
             expected = direct.get(group, group)
             app = ordinary_case(args.replay,item,source,expected,args.core)
             ordinary[key] = item
+            shared_code[key] = code_shape(app, mode, group)
             executable = Path(item['artifacts']['executable_path'])
             ordinary_before = snapshot(app, mode, executable=executable)
             counted[key] = instrument(app,mode,item['artifacts'],args.work/'counted'/key,expected.encode(),
@@ -328,6 +355,17 @@ def verify(args):
             ordinary_case(args.replay,item,source,expected,args.core)
             if snapshot(app, mode, executable=executable) != ordinary_before:
                 raise ValueError(f'The ordinary E01 build changed during instrumentation: {key}')
+            if group in ('enums', 'managed', 'exceptions', 'callable', 'budget'):
+                try:
+                    declarations[key] = source_guards(args.core, mode, args.work/'declarations'/key,
+                                                      group, original, leak_check=not args.no_leak_check)
+                except (OSError, ValueError, AssertionError, subprocess.SubprocessError) as error:
+                    declarations[key] = dict(state='failed', reason=repr(error))
+            if group == 'fixed':
+                try:
+                    provider[mode] = provider_recovery(args.core, args.work/'provider'/mode, mode, source)
+                except (OSError, ValueError, AssertionError, subprocess.SubprocessError) as error:
+                    provider[mode] = dict(state='failed', reason=repr(error))
         for group in warm_groups:
             warm[f'{group}-{mode}'] = warm_edits(args.core,mode,args.work/'edits'/mode/group,group,original)
         if not args.skip_targeted_copy:
@@ -335,21 +373,28 @@ def verify(args):
                 targeted[mode] = targeted_copy(args.core,mode,args.work/'targeted'/mode,leak_check=not args.no_leak_check)
             except (OSError, ValueError, AssertionError, subprocess.SubprocessError) as error:
                 targeted[mode] = dict(state='failed', reason=repr(error))
-    unchanged = (digest(args.replay) == args.replay_sha256 and initial_tree == tree(args.core)
-                 and before == stage_info(args.core,'core',
-                 compiler_inputs(args.revision),git('rev-parse','--show-object-format'))
-                 and all(digest(path)==sha for path,sha in original_sources.items()))
+    invariants = dict(
+        ordinary_replay=digest(args.replay) == args.replay_sha256,
+        sdk_tree=initial_tree == tree(args.core),
+        sdk_profile=before == stage_info(args.core, 'core', compiler_inputs(args.revision),
+                                         git('rev-parse', '--show-object-format')),
+        oracle_and_tools=all(digest(path) == sha for path, sha in original_sources.items()),
+    )
+    unchanged = all(invariants.values())
     full = (set(groups)==set(original['GROUPS']) and set(modes)==set(VARIANTS) and set(warm_groups)==set(WARM_GROUPS)
             and not args.skip_targeted_copy and not args.sample and not args.no_leak_check)
-    observed = all(row['state']=='observed' for row in [*warm.values(),*counted.values(),*targeted.values()])
+    phases = (*warm.values(), *counted.values(), *targeted.values(), *declarations.values(), *provider.values())
+    observed = all(row['state']=='observed' for row in phases)
     # This status describes the installed companion checks. The support row retains its own gate.
     complete = full and unchanged and observed
     receipt = args.work/'report.json'
-    write_json(receipt,dict(format='runtime-2-e01-qualification-v1', revision=args.revision,
+    write_json(receipt,dict(format='runtime-2-e01-qualification-v2', revision=args.revision,
                             ordinary_replay=args.replay_sha256, sdk=before,
-                            sdk_tree=tree_identity(initial_tree), inputs_unchanged=unchanged,
+                            sdk_tree=tree_identity(initial_tree), inputs_unchanged=unchanged, invariants=invariants,
                             original_sources={str(path.relative_to(ROOT)):sha for path,sha in original_sources.items()},
-                            ordinary=ordinary,warm_edits=warm,counted=counted,targeted_copy=targeted,
+                            ordinary=ordinary, shared_code=shared_code, provider_sources=provider_sources,
+                            provider_recovery=provider, declaration_guards=declarations,
+                            warm_edits=warm, counted=counted, targeted_copy=targeted,
                             complete=complete,full_selection=full))
     receipt.with_suffix('.sha256').write_text(f'{digest(receipt)}  {receipt.name}\n')
     print(f'E01 {"complete" if complete else "partial"}: {receipt}',flush=True)
