@@ -218,6 +218,12 @@ def element_copy(ctx, row, profile):
                         dependencies={'runtime': {'modules': ['numeric', 'sparse-cursor']}})
         observations.extend(success(ctx, profile, 'sparse-text-direct', {'main.phs': start + body + 'echo "verified";\n'},
                                     'verified', reference(client), manifest=manifest))
+        exercise = CAPS / 'rt2/exercise.inc'
+        original = {'main.phs': 'if (exercise(17)!==42) {return 1;}\necho "verified";\n',
+                    'exercise.phs': exercise.read_bytes()}
+        field_manifest = manifest | {'name': 'sparse-mixed-field', 'sources': list(original)}
+        observations.extend(success(ctx, profile, 'sparse-mixed-field', original, 'verified',
+                                    reference(exercise), manifest=field_manifest))
         sanitizer = ('--sanitize',) if ctx.args.sanitize else ()
         observations.append(ctx.driver('checked-sparse-traversal', profile, 'sparse/check_synchronous.py', sanitizer,
                                        coverage=['selected checked sparse integer-pair traversal',
