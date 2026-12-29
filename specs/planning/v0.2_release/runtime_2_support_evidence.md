@@ -97,8 +97,62 @@ release candidate and still needs attachment to the stage-aware report.
 
 The preview [reliability driver](../../../compiler/tests/compiler_capabilities/release/reliability.py)
 reads `build/clang/standard-sdk/selection.json` and assumes the preview
-module inventory and both preview backends. A complete Runtime 2 report
-needs a stage-aware driver for the 19 runnable and diagnostic rows, with
-profile and artifact hashes, named native references, explicit hosted skips,
-and retained/incremental and sanitizer records. No full matrices were used
+module inventory and both preview backends. Use the separate
+[installed replay runner](../../../runtime_2/qualification/support_replay.py)
+for explicit relocated Runtime 2 stages. From a checkout that contains the
+candidate and the runner, pass the exact candidate revision and a new work
+directory outside both stages.
+
+```bash
+python3 -B runtime_2/qualification/support_replay.py "$WORK/r2-support-smoke" \
+  --core "$CORE" --wide "$WIDE" --revision "$REVISION" \
+  --row G01 --row E02 --row H07
+```
+
+The report always lists the 19 routed rows and the two outside the scope.
+`--row` is repeatable. Omit it for a full replay on dev002 when that run is
+authorized. `report.json` distinguishes passed, failed, partial, unavailable,
+missing witness and unselected rows. A subset can complete successfully
+while the full qualification field remains false. Selected partial or
+unavailable rows cause a nonzero exit. `commands.jsonl` and the separate
+stdout/stderr files preserve the original outcomes. The report records
+candidate compiler file verification, the actual installed package and
+profile pins, LLVM and native dependency evidence, and the original source
+oracles. The generated inputs and archives are independently fingerprinted
+from the supplied stages. A compiler match does not establish that the
+stages were freshly published from that candidate.
+
+Prepare a usable X11 display and pass `--display` for the desktop witness.
+Use repeatable `--service curl`, `--service mysqli` and `--service fcgi` to
+request the corresponding disposable local hosted fixtures. The report
+records missing prerequisites explicitly. `--sanitize` enables the
+instrumented sparse source probe if that installation provides its verified
+source receipt. Sanitizer records apply only to that separate probe.
+
+The original generated G03/G04 projection matrix and P01 native differential
+controls remain incomplete. The E06 route runs the original physical sources
+and verifies detached exports. Its allocation and scratch projections and
+instrumented lifetime comparison remain separate. Empty-output successes and
+an import census are retained as partial evidence. No full matrices were used
 for this index.
+
+
+### Focused E06 replay on `a6d05c4b0`
+
+The original [physical.phs](../../../compiler/tests/compiler_capabilities/release/physical.phs)
+failed both installed Core builds with `Unsupported composed storage ir_optional_record_Wide`.
+The candidate compiler was `a6d05c4b01760520d4dcdf72588e149ff5d0878d`.
+The reused Core catalog was `ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`
+and the detached physical library pin was
+`358e9527e91aedb1935a43aa39b84bb9b351df0fd0475f1169ab023725f4376c`.
+`physical_checked`, `physical_replace`, `physical_budget` and `physical_large`
+matched their original behavior oracles in Debug and Release. The installed
+executables linked each requested detached export exactly once. E06 remains
+failed because `physical.phs` never reached execution. This replay used the
+candidate compiler overlaid on the previously staged catalogs. Fresh package
+publication and the physical sanitizer adapter were not exercised.
+
+The WSL [E06 report](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/report.json)
+contains the manifest and archive evidence for the eight successful observations.
+[Debug diagnostic](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/logs/00005.err) ·
+[Release diagnostic](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/logs/00006.err)

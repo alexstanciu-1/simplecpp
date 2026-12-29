@@ -15,6 +15,23 @@ MAIN = (HERE / 'arity.phs').read_text()
 OUTPUT = 'last|payload|false|7|fifth|last'
 
 
+
+def revisions():
+    """The independent arity and invalidation cases shared by installed replays."""
+    return [
+        ('initial', BASE, MAIN, None),
+        ('field change', BASE.replace('public C $c;\n    public D $d;', 'public D $d;\n    public C $c;'), MAIN, None),
+        ('deleted', BASE.replace('struct Packet', 'struct Renamed'), MAIN, 'Type does not accept arguments: Packet'),
+        ('duplicate', BASE.replace('Packet<A,B,C,D>', 'Packet<A,B,C,C>'), MAIN, 'distinct type parameter names: C'),
+        ('missing', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet<int,string,string>'), 'exactly 4 arguments: Packet'),
+        ('extra', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet<int,string,string,int,bool>'), 'exactly 4 arguments: Packet'),
+        ('bare', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet'), 'exactly 4 arguments: Packet'),
+        ('late constraint', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet<int,string,string,string>'),
+         'Generic record argument must satisfy Integer'),
+        ('late identity', BASE, MAIN + '\n$p=$q;', 'conversion from Packet'),
+        ('restored', BASE, MAIN, None),
+    ]
+
 def ir(out):
     files = {path.name: path.read_bytes() for path in (out / 'gen').glob('*.ll')}
     assert files
@@ -31,19 +48,6 @@ def verify(work):
     out = work / 'retained'
     out.mkdir()
     cmd = ['php', 'compiler/tests/retention/llvm_installed.php', app, out, config]
-    revisions = [
-        ('initial', BASE, MAIN, None),
-        ('field change', BASE.replace('public C $c;\n    public D $d;', 'public D $d;\n    public C $c;'), MAIN, None),
-        ('deleted', BASE.replace('struct Packet', 'struct Renamed'), MAIN, 'Type does not accept arguments: Packet'),
-        ('duplicate', BASE.replace('Packet<A,B,C,D>', 'Packet<A,B,C,C>'), MAIN, 'distinct type parameter names: C'),
-        ('missing', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet<int,string,string>'), 'exactly 4 arguments: Packet'),
-        ('extra', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet<int,string,string,int,bool>'), 'exactly 4 arguments: Packet'),
-        ('bare', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet'), 'exactly 4 arguments: Packet'),
-        ('late constraint', BASE, MAIN.replace('Packet<int,string,string,int>', 'Packet<int,string,string,string>'),
-         'Generic record argument must satisfy Integer'),
-        ('late identity', BASE, MAIN + '\n$p=$q;', 'conversion from Packet'),
-        ('restored', BASE, MAIN, None),
-    ]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=ENV) as host:
         def edit():
             host.stdin.write('edit\n')
@@ -51,7 +55,7 @@ def verify(work):
             return json.loads(host.stdout.readline())
 
         try:
-            for label, records, main, error in revisions:
+            for label, records, main, error in revisions():
                 (app / 'records.phs').write_text(records)
                 (app / 'main.phs').write_text(main)
                 retained = edit()
