@@ -1,5 +1,7 @@
 """Measure cooperative wait behavior through native and installed Runtime 2 timers."""
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -54,19 +56,31 @@ def observe(program, endpoint, probe, case, args, expected_calls, expected_outpu
     if case == 'real':
         assert elapsed >= 0.045, elapsed
     print(program.name, case, result.returncode, result.stdout.decode(), ', '.join(x.decode() for x in trace), flush=True)
+    return dict(case=case, args=list(args), status=result.returncode, stdout_hex=result.stdout.hex(),
+                stderr_hex=result.stderr.hex(), elapsed_seconds=elapsed)
+
+
+def execution(product, runs):
+    return dict(executable_path=str(product.resolve(strict=True)), executable=hashlib.sha256(product.read_bytes()).hexdigest(), runs=runs)
 
 
 def check_staged_text(sdk, work, probe):
     project = work / 'text'
     shutil.copytree(installed.ROOT / 'text', project)
     prior = b'retained original destination longer than inline'
-    for flags in ((), ('--release',)):
+    evidence = {}
+    for variant, flags in (('debug', ()), ('release', ('--release',))):
         product = installed.installed_build(sdk / 'scpp', project, *flags)
+        runs = []
         # Both a saved text success and a saved ordinary Result error are canceled.
         for mode in (0, 1, 3, 4):
             result = installed.run(product, *(['mode'] * mode), env={'LD_PRELOAD': str(probe), 'SCPP_WAIT_MODE': 'late'})
             assert (result.stdout, result.stderr) == (
                 b'SF'+HOST_FAILURE+b'|'+prior, b'clock_nanosleep:0.001000000\nclock_nanosleep:0.001000000\n'), result
+            runs.append(dict(case='late', args=['mode'] * mode, status=result.returncode,
+                             stdout_hex=result.stdout.hex(), stderr_hex=result.stderr.hex()))
+        evidence['text/' + variant] = execution(product, runs)
+    return evidence
 
 
 def qualify(preview, sdk, work, fail_stop):
@@ -76,25 +90,32 @@ def qualify(preview, sdk, work, fail_stop):
     probe = work / 'probe.so'
     installed.run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
                   project / 'probe.c', '-ldl', '-o', probe)
-    for case, (args, calls, output) in SCENARIOS.items():
-        observe(native, b'nanosleep', probe, case, args, calls, output,
-                89 if case == 'max' else 0, b'probe limit' if case == 'max' else None)
-    for flags in ((), ('--release',)):
+    native_runs = [observe(native, b'nanosleep', probe, case, args, calls, output,
+                           89 if case == 'max' else 0, b'probe limit' if case == 'max' else None)
+                   for case, (args, calls, output) in SCENARIOS.items()]
+    evidence = {}
+    for variant, flags in (('debug', ()), ('release', ('--release',))):
         runtime_2 = installed.installed_build(sdk / 'scpp', project, *flags)
+        runs = []
         for case, (args, calls, output) in SCENARIOS.items():
             if case in ('real', 'interrupt'):
-                observe(runtime_2, b'clock_nanosleep', probe, case, args, calls, output, 0)
+                runs.append(observe(runtime_2, b'clock_nanosleep', probe, case, args, calls, output, 0))
             else:
                 attempted = {'mixed': [DAY, REMAINDER], 'late': [DAY, TAIL]}.get(case, [DAY])
-                observe(runtime_2, b'clock_nanosleep', probe, case, args, attempted,
-                        RETIRED if fail_stop else CHECKED, 1 if fail_stop else 0, HOST_FAILURE if fail_stop else None)
+                runs.append(observe(runtime_2, b'clock_nanosleep', probe, case, args, attempted,
+                                    RETIRED if fail_stop else CHECKED, int(fail_stop), HOST_FAILURE if fail_stop else None))
         if not fail_stop:
-            observe(runtime_2, b'clock_nanosleep', probe, 'first', ('mode',)*3, [b'0.001000000', b'0.002000000'],
-                    b'ON2FD2C[' + HOST_FAILURE + b']nested-finally:13P7', 0)
+            runs.append(observe(runtime_2, b'clock_nanosleep', probe, 'first', ('mode',)*3, [b'0.001000000', b'0.002000000'],
+                                b'ON2FD2C[' + HOST_FAILURE + b']nested-finally:13P7', 0))
+        evidence['application/' + variant] = execution(runtime_2, runs)
 
     if not fail_stop:
-        check_staged_text(sdk, work, probe)
+        evidence.update(check_staged_text(sdk, work, probe))
         print('Standalone and nested staged text cancel with a checked wait error and preserve the prior destination.')
+    report = dict(native=execution(native, native_runs), installed=evidence, fail_stop=fail_stop,
+                  observer=hashlib.sha256(probe.read_bytes()).hexdigest(),
+                  observer_source=hashlib.sha256((project / 'probe.c').read_bytes()).hexdigest())
+    (work / 'report.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
 
 
 if __name__ == '__main__':

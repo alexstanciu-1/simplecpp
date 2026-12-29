@@ -231,6 +231,15 @@ sleep waits, staged-grant preservation, a denied second worker start,
 retry, reuse, and joining each thread once. The existing standalone
 worker qualifier still tests stock denial and explicit activation.
 
+The promotion replay runs the installed worker lifecycle in both Debug and
+Release. Each mode records active and sleep waits, start denial and retry,
+and the matching startup and join observations. It verifies that removing
+the selected archive leaves the prior executable and LLVM manifest intact.
+The cooperative timer and staged-text receipts retain the installed traces
+and the Preview oracle traces. The support report binds these observations
+to the executed LLVM products, selected archive digests and direct POSIX
+imports. It also records the fixture, observer and helper inputs.
+
 ```sh
 # Compute and record this once from the trusted Preview input.
 PYTHONPATH=runtime_2/qualification python3 -B -c \

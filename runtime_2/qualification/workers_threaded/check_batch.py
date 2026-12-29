@@ -27,8 +27,9 @@ finally {echo $items[0],$items[1],"|",$out[0];}
 
 def check_batch_reuse(launch, product, source, work):
     observer = work / 'reuse-observer.so'
+    observer_source = Path(__file__).with_name('reuse_observer.c')
     run(['clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared',
-         Path(__file__).with_name('reuse_observer.c'), '-o', observer])
+         observer_source, '-o', observer])
     batch = """parallel (workers: 3) {
         increment(segment($items, 0, 1));
         increment(segment($alias, 1, 1));
@@ -52,6 +53,8 @@ try {{
     # The compiler driver deliberately rejects LD_PRELOAD.
     baseline = run(launch, env={'SCPP_MT_WAIT': 'sleep'})
     assert baseline.stdout == b'593|5|6104|6104' and not baseline.stderr, baseline
+    observed_product = product.resolve(strict=True)
+    runs = []
     for policy in ('sleep', 'active'):
         for denied in (False, True):
             env = {'LD_PRELOAD': str(observer), 'SCPP_MT_WAIT': policy}
@@ -59,7 +62,7 @@ try {{
                 env['SCPP_POOL_DENY_SECOND_START'] = '1'
             if policy == 'sleep':
                 env['SCPP_POOL_EXPECT_PARK'] = '1'
-            result = run([product], check=False, env=env)
+            result = run([observed_product], check=False, env=env)
             output = b'482|99|593|593|retried' if denied else b'593|5|6104|6104'
             assert (result.returncode, result.stdout) == (int(denied), output), result
             started = re.findall(rb'^started (\d+)$', result.stderr, re.MULTILINE)
@@ -69,11 +72,16 @@ try {{
             assert (b'parked\n' in result.stderr) == (policy == 'sleep'), result
             assert (b'thread constructor failed: Resource temporarily unavailable\n'
                     in result.stderr) == denied, result
+            runs.append(dict(policy=policy, denied=denied, status=result.returncode, stdout_hex=result.stdout.hex(),
+                             stderr_hex=result.stderr.hex(), started=[int(t) for t in started], joined=[int(t) for t in joined]))
         print(f'{policy}: three-job batch preserves staged grants on partial startup, '
               'reuses idle workers and joins each thread once', flush=True)
+    return dict(executable_path=str(observed_product), executable=hashlib.sha256(observed_product.read_bytes()).hexdigest(),
+                observer=hashlib.sha256(observer.read_bytes()).hexdigest(),
+                observer_source=hashlib.sha256(observer_source.read_bytes()).hexdigest(), runs=runs)
 
 
-def check(stage, work, installed=False):
+def check(stage, work, installed=False, mode='debug'):
     stage = Path(shutil.copytree(stage, work / 'installation', symlinks=not installed))
     app = work / 'consumer'
     app.mkdir()
@@ -81,7 +89,7 @@ def check(stage, work, installed=False):
     (app / 'jobs.phs').write_text(WORKERS)
     (app / 'module.json').write_text(json.dumps(
         dict(name='consumer', entry='main.phs', sources=['main.phs', 'jobs.phs'])))
-    launch = ['php8.5', stage / 'scpp', 'run', app]
+    launch = ['php8.5', stage / 'scpp', 'run', app, *(['--release'] if mode == 'release' else [])]
     success = 'mt_join(increment(segment($items,1,1)),increment(segment($alias,0,1)))'
     source.write_text(START + success + END + 'echo "|",$out[1];\n')
     root = stage / 'runtime_2/worker-probe'
@@ -147,7 +155,8 @@ $cap = VALUE;
     source.write_text(START + success + END + 'echo "|",$out[1];\n')
     invalid = run(launch, check=False, env={'SCPP_MT_WAIT': 'invalid'})
     assert (invalid.returncode, invalid.stdout, invalid.stderr) == (1, b'48|99', b'SCPP_MT_WAIT must be sleep or active\n'), invalid
-    generated = app / '.scpp/debug/compiler/generated'
+    compiler = app / '.scpp' / mode / 'compiler'
+    generated = compiler / 'generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_text())
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
     worker, *_ = installed_worker_links(stage, manifest)
@@ -155,7 +164,7 @@ $cap = VALUE;
     consumer = (generated / manifest['sources']['consumer/main.phs']).read_text()
     assert consumer.count('define internal void @submit.segment.batch.') == 2
     assert consumer.count('store { i64, i64 } %result, ptr %context') == 2
-    product = app / '.scpp/debug/compiler/native/program'
+    product = compiler / 'native/program'
     symbols = run(['readelf', '--dyn-syms', '--wide', product]).stdout
     assert all(symbol in symbols for symbol in (b'pthread_create@GLIBC_2.34', b'pthread_join@GLIBC_2.34'))
     libraries = run(['readelf', '-d', product]).stdout
@@ -166,17 +175,24 @@ $cap = VALUE;
     assert private.returncode and not private.stdout and b'Unknown function: runtime_workers' in private.stderr, private
     source.write_text(START + success + END + 'echo "|",$out[1];\n')
 
+    previous = tuple(hashlib.sha256(path.read_bytes()).hexdigest() for path in (product, generated / 'llvm-manifest.json'))
     saved = archive.rename(work / 'detached-archive.a')
     missing = run(launch, check=False)
     assert missing.returncode and not missing.stdout and b'Missing or stale archive' in missing.stderr, missing
+    preserved = previous == tuple(hashlib.sha256(path.read_bytes()).hexdigest()
+                                  for path in (product, generated / 'llvm-manifest.json'))
+    assert preserved, 'Prior worker executable or manifest changed on archive denial'
     saved.rename(archive)
     recovered = run(launch, env={'SCPP_MT_WAIT': 'sleep'})
     assert recovered.stdout == b'59|9|5' and not recovered.stderr, recovered
     print('invalid wait mode, no native fallback, missing archive rejection and warm recovery', flush=True)
-    check_batch_reuse(launch, product, source, work)
+    evidence = check_batch_reuse(launch, product, source, work)
     if installed:
         manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
         assert manifest['private_worker_pin'] == generation and installed_worker_links(stage, manifest)[0] == archive
+        evidence.update(mode=mode, publication=generation, archive=archive_hash, preserved_on_archive_denial=preserved,
+                        archive_denial=dict(status=missing.returncode, stdout_hex=missing.stdout.hex(), stderr_hex=missing.stderr.hex()))
+        (work / 'report.json').write_text(json.dumps(evidence, indent=2, sort_keys=True) + '\n')
         print(f'Used installed worker publication {generation} and archive {archive_hash}.', flush=True)
 
 
@@ -184,6 +200,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
     parser.add_argument('--installed-sdk', action='store_true', help='Use the already-selected worker archive')
+    parser.add_argument('--mode', choices=('debug', 'release'), default='debug')
     parser.add_argument('--work', type=Path)
     args = parser.parse_args()
     stage = args.stage.resolve()
@@ -192,7 +209,7 @@ if __name__ == '__main__':
         if work.is_relative_to(stage) or stage.is_relative_to(work):
             parser.error('SDK and work must be separate trees')
         work.mkdir()
-        check(stage, work, args.installed_sdk)
+        check(stage, work, args.installed_sdk, args.mode)
     else:
         with tempfile.TemporaryDirectory(prefix='scpp-installed-worker-batch-') as name:
-            check(stage, Path(name), args.installed_sdk)
+            check(stage, Path(name), args.installed_sdk, args.mode)

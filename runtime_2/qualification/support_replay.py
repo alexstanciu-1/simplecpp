@@ -377,38 +377,106 @@ class Context:
                               reason='H03 Preview input pin mismatch.', expected=self.args.h03_preview_sha256)], []
 
         wait = self.current / 'cooperative-wait'
-        batch = self.current / 'worker-lifecycle'
         archive = sdk / 'compiler/generated/private-cooperative' / cooperative['publication'] / (cooperative['archive'] + '.a')
-        worker_sdk = batch / 'installation'
-        worker_archive = worker_sdk / 'runtime_2/worker-probe' / worker['publication'] / (worker['archives'][0] + '.a')
-        executions = (
+        executions = [
             (wait, 'authored_scheduler/check_wait_modes.py', [self.args.h03_preview, sdk],
-             tuple((wait / fixture, mode, archive) for fixture in ('application', 'text') for mode in VARIANTS),
+             tuple((wait / fixture, mode) for fixture in ('application', 'text') for mode in VARIANTS),
+             archive, 'private_cooperative_pin', cooperative['publication'],
              ['real and interrupted timer waits', 'checked wait failure, finalization and prior text preservation']),
-            (batch, 'workers_threaded/check_batch.py', [sdk, '--installed-sdk'],
-             ((batch / 'consumer', 'debug', worker_archive),),
-             ['active and sleep lifecycle', 'partial startup retry, worker reuse and exactly-once joins']),
-        )
+        ]
+        for mode in VARIANTS:
+            batch = self.current / ('worker-lifecycle-' + mode)
+            worker_archive = (batch / 'installation/runtime_2/worker-probe' / worker['publication']
+                              / (worker['archives'][0] + '.a'))
+            executions.append((batch, 'workers_threaded/check_batch.py', [sdk, '--installed-sdk', '--mode', mode],
+                               ((batch / 'consumer', mode),), worker_archive, 'private_worker_pin', worker['publication'],
+                               ['active and sleep lifecycle', 'partial startup retry, worker reuse and exactly-once joins']))
         observations = []
-        for work, script, args, builds, coverage in executions:
+        for work, script, args, builds, expected, private_pin, publication, coverage in executions:
             result, log = self.command(work.name, [sys.executable, '-Bu', HERE / script, *args, '--work', work])
-            state = 'observed' if result.returncode == 0 and result.stdout.strip() else 'failed'
             artifacts = {}
-            if state == 'observed':
-                for app, mode, expected in builds:
-                    product = app / '.scpp' / mode / 'compiler/native/program'
+            receipt = None
+            reason = None
+            try:
+                if result.returncode:
+                    raise ValueError('H03 lifecycle oracle failed. See the command log.')
+                report_path = work / 'report.json'
+                report = json.loads(report_path.read_bytes())
+                measured = self.h03_runs(work, report, builds, expected, publication)
+                for app, mode in builds:
+                    name = app.name + '/' + mode
+                    compiler = app / '.scpp' / mode / 'compiler'
+                    product = compiler / 'native/program'
+                    manifest = json.loads((compiler / 'generated/llvm-manifest.json').read_bytes())
                     emitted = self.artifacts(app, product, mode)
-                    if emitted['link_archives'].get(str(expected)) != expected.stem:
-                        raise ValueError(f'H03 qualifier did not link the expected archive: {expected}')
-                    artifacts[app.name + '/' + mode] = emitted
+                    record = measured[name]
+                    if (manifest.get(private_pin, '').strip() != publication
+                            or emitted['link_archives'].get(str(expected)) != expected.stem
+                            or emitted['executable'] != record['executable']
+                            or emitted['executable_path'] != record['executable_path']):
+                        raise ValueError(f'H03 did not run the ordinary product with the expected archive: {expected}')
+                    host_names = ('clock_nanosleep',) if private_pin == 'private_cooperative_pin' else ('pthread_create', 'pthread_join')
+                    symbols = subprocess.check_output(['readelf', '--dyn-syms', '--wide', product], text=True, timeout=10)
+                    imports = {key: re.findall(r'\bUND\s+(' + key + r'@\S+)', symbols) for key in host_names}
+                    if any(len(found) != 1 for found in imports.values()):
+                        raise ValueError(f'H03 product lacks its expected direct host imports: {product}')
+                    emitted['host_imports'] = {key: found[0] for key, found in imports.items()}
+                    artifacts[name] = emitted
+                receipt = dict(path=str(report_path.relative_to(self.work)), sha256=digest(report_path), observations=report)
+            except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+                reason = str(error)
+            state = 'observed' if receipt else 'failed'
+            helper = ('authored_scheduler/check_installed.py' if private_pin == 'private_cooperative_pin'
+                      else 'workers_threaded/check.py')
             observations.append(self.case(work.name, [profile], None, state=state, driver=script, log=log,
                                           status=result.returncode, evidence=str(work.relative_to(self.work)),
-                                          observed_variants=sorted({mode for _, mode, _ in builds}) if artifacts else [],
-                                          coverage=coverage if artifacts else [], artifacts=artifacts, preview=preview))
+                                          observed_variants=sorted({mode for _, mode in builds}) if receipt else [],
+                                          coverage=coverage if receipt else [], artifacts=artifacts, preview=preview,
+                                          selected_archive=dict(publication=publication, sha256=expected.stem),
+                                          helper_input=dict(path=helper, sha256=digest(HERE / helper)),
+                                          reason=reason, receipt=receipt))
         if h03_preview_info(self.args.h03_preview) != preview:
             observations.append(self.case('preview-invariance', [profile], None, state='failed',
                                           reason='H03 Preview inputs changed during replay.'))
         return observations, []
+
+    @staticmethod
+    def h03_runs(work, report, builds, archive, publication):
+        names = {app.name + '/' + mode for app, mode in builds}
+        if work.name == 'cooperative-wait':
+            native = report['native']
+            native_cases = ['real', 'interrupt', 'mixed', 'late', 'error', 'max']
+            if (report['fail_stop'] is not False or [item['case'] for item in native['runs']] != native_cases
+                    or digest(work / 'preview') != native['executable']
+                    or digest(HERE / 'authored_scheduler/wait_modes/probe.c') != report['observer_source']
+                    or digest(work / 'probe.so') != report['observer']):
+                raise ValueError('Incomplete cooperative wait oracle or an observer input differs.')
+            installed = report['installed']
+            if set(installed) != names:
+                raise ValueError('Cooperative wait oracle lacks the required cases or modes.')
+            for app, mode in builds:
+                runs = installed[app.name + '/' + mode]['runs']
+                if app.name == 'application':
+                    fixture = 'wait_modes'
+                    covered = [item['case'] for item in runs] == [*native_cases, 'first']
+                else:
+                    fixture = 'text'
+                    covered = [(item['case'], item['args']) for item in runs] == [('late', ['mode'] * count) for count in (0, 1, 3, 4)]
+                if not covered:
+                    raise ValueError(f'H03 qualifier lacks the accepted {fixture} cases in {mode}.')
+                if source_inputs(app) != source_inputs(HERE / 'authored_scheduler' / fixture):
+                    raise ValueError(f'H03 cooperative fixture inputs changed: {fixture}')
+            return installed
+        name, = names
+        runs = report['runs']
+        expected = {(policy, denied) for policy in ('active', 'sleep') for denied in (False, True)}
+        if (report['mode'] != name.split('/')[1] or report['archive'] != archive.stem or report['publication'] != publication
+                or report['preserved_on_archive_denial'] is not True or len(runs) != 4
+                or {(item['policy'], item['denied']) for item in runs} != expected
+                or digest(HERE / 'workers_threaded/reuse_observer.c') != report['observer_source']
+                or digest(work / 'reuse-observer.so') != report['observer']):
+            raise ValueError('Incomplete worker lifecycle oracle or an observer input differs.')
+        return {name: report}
 
 
 def report_state(observations, gaps):
