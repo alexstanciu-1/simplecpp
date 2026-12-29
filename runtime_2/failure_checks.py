@@ -293,11 +293,70 @@ echo relay(3);'''
         }
         try {foreach (values(256) as $value) {echo "unexpected";}} finally {echo "C";}
     ''',1,'IFOC','replacement\n')
-    build('''
-        struct Guard {public int $n; public function __destruct(){echo $this->n;}}
+    case('scalar_cursor_default_record_guard', '''
+        struct Guard {public int $n=7; public function __destruct(){echo $this->n;}}
         function values():Iterator<int> {$guard Guard;yield 1;}
         foreach (values() as $value) {echo $value;}
-    ''',reject='Unsupported scalar lowering: scpp\\compiler\\ast_local_declaration')
+    ''', out='17')
+    record_guard = '''
+        struct Guard {
+            public int $n;
+            public function __construct(int $id){echo "S",$id;$this->n=84/$id;}
+            public function __destruct(){echo "D",$this->n;}
+        }
+        function after_yield(int $n):void {
+            if ($n === 7) {throw new Exception("advance");}
+            echo "R";
+        }
+        function values(int $n):Iterator<int> {
+            $outer Guard(2);
+            try {$inner Guard($n);yield 1;after_yield($n);}
+            finally {echo "F";}
+        }
+    '''
+    case('scalar_cursor_record_guard_lifetime', record_guard + '''
+        function abandon(cursor<values> $cursor):void {echo "B";}
+        values(0);echo "|";
+        $cursor=values(3);
+        foreach ($cursor as $value) {echo $value;break;}
+        echo "|";
+        foreach ($cursor as $value) {echo "unexpected";}
+        foreach ($cursor as $value) {echo "unexpected";}
+        echo "|";
+        $owned=values(3);
+        foreach ($owned as $value) {echo $value;break;}
+        abandon(move($owned));
+        foreach ($owned as $value) {echo "unexpected";}
+    ''', out='|S2S31|RD28FD42|S2S31BD28FD42')
+    case('scalar_cursor_record_guard_constructor_failure', record_guard + '''
+        try {foreach (values(0) as $value) {echo "unexpected";}} finally {echo "C";}
+    ''', 1, 'S2S0FD42C', div)
+    case('scalar_cursor_record_guard_advance_failure', record_guard + '''
+        $cursor=values(7);
+        try {foreach ($cursor as $value) {echo $value;}}
+        catch (Exception $failure) {echo "C",$failure->get_message();}
+        foreach ($cursor as $value) {echo "unexpected";}
+    ''', out='S2S71D12FD42Cadvance')
+    case('scalar_cursor_record_guard_consumer_failure', record_guard + '''
+        function fail():void {
+            foreach (values(3) as $value) {echo $value;throw new Exception("consumer");}
+        }
+        try {fail();} finally {echo "C";}
+    ''', 1, 'S2S31D28FD42C', 'consumer\n')
+    case('scalar_cursor_record_guard_throwing_destructor', '''
+        struct Guard {
+            public int $n=9;
+            public function __destruct(){echo $this->n;throw new Exception("drop");}
+        }
+        function values():Iterator<int> {$guard Guard;yield 1;}
+        foreach (values() as $value) {echo $value;break;}
+        echo "unreached";
+    ''', 1, '19')
+    build('''
+        struct Guard {public string $n="text"; public function __destruct(){echo $this->n;}}
+        function values():Iterator<int> {$guard Guard;yield 1;}
+        foreach (values() as $value) {echo $value;}
+    ''',reject=r'Unsupported scalar lowering: scpp\compiler\ast_local_declaration')
     case('scalar_cursor_finalizer_failure','''
         function values():Iterator<int> {
             try {

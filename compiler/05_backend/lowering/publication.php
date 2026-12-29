@@ -209,7 +209,7 @@ final class Lowering_Publication
 							type_string::instance() => 'string',
 							default => null,
 						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame);
-						$unit->symbols[$key] = new lowered_generator($contract);
+						$unit->symbols[$key] = new lowered_generator($contract, $unit->requirements->provides('scalar-generator'));
 						$this->generators[$key] = $decl;
 						continue;
 					}

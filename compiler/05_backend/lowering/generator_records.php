@@ -66,11 +66,31 @@ final readonly class generator_record_local extends generator_iteration_pin
 	}
 }
 
+/** An inline signed-word record whose authored destructor borrows its frame address. */
+final class generator_record_guard
+{
+	public function __construct(public private(set) lowered_layout $layout, public private(set) lowered_destructor $drop)
+	{
+	}
+}
+
+/** Construct in the inactive frame slot, then arm its cleanup on success. */
+final class generator_record_activation
+{
+	public function __construct(public private(set) generator_record_guard $slot, public private(set) generator_operation $operation,
+		public private(set) int $live /** uint32 */)
+	{
+	}
+}
+
 /** Lower the source and element binding before building the loop's resume edges. */
 trait Generator_Records
 {
 	/** @var array<int,generator_record_local> */
 	private array $record_slots = [];
+
+	/** @var array<int,generator_record_guard> Signed-word record bindings local to an LLVM 2 scalar cursor. */
+	private array $record_guards = [];
 
 	public function record_count(): int
 	{
@@ -98,6 +118,29 @@ trait Generator_Records
 		$layout = $declarations->collect_layout($type, $this->layouts);
 		$slot = $this->record_count();
 		return $this->record_slots[spl_object_id($local)] = new generator_record_local($slot, $layout, Scalar_Lowering::signature($constructor), $arguments, count($this->locals) + 1, $live);
+	}
+
+	/** Reserve canonical inline storage before lowering the existing prepared initializer. */
+	private function record_guard(ast_local_declaration $local, lowered_destructor $drop, Lowered_Declarations $declarations): ?generator_record_guard
+	{
+		$type = $local->type_def();
+		$source = $local->initializer;
+		if (!$this->scalar_provider || !$type instanceof record_type_definition || !$source instanceof ast_struct_default
+			|| $source->deferred || $type->has_deferred_fields() || $type->declaration->kind !== record_kind::structure
+			|| $type->base() !== null || $type->polymorphic() || $this->contract->key_type !== null
+			|| !in_array($this->contract->capture_types, [[], ['i64']], true)) return null;
+		foreach ($type->declaration->fields as $field) {
+			if ($field->type_def() !== type_int64::instance()) return null;
+		}
+		foreach ($type->constructor()?->parameters ?? [] as $parameter) {
+			if ($parameter->mode !== passing_mode::value || $parameter->type_def() !== type_int64::instance()) return null;
+		}
+		$layout = $declarations->collect_layout($type, $this->layouts);
+		if (!$layout->fields || array_any($layout->fields, static fn(string $kind): bool => $kind !== 'i64')
+			|| $layout->managed_value || $layout->subobject_drops || $layout->union_words
+			|| $layout->optional_payload !== null || $layout->has_optional_fields
+			|| $layout->active_cases || $layout->root_exception_fields) return null;
+		return new generator_record_guard($layout, $drop);
 	}
 
 	/** Resolve a captured record collection or a field of the captured owner. */

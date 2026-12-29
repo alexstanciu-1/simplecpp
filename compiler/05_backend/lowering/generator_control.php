@@ -16,7 +16,7 @@ final class generator_target
 /** The cleanup chain is already resolved at the source transfer. */
 final readonly class generator_jump
 {
-	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer> $drops */
+	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer|generator_record_guard> $drops */
 	public function __construct(public generator_target $target, public array $drops)
 	{
 	}
@@ -75,7 +75,7 @@ trait Generator_Control
 
 	/**
 	 * Collect live frame cleanups crossed by a generator transfer.
-	 * @return list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer>
+	 * @return list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer|generator_record_guard>
 	 */
 	private function drops_to(int $parent, int $live): array
 	{

@@ -119,6 +119,8 @@ final class lowered_cursor_frame_plan
 	public private(set) array $words = [];
 	/** @var list<int> Suspended text-local fields in binding order. */
 	public private(set) array $text = [];
+	/** @var array<int,lowered_layout> Detached signed-word layouts by physical frame field. */
+	public private(set) array $records = [];
 
 	/** CONSTRUCTOR */
 	/** Publish qualified frame storage without retaining lowered bodies or AST bindings. */
@@ -166,22 +168,33 @@ final class lowered_cursor_frame_plan
 		$this->cleanup = [];
 		foreach ($producer->locals as $slot => $local) {
 			$operation = $local instanceof generator_finalizer ? $local->operation : null;
+			$record_field = null;
+			if ($local instanceof generator_record_guard) {
+				$record_field = count($this->slots);
+				$layout = $local->layout;
+				$this->records[$record_field] = new lowered_layout($layout->name, $layout->fields);
+				$this->slots[] = ['kind' => $layout->name, 'offset' => $this->size, 'role' => 'record_local'];
+				$this->size += count($layout->fields) * 8;
+			}
 			$this->cleanup[] = [
 				'parent' => $producer->parents[$slot],
 				'kind' => match (true) {
 					$local instanceof generator_owner_slot => 'iteration_pin',
 					$local instanceof generator_text_slot => 'text_drop',
+					$local instanceof generator_record_guard => 'record_drop',
 					$operation === null => 'destructor',
 					default => 'finally',
 				},
 				'target' => match (true) {
 					$local instanceof generator_owner_slot => $local->kind->value,
 					$local instanceof generator_text_slot => 'string',
+					$local instanceof generator_record_guard => $local->drop->record,
 					default => $operation?->signature->name ?? $local->record,
 				},
 				'fields' => match (true) {
 					$local instanceof generator_owner_slot => [3],
 					$local instanceof generator_text_slot => [$this->binding_field($local)],
+					$local instanceof generator_record_guard => [$record_field],
 					default => array_map($this->binding_field(...), $operation?->arguments ?? []),
 				},
 			];
@@ -230,10 +243,10 @@ final class generator_owner_value
 final class generator_operation implements generator_word
 {
 	public private(set) scalar_signature $signature;
-	/** @var list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|null> Null selects the leading capture. */
+	/** @var list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> Null selects the leading capture. */
 	public private(set) array $arguments;
 
-	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|null> $arguments */
+	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments)
 	{
 		$this->signature = $signature;
@@ -486,7 +499,7 @@ enum generator_vector_step
 /** Release the iteration scope before jumping back to its advance state. */
 final readonly class generator_backedge
 {
-	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer> $drops */
+	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer|generator_record_guard> $drops */
 	public function __construct(public int $target, public array $drops, public int $live)
 	{
 	}
@@ -505,7 +518,7 @@ final class lowered_generator
 	public array $layouts = [];
 	/** Only protected cursors need a throwing completion path. */
 	public private(set) bool $has_finalizers = false;
-	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer> Frame cleanup actions in activation order. */
+	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer|generator_record_guard> Frame cleanup actions in activation order. */
 	public array $locals = [];
 	/** @var int[] Parent cleanup chain for each activated local, zero means only the capture is live. */
 	public array $parents = [];
@@ -537,7 +550,7 @@ final class lowered_generator
 	private ?lowered_layout $record_element_layout = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(public readonly lowered_cursor_contract $contract)
+	public function __construct(public private(set) lowered_cursor_contract $contract, private bool $scalar_provider = false)
 	{
 	}
 
@@ -694,7 +707,8 @@ final class lowered_generator
 			$id = spl_object_id($binding);
 			if (isset($this->snapshots[$id])) $snapshots[$argument] = $this->snapshots[$id];
 			$slot = $this->handle_slots[$id] ?? $this->owner_slots[$id] ?? $this->parameter_owners[$id] ?? $this->parameter_words[$id]
-				?? $this->word_slots[$id] ?? $this->text_slots[$id] ?? $this->parameter_text[$id] ?? null;
+				?? $this->word_slots[$id] ?? $this->text_slots[$id] ?? $this->parameter_text[$id] ?? $this->record_guards[$id] ?? null;
+			if ($slot instanceof generator_record_guard && $source !== $binding) Scalar_Lowering::unsupported($source);
 			// Both size and item operations must keep reading the owner selected on loop entry.
 			if ($source instanceof ast_collection_call && $source->receiver instanceof ast_field_expression
 				&& $source->parent instanceof ast_foreach_statement) $slot = $this->owner_slots[spl_object_id($source->parent)];
@@ -703,9 +717,10 @@ final class lowered_generator
 				$slot instanceof generator_owner_slot => $slot->kind->value,
 				$slot instanceof generator_word_slot, $slot instanceof generator_handle_slot => $slot->storage,
 				$slot instanceof generator_text_slot => 'string',
+				$slot instanceof generator_record_guard => $slot->layout->name,
 				default => $this->contract->capture_type === 'hash' ? 'hash_string' : $this->contract->capture_type,
 			};
-			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', 'hash_string', 'vector', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
+			if (!$slot instanceof generator_handle_slot && !$slot instanceof generator_record_guard && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', 'hash_string', 'vector', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
 			$slots[$argument] = $slot;
 			$types[$argument] = $type;
 		}
@@ -1071,7 +1086,16 @@ final class lowered_generator
 					continue;
 				}
 				$drop = $declarations->destructors[$s->type_def()->name] ?? Scalar_Lowering::unsupported($s);
-				if ($drop->needs_receiver()) Scalar_Lowering::unsupported($s);
+				if ($drop->needs_receiver()) {
+					$record = $this->record_guard($s, $drop, $declarations) ?? Scalar_Lowering::unsupported($s);
+					$this->record_guards[spl_object_id($s)] = $record;
+					$operation = $this->computed_operation($s, value_conversion::identity, $capture);
+					$this->parents[] = $live;
+					$this->locals[] = $record;
+					$live = count($this->locals);
+					$state[] = new generator_record_activation($record, $operation, $live);
+					continue;
+				}
 				$this->parents[] = $live;
 				$this->locals[] = $drop;
 				$live = count($this->locals);
@@ -1272,6 +1296,9 @@ final class lowered_generator
 				elseif ($step instanceof generator_guard_activation) {
 					array_unshift($live, $step->drop->record);
 					$text .= "    activate {$step->drop->record}\n";
+				} elseif ($step instanceof generator_record_activation) {
+					array_unshift($live, $step->slot->drop->record);
+					$text .= "    construct {$step->slot->layout->name} (cleanup {$step->live})\n";
 				} elseif ($step instanceof generator_key) $text .= '    publish.key.' . ($step->value instanceof generator_string_value ? ($step->value->bytes === null ? 'string ' : 'bytes ') . $step->value->describe() : ($step->value instanceof generator_box_key ? 'string ' . $step->value->kind . '.key' : 'i64 ' . ($step->value instanceof generator_vector_step ? $step->value->name : self::dump_word($step->value)))) . "\n";
 				elseif ($step instanceof generator_record_temporary || $step instanceof generator_collection_temporary) {
 					array_unshift($live, 'iteration.owner');
@@ -1322,6 +1349,7 @@ final class lowered_generator
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
+			if ($local instanceof generator_record_guard) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void) return false;
 			$operation = $local->operation;
 			if (!$operation->arguments || $this->reads_scalar_capture($operation)) continue;
@@ -1331,6 +1359,8 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
+			if ($step instanceof generator_record_activation
+				&& $this->fits_record_activation($step, $captures === ['i64'], $local_word)) continue;
 			if ($step instanceof generator_call_statement
 				&& $step->call->fits_scalar_resume($captures === ['i64'], $local_word ? $this->word_count() : 0)) continue;
 			if ($this->contract->owned_text_capture && $step instanceof generator_operation && $step->signature->void
@@ -1350,6 +1380,22 @@ final class lowered_generator
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;
+	}
+
+	/** The initializer borrows its destination and any existing scalar input slots. */
+	private function fits_record_activation(generator_record_activation $step, bool $integer_capture, bool $local_word): bool
+	{
+		$helper = $step->operation;
+		$arguments = $helper->arguments;
+		$signature = $helper->signature;
+		if (!$signature->void || ($arguments[0] ?? null) !== $step->slot
+			|| $signature->inputs !== array_fill(0, count($arguments), 'place')) return false;
+		foreach (array_slice($arguments, 1) as $argument) {
+			if ($argument === null && $integer_capture) continue;
+			if ($local_word && self::scalar_local_slot($argument)) continue;
+			return false;
+		}
+		return $signature->parameter_types === [$step->slot->layout->name, ...array_fill(1, count($arguments) - 1, 'i64')];
 	}
 
 	/** One word and one text capture, each with at most one suspended local of its kind. */

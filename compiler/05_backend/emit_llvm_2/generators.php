@@ -33,6 +33,16 @@ trait Llvm2_Generators
 		$offset = 0;
 		$types = [];
 		foreach ($plan->slots as $index => $slot) {
+			if ($slot['role'] === 'record_local') {
+				$layout = $plan->records[$index];
+				if ($slot['kind'] !== $layout->name || $slot['offset'] !== $offset || $offset % 8 !== 0
+					|| !$layout->fields || array_any($layout->fields, static fn(string $kind): bool => $kind !== 'i64')) {
+					throw new \LogicException('Invalid scalar cursor record slot');
+				}
+				$types[] = $this->record_type($layout);
+				$offset += count($layout->fields) * 8;
+				continue;
+			}
 			$kind = match (true) {
 				$index < 2 => 'i32',
 				$index === 2 && $slot['role'] === 'owned_capture' => 'ptr',
@@ -57,7 +67,8 @@ trait Llvm2_Generators
 
 	private function cursor_slot_type(string $kind): string
 	{
-		return $kind === 'string' ? $this->buffer_type($this->text_key()) : $kind;
+		if ($kind === 'string') return $this->buffer_type($this->text_key());
+		return str_starts_with($kind, 'r_') ? '%' . $kind : $kind;
 	}
 
 	/** Capture staging is complete before the opener transfers any ownership. */
@@ -130,6 +141,12 @@ IR;
 			if ($local instanceof lowered_destructor) {
 				$target = $this->authored_drop($local);
 				$cleanups .= "  call void $target(ptr null)\n";
+			} elseif ($local instanceof generator_record_guard) {
+				$field = $cleanup['fields'][0];
+				$target = $this->authored_drop($local->drop);
+				$place = "%record.$index";
+				$cleanups .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n"
+					. "  call void $target(ptr $place)\n";
 			} elseif ($cleanup['kind'] === 'iteration_pin') {
 				$field = $cleanup['fields'][0];
 				$place = "%pin.$index";
@@ -216,6 +233,12 @@ IR;
 			foreach ($state as $j => $step) {
 				$id = "$i.$j";
 				if ($step instanceof generator_finalizer || $step instanceof generator_guard_activation) {
+					$text .= "  store i32 {$step->live}, ptr %active\n";
+					continue;
+				}
+				if ($step instanceof generator_record_activation) {
+					$field = $plan->cleanup[$step->live - 1]['fields'][0];
+					$text .= $this->cursor_computed_value($step->operation, $name, $id, $field);
 					$text .= "  store i32 {$step->live}, ptr %active\n";
 					continue;
 				}
@@ -453,7 +476,7 @@ IR;
 	}
 
 	/** Execute a prepared helper using only the verified addresses of its frame operands. */
-	private function cursor_computed_value(generator_operation $step, string $name, string $id): string
+	private function cursor_computed_value(generator_operation $step, string $name, string $id, ?int $record_field /** uint32 */ = null): string
 	{
 		$signature = $step->signature;
 		$this->imports[$signature->name] = $signature;
@@ -464,6 +487,14 @@ IR;
 		$addresses = '';
 		$arguments = [];
 		foreach ($step->arguments as $index => $slot) {
+			if ($slot instanceof generator_record_guard) {
+				if ($record_field === null || $index !== 0) throw new \LogicException('Unqualified cursor record operand');
+				$frame = $this->cursor_frame($name);
+				$place = "%record.$id";
+				$addresses .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $record_field\n";
+				$arguments[] = "ptr $place";
+				continue;
+			}
 			$place = match (true) {
 				$slot === null => '%input',
 				$slot instanceof generator_owner_slot => '%iteration.pin',

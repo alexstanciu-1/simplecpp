@@ -122,7 +122,10 @@ final class Scalar_Function_Lowering
 					$slot = $this->locals[spl_object_id($source)];
 					$type = $source->type_def();
 					if (Lowered_Declarations::word_value($type)) $this->function->store($slot, $this->word_operand($type, $source->initializer, $conversion));
-					else $this->write_native_value($slot, $type, $source->initializer, $conversion);
+					elseif ($type instanceof record_type_definition && $slot->type === 'r_' . Lowered_Declarations::symbol($type->name)) {
+						$this->declarations->layout($type, $this->function, true);
+						$this->initialize_record($slot, $source->initializer);
+					} else $this->write_native_value($slot, $type, $source->initializer, $conversion);
 				}
 				elseif ($source instanceof ast_try_statement) $this->block_statements($source->finalizer);
 				elseif ($source instanceof ast_throw_statement
