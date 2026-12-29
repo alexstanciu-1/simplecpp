@@ -2777,12 +2777,15 @@ release inventories remain open.
 
 - Complete the agreed Simple C++ selector catalog path, including ordinary
   publication, typed projection access, encode, traversal, and row binding.
-  The existing selected decode and encode witnesses qualify subsets.
-  The native bridge decision remains separate.
+  Alpha approved enabling the existing manifest generator on library roots
+  with pinned generation inputs and failed-edit recovery. The existing
+  selected decode and encode witnesses qualify subsets. The nominal typed
+  archive contract and any native bridge decision remain separate.
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. The checked sparse
-  receipt covers the source provider. Detached sparse archives and general
-  managed worker layouts still need qualification or a scope decision.
+  receipt covers the source provider. Alpha approved the detached
+  `SparseProbe<int,int>` slice and read-only `vector<string>` worker segments.
+  Both await installed qualification.
 - Attach exact installed evidence to all required rows in the
   [support evidence index](runtime_2_support_evidence.md). Hosted Wide
   smoke passes. Clean-host dependency discovery and deployment remain open.

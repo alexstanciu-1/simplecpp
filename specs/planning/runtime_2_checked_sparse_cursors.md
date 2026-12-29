@@ -72,12 +72,25 @@ linking the extracted provider methods into consumers prepared with that
 source reproduced `5:15` in Debug and Release. This verifies physical linkage
 and leaves installed archive type admission open.
 
-The proposed first archive contract would cover the verified integer-pair
-`SparseProbe<int,int>` specialization. The selected generation would bind the
-physical shape and the four checked traversal entries before lowering
-accepts them as cursor facts. The archive would remain an ordinary pinned
-link input with a validated provider receipt. This contract is awaiting
-Alpha review.
+Alpha approves a detached archive for the verified `SparseProbe<int,int>`
+specialization. The receipt must bind the ordinary pinned archive generation
+to the concrete specialization, physical shape, four checked traversal
+entries, and owner copy and drop operations. Preparation verifies those facts
+before common lowering uses them. The archive witness must run in installed
+LLVM 2 Debug and Release with the provider source removed. It must cover
+by-value snapshots and alias mutation through borrowed traversal, including
+removal, slot reuse, relocation, and reset. A mismatched receipt must preserve
+the warm executable and manifest. Restoring the verified generation must
+recover the application.
+
+The current source-provider control on the corrected Core SDK at compiler
+`3038b78c232d94bce22050ea78b14adf0e47b0c2` uses source publication
+`c4a7b86df57326c13761f15fcc096fb577f42d2fb01d16d116d13ec234ac0b7e`.
+Both installed modes matched the nine synchronous cases against both native
+previews. Seven snapshot and five alias-mutation allocation denials per mode
+left zero counted live allocations under ASan and UBSan, with leak detection
+disabled. The existing installed provider integrity, edit, and restoration
+controls also passed. This is the source control for the detached archive.
 
 ## Ordinary synchronous PHS traversal
 
