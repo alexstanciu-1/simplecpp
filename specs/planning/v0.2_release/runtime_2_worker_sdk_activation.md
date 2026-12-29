@@ -80,29 +80,18 @@ continued to run its plain app with the selected cooperative archive missing
 or corrupted and denied its async app. The original async build recovered
 after restoration.
 
-For Alpha, the existing explicit command runs immediately after staging a
-disposable SDK and before making it available to applications. An installer
-option such as `--threaded-workers`, orthogonal to the boxed, Wide and
-cooperative selectors, could invoke the very same trusted publisher before
-the final protected SDK rename and record the selected archive and profile
-pins. That would deliberately retain current strictness within the selected
-SDK. A normal app would use `scpp build` or `scpp run` with its ordinary
-manifest and no private flags. With the feature unavailable on stock
-installs, release material should tie the larger R04 claim to that selected
-profile.
+Alpha approves a `--threaded-workers` installer option with on-demand
+archive validation. Use the existing trusted publisher before the atomic
+SDK rename and record the selected archive and profile pins. Applications
+use `scpp build` or `scpp run` with their ordinary manifests.
 
-For a later stock default, prefer verification on demand using a
-cooperative-style trusted selection. Keep the existing worker interface
-and collection/target closure validation, and separate its selected
-capability from ordinary eager module graph loading. The emitted worker
-service requirement should trigger verification and a pinned archive link,
-including revalidation on reuse. A worker-free app should continue to build
-without the archive while an affected worker app should report the integrity
-error and retain the prior build. This changes selection and verification
-timing, independently of the scheduler and segment ABI. Keeping strict
-ordinary module semantics in a later default is also possible if the
-release explicitly requires worker package integrity for all applications.
-No installer or default policy was changed for this comparison.
+Keep the existing worker interface and collection/target closure checks.
+The emitted worker service requirement triggers verification and a pinned
+archive link, including on reuse. A worker-free application continues to
+build with the archive missing or corrupted. A worker application reports
+the integrity error and retains its prior build. The change concerns SDK
+selection and verification timing. The existing scheduler and segment ABI
+apply. The production default remains a separate release decision.
 
 [Core and Wide comparison](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/matrix.log) ·
 [Cooperative damage control](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/cooperative.log) ·
