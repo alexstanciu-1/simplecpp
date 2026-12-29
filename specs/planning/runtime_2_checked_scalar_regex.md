@@ -347,13 +347,25 @@ agree with the matching native preview operations, including an engine error
 after an earlier hit, ordered name aliases, duplicates, and the difference
 between a miss and an empty match.
 
+The packed-history SDK publishes PHP single `preg_match` with an exact
+writable `mixed` destination across its three-, four-, and five-argument
+forms. Its ordinary archive uses the existing boxed reference and
+falseable integer result. This profile preserves the preview's unflagged
+numbered keys followed by PCRE2 name-table aliases. With capture
+modifiers, names precede their decimal group keys and duplicate names
+keep their last participating capture. Offsets and absent captures use
+packed pairs and null cells according to the flags. The provider stages
+the complete box before assignment, clears on a miss or regex error,
+and preserves the prior box on flag validation failure. The publisher
+selects this profile only for the packed-history SDK.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument `preg_match_all` form and boxed `preg_match` and `preg_match_all` outputs. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument `preg_match_all` form and boxed `preg_match_all` outputs. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep and filter, including ordered filter rules. |
+| Collections | Boxed PHP grep and filter, including ordered filter rules. Their preview `result_or_false<mixed>` carrier is unavailable in the installed boxed SDK. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.

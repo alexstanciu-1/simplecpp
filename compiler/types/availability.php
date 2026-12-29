@@ -102,6 +102,7 @@ final class type_availability
 		'preg_split' => 'regex_split',
 	];
 	private const array REGEX_PREG_VARIANTS = [
+		'mixed' => 'preg_match_boxed',
 		'hash<string,string>' => 'preg_match_named',
 		'vector<nullable<string>>' => 'preg_match_nullable_numbered',
 		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
@@ -1735,10 +1736,12 @@ final class type_availability
 	}
 
 	/** Supply a prepared PHP variant only for its public source binding and exact output. */
-	public function preg_output_variant(runtime_function $source, library_collection $output): ?runtime_function
+	public function preg_output_variant(runtime_function $source, library_collection|inline_box_type_definition $output): ?runtime_function
 	{
 		$name = $source->name();
 		if ($source !== ($this->runtime_regex[$name][0] ?? null)) return null;
+		if ($output instanceof inline_box_type_definition
+			&& ($name !== 'preg_match' || $output !== type_registry::resolve('mixed'))) return null;
 		$key = Library_Regex_Fixed_Order::role($name, $output->name) ?? self::REGEX_PREG_VARIANTS[$output->name] ?? null;
 		$target = $key !== null ? ($this->runtime_regex[$key][0] ?? null) : null;
 		return $target?->name() === $name ? $target : null;
@@ -2008,7 +2011,7 @@ final class type_availability
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_match_nullable_numbered', 'preg_match_nullable_named',
 				'preg_match_offset_numbered', 'preg_match_offset_named',
-				'preg_match_nullable_offset_numbered', 'preg_match_nullable_offset_named',
+				'preg_match_nullable_offset_numbered', 'preg_match_nullable_offset_named', 'preg_match_boxed',
 				'preg_match_all_offset_numbered', 'preg_match_all_offset_named_rows', 'preg_match_all_offset_named_columns',
 				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
 				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',

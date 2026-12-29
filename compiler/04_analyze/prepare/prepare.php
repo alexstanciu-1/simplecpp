@@ -3944,8 +3944,9 @@ final class Preparation
 			$local = $output instanceof ast_name_expression && !$output->constant_only ? $this->find_local($output->name) : null;
 			if ($local !== null) {
 				$type = $local->type_def();
-				$collection = library_collection::authored($type) ?? library_collection::authored_nullable_regex_row($type);
-				if ($collection !== null) $runtime = $availability->preg_output_variant($runtime, $collection) ?? $runtime;
+				$storage = library_collection::authored($type) ?? library_collection::authored_nullable_regex_row($type)
+					?? ($type instanceof inline_box_type_definition ? $type : null);
+				if ($storage !== null) $runtime = $availability->preg_output_variant($runtime, $storage) ?? $runtime;
 			}
 		}
 		$prepared_php_callback = null;

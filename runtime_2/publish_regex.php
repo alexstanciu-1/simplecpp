@@ -41,10 +41,12 @@ try {
 	$prepared = "$work/package";
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
+	$manifest = __DIR__ . '/regex/' . (inline_box_type_definition::has_private_packed_history()
+		? 'module_packed_history.json' : 'module.json');
 	$config->bind_sdk($facts, $prepared);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $archive) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $archive, $manifest) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		$session = $libraries->session(__DIR__ . '/regex/module.json', $work);
+		$session = $libraries->session($manifest, $work);
 		$session->type_availability->bind_runtime_regex_engine();
 		$session->entry->dependencies['runtime-regex-pcre2'] = new module('runtime-regex-pcre2', $work, artifacts: [$archive]);
 		return $libraries->publish($session, $work, $prepared);

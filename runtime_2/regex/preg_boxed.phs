@@ -1,0 +1,91 @@
+namespace regex;
+
+function make_preg_boxed_plain_row(const string &$snapshot, const string &$subject, int $bytes, int $stride): mixed {
+    $row mixed = [];
+    for ($at = 0; $at < $bytes; $at += 16) {
+        $row[$at >> 4] = capture_text($snapshot, $subject, $at);
+    }
+    // This preview overload applies names in PCRE2 table order after all numbered cells.
+    $size = strlen($snapshot);
+    for ($at = $bytes; $at < $size; $at += $stride) {
+        $capture = capture_name_group($snapshot, $at) << 4;
+        $name = capture_name($snapshot, $at, $stride);
+        $row[$name] = $capture < $bytes ? capture_text($snapshot, $subject, $capture) : "";
+    }
+    return move($row);
+}
+
+function preg_boxed_cell(const string &$pairs, const string &$subject, int $at, int $start, int $flags): mixed {
+    $value mixed = null;
+    if ($start >= 0) {$value = capture_text($pairs, $subject, $at);}
+    else if (($flags & 512) === 0) {$value = "";}
+    if (($flags & 256) === 0) {return move($value);}
+
+    $pair mixed = [];
+    $pair[] = $value;
+    $pair[] = $start;
+    return move($pair);
+}
+
+function make_preg_boxed_flagged_row(const string &$pairs, const string &$subject, int $bytes, int $groups,
+                                    const hash<string,int> &$aliases, int $flags): mixed {
+    $row mixed = [];
+    $written hash<int,string> = [];
+    for ($group = 0; $group < $groups; ++$group) {
+        $at = $group << 4;
+        $start = $at >= $bytes ? -1 : capture_offset($pairs, $at);
+        $value = preg_boxed_cell($pairs, $subject, $at, $start, $flags);
+        if ($aliases->has($group)) {
+            $name = $aliases[$group];
+            if (!$written->has($name)) {
+                $written[$name] = 1;
+                $row[$name] = $value;
+            } else if ($start >= 0) {
+                $row[$name] = $value;
+            }
+        }
+        $row[$group] = $value;
+    }
+    return move($row);
+}
+
+export function preg_boxed_from(const string &$pattern, const string &$subject, mixed &$matches,
+                                int $flags, int $offset): result_or_false<int> {
+    \regex_require_plain_match_flags(($flags & 768) === $flags);
+    if (($flags & 512) !== 0) {
+        $pairs = "";
+        $declared = 0;
+        $aliases hash<string,int> = [];
+        take($hits, $ok) = single_nullable_snapshot($pattern, $subject, $offset, true, $pairs, $declared, $aliases);
+        if (!$ok) {
+            $matches = [];
+            return false_sentinel;
+        }
+        $matches = make_preg_boxed_flagged_row($pairs, $subject, strlen($pairs), $declared, $aliases, $flags);
+        return $hits;
+    }
+
+    $status = 0;
+    $bytes = 0;
+    $stride = 0;
+    $snapshot = named_snapshot($pattern, $subject, $offset, $status, $bytes, $stride);
+    if ($status !== 0) {
+        $matches = [];
+        return false_sentinel;
+    }
+    if ($flags === 0) {
+        $matches = make_preg_boxed_plain_row($snapshot, $subject, $bytes, $stride);
+    } else {
+        $aliases = capture_names_by_group($snapshot, $bytes, $stride);
+        $matches = make_preg_boxed_flagged_row($snapshot, $subject, $bytes, $bytes >> 4, $aliases, $flags);
+    }
+    return $bytes === 0 ? 0 : 1;
+}
+
+export function preg_boxed_flags(const string &$pattern, const string &$subject, mixed &$matches, int $flags): result_or_false<int> {
+    return preg_boxed_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_boxed(const string &$pattern, const string &$subject, mixed &$matches): result_or_false<int> {
+    return preg_boxed_from($pattern, $subject, $matches, 0, 0);
+}

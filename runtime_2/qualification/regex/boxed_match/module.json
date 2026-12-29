@@ -1,0 +1,6 @@
+{
+    "name": "regex_boxed_match_probe",
+    "entry": "main.phs",
+    "sources": ["main.phs"],
+    "dependencies": {"runtime": {"modules": ["regex"]}}
+}
