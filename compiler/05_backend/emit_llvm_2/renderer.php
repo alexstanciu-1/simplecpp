@@ -627,9 +627,8 @@ final class Llvm2_Renderer
 			return "  $id = add i64 $cap, 0\n  $id.valid = icmp $comparison i64 $id, 0\n"
 				. $this->checked("$id.valid", $diagnostic);
 		}
-		if ((in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
-			&& in_array($args[0]->type, ['text_builder', 'string_parts_builder'], true))
-			|| ($step->op === scalar_opcode::collection_assign && $args[0]->type === 'string_parts_builder')) {
+		if (in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace], true)
+			&& in_array($args[0]->type, ['text_builder', 'string_parts_builder'], true)) {
 			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, '%builder.' . $this->next++);
 		}
 		if ($step->op === scalar_opcode::call) {
