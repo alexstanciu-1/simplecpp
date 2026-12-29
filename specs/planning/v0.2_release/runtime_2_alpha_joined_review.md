@@ -1361,8 +1361,30 @@ slot. Reads and whole-value assignments agree with native across three
 source units. The installed ASan, UBSan and LeakSanitizer replay reports
 zero live blocks on normal exit and all 28 allocation denials after the
 defining unit's retirement. Sixteen reached denials preserve the previously
-published value. Computed static mutations remain a separate slice.
+published value.
 [Static slot evidence](../runtime_2_boxed_sdk_installation.md#named-static-dynamic-slots)
+
+On `679d9691a`, the shared path planner accepts computed writes to a named
+static `dynamic` slot. The installed Debug and Release replay matches native
+for direct assignment, compounds, updates and append. A checked write-back
+after RHS rebinding preserves the replacement if its leaf is missing.
+[Computed static qualifier](../../../runtime_2/qualification/boxed_json/static_computed_check.py)
+
+On `2024cea52`, PHP boxed concatenation returns an ordinary string. The
+joined replay matched twelve PHP cases, two C++ and JS arithmetic controls,
+and five rejected peers in both installed modes. The worker's separate
+sanitized replay denied all eight allocations per mode with zero live
+blocks. Failure of either append preserved the caller's prior destination.
+[Concatenation qualifier](../../../runtime_2/qualification/boxed_concat/check.py)
+
+The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
+on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
+covered typed options, boxed options, counted file data and header history.
+MySQLi covered packed and associative fetch, retained mixed inputs,
+packed dynamic execution and streaming, including the General cursor API.
+Both checks verified the selected archive and prior generation controls.
+The full published matrix still needs replay on the eventual frozen pin.
+[Wide coverage inventory](runtime_2_r05_wide_queue.md#remaining-wide-selection)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
