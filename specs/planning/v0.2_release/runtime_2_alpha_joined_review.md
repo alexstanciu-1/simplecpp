@@ -2842,6 +2842,31 @@ probe demonstrates the actual compiler invocations for an ordinary installed
 Core application. The broader retained frontend and independent-provider
 release inventories remain open.
 
+### Installed retained frontend and mixed-source replay
+
+On the `1e6095413` Wide stage, an ordinary JS/PHS application used the
+installed JSON archive to encode counted text. Cold and fresh builds each
+compiled 11 LLVM units. A same-size JS edit at unchanged mtime recompiled
+only `label.js`. A rejected edit invoked no compiler or linker and
+preserved the previous output and generation. Rewind matched a fresh build
+in both Debug and Release. The actual child invocations used IR and
+linking, with no application C++ frontend or fallback.
+
+The private retained PHP probe failed on that stage because the frontend
+collected only application source ASTs and omitted installed collection
+units. Joined `78589cceb` uses the ordinary frontend unit inventory in
+both collection paths. A private copy of the exact 340-input Wide SDK
+passed in Debug and Release. A cold build prepared 29 bodies. A no-op
+reused all 29 and emitted no units. A same-size JS edit at an unchanged
+recent timestamp prepared one body and reused 28. A rejected edit
+preserved the previous LLVM manifest and executable, and rewind matched
+fresh LLVM and native outputs byte for byte. The retained frontend still
+uses its own timestamp confirmation policy. The ordinary launcher uses
+its independent on-disk bundle policy and has no resident service enabled
+by this change.
+[Retained qualifier](../../../runtime_2/qualification/retained_wide.php) ·
+[Joined WSL evidence](/tmp/scpp-r2-retained-joined.ATRlfzSL)
+
 ## Remaining Alpha gates
 
 - The [R05 package replay](runtime_2_r05_distribution.md) found and repaired
