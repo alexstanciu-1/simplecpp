@@ -116,7 +116,9 @@ def check_nullable_hash(launcher, work, archives):
 
 
 def verify(sdk, work):
-    script = (sdk / 'legacy_generics.sh').read_text()
+    # The released SDK omits producer-side test fixtures.
+    fixture = Path(__file__).resolve().parents[2] / 'compiler/tests/compiler_capabilities/libraries/generics.sh'
+    script = fixture.read_text()
     launcher = sdk / 'scpp'
     work.mkdir(parents=True)
     provider, relay, app = (work / name for name in ('lib', 'relay', 'app'))
