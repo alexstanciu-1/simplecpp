@@ -111,6 +111,7 @@ final class Lowered_Callables
 		$inputs = [];
 		$types = [];
 		$owners = [];
+		$authored_int_pack = false;
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		$managed_callback = $closure && Type_Resolution::managed_record_callback($type);
 		foreach ($type->inputs as $i => $input) {
@@ -138,6 +139,7 @@ final class Lowered_Callables
 				&& $input->declaration->method('__destruct') === null) {
 				$types[$i] = 'r_' . Lowered_Declarations::symbol($input->name);
 				$inputs[] = 'snapshot';
+				if ($pack_record) $authored_int_pack = $local_closure && Type_Resolution::authored_int_pack($input);
 				continue;
 			}
 			if ($closure && $type->input_mode($i) === passing_mode::value && Scalar_Function_Lowering::callback_snapshot($input)) {
@@ -211,7 +213,7 @@ final class Lowered_Callables
 			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result),
 			synchronous_named_callback: !$closure && (self::synchronous_named($type, collections: true)
-				|| self::synchronous_unique_reference($type) || self::synchronous_scalar_editor($type)));
+				|| self::synchronous_unique_reference($type) || self::synchronous_scalar_editor($type)), authored_int_pack: $authored_int_pack);
 	}
 }
 
@@ -356,7 +358,8 @@ trait Lowered_Closures
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
 			variadic: $contract->variadic, owner_payloads: $contract->owner_payloads,
 			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result,
-			native_result_storage: $contract->native_result_storage, lexical_owner_closure: $lexical_owner_closure);
+			native_result_storage: $contract->native_result_storage, lexical_owner_closure: $lexical_owner_closure,
+			authored_int_pack: $contract->authored_int_pack);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
@@ -398,6 +401,13 @@ trait Lowered_Closures
 			&& $contract->variadic === null && $contract->output === 'unique' && $contract->owner_result()) return true;
 		if (!$type->has_capture && !$contract->void && $contract->owner_payloads !== []
 			&& in_array($contract->output, ['i64', 'shared'], true) && Lowered_Callables::synchronous_named($type->signature)) return true;
+		if ($contract->authored_int_pack && $type->signature->result === type_int64::instance() && $contract->return_origin === null
+			&& !$type->has_borrow && $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null
+			&& $e->parent->initializer === $e) {
+			return array_all(array_slice($type->signature->inputs, 0, $contract->variadic),
+				static fn(type_definition $input, int $i) => $input === type_int64::instance() && $contract->inputs[$i] === 'value')
+				&& array_all($e->captures, static fn(ast_closure_capture $capture) => $capture->type_def() === type_int64::instance());
+		}
 		if (!$contract->void && ($contract->output !== 'i64' || $contract->return_origin !== null)) return false;
 		if ($captures !== []) {
 			return $contract->inputs === []

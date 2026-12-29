@@ -4787,7 +4787,10 @@ final class Preparation
 				? ($expected?->inputs[$index] ?? $transform_element ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires an explicit parameter type without a callback context'))
 				: Type_Resolution::signature($syntax, $this->symbols, $function, $this->dependencies, watcher: $this->owner);
 			if ($type !== null) Type_Resolution::require_parameter($type, $parameter);
-			if ($index === $variadic) Function_Preparation::require_pack_type($parameter, $type);
+			if ($index === $variadic && !($expected === null && $lambda->source()->flavor === flavor::php
+				&& $parameter->mode === passing_mode::value && Type_Resolution::authored_int_pack($type))) {
+				Function_Preparation::require_pack_type($parameter, $type);
+			}
 			if ($parameter->mode === passing_mode::readonly_reference && $type === type_void::instance()) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
