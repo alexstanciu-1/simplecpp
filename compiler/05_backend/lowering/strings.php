@@ -474,6 +474,8 @@ trait Lowered_String_Output
 			$init = null;
 		} elseif ($expr instanceof ast_index_expression && self::string_hash($expr->receiver->type_def())) {
 			$init = $this->native_collection_call($expr->receiver, 'at', $expr->index, $place);
+		} elseif (($segment = $this->segment_text_operand($expr)) !== null) {
+			$init = new lowered_string_transfer(string_transfer::copy, $place, $segment);
 		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() === type_vector_string::instance()) {
 			$vector = $this->string_vector_operand($expr->receiver, false);
 			$this->function->define(scalar_opcode::vector_read_string, [$vector, $this->value($expr->index), $place]);
@@ -587,6 +589,14 @@ trait Lowered_String_Output
 		return new scalar_place($slot->name, 'string');
 	}
 
+	/** Lend a live text slot to an immediate read. Owning uses copy through ordinary text transfer. */
+	private function segment_text_operand(ast_expression $expr): ?scalar_place
+	{
+		if (!$this->function->signature->caller_vector_segment || !$expr instanceof ast_index_expression
+			|| !($type = $expr->receiver->type_def()) instanceof segment_type || !$type->reads_vector_text()) return null;
+		return $this->reference($expr);
+	}
+
 	/** Stabilize a temporary receiver until its checked read completes. */
 	private function string_byte(ast_index_expression $expr): int|string
 	{
@@ -611,7 +621,8 @@ trait Lowered_String_Output
 			});
 			return $this->function->load($out);
 		}
-		$read = fn() => $this->function->define(scalar_opcode::string_at, [$this->string_operand($expr->receiver, $conversion), $this->value($expr->index)]);
+		$read = fn() => $this->function->define(scalar_opcode::string_at,
+			[$this->segment_text_operand($expr->receiver) ?? $this->string_operand($expr->receiver, $conversion), $this->value($expr->index)]);
 		if ($expr->receiver instanceof ast_name_expression) return $read();
 		$result = $this->function->place();
 		$this->scoped(fn() => $this->function->store($result, $read()));

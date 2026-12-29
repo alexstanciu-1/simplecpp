@@ -378,13 +378,15 @@ final class Function_Preparation
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Segment requires an ordinary free-function parameter');
 					}
 					$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
-					if ($element === null || !thread_access::segment_element($element)) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
+					if ($element === null) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
 					$key = $hash ? Type_Resolution::signature($key_syntax, $symbols, $declaration, $dependencies, watcher: $watcher) : null;
 					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
 						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
 					$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
-					$record_grants = $declaration->root()->type_availability->runtime_worker_batch;
-					if ($caller_segment && !$parameter_type->is_caller_grant($record_grants)) {
+					if (!thread_access::segment_element($element) && !($caller_segment && $worker_pool && $parameter_type->reads_vector_text())) {
+						throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
+					}
+					if ($caller_segment && !$parameter_type->is_caller_grant($worker_pool)) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), $record_grants
 							? 'Caller job requires a supported vector or hash segment'
 							: 'Caller job requires a vector segment of int');

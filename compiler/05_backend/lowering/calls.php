@@ -568,7 +568,9 @@ trait Scalar_Calls
 			}
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
-				$size = $this->function->define(scalar_opcode::string_size, [$this->string_operand($site->arguments[0], $site->conversion(0))]);
+				$input = $site->arguments[0];
+				$owner = $this->segment_text_operand($input) ?? $this->string_operand($input, $site->conversion(0));
+				$size = $this->function->define(scalar_opcode::string_size, [$owner]);
 				$this->function->store($result, $size);
 			});
 			return $this->function->load($result);

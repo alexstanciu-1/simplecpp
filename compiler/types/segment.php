@@ -38,12 +38,18 @@ final class segment_type extends type_definition implements python_index_read_ty
 		return 'scpp::mt::segment';
 	}
 
-	/** The installed pool lends qualified hash and vector layouts for isolated inline values. */
+	/** This borrowed text surface is limited to dense read-only vectors. */
+	public function reads_vector_text(): bool
+	{
+		return $this->read_only && $this->key === null && $this->element === type_string::instance();
+	}
+
+	/** The installed pool lends qualified hash and vector layouts. */
 	public function is_caller_grant(bool $worker_pool = false): bool
 	{
 		if ($this->key !== null && (!$worker_pool || !in_array($this->key, [type_int64::instance(), type_string::instance()], true))) return false;
 		return self::caller_vector_element($this->element, $worker_pool)
-			|| ($worker_pool && (thread_access::transferable($this->element) || self::caller_payload_enum($this->element)
+			|| ($worker_pool && ($this->reads_vector_text() || thread_access::transferable($this->element) || self::caller_payload_enum($this->element)
 				|| (thread_access::segment_element($this->element) && Element_Provider::scalar_union_slot($this->element) !== null)));
 	}
 
