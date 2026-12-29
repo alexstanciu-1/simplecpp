@@ -495,10 +495,14 @@ final class Llvm2_Renderer
 				$text .= "  %$place->name = alloca $type, align {$nullable['alignment']}\n";
 				continue;
 			}
+			if (str_starts_with($place->type, 'ref_')) {
+				$text .= "  %$place->name = alloca ptr, align 8\n";
+				continue;
+			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type)
 				?? (lowered_word_result::tryFrom($place->type) === null ? null : '{i64, i64}') ?? match ($place->type) {
 				'i64', 'u64', 'f64', 'pending' => 'i64',
-				'shared', 'weak', 'unique', 'ref_unique', 'file_link', 'exception' => 'ptr',
+				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string', 'result_mixed', 'result_dynamic' => $this->indirect_result_type($place->type),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'text_builder' => $this->buffer_type($this->builder_key()),
@@ -575,7 +579,7 @@ final class Llvm2_Renderer
 				$open = false;
 			} elseif ($step instanceof scalar_store) {
 				$value = self::operand($step->value);
-				if ($step->place->type === 'ref_unique') {
+				if (str_starts_with($step->place->type, 'ref_')) {
 					$text .= "  store ptr $value, ptr %{$step->place->name}\n";
 				} elseif (isset($this->records[$step->place->type])) {
 					$type = $this->record_type($this->records[$step->place->type]);
@@ -585,7 +589,7 @@ final class Llvm2_Renderer
 					$text .= "  $tmp = trunc i64 $value to $width\n  store $width $tmp, ptr %{$step->place->name}\n";
 				} else $text .= '  store i64 ' . $value . ", ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_load) {
-				if ($step->place->type === 'ref_unique') {
+				if (str_starts_with($step->place->type, 'ref_')) {
 					$text .= "  %$step->result = load ptr, ptr %{$step->place->name}\n";
 				} elseif (isset($this->records[$step->place->type])) {
 					$type = $this->record_type($this->records[$step->place->type]);
