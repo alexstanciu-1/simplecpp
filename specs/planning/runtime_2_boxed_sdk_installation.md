@@ -52,13 +52,39 @@ observed stops on the selected installation.
 | `boxed_elements.phs` | Standalone `mixed` has no generic value transport |
 | `boxed_elements_buffer.phs`, `boxed_elements_collections.phs` | Standalone `mixed` fails implicit Element for `buffer` and `vector`. The record-field fixture `boxed_elements_records.phs` runs and prints `caughtrecords`. |
 | `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
-| `boxed_float_extraction` and checked `int16` with `runtime::numeric` | Checked float64 and int16 extraction unavailable |
+| `boxed_conversions.py` | The full workload next reaches explicit conversion between boxed families. The float and narrow-integer extraction paths are qualified below. |
 | `boxed_policies.phs` | Computed dynamic member at line 11 |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
 
 Full frozen semantic, performance, and failure qualification remain promotion
 gates.
+
+## Checked boxed scalar extraction
+
+The opt-in packed-history SDK admits the published `mixed` and `dynamic`
+numeric extraction paths. Explicit and typed extraction reuse the
+canonical integer and float conversions. Narrow signed and unsigned
+destinations use the existing checked range rule after normalization.
+Assignment still requires the destination kind, and the preview's
+unsupported implicit assignment to a narrow integer remains denied.
+Wrong kinds raise `boxed_scalar_kind`. A reached out-of-range conversion
+raises `integer_cast_out_of_range` before replacing the destination.
+
+The [focused qualifier](../../runtime_2/qualification/boxed_implicit/checked_numeric.py)
+replays the unchanged `boxed_float_extraction` fixture and nine
+`runtime::numeric` cases in native preview and installed Debug and Release.
+The float fixture preserves signed zero through optional return and
+covers typed locals, fields, constructor and function arguments, and
+vector elements. The integer witness covers signed int16 endpoints,
+single evaluation and rollback, float truncation, missing and wrong kinds,
+and the existing byte, int8, int32, uint16, and uint32 rules. Rebuilt SDK
+runtime packages were byte-identical to the previous selection.
+
+The complete native `boxed_conversions.py` workload passes. The installed
+workload advances to its explicit `dynamic` to `mixed` conversion on line 18.
+Family conversion, broader boxed operations and default activation remain
+separate work.
 
 ## PHP positional lists and canonical vector casts
 

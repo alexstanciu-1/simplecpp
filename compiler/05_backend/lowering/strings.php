@@ -251,7 +251,7 @@ trait Lowered_String_Output
 			$box = $interpolation && $type instanceof literal_key_interpolation_type && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
 				? $this->boxed_interpolation_entry($input, $type) : $this->box_operand($input);
 			if ($type instanceof inline_box_type_definition && in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true)) {
-				return $this->implicit_box_extraction($place, $box, value_kind::string, $conversion);
+				return $this->checked_box_extraction($place, $box, value_kind::string, $conversion);
 			}
 			$arguments = [new lowered_runtime_argument($type->name, $box)];
 			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];

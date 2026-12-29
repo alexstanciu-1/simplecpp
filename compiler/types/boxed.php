@@ -633,9 +633,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function admits_extraction(type_definition $target, conversion_context $context): bool
 	{
-		if ($this->name === 'dynamic' && self::has_private_packed_history()
-			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment], true)) {
-			return in_array($target, [type_int64::instance(), type_float64::instance(), type_string::instance()], true);
+		if (self::has_private_packed_history()
+			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment, conversion_context::explicit_cast], true)) {
+			if ($target === type_float64::instance() || $target === type_int64::instance()) return true;
+			if (self::integer_input($target)) return $context !== conversion_context::assignment;
+			if ($this->name === 'dynamic' && $target === type_string::instance()) return true;
 		}
 		return in_array($target->name, type_registry::INLINE_BOXED_SCALARS['extraction'][$context->name] ?? [], true);
 	}

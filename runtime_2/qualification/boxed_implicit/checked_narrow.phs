@@ -1,0 +1,35 @@
+function to_narrow(dynamic $value): int16 { return $value; }
+function once(int &$calls): mixed { ++$calls; return 32768; }
+$mode = cli_argc() - 1;
+if ($mode === 1) {
+    $old int16 = -71;
+    $calls int = 0;
+    try { $old = (int16)once($calls); }
+    finally { echo $calls, ":", (int)$old; }
+    return 17;
+}
+if ($mode === 2) { $boxed dynamic = "2"; $bad int16 = $boxed; return 18; }
+if ($mode === 3) { $boxed dynamic = -32769; $bad int16 = $boxed; return 19; }
+if ($mode === 4) { $boxed mixed = 32768.25; $bad int16 = $boxed; return 20; }
+if ($mode === 5) { $boxed dynamic = null; $bad int16 = $boxed; return 21; }
+if ($mode === 6) { $boxed mixed = -1; $bad uint16 = $boxed; return 22; }
+if ($mode === 7) { $boxed dynamic = 4294967296; $bad uint32 = (uint32)$boxed; return 23; }
+if ($mode === 8) { $boxed dynamic = 1.25e50; $bad int16 = $boxed; return 24; }
+$min mixed = -32768;
+$max dynamic = 32767;
+$a int16 = $min;
+$b int16 = (int16)$max;
+$floating mixed = -32768.75;
+$c int16 = $floating;
+$truth dynamic = true;
+$d int16 = (int16)$truth;
+$read dynamic = 713;
+echo (int)$a, ":", (int)$b, ":", (int)$c, ":", (int)$d, ":", (int)to_narrow($read), "|";
+$small mixed = -128; $signed_byte int8 = $small;
+$full_byte dynamic = 255; $unsigned_byte byte = (byte)$full_byte;
+$whole_word mixed = -2147483648; $signed_word int32 = (int32)$whole_word;
+$half_word dynamic = 65535; $unsigned_half uint16 = $half_word;
+$max_word mixed = 4294967295; $unsigned_word uint32 = (uint32)$max_word;
+$negative_fraction dynamic = -0.75; $zero byte = $negative_fraction;
+echo (int)$signed_byte, ":", (int)$unsigned_byte, ":", (int)$signed_word, ":",
+     (int)$unsigned_half, ":", (int)$unsigned_word, ":", (int)$zero;

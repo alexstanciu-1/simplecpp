@@ -1187,8 +1187,14 @@ trait Lowered_Boxes
 	/** Use the exact destination and context selected by preparation, including range checks. */
 	private function unbox_word(scalar_place $destination, type_definition $target, type_definition $type, scalar_place $box, int $conversion): void
 	{
-		if ($type instanceof inline_box_type_definition && $conversion !== value_conversion::unbox_explicit) {
-			$this->function->instructions[] = $this->implicit_box_extraction($destination, $box, $target->scalar_kind(), $conversion);
+		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()) {
+			$narrow = Lowered_Declarations::subword_integer($target);
+			$normalized = $narrow ? $this->function->place() : $destination;
+			$this->function->instructions[] = $this->checked_box_extraction($normalized, $box, $target->scalar_kind(), $conversion);
+			if ($narrow) {
+				$word = $this->integer_instruction(scalar_opcode::checked_integer, $target, $this->function->load($normalized));
+				$this->function->store($destination, $word);
+			}
 			return;
 		}
 		$expression = $target->lower_cpp_conversion($conversion, 'input', source_type: $type);
@@ -1197,11 +1203,12 @@ trait Lowered_Boxes
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination, $target->scalar_kind() === value_kind::floating);
 	}
 
-	private function implicit_box_extraction(scalar_place $out, scalar_place $source, value_kind $target, int $conversion): lowered_runtime_call
+	private function checked_box_extraction(scalar_place $out, scalar_place $source, value_kind $target, int $conversion): lowered_runtime_call
 	{
 		$context = match ($conversion) {
 			value_conversion::unbox_typed => conversion_context::typed_destination,
 			value_conversion::unbox_assignment => conversion_context::assignment,
+			value_conversion::unbox_explicit => conversion_context::explicit_cast,
 		};
 		return new lowered_runtime_call('boxed.extract', '', [new lowered_runtime_argument($source->type, $source)], $out,
 			box_plan: new lowered_box_plan(kind: $target, extraction: $context));

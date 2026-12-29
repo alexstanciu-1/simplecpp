@@ -173,7 +173,7 @@ trait Llvm2_Inline_Boxes
 			. "  store %boxed.value $id, ptr $out\n";
 	}
 
-	/** Typed binding allows numeric promotion, while assignment requires the destination kind. */
+	/** Checked conversion accepts numeric peers where preparation permits them. */
 	private function private_boxed_extract(lowered_runtime_call $step, string $id, scalar_place $source): string
 	{
 		$context = $step->box_plan?->extraction;
@@ -183,22 +183,22 @@ trait Llvm2_Inline_Boxes
 			value_kind::string => 'string',
 			default => throw new \LogicException('Unqualified Runtime 2 boxed extraction type'),
 		};
-		if (!inline_box_type_definition::has_private_packed_history() || $source->type !== 'dynamic'
-			|| !in_array($context, [conversion_context::typed_destination, conversion_context::assignment], true)
-			|| $step->result === null) throw new \LogicException('Unqualified Runtime 2 implicit boxed extraction');
+		if (!inline_box_type_definition::has_private_packed_history() || $context === null || $step->result === null) {
+			throw new \LogicException('Unqualified Runtime 2 boxed extraction');
+		}
 		$slot = self::operand($source);
-		$typed = $context === conversion_context::typed_destination;
+		$convert_numeric = $context !== conversion_context::assignment;
 		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
 		$this->private_boxed_tables();
 		$out = self::operand($step->result);
-		if ($typed && $target === 'int64') {
+		if ($convert_numeric && $target === 'int64') {
 			return $this->inline_box_to_int('%boxed.value', $slot, $id, $tags) . "  store i64 $id, ptr $out\n";
 		}
 		$text = "  $id.value = load %boxed.value, ptr $slot\n"
 			. "  $id.tag = extractvalue %boxed.value $id.value, 0\n"
 			. "  $id.word = extractvalue %boxed.value $id.value, 1\n"
 			. "  $id.same = icmp eq i64 $id.tag, {$tags[$target]}\n";
-		if ($typed && $target === 'float64') {
+		if ($convert_numeric && $target === 'float64') {
 			return $text . "  $id.integer = icmp eq i64 $id.tag, {$tags['int64']}\n"
 				. "  $id.boolean = icmp eq i64 $id.tag, {$tags['bool_t']}\n"
 				. "  $id.integral = or i1 $id.integer, $id.boolean\n  $id.accepted = or i1 $id.same, $id.integral\n"
