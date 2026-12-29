@@ -115,6 +115,7 @@ final class Library_Record
 			$projection = $api['projection'];
 			$providers = match ([$api['result'], array_values($api['parameters']), $api['uses'], $projection['mutates_receiver']]) {
 				['int', [], [], false] => [],
+				['void', [], [], true] => ['layout0'=>[0, 'buffer']],
 				[$binder, [], [], false] => $element + $member,
 				[$binder, [['int', 'value']], [], false] => $element + ['dword'=>['word', 'element']] + $member,
 				['void', [[$binder, 'value']], ['insert'=>true], true] => $element + $member + ['transfer0'=>[0, 'transfer']],

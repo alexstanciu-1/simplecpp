@@ -26,3 +26,33 @@ function inspect_get(bool $empty_input): void {
     }
     echo "held|", $prior->id, "|";
 }
+
+function inspect_clear(): void {
+    $rows Box<shared<Tracked>>;
+    {
+        $first shared<Tracked> = new Tracked();
+        $first->id = 3;
+        $second shared<Tracked> = new Tracked();
+        $second->id = 4;
+        $third shared<Tracked> = new Tracked();
+        $third->id = 5;
+        $rows->append($first);
+        $rows->append($second);
+        $rows->append($third);
+    }
+
+    $held = $rows->get();
+    echo "clear|";
+    $rows->clear();
+    echo count($rows), "|", $held->id, "|";
+    $rows->clear();
+
+    {
+        $fresh shared<Tracked> = new Tracked();
+        $fresh->id = 6;
+        $rows->append($fresh);
+    }
+    echo count($rows), "|";
+    $rows->clear();
+    echo count($rows), "|";
+}

@@ -6,6 +6,7 @@ export data struct Box<T> implements List<T>, Appendable<T>, IndexReplaceable<T,
     }
     public function at(int $i):T {return $this->items->read_initialized($i);}
     public function get():T {return $this->items->read_initialized(0);}
+    public function clear():void {$this->items->clear();}
     public function replace(int $i,T $v):void {$this->items->replace_initialized($i,$v);}
     public function size():int {return $this->items->initialized_count();}
 }

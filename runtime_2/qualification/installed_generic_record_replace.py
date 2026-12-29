@@ -16,7 +16,8 @@ TRACE = (b'1|replacement heap text longer than the inline limit'
 
 
 def execute(executable):
-    assert run([executable]) == TRACE + b'|discard|D1|held|2|D2|'
+    assert run([executable]) == (TRACE + b'|discard|D1|held|2|D2|'
+                                 b'clear|D5|D4|0|3|1|D6|0|D3|')
     for args, stdout in ((['bounds'], b'bounds|' + TRACE),
                          (['get', 'empty'], TRACE + b'|empty|1|D1|')):
         failed = subprocess.run([executable, *args], capture_output=True, timeout=15)
@@ -74,6 +75,7 @@ def verify(sdk, work):
     damaged = {
         'replace': damage_projection(detached, pin, 'replace', {'replace': True}, 'transfer0', [0, 'transfer']),
         'get': damage_projection(detached, pin, 'get', [], 'd0', [0, 'element']),
+        'clear': damage_projection(detached, pin, 'clear', [], 'layout0', [0, 'buffer']),
     }
 
     for mode, flags in modes:
@@ -99,7 +101,7 @@ def verify(sdk, work):
         write_manifest(app, 'app', sources, replacement)
         assert Path(run(cmd).decode().strip()) == executable
         execute(executable)
-    print(f'Source and detached record get/replacement, cleanup, rollback, and re-pinned metadata rejection/recovery passed for {pin}.')
+    print(f'Source and detached record read/replacement/clear, cleanup, rollback, and re-pinned metadata rejection/recovery passed for {pin}.')
 
 
 if __name__ == '__main__':

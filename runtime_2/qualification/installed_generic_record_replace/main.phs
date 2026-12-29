@@ -13,3 +13,4 @@ if (cli_argc() === 2) {
 echo count($rows), "|", $rows->get(), "|", $saved->get();
 echo "|";
 inspect_get(cli_argc() > 2);
+inspect_clear();
