@@ -50,6 +50,20 @@ def installed_build(launcher, project, *profile):
     return Path(os.fsdecode(result.stdout.strip()))
 
 
+def check_cooperative_links(manifest, sdk, worker_pin):
+    links = set(map(Path, manifest['link_inputs']))
+    cooperative = sdk / 'compiler/generated/private-cooperative' / manifest['private_cooperative_pin'].strip()
+    archive, = [path for path in links if path.parent == cooperative]
+    if worker_pin is None:
+        assert links == {archive}, manifest
+    else:
+        worker, = links - {archive}
+        assert worker.parent == sdk / 'runtime_2/worker-probe' / worker_pin, manifest
+    for path in links:
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == path.stem, path
+    return archive
+
+
 def check_manifest(project, profile, archive, pin):
     manifest = project / f'.scpp/{profile}/compiler/generated/llvm-manifest.json'
     data = json.loads(manifest.read_text())

@@ -1,12 +1,11 @@
 """Check by-value shared owners across direct and relayed cooperative waits."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import shutil
 
-from check_installed import ROOT, installed_build, run
+from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 OUTPUTS = (
@@ -28,7 +27,7 @@ def observe(program, probe, endpoint):
         assert (result.stdout, result.stderr) == (OUTPUTS[mode % 2], waits), result
 
 
-def verify(sdk, work, natives):
+def verify(sdk, work, natives, worker_pin):
     app = work / 'shared-inputs'
     shutil.copytree(ROOT / 'shared_inputs', app)
     probe = work / 'wait-error.so'
@@ -52,8 +51,7 @@ def verify(sdk, work, natives):
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
         assert not any(manifest[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls'))
         assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
-        archive, = map(Path, manifest['link_inputs'])
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+        archive = check_cooperative_links(manifest, sdk, worker_pin)
         archives.add(archive)
         for source in ('main.phs', 'producer.phs'):
             unit = generated / manifest['sources'][f'async-shared-input/{source}']
@@ -68,5 +66,6 @@ if __name__ == '__main__':
     parser.add_argument('sdk', type=Path)
     parser.add_argument('work', type=Path)
     parser.add_argument('--native', type=Path, action='append', default=[])
+    parser.add_argument('--worker-pin', help='Require this worker archive alongside the scheduler archive')
     args = parser.parse_args()
-    verify(args.sdk.resolve(), args.work.resolve(), args.native)
+    verify(args.sdk.resolve(), args.work.resolve(), args.native, args.worker_pin)

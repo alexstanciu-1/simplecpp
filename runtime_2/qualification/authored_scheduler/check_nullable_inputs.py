@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
-from check_installed import ROOT, installed_build, run
+from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 VALUES = ((b'Header\0' * 8, b'Header\0' * 8 + b'!'),
@@ -28,7 +28,7 @@ def observe(program, probe, endpoint):
         assert (result.stdout, result.stderr) == (expected, waits), result
 
 
-def verify(sdk, work, natives):
+def verify(sdk, work, natives, worker_pin):
     app = work / 'nullable-inputs'
     shutil.copytree(ROOT / 'nullable_inputs', app)
     probe = work / 'wait-error.so'
@@ -57,7 +57,7 @@ def verify(sdk, work, natives):
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
         assert not any(manifest[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls'))
         assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
-        archive, = map(Path, manifest['link_inputs'])
+        archive = check_cooperative_links(manifest, sdk, worker_pin)
         archives.add(archive)
         producer = generated / manifest['sources']['async-nullable-input/producer.phs']
         ir = producer.read_text()
@@ -72,5 +72,6 @@ if __name__ == '__main__':
     parser.add_argument('sdk', type=Path)
     parser.add_argument('work', type=Path)
     parser.add_argument('--native', type=Path, action='append', default=[])
+    parser.add_argument('--worker-pin', help='Require this worker archive alongside the scheduler archive')
     args = parser.parse_args()
-    verify(args.sdk.resolve(), args.work.resolve(), args.native)
+    verify(args.sdk.resolve(), args.work.resolve(), args.native, args.worker_pin)

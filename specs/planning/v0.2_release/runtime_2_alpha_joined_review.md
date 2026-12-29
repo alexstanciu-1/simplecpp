@@ -2212,6 +2212,26 @@ fallback. Exported, borrowed and generic task inputs still need independent
 qualification.
 [Shared input qualifier](../../../runtime_2/qualification/authored_scheduler/check_shared_inputs.py)
 
+
+The joined source at `e3695d334` also covers by-value `?string` input to
+private cooperative tasks. Lowering uses the existing 24-byte nullable-text
+slot. The start path moves the complete snapshot into the frame after
+allocation and restores the source's absent sentinel. A fresh SDK with both
+cooperative async and workers active matched native C++ and native LLVM 1
+in 12 nullable-input modes per installed build, including absent, present
+empty and counted NUL bytes. Twelve wait failures per build preserved the
+prior destination. The ordinary string and shared-owner input checks also
+passed. The composed qualifier verifies both archive identities in the
+launcher manifest.
+[Nullable input qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_inputs.py)
+
+In the same SDK, `5cded98ca` extends scalar-union storage to the registered
+numeric and Boolean arms and uses both existing dense hash grant providers.
+All 48 installed/native comparisons passed with active and sleep waits.
+Integer- and text-keyed hash grants both exposed successful arm changes to
+the caller. Overlapping aliases preserved both values and the prior result.
+[Expanded union qualifier](../../../runtime_2/qualification/workers_threaded/check_scalar_union.py)
+
 The generated selector catalog remains open. Alpha retains the published
 native selected decode, encode, visitor, and row-binding interfaces. The
 proposed LLVM 2 bridge will be reviewed before implementation. Ordinary
