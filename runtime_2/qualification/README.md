@@ -351,6 +351,10 @@ gate records. It verifies the installed SDK trees against the receiver
 attestation and records both reviewed archive hashes with the benchmark
 inputs.
 
+Run `rt1_native_inventory.py` with `--require-companions` for the
+release gate so unresolved native libraries fail the phase while
+retaining the JSON inventory.
+
 ### E01 installed provider, edit, and allocation evidence
 
 Use an exact Core/Wide stage pair from the selected product commit. To qualify

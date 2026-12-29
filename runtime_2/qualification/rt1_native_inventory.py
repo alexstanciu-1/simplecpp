@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 from support_replay import compiler_inputs, digest, git, member, stage_info
 
@@ -129,6 +130,8 @@ def main():
     parser.add_argument('--core', type=Path, required=True)
     parser.add_argument('--wide', type=Path, required=True)
     parser.add_argument('--clang', default='clang')
+    parser.add_argument('--require-companions', action='store_true',
+                        help='fail the gate when an installed native companion cannot be resolved')
     args = parser.parse_args()
     clang = shutil.which(args.clang)
     if clang is None:
@@ -140,7 +143,14 @@ def main():
     profiles = {profile: profile_info(sdk.resolve(), profile, inputs, object_format, clang, archives)
                 for profile, sdk in [('core', args.core), ('wide', args.wide)]}
     print(json.dumps(dict(revision=revision, profiles=profiles, archives=archives), indent=2, sort_keys=True))
+    missing = [(profile, name) for profile, stage in profiles.items()
+               for name, companion in stage['providers']['companions'].items() if not companion.get('path')]
+    if args.require_companions and missing:
+        for profile, name in missing:
+            print(f'{profile}: unresolved native companion {name}', file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
