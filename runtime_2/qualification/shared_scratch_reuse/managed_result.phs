@@ -1,0 +1,41 @@
+class Box {
+    public int $n = 0;
+    public function __destruct() { echo "drop", $this->n, "|"; }
+}
+
+data struct TextPair {
+    public string $first;
+    public string $second;
+}
+
+data struct Duo<A,B> where A:Element,Equatable {
+    public A $a;
+    public B $b;
+}
+
+function probe<A,B>(const Duo<A,B> &$p):Duo<A,B> where A:Element,Equatable {
+    if ($p->a !== $p->a) { $tmp A = $p->a; }
+    return {a:$p->a,b:$p->b};
+}
+
+function exercise():void {
+    $incoming ?Box = new Box();
+    $incoming->n = 1;
+    $previous ?Box = new Box();
+    $previous->n = 2;
+    $new TextPair = {first:str_repeat("new", 10) . "\0tail", second:str_repeat("replacement", 3)};
+    $old TextPair = {first:str_repeat("old", 10) . "\0keep", second:str_repeat("retained", 4)};
+    $source Duo<?Box,TextPair> = {a:$incoming,b:$new};
+    $prior Duo<?Box,TextPair> = {a:$previous,b:$old};
+    $incoming = null;
+    $previous = null;
+    try {
+        echo "armed|";
+        $prior = probe<?Box,TextPair>($source);
+    } finally {
+        echo "finally|", $prior->a->n, "|", strlen($prior->b->first), "|",
+            $prior->b->first, "|", $prior->b->second, "|";
+    }
+}
+
+exercise();
