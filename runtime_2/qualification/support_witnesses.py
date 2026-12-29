@@ -347,10 +347,11 @@ def flavor(ctx, row, profile):
 
 
 def differential(ctx, row, profile):
-    original = standard('fixture_runtime')
+    import p01_differential
+
     independent = standard('independent_modules')
     results = []
-    for module, name, source, expected in independent.cases():
+    for module, name, source, expected in (() if ctx.args.p01_case else independent.cases()):
         info = ctx.stage_reports[profile]['packages'].get(module)
         origin = reference(STANDARD / 'independent_modules.py')
         if not info or 'error' in info:
@@ -369,25 +370,7 @@ def differential(ctx, row, profile):
         app = ctx.app(f'module-{module}-{name}', files, manifest)
         for mode in MODES:
             results.append(ctx.execute(f'{module}.{name}', profile, mode, app, one_output(expected), reference=origin))
-    for name in original.CASES:
-        app = ctx.current / ('offline-' + name)
-        original.prepare(name, app)
-        for mode in MODES:
-            try:
-                program, artifacts = ctx.build(name, profile, mode, app)
-            except (OSError, ValueError, KeyError) as error:
-                results.append(ctx.case(name, [profile], mode, state='failed', reason=str(error)))
-                continue
-            driver = TESTS / ('lowered_ir_errors.py' if name in original.ERROR_CASES else 'lowered_ir_collections.py')
-            result, log = ctx.command(name + '-original-oracle', [sys.executable, '-Bu', driver, '--case', name,
-                                                                 '--check-program', program], cwd=app)
-            state = 'observed' if not result.returncode and result.stdout.strip() else 'failed' if result.returncode else 'partial'
-            results.append(ctx.case(name, [profile], mode, state=state, log=log, status=result.returncode, artifacts=artifacts,
-                                    reference=reference(driver), coverage='Independent original fixture oracle'))
-    controls = standard('fixture_controls')
-    results.append(ctx.case('native-differential-controls', [profile], None, state='unavailable',
-                            reason='The original fixtures require an independently pinned native comparator and per-case traces.',
-                            cases=list(controls.CASES), reference=reference(STANDARD / 'fixture_controls.py')))
+    results.extend(p01_differential.offline(ctx, profile))
     for service in ('curl', 'mysqli', 'fcgi'):
         reason = None
         if service not in ctx.args.service:
@@ -435,7 +418,12 @@ def differential(ctx, row, profile):
         results.append(ctx.case('wide-desktop-selection', [profile], None, state=state, log=log,
                                 coverage='GTK/WebKit initialization and boxed/query/JSON and regex smoke' if state == 'observed' else None,
                                 reference='runtime_2/qualification/wide_selection/check.py'))
-    return results, ['Wide import and desktop selection do not substitute for the native differential controls.']
+    gaps = []
+    if ctx.args.p01_case:
+        gaps.append('This focused replay does not cover the full offline inventory or the supplemental module probes.')
+    if any(result.get('outcome') == 'native-reference-required' for result in results):
+        gaps.append('Unpaired offline controls need an independently pinned preview capture.')
+    return results, gaps
 
 
 ROUTES = {

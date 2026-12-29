@@ -339,6 +339,9 @@ def main():
     parser.add_argument('--display', help='prepared X11 display for optional Wide hosted smoke')
     parser.add_argument('--service', action='append', default=[], choices=('curl', 'mysqli', 'fcgi'),
                         help='authorize the corresponding disposable local hosted fixture')
+    parser.add_argument('--p01-case', action='append', help='limit P01 to named original offline fixtures')
+    parser.add_argument('--p01-reference', type=Path, help='P01 native capture generated against a pinned preview SDK')
+    parser.add_argument('--p01-reference-sha256', help='independently recorded SHA-256 for the P01 capture')
     args = parser.parse_args()
     if not __debug__ or args.timeout < 1:
         parser.error('Qualification requires enabled assertions and a positive timeout')
@@ -347,6 +350,10 @@ def main():
     selected = set(args.row) if args.row else rows.keys()
     if not selected <= rows.keys():
         parser.error(f'Unknown runnable support rows: {sorted(selected - rows.keys())}')
+    if bool(args.p01_reference) != bool(args.p01_reference_sha256):
+        parser.error('Supply both the P01 native capture and its SHA-256')
+    if (args.p01_case or args.p01_reference) and 'P01' not in selected:
+        parser.error('P01 options require selecting P01')
     revision = git('rev-parse', '--verify', args.revision + '^{commit}')
     checkout = git('rev-parse', 'HEAD')
     if subprocess.run(['git', 'merge-base', '--is-ancestor', revision, checkout]).returncode:
@@ -377,6 +384,8 @@ def main():
                   runner={name: digest(HERE / name) for name in ('support_replay.py', 'support_witnesses.py')},
                   hosted_requests=dict(display=args.display, services=args.service),
                   requested_variants=list(VARIANTS), requested_sanitizer=args.sanitize, qualification_passed=False)
+    if 'P01' in selected:
+        report['runner']['p01_differential.py'] = digest(HERE / 'p01_differential.py')
     path = work / 'report.json'
     write_json(path, report)
     for row_id, row in rows.items():
