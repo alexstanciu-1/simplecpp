@@ -1877,6 +1877,37 @@ cold driver trace records eight application units compiled as LLVM IR and
 zero C++ frontend calls or inputs across both builds.
 [Core relocation fixture](../../../runtime_2/qualification/fields/library.py)
 
+At `4b9dc13ed`, the focused RT1 replay composes fields, typed query and a
+shared generic identity through ordinary source and detached library
+consumers. Stock and packed Debug and Release preserve counted text and
+match exact transitive archive pins without application C++ or fallback.
+Thirty-two missing or stale selected-provider cases and four corrupted
+detached archives fail warm builds before replacing the prior runnable
+binary. Valid query republication accepts the source client and denies its
+detached predecessor until the prior query pin is restored. Both profiles
+deny the other profile's detached archive.
+[Fields qualifier](../../../runtime_2/qualification/fields/library.py) · [Query qualifier](../../../runtime_2/qualification/query/check.py)
+
+At `95516722b`, the ordinary packed cooperative SDK passes the managed,
+frozen unique-result, wait-error and packed JSON composition witnesses in
+Debug and Release. Permanent wait failure retires the child before its
+parent and reaches the caller's `finally` with the previous destination.
+The focused direct and relayed undelivered unique results each release the
+staged owner once. The previous owner remains visible in `finally` and is
+released at scope exit. The app builds use verified scheduler and fields
+archives and no application C++ or fallback.
+[Wait-mode qualifier](../../../runtime_2/qualification/authored_scheduler/check_wait_modes.py)
+
+On `4c7296d8a`, fixed-byte membership uses the existing bounded scan and
+evaluates the optional flag even for an empty row. Authored checked text
+equality validates the reached carrier before evaluating the next operand
+and holds the first payload through RHS mutation. A diagnostic copy of the
+Core fixture with only its boxed transform block removed now builds and
+matches all ten native cases in Debug and Release, with the approved
+`empty_owner` diagnostic for the absent-callback case. Full Core fixture
+coverage still requires the boxed transform block.
+[Membership witness](../../../runtime_2/vector_checks.py) · [Checked text witness](../../../runtime_2/result_checks.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
