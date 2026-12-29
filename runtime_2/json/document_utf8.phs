@@ -1,28 +1,32 @@
 namespace json_document_internal;
 
+// Return the scalar width at a counted byte offset, or zero for an invalid sequence.
+function validated_width(const string &$input, int $offset, int $length): int {
+    $lead = (int)$input[$offset];
+    if ($lead < 128) { return 1; }
+    if ($lead < 194 || $lead > 244) { return 0; }
+    $width = $lead < 224 ? 2 : ($lead < 240 ? 3 : 4);
+    if ($length - $offset < $width) { return 0; }
+
+    $second = (int)$input[$offset + 1];
+    if ($second < 128 || $second > 191) { return 0; }
+    // Exclude non-minimal encodings, surrogates, and values above U+10FFFF.
+    if (($lead === 224 && $second < 160) || ($lead === 237 && $second >= 160)
+        || ($lead === 240 && $second < 144) || ($lead === 244 && $second >= 144)) { return 0; }
+    for ($byte = 2; $byte < $width; ++$byte) {
+        $next = (int)$input[$offset + $byte];
+        if ($next < 128 || $next > 191) { return 0; }
+    }
+    return $width;
+}
+
 // The document parser validates the input before reading tokens.
 function invalid_utf8_offset(const string &$input): int {
     $length = strlen($input);
     $offset = 0;
     while ($offset < $length) {
-        $lead = (int)$input[$offset];
-        if ($lead < 128) {
-            ++$offset;
-            continue;
-        }
-        if ($lead < 194 || $lead > 244) { return $offset; }
-        $width = $lead < 224 ? 2 : ($lead < 240 ? 3 : 4);
-        if ($length - $offset < $width) { return $offset; }
-
-        $second = (int)$input[$offset + 1];
-        if ($second < 128 || $second > 191) { return $offset; }
-        // Exclude non-minimal encodings, surrogates, and values above U+10FFFF.
-        if (($lead === 224 && $second < 160) || ($lead === 237 && $second >= 160)
-            || ($lead === 240 && $second < 144) || ($lead === 244 && $second >= 144)) { return $offset; }
-        for ($byte = 2; $byte < $width; ++$byte) {
-            $next = (int)$input[$offset + $byte];
-            if ($next < 128 || $next > 191) { return $offset; }
-        }
+        $width = validated_width($input, $offset, $length);
+        if ($width === 0) { return $offset; }
         $offset += $width;
     }
     return -1;

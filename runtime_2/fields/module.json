@@ -1,5 +1,5 @@
 {
     "name": "runtime-fields",
     "kind": "library",
-    "sources": ["fields.phs", "roles.phs"]
+    "sources": ["fields.phs", "roles.phs", "validate_utf8.phs", "document_utf8.phs"]
 }

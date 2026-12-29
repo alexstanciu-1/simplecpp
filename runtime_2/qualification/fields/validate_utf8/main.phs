@@ -1,0 +1,45 @@
+function validate_once(int &$calls): string {
+    ++$calls;
+    return "a\0é";
+}
+
+function check_utf8(string $input, bool $valid): void {
+    if (string_utf8_is_valid($input) !== $valid || cpp_utf8_valid($input) !== $valid
+        || js_utf8_valid($input) !== $valid || py_utf8_valid($input) !== $valid) {
+        throw Exception::make("Unexpected UTF-8 validation");
+    }
+}
+
+$calls = 0;
+if (!string_utf8_is_valid(validate_once($calls)) || $calls !== 1) { return 1; }
+
+$continuation = string_byte_from_int(128);
+$last = string_byte_from_int(191);
+$illegal = string_byte_from_int(255);
+$nul = "\0";
+$long = "past the inline text storage capacity\0";
+
+check_utf8("", true);
+check_utf8("a\0é\0中😀é", true);
+check_utf8($long . "😀", true);
+check_utf8(string_byte_from_int(194) . $continuation, true);
+check_utf8(string_byte_from_int(224) . string_byte_from_int(160) . $continuation, true);
+check_utf8(string_byte_from_int(237) . string_byte_from_int(159) . $last, true);
+check_utf8(string_byte_from_int(240) . string_byte_from_int(144) . $continuation . $continuation, true);
+check_utf8(string_byte_from_int(244) . string_byte_from_int(143) . $last . $last, true);
+
+check_utf8($continuation, false);
+check_utf8(string_byte_from_int(192) . $continuation, false);
+check_utf8(string_byte_from_int(224) . $continuation . $continuation, false);
+check_utf8(string_byte_from_int(237) . string_byte_from_int(160) . $continuation, false);
+check_utf8(string_byte_from_int(240) . $continuation . $continuation . $continuation, false);
+check_utf8(string_byte_from_int(244) . string_byte_from_int(144) . $continuation . $continuation, false);
+check_utf8(string_byte_from_int(245) . $continuation . $continuation . $continuation, false);
+check_utf8(string_byte_from_int(195), false);
+check_utf8(string_byte_from_int(224) . $last, false);
+check_utf8(string_byte_from_int(240) . $last . $last, false);
+check_utf8(string_byte_from_int(195) . $nul, false);
+check_utf8(string_byte_from_int(224) . $last . "!", false);
+check_utf8(string_byte_from_int(240) . $last . $last . "!", false);
+check_utf8($long . $illegal, false);
+echo "UTF-8 validation passed\n";

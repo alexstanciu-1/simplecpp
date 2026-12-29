@@ -2240,7 +2240,7 @@ final class type_availability
 		if ($fields !== null) return $fields;
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;
-		return $this->fill_factories[$key] ?? runtime_functions::resolve('general:' . $key);
+		return $this->runtime_fields['general:' . $key] ?? $this->fill_factories[$key] ?? runtime_functions::resolve('general:' . $key);
 	}
 
 	/** Resolve installed fields members only at a prepared member site. */

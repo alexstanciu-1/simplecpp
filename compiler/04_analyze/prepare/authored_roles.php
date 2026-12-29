@@ -1666,6 +1666,11 @@ final class Authored_Roles
 			'cpp:func:join' => [$join_cpp, $roles['cpp:func:join']],
 			'js:vector<string>:join' => [$join_js, $roles['js:vector<string>:join']],
 		];
+		if (isset($package->exports['func:fields\\validate_utf8'])) {
+			$source = new runtime_function('string_utf8_is_valid', [$text], type_bool::instance(), 'fields.validate_utf8', '',
+				const_reference_mask: 1, synchronous_reader: true);
+			$operations['general:func:string_utf8_is_valid'] = [$source, ['validate_utf8']];
+		}
 		$decode = $roles['php:func:hex2bin'];
 		if (isset($package->exports['func:fields\\' . $decode[0]])) {
 			$sentinel = library_value::sentinel_text->canonical(runtime_2: true);

@@ -1,0 +1,5 @@
+namespace fields;
+
+export function validate_utf8(const string &$input): bool {
+    return \json_document_internal\invalid_utf8_offset($input) === -1;
+}
