@@ -1,0 +1,59 @@
+if (cli_argc() === 4) {
+    $absent shared<FrameWriteFields>;
+    $value = 7;
+    try {
+        foreach (frame_rebind_update($absent) as $value) { return 1; }
+    } finally { echo "prior", $value; }
+    return 2;
+}
+$record shared<FrameWriteFields> = new FrameWriteFields();
+if (cli_argc() === 2) {
+    $cursor = frame_rebind_update($record);
+    foreach ($cursor as $value) { echo "|replacement", $value, "|"; }
+    echo "original", $record->n;
+    return $record->n === 11 ? 0 : 3;
+}
+if (cli_argc() === 3) {
+    $value = 7;
+    try {
+        foreach (frame_failing_update($record) as $value) { return 4; }
+        return 5;
+    } catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo "prior", $value, "|field", $record->n; }
+    return 0;
+}
+if (cli_argc() === 5) {
+    if (true) {
+        $cursor = frame_field_operators($record);
+        echo "unopened", $record->n, "|";
+    }
+    if (true) {
+        $cursor = frame_field_operators($record);
+        foreach ($cursor as $value) { echo "first", $value, "|"; break; }
+        echo "suspended", $record->n, "|";
+    }
+    echo "abandoned", $record->n, ":", (int)$record->small, ":", $record->fraction;
+    return 0;
+}
+if (cli_argc() === 6) {
+    $watch = weak($record);
+    if (true) {
+        $cursor = frame_field_operators($record);
+        $record = null;
+        if (lock($watch)->n !== 8) return 7;
+        echo "last|";
+        foreach ($cursor as $value) { echo $value, "|"; break; }
+        if (lock($watch)->n !== 15) return 8;
+    }
+    if (lock($watch) !== null || $watch->is_empty()) return 9;
+    echo "retired";
+    return 0;
+}
+$cursor = frame_field_operators($record);
+echo "opened", $record->n, "|";
+foreach ($cursor as $value) { echo $value, "|"; break; }
+echo "suspended", $record->n, "|";
+foreach ($cursor as $value) { echo $value, "|"; }
+foreach ($cursor as $value) { return 6; }
+echo "done", $record->n, ":", (int)$record->small, ":", $record->fraction;
+return 0;

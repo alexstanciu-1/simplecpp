@@ -43,12 +43,14 @@ final class lowered_cursor_contract
 	public private(set) bool $owned_word_capture;
 	/** A weak capture can be locked to produce an independently owned shared value. */
 	public private(set) bool $shared_lock_yield;
+	/** A captured shared receiver supplies checked numeric field effects on resume. */
+	public private(set) bool $shared_field_effects;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -67,6 +69,7 @@ final class lowered_cursor_contract
 		$this->weak_yield = $weak_yield;
 		$this->owned_word_capture = $owned_word_capture;
 		$this->shared_lock_yield = $shared_lock_yield;
+		$this->shared_field_effects = $shared_field_effects;
 	}
 
 	/** METHODS */
@@ -167,6 +170,10 @@ final class lowered_cursor_frame_plan
 			if (isset($producer->contract->capture_types[1])) {
 				$this->captures[1] = count($this->slots);
 				$this->size = $this->append_slot('i64', 'capture', $this->size);
+			}
+			for ($i = 0; $i < $producer->word_count(); ++$i) {
+				$this->words[] = count($this->slots);
+				$this->size = $this->append_slot('i64', 'local', $this->size);
 			}
 		} elseif ($producer->contract->owned_text_capture) {
 			$offset = 8;
@@ -283,14 +290,17 @@ final class generator_operation implements generator_word
 	public private(set) array $arguments;
 	public private(set) bool $capture_field_read;
 	public private(set) bool $weak_lock_value;
+	public private(set) bool $capture_field_write;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
-	public function __construct(scalar_signature $signature, array $arguments, bool $capture_field_read = false, bool $weak_lock_value = false)
+	public function __construct(scalar_signature $signature, array $arguments,
+		bool $capture_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
 		$this->capture_field_read = $capture_field_read;
 		$this->weak_lock_value = $weak_lock_value;
+		$this->capture_field_write = $capture_field_write;
 	}
 }
 
@@ -775,8 +785,12 @@ final class lowered_generator
 		$weak_lock_value = $this->contract->shared_lock_yield && $kind === builtin_drop::shared
 			&& $source instanceof ast_ownership_expression && $source->operation === 'lock'
 			&& $source->operand instanceof ast_name_expression && $source->operand->type_def() instanceof weak_record_type_definition;
+		$write = $source instanceof ast_property_write_expression ? $source->write : $source;
+		$capture_field_write = $this->contract->shared_field_effects && $write instanceof ast_statement
+			&& Scalar_Function_Lowering::numeric_field_mutation($write) && $write->target instanceof ast_field_expression
+			&& self::owner_field($write->target) && $this->reads_captured_receiver($write->target->receiver, $capture);
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
-			array_values($slots), $capture_field_read, $weak_lock_value);
+			array_values($slots), $capture_field_read, $weak_lock_value, $capture_field_write);
 	}
 
 	/** A checked field borrows either the owner capture or a temporary lock of its observer. */
@@ -1400,6 +1414,7 @@ final class lowered_generator
 		if ($this->contract->shared_yield) return $this->fits_shared_capture_frame();
 		if ($this->contract->shared_lock_yield) return $this->fits_shared_lock_frame();
 		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
+		if ($this->contract->shared_field_effects) return $this->fits_shared_field_frame();
 		if ($this->contract->owned_word_capture) return $this->fits_owned_word_capture_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
@@ -1536,6 +1551,40 @@ final class lowered_generator
 			if (!is_int($step) && !$step instanceof lowered_output && $step !== generator_exit::complete) return false;
 		}
 		return true;
+	}
+
+	/** Compose checked field helpers with the existing signed word locals and control states. */
+	private function fits_shared_field_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'i64'
+			|| $this->contract->key_type !== null || $this->text_count() || $this->owner_count() || $this->has_handles()
+			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_word_write && $this->collection_word_slot($step->slot) && $this->shared_field_word($step->value)) continue;
+			if ($step instanceof generator_test && $this->shared_field_word($step->left) && $this->shared_field_word($step->right)) continue;
+			if ($step instanceof generator_operation && $step->signature->void && $step->capture_field_write
+				&& $this->borrows_shared_capture($step)) continue;
+			if ($this->shared_field_word($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
+				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
+	private function shared_field_word(mixed $value): bool
+	{
+		return is_int($value) || $this->collection_word_slot($value) || ($value instanceof generator_operation
+			&& ($value->capture_field_read || $value->capture_field_write) && !$value->signature->void
+			&& $value->signature->output === 'i64' && $this->borrows_shared_capture($value));
+	}
+
+	private function borrows_shared_capture(generator_operation $operation): bool
+	{
+		return $operation->arguments === [null] && $operation->signature->inputs === ['place']
+			&& $operation->signature->parameter_types === ['shared'];
 	}
 
 	/** A copied weak capture or a weak view of a single strong local across replacement. */
