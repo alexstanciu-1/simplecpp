@@ -162,7 +162,7 @@ IR;
 			. "  $slot.ready = icmp ne ptr $slot, null\n" . $this->guard("$slot.ready", 'allocation_failed');
 	}
 
-	/** Roll back only completed fields. Dense children own a separately allocated live prefix. */
+	/** Roll back only completed fields. Assignment keeps inline record lifetimes and drops replaced dense prefixes. */
 	private function compound_ops(): void
 	{
 		if (isset($this->globals['compound'])) return;
@@ -170,7 +170,7 @@ IR;
 		$scratch = $this->scratch_storage();
 		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR
-define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count) {
+define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %assigning) {
 entry:
   %tab = getelementptr %physical, ptr %ctx, i32 0, i32 6
   %fields = load ptr, ptr %tab
@@ -192,6 +192,11 @@ owner:
   call void $dense.drop(ptr %child, ptr %slot)
   br label %next
 direct:
+  br i1 %assigning, label %assign, label %retire
+assign:
+  call void @compound.release_for_assignment(ptr %child, ptr %slot)
+  br label %next
+retire:
   %addr = getelementptr %physical, ptr %child, i32 0, i32 3
   %fn = load ptr, ptr %addr
   call void %fn(ptr %child, ptr %slot, i64 1)
@@ -199,6 +204,20 @@ direct:
 next:
   br label %test
 done:
+  ret void
+}
+define internal void @compound.release_for_assignment(ptr %ctx, ptr %row) {
+  %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
+  %n = load i64, ptr %np
+  %leaf = icmp eq i64 %n, 0
+  br i1 %leaf, label %retire, label %fields
+fields:
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 true)
+  ret void
+retire:
+  %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
+  %drop = load ptr, ptr %r
+  call void %drop(ptr %ctx, ptr %row, i64 1)
   ret void
 }
 define internal void @compound.retire(ptr %ctx, ptr %base, i64 %count) {
@@ -215,7 +234,7 @@ drop:
   %i = sub nuw i64 %left, 1
   %off = mul nuw i64 %i, %width
   %row = getelementptr i8, ptr %base, i64 %off
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %n)
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 false)
   br label %test
 done:
   ret void
@@ -280,7 +299,7 @@ advance:
   %next = add nuw i64 %i, 1
   br label %rows
 fail:
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %j)
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %j, i1 false)
   %retire.addr = getelementptr %physical, ptr %ctx, i32 0, i32 3
   %retire = load ptr, ptr %retire.addr
   call void %retire(ptr %ctx, ptr %dst, i64 %i)
@@ -289,6 +308,15 @@ done:
   ret i1 true
 }
 define internal i1 @compound.replace(ptr %ctx, ptr %dst, ptr %src) {
+  %ok = call i1 @compound.replace_value(ptr %ctx, ptr %dst, ptr %src, i1 true)
+  ret i1 %ok
+}
+define internal i1 @compound.replace_value(ptr %ctx, ptr %dst, ptr %src, i1 %assigning) {
+  %same = icmp eq ptr %dst, %src
+  br i1 %same, label %unchanged, label %stage
+unchanged:
+  ret i1 true
+stage:
   %width = load i64, ptr %ctx
   %stack = icmp ule i64 %width, $limit
   %stackwidth = select i1 %stack, i64 %width, i64 0
@@ -304,9 +332,16 @@ acquire:
   %ok = call i1 %copy(ptr %ctx, ptr %tmp, ptr %src, i64 1)
   br i1 %ok, label %commit, label %done
 commit:
+  br i1 %assigning, label %assign, label %retire
+assign:
+  call void @compound.release_for_assignment(ptr %ctx, ptr %dst)
+  br label %publish
+retire:
   %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
   %drop = load ptr, ptr %r
   call void %drop(ptr %ctx, ptr %dst, i64 1)
+  br label %publish
+publish:
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %width, i1 false)
   br label %done
 done:

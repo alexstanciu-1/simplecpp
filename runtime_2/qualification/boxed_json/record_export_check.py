@@ -35,9 +35,6 @@ def published_cases():
     for leaf in ('casts', 'vectors'):
         folder = FIXTURES/f'boxed_record_{leaf}'
         sources = {path.name: path.read_text() for path in sorted(folder.iterdir()) if path.suffix in ('.phs', '.cpp', '.js')}
-        if leaf == 'vectors':
-            # Keep source mutation while isolating the indexed replacement lifetime.
-            sources['main.phs'] = sources['main.phs'].replace('$v[0]=$b;', '$v=[];')
         yield leaf, sources
 
 

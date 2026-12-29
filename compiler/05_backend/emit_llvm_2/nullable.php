@@ -225,7 +225,7 @@ select:
   %target.live = icmp ne i64 %target.state, 0
   br i1 %target.live, label %replace, label %acquire
 replace:
-  %replaced = call i1 @compound.replace(ptr $descriptor, ptr %to, ptr %from)
+  %replaced = call i1 @compound.replace_value(ptr $descriptor, ptr %to, ptr %from, i1 false)
   ret i1 %replaced
 acquire:
   %acquired = call i1 @compound.acquire(ptr $descriptor, ptr %to, ptr %from, i64 1)
