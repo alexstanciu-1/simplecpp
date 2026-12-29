@@ -1,0 +1,3 @@
+function watch_empty_later(weak<CapturedOwner> $watch): function<bool()> {
+    return fn() => $watch->is_empty();
+}

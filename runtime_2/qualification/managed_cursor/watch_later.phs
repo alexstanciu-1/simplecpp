@@ -1,0 +1,40 @@
+if (cli_argc() === 1) { return check_owned_capture(); }
+$owner shared<CapturedOwner> = new CapturedOwner();
+$watch = weak($owner);
+if (cli_argc() === 5) {
+    $expired_read = watch_empty_later($watch);
+    $owner = null;
+    $empty weak<CapturedOwner>;
+    $empty_read = watch_empty_later($empty);
+    if ($expired_read() || !$empty_read()) { return 4; }
+    echo "expired|empty|";
+    return 0;
+}
+$read = watch_later($watch);
+$alias = $read;
+unset($watch);
+if (cli_argc() === 2) {
+    if (!$read() || !$alias()) { return 1; }
+    echo "live|";
+    clean($read);
+    $owner = null;
+    if ($alias()) { return 2; }
+    echo "expired|";
+    clean($alias);
+    return isset($read) || isset($alias) ? 3 : 0;
+}
+if (cli_argc() === 3) {
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+$empty weak<CapturedOwner>;
+$old = watch_later($empty);
+$prior = 17;
+try {
+    $old = watch_later(weak($owner));
+    $prior = $old() ? 23 : 0;
+} finally {
+    echo "prior ", $prior, "|", $old() ? "true|" : "false|";
+}
+return 0;

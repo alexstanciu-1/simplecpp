@@ -601,6 +601,22 @@ trait Lowered_Closures
 			&& count($expression->captures) === 1 && $expression->captures[0]->type_def() === type_int64::instance();
 	}
 
+	/** A query uses only the owned callable environment and the tagged Boolean result. */
+	private function owned_boolean_query(callback_type_definition $signature): bool
+	{
+		return $signature->inputs === [] && $signature->result === type_bool::instance()
+			&& $signature->reference_origin === null && $signature->variadic_slot === null;
+	}
+
+	/** Copy one weak observer into an escaping query without retaining its strong owner. */
+	private function owned_weak_query(ast_lambda_expression $expression): bool
+	{
+		$type = $expression->type_def();
+		return !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
+			&& $this->owned_boolean_query($type->signature) && count($expression->captures) === 1
+			&& !$expression->captures[0]->by_reference && $expression->captures[0]->type_def() instanceof weak_record_type_definition;
+	}
+
 	/** Place immutable captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize, ?lowered_closure $lexical = null): void
 	{
@@ -610,8 +626,10 @@ trait Lowered_Closures
 		$managed_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
 			&& Lowered_Callables::owned_managed_capture($e);
 		$regex_capture = $e->regex_capture_snapshot && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED);
+		$weak_query = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_weak_query($e);
+		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $managed_capture || $weak_query;
 		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
-		elseif (!$capture_free && !$regex_capture && !$word_mapper && !$managed_capture) $this->requirements?->require_at('closures', $e);
+		elseif (!$capture_free && !$runtime_body) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
@@ -657,8 +675,8 @@ trait Lowered_Closures
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records);
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage,
-			synchronous_named_callable: $collection_reader || $regex_capture || $word_mapper || $managed_capture);
-		$worker = new self($this->signatures, $this->declarations, requirements: $collection_reader || $regex_capture || $word_mapper || $managed_capture ? $this->requirements : null);
+			synchronous_named_callable: $runtime_body);
+		$worker = new self($this->signatures, $this->declarations, requirements: $runtime_body ? $this->requirements : null);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
 		$managed = $env->has_native_fields() || in_array('shared', $fields, true);
@@ -714,7 +732,8 @@ trait Lowered_Closures
 		$collection_callback = ($scan instanceof prepared_collection_scan || $scan instanceof prepared_boxed_collection_transform)
 			&& $scan->callback === $binding;
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
-			if ($collection_callback || Lowered_Callables::synchronous_named($type, collections: true, owned: true,
+			if ($collection_callback || $this->owned_boolean_query($type)
+				|| Lowered_Callables::synchronous_named($type, collections: true, owned: true,
 				scoped_regex: $site->root()->type_availability->allows_scoped_regex_callback($type->inputs[0] ?? null))) {
 				$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);
 			} elseif ($this->requirements->provides(Lowered_Callables::COLLECTION_READER) && self::collection_reader_signature($type)) {
