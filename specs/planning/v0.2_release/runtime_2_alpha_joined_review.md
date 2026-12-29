@@ -4296,6 +4296,8 @@ require their full execution and sharing checks. The sealed
 [Recovered Preview census](/tmp/scpp-r03c-historical-dev002.5zEXcTYJ/evidence/census/report.json)
 · [Per-case comparison](/tmp/scpp-r2-alpha-report-review.H7UH2GQo/full-g03-delta.json)
 · [Generated RuntimeHash LLVM evidence](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-evidence.json)
+· [Independent Integer LLVM evidence](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/integer-llvm-evidence.json)
+· [Independent full ABI classification](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/frozen-terminal-delta.json)
 
 P01 passed all 353 observations on the `b6ebe7b62` archives. All 290
 Debug and Release observations for the 145 original fixtures matched the
@@ -4358,6 +4360,46 @@ verifies terminal success, the full 24-job support and hosted replay,
 the retained frontend gate, and the unchanged extracted stages. The
 earlier benchmark queue used a fixed product label and checked for the
 existence of status files. Neither establishes the next candidate pin.
+
+### Frozen Alpha run and completed preliminary gates
+
+The candidate product is `acdc6fcee4dbb24af59fe94534dbe3c8f6b9fb2d`,
+with qualification checkout `31f32c7d1b10c0bb7c1c3b4820e60ba210a1e52d`.
+The archived SDKs each attest 343 compiler inputs with identity
+`01b45d65ab739165014e7a50237024a35a5f40a2599825b8d2287ec842ee7978`.
+The frozen Core archive SHA-256 is
+`80e0455f6c542bddaf0f19cf545ebeb434b6c767e45c681634b541ddbf587bb1`
+and the Wide archive SHA-256 is
+`b4dd43c7ca78bdf7e967e12fbc9783dc7b2e29c1c073d2d0229ab92f7b9cdc00`.
+The receiver validates independent Preview inputs for P01, H03 and the
+switch rehearsal.
+[Stage and Preview receipts](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/start)
+
+The clean dev002 build passed all 992 default CTests in 94.95 seconds
+with `-j24`. Strict RT1 companion resolution, both relocated
+distributions, both isolated switch rehearsals, the four retained
+Wide and Core weak-identity checks, tagged enum and both installed
+R04 worker witnesses passed before the full matrix. Each relocated SDK
+completed 43 developer workflow calls. The switch receipts preserve
+the Debug and Release artifact identities, record rejection with the
+candidate registry withheld, restore the original Preview executable
+and manifest in the shared project directory, and retain the independent
+Runtime 2 generation. The Runtime 2 client artifacts show verified LLVM
+units and detached archive linkage with only libc as a direct dependency.
+[Default and installed receipts](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/installed-receivers)
+· [Independent switch verification](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-switch-review.json)
+
+The archive checksums from repacking on dev002 differ from the frozen downloads
+because safe tar extraction applies the receiving umask to directories.
+With dev002's `0002` umask, the repack changed 91 Core and 119 Wide
+directory entries from `0755` to `0775`. The uncompressed tar comparison
+found only directory modes and their header checksums. File contents,
+file modes, links, member order and the other tar metadata matched.
+The WSL extraction control reproduced both frozen archives exactly at
+`0022`, and both dev002 archives exactly at `0002`. The frozen download
+hashes above identify the Alpha artifacts used by qualification.
+[Tar comparison](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/archive-comparison/tar-byte-diff.json)
+· [Independent umask control](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/repack-umask.sggmusvu/report.json)
 
 ## Performance dispositions for the freeze
 
