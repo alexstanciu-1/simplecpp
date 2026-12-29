@@ -3241,6 +3241,34 @@ services, and the remaining R01–R05/RT1 gates for full qualification.
 The receiving OS, exact extracted Wide hosted tests, and matched
 performance and rollback evidence are release gates on this pin.
 
+### Qualification in progress at `ab36ab077`
+
+The optimizer runs product `ab36ab077` with qualifier `6ae76d44a` in
+`/home/alex-ai/tmp/scpp-r2-ab36-dev002.MQwoWAZg`. The first dev002 default
+configure failed the host link probe because `/usr/bin/ld` could not
+find `-lc++`. The optimizer provided matching LLVM 18.1.3 libc++,
+libc++abi and libunwind development inputs in scratch and verified a
+native compile, link and execution there. The retry passed the same
+preset's configure and build. Controller `812762` started
+`ctest --preset default -j24`. The run directory retains the first
+failure and its dependency receipts.
+
+| Exact archived or installed check | Qualification evidence |
+| --- | --- |
+| R01/R02 private switch | Extracted Core and Wide each passed 56 ordinary calls against the sealed Preview SDK. Each then rejected six warm calls with its private registry withheld. Rejection preserved the warm artifacts and both supplied SDK trees. Preview and Runtime 2 recovered their original executable, manifest, LLVM and object files. [Core switch](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/rehearse-core/preservation.json) · [Wide switch](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/rehearse-wide/preservation.json) · [Core warm rejection](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/rehearse-core/warm-rejection.json) · [Wide warm rejection](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/rehearse-wide/warm-rejection.json) |
+| E06 instrumented | All ten executions on the exact stages matched the original oracles under ASan and default LeakSanitizer. Before and after inventories of 2,480 files and links matched across both SDKs. [Per-case reports](/tmp/scpp-r2-e06-freeze-sanitizer.56UcobCn/qualification-summary.json) |
+| H03 lifecycle | Eight original observations and both installed lifecycle qualifiers passed. They covered real and interrupted waits, checked error unwind, staged-value retirement, prior destinations, active and sleep worker waits, startup retry, worker reuse and exactly-once join. [H03 report](/tmp/scpp-r2-ab36-h03.xZHZMW4J/h03/report.json) |
+| Hosted Wide | The original FastCGI and MySQLi service fixtures passed Debug and Release on the extracted Wide SDK over disposable local sockets. Original and boxed desktop smoke both passed in both modes under authenticated Xvfb on the runtime-only WSL view. The archived clients used LLVM 2 and selected libraries with zero application C++ or fallback. [FastCGI link evidence](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/archived-fcgi.json) · [MySQLi link evidence](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/archived-mysqli.json) · [Desktop link evidence](/tmp/scpp-r2-ab36-archived-desktop.Dopiz8O8/artifacts.json) |
+| Active source ZIP preflight | The release workflow's local `git archive` recipe produced SHA-256 `61aa4788e982b5a7b87a8c2126460bd91c537714613e204bfca46f226e849f27`, passed ZIP validation, contained `CMakePresets.json` and omitted `v0.1/`. [Source ZIP entry list](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/source-zip-entries.txt) |
+
+**Open on this pin:** The byte-identical original P01 Curl fixture at
+`compiler/tests/fixtures/lowered_ir/curl_module/main.phs` stops before
+code generation at `5:21 Expected )` when parsing
+`((curl_response)$packed)->body` on the extracted Wide SDK. Its source
+SHA-256 is `a248566d6a38df853f8401e8ff5f829caaff98a1bd4548ebaaaa0843326405fe`.
+The optimizer continues independent qualification on the pinned build.
+The Curl correction is evaluated on a separate branch before repinning.
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
