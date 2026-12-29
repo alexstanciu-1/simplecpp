@@ -81,8 +81,9 @@ final class lowered_inline_box_path_store implements lowered_operation
 /** Calculate into private storage with a same-kind write-back. */
 final class lowered_inline_box_calculation implements lowered_operation
 {
-	public function __construct(public private(set) inline_box_compound_plan $plan, public private(set) scalar_place $left,
-		public private(set) scalar_place $right, public private(set) scalar_place $result, public private(set) ?scalar_place $text)
+	public function __construct(public private(set) inline_box_calculation_plan $plan, public private(set) scalar_place $left,
+		public private(set) scalar_place $right, public private(set) scalar_place $result, public private(set) ?scalar_place $text,
+		public private(set) bool $preserve_kind = true)
 	{
 	}
 
@@ -599,7 +600,7 @@ trait Lowered_Boxes
 		$this->function->define(scalar_opcode::box_integer, [$one, 1]);
 		$result = $this->empty_box($kind);
 		$this->function->instructions[] = new lowered_inline_box_calculation(
-			new inline_box_compound_plan($operator, true, true, false), $previous, $one, $result, null);
+			new inline_box_calculation_plan($operator, true, true, false), $previous, $one, $result, null);
 		return $result;
 	}
 
@@ -1193,6 +1194,10 @@ trait Lowered_Boxes
 	{
 		$this->scoped(function () use ($expr, $out) {
 			$type = $expr->execution_type();
+			if ($type instanceof inline_box_type_definition && $expr->type_def() === $type && $expr->result_kinds) {
+				$this->lower_boxed_arithmetic($expr, $type, $out);
+				return;
+			}
 			if ($type instanceof inline_box_type_definition && $expr->type_def() === type_registry::integer()) {
 				$this->boxed_integer_operation($expr, $type, $out);
 				return;
@@ -1247,6 +1252,20 @@ trait Lowered_Boxes
 				$recipe->headers[0], $args, $out, $symbol ? native_access::output_slot : native_access::function_call,
 				new lowered_native_adapter($recipe), policy_argument: $symbol ? (string)$type->binary_flags($expr) : null);
 		});
+	}
+
+	/** Stage each operand in lexical order. Plain text does not need a boxed allocation. */
+	private function lower_boxed_arithmetic(ast_binary_expression $expr, inline_box_type_definition $type, scalar_place $out): void
+	{
+		$kinds = $expr->result_kinds;
+		$plan = new inline_box_calculation_plan($expr->operator,
+			(bool)($kinds & value_kind::integer->value), (bool)($kinds & value_kind::floating->value), (bool)($kinds & value_kind::string->value));
+		$left = $expr->left->type_def() === type_string::instance()
+			? $this->materialize_string($expr->left, value_conversion::identity) : $this->boxed_input($type, $expr->left);
+		$right = $expr->right->type_def() === type_string::instance() ? $this->string_operand($expr->right)
+			: ($expr->right->type_def() === $type ? $this->box_operand($expr->right) : $this->boxed_input($type, $expr->right));
+		$text = $plan->text ? $this->string_literal_slot('') : null;
+		$this->function->instructions[] = new lowered_inline_box_calculation($plan, $left, $right, $out, $text, preserve_kind: false);
 	}
 
 	/** Capture both operands before guarding their original tags. */

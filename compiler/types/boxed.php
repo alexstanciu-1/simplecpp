@@ -511,8 +511,8 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 }
 
-/** Scalar calculation cases selected for an ordinary boxed indexed compound. */
-final class inline_box_compound_plan
+/** Scalar calculation cases selected for a boxed expression or compound. */
+final class inline_box_calculation_plan
 {
 	public function __construct(public private(set) binary_operator $operator, public private(set) bool $integer,
 		public private(set) bool $floating, public private(set) bool $text)
@@ -745,7 +745,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			$text = $operator !== null && ($possible & value_kind::string->value)
 				&& $text_type->calculation($operator, $text_type, $flavor, true) === $text_type;
 			if ($integer || $floating || $text) {
-				$value->settle_inline_box($this, new inline_box_compound_plan($operator, $integer, $floating, $text),
+				$value->settle_inline_box($this, new inline_box_calculation_plan($operator, $integer, $floating, $text),
 					$this->prepare_scalar_conversion($value->value, conversion_context::typed_destination));
 				return;
 			}
@@ -766,6 +766,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 				$value->settle_binary(type_bool::instance(), $this);
 				return;
 			}
+			if ($this->prepare_boxed_arithmetic($value, $peer)) return;
 			if ($this->boxed_result($value->operator) === $word && ($peer === $this || self::integer_input($peer))
 				&& $word->calculation($value->operator, $word, $value->source()->flavor) === $word) {
 				$value->settle_binary($word, $this, result_kinds: value_kind::integer->value);
@@ -773,6 +774,23 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			}
 		}
 		throw new diagnostic($value->source(), $value->byte_start(), 'Boxed operators are unavailable in the inline scalar profile');
+	}
+
+	/** Retain the boxed family and the possible result kinds selected by the scalar table. */
+	private function prepare_boxed_arithmetic(ast_binary_expression $value, type_definition $peer): bool
+	{
+		if ($peer !== $this && (!$this->accepts_scalar($peer)
+			|| ($value->operator === binary_operator::power && $peer !== type_registry::integer()))) return false;
+		$flavor = $value->source()->flavor->name;
+		$left = kind_support::expression($value->left);
+		$right = kind_support::expression($value->right);
+		$possible = 0;
+		foreach (type_registry::INLINE_BOXED_SCALARS['arithmetic'][$value->operator->name][$flavor] ?? [] as $kind => $rows) {
+			if (kind_support::pair($left, $right, $rows) !== kind_support::unsupported) $possible |= $kind;
+		}
+		if (!$possible) return false;
+		$value->settle_binary($this, $this, result_kinds: $possible);
+		return true;
 	}
 
 	public function box_cpp(ast_expression $syntax, string $value): string

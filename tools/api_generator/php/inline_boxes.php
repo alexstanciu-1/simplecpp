@@ -75,6 +75,30 @@ function inlineBoxEquality(array $tags, array $definitions, array $promotions, a
     return ['rows' => $rows, 'cases' => $cases];
 }
 
+/** Project the native scalar arithmetic pairs onto reachable inline payload kinds. */
+function inlineBoxArithmetic(array $tags, array $definitions, array $promotions, array $binary, array $kinds): array {
+    $scalar = [];
+    foreach ($tags as $identity => $_) $scalar[$identity] = $definitions[$identity]['strategy'];
+    $bits = array_flip(array_keys($kinds));
+    $table = [];
+    foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power'] as $operator) {
+        foreach ($scalar as $left => $leftKind) foreach ($scalar as $right => $rightKind) {
+            $pair = boxedScalarPair($operator, $left, $right, $promotions, $binary, $scalar);
+            if ($pair === null) continue;
+            $result = $scalar[$pair['result']];
+            if (in_array($operator, ['remainder', 'power'], true) && $result !== 'integer') continue;
+            requireThat(in_array($result, ['integer', 'floating', 'string'], true), 'Unqualified inline boxed arithmetic result');
+            $leftBit = 1 << $bits[$leftKind];
+            foreach ($pair['flavors'] ?? ['php', 'cpp', 'js'] as $flavor) {
+                $rows = &$table[$operator][$flavor][1 << $bits[$result]];
+                $rows[$leftBit] = ($rows[$leftBit] ?? 0) | 1 << $bits[$rightKind];
+                unset($rows);
+            }
+        }
+    }
+    return $table;
+}
+
 /** Register the canonical identities only in a catalog that selected the inline scalar profile. */
 function renderInlineBoxTypes(array $families, array &$cases, bool $tables = false, bool $ownedText = false, bool $cardinality = false, bool $sourceKeys = false): string {
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n";

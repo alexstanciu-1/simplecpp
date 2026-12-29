@@ -1,0 +1,16 @@
+$old mixed = 8;
+$left mixed = -1.75;
+$right dynamic = 3;
+$w int16 = -71;
+$typed int = $left + 2;
+$sum = $left + 2;
+echo $typed, ":", (float)$sum, "|", (int)($w + $right), ":", (int)($right - $w), "|",
+    (int)($right ** 4), ":", (int)($right % 2), ":", (int)($right / 2), ":", (float)(0.25 * $right), "|";
+$first = $old + change_left($old);
+echo (int)$first, ":", (int)$old, "|";
+$kept mixed = 71;
+try {
+    if (cli_argc() === 2) { $bad mixed = true; $kept = $bad + observed(2); }
+    if (cli_argc() === 3) { $kept = $left / observed(0); }
+    if (cli_argc() === 4) { $kept = $old % observed(0); }
+} finally { echo (int)$kept; }

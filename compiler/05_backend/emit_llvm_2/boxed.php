@@ -121,14 +121,20 @@ IR;
 		$plan = $step->plan;
 		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
 		$label = substr($id, 1);
-		$a = self::operand($step->left);
-		$b = self::operand($step->right);
 		$out = self::operand($step->result);
-		$text = "  $id.left = load %boxed.value, ptr $a\n  $id.right = load %boxed.value, ptr $b\n"
-			. "  $id.left.tag = extractvalue %boxed.value $id.left, 0\n  $id.right.tag = extractvalue %boxed.value $id.right, 0\n"
-			. "  $id.left.word = extractvalue %boxed.value $id.left, 1\n  $id.right.word = extractvalue %boxed.value $id.right, 1\n";
+		$text = '';
+		foreach (['left', 'right'] as $side) {
+			$operand = $step->$side;
+			if ($operand->type === 'string') {
+				$text .= "  $id.$side.tag = add i64 0, {$tags['string']}\n";
+				continue;
+			}
+			$address = self::operand($operand);
+			$text .= "  $id.$side = load %boxed.value, ptr $address\n"
+				. "  $id.$side.tag = extractvalue %boxed.value $id.$side, 0\n  $id.$side.word = extractvalue %boxed.value $id.$side, 1\n";
+		}
 		if ($plan->text) {
-			$encoded = $this->private_boxed_concat($step->text, $out, $id, $tags['string']);
+			$encoded = $this->private_boxed_concat($step, $out, $id, $tags['string']);
 			if (!$plan->integer && !$plan->floating) return $text . $encoded;
 			$text .= "  $id.text = icmp eq i64 $id.left.tag, {$tags['string']}\n"
 				. "  br i1 $id.text, label %$label.concat, label %$label.numeric\n$label.concat:\n"
@@ -143,7 +149,7 @@ IR;
 					. $this->private_boxed_integer_calculation($plan->operator, $id, $out, $tags['int64'])
 					. "  br label %$label.done\n$label.real:\n";
 			}
-			$text .= $this->private_boxed_float_calculation($plan->operator, $id, $out, $tags['float64']);
+			$text .= $this->private_boxed_float_calculation($plan->operator, $id, $out, $tags['float64'], $step->preserve_kind);
 		} else {
 			$text .= $this->guard("$id.both.int", 'boxed_scalar_kind')
 				. $this->private_boxed_integer_calculation($plan->operator, $id, $out, $tags['int64']);
@@ -170,7 +176,7 @@ IR;
 				binary_operator::shift_left => scalar_opcode::shift_left,
 				binary_operator::shift_right => scalar_opcode::shift_right,
 				binary_operator::power => scalar_opcode::integer_power,
-				default => throw new LogicException('Unqualified boxed integer compound'),
+				default => throw new LogicException('Unqualified boxed integer calculation'),
 			};
 			if ($op === binary_operator::shift_left || $op === binary_operator::shift_right) {
 				$args = [$args[0], 64, 1, $args[1]];
@@ -180,8 +186,8 @@ IR;
 		return $text . self::private_boxed_pack("$id.int.result", "$id.integer", $tag, $out);
 	}
 
-	/** Native numeric promotion runs its guard before rejecting a changed stored tag. */
-	private function private_boxed_float_calculation(binary_operator $op, string $id, string $out, int $tag /** uint8 */): string
+	/** Box the promoted floating result and apply the write-back kind check when requested. */
+	private function private_boxed_float_calculation(binary_operator $op, string $id, string $out, int $tag /** uint8 */, bool $preserve_kind): string
 	{
 		$this->requirements->need('binary64-arithmetic', $op->name);
 		$name = substr($id, 1);
@@ -201,22 +207,26 @@ IR;
 			binary_operator::subtract => scalar_opcode::float_subtract,
 			binary_operator::multiply => scalar_opcode::float_multiply,
 			binary_operator::divide => scalar_opcode::float_divide,
-			default => throw new LogicException('Unqualified boxed binary64 compound'),
+			default => throw new LogicException('Unqualified boxed binary64 calculation'),
 		};
 		return $text . $this->instruction(new scalar_instruction($instruction, "$name.real.value", ["$name.left.bits", "$name.right.bits"], null))
-			. $this->guard("$id.left.float", 'boxed_scalar_kind')
+			. ($preserve_kind ? $this->guard("$id.left.float", 'boxed_scalar_kind') : '')
 			. self::private_boxed_pack("$id.float.result", "$id.real.value", $tag, $out);
 	}
 
 	/** Concatenate in lexical text storage, then acquire the boxed result. */
-	private function private_boxed_concat(scalar_place $text, string $out, string $id, int $tag /** uint8 */): string
+	private function private_boxed_concat(lowered_inline_box_calculation $step, string $out, string $id, int $tag /** uint8 */): string
 	{
-		$slot = self::operand($text);
+		$slot = self::operand($step->text);
 		$body = "  $id.left.text = icmp eq i64 $id.left.tag, $tag\n"
 			. "  $id.right.text = icmp eq i64 $id.right.tag, $tag\n"
 			. "  $id.both.text = and i1 $id.left.text, $id.right.text\n"
 			. $this->guard("$id.both.text", 'boxed_scalar_kind');
 		foreach (['left', 'right'] as $side) {
+			if ($step->$side->type === 'string') {
+				$body .= $this->text_call('append_text', [$slot, self::operand($step->$side)]);
+				continue;
+			}
 			$body .= "  $id.$side.owner = inttoptr i64 $id.$side.word to ptr\n"
 				. "  $id.$side.text.slot = getelementptr %control, ptr $id.$side.owner, i32 1\n"
 				. $this->text_call('append_text', [$slot, "$id.$side.text.slot"]);

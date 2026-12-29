@@ -396,7 +396,7 @@ final class ast_index_compound extends ast_assignment_statement
 
 	/** PROPERTIES */
 	/** Settled only for a staged Runtime 2 boxed calculation. */
-	public private(set) ?inline_box_compound_plan $box_calculation = null;
+	public private(set) ?inline_box_calculation_plan $box_calculation = null;
 	/** Native owning indexed target; its receiver is any prepared collection expression. */
 	public private(set) ast_index_expression $target;
 
@@ -409,7 +409,7 @@ final class ast_index_compound extends ast_assignment_statement
 	}
 
 	/** METHODS */
-	public function settle_inline_box(inline_box_type_definition $type, inline_box_compound_plan $plan, int $conversion /** uint16 */): void
+	public function settle_inline_box(inline_box_type_definition $type, inline_box_calculation_plan $plan, int $conversion /** uint16 */): void
 	{
 		$this->settle_compound($type, value_conversion::identity, $conversion, value_conversion::identity);
 		$this->box_calculation = $plan;

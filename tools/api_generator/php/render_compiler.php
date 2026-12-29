@@ -742,6 +742,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         if ($intrinsics['private_boxed_packed_history'] ?? false) {
             $inlineBoxes['private_packed_history'] = true;
             $inlineBoxes['equality'] = inlineBoxEquality($inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
+            $inlineBoxes['arithmetic'] = inlineBoxArithmetic($inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
         }
         if ($intrinsics['private_boxed_json_probe'] ?? false) $inlineBoxes['private_json_probe'] = true;
         $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false,
