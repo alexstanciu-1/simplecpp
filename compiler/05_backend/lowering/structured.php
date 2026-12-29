@@ -19,6 +19,7 @@ class lowered_slot_layout
 	{
 	}
 
+	/** METHODS */
 	/** The inline optional prefixes the payload with its ordinary presence word. */
 	public function with_record_presence(): self
 	{
@@ -28,7 +29,10 @@ class lowered_slot_layout
 	}
 
 	/** STATIC METHODS */
-	/** Compose the frame slot from the same words and canonical text used by the inline layout. */
+	/**
+	 * Compose the frame slot from the same words and canonical text used by the inline layout.
+	 * @param list<string> $fields Lowered field types in declaration order.
+	 */
 	public static function cooperative_record(array $fields): self
 	{
 		$size = 0;
