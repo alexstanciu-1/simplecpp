@@ -2044,3 +2044,23 @@ each mode. Its successful output and all seven failure traces matched
 the frozen oracle, including exit status and diagnostics.
 [Complete H02 report](/tmp/scpp-r2-unique-reference-joined.o_x3wx7i/h02-row/report.json)
 · [Independent original ownership replay](/tmp/scpp-r2-h02-owned-unique-reference.7EQs8I3p/combined-runtime-evidence.json)
+
+### H02 on freshly staged capability metadata
+
+The rebased `1ea676951a7d2b7bad3077c1f1d02ae310abff6b` passes all
+34 H02 observations on fresh Core and Wide installs through the
+capability batch ending at `df06b1248`. Both SDKs verified 342 compiler
+inputs and the regenerated platform metadata. All 16 original ownership
+executions matched the frozen oracle again. The new shared-value,
+shared-key and composed collection reset controls passed ten Core
+observations in Debug and Release. The tests verify empty publication
+before retirement, alias visibility and preservation of the held copy.
+
+The same staged candidate still has four original E01 failures (18 of 26
+observations passed), the E06 `keep<?Wide>` failure (8 of 10 passed), and
+the P01 owned Regex callback rejection at line 158 in both modes. Stage
+attestations remained unchanged after each support replay.
+[Fresh staged evidence](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0)
+· [H02 report](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/h02/report.json)
+· [E01 and E06 report](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/e01-e06/report.json)
+· [P01 Regex report](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/p01-regex/report.json)
