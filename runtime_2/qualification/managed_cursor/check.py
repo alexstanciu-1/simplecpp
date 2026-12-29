@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 
 PRODUCER = '''Iterator<int> protected_cpp(string label) {
@@ -145,6 +146,35 @@ def check_nested(sdk, app):
             print(f'{name} {mode}: exact nested finalization matched.', flush=True)
 
 
+def check_frozen(sdk, app):
+    fixture = 'generator_finally'
+    original = runpy.run_path(str(FROZEN / 'run.py'))
+    app.mkdir()
+    original['stage_fixture'](fixture, app)
+    checks = [
+        ([], 0, original['SUCCESS_OUTPUT'][fixture], b''),
+        *[(['arg'] * count, 1, out, error) for count, out, error in original['RUNTIME_FAILURES'][fixture]],
+        # The preview terminate-handler control is independent of this ordinary exit status.
+        (['abandon', 'throw'], 1, b'TU', b''),
+    ]
+    for mode, flags in [('debug', []), ('release', ['--release'])]:
+        product = Path(os.fsdecode(run(sdk / 'scpp', 'build', app, *flags).strip()))
+        for args, code, stdout, stderr in checks:
+            result = subprocess.run([product, *args], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == (code, stdout, stderr), result
+        emitted = app / '.scpp' / mode / 'compiler/generated'
+        manifest = json.loads((emitted / 'llvm-manifest.json').read_bytes())
+        assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
+        assert not any(manifest['adapters'].values()), manifest
+        frame = b'%r2.cursor.frame.local_cleanup = type { i32, i32, i64, i64 }'
+        for source in ('main.phs', 'provider.phs'):
+            path, = [name for key, name in manifest['sources'].items() if key.endswith('/' + source)]
+            assert frame in (emitted / path).read_bytes(), path
+        needed = run('readelf', '-d', product)
+        assert needed.count(b'(NEEDED)') == 1 and b'[libc.so.6]' in needed
+        print(f'{fixture} {mode}: original output, checked byte denial and ordinary fatal abandonment matched.', flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', type=Path)
@@ -153,3 +183,4 @@ if __name__ == '__main__':
     sdk, app = args.sdk.resolve(), args.app.resolve()
     check(sdk, app)
     check_nested(sdk, app)
+    check_frozen(sdk, app / 'generator_finally')
