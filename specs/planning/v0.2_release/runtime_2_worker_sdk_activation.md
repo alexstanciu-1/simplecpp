@@ -138,3 +138,41 @@ observations passed with ASan and UBSan using the disposable observer.
 [SDK attestation](/tmp/scpp-r2-workers-0de.1dFWazwh/selected.json)
 · [Launcher selection evidence](/tmp/scpp-r2-workers-0de.1dFWazwh/selection)
 · [Instrumented join artifacts](/tmp/scpp-r2-workers-0de.1dFWazwh/join-delivery-sanitized)
+
+## Fresh Wide installer with both runtimes and pinned PCRE2
+
+On `ca3f76064b3bd947af771470336557574d1dcf18`, the ordinary installer
+published a fresh Wide SDK in the isolated WSL producer dependency view.
+No follow-up publisher invocation was needed.
+
+```bash
+XDEBUG_MODE=off bash runtime_2/stage.sh "$NEW_WIDE_SDK" --boxed-sdk --wide \
+  --cooperative-async "--pcre2-input=$ABSOLUTE_INPUT_RECEIPT" --threaded-workers
+```
+
+The relocated payload verified 342 compiler inputs at digest
+`24367e2bbd4d44db030107ea058c95e89f7b34a63a60f242c2e4f4539735e3c1`
+with Wide catalog
+`0c5b7e1455282d963bcab7c90b0314bdc2d697e0a5e023a945328a190b2dd0ac`.
+It selected worker publication
+`b2d6a18c4883f3d30afd447fe80501ea6597e998ec7b94ad7932ef451e76d5cf`
+and cooperative publication
+`74388268a0730727e55a3949229716cd07a60b34e1cab196cdbcb51091a632d3`.
+Both archive digests matched their receipts. The Regex receipt preserved
+both digests from the explicit input, and all five Wide notice and
+receipt files passed the release validator.
+
+The unchanged worker fixture produced its success, overlap and index
+traces in Debug and Release under active and sleep waits. A cross-unit
+variant ran the same worker cases and appended `|async:42` on success
+after waiting for a cooperative timer. Its LLVM 2 manifest selected each
+worker and cooperative archive once. The original fixture selected only
+the worker runtime, and the same-stage literal control selected neither.
+All six builds linked libc, with no application C++ input or fallback
+adapters. The relocated payload fingerprint stayed fixed. This verifies
+the combined installer flags and focused launcher use. The frozen fresh
+receiving-OS qualification remains open.
+
+[Installer log](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/stage.log) ·
+[Attestation and installed traces](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/installed-check/report.json) ·
+[Focused driver](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/installed-check/verify.py)
