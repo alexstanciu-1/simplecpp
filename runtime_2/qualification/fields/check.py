@@ -60,6 +60,13 @@ def inspect_archive():
         r'fields\csv', r'fields\csv_separator', r'fields\csv_enclosure', r'fields\csv_fields',
         r'fields\split', r'fields\split_limit', r'fields\split_js', r'fields\join_strings',
         r'fields\implode_integer_keys', r'fields\implode_string_keys',
+        r'fields\byte_predicate_first', r'fields\byte_predicate_from', r'fields\byte_set_tail',
+        r'fields\last_byte_part', r'fields\last_byte_tail', r'fields\decrement_ascii',
+        r'fields\codepoint_at', r'fields\count_codepoints', r'fields\slice_codepoints', r'fields\validate_utf8',
+        r'fields\substring_part', r'fields\substring_part_folded', r'fields\substring_tail',
+        r'fields\substring_tail_folded', r'fields\replace_one_php',
+        r'fields\decode_hex', r'fields\digest_hex', r'fields\fingerprint_hex',
+        r'fields\html_default', r'fields\html_encoding', r'fields\html_escaped', r'fields\html_flags',
     }
     assert 'collections' in metadata['requires']
     for export, parameter in (('implode_integer_keys', 'hash<string,int64>'), ('implode_string_keys', 'hash<string,string>')):
