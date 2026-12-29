@@ -176,3 +176,25 @@ receiving-OS qualification remains open.
 [Installer log](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/stage.log) ·
 [Attestation and installed traces](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/installed-check/report.json) ·
 [Focused driver](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/installed-check/verify.py)
+
+A focused package check at the same pin reused the distribution payload
+allowlist, canonical tar and gzip writer, SDK identity checks and release
+notice validator. The two packs were byte-identical at 2,862,389 bytes
+with SHA-256
+`f34f1fa5fe6cd0c253cb6782b4f1dbbb16dd00ec2a858da6556f83abd6de2b92`.
+Their 618 payload entries matched the verified extraction, including
+permissions and links. The extracted worker and cooperative selections
+retained their exact publication and archive pins. The PCRE2 receipt kept
+both explicit input digests, and all five notice and receipt files matched.
+
+The combined fixture ran through the ordinary launcher in that extraction.
+All twelve Debug and Release active and sleep outcomes matched, including
+both rollback cases. The LLVM 2 manifests linked the two runtime archives
+once each from inside the extraction. The literal controls selected
+neither. The extracted payload stayed byte-identical. This focused check
+covered packaging and the combined launcher. The full frozen workflow and
+fresh receiving-OS qualification remain separate.
+
+[Canonical archive](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/package-check/simplecpp.tar.gz) ·
+[Archive and extraction attestation](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/package-check/distribution.json) ·
+[Extracted launcher traces](/tmp/scpp-r2-wide-workers-notices.ZZlv5y9K/package-check/launcher-check/report.json)
