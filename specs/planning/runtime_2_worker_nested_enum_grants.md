@@ -97,3 +97,52 @@ XDEBUG_MODE=off python3 -B runtime_2/qualification/workers_threaded/check_read_e
 [Before and after compiler inputs](/tmp/scpp-r2-r04-general-grants.Qg6qFt2c/attestation.log) ·
 [Native build modes](/tmp/scpp-r2-r04-general-grants.Qg6qFt2c/native-modes.log) ·
 [Enum qualification](/tmp/scpp-r2-r04-general-grants.Qg6qFt2c/qualification.log)
+
+## General provider admission in frozen Preview
+
+Frozen Preview `e826418d3cca00c49e01da3d9712c06af550a586` exposes source worker
+borrows through verified vector and hash providers. The compiler's only
+concrete implementations of the read and write segment interfaces appear in
+the generated vector and hash types. The installed Preview SDK verifies the
+`segment_storage` flag against its shipped segment header, accepts exactly
+the standard vector and hash bindings, and checks their physical field
+order. Ordinary archive methods can publish collection capabilities without
+acquiring one of those standard identities. `published_collection` resolves
+its native provider through that identity before the worker grant check.
+
+The matched check used native Preview source compilation, the sealed
+Preview C++ SDK `7fa09a8a088c73b0d49fdebbc4b852cf9aa3f684f1426c949e74aceccdc674a6`,
+and installed Runtime 2 at `e2f792270a58fad94d2cbec60cdb9a5ab48792e6` with
+worker publication
+`b2d6a18c4883f3d30afd447fe80501ea6597e998ec7b94ad7932ef451e76d5cf`.
+The ordinary verified vector and hash control returned `11:28:34|11:28`.
+An alias overlap returned status 1 with `Overlapping read and write
+segments` and preserved both the prior result and vector values
+(`99|11:23`). Those traces matched under active and sleep waits and in
+installed Debug and Release. An authored record containing `vector<int>`
+read its own values normally. None of the four named or inline read and
+write worker forms could use that record itself as its storage provider.
+Both Preview paths reported `Segment requires a matching local vector or
+hash`. Runtime 2 reported `Caller job requires a local vector or hash with
+a verified segment layout`.
+
+The stronger test reused the `Values<T>` source library from Preview's
+existing `sdk_records.py` witness. The record implements `List<T>` and
+`Appendable<T>` and owns a real buffer. Its ordinary count and index
+operations returned `1:42` on both toolchains through a source dependency.
+Both toolchains independently published the record to a verified ordinary
+archive. After the provider source was detached, the ordinary operations
+still returned `1:42`. A named worker's read grant was rejected with the
+same diagnostics through either delivery route.
+
+The observed boundary establishes no additional Alpha Preview-positive
+provider gap. A future general provider would need a source-visible
+publication with separate readonly and writable grants, a stable original
+slot and key lifetime through join, and a shared backing identity and
+logical coordinate map for admission across aliases. A traversal receipt
+establishes none of those worker guarantees by itself.
+
+[Native and installed comparison](/tmp/scpp-r2-r04-provider-e2f.RJy8xb3g/report.json) ·
+[Source and detached publication comparison](/tmp/scpp-r2-r04-provider-e2f.RJy8xb3g/publication/report.json) ·
+[Provider comparison driver](/tmp/scpp-r2-r04-provider-e2f.RJy8xb3g/audit.py) ·
+[Publication driver](/tmp/scpp-r2-r04-provider-e2f.RJy8xb3g/published-provider.py)
