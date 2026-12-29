@@ -129,8 +129,9 @@ records missing prerequisites explicitly. `--sanitize` enables the
 instrumented sparse source probe if that installation provides its verified
 source receipt. Sanitizer records apply only to that separate probe.
 
-The original generated G03/G04 projection matrix and P01 native differential
-controls remain incomplete. The E06 route runs the original physical sources
+The original generated G03/G04 projection matrix remains incomplete. The
+P01 adapter now accepts a pinned native capture and an explicit focused
+offline selection. The E06 route runs the original physical sources
 and verifies detached exports. Its allocation and scratch projections and
 instrumented lifetime comparison remain separate. Empty-output successes and
 an import census are retained as partial evidence. No full matrices were used
@@ -165,3 +166,21 @@ text-builder fixture failed installed Debug and Release with
 control passed both modes. The original vector-prices control exited
 successfully with empty output and supplies partial evidence.
 [WSL adapter log](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/adapters-smoke.log)
+
+### Focused P01 paired replay on `e30b65e55`
+
+The joined adapter at `ce30fa049` compared 34 invocations across six
+original projects in installed Debug and Release. All agreed with the pinned
+native preview on arguments, exit status, stdout, and stderr. The original
+`flow_guard.phs` and `selector_model` passed the native build and failed
+both installed builds. The installed diagnostics were `Variadic parameter
+requires a supported vector element` and `runtime_2 requires memberwise
+transfer`, respectively. The installed `regex_tables` failed with
+`Unavailable runtime service: closures`. The selected preview lacked the
+regex module, so this case has no paired result.
+
+The installed stage fingerprints remained stable. P01 remains failed.
+The remaining 136 offline projects and hosted witnesses were outside this
+focused run. The native reference capture digest is
+`2d01f6b2bf72d875b284761a2fbc79a856770271cd8ddf562c105e4d2874f325`.
+[Joined WSL report](/tmp/scpp-r2-p01-joined.YIjhONgR/run/report.json)
