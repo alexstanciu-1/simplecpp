@@ -29,7 +29,8 @@ final class Element_Provider
 		$arguments = $payload->application?->arguments;
 		return match (nullable_record_type_definition::reserved_owner($payload)['payload'] ?? null) {
 			'vector' => $arguments === [type_registry::integer()] || $arguments === [type_string::instance()],
-			'hash' => $arguments === [type_string::instance(), type_string::instance()],
+			'hash' => $arguments === [type_string::instance(), type_string::instance()]
+				|| $arguments === [type_registry::integer(), type_string::instance()],
 			default => false,
 		};
 	}

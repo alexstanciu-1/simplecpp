@@ -385,7 +385,6 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
     for acquisition, preserved in ((13, '10:10|11:11|92'), (15, '90:10|11:11|92')):
         verify_ir('nested_nullable_vector_collection_replace', 1, preserved, 'allocation_failed\n',
                   lambda ir: inject(ir, acquisition))
-    build('$rows hash<?hash<int,string>,string>; echo count($rows);', reject='Unavailable experimental buffer layout')
     case('nullable_vector_replace', '''
         $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];
         $keep ?vector<string> =move($old);

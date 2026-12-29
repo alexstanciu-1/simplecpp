@@ -27,6 +27,94 @@ def metadata(root,work):
     assert not (install/'compiler/generated').exists()
 
 
+def verify_reserved_int_hash_range(case, build, verify_rollback):
+    case('nullable_int_hash_range', r'''
+        struct Layout {public ?hash<int,string> $item;}
+        $layout Layout;
+        echo layout_sizeof(Layout), ":", layout_alignof(Layout), ":", layout_field_sizeof(Layout,item), "|";
+
+        $key = "prefix\0long counted-NUL hash key from heap storage";
+        $source hash<int,string> = [$key=>7, "zero"=>0];
+        $empty hash<int,string>;
+        $rows hash<?hash<int,string>,string> = ["absent"=>null, "empty"=>$empty, "present"=>$source];
+        $snapshot = $rows;
+        echo isset($rows["absent"]), "|", isset($rows["empty"]), ":", count($rows["empty"]), "|";
+        $source[$key] = 8;
+        $rows["absent"] = $source;
+        $rows["present"] = null;
+        $rows["empty"]["new"] = 9;
+        echo $rows["absent"][$key], ":", isset($rows["present"]), ":", $rows["empty"]["new"], "|";
+        $saved ?hash<int,string> = $snapshot["present"];
+        echo isset($snapshot["absent"]), ":", count($snapshot["empty"]), ":", $saved[$key], ":", $saved["zero"];
+        $plain hash<int,string> = $saved;
+        foreach ($plain as $actual=>$value) { echo ":", $actual===$key; break; }
+    ''', out='64:8:64|false|true:0|8:false:9|false:0:7:0:true')
+
+    case('nullable_int_hash_range_consumers', r'''
+        function copyIt<T>(T $value):T {return $value;}
+        $key = "prefix\0long counted-NUL hash key from heap storage";
+        $source hash<int,string> = [$key=>7];
+        $empty hash<int,string>;
+        $some ?hash<int,string> = $source;
+        $none ?hash<int,string> = null;
+
+        $rows vector<?hash<int,string>> = [null, $empty, $some];
+        $rows->reserve(12);
+        echo isset($rows[0]), ":", isset($rows[1]), ":", count($rows[1]), ":", $rows[2][$key], "|";
+
+        $storage buffer<?hash<int,string>>;
+        $storage->grow_to(2);
+        $storage->construct_next($none);
+        $storage->construct_next($some);
+        $storage->replace_initialized(0,$some);
+        $storage->replace_initialized(1,$none);
+        $from_buffer ?hash<int,string> = $storage->read_initialized(0);
+        $cleared ?hash<int,string> = $storage->read_initialized(1);
+
+        $from_generic ?hash<int,string> = copyIt($some);
+        $absent_generic ?hash<int,string> = copyIt($none);
+        $some = null;
+        $source[$key] = 9;
+        echo $from_buffer[$key], ":", isset($cleared), "|", $from_generic[$key], ":", isset($absent_generic), "|";
+
+        $text hash<string,string> = [$key=>"unchanged"];
+        $prior vector<?hash<string,string>> = [null, $text];
+        echo isset($prior[0]), ":", $prior[1][$key];
+    ''', out='false:true:0:7|7:false|7:false|false:unchanged')
+
+    name = 'nullable_int_hash_range_growth'
+    grown = '3:false:true:0:7'
+    case(name, r'''
+        function report(const hash<?hash<int,string>,string> &$rows, string $key):void {
+            echo count($rows), ":", isset($rows["absent"]), ":", isset($rows["empty"]), ":",
+                count($rows["empty"]), ":", $rows["present"][$key];
+        }
+        $key = "prefix\0long counted-NUL hash key from heap storage";
+        $source hash<int,string> = [$key=>7];
+        $empty hash<int,string>;
+        $rows hash<?hash<int,string>,string> = ["absent"=>null, "empty"=>$empty, "present"=>$source];
+        $completed = false;
+        try {
+            $rows->reserve(96);
+            $completed = true;
+        } finally {
+            if (!$completed) {
+                echo "saved:";
+                report($rows,$key);
+                $rows->reserve(96);
+                echo "|retry|";
+            }
+            report($rows,$key);
+        }
+    ''', out=grown)
+    # The outer reserve grows keys, nullable values, hashes and the index in order.
+    verify_rollback(name, (31, 32, 33, 34), 'saved:' + grown + '|retry|' + grown, grown)
+
+    for element in ('hash<int,byte>', 'hash<float,string>', 'hash<string,int>'):
+        build(f'$values hash<?{element},string>; echo count($values);',
+              reject='Unavailable experimental buffer layout')
+
+
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root,work)
     case('nullable_hash_ternary_context', '''
