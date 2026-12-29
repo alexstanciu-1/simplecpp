@@ -145,3 +145,42 @@ records the native commands and executables. Both native sources matched the
 rebased fixture exactly. The copied catalogs and archive pins match their
 joined package selections. Problem and nullable text remain separate from this
 scope, so the complete unchanged E04 row remains open.
+
+## Approved Alpha representation choices
+
+The buffer-only nullable-text slot preserves the published
+`buffer<nullable<string>,128>` source case and the 2,048-byte inline owner
+limit. Ordinary nullable text keeps the 24-byte reserved-byte carrier.
+The compact buffer owns an eight-byte slot with a null pointer for absence.
+A present slot owns a private text cell. Reading delivers an independent
+canonical string value. Copying compact slots may retain immutable cells.
+The fixed extent keeps its live-slot count and has no separate backing
+allocation at construction. Preparation charges the actual eight-byte slot,
+and LLVM 2 uses the same validated slot after growth.
+
+Exception-bearing buffers keep the existing eight-byte exact-root control
+pointer. For the original Problem record with 32-bit counters, the actual
+Runtime 2 boundary is 255/256. The original positive extent 127 still fits.
+Extent 128 is admitted on this target. Qualification uses extent 256 as the
+oversized control and retains the frozen preview's distinct 127/128 evidence.
+
+### Compact text feasibility
+
+A two-unit installed Simple C++ prototype represented absence with an empty
+shared slot and a present value with a text cell. It admitted 128 inline
+slots, emitted a 1,032-byte owner, distinguished absence from present empty
+text and preserved counted NUL bytes across owner copy, erase and growth.
+Debug and Release produced `128|54|2|3`. The prototype used explicit
+`buffer<shared<TextCell>,128>` and pack and unpack calls. The source-level
+`buffer<nullable<string>,128>` boundary still needs compiler integration.
+
+The authored text provider also compiled private pack and unpack bodies
+over `StringStorage` and an exact shared cell to checked
+`i64(ptr,ptr)` LLVM functions. Packing stages allocation and acquisition
+before publishing the pointer. The compact range can use the existing
+strong-slot copy, retirement and relocation operations. The compiler
+adapter selects the present-only authored roles after testing the actual
+nullable state. Calls and range operations use explicit physical projections
+when the same source type has both standalone and compact forms.
+[Installed feasibility](/tmp/scpp-r2-e04-compact-authored.RCnMWDuP)
+· [Authored provider prototype](/tmp/scpp-r2-e04-compact-provider.USKCWwjo)

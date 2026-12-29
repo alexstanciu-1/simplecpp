@@ -738,3 +738,35 @@ complete suspended-field-store fixture and its rollback controls passed on
 the fresh Wide install.
 [Fresh installs and focused logs](/tmp/scpp-r2-alpha-684.RHx9FeKo)
 · [E05 report](/tmp/scpp-r2-alpha-684.RHx9FeKo/e05-complete/report.json)
+
+### Joined shared and weak cursors, packed dynamic move, and active-case ranges
+
+The Core and Wide stages for `c0b9c5bdd` each matched 342 compiler
+inputs. The independently qualified shared and weak witnesses preserve
+producer identity, suspension, prior outputs and lifetime across
+separate units. A shared capture retains the original owner across a
+caller rebind. A weak capture keeps observation without extending strong
+lifetime. Yielded handles own their own reference. The joined Wide weak
+qualifier passed both modes, including expiry, advance and capture failure,
+warm rejection and fresh recovery. The unchanged ownership corpus now
+reaches the unique capture at line 142.
+[Shared proof](/tmp/scpp-r2-h02-shared-rebased.muq7IV3F)
+· [Weak proof](/tmp/scpp-r2-h02-weak-cursor.ltoKYNEv)
+
+The installed Core packed-history move qualifier passed both modes and
+the cross-unit rejection and recovery control. Moving a dynamic local
+preserves the shared identity seen by aliases and consumes only the
+moved binding. The move and copy controls made 14 requests during normal
+delivery and 13 with a throwing finalizer. All 108 injected failures
+left zero tracked allocations. Failed delivery kept the prior destination.
+The unchanged scalar-only profile retains its Movable denial for dynamic.
+[Joined qualification](/tmp/scpp-r2-alpha-c0b.aLLW9eLx)
+· [Worker allocation and sanitizer logs](/tmp/scpp-r2-packed-dynamic-qualification.FydgPOak)
+
+The SharedSlots active-case range supports extent 63 at the existing
+32-byte stride and diagnoses extent 64 under the budget. The joined
+qualifier passed four live scenarios and seven allocation denials per
+mode on Core. The independently attested rebased Core and Wide tests
+matched both frozen previews on the same live cases. The original E04
+row still requires the approved Exception and compact nullable-text
+paths. [E04 decisions and range proof](../compiler_capabilities/e04_inline_budget_boundaries.md)
