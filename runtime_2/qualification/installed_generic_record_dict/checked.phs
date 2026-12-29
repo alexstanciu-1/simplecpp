@@ -1,0 +1,14 @@
+$m Dict<int,string>;
+$m["a"] = 7;
+$missing = "a new heap-backed key that should be retired";
+try {
+    if (cli_argc() === 2) {
+        echo $m[$missing];
+    } else {
+        $m->fail_after_key($missing);
+    }
+} catch (Exception $failure) {
+    echo "caught|", count($m), "|", $m->has($missing), "|";
+} finally {
+    echo "finally|", count($m), "|", $m->has($missing), "|", $m["a"], "|";
+}

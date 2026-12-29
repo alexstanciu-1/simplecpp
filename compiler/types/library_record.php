@@ -91,7 +91,7 @@ final class Library_Record
 		return $records;
 	}
 
-	/** Validate one or two compact buffers over independent Element binders.
+	/** Validate one or two compact buffers over independent Element or key binders.
 	 * @param array<string,mixed> $row */
 	public static function validate_tagged_record(string $module, string $name, array $row): void
 	{
@@ -105,7 +105,9 @@ final class Library_Record
 		$fields = [];
 		foreach ($row['fields'] as $field => $binder) $fields[$field] = $slots[$binder] ?? null;
 		$width = count($binders);
-		if ($width > 2 || array_values($row['binders']) !== array_fill(0, $width, 'Element')
+		$constraints = array_values($row['binders']);
+		$keyed = $constraints === ['Element', 'HashKey'];
+		if ($width > 2 || (!$keyed && $constraints !== array_fill(0, $width, 'Element'))
 			|| count($fields) !== $width || array_diff($slots, $fields) || in_array(null, $fields, true)) {
 			throw new \RuntimeException("Unsupported Runtime 2 record storage: $name");
 		}
@@ -117,7 +119,10 @@ final class Library_Record
 			$projection = $api['projection'];
 			$vectors = $projection['vectors'];
 			$invalid = new \RuntimeException("Unsupported Runtime 2 member projection: $name::$method");
-			if (!$vectors || $vectors !== array_intersect_key($fields, $vectors)) throw $invalid;
+			$selected = array_intersect_key($fields, $vectors);
+			// Keyed bodies can discover fields in a different order than their receiver places.
+			if ($keyed) $selected = array_replace(array_intersect_key($vectors, $fields), $selected);
+			if (!$vectors || $vectors !== $selected) throw $invalid;
 			$slot = reset($vectors);
 			$params = array_values($api['parameters']);
 			$layout = ["layout$slot"=>[$slot, 'buffer']];
@@ -127,20 +132,21 @@ final class Library_Record
 			$binder = $binders[$slot];
 			$field_operands = array_map(static fn(int $index): array => [$binders[$index], 'value'], array_values($vectors));
 			$transfer = ["transfer$slot"=>[$slot, 'transfer']];
-			$providers = match ([count($vectors), $api['result'], $params, $api['uses'], $projection['mutates_receiver']]) {
-				[1, 'int', [], [], false] => [],
-				[1, 'void', [], [], true] => $layout,
-				[1, $binder, [], [], false] => $element + $member,
-				[1, $binder, [['int', 'value']], [], false] => $element + $word + $member,
-				[1, 'void', [[$binder, 'value']], ['insert'=>true], true] => $element + $member + $transfer,
-				[1, 'void', [['int', 'value'], [$binder, 'value']], ['replace'=>true], true]
+			$shape = [count($vectors), $api['result'], $params, $api['uses'], $projection['mutates_receiver'], $api['equality'] ?? null];
+			$providers = match ($shape) {
+				[1, 'int', [], [], false, false] => [],
+				[1, 'void', [], [], true, false] => $layout,
+				[1, $binder, [], [], false, false] => $element + $member,
+				[1, $binder, [['int', 'value']], [], false, false] => $element + $word + $member,
+				[1, 'void', [[$binder, 'value']], ['insert'=>true], true, false] => $element + $member + $transfer,
+				[1, 'void', [['int', 'value'], [$binder, 'value']], ['replace'=>true], true, false]
 					=> $element + $word + $member + $transfer,
-				[2, 'void', $field_operands, ['insert'=>true], true]
-					=> self::tagged_pair_providers(end($vectors)),
-				default => null,
+				[2, 'void', $field_operands, ['insert'=>true], true, false]
+					=> $keyed ? null : self::tagged_pair_providers(end($vectors)),
+				default => $keyed ? self::tagged_key_providers($shape, $binders, $slot) : null,
 			};
 			if (($api['collection'] ?? null) !== 'vector' || $api['snapshots'] !== 0
-				|| ($api['writes'] ?? null) !== [] || ($api['equality'] ?? null) !== false
+				|| ($api['writes'] ?? null) !== []
 				|| $providers === null || $projection['providers'] !== $providers) {
 				throw $invalid;
 			}
@@ -154,6 +160,29 @@ final class Library_Record
 		return ['d0'=>[0, 'element'], 'd1'=>[1, 'element'],
 			'layout0'=>[0, 'buffer'], 'layout1'=>[1, 'buffer'],
 			'stride0'=>[0, 'stride'], 'stride1'=>[1, 'stride'], "transfer$tail"=>[$tail, 'transfer']];
+	}
+
+	/** A dense keyed owner uses equality for the key without a hash provider.
+	 * @param list<mixed> $shape @param list<string> $binders @return array<string,array{int,string}>|null */
+	private static function tagged_key_providers(array $shape, array $binders, int $slot): ?array
+	{
+		[$value, $key] = $binders;
+		$key_input = [[$key, 'value']];
+		$key_element = ['d1'=>[1, 'element']];
+		$key_layout = ['layout1'=>[1, 'buffer'], 'stride1'=>[1, 'stride']];
+		$equal = ['eq1'=>[1, 'equality']];
+		$elements = ['d0'=>[0, 'element']] + $key_element;
+		$both = $elements + ['layout0'=>[0, 'buffer'], 'layout1'=>[1, 'buffer'],
+			'stride0'=>[0, 'stride'], 'stride1'=>[1, 'stride']];
+		return match ($shape) {
+			[1, 'int', $key_input, [], false, true] => $slot === 1 ? $key_element + $equal + $key_layout : null,
+			[2, 'bool', $key_input, [], false, false] => $key_element + $equal + $key_layout,
+			[2, $value, $key_input, [], false, false]
+				=> $elements + ['layout0'=>[0, 'buffer'], 'stride0'=>[0, 'stride']] + $equal + $key_layout,
+			[2, 'void', $key_input, ['insert'=>true], true, false] => $both,
+			[2, 'void', [[$key, 'value'], [$value, 'value']], ['insert'=>true, 'replace'=>true], true, false] => $both + $equal,
+			default => null,
+		};
 	}
 
 	public static function identifier(string $name): string
