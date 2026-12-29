@@ -4181,7 +4181,37 @@ denials and warm recovery. Replay both witnesses on the final product.
 [Exact H03 report](/tmp/scpp-r2-h03-promotion.Lls99cXe/verified/report.json)
 · [Exact R04 procedure](runtime_2_r04_retained_replay.md#exact-installed-worker-replay)
 
-The installed replay is terminal. The matched performance gate is held
+### Joined R05 package and rollback rehearsal
+
+On `6015e0866b8331e6234bd6cabcf66d77033f9b78`, the Core and Wide
+packages reproduced byte-for-byte. The archived compiler and authored
+collections matched the candidate, including the numeric manifest, and
+the relocated SDKs passed 43 R05 workflow calls per profile. Wide
+retained all five verified notice files. Replacing the authored hash
+source with an older revision caused the packager to reject the SDK
+before creating a package.
+
+The switch qualifier now includes six warm incomplete-registry denials
+and seals its receipts. The extracted Core and Wide packages each
+passed 68 launcher calls, including the warm denials. Each denial kept
+all 56 recorded warm artifacts intact. Both rehearsals restored the
+Preview selection and preserved the supplied SDKs. RT1 independently
+verified eight Core archives and 23 Wide archives. The isolated
+runtime-only dependency view resolved the selected Core math companion
+and all twelve Wide companion roles. Plain WSL lacked three desktop
+companions.
+
+Core used a fresh stage. Wide used the existing private installation
+with the joined compiler and authored collection sources. The final
+candidate still needs its own clean-host Wide installation and exact
+replay.
+[Core archive](/tmp/scpp-r2-joined-switch.SvDg8sWr/verified-package-core/distribution.json)
+· [Wide archive](/tmp/scpp-r2-joined-switch.SvDg8sWr/verified-package-wide/distribution.json)
+· [Core rollback](/tmp/scpp-r2-joined-switch.SvDg8sWr/extracted-core/report.json)
+· [Wide rollback](/tmp/scpp-r2-joined-switch.SvDg8sWr/extracted-wide/report.json)
+· [RT1 inventory](/tmp/scpp-r2-joined-switch.SvDg8sWr/rt1-runtime.json)
+
+The full installed replay for `9044e2864` is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
 approval.

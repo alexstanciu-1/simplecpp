@@ -27,6 +27,23 @@ def archive(payload, destination):
                 raise subprocess.CalledProcessError(producer.returncode, tar)
 
 
+def authored_payload(sdk, revision):
+    collection_paths = git('ls-tree', '-r', '--name-only', revision, '--', 'runtime_2/collections').splitlines()
+    if not collection_paths:
+        raise ValueError(f'No authored collections in candidate {revision}')
+    installed = sorted(path.relative_to(sdk).as_posix()
+                       for path in (sdk / 'runtime_2/collections').rglob('*') if path.is_file())
+    if sorted(collection_paths) != installed:
+        raise ValueError('The installed collection source inventory differs from the candidate')
+    expected = {}
+    for name in ['runtime_2/numeric.module.json', *collection_paths]:
+        tracked = subprocess.check_output(['git', 'show', revision + ':' + name], cwd=ROOT)
+        expected[name] = hashlib.sha256(tracked).hexdigest()
+        if digest(sdk / name) != expected[name]:
+            raise ValueError(f'The installed authored input differs from the candidate: {name}')
+    return expected
+
+
 def release_notices(sdk, identity):
     """Check notices against the selected native inputs and the pinned repository."""
     if identity['profile'] != 'wide':
@@ -87,6 +104,7 @@ def qualify(args):
 
     original = tree(sdk)
     identity = runtime2_identity(sdk, revision, args.profile, args.catalog, args.fundamentals)
+    authored = authored_payload(sdk, revision)
     notices = release_notices(sdk, identity) if args.require_notices else None
     work.mkdir(parents=True)
     try:
@@ -117,6 +135,8 @@ def qualify(args):
         if tree_identity(tree(extracted)) != tree_identity(entries):
             raise ValueError('Extracted files, permissions, or links differ from the staged payload')
         relocated = runtime2_identity(extracted, revision, args.profile, args.catalog, args.fundamentals)
+        if authored_payload(extracted, revision) != authored:
+            raise ValueError('Extracted authored inputs differ from the staged records')
         if args.require_notices and release_notices(extracted, relocated) != notices:
             raise ValueError('Extracted release notices differ from the staged records')
 
@@ -131,7 +151,8 @@ def qualify(args):
             raise ValueError(f'Supplied SDK changed during qualification: {sdk}')
     calls = len((workflow / 'timings.jsonl').read_text().splitlines())
     receipt = dict(archive=package.name, sha256=checksum, bytes=package.stat().st_size,
-                   payload_entries=len(entries), workflow_calls=calls, source=identity, extracted=relocated)
+                   payload_entries=len(entries), workflow_calls=calls, source=identity,
+                   extracted=relocated, authored_inputs=authored)
     if notices is not None:
         receipt['release_notices'] = notices
     write_json(work / 'distribution.json', receipt)

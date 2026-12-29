@@ -176,6 +176,7 @@ class Rehearsal:
         self.select('runtime2')
         promoted = self.application(prepare=True)
         self.audit('runtime2')
+        self.reject_warm_candidate(registry, saved, original, promoted)
         self.select('preview')
         assert self.application() == original
         assert launch_snapshots(candidate / 'application') == promoted
@@ -184,6 +185,27 @@ class Rehearsal:
         self.select('preview')
         assert self.application() == original
         write_json(self.work / 'preservation.json', dict(preview=original, runtime2=promoted))
+
+    def reject_warm_candidate(self, registry, saved, original, promoted):
+        projects = {lane: self.work / lane / 'application' for lane in BACKENDS}
+        expected = dict(preview=original, runtime2=promoted)
+        registry.rename(saved)
+        observations = []
+        try:
+            for profile, flags in VARIANTS.items():
+                for action in ('check', 'build', 'run'):
+                    denied = self.launch(action, *flags, '--diagnostics=json', status=1)
+                    errors = json.loads(denied.stderr)['diagnostics']
+                    assert 'republish' in errors[0]['message'].lower() and not denied.stdout
+                    assert {lane: launch_snapshots(app) for lane, app in projects.items()} == expected
+                    observations.append(dict(profile=profile, action=action, status=denied.returncode,
+                                             diagnostics=errors))
+        finally:
+            saved.rename(registry)
+        assert self.application() == promoted
+        write_json(self.work / 'warm-rejection.json', dict(observations=observations,
+                   withheld_registry=digest(registry), unchanged_artifacts=sum(
+                       len(files) for profiles in expected.values() for files in profiles.values())))
 
     def shared_directory(self):
         """Contrast in-place rebuilding with preservation in the paired lanes."""
@@ -210,7 +232,7 @@ def qualify(args):
     work = args.work.resolve()
     sources = {lane: getattr(args, lane + '_sdk').resolve(strict=True) for lane in BACKENDS}
     for path in sources.values():
-        if not path.is_dir() or work.is_relative_to(path):
+        if not path.is_dir() or work.is_relative_to(path) or path.is_relative_to(work):
             raise ValueError(f'Use a fresh work directory outside both installed SDKs: {work}')
     revision = git('rev-parse', '--verify', '--end-of-options', args.runtime2_revision + '^{commit}')
     if args.runtime2_revision != revision:
@@ -244,9 +266,19 @@ def qualify(args):
         if args.shared_directory_control:
             rehearsal.shared_directory()
         assert {lane: source_inputs(work / lane / 'application') for lane in BACKENDS} == inputs
+        assert rehearsal.active.readlink() == Path('preview')
     finally:
         for lane, source in sources.items():
             assert tree(source) == originals[lane], f'Supplied SDK changed: {source}'
+    receipts = ['identities.json', 'events.jsonl', 'source-inputs.json', 'preservation.json',
+                'preview-artifacts.json', 'runtime2-artifacts.json', 'warm-rejection.json']
+    if args.shared_directory_control:
+        receipts.append('shared-output.json')
+    report = work / 'report.json'
+    write_json(report, dict(format='runtime-2-switch-rehearsal-v1', revision=revision,
+                            profile=args.runtime2_profile, sdk_inputs_unchanged=True, final_checkpoint='preview',
+                            driver=digest(Path(__file__)), receipts={name: digest(work / name) for name in receipts}))
+    report.with_suffix('.sha256').write_text(f'{digest(report)}  {report.name}\n')
     print('Preview and Runtime 2 passed isolated promotion and rollback in Debug and Release.', flush=True)
     print(f'Both supplied SDKs were preserved. Receipts: {work}', flush=True)
 
