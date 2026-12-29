@@ -1049,7 +1049,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             $constantCases[] = "\t\t\t'const:$name' => \$constants[\$key] ??= new runtime_integer_constant(\$key, $value, '$module'),";
         }
     }
-    foreach ($runtime['php_integer_constants'] ?? [] as $name => $value) {
+    foreach ($textBindings['php_integer_constants'] ?? [] as $name => $value) {
         $constantCases[] = "\t\t\t'const:$name' => \$constants[\$key] ??= new runtime_integer_constant(\$key, $value),";
     }
     $moduleCases = [];

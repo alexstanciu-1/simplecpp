@@ -561,14 +561,16 @@ def comparison_windows(case):
 
 def line_algorithms(case):
     case('text_lines',r'''
-        echo str_pad("X",6,"ab",2),"|",str_pad("X",3,"ab",0),"|",str_pad("X",3,"ab");
+        echo STR_PAD_LEFT,STR_PAD_RIGHT,STR_PAD_BOTH,"|";
+        echo str_pad("X",6,"ab",STR_PAD_BOTH),"|",str_pad("X",3,"ab",STR_PAD_LEFT),"|",str_pad("X",3,"ab",STR_PAD_RIGHT),"|";
+        echo str_pad("X",3,"ab"),"|",bin2hex(str_pad("X\0",7,"a\0",STR_PAD_BOTH)),"|";
         echo str_pad("Z",3),chunk_split("abcde",2,"|");
         echo bin2hex(chunk_split("")),bin2hex(chunk_split("Z",4));
         echo chunk_split("abc",1,""),wordwrap("abcde",2,"|",true);
         echo wordwrap("ab def   g",4,"!"),bin2hex(wordwrap("one two",3));
         echo wordwrap("short"),wordwrap("",0,"",true);
         echo bin2hex(wordwrap("ab\0cdex",2,"\0xy",true));
-    ''',out='abXaba|abX|XabZ  ab|cd|e|0d0a5a0d0aabcab|cd|eab!def ! g6f6e650a74776fshort61620063646578')
+    ''',out='012|abXaba|abX|Xab|Xab|61005800610061|Z  ab|cd|e|0d0a5a0d0aabcab|cd|eab!def ! g6f6e650a74776fshort61620063646578')
     for index,(text,error) in enumerate([
         ('str_pad("long",1,"")','str_pad(): Argument #3 ($pad_string) must not be empty'),
         ('str_pad("x",2,"!",-1)','str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH'),

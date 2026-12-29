@@ -175,12 +175,20 @@ try {
 	if (isset($authored_results['result_or_false<vector<vector<string>>>'], $authored_results['result_or_false<hash<string,string>>'])) {
 		$authored_results['result_or_false<vector<hash<string,string>>>'] = true;
 	}
-	$key_policies = $facts['text']['binding']['key_policies'];
+	$text_bindings = $facts['text']['binding'];
+	$canonical_string = in_array('canonical-string', $facts['services'], true);
+	if ($canonical_string && isset($text_bindings['string_functions']['str_pad']['adapters']['php'])) {
+		$constants = fields(at($metadata->string, 'php_integer_constants'), ['STR_PAD_LEFT', 'STR_PAD_RIGHT', 'STR_PAD_BOTH']);
+		requireThat(count($constants) === 3 && array_all($constants, static fn($value): bool => is_int($value)),
+			'Invalid PHP string padding constants');
+		$text_bindings['php_integer_constants'] = $constants;
+	}
+	$key_policies = $text_bindings['key_policies'];
 	$unsigned_word = $facts['fixed_integers']['uint64'];
 	if ($unsigned_word['digits'] === 64 && !$unsigned_word['signed']) $key_policies['uint64'] = 'word';
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cooperative_word_frames' => $cooperative_words,
-		'authored_string_cardinality' => in_array('canonical-string', $facts['services'], true),
+		'authored_string_cardinality' => $canonical_string,
 		'authored_aggregate_results' => $authored_results,
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
@@ -204,7 +212,7 @@ try {
 		],
 		'native_storage' => ['text_builder' => $builder['storage'], 'string_parts_builder' => $parts_builder['storage']],
 		'copyable' => ['text_builder' => true, 'string_parts_builder' => true],
-	] + $facts['text']['binding']);
+	] + $text_bindings);
 	$stamp = [
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
 		'target' => hash_file('sha256', __DIR__ . '/linux-x86_64.json'),

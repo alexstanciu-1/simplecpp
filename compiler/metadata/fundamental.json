@@ -90,6 +90,7 @@
     "transfer_assignment": "private_value_nothrow",
     "private_observation": "elide_copy",
     "provider": "core.string",
+    "php_integer_constants": {"STR_PAD_LEFT": 0, "STR_PAD_RIGHT": 1, "STR_PAD_BOTH": 2},
     "type": "string",
     "source_type": "string",
     "count_type": "int64",
