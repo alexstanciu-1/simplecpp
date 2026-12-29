@@ -1,0 +1,38 @@
+struct CallbackScope {
+    public string $trace;
+    public function __destruct() { echo strlen($this->trace), "|"; }
+}
+
+function relay(callback<int,int&> $cb, int &$x):int {
+    return $cb($x);
+}
+
+function forward_edit(callback<int,int&> $cb, int &$x):int {
+    return relay($cb,$x);
+}
+
+function advance_word(int &$x):int {
+    $scope CallbackScope;
+    $scope->trace = str_repeat("drop",8);
+    $x += 1;
+    if ($x === 12) { throw new Exception("target failure"); }
+    return $x;
+}
+
+function edit_byte(callback<int,byte&> $cb, byte &$x):int {
+    return $cb($x);
+}
+
+function advance_byte(byte &$x):int {
+    $x += 1;
+    return (int)$x;
+}
+
+function edit_float(callback<int,float&> $cb, float &$x):int {
+    return $cb($x);
+}
+
+function advance_float(float &$x):int {
+    $x += 1.5;
+    return (int)$x;
+}
