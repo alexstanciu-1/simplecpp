@@ -613,7 +613,7 @@ final class Lowered_Declarations
 
 	/** CONSTRUCTOR */
 	/** Source location constants are relative to the application entry module. */
-	public function __construct(public readonly ?string $source_root = null, private bool $authored_weak_identity = false)
+	public function __construct(public private(set) ?string $source_root = null, private bool $authored_weak_identity = false)
 	{
 	}
 
