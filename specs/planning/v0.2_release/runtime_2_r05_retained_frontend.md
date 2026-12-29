@@ -128,3 +128,40 @@ The daemon replay used approved disposable Unix sockets in WSL.
 [Retained Debug report](/tmp/r2f25.S9kdKm/retained-debug.json)
 · [Retained Release report](/tmp/r2f25.S9kdKm/retained-release.json)
 · [Three-daemon replay](/tmp/r2f25.S9kdKm/socket-authorized.json)
+
+## Replay on the public combined owner-condition candidate
+
+The installed Wide stage passed at exact
+`6ad912994828c6435646e2b7da9bf5c2bc19adcf`. The relocated copy attested all
+342 compiler files with digest
+`e8b3a8d914bf44eaef6f17f9130680189b371e0a51bf4c483dd2d7d4f956e6ad`
+before and after the replay. The matched installed Preview copy used the
+sealed provider `ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127`.
+
+The existing three-daemon witness used one disposable project and two SDK
+paths plus Preview. All three started in separate processes and dependency
+workspaces. The SDK A symlink resolved to A's existing process. A stale
+Fields archive and mismatched target facts each held A's previous generation.
+Restoring each input reused all three application roots in the same process.
+Stopping through the alias stopped A alone. Preview and SDK B kept their
+original PIDs. Restarting A used a new PID at generation 1. The daemon
+qualifier found no generated C++ in either Runtime 2 workspace and left no
+sockets after cleanup. The initial sandboxed run could not bind a Unix
+socket. The authorized replay used only local disposable Unix sockets.
+
+The installed retained JSON witness passed in Debug and Release. The cold
+run prepared 29 bodies, the unchanged run reused all 29, and the same-size
+JS edit prepared one and reused 28. The rejected edit preserved the previous
+manifest and executable. Rewind and fresh builds agreed on LLVM artifacts
+and executable bytes. Ordinary `scpp check` and `scpp run` also passed in
+both modes with the counted NUL output. The artifact audit verified pinned
+JSON linkage, LLVM 2 products, libc as the only direct dynamic dependency,
+and manifests free of application C++, native or support sources, and fallback
+adapters. The replay covered the installed PHP host and the retained build
+witness. Production settings were untouched.
+
+[Installed stage attestation](/tmp/r2f6.eGrxVA/wide.json) ·
+[Three-daemon replay](/tmp/r2f6.eGrxVA/socket-authorized.json) ·
+[Retained Debug report](/tmp/r2f6.eGrxVA/retained-debug.json) ·
+[Retained Release report](/tmp/r2f6.eGrxVA/retained-release.json) ·
+[Ordinary artifact audit](/tmp/r2f6.eGrxVA/ordinary-artifact-audit.json)
