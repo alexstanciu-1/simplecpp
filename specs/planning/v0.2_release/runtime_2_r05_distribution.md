@@ -381,3 +381,81 @@ digest. The opt-in run rejected it before creating output.
 [Host packages and versions](/tmp/scpp-r2-sdk-payload-audit.H2jwtWoQ/host-packages.json) ·
 [Core repack receipt](/tmp/scpp-r2-sdk-notices-verification.kbQrohb4/core-qualified/distribution.json) ·
 [Wide repack receipt](/tmp/scpp-r2-sdk-notices-verification.kbQrohb4/wide-qualified/distribution.json)
+
+## Promotion checklist for the receiving host
+
+The published joined review records the local `271b3ab02` Core and Wide
+handoff, the `64ac58ede` relocated Wide replay on an isolated WSL runtime
+view, and focused RT1 client link maps. The notice-qualified repacks above
+are separate evidence at `d28bff262`. The explicit PCRE2 receipt removes
+the producer's dependency on dpkg provenance for that input. A receiver
+can use the shipped PCRE2 archive directly. Record all results below
+against one frozen compiler revision and the actual Core and Wide bytes
+proposed for release. See [R05](r05_results.md),
+[RT1](rt1_runtime_2_inventory.md), and the [R08 scope](README.md#r08--package-and-document-the-release).
+
+### Fresh receiver with no module development packages
+
+- [ ] **R05, clean installation and everyday workflow.** Verify both
+  archive digests and extract each into a clean destination OS at a
+  different path. Supply the documented PHP, Clang and system link
+  toolchain, including the target startup and linker inputs it requires.
+  Install only the destination runtime companions for the selected
+  profile. Use the packaged launcher and ordinary discovery from outside
+  the checkout. Replay the relocated R05 project and standalone workflows
+  in Debug and Release, including an incremental edit and rejection with
+  warm output preserved. Record the OS image, installed packages,
+  compiler and archive pins, selected backend and tool trace showing
+  LLVM 2 with zero application C++ compilation and no fallback. A
+  fixture bundle and its Python runner can accompany the test; SDK
+  publishers and module development packages are unnecessary on the
+  receiver.
+- [ ] **RT1, shipped and selected native inputs.** Check installed package
+  manifests, archive digests and members, and host companion resolution
+  through the normal linker search path. Replay representative client
+  link maps with same-profile nonusing controls and attribute selected
+  members, dynamic imports and reverse imports. The existing inventory
+  covers both profiles and the focused link maps cover specific clients.
+  Finish the outstanding attribution on the frozen candidate, including
+  actual hosted clients in their corresponding environments. Offline
+  archive inventory and companion lookup can run before any service is
+  started. Any separate rebuild of native providers belongs on a producer
+  with the required development inputs.
+- [ ] **R08, exact handoff and documentation.** On the producer, verify
+  reproducible Core and Wide packs with `--require-notices`, review the
+  compiler-host, SDK and application dependency lists and third-party
+  notices, and verify the active source ZIP excludes `v0.1`. On the fresh
+  receiver verify the handed-off checksums and notice bytes, then rehearse
+  installation and rollback using those same archives. Record the final
+  filenames and digests for review. The previous pack-twice and WSL
+  relocation runs supply a baseline for this exact-artifact check.
+
+### Hosted fixtures
+
+- [ ] **UI and Webview.** Run the ordinary Wide selection and desktop
+  witnesses with an authenticated X11 display or disposable Xvfb with
+  `xauth`, a writable runtime directory, and the GTK and WebKitGTK
+  runtime companions. The isolated WSL replay passed original and boxed
+  Debug and Release builds with these prerequisites. Repeat at the
+  frozen pin. [Desktop qualifier](../../../runtime_2/qualification/wide_selection/check.py)
+- [ ] **Curl, MySQLi and FastCGI.** Run Curl against a controlled loopback
+  HTTP server, MySQLi against a disposable MariaDB instance with its own
+  socket and test data, and FastCGI with `cgi-fcgi` and a private Unix
+  socket. These fixtures need their server, client or socket tooling in
+  addition to the SDK's runtime companions. Preserve independent results
+  for linking and the service exchange. The desktop smoke and static
+  companion inventory leave the service exchanges to these witnesses.
+  [Curl](../../../runtime_2/qualification/curl/transfer/check.py) ·
+  [MySQLi](../../../runtime_2/qualification/mysqli/boxed_stream/check.py) ·
+  [FastCGI](../../../runtime_2/qualification/fcgi/check.py)
+
+### After publication approval
+
+- [ ] Verify the reviewed release notes and approved tag on main, then
+  publish the release and attach the frozen Core and Wide archives and
+  their checksum manifest through the reviewed workflow. The existing
+  release event attaches the active source ZIP. Review SDK attachment
+  permissions and workflow behavior before publication. Download the
+  public attachments and compare them with the approved digests.
+  [Release procedure](../../git_workflow_release_procedure.md) ·
+  [Active source workflow](../../../.github/workflows/active-source.yml)
