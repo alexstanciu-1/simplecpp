@@ -1,11 +1,11 @@
-"""Check the ordinary nullable int carrier across cooperative waits."""
+"""Check ordinary nullable scalar carriers across cooperative waits."""
 
 import argparse
 import json
 from pathlib import Path
 import shutil
 
-from check_installed import ROOT, installed_build, run
+from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 CASES = {
@@ -65,7 +65,7 @@ def verify(sdk, work, natives, kind='int'):
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
         assert not any(manifest[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls'))
         assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
-        archive, = map(Path, manifest['link_inputs'])
+        archive = check_cooperative_links(manifest, sdk)
         archives.add(archive)
         producer = generated / manifest['sources'][f'async-nullable-{kind}-input/producer.phs']
         ir = producer.read_text()

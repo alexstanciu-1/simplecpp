@@ -2268,6 +2268,28 @@ private mount namespace and a private Xvfb display. The installed
 application manifests verified LLVM inputs without C++ or fallback.
 [Wide smoke qualifier](../../../runtime_2/qualification/wide_selection/check.py)
 
+
+At `caea093b9`, private cooperative producers accept by-value `?int` and
+`?bool`. Common lowering checks each carrier against the ordinary call
+layout and reserves the same typed two-word aggregate in the frame. LLVM 2
+stores and reloads that aggregate. The scheduler ABI and archive are the
+same as for float inputs.
+
+A fresh relocated boxed and cooperative SDK with provider source removed
+matched both native backends in 14 cases for each carrier in Debug and
+Release. The cases distinguish absence from present zero or false, test
+real direct and relayed suspension, and preserve the prior result after
+an argument failure or a throwing finalizer. Twelve permanent wait
+failures passed for each carrier per installed mode. The float and
+nullable text regressions pass on the same SDK. A disposable cross-unit
+fixture passed four more modes per build with nullable int, nullable
+Boolean, float, string and nullable string together in one frame, including
+throwing finalizer paths. The qualifiers check the typed LLVM capture and
+reload, actual SDK archive identities, and the absence of application C++
+or fallback inputs.
+[Nullable int qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_int_inputs.py) ·
+[Nullable Boolean qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_bool_inputs.py)
+
 ## Alpha selector compatibility decision
 
 Alpha supports selector catalog consumers written in Simple C++ and built
