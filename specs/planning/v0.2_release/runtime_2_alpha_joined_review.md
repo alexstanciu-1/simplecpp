@@ -2878,6 +2878,15 @@ release inventories remain open.
   produce a zero-length sequence entry. Omitted Items produce no entry.
   A prior v2 reader rejects the new nonempty guarded record before linking.
   Exact shallow Invoice and Customer publications remain usable.
+  The ordinary Wide SDK now installs the reserved `scpp.selector` library
+  generator. It uses declared model, selector and name-map inputs to publish
+  typed decode and checked text encode exports. The detached examples use
+  the exported readonly fields for traversal and row binding. At `f4560c32a`,
+  installed Debug and Release replayed Customer and shallow/deep Invoice.
+  The focused checks include warm reuse, changing a selected shape, input
+  rejection, and restoring the original publication. The staged executable
+  and authored skip helper are covered by exact candidate attestation.
+  [SDK workflow](../../../runtime_2/README.md#installed-typed-selector-libraries)
 - Close required capability and provider gaps against the preview matrix.
   The capability audit is complete and implementation is underway in the
   sister checkout. At `368792a74` the
