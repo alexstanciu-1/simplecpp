@@ -965,6 +965,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && str_starts_with($step->operation, 'boxed.json.')) {
 			return $this->private_boxed_json_call($step, $id);
 		}
+		if ($step instanceof lowered_runtime_call && $step->operation === 'boxed.compare') {
+			return $this->private_boxed_comparison($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && inline_box_type_definition::has_private_tables()
 			&& ($text = $this->private_boxed_call($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step, $id)) !== null) return $text;

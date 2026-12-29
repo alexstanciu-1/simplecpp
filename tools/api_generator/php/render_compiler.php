@@ -741,7 +741,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         if ($intrinsics['private_boxed_materialized'] ?? false) $inlineBoxes['private_materialized'] = true;
         if ($intrinsics['private_boxed_packed_history'] ?? false) {
             $inlineBoxes['private_packed_history'] = true;
-            $inlineBoxes['equality'] = inlineBoxEquality($inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
+            foreach (['equal', 'less', 'less_equal', 'greater', 'greater_equal'] as $operator) {
+                $inlineBoxes['comparisons'][$operator] = inlineBoxComparison($operator,
+                    $inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
+            }
             $inlineBoxes['arithmetic'] = inlineBoxArithmetic($inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
         }
         if ($intrinsics['private_boxed_json_probe'] ?? false) $inlineBoxes['private_json_probe'] = true;

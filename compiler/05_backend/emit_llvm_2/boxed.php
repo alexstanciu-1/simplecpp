@@ -54,63 +54,105 @@ trait Llvm2_Inline_Boxes
 			. "  store $type $id, ptr $a\n";
 	}
 
-	/** Test the prepared scalar pairs before writing a Boolean result. */
-	private function private_boxed_equality(lowered_runtime_call $step, string $id): string
+	/** Dispatch supported pairs before reading boxed text or writing a Boolean. */
+	private function private_boxed_comparison(lowered_runtime_call $step, string $id): string
 	{
 		$this->private_boxed_tables();
-		$a = self::operand($step->arguments[0]->value);
-		$b = self::operand($step->arguments[1]->value);
 		$out = self::operand($step->result);
 		$label = substr($id, 1);
-		$integer = type_registry::INLINE_BOXED_SCALARS['tags']['int64'];
-		$cases = '';
-		foreach (type_registry::INLINE_BOXED_SCALARS['equality']['cases'] as $pair => $action) {
-			$cases .= "    i64 $pair, label %$label.$action\n";
-		}
-		$text = $this->text_call('compare_bytes', ["$id.left.text", "$id.right.text"], "$label.text.order");
-		$equal = $step->box_plan->negate ? 0 : 1;
+		$op = $step->box_plan->comparison;
+		$catalog = type_registry::INLINE_BOXED_SCALARS;
+		$tags = $catalog['tags'];
+		[$word_predicate, $float_predicate] = match ($op) {
+			binary_operator::equal, binary_operator::not_equal => ['eq', 'oeq'],
+			binary_operator::less => ['slt', 'olt'],
+			binary_operator::less_equal => ['sle', 'ole'],
+			binary_operator::greater => ['sgt', 'ogt'],
+			binary_operator::greater_equal => ['sge', 'oge'],
+		};
+		$negate = $op === binary_operator::not_equal;
+		$equal = $negate ? 0 : 1;
 		$different = 1 - $equal;
-		$invalid = $this->propagate(self::diagnostic('boxed_scalar_kind'));
+		$operands = '';
+		$values = [];
+		foreach ($step->arguments as $i => $argument) {
+			$side = $i === 0 ? "$id.left" : "$id.right";
+			$value = self::operand($argument->value);
+			if (isset($tags[$argument->kind])) {
+				$plain_text = $argument->kind === 'string';
+				$values[] = [$tags[$argument->kind], $plain_text ? '0' : $value, $plain_text ? $value : null];
+				continue;
+			}
+			$operands .= "  $side = load %boxed.value, ptr $value\n"
+				. "  $side.tag = extractvalue %boxed.value $side, 0\n"
+				. "  $side.word = extractvalue %boxed.value $side, 1\n";
+			$values[] = ["$side.tag", "$side.word", null];
+		}
+		[[$left_tag, $left, $left_text], [$right_tag, $right, $right_text]] = $values;
+		$cases = '';
+		$actions = [];
+		foreach ($catalog['comparisons'][$negate ? 'equal' : $op->name]['cases'] as $pair => $action) {
+			if ((is_int($left_tag) && $left_tag !== ($pair >> 8))
+				|| (is_int($right_tag) && $right_tag !== ($pair & 255))) continue;
+			$cases .= "    i64 $pair, label %$label.$action\n";
+			$actions[$action] = true;
+		}
+		$body = $this->propagate(self::diagnostic('boxed_scalar_kind'));
+		if (isset($actions['word'])) {
+			$body .= <<<IR
+$label.word:
+  $id.word.test = icmp $word_predicate i64 $left, $right
+  br i1 $id.word.test, label %$label.yes, label %$label.no
+
+IR;
+		}
+		if (isset($actions['floating'])) {
+			$integer = $tags['int64'];
+			$body .= <<<IR
+$label.floating:
+  $id.left.int = icmp eq i64 $left_tag, $integer
+  $id.right.int = icmp eq i64 $right_tag, $integer
+  $id.left.converted = sitofp i64 $left to double
+  $id.right.converted = sitofp i64 $right to double
+  $id.left.float = bitcast i64 $left to double
+  $id.right.float = bitcast i64 $right to double
+  $id.left.number = select i1 $id.left.int, double $id.left.converted, double $id.left.float
+  $id.right.number = select i1 $id.right.int, double $id.right.converted, double $id.right.float
+  $id.float.test = fcmp $float_predicate double $id.left.number, $id.right.number
+  br i1 $id.float.test, label %$label.yes, label %$label.no
+
+IR;
+		}
+		if (isset($actions['string'])) {
+			$body .= "$label.string:\n";
+			$strings = [];
+			foreach ([[$left, $left_text], [$right, $right_text]] as $i => [$word, $plain]) {
+				$side = $i === 0 ? "$id.left" : "$id.right";
+				if ($plain === null) {
+					$body .= "  $side.owner = inttoptr i64 $word to ptr\n"
+						. "  $side.text = getelementptr %control, ptr $side.owner, i32 1\n";
+				}
+				$strings[] = $plain ?? "$side.text";
+			}
+			$body .= $this->text_call('compare_bytes', $strings, "$label.text.order")
+				. "  $id.text.test = icmp $word_predicate i64 $id.text.order, 0\n"
+				. "  br i1 $id.text.test, label %$label.yes, label %$label.no\n";
+		}
+		if (isset($actions['equal'])) $body .= "$label.equal:\n  br label %$label.yes\n";
+		if (isset($actions['different'])) $body .= "$label.different:\n  br label %$label.no\n";
 		return <<<IR
-  $id.left = load %boxed.value, ptr $a
-  $id.right = load %boxed.value, ptr $b
-  $id.left.tag = extractvalue %boxed.value $id.left, 0
-  $id.right.tag = extractvalue %boxed.value $id.right, 0
-  $id.left.word = extractvalue %boxed.value $id.left, 1
-  $id.right.word = extractvalue %boxed.value $id.right, 1
-  $id.high = shl i64 $id.left.tag, 8
-  $id.pair = or i64 $id.high, $id.right.tag
+$operands  $id.high = shl i64 $left_tag, 8
+  $id.pair = or i64 $id.high, $right_tag
   switch i64 $id.pair, label %$label.invalid [
 $cases  ]
 $label.invalid:
-$invalid$label.word:
-  $id.word.equal = icmp eq i64 $id.left.word, $id.right.word
-  br i1 $id.word.equal, label %$label.equal, label %$label.different
-$label.floating:
-  $id.left.int = icmp eq i64 $id.left.tag, $integer
-  $id.right.int = icmp eq i64 $id.right.tag, $integer
-  $id.left.converted = sitofp i64 $id.left.word to double
-  $id.right.converted = sitofp i64 $id.right.word to double
-  $id.left.float = bitcast i64 $id.left.word to double
-  $id.right.float = bitcast i64 $id.right.word to double
-  $id.left.number = select i1 $id.left.int, double $id.left.converted, double $id.left.float
-  $id.right.number = select i1 $id.right.int, double $id.right.converted, double $id.right.float
-  $id.float.equal = fcmp oeq double $id.left.number, $id.right.number
-  br i1 $id.float.equal, label %$label.equal, label %$label.different
-$label.string:
-  $id.left.owner = inttoptr i64 $id.left.word to ptr
-  $id.right.owner = inttoptr i64 $id.right.word to ptr
-  $id.left.text = getelementptr %control, ptr $id.left.owner, i32 1
-  $id.right.text = getelementptr %control, ptr $id.right.owner, i32 1
-$text  $id.text.equal = icmp eq i64 $id.text.order, 0
-  br i1 $id.text.equal, label %$label.equal, label %$label.different
-$label.equal:
+$body$label.yes:
   br label %$label.done
-$label.different:
+$label.no:
   br label %$label.done
 $label.done:
-  $id.same = phi i64 [$equal, %$label.equal], [$different, %$label.different]
-  store i64 $id.same, ptr $out
+  $id.answer = phi i64 [$equal, %$label.yes], [$different, %$label.no]
+  store i64 $id.answer, ptr $out
 
 IR;
 	}

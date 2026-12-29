@@ -22,12 +22,13 @@ class Client:
         self.name = name
         self.work.mkdir()
 
-    def build(self, label, source, suffix='phs'):
+    def build(self, label, source, suffix='phs', modules=()):
         app = self.work / label
         app.mkdir()
         (app / f'main.{suffix}').write_text(source)
         (app / 'module.json').write_text(json.dumps({
             'name': label, 'sources': [f'main.{suffix}'], 'general_api': True,
+            'dependencies': {'runtime': {'modules': list(modules)}},
         }))
         directory = app / 'oracle'
         (directory / 'bin').mkdir(parents=True)
@@ -61,7 +62,7 @@ def replay_incremental(client, label, suffix, source):
     app = client.work / label
     path = app / f'main.{suffix}'
     flags = ('--release',) if client.name == 'release' else ()
-    path.write_text(source.replace('==', '<'))
+    path.write_text(source.replace('==$y' if suffix == 'phs' else '==y', '==2'))
     rejected = run(client.path / 'scpp', 'build', app, *flags)
     assert rejected.returncode == 1 and b'Boxed operators are unavailable' in rejected.stderr, rejected
     edited = source.replace('==', '!=')

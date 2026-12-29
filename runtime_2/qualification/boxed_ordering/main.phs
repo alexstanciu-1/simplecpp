@@ -1,0 +1,58 @@
+function change_box(mixed &$value, mixed $next): mixed {
+    echo "B";
+    $value = 0;
+    return $next;
+}
+
+function change_text(string &$value, mixed $next): mixed {
+    echo "T";
+    $value = "z";
+    return $next;
+}
+
+function observe(dynamic $value): dynamic { echo "I"; return $value; }
+function grow(float $value): float { return $value + $value; }
+function subtract(float $left, float $right): float { return $left - $right; }
+
+$large mixed = 9007199254740993;
+$round float = 9007199254740992.0;
+$adjacent mixed = 9007199254740992;
+$zero mixed = 0.0;
+$negative_zero float = -0.0;
+$inf mixed = grow(1.7e308);
+$nan mixed = subtract(grow(1.7e308), grow(1.7e308));
+if ($large > $round || !($round >= $large) || !($large > $adjacent)
+    || $zero < $negative_zero || !($negative_zero <= $zero)
+    || !($inf > $round) || $nan < $zero || $zero <= $nan
+    || $nan > $zero || $zero >= $nan) return 3;
+
+$signed int16 = -7;
+$unsigned uint32 = 4294967295;
+$near dynamic = -6;
+$unsigned_peer dynamic = 2147483648;
+if (!($signed < $near) || !($near >= $signed)
+    || !($unsigned > $unsigned_peer) || !($unsigned_peer < $unsigned)) return 4;
+
+$left mixed = "a\0bcdefghijklmnopqrstuvwxyz";
+$right mixed = "a\0ccdefghijklmnopqrstuvwxyz";
+$plain string = "a\0bcdefghijklmnopqrstuvwxyz";
+$low mixed = "a\0b";
+$high string = "a\0c";
+$high_byte mixed = "a\0é";
+if (!($low < $high) || !($high > $low) || $low >= $high
+    || !($high_byte > $high) || !($high < $high_byte)) return 5;
+if (!($left < change_box($left, $right)) || !($plain < change_text($plain, $right)) || $plain !== "z") return 6;
+
+$before bool = true;
+$a dynamic = "long-owned-left-string-with-nul\0end";
+$b dynamic = 9;
+if (cli_argc() === 1) {
+    $b = "long-owned-left-string-with-nul\0end";
+    echo $a <= $b, $a >= $b;
+    return 0;
+}
+try {
+    if (cli_argc() === 2) { $before = observe($a) < observe($b); }
+    else { $before = observe($b) >= observe($a); }
+} finally { echo $before; }
+return 7;

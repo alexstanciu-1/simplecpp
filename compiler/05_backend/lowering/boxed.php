@@ -18,7 +18,8 @@ final class lowered_box_plan
 	/** @param list<lowered_box_entry> $entries */
 	public function __construct(public private(set) array $entries = [], public private(set) bool $append = false,
 		public private(set) bool $require_leaf = false, public private(set) ?value_kind $kind = null,
-		public private(set) bool $negate = false, public private(set) ?conversion_context $extraction = null)
+		public private(set) bool $negate = false, public private(set) ?conversion_context $extraction = null,
+		public private(set) ?binary_operator $comparison = null)
 	{
 	}
 }
@@ -1203,12 +1204,8 @@ trait Lowered_Boxes
 				return;
 			}
 			if ($type instanceof inline_box_type_definition && $expr->type_def() === type_bool::instance()
-				&& in_array($expr->operator, [binary_operator::equal, binary_operator::not_equal], true)) {
-				$left = $this->boxed_input($type, $expr->left);
-				$right = $this->box_operand($expr->right);
-				$this->function->instructions[] = new lowered_runtime_call('boxed.equal', '', [
-					new lowered_runtime_argument($type->name, $left), new lowered_runtime_argument($type->name, $right),
-				], $out, box_plan: new lowered_box_plan(negate: $expr->operator === binary_operator::not_equal));
+				&& ($expr->operator->ordering() || $expr->operator === binary_operator::equal || $expr->operator === binary_operator::not_equal)) {
+				$this->boxed_scalar_comparison($expr, $type, $out);
 				return;
 			}
 			$params = $args = $names = [];
@@ -1266,6 +1263,26 @@ trait Lowered_Boxes
 			: ($expr->right->type_def() === $type ? $this->box_operand($expr->right) : $this->boxed_input($type, $expr->right));
 		$text = $plan->text ? $this->string_literal_slot('') : null;
 		$this->function->instructions[] = new lowered_inline_box_calculation($plan, $left, $right, $out, $text, preserve_kind: false);
+	}
+
+	/** Keep both reached values until dispatch, using ordinary scalar storage for an unboxed peer. */
+	private function boxed_scalar_comparison(ast_binary_expression $expr, inline_box_type_definition $type, scalar_place $out): void
+	{
+		$arguments = [];
+		foreach ([$expr->left, $expr->right] as $i => $source) {
+			$input = $source->type_def();
+			$arguments[] = match (true) {
+				$input === $type => new lowered_runtime_argument($type->name,
+					$i === 0 ? $this->boxed_input($type, $source) : $this->box_operand($source)),
+				$input === type_string::instance() => new lowered_runtime_argument('string',
+					$this->materialize_string($source, value_conversion::identity)),
+				$input === type_float64::instance() => new lowered_runtime_argument('float64', $this->float_operand($source)),
+				boxed_type_definition::integer_input($input) => new lowered_runtime_argument('int64', $this->value($source)),
+				default => Scalar_Lowering::unsupported($source),
+			};
+		}
+		$this->function->instructions[] = new lowered_runtime_call('boxed.compare', '', $arguments, $out,
+			box_plan: new lowered_box_plan(comparison: $expr->operator));
 	}
 
 	/** Capture both operands before guarding their original tags. */

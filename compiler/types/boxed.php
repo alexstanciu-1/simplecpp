@@ -765,10 +765,12 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			if ($this->prepare_boxed_null_comparison($value)) return;
 			$word = type_registry::integer();
 			$peer = $value->left->type_def() === $this ? $value->right->type_def() : $value->left->type_def();
-			if ($peer === $this && $value->source()->flavor !== flavor::python
-				&& in_array($value->operator, [binary_operator::equal, binary_operator::not_equal], true)
+			$equal = $value->operator === binary_operator::equal || $value->operator === binary_operator::not_equal;
+			$comparison = type_registry::INLINE_BOXED_SCALARS['comparisons'][$equal ? 'equal' : $value->operator->name] ?? null;
+			if ($comparison !== null && ($peer === $this || (!$equal && $this->accepts_scalar($peer)))
+				&& $value->source()->flavor !== flavor::python
 				&& kind_support::pair(kind_support::expression($value->left), kind_support::expression($value->right),
-					type_registry::INLINE_BOXED_SCALARS['equality']['rows']) !== kind_support::unsupported) {
+					$comparison['rows']) !== kind_support::unsupported) {
 				$value->settle_binary(type_bool::instance(), $this);
 				return;
 			}

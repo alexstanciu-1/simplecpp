@@ -48,14 +48,14 @@ function inlineBoxProfile(array $profile, array $definitions, array $conversions
     return $profile + ['domain' => $domain, 'casts' => $casts, 'text' => $text];
 }
 
-/** Project native same-family scalar equality to preparation masks and physical case labels. */
-function inlineBoxEquality(array $tags, array $definitions, array $promotions, array $binary, array $kinds): array {
+/** Project native scalar comparison to preparation masks and physical case labels. */
+function inlineBoxComparison(string $operator, array $tags, array $definitions, array $promotions, array $binary, array $kinds): array {
     $boxed = [];
     foreach ($tags as $identity => $_) $boxed[$identity] = $definitions[$identity]['strategy'];
     $bits = array_flip(array_keys($kinds));
     $rows = $cases = [];
     foreach ($tags as $left => $a) foreach ($tags as $right => $b) {
-        $decision = boxedScalarPair('equal', $left, $right, $promotions, $binary, $boxed);
+        $decision = boxedScalarPair($operator, $left, $right, $promotions, $binary, $boxed);
         if ($decision === null) continue;
         $leftBit = 1 << $bits[$boxed[$left]];
         $rightBit = 1 << $bits[$boxed[$right]];
@@ -64,10 +64,11 @@ function inlineBoxEquality(array $tags, array $definitions, array $promotions, a
             $action = $decision['constant'] ? 'equal' : 'different';
         } else {
             requireThat(!isset($decision['flavors']) && $decision['result'] === 'bool_t',
-                'Unqualified inline box equality result');
+                'Unqualified inline box comparison result');
             $action = $boxed[$decision['execution']];
-            requireThat(in_array($action, ['boolean', 'integer', 'floating', 'string'], true),
-                'Unqualified inline box equality execution');
+            requireThat(in_array($action, ['boolean', 'integer', 'floating', 'string'], true)
+                && $decision['lowering'] === ($action === 'string' ? 'runtime_compare' : 'native'),
+                'Unqualified inline box comparison execution');
         }
         // Each stored tag has an eight-bit domain, including table tags not present here.
         $cases[($a << 8) | $b] = $action === 'boolean' || $action === 'integer' ? 'word' : $action;
