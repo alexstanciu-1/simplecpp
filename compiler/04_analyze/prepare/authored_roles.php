@@ -1711,6 +1711,20 @@ final class Authored_Roles
 				$text, 'fields.htmlspecialchars', '', required_parameters: 1, const_reference_mask: 5, synchronous_reader: true);
 			$operations['php:func:htmlspecialchars'] = [$source, $html];
 		}
+		$replace_first = $roles['php:func:str_replace_first'];
+		if (isset($package->exports['func:fields\\' . $replace_first[0]])) {
+			$source = new runtime_function('str_replace_first', [$text, $text, $text], $text, 'fields.str_replace_first', '',
+				const_reference_mask: 7, synchronous_reader: true);
+			$operations['php:func:str_replace_first'] = [$source, $replace_first];
+		}
+		$search_folded = $roles['php:func:stristr'];
+		if (array_any($search_folded, static fn($name) => isset($package->exports['func:fields\\' . $name]))) {
+			$sentinel = library_value::sentinel_text->canonical(runtime_2: true);
+			$source = new runtime_function('stristr', [$text, $text, type_bool::instance()], $sentinel, 'fields.stristr', '',
+				required_parameters: 2, const_reference_mask: 3, parameter_names: ['haystack', 'needle', 'before_needle'],
+				synchronous_reader: true);
+			$operations['php:func:stristr'] = [$source, $search_folded];
+		}
 		$invalid = new \RuntimeException('Incompatible Runtime 2 fields exports');
 		$services = $package->services ?? [];
 		// Ordinary exports remain available through an explicit package import. Only the fixed table grants roles.

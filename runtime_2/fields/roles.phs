@@ -230,3 +230,21 @@ export function html_flags(const string &$input, int $flags): string {
 export function html_default(const string &$input): string {
     return html_bytes($input, 11);
 }
+
+export function replace_one_php(const string &$pattern, const string &$replacement, const string &$input): string {
+    $width = strlen($pattern);
+    if ($width === 0) { return $input; }
+    $position = 0;
+    if (!(take($position) = strpos($input, $pattern))) { return $input; }
+    return substr_replace($input, $replacement, $position, $width);
+}
+
+export function substring_part_folded(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
+    $position = 0;
+    if (!(take($position) = stripos($haystack, $needle))) { return false_sentinel; }
+    return $before_needle ? substr($haystack, 0, $position) : substr($haystack, $position);
+}
+
+export function substring_tail_folded(const string &$haystack, const string &$needle): result_or_false<string> {
+    return substring_part_folded($haystack, $needle, false);
+}

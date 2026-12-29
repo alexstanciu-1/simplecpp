@@ -1,0 +1,154 @@
+function show_slice(bool $found, string $payload): void {
+    echo $found ? "S:" : "F:", bin2hex($payload), "|";
+}
+
+function show_position(bool $found, int $position): void {
+    echo $found ? "I:" : "F:", $position, "|";
+}
+
+function show_replacement(string $search, string $replacement, string $subject): void {
+    echo bin2hex(str_replace_first($search, $replacement, $subject)), "|";
+}
+
+$args = cli_arguments();
+if ($args[1] === "ok") {
+    show_replacement("b", "!", "bb");
+    show_replacement("ab", "xyz", "ABabab");
+    show_replacement("\0", chr(255), "a\0b\0c");
+    show_replacement("", "replacement", "unchanged");
+    show_replacement("no", "replacement", "");
+    show_replacement("B", "replacement", "abc");
+    show_replacement("aa", "", "aaaa");
+    show_replacement("xy", "abcdefghijabcdefghijabcdef", "long old text prefix xy suffix xy");
+    $self = "abcabc";
+    $self = str_replace_first("abc", $self, $self);
+    echo $self, "|";
+    echo str_replace_first(observed_word("P", "ab"), observed_word("R", "!"), observed_word("S", "ABabABab")), "|";
+
+    $payload = "unchanged";
+    take($payload, $found) = stristr("ABabXAb", "ab");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("abcAB", "B", true);
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("abcAB", "B", false);
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("Abc", "a", true);
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("abc", "");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("", "", false);
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("abc", "", true);
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("abc", "z");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("", "z", true);
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("A\0b\0C", "\0B");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr(chr(255) . "AB", chr(255) . "a");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("éÉ", "É");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr("é", "É");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr(needle: "b", haystack: "aBc");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr(before_needle: true, needle: "b", haystack: "aBc");
+    show_slice($found, $payload);
+    $payload = "unchanged";
+    take($payload, $found) = stristr(observed_word("H", "aBc"), observed_word("N", "b"), true);
+    show_slice($found, $payload);
+    $haystack = "prefix Ba counted suffix longer than the inline form\0tail";
+    take($payload, $found) = stristr($haystack, "b");
+    $haystack = "reassigned";
+    show_slice($found, $payload);
+    $payload = "heap destination survives a miss";
+    take($payload, $found) = stristr("short", "missing");
+    show_slice($found, $payload);
+
+    $position = -100;
+    take($position, $found) = stripos("a\0BaBA", "b");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("a\0BaBA", "b", -2);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("a\0BaBA", "b", -4);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("A\0b", "a");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("A\0b", "\0B");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("ABC", "", 3);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("", "");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("aBa", "b", 3);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = stripos("é", "É");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("aBaB", "b");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("aBaB", "b", 2);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("aBaB", "b", -2);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("aBaB", "b", 4);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("aBaB", "", -2);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("", "");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("aBaB", "b", -4);
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos("a\0B\0b", "\0b");
+    show_position($found, $position);
+    $position = -100;
+    take($position, $found) = strripos(chr(255) . "a", chr(255) . "A");
+    show_position($found, $position);
+    return 0;
+}
+
+$calls = 0;
+$prior = 491;
+$input = "ABBA";
+try {
+    if ($args[1] === "forward-high") { take($prior) = stripos($input, "", observed_offset($calls, 5)); }
+    if ($args[1] === "reverse-high") { take($prior) = strripos($input, "z", observed_offset($calls, 5)); }
+    if ($args[1] === "forward-low") { take($prior) = stripos($input, "", observed_offset($calls, -9223372036854775808)); }
+    if ($args[1] === "reverse-low") { take($prior) = strripos($input, "z", observed_offset($calls, -5)); }
+    echo "unexpected";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $calls, "|", $prior;
+}
