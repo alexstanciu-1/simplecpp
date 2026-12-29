@@ -103,3 +103,22 @@ The equal-layout nested rename, altered field order, vector stride and
 collection pin cases each build a correctly re-pinned interface while
 retaining the original archive. Both warm products survive rejection and
 recover on restoration.
+
+## Approved occurrence and source identity slices
+
+The detached row binder records each occurrence with its root, parent,
+relationship, and collection index. A Customer decoded from JSON has
+absent source IDs. Two appearances of a shared owner still create two rows.
+
+The producer-local reader runs during traversal of the live source model.
+It receives a statically typed readonly borrow and producer-owned context.
+The borrow ends with the synchronous call. The reader supplies an optional
+integer for each occurrence. Traversal preserves order, so repeated visits
+to the same owner call the reader again, and equal-valued distinct objects
+retain their own identity.
+
+Stage rows, cells, and sequences as one append. If the reader throws or
+allocation fails after partial traversal, preserve all three prior buffers
+and release the staged values. Qualify retry in installed Debug and Release
+alongside the detached JSON absence control. A reader supplied by an archive
+consumer requires a separate callback and lifetime contract and is deferred.
