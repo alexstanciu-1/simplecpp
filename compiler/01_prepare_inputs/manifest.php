@@ -108,7 +108,8 @@ final class Module_Loader
 			$this->runtime_fields_selected = (!$library || $entry !== 'runtime-fields') && in_array('fields', $defaults, true);
 			$this->runtime_workers_selected = !$library && in_array('worker-probe', $defaults, true);
 			$this->runtime_form_selected = !$library && in_array('form', $defaults, true);
-			$this->runtime_query_selected = !$library && in_array('query', $defaults, true);			if ($this->runtime_fields_selected || $this->runtime_form_selected
+			$this->runtime_query_selected = !$library && in_array('query', $defaults, true);
+			if ($this->runtime_fields_selected || $this->runtime_form_selected
 				|| $this->runtime_query_selected || $this->runtime_workers_selected) {
 				if ($this->register($catalog, $document) !== 'runtime') {
 					throw new \RuntimeException('Built-in runtime manifest must be named runtime');
