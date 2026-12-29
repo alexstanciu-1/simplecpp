@@ -18,6 +18,7 @@ final class Lowered_Callables
 			|| !Type_Resolution::managed_record_callback($type->signature) || count($expression->captures) !== 1) return false;
 		$capture = $expression->captures[0]->type_def();
 		if (Library_Opaque_Record::has_single_owner_layout($capture)) return true;
+		if (Type_Resolution::process_output_callback($type->signature) && Library_Inline_Record::is_process_output($capture)) return true;
 		if (!$capture instanceof record_type_definition) return false;
 		$application = $capture->application;
 		return $application?->origin->standard_family === 'vector'
@@ -368,6 +369,7 @@ trait Lowered_Closures
 	{
 		$type = $e->type_def();
 		if (!$type->has_capture && $type->signature->matches(callback_type_definition::byte_predicate())) return true;
+		if (!$type->has_capture && Type_Resolution::process_output_callback($type->signature)) return true;
 		if (Library_Regex_Callback::signature_identity($type->signature) === Library_Regex_Callback::BOXED) {
 			if (!$type->has_borrow) return true;
 			// A direct mixed-row renderer may borrow one original writable integer local.
@@ -434,10 +436,11 @@ trait Lowered_Closures
 				|| Lowered_Declarations::collection_record($first));
 		$result = $reference->type_def()->result;
 		$collection_reference = $target->return_origin !== null && Lowered_Callables::collection_reference($result);
-		$collection_result = $target->record_result && Lowered_Declarations::collection_record($result);
+		$process_output = Type_Resolution::process_output_callback($reference->type_def());
+		$record_result = $target->record_result && (Lowered_Declarations::collection_record($result) || $process_output);
 		$native_result = $target->native_result_storage !== null && self::callback_snapshot($result);
 		if ($target->async || ($target->variadic !== null && $target->inputs[$target->variadic] !== 'snapshot')
-			|| (!$renderer && !$collection_result && !$native_result && !$collection_reference && $target->output !== 'i64' && $target->owner_result_payload === null)
+			|| (!$renderer && !$record_result && !$native_result && !$collection_reference && $target->output !== 'i64' && $target->owner_result_payload === null)
 			|| $target->callbacks) Scalar_Lowering::unsupported($reference);
 		// A callback owns the incoming row. The named target borrows that private snapshot.
 		$contract = $renderer ? Lowered_Callables::signature($reference->type_def(), $reference, closure: true) : $target;
@@ -445,7 +448,7 @@ trait Lowered_Closures
 		$name = 'Q_named_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $target->return_origin, $target->void,
 			$target->parameter_types + [count($target->inputs) => $header->name], $target->output,
-			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result,
+			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $record_result,
 			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage,
 			synchronous_named_callable: $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
 				&& (Lowered_Callables::synchronous_unique_reference($reference->type_def())
@@ -457,7 +460,7 @@ trait Lowered_Closures
 		foreach ($target->inputs as $i => $mode) {
 			$type = $target->parameter_types[$i] ?? 'i64';
 			$input = $reference->type_def()->inputs[$i];
-			if (Lowered_Declarations::collection_record($input)) {
+			if (Lowered_Declarations::collection_record($input) || ($process_output && Library_Inline_Record::is_process_output($input))) {
 				$this->declarations->layout($input, $this->function, true);
 				$this->declarations->layout($input, $adapter, true);
 				$args[] = new scalar_place("p$i", $type);
@@ -475,7 +478,7 @@ trait Lowered_Closures
 			}
 			$args[] = $mode === 'value' ? "p$i" : new scalar_place("p$i", $type);
 		}
-		if ($collection_result) {
+		if ($record_result) {
 			$this->declarations->layout($result, $this->function, true);
 			$this->declarations->layout($result, $adapter, true);
 			$adapter->define(scalar_opcode::call, $args, $target, new scalar_place('result', $target->output));
@@ -522,7 +525,7 @@ trait Lowered_Closures
 		$signature = $type->signature;
 		$scoped_regex = $expression->root()->type_availability->allows_scoped_regex_callback($signature->inputs[0] ?? null);
 		if (!$type->has_capture && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
-			&& Type_Resolution::boxed_transform_callback($signature)) return true;
+			&& (Type_Resolution::boxed_transform_callback($signature) || Type_Resolution::process_output_callback($signature))) return true;
 		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
 			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true, scoped_regex: $scoped_regex)) return false;
 		if ($scoped_regex && Library_Regex_Callback::signature_identity($signature) !== null) return true;

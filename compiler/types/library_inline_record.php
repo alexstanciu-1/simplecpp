@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Declaration-only ABI profile for checked results of closed readonly word and managed records. */
 final class Library_Inline_Record
 {
+	/** CONSTANTS */
 	public const string ABI = 'ordinary-inline-record-v1';
 	public const string STORAGE = 'inline-readonly-words-v1';
 	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
@@ -44,6 +45,17 @@ final class Library_Inline_Record
 		['autocommit', 'bool_t'], ['available', 'bool_t'], ['in_transaction', 'bool_t'],
 	]];
 	private const array FIELD_TYPES = ['int64'=>'int', 'bool_t'=>'bool', 'string'=>'string', 'vector<string>'=>'vector<string>'];
+
+	/** STATIC PROPERTIES */
+	/** @var \WeakMap<ast_record_declaration,true>|null */
+	private static ?\WeakMap $process_outputs = null;
+
+	/** STATIC METHODS */
+	/** The callback carrier is the exact verified process output declaration. */
+	public static function is_process_output(?type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && isset(self::$process_outputs[$type->declaration]);
+	}
 
 	/** Get the producer-owned record whose layout the ordinary result exposes. */
 	public static function result(type_definition $result, ?string $owner, bool $runtime_2): ?ast_record_declaration
@@ -215,6 +227,8 @@ final class Library_Inline_Record
 		$invalid = new \RuntimeException("Invalid Runtime 2 inline record interface: $name");
 		$storage = $row['storage'] ?? null;
 		if ($module === 'runtime-json-document' && $name === self::JSON_PARSE_ERROR && $row !== self::JSON_PARSE_ERROR_HEADER) throw $invalid;
+		$process_output = $module === 'runtime-process' && $name === self::PROCESS_OUTPUT;
+		if ($process_output && $row !== self::PROCESS_OUTPUT_HEADER) throw $invalid;
 		$sequence = self::json_sequence_stage($module, $name);
 		if ($sequence && $row !== self::JSON_STAGE_HEADER) throw $invalid;
 		$regex_offset = $module === Library_Regex_Offset::OWNER && $name === Library_Regex_Offset::NAME;
@@ -252,6 +266,10 @@ final class Library_Inline_Record
 		$file = (new Source_Frontend())->collect($source, null, $availability);
 		if (count($file->declaration_nodes) !== 1 || !$file->declaration_nodes[0] instanceof ast_record_declaration) throw $invalid;
 		if ($managed) $file->declaration_nodes[0]->mark_archive_projection();
+		if ($process_output) {
+			self::$process_outputs ??= new \WeakMap();
+			self::$process_outputs[$file->declaration_nodes[0]] = true;
+		}
 		return $file;
 	}
 }

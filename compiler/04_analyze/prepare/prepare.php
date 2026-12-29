@@ -4767,7 +4767,8 @@ final class Preparation
 			&& ($result === $boxed_element || $result === type_bool::instance());
 		$managed_callback = $expected !== null && $expected->result === $result
 			&& !$lambda->returns_reference && Type_Resolution::managed_record_callback($expected);
-		if (!$boxed_transform && !$managed_callback && !Type_Resolution::callback_component($result)
+		$infer_process_callback = $expected === null && Library_Inline_Record::is_process_output($result);
+		if (!$boxed_transform && !$managed_callback && !$infer_process_callback && !Type_Resolution::callback_component($result)
 			&& !($transform_element !== null && $result instanceof record_type_definition)) {
 			throw new diagnostic($lambda->result->source(), $lambda->result->byte_start(), 'Lambda requires a supported result type');
 		}
@@ -4796,7 +4797,8 @@ final class Preparation
 				$boxed_parameter = $boxed_transform && $type === $boxed_element && $parameter->mode === passing_mode::value;
 				$managed_parameter = $managed_callback && $type === $expected->inputs[$index]
 					&& $parameter->mode === $expected->input_mode($index);
-				if (!$regex_row && !$boxed_parameter && !$managed_parameter) {
+				if (!$regex_row && !$boxed_parameter && !$managed_parameter
+					&& !($infer_process_callback && $type === $result && $parameter->mode === passing_mode::value)) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 				}
 			}
@@ -4865,7 +4867,11 @@ final class Preparation
 			else $scope->reference_return($lambda->body, $lambda->parameters[$origin], $lambda->body);
 		}
 		if ($scope->borrows_receiver) $this->borrow_receiver($lambda);
-		$type = new lambda_type_definition(new callback_type_definition($result, $inputs, $modes, $origin, $variadic), $lambda->captures !== [],
+		$signature = new callback_type_definition($result, $inputs, $modes, $origin, $variadic);
+		if ($infer_process_callback && !Type_Resolution::process_output_callback($signature)) {
+			throw new diagnostic($lambda->source(), $lambda->byte_start(), 'Lambda requires a supported process output signature');
+		}
+		$type = new lambda_type_definition($signature, $lambda->captures !== [],
 			$scope->borrows_receiver, $scope->borrows_receiver || $borrowed !== [], $optional);
 		$lambda->settle_lambda($type, $conversion, $writes);
 		if ($lambda->body instanceof ast_block) {

@@ -240,7 +240,7 @@ final class Type_Resolution
 				$boxed_row = $syntax->name === 'function' && $type instanceof inline_box_type_definition
 					&& inline_box_type_definition::has_private_packed_history();
 				$owned_record = $syntax->name === 'function' && !$part instanceof ast_callable_reference_component
-					&& Library_Opaque_Record::has_single_owner_layout($type);
+					&& (Library_Opaque_Record::has_single_owner_layout($type) || Library_Inline_Record::is_process_output($type));
 				if ($boxed_row && !$regex_row) $boxed_part = $part;
 				if ($owned_record) $owner_part = $part;
 				if (!$regex_row && !$boxed_row && !$owned_record) {
@@ -330,6 +330,7 @@ final class Type_Resolution
 	/** An owned callable can stage verified managed inputs and return one owned record slot. */
 	public static function managed_record_callback(callback_type_definition $type): bool
 	{
+		if (self::process_output_callback($type)) return true;
 		if ($type->reference_origin !== null || $type->variadic_slot !== null
 			|| !Library_Opaque_Record::has_single_owner_layout($type->result)) return false;
 		foreach ($type->inputs as $index => $input) {
@@ -340,6 +341,18 @@ final class Type_Resolution
 			return false;
 		}
 		return true;
+	}
+
+	/** Process snapshots use by-value record input and result delivery on the selected shapes. */
+	public static function process_output_callback(callback_type_definition $type): bool
+	{
+		if ($type->reference_origin !== null || $type->variadic_slot !== null
+			|| count($type->inputs) > 1 || ($type->inputs && $type->input_mode(0) !== passing_mode::value)) return false;
+		$input = $type->inputs[0] ?? null;
+		if (Library_Inline_Record::is_process_output($type->result)) {
+			return $input === null || $input === type_bool::instance() || $input === $type->result;
+		}
+		return $type->result === type_int64::instance() && Library_Inline_Record::is_process_output($input);
 	}
 
 	/** Standard provider applications retain the published collection signature permissions. */
