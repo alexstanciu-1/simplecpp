@@ -1030,18 +1030,26 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
-	/** Cooperative frames can copy flat word records with no active cleanup. */
+	/** Cooperative frames can copy flat word records and tagged word payloads without active cleanup. */
 	public function supports_cooperative_word_parameter(): bool
 	{
 		if (!$this->supports_storage() || !$this->supports_inline_layout() || !$this->supports_value_copy()
 			|| $this->base() !== null || $this->application !== null || $this->declaration->kind !== record_kind::structure
-			|| $this->declaration instanceof ast_payload_enum_declaration || $this->declaration->is_restricted_union
-			|| !$this->declaration->fields
+			|| $this->declaration->is_restricted_union
 			|| ($this->storage & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
-		foreach ($this->declaration->fields as $field) {
-			if (!in_array($field->storage_type(), [type_int64::instance(), type_bool::instance(), type_float64::instance()], true)) return false;
+		$words = [type_int64::instance(), type_bool::instance(), type_float64::instance()];
+		if ($this->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($this->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) {
+					if (!in_array($payload->type, $words, true)) return false;
+				}
+			}
+			return true;
 		}
-		return true;
+		foreach ($this->declaration->fields as $field) {
+			if (!in_array($field->storage_type(), $words, true)) return false;
+		}
+		return $this->declaration->fields !== [];
 	}
 
 	/** Ordinary inline records are present. Standard collections retain their source condition contract. */

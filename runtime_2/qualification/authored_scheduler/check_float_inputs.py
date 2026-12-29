@@ -1,4 +1,4 @@
-"""Check float argument bits across direct and relayed cooperative waits."""
+"""Check value arguments across direct and relayed cooperative waits."""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ from check_installed import ROOT, check_cooperative_links, installed_build, reje
 
 
 CASES = {
+    'payload': (b':19|', ((b'0', b'0'), (b'-7', b'-7'), (b'31', b'31'))),
     'record': (b':19:9.5:no|', ((b'0:0:no', b'0'), (b'-7:-1.25:yes', b'-7'), (b'31:3.25:yes', b'31'))),
     'byte': (b':19|', ((b'0', b'0'), (b'128', b'128'), (b'255', b'255'))),
     'float': (b':9.5|', ((b'-0', b'17'), (b'0', b'17'), (b'-1.25', b'17'))),
@@ -71,30 +72,43 @@ def verify(sdk, work, natives, kind='float'):
         producer = generated / manifest['sources'][f'async-{kind}-input/producer.phs']
         ir = producer.read_text()
         assert 'llvm.coro.' not in ir
-        capture = '%r_Input' if kind == 'record' else 'i64'
+        capture = {'record': '%r_Input', 'payload': '%r_State'}.get(kind, 'i64')
         assert f'store {capture} %p0, ptr %capture.0' in ir
         assert f'%p0 = load {capture}, ptr %capture.0' in ir
         if kind == 'record':
             assert '%r_Input = type { i64, i64, i64 }' in ir
+        if kind == 'payload':
+            assert '%r_State = type { i64, i64, i64, i64 }' in ir
         if kind == 'byte':
             assert 'load i8' in ir and 'store i8' in ir and 'zext i8' in ir
         run('opt-18', '-passes=verify', '-disable-output', producer)
         print(f'{profile}: direct and relayed {kind} inputs preserve their value, order and failure cleanup.', flush=True)
     assert len(archives) == 1, archives
-    if kind == 'record':
+    if kind in ('record', 'payload'):
         producer = app / 'producer.phs'
         original = producer.read_text()
-        producer.write_text(original.replace('public int $id;', 'public int $id;\n    public string $owned;'))
-        rejected(sdk / 'scpp', app, b'Async parameters require a supported owned by-value type: Input')
+        if kind == 'record':
+            name = b'Input'
+            managed = original.replace('public int $id;', 'public int $id;\n    public string $owned;')
+            expanded = original.replace('public int $id;', 'public int $id;\n    public int $extra = 6;')
+            expanded_type = '%r_Input = type { i64, i64, i64, i64 }'
+        else:
+            name = b'State'
+            managed = original.replace('case Empty;', 'case Empty;\n    case Text(string $value);')
+            expanded = original.replace('case Empty;', 'case Empty;\n    case Other(int $a, int $b, int $c);')
+            expanded = expanded.replace('State::Empty => 0,', 'State::Empty => 0,\n        State::Other($a, $b, $c) => $a,')
+            expanded_type = '%r_State = type { i64, i64, i64, i64, i64 }'
+        producer.write_text(managed)
+        rejected(sdk / 'scpp', app, b'Async parameters require a supported owned by-value type: ' + name)
         for program in programs:
             observe(program, probe, b'clock_nanosleep', values, rebound)
-        producer.write_text(original.replace('public int $id;', 'public int $id;\n    public int $extra = 6;'))
+        producer.write_text(expanded)
         edited = installed_build(sdk / 'scpp', app)
         observe(edited, probe, b'clock_nanosleep', values, rebound)
         generated = app / '.scpp/debug/compiler/generated'
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
-        ir = (generated / manifest['sources']['async-record-input/producer.phs']).read_text()
-        assert '%r_Input = type { i64, i64, i64, i64 }' in ir
+        ir = (generated / manifest['sources'][f'async-{kind}-input/producer.phs']).read_text()
+        assert expanded_type in ir
         producer.write_text(original)
         for flags in ((), ('--release',)):
             recovered = installed_build(sdk / 'scpp', app, *flags)

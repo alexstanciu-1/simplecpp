@@ -157,3 +157,30 @@ records, unions, and payload enums have separate admission gates.
 python3 -B runtime_2/qualification/authored_scheduler/check_record_inputs.py \
   "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
 ```
+
+## Scalar payload enum input
+
+Joined baseline `a4899556c` rejects owned `State` inputs at the general
+async parameter gate. Preparation now admits tagged aggregates whose
+prepared alternatives have only `int`, `float`, or `bool` payloads and no
+active cleanup. The frame uses the same by-value tagged record layout as
+an ordinary call. It stores the tag and initialized payload slots together
+without a new scheduler representation.
+
+The cross-unit fixture matches both native previews and installed LLVM 2
+Debug and Release. Fourteen ordinary cases per mode cover the empty case,
+a signed integer payload, and a two-field floating-point and Boolean case
+through direct and relayed calls. A later operand replaces the caller's
+case before launch. The producer waits in the body and in `finally` and
+retains the original case. Twelve injected wait failures per installed mode
+preserve the prior destination. LLVM verification checks the tagged record
+capture and absence of C++ application inputs. A managed-case edit rejects
+while both warm executables keep working. Adding an inactive scalar case
+with another payload position changes emitted layout and runs successfully.
+Restoring the original source rebuilds and runs in both modes. Managed
+payloads remain open.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_payload_inputs.py \
+  "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
+```

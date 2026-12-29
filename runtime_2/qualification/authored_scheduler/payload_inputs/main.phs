@@ -1,0 +1,19 @@
+function later(State &$source, bool $fail, bool $abort): bool {
+    $source = State::Value(19);
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source = State::Empty;
+if ($kind >= 4) $source = State::Pair(3.25, true);
+elseif ($kind >= 2) $source = State::Value(-7);
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_payload($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_payload($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", measure($source), "|";
