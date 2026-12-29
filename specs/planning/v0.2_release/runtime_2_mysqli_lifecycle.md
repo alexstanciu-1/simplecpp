@@ -101,3 +101,40 @@ its fresh receiving-OS replay.
 [Hosted and recovery trace](/tmp/scpp-r2-mysqli-25f.lwx51UP7/hosted.log) ·
 [Initial server log](/tmp/scpp-r2-mysqli-25f.lwx51UP7/db/initial-server.log) ·
 [Restart server log](/tmp/scpp-r2-mysqli-25f.lwx51UP7/db/restart-server.log)
+
+## Hosted Wide recovery refresh at `48ccf3c48`
+
+The existing service-recovery witness passed in Debug and Release on a
+private Wide copy at exact `48ccf3c489b279e5936241cfec5e9b180c25b47c`.
+The supplied and relocated stages verified all 342 compiler inputs at
+`836e56ab18a5194c4fe7583d261db74297b5afd25411920e583af64ad6b8ba91`
+before and after the replay. The ordinary launcher selected LLVM 2 and
+used MySQLi publication
+`fcc51d7851814ad8f9886cba9a2dec40f99dd3426800eb4af4bf8cae7b04ea91`
+with archive
+`e387c770d07da91176ff1b701c921fd7e1ce006a27157ed3c03541f7a09ef2f8`,
+plus the pinned Fields archive. The MySQLi authoring sources were parked
+in the private SDK while building. Both application manifests contained
+only LLVM sources and pinned archives, with no application C++, support
+sources, bindings, helper calls, or fallback. Both executables directly
+needed libc and `libmariadb.so.3`. The Connector/C digest matched the
+previous WSL replay.
+
+The same built programs reported PHP connection error 2002 and a failed
+checked result before startup, between shutdown and restart, and after the
+final shutdown. Both reported `recovered|2|closed` while the service was
+available, including after restart. A marker written in the disposable
+data directory survived the restart. Both MariaDB 10.11.14 processes
+verified `@@skip_networking`, exited cleanly and removed their socket and
+PID file. The two executable and LLVM manifest digests were stable.
+
+This replay ran only the previous driver's service-recovery probe. It
+used existing local MariaDB server, initializer, admin and client tools.
+The sandbox denied a private Unix socket bind, and the authorized local
+replay succeeded. The fresh receiving-OS replay remains a separate gate.
+
+[Attested Wide stage](/tmp/scpp-r2-mysqli-48c.SqYc4cxE/sdk-attestation.json) ·
+[Disposable driver](/tmp/scpp-r2-mysqli-48c.SqYc4cxE/hosted.py) ·
+[Recovery and warm artifact trace](/tmp/scpp-r2-mysqli-48c.SqYc4cxE/hosted.log) ·
+[Initial service log](/tmp/scpp-r2-mysqli-48c.SqYc4cxE/db/initial-server.log) ·
+[Restart service log](/tmp/scpp-r2-mysqli-48c.SqYc4cxE/db/restart-server.log)
