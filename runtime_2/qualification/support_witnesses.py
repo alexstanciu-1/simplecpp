@@ -620,7 +620,8 @@ def differential(ctx, row, profile):
         files = {'main.phs': source}
         if name == 'sentinels':
             files.update(independent.mysqli.HELPERS)
-        manifest = dict(name='app', entry='main.phs', sources=list(files),
+        # The original independent module client enables General API for all its probes.
+        manifest = dict(name='app', entry='main.phs', general_api=True, sources=list(files),
                         dependencies={'runtime': {'modules': [module]}})
         app = ctx.app(f'module-{module}-{name}', files, manifest)
         for mode in MODES:
