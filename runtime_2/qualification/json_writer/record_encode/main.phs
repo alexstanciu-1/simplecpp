@@ -1,0 +1,32 @@
+$shared ChildRow = {id: 23, label: "long shared name beyond inline bytes"};
+$one Point = {id: -5, name: "a\0b" . chr(27)};
+$two Point = {id: 17, name: "quoted\" text"};
+$report Report = {left: $shared, right: $shared, missing: null, points: [$one, $two],
+    bits: [false, true], active: false, weight: 1.75, limit: null, comment: ""};
+$wire string = encode_report($report);
+echo $wire, "\n";
+$calls = 0;
+$once string = json_encode(report_once($report, $calls));
+if ($calls !== 1 || $once !== $wire) { return 2; }
+
+$node Link = {label: "root", next: null};
+$leaf Link = {label: "embedded leaf", next: null};
+$node->next = $leaf;
+$chain string = encode_link($node);
+echo $chain, "\n";
+$ok = false;
+$error = new Exception("prior diagnostic");
+$leaf->next = $node;
+try { take($chain, $error, $ok) = encode_link($node); }
+finally { $leaf->next = null; }
+if ($ok || $chain !== '{"label":"root","next":{"label":"embedded leaf","next":null}}') { return 1; }
+echo $error->get_message(), "\n";
+
+$bad Measure = {prefix: "owned output partial text", value: 1.0e308 * 1.0e308};
+take($wire, $error, $ok) = json_encode($bad);
+if ($ok || $wire !== $once) { return 3; }
+echo $error->get_message(), "\n";
+$none ?Link = null;
+$null string = json_encode($none);
+echo $null, "\n";
+return 0;

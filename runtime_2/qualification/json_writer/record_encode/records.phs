@@ -1,0 +1,47 @@
+data class ParentRow {
+    public readonly int $id;
+}
+
+data class ChildRow extends ParentRow {
+    public readonly string $label;
+}
+
+data struct Point {
+    public readonly int $id;
+    public readonly string $name;
+}
+
+data struct Report {
+    public readonly ChildRow $left;
+    public readonly ChildRow $right;
+    public readonly ?ChildRow $missing;
+    public readonly vector<Point> $points;
+    public readonly vector<bool> $bits;
+    public readonly ?bool $active;
+    public readonly ?float $weight;
+    public readonly ?int $limit;
+    public readonly ?string $comment;
+}
+
+data class Link {
+    public readonly string $label;
+    public ?Link $next;
+}
+
+function encode_report(const Report &$report): result<string> {
+    return json_encode($report);
+}
+
+function encode_link(const Link &$node): result<string> {
+    return json_encode($node);
+}
+
+data struct Measure {
+    public readonly string $prefix;
+    public readonly float $value;
+}
+
+function report_once(const Report &$report, int &$calls): Report {
+    ++$calls;
+    return $report;
+}

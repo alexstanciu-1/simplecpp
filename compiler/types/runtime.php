@@ -347,7 +347,7 @@ final class record_encode_function extends runtime_function
 {
 	/** @param array<string,structural_collection> $lists */
 	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders,
-		public private(set) array $lists /** array<string,structural_collection> */)
+		public private(set) array $lists /** array<string,structural_collection> */, public private(set) array $installed = [])
 	{
 		parent::__construct($published->name(), [$input], $published->return_type_def(), '::scpp::json::encode_fields',
 			$encoders->record_header, const_reference_mask: 1, required_module: $encoders->required_module);

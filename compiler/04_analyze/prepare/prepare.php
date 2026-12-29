@@ -4553,7 +4553,8 @@ final class Preparation
 		$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner, dependency_use::record_json_encode->value);
 		$variants = $encoders->by_arity[1];
 		$published = reset($variants);
-		return new record_encode_function($record, $input, $published, $encoders, $lists);
+		return new record_encode_function($record, $input, $published, $encoders, $lists,
+			$site->root()->type_availability->json_record_encoders());
 	}
 
 	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
@@ -4571,7 +4572,11 @@ final class Preparation
 		}
 		foreach ($record->declaration->data_constructor->parameters as $field) {
 			$type = $field->type_def();
-			$leaf = self::structural_leaf($type, $site, "encoder for $record->name::\$$field->short_name", $lists);
+			if ($availability->json_record_encoders() && $type instanceof record_type_definition
+				&& $type->application?->origin->standard_family === 'vector' && ($projection = self::structural_collection($type, $site))) {
+				$lists[$type->name] = $projection;
+				$leaf = $projection->element;
+			} else $leaf = self::structural_leaf($type, $site, "encoder for $record->name::\$$field->short_name", $lists);
 			if (isset($leaves[$leaf::class]) && $availability->allows_overload($leaves[$leaf::class], 1)) continue;
 			$nested = Resolved_Value::declared_record($leaf);
 			if ($nested !== null && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {

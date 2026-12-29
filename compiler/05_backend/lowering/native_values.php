@@ -194,8 +194,10 @@ trait Lowered_Native_Values
 			return $slot;
 		}
 		if (!$source instanceof ast_call_expression) return $this->reference($source);
+		$encoder = $source->runtime_binding();
 		if (self::string_result_carrier($type) && ($source->implementation() instanceof ast_function_declaration
-			|| ($this->authored_text_result() && $source->implementation() instanceof library_function))) {
+			|| ($this->authored_text_result() && ($source->implementation() instanceof library_function
+				|| ($encoder instanceof record_encode_function && $encoder->installed))))) {
 			return $this->error_value($source, 'result_string');
 		}
 		if (self::native_value($type) && $source->implementation() instanceof ast_function_declaration) {

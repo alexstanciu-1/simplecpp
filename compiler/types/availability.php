@@ -251,8 +251,18 @@ final class type_availability
 			$this->runtime_json_exports[$source->symbol] = [$source, $target];
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
-		$this->runtime_json = new runtime_overloads([1=>$variants], required_module: 'runtime-json');
+		$this->runtime_json = new json_encoder_overloads($variants, '');
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	/** @return list<library_function> */
+	public function json_record_encoders(): array
+	{
+		$targets = [];
+		foreach ($this->runtime_json_exports as [$source, $target]) {
+			if ($source->name() === 'json_encode') $targets[] = $target;
+		}
+		return $targets;
 	}
 
 	public function bind_runtime_json_pull_reader(library_package $package): void

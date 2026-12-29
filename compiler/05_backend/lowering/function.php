@@ -12,6 +12,7 @@ require_once __DIR__ . '/declarations.php';
 require_once __DIR__ . '/records.php';
 require_once __DIR__ . '/optional_records.php';
 require_once __DIR__ . '/json_record_steps.php';
+require_once __DIR__ . '/json_record_encode.php';
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/carriers.php';
 require_once __DIR__ . '/errors.php';
@@ -51,6 +52,7 @@ final class Scalar_Function_Lowering
 	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
 	use Lowered_Optional_Records;
 	use Lowered_Json_Record_Steps;
+	use Lowered_Json_Record_Encode;
 	use Element_Collections, Lowered_Elements, Lowered_Storage, Lowered_Dumps;
 
 	/** PROPERTIES */
