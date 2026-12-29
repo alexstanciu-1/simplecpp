@@ -26,15 +26,16 @@ final class Element_Provider
 			&& (nullable_record_type_definition::reserved_owner($type->payload_type)['payload'] ?? null) === 'vector';
 	}
 
-	/** Managed inline optionals can use the payload descriptor when retirement has no authored effects. */
+	/** Managed inline optionals use the payload descriptor under a presence guard. */
 	public static function nullable_inline_element(type_definition $type): bool
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof nullable_record_type_definition) return false;
 		$payload = $type->payload_type;
 		$fields = $payload->declaration->fields;
-		return $payload->declaration->kind === record_kind::structure && !$payload->declaration->method('__destruct')
+		return $payload->declaration->kind === record_kind::structure
 			&& self::composed_record($payload)
-			&& array_any($fields, static fn(ast_instance_field $field): bool => $field->type_def() === type_string::instance())
+			&& ($payload->declaration->method('__destruct')
+				|| array_any($fields, static fn(ast_instance_field $field): bool => $field->type_def() === type_string::instance()))
 			&& array_all($fields,
 				static function (ast_instance_field $field): bool {
 					$type = $field->type_def();

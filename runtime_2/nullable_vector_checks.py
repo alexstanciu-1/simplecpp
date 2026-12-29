@@ -107,9 +107,84 @@ def verify_append_presence(case, verify_ir, inject, work, check, build):
     ''', out='done')
 
 
+def verify_authored_inline(case, verify_ir, inject):
+    record = '''
+        struct Point {
+            public int $id = 0;
+            public string $label = "";
+            public function __destruct() { echo "D",$this->id,"|"; }
+        }
+        $first Point;
+        $first->id = 1;
+        $first->label = str_repeat("first", 12);
+        $next Point;
+        $next->id = 2;
+        $next->label = str_repeat("second", 12);
+    '''
+    transitions = '''
+        $rows vector<?Point> = [null];
+        $rows[0] = null;
+        if ($rows[0]) { return 61; }
+        echo "absent|";
+        $rows[0] = $first;
+        echo "present|";
+        $rows[0] = $next;
+        echo "replaced|";
+        $rows[0] = null;
+        echo "cleared|";
+        $rows[0] = $first;
+        $rows->clear();
+        echo "end|";
+    '''
+    retired = 'absent|present|D1|replaced|D2|cleared|D1|end|D2|D1|'
+    case('nullable_inline_authored_text', record + transitions, out=retired)
+    words = '\n'.join(line for line in record.splitlines() if '$label' not in line and '->label' not in line)
+    case('nullable_inline_authored_words', words + transitions, out=retired)
+
+    name = 'nullable_inline_authored_replace'
+    case(name, record + '''
+        $rows vector<?Point> = [null];
+        $rows[0] = $first;
+        echo "armed|";
+        try {
+            $rows[0] = $next;
+        } finally {
+            echo "saved:",$rows[0]->id,":",$rows[0]->label,"|";
+        }
+        echo "retire|";
+    ''', out='armed|D1|saved:2:' + 'second'*12 + '|retire|D2|D2|D1|')
+    previous = 'armed|saved:1:' + 'first'*12 + '|D1|D2|D1|'
+    for acquisition in (6, 7):
+        verify_ir(name, 1, previous, 'allocation_failed\n', lambda ir: inject(ir, acquisition))
+
+    name = 'nullable_inline_authored_range_copy'
+    case(name, record + '''
+        $rows vector<?Point>;
+        $rows->reserve(3);
+        $rows[] = $first;
+        $rows[] = null;
+        $rows[] = $next;
+        $target vector<?Point> = [null];
+        echo "armed|";
+        try {
+            $target = $rows;
+        } finally {
+            echo "saved:",count($target),":",isset($target[0]),":",$rows[0]->id,":",$rows[2]->id,"|";
+        }
+        echo "retire|";
+    ''', out='armed|saved:3:true:1:2|retire|D2|D1|D2|D1|D2|D1|')
+    # The last failure retires the first completed copy. The absent row and
+    # the partially acquired last row never run authored cleanup.
+    previous = 'saved:1:false:1:2|D2|D1|D2|D1|'
+    for acquisition, retired in ((9, ''), (10, ''), (11, 'D1|')):
+        verify_ir(name, 1, 'armed|' + retired + previous, 'allocation_failed\n',
+                  lambda ir: inject(ir, acquisition))
+
+
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root, work)
     verify_append_presence(case, verify_ir, inject, work, check, build)
+    verify_authored_inline(case, verify_ir, inject)
     case('nullable_vector_zero', '''
         $none ?vector<int> =null;$empty vector<int>;
         $v ?vector<int> =$empty;$copy ?vector<int> =$v;$moved ?vector<int> =move($copy);

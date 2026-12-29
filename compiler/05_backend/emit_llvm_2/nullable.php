@@ -194,6 +194,7 @@ IR;
 		}
 		$type = $this->record_type($record);
 		$descriptor = $this->physical_descriptor("element_$payload");
+		$retire = $this->bound_call($descriptor, 'retire');
 		$this->globals[$name] = <<<IR
 define internal void $name.init(ptr %slot) {
   store i64 0, ptr %slot
@@ -206,7 +207,7 @@ define internal void $name.drop(ptr %slot) {
 retire:
   store i64 0, ptr %slot
   %payload = getelementptr $type, ptr %slot, i32 0, i32 1
-  call void @compound.retire(ptr $descriptor, ptr %payload, i64 1)
+  call void {$retire}ptr %payload, i64 1)
   br label %done
 done:
   ret void
