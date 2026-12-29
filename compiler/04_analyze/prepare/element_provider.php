@@ -117,8 +117,10 @@ final class Element_Provider
 	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
 	public static function require_range(type_definition $element, ast_type_reference $site): void
 	{
-		if (Generic_Policy::compact_buffers() && !self::range($element))
-			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
+		if (Generic_Policy::compact_buffers() && !self::range($element)) {
+			$reason = self::missing_range_lifetime($element);
+			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name . $reason);
+		}
 		$extent = $site->next_sibling;
 		if ($extent instanceof ast_extent_literal && $extent->extent > 0) {
 			$owner = $element->buffer_type(($extent->next_sibling?->extent ?? 32) === 64, $extent->extent);
@@ -173,10 +175,28 @@ final class Element_Provider
 			&& Generic_Capabilities::supports_element($type) ? Physical_Storage::scalar_union_overlay($type) : null;
 	}
 
+	/** LLVM 2 needs whole-slot lifetime operations when presence or a case tag guards managed fields. */
+	private static function missing_range_lifetime(type_definition $type): string
+	{
+		if (!Generic_Policy::projected_locals()) return '';
+		if ($type instanceof nullable_record_type_definition) {
+			$payload = $type->payload_type;
+			if (($payload->storage_facts() & Value_Storage::MANAGED)
+				&& nullable_record_type_definition::reserved_owner($payload) === null && !self::nullable_inline_element($type)) {
+				return ' needs presence-aware range lifetime';
+			}
+		} elseif ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration
+			&& ($type->storage_facts() & Value_Storage::MANAGED)) {
+			return ' needs active-case range lifetime';
+		}
+		return '';
+	}
+
 	/** A compact owner needs a complete element lifetime independent of its own address. */
 	public static function range(type_definition $type): bool
 	{
 		if ($type instanceof buffer_type_definition || $type instanceof sparse_buffer_type_definition) return self::range($type->element_type);
+		if (self::missing_range_lifetime($type) !== '') return false;
 		if ($type instanceof nullable_record_type_definition) {
 			if (self::nullable_reserved_element($type)) return true;
 			if (nullable_record_type_definition::reserved_owner($type->payload_type) !== null || !self::composed_record($type->payload_type)) return false;

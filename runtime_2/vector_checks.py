@@ -42,8 +42,9 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
     config.write_text(json.dumps(options))
     try:
         fills(case,verify_ir,inject,module,build)
-        from composition_checks import acquired_owners
+        from composition_checks import acquired_owners, range_admission
         acquired_owners(case)
+        range_admission(case, build)
         exercise(case,verify_ir,inject,work,build)
         from nullable_vector_checks import verify as nullable_vectors
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)

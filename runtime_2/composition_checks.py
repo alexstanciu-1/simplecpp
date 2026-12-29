@@ -3,6 +3,47 @@ from generic_checks import bodies
 from managed_checks import LONG, FAILURE
 
 
+def range_admission(case, build):
+    nested = '''
+        struct Field {public string $text;}
+        struct Row {public Field $field;}
+        $row Row;
+        $row->field->text = "abcdefghijklmnopqrstuvwxyz";
+    '''
+    vector = '$values vector<?Row> = [null, $row]; $value = $values[1];'
+    table = '$values hash<?Row,string> = ["missing" => null, "valid" => $row]; $value = $values["valid"];'
+    reject = 'Unavailable experimental buffer layout: nullable<Row> needs presence-aware range lifetime'
+    for collection in (vector, table):
+        build(nested + collection + 'if ($value !== null) echo $value->field->text;', reject=reject)
+
+    case('nested_managed_without_guarded_range', nested + '''
+        $rows vector<Row> = [$row];
+        $value ?Row = $rows[0];
+        if ($value !== null) echo $value->field->text;
+    ''', out=LONG)
+    immediate = 'struct Row {public string $text;} $row Row; $row->text = "abcdefghijklmnopqrstuvwxyz";'
+    for name, collection in (('vector', vector), ('hash', table)):
+        case('immediate_nullable_' + name, immediate + collection + 'if ($value !== null) echo $value->text;', out=LONG)
+
+    variant = '''
+        enum Packet {case Text(string); case Empty;}
+        $item = Packet::Text("abcdefghijklmnopqrstuvwxyz");
+    '''
+    build(variant + '$values buffer<Packet,2>; $values->construct_next($item);',
+          reject='Unavailable experimental buffer layout: Packet needs active-case range lifetime')
+    case('managed_enum_without_range', variant + '''
+        $copy = $item;
+        $item = Packet::Empty;
+        echo match ($copy) {Packet::Text($text) => $text, Packet::Empty => ""};
+    ''', out=LONG)
+    case('scalar_enum_range', '''
+        enum Packet {case Number(int); case Empty;}
+        $values buffer<Packet,2>;
+        $values->construct_next(Packet::Number(7));
+        echo match ($values->read_initialized(0)) {Packet::Number($number) => $number, Packet::Empty => 0};
+    ''', out='7')
+
+
 def projections(case, verify_ir, inject, work):
     case('nested_words','''
         function re<T>(T $a,T $b):T{$c T=$a;$c=$b;return $c;}
