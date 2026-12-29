@@ -310,11 +310,10 @@ trait Scalar_Calls
 		}
 		if ($site->runtime_binding()?->symbol === 'entry.arguments') {
 			if ($destination === null) return $this->record_source($site);
-			$this->requirements?->require_at('entry-arguments', $site);
-			$owner = $this->collection_prefix($destination);
-			$this->function->instructions[] = new lowered_runtime_call('entry.arguments', '', [], $owner, native_access::output_slot);
+			$this->snapshot_entry_arguments($site, $destination);
 			return $destination;
 		}
+		if (($entry = $site->runtime_binding()) instanceof prepared_mixed_arguments) return $this->mixed_entry_arguments($site, $entry);
 		if ($destination !== null && ($binding = $site->runtime_binding()) instanceof Collection_IO) {
 			$this->function->instructions[] = $this->runtime_call($binding, $site, $destination);
 			return 0;

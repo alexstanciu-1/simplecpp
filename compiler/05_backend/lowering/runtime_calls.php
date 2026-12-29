@@ -223,6 +223,15 @@ trait Lowered_Runtime_Calls
 		return $this->function->field($owner, $field);
 	}
 
+	/** Copy the startup argument bytes into the already selected canonical text vector. */
+	private function snapshot_entry_arguments(ast_call_expression $site, scalar_place $destination): scalar_place
+	{
+		$this->requirements?->require_at('entry-arguments', $site);
+		$values = $this->collection_prefix($destination);
+		$this->function->instructions[] = new lowered_runtime_call('entry.arguments', '', [], $values, native_access::output_slot);
+		return $values;
+	}
+
 	/** Only the verified compact fields cross the module boundary.
 	 * @return list<lowered_runtime_argument> */
 	private function map_outputs(scalar_place $owner): array /** list<lowered_runtime_argument> */

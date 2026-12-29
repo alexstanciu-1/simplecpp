@@ -494,10 +494,21 @@ final class collection_fill_factory implements inferred_runtime_factory
 	}
 }
 
+/** PHP's argument aliases prepare the canonical owned text vector before boxing its live prefix. */
+final class prepared_mixed_arguments extends runtime_function
+{
+	public function __construct(string $name, type_definition $result, public private(set) record_type_definition $vector,
+		public private(set) buffer_type_definition $values)
+	{
+		parent::__construct($name, [], $result, '', '', fresh_owner: true);
+	}
+}
+
 /** Published free functions whose signatures depend on source operand types. */
 enum runtime_factory implements inferred_runtime_factory
 {
 	case entry_arguments;
+	case entry_mixed_arguments;
 	case array_map;
 	case array_filter;
 	case in_array;

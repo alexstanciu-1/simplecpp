@@ -864,6 +864,9 @@ trait Lowered_Boxes
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if ($operand instanceof ast_call_expression && ($entry = $operand->runtime_binding()) instanceof prepared_mixed_arguments) {
+			return $this->mixed_entry_arguments($operand, $entry);
+		}
 		if ($operand->type_def() instanceof inline_box_type_definition && ($moved = self::moved_source($operand)) !== null) {
 			$source = $this->reference($moved);
 			$slot = $this->empty_box($kind);
@@ -991,40 +994,60 @@ trait Lowered_Boxes
 		$this->scoped(function () use ($out, $source, $list) {
 			$type = $source->type_def()->declaration->fields[$list->values]->type_def();
 			$input = $this->function->field($this->record_source($source), $list->values);
-			$count = $this->function->place();
-			$this->function->instructions[] = new collection_leaf('count', $input, output: $count, buffer: $this->buffer_layout($list->element));
-			$limit = $this->function->load($count);
-			$this->function->define(scalar_opcode::box_container, [$out, $limit]);
-			$position = $this->function->place();
-			$this->function->store($position, 0);
-			$test = $this->label('box_list_next');
-			$body = $this->label('box_list_item');
-			$done = $this->label('box_list_done');
-			$this->function->instructions[] = $test;
-			$index = $this->function->load($position);
-			$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $body, $done);
-			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($out, $type, $input, $index) {
-				$element = $this->function->temporary_place($this->sequence_type($type));
-				$this->sequence_op(sequence_action::select, $type, $input, $element, $index);
-				$item = $this->function->place($out->type);
-				$op = match ($type->element_type->scalar_kind()) {
-					value_kind::string => scalar_opcode::box_string,
-					value_kind::boolean => scalar_opcode::box_boolean,
-					value_kind::floating => scalar_opcode::box_floating,
-					value_kind::integer => scalar_opcode::box_integer,
-				};
-				$this->function->define($op, [$item, $op === scalar_opcode::box_string ? $element : $this->function->load($element)]);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-				++$this->next_guard;
-				// Consecutive indices on the private table prove that each insertion is fresh.
-				$this->function->define(scalar_opcode::box_set_index, [$out, $index, $item, 1]);
-			});
-			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
-			$this->jump($test);
-			$this->function->instructions[] = $done;
+			$this->pack_inline_vector_box($out, $input, $type);
 		});
 		return $out;
+	}
+
+	/** Reuse the canonical argument snapshot and box it before the temporary vector retires. */
+	private function mixed_entry_arguments(ast_call_expression $site, prepared_mixed_arguments $entry): scalar_place
+	{
+		$this->begin_flow();
+		$out = $this->empty_box(builtin_drop::mixed);
+		$this->scoped(function () use ($site, $entry, $out) {
+			$vector = $this->record_slot($entry->vector);
+			$input = $this->snapshot_entry_arguments($site, $vector);
+			$this->complete_record($entry->vector, $vector);
+			$this->pack_inline_vector_box($out, $input, $entry->values);
+		});
+		return $out;
+	}
+
+	/** Fill a fresh boxed table from the live prefix of the prepared dense vector. */
+	private function pack_inline_vector_box(scalar_place $out, scalar_place $input, buffer_type_definition $type): void
+	{
+		$count = $this->function->place();
+		$this->function->instructions[] = new collection_leaf('count', $input, output: $count, buffer: $this->buffer_layout($type->element_type));
+		$limit = $this->function->load($count);
+		$this->function->define(scalar_opcode::box_container, [$out, $limit]);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$test = $this->label('box_list_next');
+		$body = $this->label('box_list_item');
+		$done = $this->label('box_list_done');
+		$this->function->instructions[] = $test;
+		$index = $this->function->load($position);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $body, $done);
+		$this->function->instructions[] = $body;
+		$this->scoped(function () use ($out, $type, $input, $index) {
+			$element = $this->function->temporary_place($this->sequence_type($type));
+			$this->sequence_op(sequence_action::select, $type, $input, $element, $index);
+			$item = $this->function->place($out->type);
+			$op = match ($type->element_type->scalar_kind()) {
+				value_kind::string => scalar_opcode::box_string,
+				value_kind::boolean => scalar_opcode::box_boolean,
+				value_kind::floating => scalar_opcode::box_floating,
+				value_kind::integer => scalar_opcode::box_integer,
+			};
+			$this->function->define($op, [$item, $op === scalar_opcode::box_string ? $element : $this->function->load($element)]);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
+			++$this->next_guard;
+			// Consecutive indices on the private table prove that each insertion is fresh.
+			$this->function->define(scalar_opcode::box_set_index, [$out, $index, $item, 1]);
+		});
+		$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+		$this->jump($test);
+		$this->function->instructions[] = $done;
 	}
 
 	/** Finish the element snapshots before constructing the fresh positional table. */

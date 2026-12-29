@@ -49,7 +49,6 @@ observed stops on the selected installation.
 
 | Published surface | Observed stop |
 | --- | --- |
-| PHP `cli_args()` and `cli_argv()` | Unknown functions |
 | `boxed_elements.phs` | Standalone `mixed` has no generic value transport |
 | `boxed_elements_buffer.phs`, `boxed_elements_collections.phs` | Standalone `mixed` fails implicit Element for `buffer` and `vector`. The record-field fixture `boxed_elements_records.phs` runs and prints `caughtrecords`. |
 | `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
@@ -80,3 +79,22 @@ literal operand. It replays producer edit, deletion, recovery, and a fresh build
 The optional `--sanitize` runs counted allocation denials on the installed
 lowered path. Historical explicit v4 and v5 installations keep their prior
 admission and reproduce their original JSON pins.
+
+## PHP argument aliases
+
+`cli_args()` and `cli_argv()` use the packed-history catalog's PHP binding.
+Each call obtains a fresh canonical `vector<string>` snapshot through the
+existing startup service, then uses the scalar-vector packing path. This
+retains argument order and raw bytes, including the invocation spelling in
+slot zero. The temporary vector lives through the boxing step. Every box owns
+its strings independently. A failed acquisition retires both the reached
+vector prefix and any staged boxed values before the destination is replaced.
+This path materializes both the temporary vector and the final boxed table.
+Heap-backed argument text is copied at both boundaries.
+
+`runtime_2/qualification/boxed_json/cli_check.py` runs the existing CLI source
+fixture through the native preview and the relocated boxed SDK. The second
+fixture tests both aliases without `general_api`, across source units, and
+mutates one snapshot before obtaining another. The qualifier checks exact raw
+argument bytes, arity and flavor boundaries, warm recovery, earlier profile
+pins, and counted allocation rollback for both spellings.

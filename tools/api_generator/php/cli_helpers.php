@@ -42,6 +42,9 @@ function prepareCliHelpers(mixed $publication, array &$plan): void {
 
 function compilerCliCases(array $runtime, array $types): array {
     $cases = [];
+    if ($runtime['private_boxed_packed_history'] ?? false) {
+        foreach (['cli_args', 'cli_argv'] as $alias) $cases[] = "\t\t\t'php:func:$alias' => runtime_factory::entry_mixed_arguments,";
+    }
     foreach ($runtime['cli_helpers'] ?? [] as $name => $op) {
         if (($op['symbol'] ?? null) === 'entry.arguments') {
             requireThat($op['result'] === 'vector_string' && $op['parameters'] === [], 'Invalid Runtime 2 argument snapshot signature');

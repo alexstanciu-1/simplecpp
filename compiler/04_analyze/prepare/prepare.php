@@ -5248,12 +5248,24 @@ final class Preparation
 					$this->collection_membership($call);
 					return;
 				}
-				if ($runtime === runtime_factory::entry_arguments) {
+				if ($runtime === runtime_factory::entry_arguments || $runtime === runtime_factory::entry_mixed_arguments) {
 					$vector = Type_Resolution::standard_collection('vector', type_string::instance(), null,
 						$call, $this->symbols, $this->owner, $this->dependencies);
-					if ($vector === null) throw new diagnostic($call->source(), $call->byte_start(), 'cli_arguments requires the canonical vector provider');
-					$this->runtime_call($call, new runtime_function('cli_arguments', [], $vector, 'entry.arguments', '',
-						fresh_owner: true, service_name: 'entry-arguments'));
+					if ($vector === null) throw new diagnostic($call->source(), $call->byte_start(), $call->name . ' requires the canonical vector provider');
+					if ($runtime === runtime_factory::entry_arguments) {
+						$this->runtime_call($call, new runtime_function('cli_arguments', [], $vector, 'entry.arguments', '',
+							fresh_owner: true, service_name: 'entry-arguments'));
+					} else {
+						$list = self::structural_collection($vector, $call);
+						if ($list === null || $list->keys !== null || $list->element !== type_string::instance()) {
+							throw new diagnostic($call->source(), $call->byte_start(), $call->name . ' requires a packed text vector provider');
+						}
+						$mixed = type_registry::resolve('mixed');
+						$this->require_inline_box_body($mixed, $call);
+						$this->watch_encode_schema($vector);
+						$this->runtime_call($call, new prepared_mixed_arguments($call->name, $mixed, $vector,
+							$vector->declaration->fields[$list->values]->type_def()));
+					}
 					return;
 				}
 				if ($runtime instanceof runtime_factory) {
