@@ -217,3 +217,27 @@ SDK rejects the receipt before linking. Existing shared generic export
 restrictions remain part of the compatibility qualification.
 [Fresh stage and compact checks](/tmp/scpp-r2-e04-compact-exact.nndmmocC)
 · [Rebased E04 report](/tmp/scpp-r2-e04-rebased.oXGMYRNJ/e04/report.json)
+
+### Joined compact buffer and detached archive
+
+At `454c263b442b92b9bbed751cb8111485bc97707e`, the installed Core E04
+route passed its 30 observations with the unchanged budget source. The
+runner verified 342 compiler inputs per staged SDK before and after the
+replay. The focused ASan and UBSan qualifier passed 20 observations on
+each of Core and Wide across Debug and Release. The allocation probe
+counted 128 denial positions with zero live blocks. LeakSanitizer was
+disabled for these runs.
+
+In Debug and Release, concrete libraries that call the compact codecs
+publish the private `compact-inline-nullable-text-v1` service requirement.
+The source and detached archive paths produce the same result. An older
+SDK denies the receipt before linking. Five invalid sealed-provider cases
+preserve the prior executable and LLVM manifest. Restoring each provider
+recovers the same artifacts and timestamps. The capacity-only library
+and an existing generic archive work on both SDK generations. Shared
+generic descriptors with private inline-buffer or codec projections still
+follow the existing archive publication restrictions.
+
+[Installed E04 report](/tmp/scpp-r2-e04-receipted-final.TeVFPmPr/e04-hardened/report.json)
+· [Detached archive replay](/tmp/scpp-r2-e04-receipted-final.TeVFPmPr/archive-hardened)
+· [Focused Core and Wide report](/tmp/scpp-r2-e04-receipted-final.TeVFPmPr/qualified-hardened/report.json)

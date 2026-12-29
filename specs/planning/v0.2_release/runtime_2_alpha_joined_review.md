@@ -2913,9 +2913,10 @@ by this change.
   cases preserve the warm executable and manifest in both modes. The
   repeatable local Wide tar covers ordinary unpacked execution. Release
   distribution tooling and clean-host deployment still need qualification.
-  The copied PHP analysis service in the installed SDK still tries to select
-  a preview SDK. The ordinary launcher and private retained compiler use
-  the verified Runtime 2 path. [R05 frontend service gap](runtime_2_r05_retained_frontend.md)
+  The installed PHP analysis service passed the three-daemon replay at
+  `7a10ab60b`. Two relocated Runtime 2 SDKs and Preview ran independently
+  through stale-input recovery, stop and restart.
+  [R05 frontend service qualification](runtime_2_r05_retained_frontend.md#installed-service-qualification)
 - Complete the agreed Simple C++ selector catalog path, including ordinary
   publication, typed projection access, encode, traversal, and row binding.
   Alpha approved enabling the existing manifest generator on library roots
@@ -2989,9 +2990,10 @@ by this change.
   At `849f8c487`, the original managed text-pair direct methods and the
   nested text/integer field pass through the installed source provider in
   Debug and Release. Integer-pair traversal and the approved detached
-  receipt retain their own qualification. The E05 row still has HashKey
-  and access comparisons outstanding.
-  [Joined E05 evidence](runtime_2_support_evidence.md#joined-nested-sparse-field)
+  receipt retain their own qualification. The published E05 replay at
+  `114778aca` passed 42 observations each on installed Core and Wide,
+  including HashKey and access grants.
+  [Published E05 evidence](runtime_2_support_evidence.md#published-e05-key-and-access-replay)
   The read-only `vector<string>` worker slice at `1317ca6fc` passed the
   installed focused checker in Debug and Release with active and sleep
   waits. It exercised overlapping borrows, independent worker-local copies,
