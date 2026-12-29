@@ -104,7 +104,9 @@ def provider_mutations(sdk, consumer, archive, warm):
                 receipt['roles'][PACK]['inputs'] = ['view', 'view']
             elif failure == 'definition':
                 symbol = receipt['roles'][UNPACK]['name']
-                receipt['ir'] = receipt['ir'].replace(f'define i64 @{symbol}(', f'define i64 @{symbol}.wrong(', 1)
+                definition = f'define i64 @{symbol}(ptr %p0, ptr %p1) {{'
+                receipt['ir'] = receipt['ir'].replace(definition, '; ' + definition + '\n'
+                                                     + definition.replace(symbol, symbol + '.wrong'), 1)
             updated = json.dumps(receipt).encode()
             text.write_bytes(updated)
             if failure != 'seal':

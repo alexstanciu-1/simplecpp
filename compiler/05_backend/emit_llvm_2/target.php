@@ -134,7 +134,7 @@ final class Llvm2_Target
 			$role = ['name'=>$symbol, 'inputs'=>['place', 'view'], 'void'=>true, 'output'=>'i64'];
 			if (($text['roles'][$name] ?? null) !== $role
 				|| !is_string($text['ir'] ?? null)
-				|| !str_contains($text['ir'], "define i64 @$symbol(ptr %p0, ptr %p1) {")) return false;
+				|| !str_contains($text['ir'], "\ndefine i64 @$symbol(ptr %p0, ptr %p1) {\n")) return false;
 		}
 		return true;
 	}
