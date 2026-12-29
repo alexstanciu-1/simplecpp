@@ -1,0 +1,19 @@
+function project_nullable(int $value):?int {
+    echo "map:", $value, "|";
+    $original = $value;
+    $value = 77;
+    if ($original === 42) return null;
+    return $original;
+}
+
+function stop_after_first(int $value):?int {
+    echo "map:", $value, "|";
+    if ($value === 42) throw new Exception("stop");
+    return $value;
+}
+
+function project_for_growth(int $value):?int {
+    echo "map|";
+    if ($value === 42) return null;
+    return $value;
+}

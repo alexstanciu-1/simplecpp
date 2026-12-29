@@ -6080,7 +6080,12 @@ final class Preparation
 			|| $signature->result === type_void::instance() || ($filter && $signature->result !== type_bool::instance())) {
 			throw new diagnostic($callback->source(), $callback->byte_start(), 'Invalid callback signature for ' . $operation->name);
 		}
-		if (!$filter && !$boxed && Generic_Policy::projected_locals() && !self::runtime_scalar_transform_element($signature->result)) {
+		$nullable_int_map = $input instanceof record_type_definition
+			&& $input->application?->origin->standard_family === 'vector' && $element === type_int64::instance()
+			&& $signature->result === type_nullable_int64::instance() && $callback instanceof ast_callable_reference
+			&& in_array($operation, [runtime_factory::collection_map, runtime_factory::sequence_map], true);
+		if (!$filter && !$boxed && Generic_Policy::projected_locals()
+			&& !$nullable_int_map && !self::runtime_scalar_transform_element($signature->result)) {
 			throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires a scalar collection result in Runtime 2');
 		}
 		if ($type instanceof lambda_type_definition) {
