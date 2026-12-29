@@ -3309,6 +3309,28 @@ checks at `ab36ab077` remain evidence for that earlier pin. The certified
 145-case Preview comparison is an independent reference. The release
 still requires full exact-pin qualification and the production review.
 
+### Exact corrected-pin checks and dev002 handoff
+
+Dev002 controller `936311` began exclusive qualification in
+`/home/alex-ai/tmp/scpp-r2-0ae4-dev002.mDPyyHfE`. It verified product
+`0ae4d6a1a` and runner `5b19d48b5` in separate checkouts, both archive
+checksums and installed attestations, the independent 145-case Preview
+reference, and clean default configure. The default build precedes
+CTest, full installed qualification and quiet performance. The previous
+`ab36ab077` controller remains paused at its recorded checkpoint. Its
+G03 replay observed 118 cases with zero misfits before the pause.
+
+| Exact corrected-pin WSL check | Evidence |
+| --- | --- |
+| Archived switch and warm rollback | Extracted Core and Wide each passed 56 ordinary calls against the sealed Preview and six warm incomplete-candidate denials with all 56 recorded warm artifacts preserved. Both lanes recovered, with Preview selected last. [Core rollback](/tmp/scpp-r2-curl-repin-switch.evEwapem/rehearse-core/warm-rejection.json) · [Wide rollback](/tmp/scpp-r2-curl-repin-switch.evEwapem/rehearse-wide/warm-rejection.json) |
+| Extracted retained frontend | Preview and two Runtime 2 SDK paths ran isolated daemons. Alias reuse, archive and target-facts rejection, independent generations, shutdown and restart all passed. [Frontend receipt](/tmp/scpp-r2-curl-repin-switch.evEwapem/frontend.log) |
+| E01 warm edits | 110 focused build observations, 28 warm/fresh LLVM matches, and four denials preserving warm products. This covered fixed layouts, retirement, identity and a cross-unit budget edit in both modes. The two unique collection controls per mode rejected with `must satisfy implicit Element`. Seven further storage-boundary checks passed per mode. [Warm Element replay](/tmp/scpp-r2-curl-element-edits.yUicRj1g/verified/report.json) · [Storage boundaries](/tmp/scpp-r2-curl-element-edits.yUicRj1g/physical-report.json) · [Coverage mapping](/tmp/scpp-r2-curl-element-edits.yUicRj1g/MAPPING.md) |
+| E06 instrumented | All ten raw original executions matched under ASan and default LeakSanitizer. Before and after hashes of 2,480 SDK regular files and symlink targets matched. [Per-client evidence](/tmp/scpp-r2-e06-curl-freeze.4ETnAMDp/qualification-summary.json) |
+| H03 lifecycle | The original sources and selected lifecycle qualifiers passed. Cooperative checked and interrupted waits, prior destination, active and sleep worker retry, reuse and exactly-once join remained verified. [H03 report](/tmp/scpp-r2-curl-freeze-h03.2XYWK6wU/h03/report.json) |
+| Archived desktop | Original and boxed Debug and Release reached `webview_ready` on authenticated Xvfb with runtime-only Wide prerequisites. All four emitted 39 LLVM units each with verified archives, direct GTK/WebKit/JSC/JSON-GLib imports, and zero application C++ or fallback. Archive extraction and SDK inputs matched before and after. [Desktop artifacts](/tmp/scpp-r2-curl-archived-desktop.T1BPwpH3/artifacts.json) |
+| Curl loopback and detached archive | Both modes passed all nine HTTP requests per mode including counted binary PATCH and POST, redirect, status, empty body and reset. The transfer qualifier verified detached selection, allocation rollback, cleanup and invalid metadata. [Curl link and smoke receipts](/tmp/scpp-r2-curl-repin-switch.evEwapem/curl-transfer-summary.json) |
+| RT1 archive and companion inventory | Core verified eight archives and its math companion. Wide verified 23 archives and resolved all 12 companion roles in the runtime-only view. Plain WSL lacks WebKitGTK, JavaScriptCoreGTK and JSON-GLib. The client receipts above provide selected link and import evidence. [Plain inventory](/tmp/scpp-r2-curl-repin-switch.evEwapem/rt1-plain.json) · [Runtime-only inventory](/tmp/scpp-r2-curl-repin-switch.evEwapem/rt1-runtime.json) |
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
@@ -3322,9 +3344,9 @@ following release evidence against its published Core and Wide stages.
 | R05 | Checksummed reproducible Core and Wide payloads, ordinary launcher and retained frontend on the extracted SDKs, verified notices, and a fresh receiving host with the required Wide companions and hosted fixtures. [Receiving-host preflight](runtime_2_r05_distribution.md#freeze-preflight-at-299851bb4) · [Current MySQLi service replay](runtime_2_mysqli_lifecycle.md) |
 | RT1 | Reconciled native-service and archive inventory for both profiles, with actual LLVM-only client link maps, ordinary detached ownership, and reverse-import evidence under the selected providers. [Native inventory](rt1_runtime_2_inventory.md) |
 
-Full dev002 qualification stays paused before the freeze. The exact
-matched performance comparison and any surviving regressions belong in
-that review. Production defaults, production integration, and release
+The corrected pin is now running on dev002. The exact matched
+performance comparison and any surviving regressions belong in its
+promotion review. Production defaults, production integration, and release
 publication each remain subject to the user's approval.
 
 ## Performance dispositions for the freeze
@@ -3358,8 +3380,7 @@ a baseline for the frozen candidate's ordinary and nullable-vector
 control.
 [Matched guard-elision evidence](https://github.com/alexstanciu-1/simplecpp/blob/44e3184df0c8d50dcb3645712576f273d74dc6b9/specs/planning/runtime_optimizations/r2_nullable_append_guard_results.md)
 
-Full dev002 qualification stays paused during functionality work. Once the
-required Core and Wide witnesses can run, freeze one joined commit and
-qualify that pin with the full matrices, sanitizer and rollback checks,
-matched performance comparison, and switch and recovery rehearsal. Bring
+Qualify the pinned candidate with the full matrices, sanitizer and
+rollback checks, matched performance comparison, and switch and
+recovery rehearsal. Bring
 the resulting Alpha go/no-go to review before any production change.
