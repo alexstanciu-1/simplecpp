@@ -3855,11 +3855,28 @@ index write and explicit throw in both modes with the exact installed
 Wide SDK. Exit codes and stderr agreed in all six runs. Both variants
 observe two differing destructor values before the explicit reserve
 marker. The normal path also observes differing values during indexed
-replacement and returned vector construction. The Runtime 2 buffer
-contract distinguishes internal relocation and discard from the
-retirement of authored values. Keep this failure open until the
-individual lifetime sites are classified against that contract.
+replacement and returned vector construction. The certified generated
+Preview program moves from the private by-value argument on a terminal
+insertion or replacement. The caller still retires that live moved-from
+argument. LLVM 2 formerly ignored the prepared transfer projection and
+acquired another copy, leaving the argument's original owners live at
+retirement. Growth and internal discard keep their own buffer lifetime
+rules.
 [Stored record traces](/tmp/scpp-r2-p01-stored-record.wLkkRR3Y/report.json)
+
+Isolated product `19a160fa8` consumes the prepared private transfer
+projection with a checked private entry. The entry leaves scalar fields
+live in the moved-from argument and resets the transferred owners.
+Earlier LLVM 2 callers passed a positive-stride descriptor, which still
+uses the checked copy path. All six original traces match Preview in
+Debug and Release. Replacing five caller operands in each mode with
+their earlier descriptors reproduced the previous traces safely. ASan,
+UBSan and LeakSanitizer passed 39 allocation denials in each mode with
+zero live blocks. The adjacent replacement fixture passed 11 more
+denials per mode, including failures preserving the original row.
+[Paired stored-record replay](/tmp/scpp-r2-p01-private-delivery.IGZ3EsyI/compatible/report.json)
+· [Earlier caller control](/tmp/scpp-r2-p01-private-delivery.IGZ3EsyI/legacy-report.json)
+· [Allocation report](/tmp/scpp-r2-p01-private-delivery.IGZ3EsyI/allocation-report.json)
 
 On isolated product `0c132853507fe89b2cbc4c4d506e34f2e91dee77`, the
 receiver scratch repair passed 58 focused observations, including the
@@ -3932,6 +3949,37 @@ replay. A fresh distribution and the complete dev002 replay are pending.
 · [Hash and method reference](/tmp/scpp-r2-p01-combined-wide.j6gaofug/p01-hash/report.json)
 · [Selector widths](/tmp/scpp-r2-p01-combined-wide.j6gaofug/p01-width/report.json)
 · [FastCGI](/tmp/scpp-r2-p01-combined-wide.j6gaofug/fcgi/report.json)
+
+The next local integration pin `14c9e0062` also adds the verified Regex
+capture defaults, inert UI and WebView fields, virtual file stream
+results, named and direct lexical record transforms, and static
+collection fields. The three unchanged record transform originals
+match 16 Preview traces across both modes. A filter that rebinds the
+receiver's owner keeps traversing the original vector. A later throw
+preserves the prior result and retires the old owner before caller
+cleanup. The Regex, WebView and I/O fixes pass their respective
+unchanged installed supplemental witnesses in both modes.
+[Record transforms](/tmp/scpp-r2-p01-record-transforms.rQYw1KMo/capture-final/report.json)
+· [Held owner](/tmp/scpp-r2-p01-record-transforms.rQYw1KMo/held-report.json)
+· [Regex](/tmp/scpp-r2-regex-inline-default.ufFVr3J2/report.json)
+· [WebView and UI](/tmp/scpp-r2-webview-inline-default.yFxgqBtq/report.json)
+· [I/O virtual carrier](/tmp/scpp-r2-io-virtual-stream.CdOxxj4b/report.json)
+
+Static vector and hash field startup, cleanup after partial allocation,
+and cross-unit mutation pass focused Core and Wide Debug and Release.
+`hash_nested_fields` now reaches its separate virtual collection return
+obligation. Keep it open until the complete original matches Preview.
+[Static collection paired replay](/tmp/scpp-r2-p01-static-tables.a3eMmlyn/exact-paired/report.json)
+
+On combined `14c9e0062d117d6a96aaf4eb7afc76dc4f274cd9`, the
+stored-record and three record-transform originals matched all 22
+certified traces across Debug and Release. The 25 selected G03 original
+cases and four groups match in each mode. Stage inputs were invariant.
+Together with the previous focused closeouts, eight of the 31 failing
+P01 originals on `9044e2864` have paired passing evidence. The full
+corpus has yet to run on a new exact candidate.
+[Combined stored record and G03](/tmp/scpp-r2-p01-combined-collections.naW2xYOT/stored/report.json)
+· [Combined transforms](/tmp/scpp-r2-p01-combined-collections.naW2xYOT/transforms/report.json)
 
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
