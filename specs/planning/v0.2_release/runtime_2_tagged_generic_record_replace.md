@@ -76,3 +76,34 @@ The candidate also consumed the exact prior tagged record archive
 in both builds. The earlier SDK rejected the newly admitted replacement
 archive during checked import. The focused run exercised checked bounds
 rollback. Allocation-denial injection remains outside this run.
+
+## No-argument getter follow-up
+
+Compiler commit `044ac1f703df9331446f58f961957d7c1dfa68e2` admits the
+prepared readonly `get():T` projection. It uses the same Element,
+compact layout and stride as `at(int):T`, and the same caller-owned
+checked destination. The source verifier and detached importer both
+require exactly those providers and no operands. The unchanged matrix
+provider now reaches `Unsupported Runtime 2 member projection: Box::clear`.
+
+The same installed qualifier now covers the returned owner's lifetime.
+An assigned owner survives the source row's retirement. A discarded
+getter result and discarded `at(0)` release their scoped owner. Replacing
+the prior destination destroys it once, and the retained value is
+destroyed once when the caller exits. An empty getter runs the caller's
+finally with the previous destination still live. The receiver path now
+uses the scoped owner logic already used by free generic calls. Prior to
+that change either discarded method left the probe's last owner live.
+
+The focused heap-text control, with embedded NUL, matched status and
+both output streams in installed Debug and Release and both frozen
+Preview backends. The shared-owner lifetime trace is installed evidence.
+The frozen C++ and LLVM backends could not build that broader control.
+Both installed modes rejected separate re-pinned omissions of the
+getter's Element or the replacement's transfer provider and preserved
+the executable and LLVM manifest bytes and mtimes. The previously
+published replacement archive also ran unchanged under the new compiler.
+
+The new interface and its authored archive pins are
+`936bc8bc8462d6f83970d7d2047703e5d16d9235f2f0963f7ac5ce1da75bb465`
+and `c555e7f62161202dcf34637286be73dd38dc9e7d94b0d5d8acb77aad113f5d20`.
