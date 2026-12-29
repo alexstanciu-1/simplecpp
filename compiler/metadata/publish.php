@@ -31,7 +31,8 @@ try {
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
 	$facts = json_decode(readFile(__DIR__ . '/linux-x86_64.json'), true, flags: JSON_THROW_ON_ERROR);
-	foreach (['uint8' => 8, 'uint32' => 32] as $payload => $bits) {
+	$unsigned_results = ['uint8' => 8, 'uint32' => 32];
+	foreach ($unsigned_results as $payload => $bits) {
 		$scalar = $metadata->types->$payload;
 		$target = $facts['fixed_integers'][$payload];
 		requireThat($scalar->signed === false && $scalar->bits === $bits && $target['signed'] === false
@@ -131,7 +132,8 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 	];
 	foreach (['int'=>'int64', 'int32'=>'int32', 'uint8'=>'uint8', 'uint16'=>'uint16', 'uint32'=>'uint32', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
-		if (!in_array("authored-result-$name", $facts['services'], true)) continue;
+		// These two word results need no change to the fingerprinted target facts.
+		if (!isset($unsigned_results[$payload]) && !in_array("authored-result-$name", $facts['services'], true)) continue;
 		$carriers[] = $families['result'] + [
 			'family' => 'result', 'name' => "result_$payload", 'payload' => $payload, 'header' => '',
 			'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
