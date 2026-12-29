@@ -158,8 +158,8 @@ def verify(sdk, work):
            b'sequence_filter requires a canonical scalar vector or hash')
     reject(sdk, work / 'managed-record', managed + 'function keep(Row $row):bool { return true; } sequence_filter($v, keep(...));',
            b'sequence_filter requires a canonical scalar vector or hash')
-    reject(sdk, work / 'hash-of-owners', 'class Item { public int $n; } '
-           'function keep(Item $v):bool { return true; } $v hash<Item,string> = ["a"=>new Item()]; keyed_filter($v, keep(...));',
+    reject(sdk, work / 'integer-keyed-owners', 'class Item { public int $n; } '
+           'function keep(Item $v):bool { return true; } $v hash<Item,int> = [1=>new Item()]; keyed_filter($v, keep(...));',
            b'keyed_filter requires a canonical scalar vector or hash')
     reject(sdk, work / 'nullable-map-result', 'function word(?int $v):float { return 1.0; } '
            '$v vector<?int> = [null]; sequence_map($v, word(...));',

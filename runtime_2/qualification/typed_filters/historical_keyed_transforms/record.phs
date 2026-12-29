@@ -1,0 +1,125 @@
+data struct MappedRecord {
+    public int $n;
+    public bool $active;
+}
+
+function map_record(MappedRecord $value):int {
+    $n = $value->n;
+    echo 'record:', $n, '|';
+    if ($n < 0) { throw Exception::make('stop record'); }
+    $answer = $value->active ? $n + 10 : 0;
+    $value->n = 99;
+    $value->active = false;
+    return $answer;
+}
+
+function test_record_map():int {
+    $empty vector<MappedRecord>;
+    if (count(sequence_map($empty, map_record(...))) !== 0) return 1;
+    $source vector<MappedRecord> = [['n'=>1, 'active'=>true], ['n'=>8, 'active'=>false], ['n'=>4, 'active'=>true]];
+    $mapped = sequence_map($source, map_record(...));
+    $other = collection_map($source, map_record(...));
+    if (count($mapped) !== 3 || $mapped[0] !== 11 || $mapped[1] !== 0 || $mapped[2] !== 14 || $other[2] !== 14) return 2;
+    $other[0] = 100;
+    if ($mapped[0] !== 11 || $source[0]->n !== 1 || !$source[0]->active) return 3;
+    try {
+        $stopping vector<MappedRecord> = [$source[0], ['n'=>-3, 'active'=>true], ['n'=>9, 'active'=>true]];
+        $mapped = collection_map($stopping, map_record(...));
+        return 4;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop record' || count($mapped) !== 3 || $mapped[0] !== 11 || $mapped[2] !== 14) return 5;
+        echo 'record prior|';
+    }
+    return 0;
+}
+
+function allocate_dense_record_map():int {
+    $prior vector<int> = [99];
+    $source vector<MappedRecord>;
+    for ($i=1; $i<=11; $i++) { $source[] = ['n'=>$i, 'active'=>true]; }
+    echo 'arm|';
+    try {
+        $prior = collection_map($source, map_record(...));
+        echo 'commit|';
+    } finally { echo 'state:', count($prior), ':', $prior[0], '|'; }
+    return 0;
+}
+
+struct TextMappedRecord {
+    public int $n;
+    public string $text;
+}
+
+function text_record(int $n, string $text):TextMappedRecord {
+    $record TextMappedRecord;
+    $record->n = $n;
+    $record->text = $text;
+    return $record;
+}
+
+function observe_text_record(TextMappedRecord $row):int {
+    echo 'text:', $row->n, '|';
+    if ($row->n < 0) { throw Exception::make('stop text record'); }
+    $n = $row->n;
+    $row->n = 99;
+    $row->text = 'replacement text beyond inline storage';
+    return $n;
+}
+
+function keep_text_record(TextMappedRecord $row):bool { return observe_text_record($row) > 0; }
+
+function test_text_record_transform():int {
+    $initial = "heap-backed counted\0record text";
+    $source vector<TextMappedRecord> = [text_record(1,$initial), text_record(0,'inactive'), text_record(2,$initial)];
+    $filtered = sequence_filter($source, keep_text_record(...));
+    $other = collection_filter($source, keep_text_record(...));
+    if (count($filtered) !== 2 || $filtered[0]->n !== 1 || $filtered[1]->n !== 2 || $other[0]->text !== $initial) return 1;
+    $mapped = sequence_map($source, observe_text_record(...));
+    $other_map = collection_map($source, observe_text_record(...));
+    if (count($mapped) !== 3 || $mapped[0] !== 1 || $mapped[1] !== 0 || $mapped[2] !== 2 || $other_map[2] !== 2
+        || $source[0]->text !== $initial) return 2;
+    try {
+        $stopping vector<TextMappedRecord> = [$source[0], text_record(-3,$initial)];
+        $filtered = collection_filter($stopping, keep_text_record(...));
+        return 3;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop text record' || count($filtered) !== 2 || $filtered[0]->text !== $initial) return 4;
+        echo 'text filter prior|';
+    }
+    try {
+        $stopping vector<TextMappedRecord> = [$source[0], text_record(-3,$initial)];
+        $mapped = collection_map($stopping, observe_text_record(...));
+        return 5;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop text record' || count($mapped) !== 3 || $mapped[0] !== 1 || $mapped[2] !== 2) return 6;
+        echo 'text map prior|';
+    }
+    $source->clear();
+    echo $filtered[0]->text, '|', $filtered[1]->n, '|';
+    return 0;
+}
+
+function allocate_text_record_transform(bool $filter):int {
+    $initial = "heap-backed counted\0record text";
+    $source vector<TextMappedRecord>;
+    for ($i=1; $i<=11; $i++) { $source[] = text_record($i,$initial); }
+    $retained vector<TextMappedRecord> = [text_record(99,$initial)];
+    $mapped vector<int> = [99];
+    echo 'arm|';
+    if ($filter) {
+        try {
+            $retained = sequence_filter($source, keep_text_record(...));
+            echo 'commit|';
+        } finally {
+            $remaining = count($retained);
+            echo 'state:', $remaining, '|';
+            if ($remaining === 1) { echo 'prior:', $retained[0]->n, ':', $retained[0]->text, '|'; }
+        }
+    } else {
+        try {
+            $mapped = sequence_map($source, observe_text_record(...));
+            echo 'commit|';
+        } finally { echo 'state:', count($mapped), ':', $mapped[0], '|'; }
+    }
+    return 0;
+}

@@ -1,0 +1,180 @@
+class SharedValue {
+    public int $n;
+
+    public function __construct(int $n) { $this->n = $n; }
+    public function __destruct() { echo 'D', $this->n, '|'; }
+}
+
+function keep_shared_value(SharedValue $value):bool {
+    echo 'filter:', $value->n, '|';
+    if ($value->n < 0) { throw Exception::make('stop shared'); }
+    return $value->n > 0;
+}
+
+function map_shared_value(SharedValue $value):int {
+    echo 'map:', $value->n, '|';
+    if ($value->n < 0) { throw Exception::make('stop shared'); }
+    return $value->n + 10;
+}
+
+function same_shared_keys(const hash<SharedValue,string> &$out, weak<SharedValue> $first, weak<SharedValue> $last):bool {
+    $i = 0;
+    foreach ($out as $key => $value) {
+        if ($i === 0 && ($key !== "long binary\0key beyond inline" || $value !== lock($first))) return false;
+        if ($i === 1 && ($key !== 'last' || $value !== lock($last))) return false;
+        $i++;
+    }
+    return $i === 2;
+}
+
+function mapped_shared_keys(const hash<int,string> &$out):bool {
+    $keys vector<string> = ["long binary\0key beyond inline", 'zero', 'last'];
+    $words vector<int> = [14,10,19];
+    $i = 0;
+    foreach ($out as $key => $value) {
+        if ($key !== $keys[$i] || $value !== $words[$i]) return false;
+        $i++;
+    }
+    return $i === 3;
+}
+
+function test_shared_transforms():int {
+    $binary = "long binary\0key beyond inline";
+    $input hash<SharedValue,string>;
+    if (count(keyed_filter($input, keep_shared_value(...))) !== 0 || count(keyed_map($input, map_shared_value(...))) !== 0) return 1;
+    $input[$binary] = new SharedValue(4);
+    $input['zero'] = new SharedValue(0);
+    $input['last'] = new SharedValue(9);
+    $first = weak($input[$binary]);
+    $middle = weak($input['zero']);
+    $last = weak($input['last']);
+    $filtered = keyed_filter($input, keep_shared_value(...));
+    if (!same_shared_keys($filtered, $first, $last)) return 2;
+    $other = collection_filter($input, keep_shared_value(...));
+    if (!same_shared_keys($other, $first, $last)) return 3;
+    $other->clear();
+    $mapped = keyed_map($input, map_shared_value(...));
+    $other_map = collection_map($input, map_shared_value(...));
+    if (!mapped_shared_keys($mapped) || !mapped_shared_keys($other_map)) return 4;
+    $other_map[$binary] = 100;
+    if ($mapped[$binary] !== 14 || $input[$binary]->n !== 4) return 5;
+    echo 'keys|';
+
+    $dense vector<SharedValue> = [$input[$binary], $input['zero'], $input['last']];
+    $words = sequence_map($dense, map_shared_value(...));
+    $other_words = collection_map($dense, map_shared_value(...));
+    if (count($words) !== 3 || $words[0] !== 14 || $words[1] !== 10 || $words[2] !== 19 || $other_words[2] !== 19) return 6;
+    $other_words[2] = 100;
+    if ($words[2] !== 19 || $dense[2]->n !== 9) return 7;
+    $dense->clear();
+    echo 'dense|';
+
+    try {
+        $stopping hash<SharedValue,string> = [$binary=>$input[$binary], 'bad'=>new SharedValue(-3), 'late'=>new SharedValue(8)];
+        $filtered = keyed_filter($stopping, keep_shared_value(...));
+        return 8;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop shared' || !same_shared_keys($filtered,$first,$last)) return 9;
+        echo 'filter prior|';
+    }
+    try {
+        $stopping hash<SharedValue,string> = [$binary=>$input[$binary], 'bad'=>new SharedValue(-3), 'late'=>new SharedValue(8)];
+        $mapped = collection_map($stopping, map_shared_value(...));
+        return 10;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop shared' || !mapped_shared_keys($mapped)) return 11;
+        echo 'keyed prior|';
+    }
+    try {
+        $stopping vector<SharedValue> = [$input[$binary], new SharedValue(-3), new SharedValue(8)];
+        $words = sequence_map($stopping, map_shared_value(...));
+        return 12;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop shared' || count($words) !== 3 || $words[0] !== 14 || $words[2] !== 19) return 13;
+        echo 'dense prior|';
+    }
+    $input->clear();
+    if (lock($middle) !== null || !same_shared_keys($filtered, $first, $last)) return 14;
+    $filtered->clear();
+    if (lock($first) !== null || lock($last) !== null) return 15;
+    echo 'retired|';
+    return 0;
+}
+
+function allocate_shared_filter():int {
+    $prior hash<SharedValue,string> = ['prior'=>new SharedValue(99)];
+    $source hash<SharedValue,string>;
+    for ($i=1; $i<=19; $i++) { $source[(string)$i] = new SharedValue($i); }
+    echo 'arm|';
+    try {
+        $prior = keyed_filter($source, keep_shared_value(...));
+        echo 'commit|';
+    } finally { echo 'state:', count($prior), ':', isset($prior['prior']) ? $prior['prior']->n : $prior['1']->n, '|'; }
+    return 0;
+}
+
+function allocate_shared_map():int {
+    $prior hash<int,string> = ['prior'=>99];
+    $source hash<SharedValue,string>;
+    for ($i=1; $i<=19; $i++) { $source[(string)$i] = new SharedValue($i); }
+    echo 'arm|';
+    try {
+        $prior = collection_map($source, map_shared_value(...));
+        echo 'commit|';
+    } finally { echo 'state:', count($prior), ':', isset($prior['prior']) ? $prior['prior'] : $prior['1'], '|'; }
+    return 0;
+}
+
+function allocate_dense_owner_map():int {
+    $prior vector<int> = [99];
+    $source vector<SharedValue>;
+    for ($i=1; $i<=11; $i++) { $source[] = new SharedValue($i); }
+    echo 'arm|';
+    try {
+        $prior = sequence_map($source, map_shared_value(...));
+        echo 'commit|';
+    } finally { echo 'state:', count($prior), ':', $prior[0], '|'; }
+    return 0;
+}
+
+function make_shared_value(int $word):SharedValue {
+    echo 'make:', $word, '|';
+    if ($word < 0) { throw Exception::make('stop result'); }
+    return new SharedValue($word);
+}
+
+function test_keyed_owner_result():int {
+    $binary = "long binary\0key beyond inline";
+    $source hash<int,string> = [$binary=>1, 'last'=>2];
+    $mapped = keyed_map($source, make_shared_value(...));
+    $other = collection_map($source, make_shared_value(...));
+    $watch = weak($mapped[$binary]);
+    if (count($mapped) !== 2 || $mapped[$binary]->n !== 1 || $mapped['last']->n !== 2 || $mapped[$binary] === $other[$binary]) return 1;
+    $other->clear();
+    try {
+        $stopping hash<int,string> = [$binary=>4, 'bad'=>-3, 'late'=>8];
+        $mapped = collection_map($stopping, make_shared_value(...));
+        return 2;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop result' || count($mapped) !== 2 || $mapped[$binary] !== lock($watch)) return 3;
+        echo 'result prior|';
+    }
+    $source->clear();
+    if (lock($watch) === null || $mapped[$binary]->n !== 1 || $mapped['last']->n !== 2) return 4;
+    $mapped->clear();
+    if (lock($watch) !== null) return 5;
+    echo 'result retired|';
+    return 0;
+}
+
+function allocate_keyed_owner_result():int {
+    $prior hash<SharedValue,string> = ['prior'=>new SharedValue(99)];
+    $source hash<int,string>;
+    for ($i=1; $i<=19; $i++) { $source[(string)$i] = $i; }
+    echo 'arm|';
+    try {
+        $prior = keyed_map($source, make_shared_value(...));
+        echo 'commit|';
+    } finally { echo 'state:', count($prior), ':', isset($prior['prior']) ? $prior['prior']->n : $prior['1']->n, '|'; }
+    return 0;
+}
