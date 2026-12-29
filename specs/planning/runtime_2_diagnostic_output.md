@@ -56,7 +56,14 @@ vectors and a producer failure before observation. The worker's separate
 ASan/UBSan counted sweep denied 74 allocations with zero outstanding blocks.
 `hash<string,int>`, `vector<uint16>` and nullable hashes have installed-only
 evidence because the legacy preview LLVM backend rejects those roots during
-lowering. Record-valued collections and recursive nominal schemas remain
-outside the joined implementation.
+lowering. On `3f55349ad`, canonical vectors and hashes of acyclic inline
+data records borrow their verified element slots and stride. Focused
+`vector<Point>`, `hash<Point,string>`, nested projections and a managed
+vector with authored cleanup match native preview. Injected output failure
+runs caller cleanup without another element destructor. On `90789e082`,
+managed hash rows with counted text also have verified forward retirement
+and discard. Shared-owner collection elements and recursive nominal
+schemas remain gated.
+[Record collection witness](../../runtime_2/qualification/record_collection_diagnostics/check.py)
 
 [Direct record witness](../../runtime_2/qualification/direct_record_diagnostics/check.py)

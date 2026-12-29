@@ -1565,8 +1565,9 @@ record diagnostic witness without JSON in Debug and Release. The worker's
 scalar, nullable scalar, null-only and packed boxed roots. Joined Core
 and packed installed replays pass in their applicable modes. `5ff833e07`
 adds canonical typed vectors and hashes of scalar values, including fields
-of acyclic records. Record-valued collections and recursive nominal shapes
-remain open.
+of acyclic records. `3f55349ad` extends the visitor to acyclic inline data
+record elements. Shared-owner collection elements and recursive nominal
+shapes remain open.
 [Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
 [Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
 
@@ -1613,9 +1614,35 @@ installed cases agree with both native previews for mixed copy isolation,
 dynamic alias writes, failure retirement and the caller's prior output.
 All seven unchanged boxed delivery outcomes pass in Debug and Release.
 The worker's ASan/UBSan counted sweep denied 12 allocations with zero
-outstanding blocks. Keyed traversal and boxed reference captures still
-require implementation.
+outstanding blocks. `31916073c` admits explicit integer keys. On
+`e11cad50f`, the same typed next-call ABI delivers counted string keys
+after both the key and value are ready. The joined worker fixture covers
+embedded NUL, decimal integer keys, discarded key destinations, retention
+past cursor close, and key conversion before value. Boxed reference
+captures still require implementation. On `094705514`, direct literal
+output inside a cursor uses the selected stdout diagnostic. Buffered
+short-write injection runs both the producer and caller finalizers.
 [Boxed cursor qualifier](../../../runtime_2/qualification/boxed_cursor/check.py)
+
+On `8cbc7b3d6`, checked and falseable `byte` and `uint32` Results use the
+existing word and presence layouts in the ordinary installed SDK. On
+`6c2a380a6` and `7b14cfa35`, the new services keep the prior target
+fingerprint. Direct unsigned Result archive exports are denied by both
+preview and Runtime 2. A detached ordinary archive can use the two
+checked types internally and export an existing integer result. The prior
+SDK refuses the new archive for its missing requirement, and the same
+prior falseable-integer archive runs on the new SDK. The unchanged
+published Numeric fixture still needs the `result_or_bool<string>` layout
+decision.
+[Unsigned Result archive witness](../../../runtime_2/qualification/numeric_transport/unsigned_archive_check.py)
+
+On `90789e082`, the existing forward hash descriptor visits authored
+managed record values in insertion order, with a discard companion for
+unpublished copy scratch. Both frozen hash fixtures and the managed
+projection match native in installed Debug and Release. The worker's
+16 injected replacement and whole-copy failures keep the prior contents
+and iteration order, with zero live allocations. Nested owning fields
+remain gated.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

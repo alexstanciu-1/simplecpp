@@ -434,8 +434,27 @@ exporting the callable itself as a result.
 
 | Area | Remaining work |
 | --- | --- |
-| Capabilities | The pinned grapheme provider. |
-| Replacement | Captured weak observers and other callable construction sites. Native admits copying a weak observer into a regex callback, with expired observers remaining expired. Installed lowering still requires the general closure service for that capture. |
+| Replacement | Adapting a locally inferred renderer to the installed callback archive. The unchanged composite stops at the call that passes the inferred renderer to `regex_replace_callback`. |
+
+On `0e3f38f0e`, installed synchronous regex callbacks gained weak class and
+interface captures, including live, expired and throwing observations. On
+`afd871cde`, direct calls of inferred packed mixed lambdas stage a by-value
+box. The verified mixed callback signature can also own local mixed slots,
+including inside a returned callable. Installed Debug and Release pass the
+focused mutation, ownership and prior-destination cases.
+[Boxed callback locals qualifier](../../runtime_2/qualification/regex/boxed_callback/locals_check.py)
+
+On `67c6ee150`, the regex publisher uses the existing checked-in Unicode
+14.0.0 pattern and license. The authored scan handles CRLF and pictographic
+continuations and switches the entire input to byte units for malformed
+UTF-8. ASCII without CRLF uses the same byte path. After UTF-8 validation,
+the selected PCRE2 boundary reads one checked match offset without an
+allocated offset snapshot. The installed stock and packed SDKs pass 28
+focused inputs and the long pictographic join in both build modes. The
+Unicode conformance corpus and performance measurements remain release
+qualification work. The current provider compiles the pattern once per
+scanned input that needs it.
+[Grapheme qualifier](../../runtime_2/qualification/regex/graphemes/check.py)
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.
