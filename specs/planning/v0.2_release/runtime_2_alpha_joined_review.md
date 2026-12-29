@@ -7,7 +7,7 @@ committed worker code into one checkout before Alpha promotion review. The
 default compiler and runtime selection on the production branch still requires
 its own approval and qualification.
 
-[Freeze candidate and current qualification](#freeze-candidate-at-ab36ab077)
+[Freeze candidate and current qualification](#curl-corrected-candidate-at-0ae4d6a1a)
 
 | Area | Joined code | Qualification boundary |
 | --- | --- | --- |
@@ -3261,13 +3261,53 @@ failure and its dependency receipts.
 | Hosted Wide | The original FastCGI and MySQLi service fixtures passed Debug and Release on the extracted Wide SDK over disposable local sockets. Original and boxed desktop smoke both passed in both modes under authenticated Xvfb on the runtime-only WSL view. The archived clients used LLVM 2 and selected libraries with zero application C++ or fallback. [FastCGI link evidence](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/archived-fcgi.json) · [MySQLi link evidence](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/archived-mysqli.json) · [Desktop link evidence](/tmp/scpp-r2-ab36-archived-desktop.Dopiz8O8/artifacts.json) |
 | Active source ZIP preflight | The release workflow's local `git archive` recipe produced SHA-256 `61aa4788e982b5a7b87a8c2126460bd91c537714613e204bfca46f226e849f27`, passed ZIP validation, contained `CMakePresets.json` and omitted `v0.1/`. [Source ZIP entry list](/tmp/scpp-r2-alpha-freeze-switch.1gpq6s1A/source-zip-entries.txt) |
 
-**Open on this pin:** The byte-identical original P01 Curl fixture at
+The byte-identical original P01 Curl fixture at
 `compiler/tests/fixtures/lowered_ir/curl_module/main.phs` stops before
 code generation at `5:21 Expected )` when parsing
 `((curl_response)$packed)->body` on the extracted Wide SDK. Its source
 SHA-256 is `a248566d6a38df853f8401e8ff5f829caaff98a1bd4548ebaaaa0843326405fe`.
 The optimizer continues independent qualification on the pinned build.
-The Curl correction is evaluated on a separate branch before repinning.
+The corrected candidate is recorded below.
+
+## Curl-corrected candidate at `0ae4d6a1a`
+
+The original hosted Curl fixture now passes installed Wide Debug and
+Release from the fresh stage and the extracted replacement archive.
+Preview and LLVM 2 agree on the counted binary body, handled failures,
+and the checked cast's `carrier_no_value` outcome. The compiler uses
+verified Curl metadata to recognize the exact `result<curl_response>`
+payload and materializes its checked extraction as the receiver of the
+field access. The regression control preserves the prior response after
+a failed extraction and observes one evaluation of the producer.
+[Installed and Preview controls](/tmp/scpp-r2-p01-curl-cast.hQxFpgLl/installed-report.json)
+· [Exact archived Curl link evidence](/tmp/scpp-r2-alpha-curl-freeze.36z9O7aB/archived-curl.json)
+
+The combined WSL replay observed all 26 E01 and ten E06 checks. The
+original Regex and selector cases matched their pinned Preview traces.
+The original Curl, MySQLi and FastCGI service fixtures passed both modes
+through the corrected hosted runner, which executes the product path
+reported by the installed launcher. Both fresh stages attest 342 files
+at `bac175868f4ef033d9a73dc04e1c889dfabf3c8e8779bf3431d99d9a977a7b2e`.
+The native package, catalog, fundamentals and generated target receipts
+match the previous pin, and both SDKs remained unchanged after replay.
+[Combined Element replay](/tmp/scpp-r2-alpha-curl-freeze.36z9O7aB/element/report.json)
+· [Hosted and Regex replay](/tmp/scpp-r2-alpha-curl-freeze.36z9O7aB/hosted/report.json)
+· [Selector replay](/tmp/scpp-r2-alpha-curl-freeze.36z9O7aB/selector/report.json)
+· [Receipt comparison](/tmp/scpp-r2-alpha-curl-freeze.36z9O7aB/archive-comparison.json)
+
+The reproducible replacement archives passed strict checksum,
+notice and external-directory launcher checks. Core SHA-256 is
+`69a2f36bd0221424665c2dd4ee28f1ef84475c0d8bed9cb1dac036e9850eda91` and
+Wide SHA-256 is
+`7ab848f017e4582e7d6f4d386653c18d32484f5bf9622c74bd930af59be81ee7`.
+[Replacement archive handoff](/tmp/scpp-r2-r05-curl-repin.eFDpko7E/preflight/handoff)
+· [Receiver preflight](/tmp/scpp-r2-r05-curl-repin.eFDpko7E/preflight/receiver.json)
+
+Use full product pin `0ae4d6a1a6b1513151df88eebd5c4db68008eb87` for the
+next qualification. The 992 default CTests and the independent installed
+checks at `ab36ab077` remain evidence for that earlier pin. The certified
+145-case Preview comparison is an independent reference. The release
+still requires full exact-pin qualification and the production review.
 
 ### Evidence required after choosing the freeze candidate
 
