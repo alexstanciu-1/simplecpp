@@ -14,7 +14,7 @@ its own approval and qualification.
 | Nullable collections | Compact vector and hash owners with exact synchronous whole-slot borrows | The unchanged preview borrow fixture passed in debug and release. A cross-unit test shares a readonly and writable vector slot alongside a value snapshot, then clears a borrowed hash field through a throwing call. Both witnesses passed ASan, UBSan and leak detection. Compact nullable integer vector elements now use the same 16-byte layout in a vector or hash. All 37 modes of the unchanged nullable collection fixture, including nullable string byte access, match installed preview expectations in debug and release. Canonical string emptiness uses byte length and keeps checked failure on absence. |
 | Boxed tables | Materialized v5 and the separate packed-history SDK | Focused qualification covers mixed copy-on-write, dynamic aliases, boxed JSON, fields and record Elements, keyed literals, plain indexed writes and compounds, and detached by-value and reference calls. Earlier catalogs retain their own ABI. Append and the explicit boxed SDK installer pass focused checks. Default activation and the remaining boxed API rows remain open. |
 | Cooperative async | Authored scheduler and direct LLVM 2 frames for words, staged unique, string, and Result values | All eight unchanged managed modes passed through the ordinary installed launcher in debug and release with explicit private profile selection. The canonical text unit and optional text archive keep independent pins. Heap-backed text and failed `result<string>` delivery passed both `await` and `async_wait`, including a suspending `finally` that replaces a pending exit. The nine text delivery modes also passed ASan, UBSan and leak detection. Nullable text passed eight further installed cases in debug and release, preserving absence, present-empty, heap text and the prior destination when a suspending finalizer throws. Ordinary opt-in SDK installation now preserves the existing source and manifest admission. The approved permanent host-wait policy now retires suspended frames and raises a checked caller error. Installed catch, synchronous finally, prior destination and ordinary wake behavior passed focused checks. |
-| R04 | Qualified POSIX host bridge, authored admission and partitioning, scalable worker frames, and authored result delivery | Installed fixed segment batches dispatch through the authored process pool. A three-job batch built by the installed launcher preserves the prior inputs and result on second-thread startup failure, reuses the already started worker on retry, and joins both workers once at shutdown. The injected-failure probe runs the same built executable with a host observer. Runtime-sized fixed-width vector grants now use ordered, checked snapshots with one stable allocation per nonempty repeated entry. Installed runs passed serial, sleep and active waits, zero jobs and snapshot overflow before dispatch. The isolated slab qualification matched 46 native cases and balanced 144 injected allocation failures. The installed fixed-batch proof with a private observer forced completion 2→1→0 in both wait modes. Errors 1 and 2 were released exactly once before error 0 was selected. Error 0 was released after reporting. A failed result allocation after join preserved the prior result and committed writes. Canonical integer-vector batches now accept published `segment_range` grants. The installed range proof covers checked partitioning, ordered arguments, late backing growth, zero bounds, and both wait policies. Plain inline-record vector grants passed 18 focused outcomes across sleep and active waits. The installed pool snapshots numeric and Boolean inline bindings. Canonical hash grants for integer and text keys with integer or plain inline record values pass focused checks. Other scalar and managed value layouts remain open. |
+| R04 | Qualified POSIX host bridge, authored admission and partitioning, scalable worker frames, and authored result delivery | Installed fixed segment batches dispatch through the authored process pool. A three-job batch built by the installed launcher preserves the prior inputs and result on second-thread startup failure, reuses the already started worker on retry, and joins both workers once at shutdown. The injected-failure probe runs the same built executable with a host observer. Runtime-sized fixed-width vector grants now use ordered, checked snapshots with one stable allocation per nonempty repeated entry. Installed runs passed serial, sleep and active waits, zero jobs and snapshot overflow before dispatch. The isolated slab qualification matched 46 native cases and balanced 144 injected allocation failures. The installed fixed-batch proof with a private observer forced completion 2→1→0 in both wait modes. Errors 1 and 2 were released exactly once before error 0 was selected. Error 0 was released after reporting. A failed result allocation after join preserved the prior result and committed writes. Canonical integer-vector batches now accept published `segment_range` grants. The installed range proof covers checked partitioning, ordered arguments, late backing growth, zero bounds, and both wait policies. Plain inline-record vector grants passed 18 focused outcomes across sleep and active waits. The installed pool snapshots numeric and Boolean inline bindings. Canonical hash grants for integer and text keys with scalar or plain inline record values pass focused checks. Managed value layouts remain open. |
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | All twelve published module aliases available for selection | The selection witness and installed composites passed. Remaining API coverage and frozen-matrix replay are tracked in the [Wide report](runtime_2_r05_wide_queue.md). |
@@ -1130,6 +1130,34 @@ with archive
 `5f80879651da52a0946c4142ccf6b4c21ea1583480f23a61a84b58f686212979`.
 The consumer retained the copied text after clearing all intermediates.
 Its LLVM manifest links the detached archive without application C++ or fallback.
+
+On `94ff1e526`, General `db_execute` accepts a packed `dynamic` argument
+list on the opt-in boxed SDK. Native and installed Debug and Release agree
+on packed shape validation, counted binary and NULL, empty text, zero
+arguments, and statement reuse. A shape rejection preserves unread prior
+rows. Later parameter validation failures retire them. Installed capture
+allocation denial preserves the unread result and allows retry. Native
+allocation sequencing was outside this comparison. The joined pin
+`b36d982df7db47445d5ede5e2f2519054c445b94500135b0dfbcea03ab3b6bd9`
+replayed the preceding retained-mixed and typed publications before recovery.
+[MySQLi evidence](runtime_2_mysqli_boxed_execute.md)
+
+On `9df36601a`, a method can return a regex callback that retains an
+explicitly acquired shared receiver by value. Native and installed Debug
+and Release agree on repeated calls after the original local leaves scope,
+prior output on throw, and exactly-once destruction. The existing callable
+environment holds the shared owner. The stock and packed regex archive pins
+remain exact. Native and installed both deny borrowed escapes.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+On `107109dd5`, R04 borrows scalar hash value slots at their verified widths.
+Native and installed agree on the byte fixture and the previous integer and
+record fixtures. Installed Debug and Release exercise Boolean, `uint32`,
+binary64 and `int8` values with both wait policies. The available native
+preview rejects the Boolean and `uint32` worker fixture during lowering and
+rejects the tested binary64 and `int8` hash specializations before worker
+entry. Managed value layouts remain open.
+[R04 hash qualification](../../../runtime_2/qualification/workers_threaded/check_hash_grants.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
