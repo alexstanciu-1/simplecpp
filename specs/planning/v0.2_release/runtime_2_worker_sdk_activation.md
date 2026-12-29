@@ -93,6 +93,26 @@ the integrity error and retains its prior build. The change concerns SDK
 selection and verification timing. The existing scheduler and segment ABI
 apply. The production default remains a separate release decision.
 
+## Installed qualification
+
+Joined `55ed82555` passed the worker SDK qualifier on Core and Wide in
+Debug and Release. The unchanged worker fixture matched active and sleep
+traces when selected. The stock SDK rejected the fixture. The selected
+SDK rejected both warm and cold worker builds with the archive missing
+or corrupted and preserved the prior warm executable and LLVM manifest.
+Worker-free direct builds and builds through a source-library dependency
+continued to run with no worker archive input. The existing manual
+publisher and explicit standalone archive checks also passed.
+
+A split-source client using both `mt_join` and `async_wait` printed
+`FR|9|5:9` in both modes on both profiles. Its LLVM manifest selected each
+archive once and recorded no application C++ or fallback. Packaging the
+selected Wide SDK passed the 43-call R05 workflow. The same client ran in
+both modes after extraction, with all selected archives inside the
+relocated SDK.
+[Joined composition results](/tmp/scpp-r2-alpha-55ed.y865qaua/composition.json) ·
+[Selected Wide distribution receipt](/tmp/scpp-r2-alpha-55ed.y865qaua/worker-distribution/distribution.json)
+
 [Core and Wide comparison](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/matrix.log) ·
 [Cooperative damage control](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/cooperative.log) ·
 [App alias control](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/alias.log) ·
