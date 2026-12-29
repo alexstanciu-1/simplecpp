@@ -105,6 +105,7 @@ final class lowered_cursor_contract
 /** Stable frame geometry and the lifetime interface consumed across source units. */
 final class lowered_cursor_frame_plan
 {
+	/** PROPERTIES */
 	public private(set) int $size /** uint32 */;
 	public private(set) int $alignment /** uint32 */;
 	public private(set) ?string $key_type;
@@ -119,6 +120,7 @@ final class lowered_cursor_frame_plan
 	/** @var list<int> Suspended text-local fields in binding order. */
 	public private(set) array $text = [];
 
+	/** CONSTRUCTOR */
 	/** Publish qualified frame storage without retaining lowered bodies or AST bindings. */
 	public function __construct(lowered_generator $producer)
 	{
@@ -186,6 +188,7 @@ final class lowered_cursor_frame_plan
 		}
 	}
 
+	/** METHODS */
 	private function append_slot(string $kind, string $role, int $offset): int
 	{
 		$this->slots[] = ['kind' => $kind, 'offset' => $offset, 'role' => $role];
@@ -1387,6 +1390,7 @@ final class lowered_generator
 		return null;
 	}
 
+	/** Admit only void helpers that borrow matching word or text slots directly from the mixed frame. */
 	private function fits_mixed_frame_helper(generator_operation $operation): bool
 	{
 		$signature = $operation->signature;
