@@ -45,6 +45,17 @@ meta = json.loads(interface.read_bytes())
 assert len(meta['functions']) == 24 and set(meta['records']) == {'ui_app', 'ui_event', 'ui_window', 'webview'}, meta
 archive = package/pin/(meta['archives'][0] + '.a')
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+expected_links = [str(archive)]
+catalog = json.loads((stage/'runtime_2/module.json').read_bytes())
+if 'fields' in catalog.get('defaults', []):
+    fields = stage/'runtime_2'/catalog['modules']['fields']
+    fields_pin = json.loads((fields/'module.json').read_bytes())['publication']
+    fields_interface = fields/fields_pin/'interface.json'
+    assert hashlib.sha256(fields_interface.read_bytes()).hexdigest() == fields_pin
+    for digest in json.loads(fields_interface.read_bytes())['archives']:
+        fields_archive = fields_interface.with_name(digest + '.a')
+        assert hashlib.sha256(fields_archive.read_bytes()).hexdigest() == digest
+        expected_links.append(str(fields_archive))
 
 
 def build(project, mode):
@@ -54,8 +65,9 @@ def build(project, mode):
     exe = Path(built.stdout.decode().strip())
     generated = project/'.scpp'/mode/'compiler/generated/llvm-manifest.json'
     manifest = json.loads(generated.read_bytes())
-    assert manifest['link_inputs'] == [str(archive)], manifest
+    assert manifest['link_inputs'] == expected_links, manifest['link_inputs']
     assert not any(manifest.get(k) for k in ('support_sources', 'native_sources', 'helper_calls', 'bindings')), manifest
+    assert not any(manifest['adapters'].values()), manifest['adapters']
     assert all(manifest.get('runtime_webview_' + part) for part in ('webkit', 'jsc', 'json', 'gio')), manifest
     linked = run('readelf', '-d', exe).stdout
     assert b'[libwebkit2gtk-4.1.so.0]' in linked and b'libstdc++' not in linked and b'libc++' not in linked, linked
