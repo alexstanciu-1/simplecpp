@@ -2662,6 +2662,35 @@ UI initialization. The ordinary host still needs its own desktop
 prerequisites for a clean-host qualification.
 [Wide selection qualifier](../../../runtime_2/qualification/wide_selection/check.py)
 
+### Wide host dependency preflight
+
+At `31de0ace5` on WSL Ubuntu 24.04, the ordinary staging command ran with a
+fresh destination, `PATH=/usr/bin:/bin`, and no dependency overrides:
+
+```bash
+env -i PATH=/usr/bin:/bin LANG=C bash runtime_2/stage.sh \
+  "$NEW_WIDE_SDK" --boxed-sdk --wide --cooperative-async
+```
+
+The installer reached UI publication and returned `Missing ui development
+headers` because `pkg-config` could not find `gtk+-3.0`. It left the selected
+SDK destination absent. This is a dependency discovery and failure cleanup
+check on the current WSL host. Fresh deployment and desktop execution
+remain to be verified on a host with those dependencies installed.
+
+| Provider | Required discovery | WSL preflight |
+| --- | --- | --- |
+| Curl, MySQLi, Regex | Curl and MariaDB headers and shared libraries, plus `pcre2.h` and `libpcre2-8.a` | Found through the standard compiler paths. |
+| UI | `gtk+-3.0` development metadata and GTK, GLib and GObject shared libraries | Runtime libraries found. Ubuntu `libgtk-3-dev` is absent. |
+| Webview | `webkit2gtk-4.1`, `json-glib-1.0`, and `gio-unix-2.0` development metadata plus WebKit, JavaScriptCore, JSON-GLib and GIO shared libraries | GIO runtime found. WebKit, JavaScriptCore and JSON-GLib runtime libraries and all three metadata entries were absent. Package candidates include `libwebkit2gtk-4.1-dev`, `libjson-glib-dev`, and `libglib2.0-dev`. |
+| FastCGI | `fcgiapp.h` and `libfcgi.so.0` | Runtime library found. Ubuntu `libfcgi-dev` is absent. |
+
+A working display is needed for hosted GTK/Webview execution. The hosted
+service witnesses have separate prerequisites. This preflight ran no
+display or service witnesses.
+[WSL staging log](/tmp/scpp-r2-wide-host-preflight.yTwu3R1v/stage.log) ·
+[Discovery log](/tmp/scpp-r2-wide-host-preflight.yTwu3R1v/discovery.log)
+
 
 The relocated Core SDK also passes the unchanged eight-mode managed async
 fixture and the six-mode heap-backed `result<string>` fixture in both build

@@ -122,3 +122,20 @@ allocation fails after partial traversal, preserve all three prior buffers
 and release the staged values. Qualify retry in installed Debug and Release
 alongside the detached JSON absence control. A reader supplied by an archive
 consumer requires a separate callback and lifetime contract and is deferred.
+
+## Approved typed Invoice presence contract
+
+The unchanged shallow `InvoiceData::{*}` selection qualifies presence in
+the detached typed archive. A nullable scalar exposes `Seen` and a typed
+nullable `Value`. `Seen` is false for an omitted field. A seen field whose
+value is null records explicit null. A present value retains its exact
+typed representation, including integer zero, empty text, and counted
+NUL bytes. The selected shallow `DeliveryNote` also has three states.
+Its present value contains an empty typed projection, with size and
+alignment 1. Unselected collections remain outside the projection.
+
+The new field kinds use a distinct descriptor revision in the existing
+package schema. The verified descriptor and checked archive identity bind
+the presence, field layout and cleanup facts used for detached compilation.
+Qualification compares encode, traversal, and row binding with the native
+reference and checks failure preservation of the prior projection or batch.
