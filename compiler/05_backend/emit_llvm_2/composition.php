@@ -108,7 +108,9 @@ trait Llvm2_Composition
 				$key = $r->buffer_slot($field);
 				$dense = $key !== null && compact_buffer::erased_owner($key);
 				// Inline and wide fields use their own checked owner operations as an ordinary direct child.
-				$child = $this->physical_descriptor($key !== null && !$dense ? "element_compact_$key" : "element_$kind");
+				$child = $dense && str_starts_with(compact_buffer::provider($key), 'forward_')
+					? $this->physical_descriptor('buffer_' . compact_buffer::provider($key))
+					: $this->physical_descriptor($key !== null && !$dense ? "element_compact_$key" : "element_$kind");
 				$dense = $dense ? 'true' : 'false';
 				$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$r->indices[$field]}) to i64)";
 				$fields[] = "%member { i64 $offset, ptr $child, i1 $dense }";

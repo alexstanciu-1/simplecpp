@@ -44,12 +44,52 @@ trait Llvm2_Descriptors
 		return 'i64 @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
 	}
 
+	/** A map destroys published values in insertion order, with the ordinary per-slot lifetime. */
+	private function forward_descriptor(string $slot, lowered_slot_layout $layout): string
+	{
+		$record = $this->records[$slot] ?? null;
+		if (!$record?->nullable_inline_element || !isset($this->function->destructors[$record->fields['payload']])) {
+			throw new \RuntimeException("runtime_2 unsupported forward range $slot");
+		}
+		$name = "@physical.forward_$slot";
+		if (isset($this->globals[$name])) return $name;
+		$this->requirements->need(Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD);
+		$this->descriptor_types();
+		$life = $this->element_ops($slot);
+		$stem = "@element.forward_$slot";
+		$guard = $this->nullable_ops($slot);
+		$this->globals[$stem] = <<<IR
+define internal void $stem.retire(ptr %ctx, ptr %base, i64 %count) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %drop]
+  %end = icmp eq i64 %i, %count
+  br i1 %end, label %done, label %drop
+drop:
+  %row = getelementptr [$layout->stride x i8], ptr %base, i64 %i
+  call void $life.retire(ptr null, ptr %row, i64 1)
+  %next = add nuw i64 %i, 1
+  br label %test
+done:
+  ret void
+}
+
+IR;
+		// A zero-member layout can carry a private operation table in the otherwise unused member pointer.
+		$this->globals["$name.companion"] = "$name.companion = private constant {ptr} {ptr $guard.discard}\n";
+		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr $life.acquire, ptr $stem.retire, ptr $life.replace, i1 false, ptr $name.companion, i64 0}\n";
+		return $name;
+	}
+
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
 	private function physical_descriptor(string $id, ?int $scratch = null): string
 	{
 		if ($this->trusted_sparse && $id === 'key_equal_word') return $this->key_operation('equal_word');
 		if (str_starts_with($id, 'key_hash_') || str_starts_with($id, 'equal_')) return $this->key_operation($id);
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
+		$forward = $role === 'buffer' && str_starts_with($slot, 'forward_');
+		if ($forward) $slot = substr($slot, 8);
 		if ($role === 'init' && isset($this->records[$slot])) {
 			foreach ($this->records[$slot]->physical_fields() as [, $mode, $extent]) {
 				if ($mode !== 32 || $extent) throw new \RuntimeException("Unsupported compact owner $slot");
@@ -63,6 +103,7 @@ trait Llvm2_Descriptors
 		}
 		$layout = $this->geometry($slot);
 		if ($scratch !== null && $layout->stride > $scratch) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		if ($forward) return $this->forward_descriptor($slot, $layout);
 		$owner = compact_buffer::nested_owner($slot);
 		$record = $this->records[$slot] ?? null;
 		if (($record && !$record->nullable_element()) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
@@ -185,6 +226,39 @@ IR;
 			return $life ? "  call void {$this->bound_call($life, 'retire')}ptr %$name, i64 1)\n" : '';
 		}
 		return self::callback($descriptor, $id, 'retire') . "  call void $id.fn(ptr %$descriptor, ptr %$name, i64 1)\n";
+	}
+
+	/** A forwarded acquisition owns physical resources without publishing another source value. */
+	private function release_element_scratch(lowered_cleanup_local $action, lowered_descriptor_drop $drop, string $id): string
+	{
+		$range = $drop->private_range;
+		$ordinary = $this->retire($drop->descriptor, $action->name, $id);
+		if ($range === null) return $ordinary;
+		if ($action->activate_result) {
+			$record = $this->records[$range] ?? null;
+			return $record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']])
+				? "  call void {$this->nullable_ops($range)}.discard(ptr %$action->name)\n" : $ordinary;
+		}
+		$label = substr($id, 1);
+		return <<<IR
+  $id.count.ptr = getelementptr %physical, ptr %$range, i32 0, i32 7
+  $id.count = load i64, ptr $id.count.ptr
+  $id.empty = icmp eq i64 $id.count, 0
+  br i1 $id.empty, label %$label.private, label %$label.retire
+$label.private:
+  $id.table = getelementptr %physical, ptr %$range, i32 0, i32 6
+  $id.companion = load ptr, ptr $id.table
+  $id.has = icmp ne ptr $id.companion, null
+  br i1 $id.has, label %$label.discard, label %$label.retire
+$label.discard:
+  $id.discard.fn = load ptr, ptr $id.companion
+  call void $id.discard.fn(ptr %$action->name)
+  br label %$label.done
+$label.retire:
+{$ordinary}  br label %$label.done
+$label.done:
+
+IR;
 	}
 
 	/** A disjoint, fully acquired temporary changes owners once without another fallible copy. */

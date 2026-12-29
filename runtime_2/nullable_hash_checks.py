@@ -30,6 +30,45 @@ def metadata(root,work):
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root,work)
 
+    case('hash_nullable_inline_authored_order', '''
+        struct Point {
+            public int $id = 0;
+            public string $label = "";
+            public function __destruct() { echo "D",$this->id,"|"; }
+        }
+        $first Point;
+        $first->id = 1;
+        $first->label = str_repeat("first", 12);
+        $next Point;
+        $next->id = 2;
+        $next->label = str_repeat("second", 12);
+
+        $third Point; $third->id = 3; $third->label = str_repeat("third", 12);
+        $fourth Point; $fourth->id = 4; $fourth->label = str_repeat("fourth", 12);
+        echo "literal|";
+        $rows hash<?Point,string> = ["a"=>$first,"missing"=>null,"b"=>$next,"c"=>$third];
+        echo "before|";
+        $rows->reserve(81);
+        echo "grown:",$rows["a"]->id,":",$rows["b"]->id,":",$rows["c"]->id,"|";
+        $rows["b"] = $fourth;
+        echo "replaced|";
+        $rows->remove("a");
+        echo "shifted:";
+        foreach ($rows as $key => $value) {
+            echo $key;
+            if ($value) { echo $value->id; }
+            echo ",";
+        }
+        echo "|clear|";
+        $rows->clear();
+        echo "cleared|";
+        $rows["c"] = $third;
+        $rows["missing"] = null;
+        $rows["b"] = $fourth;
+        echo "retire|";
+    ''', out='literal|before|grown:1D1|:2D2|:3D3||D2|replaced|D1|shifted:missing,b4,c3,D3|'
+               '|clear|D4|D3|cleared|retire|D3|D4|D4|D3|D2|D1|')
+
     def fail_copy(ir, limit):
         # Observe allocations only between the begin/finish hooks in the emitted client.
         injected = inject(ir,limit).replace('@calls = private global i64 0',f'@calls = private global i64 {limit+1}')

@@ -42,6 +42,11 @@ trait Llvm2_Buffers
 			$layout = $header->layout($stride, $element->alignment, $n);
 			if ($layout['size'] !== compact_buffer::bytes($key)) throw new \LogicException('Buffer layout mismatch');
 			$lifetime = $this->element_ops(compact_buffer::child($key));
+			$provider = compact_buffer::provider($key);
+			if (str_starts_with($provider, 'forward_')) {
+				$this->physical_descriptor("buffer_$provider");
+				$lifetime = '@element.' . $provider;
+			}
 			$retire = !$lifetime ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void {$this->bound_call($lifetime, 'retire')}ptr %data, i64 %live)\n";
 			$tag = $layout['tag'];
 		}

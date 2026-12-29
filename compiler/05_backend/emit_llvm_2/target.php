@@ -29,6 +29,7 @@ final class Llvm2_Target
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::BINARY64_POWER] = 'llvm';
 		$services['buffer-element:u64'] = 'llvm';
+		$services[Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD] = 'llvm';
 		if (inline_box_type_definition::has_private_packed_history()) $services['boxed-integer-complement-v1'] = 'llvm';
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';

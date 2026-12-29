@@ -580,7 +580,7 @@ IR;
 			} elseif ($action->destructor instanceof lowered_cursor_contract) {
 				$text .= $this->close_cursor($action->destructor, $action->name);
 			} elseif ($action->destructor instanceof lowered_descriptor_drop) {
-				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
+				$text .= $this->release_element_scratch($action, $action->destructor, $id);
 				if (isset($this->function->staged_storage[$action->name])) {
 					$stage = $this->scratch_storage();
 					$text .= "  call void $stage.release(ptr %$action->name, i1 %$action->name.stack)\n";
