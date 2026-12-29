@@ -1,4 +1,4 @@
-"""Qualify active JSON reader cleanup for class-owned vectors of inline authored rows."""
+"""Qualify active JSON reader cleanup for vectors of inline authored rows."""
 import argparse
 import hashlib
 import json
@@ -21,14 +21,28 @@ ROWS = (
 COMPLETE = b''.join(reversed(ROWS))
 PREFIX = ROWS[1] + ROWS[0]
 ROW_ERROR = b' byte 236 at $["items"][2]["note"]: expected string'
+TAIL_ERROR = b' byte 192 at $["tail"]: expected number'
 SUCCESS = b'mode:0|selected:4:10|kept:4:10|' + COMPLETE + PRIOR
 CASES = (
     (0, SUCCESS, b''),
     (0, b'mode:1|' + PREFIX + b':' + ROW_ERROR + b'|kept:2:9|' + PRIOR, b''),
     (0, b'mode:2|' + PREFIX + b': byte 196 at $: trailing non-whitespace after JSON value|kept:2:9|' + PRIOR, b''),
     (1, b'mode:3|' + PREFIX + b'previous:2:9|' + PRIOR, b'rows.json:' + ROW_ERROR + b'\n'),
+    (0, b'mode:4|' + PREFIX + b':' + TAIL_ERROR + b'|kept:2:9|' + PRIOR, b''),
 )
 DENIAL = b'JSON decoding cannot stage inline authored cleanup in vector elements'
+ROOT_DENIAL = b'JSON tree decoding cannot defer authored child cleanup'
+ROOT_PRIOR = b'root:2:9|' + PRIOR
+ROOT_INCOMING = b'root:4:10|' + COMPLETE
+ROOT_SUCCESS = (ROOT_PRIOR + b'mode:0|' + PRIOR + ROOT_INCOMING
+                + b'selected:4:10|kept:4:10|' + ROOT_INCOMING)
+ROOT_CASES = (
+    (0, ROOT_SUCCESS, b''),
+    (0, ROOT_PRIOR + b'mode:1|' + PREFIX + b':' + ROW_ERROR + b'|kept:2:9|' + ROOT_PRIOR, b''),
+    (0, ROOT_PRIOR + b'mode:2|' + PREFIX + b': byte 196 at $: trailing non-whitespace after JSON value|kept:2:9|' + ROOT_PRIOR, b''),
+    (1, ROOT_PRIOR + b'mode:3|' + PREFIX + b'previous:2:9|' + ROOT_PRIOR, b'rows.json:' + ROW_ERROR + b'\n'),
+    (0, ROOT_PRIOR + b'mode:4|' + PREFIX + b':' + TAIL_ERROR + b'|kept:2:9|' + ROOT_PRIOR, b''),
+)
 INLINE_SUCCESS = b'mode:0|' + PRIOR + b'selected:4:10|kept:4:10|' + COMPLETE
 INLINE_CASES = ((0, INLINE_SUCCESS, b''), *CASES[1:])
 NAMED_SUCCESS = b'mode:0|' + PRIOR + b'retained:10|' + COMPLETE * 2 + b'selected:4:10|kept:4:10|' + COMPLETE
@@ -66,7 +80,7 @@ def observe(binary, cases=CASES):
         assert (result.returncode, result.stdout, result.stderr) == expected, (count, result)
 
 
-def allocations(app, work, generated, providers, success=SUCCESS):
+def allocations(app, work, generated, providers, success=SUCCESS, *, authored=False):
     work.mkdir()
     link = app / 'gen'
     link.symlink_to(generated)
@@ -74,16 +88,23 @@ def allocations(app, work, generated, providers, success=SUCCESS):
         binary = compile_probe(app, work, True, providers)
         count, stdout = inject(binary, 0)
         assert stdout == success and count > 0, (count, stdout)
-        allowed = {b'mode:0|' + b''.join(reversed(ROWS[:n])) + b'selected:2:9|' + PRIOR for n in range(5)}
+        before = ROOT_PRIOR + b'mode:0|' if authored else b'mode:0|'
+        kept = b'selected:2:9|' + (ROOT_PRIOR if authored else PRIOR)
+        allowed = {before + b''.join(reversed(ROWS[:n])) + kept for n in range(len(ROWS) + 1)}
+        setup = {b'', b'row:saved row with heap-backed text:7|', PRIOR}
+        if authored:
+            # The decoder can publish a complete temporary before a destination copy fails.
+            allowed.add(before + ROOT_INCOMING + kept)
+            setup.add(ROOT_PRIOR)
         seen = set()
         for nth in range(1, count + 1):
             reached, stdout = inject(binary, nth)
             assert reached == nth
-            if stdout.startswith(b'mode:0|'):
+            if stdout.startswith(before):
                 assert stdout in allowed, (nth, stdout)
                 seen.add(stdout)
             else:
-                assert stdout in (b'', b'row:saved row with heap-backed text:7|', PRIOR), (nth, stdout)
+                assert stdout in setup, (nth, stdout)
         assert seen == allowed, seen
         print(f'{work.name}: {count} allocation denials, zero live blocks, completed prefix retired once and prior retained.')
     finally:
@@ -139,9 +160,24 @@ def verify(stage, work, previous=None, sanitize=False):
     path.write_text(nested)
     result = run(stage / 'scpp', 'build', app)
     assert result.returncode == 1 and DENIAL in result.stderr, result
-    path.write_text(inline.replace('public readonly int $tail;', 'public readonly int $tail; public function __destruct() {}'))
-    result = run(stage / 'scpp', 'build', app)
-    assert result.returncode == 1 and b'JSON tree decoding cannot defer authored child cleanup' in result.stderr, result
+    authored = inline.replace(
+        '    public readonly int $tail;',
+        '''    public readonly int $tail;
+
+    public function __destruct() { echo "root:", count($this->items), ":", $this->tail, "|"; }''',
+    )
+    path.write_text(authored)
+    for mode in ('debug', 'release'):
+        binary, generated = build(stage, app, mode, archive)
+        observe(binary, ROOT_CASES)
+        if sanitize:
+            allocations(app, work / f'authored-{mode}', generated, providers, ROOT_SUCCESS, authored=True)
+        print(f'{mode}: authored root delivery, reverse row rollback and prior destination passed.')
+
+    path.write_text(authored.replace('    public readonly int $tail;',
+                                     '    public readonly vector<int> $extra;\n    public readonly int $tail;'))
+    result = run(stage / 'scpp', 'check', app)
+    assert result.returncode == 1 and ROOT_DENIAL in result.stderr, result
     path.write_text(source)
     observe(build(stage, app, 'debug', archive)[0])
     print(f'JSON-only manifest used detached reader {archive.parent.name}. Inline root and retained result controls passed.')

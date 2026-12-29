@@ -6478,13 +6478,16 @@ final class Preparation
 			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires a data record schema supported by the selected reader');
 		}
 		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
+		$authored_root = false;
 		for ($part = $type; $part !== null; $part = $part->base()) {
 			if ((!$root || !$class) && $part->declaration->method('__destruct') !== null) {
-				// The step reader can transfer these validated scalar fields into the result without a source record move.
+				// The step reader transfers validated constructor inputs directly into the result.
 				if (!$can_stream || ($root && !array_all($node->data_constructor->parameters,
-					static fn($field): bool => in_array($field->storage_type(), $leaves, true)))) {
+					static fn($field): bool => in_array($field->storage_type(), $leaves, true)
+						|| ($type->base() === null && self::streamable_json_root_vector($field, $lists, $leaves))))) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
 				}
+				$authored_root = $root;
 				$immediate = true;
 			}
 		}
@@ -6506,7 +6509,8 @@ final class Preparation
 				&& ($list === null || $input->application?->origin->standard_family === 'vector')
 				&& $field->initializer === null) {
 				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
-					&& ((!$class && !$movable_root) || !$can_stream || !self::streamable_json_vector_record($leaf, $leaves))) {
+					&& ((!$class && !$movable_root && !$authored_root) || !$can_stream
+						|| !self::streamable_json_vector_record($leaf, $leaves))) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON decoding cannot stage inline authored cleanup in vector elements');
 				}
 				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
@@ -6517,6 +6521,22 @@ final class Preparation
 		}
 		unset($active[$type->name]);
 		$validated[$type->name] = true;
+	}
+
+	/**
+	 * Check that a staged vector of tracked rows can transfer directly to the root.
+	 * @param structural_collection[] $lists Supported sequence projections by type.
+	 * @param type_definition[] $leaves Supported scalar types.
+	 */
+	private static function streamable_json_root_vector(ast_instance_field $field, array $lists, array $leaves): bool
+	{
+		$input = $field->storage_type();
+		$element = ($lists[$input->name] ?? null)?->element;
+		return $field->initializer === null && $input instanceof record_type_definition
+			&& $input->application?->origin->standard_family === 'vector'
+			&& Value_Storage::can_replace($input->storage_facts()) && $element instanceof record_type_definition
+			&& ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+			&& self::streamable_json_vector_record($element, $leaves);
 	}
 
 	/** Each inline member on the row must have typed JSON inputs and a composed range lifetime. @param list<type_definition> $leaves */

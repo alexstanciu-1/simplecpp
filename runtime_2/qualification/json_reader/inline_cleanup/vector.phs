@@ -34,6 +34,11 @@ if ($mode === 0) {
     take($previous, $error, $ok) = read_rows($incoming);
     if ($ok || count($previous->items) !== 2 || $previous->tail !== 9) return 6;
     echo $error->get_message(), "|";
+} elseif ($mode === 4) {
+    $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"}],"tail":false}';
+    take($previous, $error, $ok) = read_rows($incoming);
+    if ($ok || count($previous->items) !== 2 || $previous->tail !== 9) return 6;
+    echo $error->get_message(), "|";
 } else {
     $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"},{"label":"partial row with heap-backed text","note":false}],"tail":10}';
     $reader = json_pull_reader_create();
