@@ -1770,3 +1770,35 @@ The composed `3f6222903` stages passed the six E02 `Copyable` denials and
 all sixteen E03 module and capability visibility observations. Stage
 attestations remained unchanged after the replay.
 [E02 and E03 report](/tmp/scpp-r2-frame-interface-joined._dwsx793/constraint-imports/report.json)
+
+### Weak observer states and the owned closure gate
+
+The composed `abf930c3918cef411f665d95d20090f8c10fcaf5` compiler
+passed the weak-observer state qualifier in installed Core and Wide Debug
+and Release. The 16-byte typed frame keeps the weak capture. Each checked
+lock retires the temporary strong owner before publishing the branch
+result. The isolated `468e8e43d` comparison matched five traces against
+both Preview backends, including empty capture, expiry before first
+resume, release after a live yield and unopened retirement. LLVM
+verification, ASan, UBSan and LeakSanitizer passed. The composed Wide
+build also passed the interface-dispatch qualifier in both modes.
+
+The original H02 ownership application clears cursor preparation and
+both installed modes reach `watch_later` at line 49. It requires an
+escaping Boolean closure that retains a weak capture. The current build
+rejects that closure before execution.
+[Composed replay](/tmp/scpp-r2-frame-observer-states-joined.nfv1h8rv)
+· [Frozen comparisons and sanitizer results](/tmp/scpp-r2-h02-frame-observer-states.nIRsmYa7)
+
+The H02 runner recognizes explicit successful silence for
+`scalar_field_writes` and `owner_collection_storage`. Both original
+fixtures assert successful exit with empty streams after their source
+checks. Both Preview backends and installed Debug and Release matched
+all 30 executions of these two sources.
+[Silent-success report](/tmp/scpp-r2-h02-neighbors.VHjBCEvX/status-policy/report.json)
+
+At `55cd50073` the complete installed H02 source row matched 32 of 34
+observations. The two failures are the same `watch_later` closure in
+Debug and Release. All other source cases and the generated assignment
+and alias states passed. Both stage attestations remained unchanged.
+[H02 row report](/tmp/scpp-r2-frame-observer-states-joined.nfv1h8rv/h02-row/report.json)
