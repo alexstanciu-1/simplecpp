@@ -60,6 +60,28 @@ and repeated verification in isolation. Elapsed time was about 25 minutes.
 Parallel development let the three parts overlap. No serial control run
 was made, so a numerical speedup cannot be inferred.
 
+## Runtime 2 form query follow-up
+
+The packed SDK at `10c8cca8c` still rejects ordinary PHP calls to
+`parse_str` and `http_build_query`. Its existing URL primitives produced the
+native binary result for a form round trip with a space, tilde, plus and
+NUL. The unchanged native typed query builder fixture also passed.
+
+The [authored form parser](../../../runtime_2/form/parser.phs) builds with
+that installed SDK as an ordinary library. Its client calls the exported
+parser from another source unit through a relocated archive. In Debug and
+Release, it matches all 21 cases from the existing PHP comparison for key
+kind, order, nesting and counted values. The three invalid integer key or
+append cases leave the prior mixed table intact. Both input-limit witnesses
+set the warning flag and publish the expected prefix. No application C++
+sources, support sources, binding module or adapters were used in the
+detached runs.
+
+The ordinary `parse_str` binding and its stderr warning still need
+publication. Replay exact writable-place admission and allocation rollback
+through that binding. `http_build_query` has a separate authored provider
+lane.
+
 ## Native inventory
 
 Using the tracked-file query in the audit gives 64 cpp, 103 hpp and 47 inc
