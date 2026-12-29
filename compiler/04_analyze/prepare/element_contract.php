@@ -250,6 +250,17 @@ final class Element_Contract
 		$this->writes[$parameter->id] = true;
 	}
 
+	/** Owned iteration materializes one descriptor-sized result for an abstract Element. */
+	private function reserve_iteration_result(type_definition $type): bool
+	{
+		$position = record_projection::position($type, $this->binders);
+		if ($position === null || !$this->record->require_type($type, $this->binders)) return false;
+		++$this->slots;
+		if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type
+			&& !$type->promises(Generic_Capabilities::INTEGER)) $this->record->snapshot($position);
+		return true;
+	}
+
 	/** Consume a settled statement in the original preparation traversal. */
 	public function observe(ast_statement $s): bool
 	{
@@ -342,15 +353,13 @@ final class Element_Contract
 				|| $s->keys_only || $s->value !== $s->destination || $s->conversion !== value_conversion::identity
 				|| !Collection_Roles::mask($base->type_def()) || !$this->expression($s->limit_call)) return false;
 			if ($s->key_call && $s->key) {
-				if (!$this->record->require_type($s->key->type_def(), $this->binders) || !$this->expression($s->key_call)) return false;
-				++$this->slots;
+				if (!$this->reserve_iteration_result($s->key->type_def()) || !$this->expression($s->key_call)) return false;
 			}
 			$type = $s->value->type_def();
 			if ($s->mode !== iteration_delivery::owned) {
 				return $this->record->require_buffer($type, $this->binders) && $this->record->require_slot($type, $this->binders);
 			}
-			++$this->slots;
-			return $this->record->require_type($type, $this->binders) && $this->expression($s->item_call);
+			return $this->reserve_iteration_result($type) && $this->expression($s->item_call);
 		}
 		if ($this->record && $s instanceof ast_return_statement && !$s->value) return true;
 		if ($this->record && !$this->collection) {
