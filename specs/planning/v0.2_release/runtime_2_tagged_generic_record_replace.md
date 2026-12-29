@@ -1,0 +1,78 @@
+# Runtime 2 indexed replacement in generic record exports
+
+Doc Status: planning
+
+At joined `26ee12138f6dce5955bf501d03fa21b995c0e35d`, the ordinary
+packed Core SDK rejected publication of the unchanged provider from
+[the Preview record matrix](../../../compiler/tests/compiler_capabilities/libraries/records.sh)
+at `Unsupported Runtime 2 member projection: Box::replace`. Both installed
+build modes reported the same first denial with the original source client
+as well. The frozen Preview C++ and independent LLVM SDKs built that
+provider, then ran the original client with its source dependency and with
+the detached package after changing the dependency path and removing the
+provider source path. Each run printed
+`0changed1alphaabc8xy6alphacaughtrollback9changedchanged86`.
+
+The [ordinary library contract](../../authored_libraries.md#static-collection-contracts)
+includes `IndexReplaceable<V,K>`. The one-field compact `Box<T>` uses an
+owned integer index and an owned Element operand. Its verified tagged
+projection already describes the receiver, both operand descriptors,
+buffer layout and stride, replacement transfer, and checked void
+delivery. The compiler change admits that exact combination and reuses
+the existing transfer, rollback and import paths. The record descriptor
+remains tagged version 4. The compact32 field remains 16 bytes on the
+qualified target.
+
+The installed record verifier admits one Element binder and one compact
+member. The earlier `Values<T>` source and detached archive control uses
+size, positional read and append. The fixed candidate advances the full
+unchanged provider to an independent `Box::get` denial. `Box::clear`,
+`PairStore` and `Dict` also need separate qualification. The one-binder,
+one-field verifier excludes the latter two even once the earlier methods
+are admitted.
+
+The standalone free-function binder exports and relays use a separate
+version-2 generic descriptor. Their detached identity, Integer, nullable
+Exception and text-hash cases passed the existing installed qualifier.
+Portable small inline-buffer projections can already run when compiler
+preparation sees the shared body. The separate compact text proof also
+demonstrates detached concrete wrappers and their installed service
+receipt. It does not publish an open shared body with inline physical
+projections. The generic publication gate rejects open functions that
+demand those projections, and a re-pinned attempt to add
+`inline_buffer` or `inline_codec` to an old generic interface was rejected
+in the isolated audit. The authored-libraries contract for this initial
+public record profile specifies zero-inline fields. Inline projection
+publication would need an interface contract of its own.
+
+## Focused replay
+
+Use the ordinary staged Core launcher. The production compiler changes
+are at `d9b238fcf3580713d8ae88386929804b6a608e3d`, based on
+`8774937cd8531a9f99d19897c18a336192c8e2a9`.
+
+```sh
+XDEBUG_MODE=off bash runtime_2/stage.sh "$WORK/core" --boxed-sdk --cooperative-async
+python3 -B runtime_2/qualification/installed_generic_record_replace.py "$WORK/core" "$WORK/record"
+python3 -B runtime_2/qualification/installed_generic_exports.py "$WORK/core" "$WORK/generic"
+```
+
+Debug and Release passed source and detached heap-text replacement,
+self-alias replacement, preservation of a copied owner, and an
+out-of-range write. The failure executed the caller's finally with both
+owners unchanged and returned the same status, stdout and stderr as
+both frozen Preview builds on the focused source. The detached driver
+verified the selected archive digests, absence of application C++,
+native/support sources and adapters, and rejection of a re-pinned
+interface that removed the required transfer projection. Both the
+warm executable and LLVM manifest retained their bytes and mtimes.
+Restoring the original selection passed. The new interface pin was
+`a9dacff2963cfbd26066de75900c2fb284411f662ed7ecfe9ea7d403374c7658`
+and its authored archive pin was
+`4de5c0ebf3daae125addcb48b6362e03737304cda37a9623fb96a5b3f4473b8d`.
+
+The candidate also consumed the exact prior tagged record archive
+`5846ff191e29734e207314837a7a51e3717cb6c8f7e0a1bf015f85f9dffaeee4`
+in both builds. The earlier SDK rejected the newly admitted replacement
+archive during checked import. The focused run exercised checked bounds
+rollback. Allocation-denial injection remains outside this run.
