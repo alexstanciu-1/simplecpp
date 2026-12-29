@@ -79,7 +79,7 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         fields(case,verify_ir,inject,work,check,build)
         from hash_checks import clean_scalar_hashes, escaping_collection_reader, inline_owned_hash_reader
         from hash_checks import keys,maps,places,walks,reads,copied_text,synchronous_hash_callbacks,cursor_snapshot,live_hash_cursor
-        escaping_collection_reader(case,work,module,build)
+        escaping_collection_reader(case,work,module,build,verify_rollback)
         inline_owned_hash_reader(case,work,module,build)
         synchronous_hash_callbacks(case,work,module,build)
         clean_scalar_hashes(case,work,module)

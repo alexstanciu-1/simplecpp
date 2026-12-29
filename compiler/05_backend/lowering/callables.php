@@ -522,7 +522,7 @@ trait Lowered_Closures
 			&& $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null;
 	}
 
-	/** Only the qualified pair of immutable snapshots may use the existing owned environment. */
+	/** Use the owned reader environment for qualified pairs of immutable snapshots. */
 	private function collection_reader_body(ast_lambda_expression $e): bool
 	{
 		$type = $e->type_def();
@@ -535,7 +535,10 @@ trait Lowered_Closures
 			$kinds[] = library_collection::authored($capture->type_def())?->name;
 		}
 		sort($kinds);
-		return $kinds === ['hash<string,string>', 'vector<string>'];
+		return in_array($kinds, [
+			['hash<string,string>', 'vector<string>'],
+			['hash<string,string>', 'vector<int64>'],
+		], true);
 	}
 
 	/** Erase an inferred renderer without rereading the locals from which it captured. */

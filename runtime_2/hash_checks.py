@@ -386,7 +386,7 @@ try {
         source.unlink()
 
 
-def escaping_collection_reader(case, work, module, build):
+def escaping_collection_reader(case, work, module, build, verify_rollback):
     source = work/'app/escaping_collection_reader_provider.phs'
     original_module = module.copy()
     module.update(entry='main.phs', sources=['main.phs', source.name])
@@ -421,6 +421,38 @@ try { $text=$alias(9); }
 finally { echo "K",$text; }
 ''', 1, 'FKoriginal output', 'sequence_index_out_of_range\n')
         build('$labels vector<string>=["a"]; $f function<string(int)>=fn($i)=>$labels[$i];',
+              reject='Unavailable runtime service: closures')
+        source.write_text('''function make_reader():function<string(int)> {
+    $labels vector<int>=[17,36];
+    $details hash<string,string>=["a"=>"captured text beyond inline storage:","b"=>"another saved entry"];
+    echo "B";
+    $reader function<string(int)>=function(int $i) use ($details,$labels):string {
+        return $details["a"].(string)$labels[$i];
+    };
+    $labels[0]=42;
+    $details["a"]="replaced";
+    $labels->clear();
+    $details->clear();
+    echo "F";
+    return $reader;
+}
+''')
+        name = 'escaping_integer_collection_reader'
+        success = 'BFcaptured text beyond inline storage:17|captured text beyond inline storage:36'
+        case(name, setup + '''$first=$alias(0);
+$again=$alias;
+unset($alias);
+echo $first,"|",$again(1);
+unset($again);
+''', out=success)
+        # Fail the environment allocation, each hash snapshot acquisition, and the final vector copy.
+        # The probe verifies that cleanup leaves no live allocations in every failure path.
+        verify_rollback(name, range(10, 17), 'B', success)
+        case('escaping_integer_collection_reader_failure', setup + '''
+try { $text=$alias(9); }
+finally { echo "K",$text; }
+''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
+        build('$labels vector<int>=[17]; $f function<string(int)>=fn($i)=>(string)$labels[$i];',
               reject='Unavailable runtime service: closures')
     finally:
         module.clear()
