@@ -36,27 +36,48 @@ static void unlink_bound(const char *path, uint64_t device, uint64_t inode) {
     }
 }
 
-int64_t scpp_fcgi_host_listen(const char *path, uint64_t *device, uint64_t *inode) {
+enum fcgi_listen_failure {
+    FCGI_LISTEN_UNAVAILABLE = -1,
+    FCGI_LISTEN_INIT = -2,
+    FCGI_LISTEN_SOCKET = -3,
+    FCGI_LISTEN_BIND = -4,
+    FCGI_LISTEN_IDENTITY = -5,
+    FCGI_LISTEN_START = -6
+};
+
+int64_t scpp_fcgi_host_listen(const char *path, uint64_t *device, uint64_t *inode, int64_t *error) {
     struct sockaddr_un address = {.sun_family = AF_UNIX};
     const size_t size = strlen(path);
-    if (path[0] != '/' || size >= sizeof(address.sun_path)) return -1;
-    if (pthread_once(&init_once, initialize) != 0 || init_status != 0) return -1;
+    *error = 0;
+    if (path[0] != '/' || size >= sizeof(address.sun_path)) return FCGI_LISTEN_UNAVAILABLE;
+    if (pthread_once(&init_once, initialize) != 0 || init_status != 0) return FCGI_LISTEN_INIT;
     memcpy(address.sun_path, path, size);
     const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0) return -1;
-    if (bind(fd, (const struct sockaddr *)&address, sizeof(address)) == 0) {
-        struct stat status;
-        if (lstat(path, &status) == 0 && S_ISSOCK(status.st_mode)) {
-            if (listen(fd, 16) == 0) {
-                *device = status.st_dev;
-                *inode = status.st_ino;
-                return fd;
-            }
-            unlink_bound(path, status.st_dev, status.st_ino);
-        }
+    if (fd < 0) {
+        *error = errno;
+        return FCGI_LISTEN_SOCKET;
+    }
+    int64_t failure;
+    struct stat status;
+    if (bind(fd, (const struct sockaddr *)&address, sizeof(address)) < 0) {
+        *error = errno;
+        failure = FCGI_LISTEN_BIND;
+    } else if (lstat(path, &status) < 0) {
+        *error = errno;
+        failure = FCGI_LISTEN_IDENTITY;
+    } else if (!S_ISSOCK(status.st_mode)) {
+        failure = FCGI_LISTEN_UNAVAILABLE;
+    } else if (listen(fd, 16) < 0) {
+        *error = errno;
+        failure = FCGI_LISTEN_START;
+        unlink_bound(path, status.st_dev, status.st_ino);
+    } else {
+        *device = status.st_dev;
+        *inode = status.st_ino;
+        return fd;
     }
     (void)close(fd);
-    return -1;
+    return failure;
 }
 
 void scpp_fcgi_host_close(int64_t fd, const char *path, uint64_t device, uint64_t inode) {
@@ -65,13 +86,23 @@ void scpp_fcgi_host_close(int64_t fd, const char *path, uint64_t device, uint64_
 }
 
 // A zero result is idle or interrupted. Only an input-ready listener can accept.
-int64_t scpp_fcgi_host_ready(int64_t fd, int64_t idle_ms) {
+int64_t scpp_fcgi_host_ready(int64_t fd, int64_t idle_ms, int64_t *error) {
+    *error = 0;
     if (idle_ms < 0 || idle_ms > INT_MAX) return -1;
     struct pollfd item = {.fd = (int)fd, .events = POLLIN};
     const int ready = poll(&item, 1, (int)idle_ms);
-    if (ready == 0 || (ready < 0 && errno == EINTR)) return 0;
-    if (ready > 0 && (item.revents & POLLIN)) return 1;
-    return -1;
+    if (ready < 0) {
+        const int cause = errno;
+        if (cause == EINTR) return 0;
+        *error = cause;
+        return -1;
+    }
+    if (ready == 0) return 0;
+    return item.revents & POLLIN ? 1 : -1;
+}
+
+const char *scpp_fcgi_host_error_text(int64_t error) {
+    return strerror((int)error);
 }
 
 struct scpp_fcgi_request *scpp_fcgi_host_accept(int64_t fd) {

@@ -268,6 +268,11 @@ trait Scalar_Calls
 			$this->transfer_success($destination, $stage, true, fresh: true);
 			return $destination;
 		}
+		if ($binding instanceof runtime_function && $binding->symbol === 'fcgi.throw_system_error') {
+			$this->requirements?->require_at(Runtime_Requirements::FCGI_HOST, $site);
+			if (!$this->write_authored_root_throw($site->arguments[0], catchable: false)) self::unsupported($site);
+			return 0;
+		}
 		if ($binding instanceof runtime_byte_operation && $binding->immediate()) {
 			$append = $binding->symbol === 'append_bytes';
 			$offset = (int)$append;

@@ -656,9 +656,10 @@ final class type_availability
 		$text = type_string::instance();
 		$unit = type_void::instance();
 		$roles = [
-			'listen'=>[[$text, $word, $word], $word, 6, 1],
+			'listen'=>[[$text, $word, $word, $word], $word, 14, 1],
 			'close'=>[[$word, $text, $word, $word], $unit, 0, 2],
-			'ready'=>[[$word, $word], $word, 0, 0],
+			'ready'=>[[$word, $word, $word], $word, 4, 0],
+			'error_text'=>[[$word], $text, 0, 0],
 			'accept'=>[[$word], $word, 0, 0],
 			'parameter'=>[[$word, $text], $text, 0, 2],
 			'environment'=>[[$word, $word], $text, 0, 0],
@@ -679,6 +680,8 @@ final class type_availability
 			$this->runtime_fcgi_host["func:$name"] = new runtime_function($name, [], type_never::instance(),
 				"fcgi.fail_$role", '', service_name: Runtime_Requirements::FCGI_HOST);
 		}
+		$this->runtime_fcgi_host['func:fcgi_throw_system_error'] = new runtime_function('fcgi_throw_system_error',
+			[type_registry::exception()], type_never::instance(), 'fcgi.throw_system_error', '', service_name: Runtime_Requirements::FCGI_HOST);
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|' . Runtime_Requirements::FCGI_HOST);
 	}
 

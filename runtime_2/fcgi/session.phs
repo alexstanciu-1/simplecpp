@@ -24,8 +24,19 @@ class FcgiListener {
         $this->limit = $limit;
         $device = 0;
         $inode = 0;
-        $fd = fcgi_host_listen($this->path, $device, $inode);
-        if ($fd < 0) { fcgi_fail_listen_host(); }
+        $error = 0;
+        $fd = fcgi_host_listen($this->path, $device, $inode, $error);
+        if ($fd === -2) { fcgi_fail_listen_init(); }
+        if ($fd < 0) {
+            if ($error === 0) { fcgi_fail_listen_host(); }
+            $operation = match ($fd) {
+                -3 => "FastCGI socket",
+                -4 => "FastCGI bind",
+                -5 => "FastCGI socket identity",
+                default => "FastCGI listen",
+            };
+            fcgi_throw_system_error(new Exception($operation . ": " . fcgi_host_error_text($error)));
+        }
         $this->device = $device;
         $this->inode = $inode;
         $this->descriptor = $fd;
@@ -35,7 +46,11 @@ class FcgiListener {
         if ($this->busy || $this->descriptor < 0 || $idle_ms < 0 || $idle_ms > 2147483647) {
             fcgi_fail_accept_input();
         }
-        $ready = fcgi_host_ready($this->descriptor, $idle_ms);
+        $error = 0;
+        $ready = fcgi_host_ready($this->descriptor, $idle_ms, $error);
+        if ($error !== 0) {
+            fcgi_throw_system_error(new Exception("FastCGI poll: " . fcgi_host_error_text($error)));
+        }
         if ($ready < 0) { fcgi_fail_listener_unavailable(); }
         return $ready > 0;
     }

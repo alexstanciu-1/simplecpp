@@ -6,6 +6,17 @@ function fail(const string &$mode, const string &$path): void {
     if ($mode === "source") { throw new Exception("application failure"); }
     $listener = fcgi_listen($path, 4);
     try {
+        if ($mode === "poll" || $mode === "poll-interrupt") {
+            try {
+                $first = fcgi_accept($listener, 0);
+                if (isset($first)) { throw new Exception("unexpected first exchange"); }
+            } finally {
+                $next = fcgi_accept($listener, 0);
+                if (isset($next)) { throw new Exception("unexpected retry exchange"); }
+                echo "retry|";
+            }
+            return;
+        }
         $pending = fcgi_accept($listener, 3000);
         if (!isset($pending)) { throw new Exception("expected an exchange"); }
         $exchange fcgi_exchange = $pending;

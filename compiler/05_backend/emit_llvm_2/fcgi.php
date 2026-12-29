@@ -16,9 +16,10 @@ trait Llvm2_Fcgi
 			return $this->guard('false', $message, $code);
 		}
 		[$modes, $output] = match ($role) {
-			'listen' => [['cstr', 'int_ref', 'int_ref'], 'i64'],
+			'listen' => [['cstr', 'int_ref', 'int_ref', 'int_ref'], 'i64'],
 			'close' => [['int', 'cstr', 'int', 'int'], null],
-			'ready' => [['int', 'int'], 'i64'],
+			'ready' => [['int', 'int', 'int_ref'], 'i64'],
+			'error_text' => [['int'], 'string'],
 			'accept' => [['int'], 'i64'],
 			'parameter' => [['token', 'cstr'], 'string'],
 			'environment' => [['token', 'int'], 'string'],

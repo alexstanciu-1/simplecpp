@@ -28,6 +28,7 @@ final class Runtime_Requirements
 		'header_value'=>['invalid FastCGI response header value', 331],
 		'header_content_type'=>['duplicate FastCGI content type', 332],
 		'response_status'=>['invalid FastCGI response status', 333],
+		'listen_init'=>['FastCGI initialization failed', 334],
 	];
 	public const string UI_GTK = 'ui-gtk3-v1';
 	public const string WEBVIEW_HOST = 'webview-host-v1';

@@ -85,7 +85,7 @@ trait Lowered_Errors
 	}
 
 	/** Selected expressions and statements use the same tagged language-error owner. */
-	private function write_authored_root_throw(ast_expression $operand): bool
+	private function write_authored_root_throw(ast_expression $operand, bool $catchable = true): bool
 	{
 		$requirements = $this->requirements ?? $this->shared_throw_requirements;
 		if (!$requirements?->provides('authored-root-throw') || !$requirements->provides('canonical-string')
@@ -97,9 +97,9 @@ trait Lowered_Errors
 				|| ($operand->arguments && !$operand->arguments[0] instanceof ast_string_expression))) return false;
 		$requirements->need('authored-root-throw');
 		$requirements->need('canonical-string');
-		$this->scoped(function () use ($operand, $requirements) {
+		$this->scoped(function () use ($operand, $requirements, $catchable) {
 			$owner = $this->error_value($operand, 'exception', requirements: $requirements, snapshot: true);
-			$this->function->instructions[] = new lowered_root_throw($owner);
+			$this->function->instructions[] = new lowered_root_throw($owner, catchable: $catchable);
 		});
 		return true;
 	}
