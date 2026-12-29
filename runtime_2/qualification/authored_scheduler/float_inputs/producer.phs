@@ -1,0 +1,14 @@
+async function observe_float(float $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", $input, "|";
+    try {
+        return 17;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", $input, "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_float(float $input, bool $fail): int {
+    return await observe_float($input, $fail);
+}

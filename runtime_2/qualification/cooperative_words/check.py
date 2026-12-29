@@ -109,7 +109,7 @@ def qualifier(stage, default_stage, work):
         reject(default_stage, work / 'protected', b'Unpublished async result: int64')
     for name, source, expected in [
         ('managed-result', 'async function reject():string {return "text";}', b'Unpublished async result: string'),
-        ('float-capture', 'async function reject(float $value):int {return 1;}', b'Cooperative frames require an int, bool, string, nullable string, or shared record value parameter'),
+        ('nullable-int-capture', 'async function reject(?int $value):int {return 1;}', b'Cooperative frames require an int, bool, float, string, nullable string, or shared record value parameter'),
         ('export', 'export async function reject():int {return 1;}', b'Expected individual function export'),
     ]:
         app = work / name

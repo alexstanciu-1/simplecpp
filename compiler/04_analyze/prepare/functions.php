@@ -443,10 +443,10 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}
 				if ($declaration->is_async && async_task_binding::cooperative_words()
-					&& ((!in_array($parameter_type, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)
+					&& ((!in_array($parameter_type, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 						&& !$parameter_type instanceof type_nullable_string && !$parameter_type instanceof shared_record_type_definition)
 						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, bool, string, nullable string, or shared record value parameter');
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, bool, float, string, nullable string, or shared record value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
