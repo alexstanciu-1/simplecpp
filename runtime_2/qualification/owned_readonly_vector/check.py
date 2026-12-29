@@ -39,8 +39,10 @@ def verify_ir(app, mode):
     assert not any(manifest['adapters'].values()), manifest
 
     sources = manifest['sources']
-    caller = (generated / sources['main.phs']).read_text()
-    readers = (generated / sources['readers.phs']).read_text()
+    entry = manifest['entry']
+    readers_unit = Path(entry).with_name('readers.phs').as_posix()
+    caller = (generated / sources[entry]).read_text()
+    readers = (generated / sources[readers_unit]).read_text()
     assert 'define { i64, i64 } @fn_read_words(ptr %p0)' in readers
 
     # Both paths forward the projection of the retained caller's actual Input field.
