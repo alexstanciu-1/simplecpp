@@ -3,6 +3,12 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Prepared physical transport for a collection payload used by a source-local result. */
+enum source_result_transport
+{
+	case compact_record;
+}
+
 /** Shared carrier transport; e.g. nullable<int> wraps an approved int conversion or checks one payload extraction. */
 abstract class carrier_type_definition extends type_definition implements presence_test_type
 {
@@ -872,26 +878,6 @@ final class aggregate_result_type_definition extends result_type_definition
 		$collection = library_collection::authored($type);
 		return $collection !== null && defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
 			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>']);
-	}
-
-	/** The checked record carrier can stage, transfer and retire a compact integer vector locally. */
-	public static function source_checked_int_vector(string $family, type_definition $type): bool
-	{
-		if ($family !== 'result' || !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
-			|| !defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') || !type_registry::AUTHORED_RECORD_RESULTS
-			|| !$type instanceof record_type_definition || !$type->supports_carrier_storage()
-			|| !$type->supports_value_copy() || !Value_Storage::can_replace($type->storage_facts())) return false;
-		$application = $type->application;
-		$origin = $application?->origin;
-		$element = type_registry::integer();
-		if ($origin?->standard_family !== 'vector' || $origin->root()->type_availability->source_collection !== 'vector'
-			|| $application->arguments !== [$element]) return false;
-		$fields = $type->declaration->fields;
-		return count($fields) === 1 && array_all($fields, static function (ast_instance_field $field) use ($element): bool {
-			$storage = $field->storage_type();
-			return $storage instanceof buffer_type_definition && $storage->element_type === $element
-				&& !$storage->wide && $storage->inline === 0;
-		});
 	}
 
 	/** The packed-history catalog supplies a complete managed false-only box carrier. */

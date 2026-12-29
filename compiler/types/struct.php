@@ -95,6 +95,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	private int $storage /** uint32 */ = 0;
 	/** Prepared fact: semantic guarantees published with this layout, independent of the calling flavor. */
 	private int $capabilities /** uint32 */ = 0;
+	/** Prepared fact: local result payload transport, null for unqualified or pending layouts. */
+	private ?source_result_transport $result_transport = null;
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
 	private int $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
@@ -252,6 +254,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->dependencies?->forget($this);
 		$this->layout_state = record_layout_state::pending;
 		$this->capabilities = 0;
+		$this->result_transport = null;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -285,6 +288,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->layout_state !== record_layout_state::pending) $this->dependencies?->changed($this->symbol);
 		$this->layout_state = record_layout_state::pending;
 		$this->capabilities = 0;
+		$this->result_transport = null;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -597,6 +601,29 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		$this->capabilities = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
 		if ($this->layout_ready() && Generic_Capabilities::element_evidence($this)) $this->capabilities |= Generic_Capabilities::ELEMENT;
+		$this->result_transport = $this->prepare_result_transport();
+	}
+
+	/** The compact word-vector payload can be acquired, staged, replaced and retired in an inline record. */
+	private function prepare_result_transport(): ?source_result_transport
+	{
+		$origin = $this->application?->origin;
+		if ($origin?->standard_family !== 'vector' || $origin->root()->type_availability->source_collection !== 'vector'
+			|| !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
+			|| !defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') || !type_registry::AUTHORED_RECORD_RESULTS
+			|| !$this->supports_carrier_storage() || !$this->supports_value_copy() || !Value_Storage::can_replace($this->storage)) return null;
+		$element = type_registry::integer();
+		$fields = $this->declaration->fields;
+		if ($this->application->arguments !== [$element] || count($fields) !== 1) return null;
+		$owner = reset($fields)->storage_type();
+		return $owner instanceof buffer_type_definition && $owner->element_type === $element && !$owner->wide && $owner->inline === 0
+			? source_result_transport::compact_record : null;
+	}
+
+	/** Read the completed physical selection without qualifying an archive or task boundary. */
+	public function source_result_transport(): ?source_result_transport
+	{
+		return $this->result_transport;
 	}
 
 	public function layout_capabilities(): int /** uint32 */

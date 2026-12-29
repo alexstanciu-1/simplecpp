@@ -693,7 +693,8 @@ final class Type_Resolution
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
 		}
 		$authored_collection = aggregate_result_type_definition::authored_collection($family, $element)
-			|| (aggregate_result_type_definition::source_checked_int_vector($family, $element)
+			|| ($family === 'result' && $element instanceof record_type_definition
+				&& $element->source_result_transport() === source_result_transport::compact_record
 				&& self::source_checked_result_site($syntax));
 		$authored_boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($family, $element);
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
