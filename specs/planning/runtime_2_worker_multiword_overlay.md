@@ -115,3 +115,50 @@ managed arms, inherited or polymorphic layouts, alignment above eight,
 custom providers and detached nominal union values fall outside this
 slice. No admission or physical representation changes accompany this
 note.
+
+## Installed qualification on `7d3536db5`
+
+The implementation admits base-free inline record arms with direct signed
+integer word fields. It derives the arm width with the existing physical
+record geometry, enforces the existing frame-size bound, and verifies that
+the prepared width matches the lowered overlay. The descriptor and worker
+view keep their existing formats. The grant diagnostic now uses the
+active worker-pool fact.
+
+The extended [scalar union qualifier](../../runtime_2/qualification/workers_threaded/check_scalar_union.py)
+matched 60 installed/native runs. Twelve of these exercise the multiword
+fixture in Debug and Release under active and sleep waits. The write
+starts at a nonzero grant offset and indexes the second slot in that
+grant. After join the two results retain submission order. In both
+failure paths the prior result and both observed values survive. The
+qualifier checks the exact 24-byte, 8-byte-aligned trivial descriptor,
+typed LLVM GEP, pinned detached worker archive and empty native source
+inventory.
+
+| Case | Exit | Stdout | Stderr |
+| --- | --- | --- | --- |
+| Disjoint writer and reader | 0 | `24:8:8\|20:45\|45:27` | Empty |
+| Inactive arm read | 1 | `24:8:8\|20:40\|99` | `inactive_union_member` |
+| Overlapping reader and writer | 1 | `24:8:8\|20:40\|99` | `Overlapping read and write segments` |
+
+The warm control changed the inline record from two to three words,
+observed the 32-byte union descriptor, rejected an ownership-bearing
+arm and an out-of-scope mixed-width record grant, then restored the
+original 24-byte descriptor and identical executable bytes in both modes.
+The first denial kept the source lifetime restriction. The second gave
+the expected supported-vector-or-hash diagnostic without a PHP warning.
+
+The final SDK matched all 340 compiler inputs at
+`7d3536db51780023485600d0937053d05e2f92f8`. Its target facts, installed
+catalog, worker receipt and archive stayed at the pins above.
+
+```sh
+WORK=/tmp/scpp-r2-r04-provider-next.YCiAZ12O
+NATIVE=/home/alexv/__AI/simple_cpp/simple_cpp_04
+XDEBUG_MODE=off python3 -B runtime_2/qualification/workers_threaded/check_scalar_union.py \
+  "$WORK/final-sdk" /tmp/scpp-r2-r04-overlay-recheck "$(cat "$WORK/final-worker.pin")" \
+  --native-checkout "$NATIVE" --native-archive "$NATIVE/build/clang/libscpp_runtime.a" --clang clang++-18
+```
+
+[Final qualifier log](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/qualification-final.log) ·
+[Warm layout and rejection controls](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/layout-edit.log)
