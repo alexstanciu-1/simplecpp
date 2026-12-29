@@ -1,0 +1,92 @@
+# E06 detached physical lifetime instrumentation
+
+Doc Status: planning
+
+## Exact installed control
+
+On `2c0e9cd28fd8773b95a6c31a2234a356714246cd`, the ordinary Core SDK
+built and ran the unchanged [physical_large](../../../compiler/tests/compiler_capabilities/release/physical_large.phs)
+source in Debug and Release. The verifier attested 342 staged compiler
+inputs at `620d28f5cd76f732ca977f0554f9ba680f5b630e5416f3026fc08cd7eabcfc55`
+before and after the replay. The publisher was the original five-export
+library from the [physical driver](../../../compiler/tests/compiler_capabilities/release/physical.py).
+Its detached package had no source files and selected interface
+`cc30b8921190a0a07c289d6d23d137f3fb773fd890435dc32a369da29ce3bd7b`
+and primary archive
+`99e8b2ccbb779e0cf7e980e422fd9ed813f5fe923b1f69a75aad06962e916845`.
+The ordinary launcher receipts link that archive at its verified digest,
+with one linked definition each of `keep` and `deep_copy`. The caller IR
+contains two calls to `keep`, one to `deep_copy`, and the 4,120-byte
+descriptor at alignment 8. Both executables matched the original
+stdout after clearing the source and exited zero with empty stderr.
+
+## Matching instrumentation method
+
+1. Publish and qualify the ordinary archive before making an
+   instrumented copy. Check the interface and archive hashes, the
+   actual consumer link inputs, and the imported symbol definitions.
+2. Enumerate the primary archive members with `ar t`. Match their
+   names to the publisher's retained `library-llvm` IR and compare
+   `ar p` against the corresponding ordinary objects. The local
+   replay also recompiled all three retained IR units with the original
+   publisher's Clang command and reproduced every archive member
+   byte for byte.
+3. Add `sanitize_address` to definitions in the exact publisher and
+   caller IR. Use the consumer receipt's unit list, including its
+   emitted canonical text and collection units. Keep declaration-only
+   units in their original positions. Compile the publisher copies
+   and archive them in the original order. Relink the caller at
+   `-O1` with that private archive in the primary provider's position.
+   Retain the verified, uninstrumented SDK archives from the ordinary
+   manifest. The relink has its own identity.
+4. Check the actual instrumented executable's imported definitions and
+   run the same source oracle. Both modes matched. Disassembly found
+   ASan report calls in the caller's `main` and `relay` and in the
+   detached `keep` and `deep_copy` definitions.
+
+The private instrumented archive digest was
+`d02046e9f42bc56ccb62c32e0e4e67d7e3e89412983b57b2d0c93ee3d9a41551`.
+The linker used ASan and UBSan flags. The already-emitted LLVM above
+has explicit AddressSanitizer instrumentation. Preview additionally
+gets Clang's UBSan instrumentation for its native C++ units. The
+existing published SDK archives remain uninstrumented in both methods.
+
+LeakSanitizer was attempted in Debug and Release. The WSL command
+sandbox reported that LeakSanitizer cannot work under ptrace. The
+address-instrumented executions passed with its leak phase disabled.
+The earlier [4,120-byte managed scratch probe](../../../runtime_2/qualification/installed_generic_heap/check.py)
+and its [leak-enabled run](/tmp/scpp-r2-alpha-generic-refresh.6Vy5nlLi/heap-leak-sanitized.log)
+cover a separate source fixture and allocation-denial oracle at an
+earlier pin. The exact original `physical_large` leak result remains
+unverified.
+
+## Frozen Preview gate and remaining E06 work
+
+The existing [dev002 Core release procedure](../../../compiler/tests/compiler_capabilities/release/README.md#core)
+runs the following from the qualified Preview checkout root with its
+standard SDK selected under `build/clang/standard-sdk` and a fresh
+scratch directory:
+
+```sh
+python3 -B compiler/tests/compiler_capabilities/release/physical.py "$WORK" --sanitize
+```
+
+The [native harness](../../../compiler/tests/compiler_capabilities/standard_collections/run.py)
+already supplies `ASAN_OPTIONS=detect_leaks=1`. Its physical gate
+instruments the publisher LLVM and the consumer for both Preview
+backends. [Core release reliability](../../../compiler/tests/compiler_capabilities/release/reliability.py)
+invokes the same command. The documented `--libcxxabi-workaround`
+applies only to a matching native `physical_checked` exception
+destructor retry. The Runtime 2 relink uses the ordinary tagged
+failure path and does not need that retry. No dev002 commands ran
+during this audit.
+
+The unchanged `physical` caller still requires the separate
+`keep<?Wide>` layout repair. The exact installed sanitizer adapter
+remains to be qualified for that caller and for `physical_checked`,
+`physical_replace`, and `physical_budget`. The existing narrower
+heap and detached-boxed probes do not cover those original callers.
+
+[Exact installed and instrumented report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/proof3/report.json)
+· [Disposable replay script](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/check_large.py)
+· [LeakSanitizer diagnostic](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/proof3/caller-instrument-debug/leak-enabled.stderr)
