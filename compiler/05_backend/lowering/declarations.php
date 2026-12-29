@@ -1381,7 +1381,7 @@ final class Lowered_Declarations
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
-		if (Type_Resolution::authored_value_call_collection($type)) return true;
+		if (Type_Resolution::authored_value_call_collection($type, dispatch_result: true)) return true;
 		if ($type instanceof aggregate_result_type_definition && $type->family === 'result_or_false') {
 			$payload = $type->payload_type;
 			if ($payload instanceof record_type_definition && $payload->name === 'file_stream'

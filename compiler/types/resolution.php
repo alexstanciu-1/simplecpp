@@ -429,7 +429,7 @@ final class Type_Resolution
 	}
 
 	/** Qualified compact collections use ordinary managed record call slots. */
-	public static function authored_value_call_collection(type_definition $type): bool
+	public static function authored_value_call_collection(type_definition $type, bool $dispatch_result = false): bool
 	{
 		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
 			|| !$type->supports_value_copy() || ($type->storage_facts() & Value_Storage::MANAGED) === 0) return false;
@@ -437,6 +437,13 @@ final class Type_Resolution
 		$family = $application?->origin->standard_family;
 		if ($family === null || $application->origin->root()->type_availability->source_collection !== $family) return false;
 		$arguments = $application->arguments;
+		if ($dispatch_result && ($family === 'vector' || ($family === 'hash' && $arguments[1] === type_string::instance()))) {
+			// These direct results already snapshot retained class elements through their compact buffers.
+			$element = $arguments[0];
+			$owner = Resolved_Value::record_owner($element);
+			if ($owner instanceof shared_record_type_definition && $owner->required
+				&& $owner->payload->declaration->kind === record_kind::class_type && Element_Provider::range($element)) return true;
+		}
 		if ($family === 'hash') {
 			return in_array($arguments, [
 				[type_int64::instance(), type_string::instance()],
