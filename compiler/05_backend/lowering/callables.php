@@ -662,6 +662,17 @@ trait Lowered_Closures
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
+	/** A scalar comparator borrows the two caller-staged strong owners. */
+	private function owned_shared_comparator(callback_type_definition $signature): bool
+	{
+		$input = $signature->inputs[0] ?? null;
+		return $signature->result === type_int64::instance() && $input instanceof shared_record_type_definition
+			&& $input->required && Lowered_Declarations::signature_owner($input) === builtin_drop::shared
+			&& $signature->inputs === [$input, $input]
+			&& $signature->input_mode(0) === passing_mode::value && $signature->input_mode(1) === passing_mode::value
+			&& $signature->reference_origin === null && $signature->variadic_slot === null;
+	}
+
 	/** A consuming unique callable uses the same controlled payload at input and result. */
 	private function owned_unique_transfer(callback_type_definition $signature): bool
 	{
@@ -697,7 +708,8 @@ trait Lowered_Closures
 		$type = $e->type_def();
 		$capture_free_owner = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
 			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
-			&& ($this->owned_weak_predicate($type->signature) || $this->owned_unique_transfer($type->signature));
+			&& ($this->owned_weak_predicate($type->signature) || $this->owned_unique_transfer($type->signature)
+				|| $this->owned_shared_comparator($type->signature));
 		$capture_free = $capture_free_owner || $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
 		$word_mapper = $this->owned_word_mapper($e);
