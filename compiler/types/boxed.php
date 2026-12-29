@@ -575,6 +575,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
 	}
 
+	public function supports_record_export(): bool
+	{
+		return self::has_private_packed_history();
+	}
+
 	/** Match the published structural list's scalar factories and the selected box domain. */
 	public function exports_scalar(type_definition $element): bool
 	{

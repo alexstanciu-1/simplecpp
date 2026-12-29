@@ -4554,6 +4554,9 @@ final class Preparation
 		if ($record->application?->origin->standard_family !== null) {
 			$list = self::structural_collection($record, $site);
 			if (!$box->supports_record_export() || $list === null || $list->keys !== null) {
+				if ($path !== []) {
+					throw new diagnostic($site->source(), $site->byte_start(), 'Cannot export ' . implode(' -> ', $path) . ' (' . $record->name . ') to ' . $box->name);
+				}
 				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported boxing into ' . $box->name);
 			}
 			$lists[$record->name] = $list;

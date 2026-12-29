@@ -106,6 +106,16 @@ python3 -B "$q/boxed_json/static_computed_check.py" "$native_checkout" \
   "$native_checkout/build/clang/libscpp_runtime.a" "$work/static-computed"
 ```
 
+The explicit boxed record qualifier compares casts written in PHP, Simple C++
+and JavaScript against native preview. It checks nested records, dense vectors
+of records, failed schema edits, and allocation rollback in Debug and Release.
+Use a stage installed with `--boxed-sdk` and add `--sanitize` for AddressSanitizer
+and UndefinedBehaviorSanitizer with leak detection.
+
+```bash
+python3 -B "$q/boxed_json/record_export_check.py" "$stage" "$native_checkout" "$work/record-export"
+```
+
 Run the isolated sparse storage check with a fresh stage and canonical text
 published. The check prepares the existing `SparseProbe` provider body with
 private linkage, exercises tombstone traversal, reuse, checked reads, copy and

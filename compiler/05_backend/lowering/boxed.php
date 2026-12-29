@@ -907,6 +907,20 @@ trait Lowered_Boxes
 	/** Reuse the published structural shape and materialize an rvalue source only once. */
 	private function box_export(ast_cast_expression $cast, builtin_drop $kind): scalar_place
 	{
+		if ($cast->type_def() instanceof inline_box_type_definition) {
+			$this->begin_flow();
+			$out = $this->empty_box($kind);
+			$this->scoped(function () use ($cast, $out) {
+				$source = $cast->operand;
+				$type = $source->type_def();
+				if ($type instanceof vector_type_definition) {
+					$this->pack_inline_vector_box($out, $this->vector_address($source, vector_storage_kind::of($type)), $type, $cast->export_lists);
+				} else {
+					$this->pack_inline_box($out, $this->record_source($source), $type, $cast->export_lists);
+				}
+			});
+			return $out;
+		}
 		$out = $this->empty_box($kind);
 		$this->scoped(function () use ($cast, $out) {
 			$this->function->instructions[] = $this->structural_export($cast->operand, $out, "scpp::{$out->type}::from_record", 'scpp/boxed.hpp', $cast->export_lists);
@@ -1082,11 +1096,48 @@ trait Lowered_Boxes
 		return $out;
 	}
 
-	/** Fill a fresh boxed table from the live prefix of the prepared dense vector. */
-	private function pack_inline_vector_box(scalar_place $out, scalar_place $input, buffer_type_definition $type): void
+	/** Walk the prepared shape into an empty, cleanup-armed slot.
+	 * @param array<string,structural_collection> $lists */
+	private function pack_inline_box(scalar_place $out, scalar_place $input, type_definition $type, array $lists): void
+	{
+		if ($list = $lists[$type->name] ?? null) {
+			$buffer = $type->declaration->fields[$list->values]->type_def();
+			$this->pack_inline_vector_box($out, $this->function->field($input, $list->values), $buffer, $lists);
+			return;
+		}
+		if ($type instanceof vector_type_definition) {
+			$this->pack_inline_vector_box($out, $input, $type, $lists);
+			return;
+		}
+		if ($type instanceof record_type_definition) {
+			$fields = $type->declaration->data_constructor->parameters;
+			$this->function->define(scalar_opcode::box_container, [$out, count($fields)]);
+			foreach ($fields as $field) {
+				$this->scoped(function () use ($out, $input, $field, $lists) {
+					$name = $field->short_name;
+					$item = $this->empty_box(builtin_drop::from($out->type));
+					$this->pack_inline_box($item, $this->function->field($input, $name), $field->type_def(), $lists);
+					$this->function->define(scalar_opcode::box_set, [$out, $this->string_literal_slot($name), $item]);
+				});
+			}
+			return;
+		}
+		$op = match ($type->scalar_kind()) {
+			value_kind::string => scalar_opcode::box_string,
+			value_kind::boolean => scalar_opcode::box_boolean,
+			value_kind::floating => scalar_opcode::box_floating,
+			value_kind::integer => scalar_opcode::box_integer,
+		};
+		$this->function->define($op, [$out, $op === scalar_opcode::box_string ? $input : $this->function->load($input)]);
+	}
+
+	/** Fill a fresh boxed table from the live prefix of the prepared dense vector.
+	 * @param array<string,structural_collection> $lists */
+	private function pack_inline_vector_box(scalar_place $out, scalar_place $input, dense_storage_type $type, array $lists = []): void
 	{
 		$count = $this->function->place();
-		$this->function->instructions[] = new collection_leaf('count', $input, output: $count, buffer: $this->buffer_layout($type->element_type));
+		$layout = $type instanceof buffer_type_definition ? $this->buffer_layout($type->element_type) : null;
+		$this->function->instructions[] = new collection_leaf('count', $input, output: $count, buffer: $layout);
 		$limit = $this->function->load($count);
 		$this->function->define(scalar_opcode::box_container, [$out, $limit]);
 		$position = $this->function->place();
@@ -1098,19 +1149,11 @@ trait Lowered_Boxes
 		$index = $this->function->load($position);
 		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $body, $done);
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($out, $type, $input, $index) {
+		$this->scoped(function () use ($out, $type, $input, $index, $lists) {
 			$element = $this->function->temporary_place($this->sequence_type($type));
 			$this->sequence_op(sequence_action::select, $type, $input, $element, $index);
-			$item = $this->function->place($out->type);
-			$op = match ($type->element_type->scalar_kind()) {
-				value_kind::string => scalar_opcode::box_string,
-				value_kind::boolean => scalar_opcode::box_boolean,
-				value_kind::floating => scalar_opcode::box_floating,
-				value_kind::integer => scalar_opcode::box_integer,
-			};
-			$this->function->define($op, [$item, $op === scalar_opcode::box_string ? $element : $this->function->load($element)]);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-			++$this->next_guard;
+			$item = $this->empty_box(builtin_drop::from($out->type));
+			$this->pack_inline_box($item, $element, $type->element_type, $lists);
 			// Consecutive indices on the private table prove that each insertion is fresh.
 			$this->function->define(scalar_opcode::box_set_index, [$out, $index, $item, 1]);
 		});
