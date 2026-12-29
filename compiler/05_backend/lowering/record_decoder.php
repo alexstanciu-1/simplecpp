@@ -146,8 +146,9 @@ final class Record_Decode_Publication
 				$reader = null;
 			} elseif ($leaf instanceof record_type_definition && $sequence && ($list || $storage === 'sequence') && $record_element !== null
 				&& !$layouts[$record_element]->has_raw_owner_members($layouts)
-				&& !$layouts[$record_element]->subobject_drops && $field->initializer === null
-				&& ($leaf->declaration->method('__destruct') === null || ($immediate && $stage_inputs && $list && $layouts[$record_element]->composed_range))) {
+				&& $field->initializer === null
+				&& ((!$layouts[$record_element]->subobject_drops && $leaf->declaration->method('__destruct') === null)
+					|| ($immediate && $stage_inputs && $list && $layouts[$record_element]->composed_range))) {
 				$reader = null;
 			} elseif ($reader === null || (!$list && !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true))) {
 				Scalar_Lowering::unsupported($field);

@@ -111,7 +111,8 @@ def verify(stage, work, previous=None, sanitize=False):
             allocations(app, work / mode, generated, providers)
         print(f'{mode}: growth, late row error, trailing-byte rollback and cursor unwind passed.')
 
-    nested = 'data struct Other { public string $value; public function __destruct() {} }\n'
+    nested = ('data class OtherLink { public readonly int $value; }\n'
+              'data struct Other { public ?OtherLink $link = null; public function __destruct() {} }\n')
     nested += source.replace('public readonly int $weight', 'public readonly Other $nested; public readonly int $weight')
     for rejected in (source.replace('data class Rows', 'data struct Rows'), nested):
         path.write_text(rejected)
@@ -119,7 +120,7 @@ def verify(stage, work, previous=None, sanitize=False):
         assert result.returncode == 1 and DENIAL in result.stderr, result
     path.write_text(source)
     observe(build(stage, app, 'debug', archive)[0])
-    print(f'JSON-only manifest used detached reader {archive.parent.name}. Authored nesting and inline parent rejection recovered.')
+    print(f'JSON-only manifest used detached reader {archive.parent.name}. Inline parent and nested owner denial checks recovered.')
 
 
 if __name__ == '__main__':

@@ -167,8 +167,8 @@ trait Lowered_Json_Record_Steps
 				if ($field->reader === null) {
 					$slot = match (true) {
 						$element instanceof shared_record_type_definition => $this->empty_json_tree_owner(),
-						$element->declaration->method('__destruct') !== null => $this->optional_record_storage(
-							aggregate_result_type_definition::of('result', $element), $source),
+						($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) !== 0
+							=> $this->optional_record_storage(aggregate_result_type_definition::of('result', $element), $source),
 						default => $this->record_slot($element),
 					};
 					$this->read_json_child($source, $builders, $reader, $element, $slot, $error, $exit);

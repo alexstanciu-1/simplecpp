@@ -4520,14 +4520,14 @@ final class Preparation
 		$validated[$type->name] = true;
 	}
 
-	/** A staged row may own an authored root drop. Its fields must copy without authored effects. @param list<type_definition> $leaves */
+	/** Each inline member on the row must have typed JSON inputs and a composed range lifetime. @param list<type_definition> $leaves */
 	private static function streamable_json_vector_record(record_type_definition $type, array $leaves): bool
 	{
-		return ($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) === Value_Storage::AUTHORED_DROP
-			&& Element_Provider::composed_record($type) && $type->declaration->data_constructor !== null
+		return Element_Provider::composed_record($type) && $type->declaration->data_constructor !== null
 			&& array_all($type->declaration->data_constructor->parameters, static function ($field) use ($leaves): bool {
 				$input = $field->storage_type();
-				return in_array($input, $leaves, true) || self::nominal_json_vector($input);
+				return in_array($input, $leaves, true) || self::nominal_json_vector($input)
+					|| ($input instanceof record_type_definition && self::streamable_json_vector_record($input, $leaves));
 			});
 	}
 

@@ -1,0 +1,31 @@
+data struct Child {
+    public readonly int $id;
+    public readonly string $label;
+    public function __destruct() { echo "C", $this->id, ":", $this->label, "|"; }
+}
+
+data struct Row { public readonly Child $child; public readonly int $after; }
+data class Batch { public readonly vector<Row> $rows; public readonly int $marker; }
+
+function read_batch(const string &$input): result<Batch> { return json_decode_as<Batch>($input); }
+
+$before = '{"rows":[{"child":{"id":17,"label":"prior heap-backed staging label"},"after":1}],"marker":8}';
+$prior Batch = read_batch($before);
+$mode = count(cli_arguments()) - 1;
+$fresh = $mode === 0
+    ? '{"rows":[{"child":{"id":1,"label":"first heap-backed staging label"},"after":1},{"child":{"id":2,"label":"second heap-backed staging label"},"after":2},{"child":{"id":3,"label":"third heap-backed staging label"},"after":3},{"child":{"id":4,"label":"fourth heap-backed staging label"},"after":4}],"marker":9}'
+    : '{"rows":[{"child":{"id":1,"label":"first heap-backed staging label"},"after":1},{"child":{"id":2,"label":"second heap-backed staging label"},"after":2},{"child":{"id":3,"label":"third heap-backed staging label"},"after":false}],"marker":9}';
+try {
+    if ($mode > 1) {
+        $reader = json_pull_reader_create();
+        $name = "nested-rows.json";
+        $ready bool = $reader->start($fresh, $name, 128);
+        if (!$ready) return 2;
+        $prior = Batch::decode($reader);
+    } else {
+        take($prior, $error, $ok) = read_batch($fresh);
+        if (($mode === 0) !== $ok) return 1;
+        if (!$ok) echo $error->get_message(), "|";
+    }
+} finally { echo "count:", count($prior->rows), ":", $prior->marker, "|"; }
+return 0;
