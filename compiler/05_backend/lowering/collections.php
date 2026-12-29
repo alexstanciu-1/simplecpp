@@ -1492,6 +1492,12 @@ trait Lowered_Collections
 		} else $this->guarded_receivers[$key] = $owner = $this->inline_receiver($source);
 		if ($after_source) $after_source();
 		$extent = $limit ? $this->value($limit) : $source->type_def()->extent;
+		if ($limit && $this->function->signature->async && async_task_binding::cooperative_words()) {
+			// A backedge after suspension still uses the count selected before the first visit.
+			$saved_extent = $this->function->place();
+			$this->function->store($saved_extent, $extent);
+			$extent = $saved_extent;
+		}
 		$position = $this->function->place();
 		$this->function->store($position, 0);
 		$id = spl_object_id($loop);
@@ -1503,6 +1509,7 @@ trait Lowered_Collections
 		$this->function->instructions[] = $test;
 		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end, $advance) {
 			$index = $this->function->load($position);
+			$extent = $extent instanceof scalar_place ? $this->function->load($extent) : $extent;
 			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check ?? $body, $end);
 			$next = null;
 			if ($limit) {
