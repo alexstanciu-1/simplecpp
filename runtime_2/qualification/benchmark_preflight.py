@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 import subprocess
 
-from support_replay import HERE, TABLE, VARIANTS, compiler_inputs, digest, git, member, stage_info, support_rows
+from distribution import authored_payload, release_notices
+from support_replay import HERE, PIN, TABLE, VARIANTS, compiler_inputs, digest, git, member, stage_info, support_rows
+from switch_rehearsal import tree, tree_identity
 
 
 def passed_status(run, phase):
@@ -67,17 +69,25 @@ def verify(run, revision, report_sha):
     report = verified_report(run, revision, report_sha, checkout)
     attestation_path = run / 'stage-attestation.json'
     attestation = json.loads(attestation_path.read_bytes())
-    if (attestation['product'] != revision or attestation['oracle_checkout'] != checkout
-            or attestation['stages'] != report['sdks']):
+    if (attestation.get('format') != 'runtime-2-frozen-receivers-v1'
+            or attestation['product'] != revision or attestation['oracle_checkout'] != checkout
+            or attestation['stages'] != report['sdks'] or set(attestation['archives']) != {'core', 'wide'}):
         raise ValueError('The extracted stage attestation differs from the passing replay')
     inputs = compiler_inputs(revision)
     object_format = git('rev-parse', '--show-object-format')
     for profile in ('core', 'wide'):
         sdk = run / 'installed' / f'{profile.title()} SDK' / 'simplecpp'
-        if stage_info(sdk, profile, inputs, object_format) != report['sdks'][profile]:
+        stage = stage_info(sdk, profile, inputs, object_format)
+        if stage != report['sdks'][profile]:
             raise ValueError(f'The current {profile} SDK differs from the passing replay')
+        archive = attestation['archives'][profile]
+        if (not PIN.fullmatch(archive['sha256']) or tree_identity(tree(sdk)) != archive['tree_sha256']
+                or authored_payload(sdk, revision) != archive['authored_inputs']
+                or release_notices(sdk, dict(profile=profile, revision=revision, stage=stage)) != archive['release_notices']):
+            raise ValueError(f'The current {profile} SDK contents differ from the frozen receiver')
     return dict(revision=revision, oracle_checkout=checkout, support_sha256=report_sha,
                 stages=report['sdks'], stage_attestation=digest(attestation_path),
+                archive_sha256={profile: archive['sha256'] for profile, archive in attestation['archives'].items()},
                 status_files=phase_hashes, gate_files=gate_hashes)
 
 

@@ -347,7 +347,9 @@ xvfb-run -a -s '-screen 0 1280x720x24 -nolisten tcp' bash -c \
 Keep the final sealed report, both companion receipts, and the observation
 and command logs. The matched benchmark preflight consumes the full
 passing support report together with the default, installed and frontend
-gate records.
+gate records. It verifies the installed SDK trees against the receiver
+attestation and records both reviewed archive hashes with the benchmark
+inputs.
 
 ### E01 installed provider, edit, and allocation evidence
 
