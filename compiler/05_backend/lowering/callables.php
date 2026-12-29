@@ -14,6 +14,7 @@ final class Lowered_Callables
 	public static function synchronous_named(callback_type_definition $type, bool $collections = false, bool $owned = false, bool $scoped_regex = false): bool
 	{
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
+		if ($type->matches(callback_type_definition::byte_predicate())) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
@@ -328,6 +329,7 @@ trait Lowered_Closures
 	private static function lexical_owner_slots(ast_lambda_expression $e, scalar_signature $contract, array $captures): bool
 	{
 		$type = $e->type_def();
+		if (!$type->has_capture && $type->signature->matches(callback_type_definition::byte_predicate())) return true;
 		if (Library_Regex_Callback::signature_identity($type->signature) === Library_Regex_Callback::BOXED) {
 			if (!$type->has_borrow) return true;
 			// A direct mixed-row renderer may borrow one original writable integer local.

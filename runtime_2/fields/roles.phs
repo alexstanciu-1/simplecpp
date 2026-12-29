@@ -1,5 +1,21 @@
 namespace fields;
 
+export function byte_predicate_first(const string &$input, callback<bool,int> $predicate): result_or_false<int> {
+    return byte_predicate_from($input, $predicate, 0);
+}
+
+export function byte_predicate_from(const string &$input, callback<bool,int> $predicate, int $offset): result_or_false<int> {
+    $length = strlen($input);
+    if ($offset < 0 || $offset > $length) {
+        throw \runtime_fields_value_error("string_byte_find_if offset outside subject");
+    }
+    $snapshot string = $input;
+    for ($index = $offset; $index < $length; ++$index) {
+        if ($predicate((int)$snapshot[$index])) { return $index; }
+    }
+    return false_sentinel;
+}
+
 export function split_php(const string &$separator, const string &$string): vector<string> {
     return \explode($separator, $string);
 }

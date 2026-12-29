@@ -43,7 +43,7 @@ final class Scalar_Lowering
 	/** Imported calls and their exported definitions share the fixed, prepared physical contract. */
 	public static function library_signature(ast_function_declaration|library_function $fn): scalar_signature
 	{
-		$inputs = $types = $headers = $owners = [];
+		$inputs = $types = $headers = $owners = $callbacks = [];
 		foreach ($fn->parameters as $i => $parameter) {
 			$type = $parameter instanceof ast_parameter_declaration ? $parameter->type_def() : $parameter;
 			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
@@ -51,6 +51,9 @@ final class Scalar_Lowering
 			$inputs[] = $view ? 'view' : ($write ? 'place' : ($type instanceof inline_box_type_definition ? 'snapshot' : 'value'));
 			if ($type instanceof inline_box_type_definition) $types[$i] = $type->name;
 			if ($type instanceof owned_callable_type) $owners[$i] = $type->name;
+			if ($type instanceof callback_type_definition) {
+				$callbacks[$i] = new scalar_signature('callback', ['value'], null, false, synchronous_named_callback: true);
+			}
 			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof nullable_record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
 			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
@@ -61,7 +64,7 @@ final class Scalar_Lowering
 			|| Lowered_Declarations::managed_record($result);
 		if ($native) $headers = array_merge($result->cpp_headers(), $headers);
 		return new scalar_signature($name, $inputs, null, $result === type_void::instance(), $types, self::library_storage($result),
-			owner_payloads: $owners, native_headers: array_unique($headers), record_result: $record,
+			owner_payloads: $owners, callbacks: $callbacks, native_headers: array_unique($headers), record_result: $record,
 			native_result_storage: $native ? $result : null, c_linkage: true);
 	}
 

@@ -674,6 +674,11 @@ final class library_function extends runtime_function
 		bool $lock_output = false, ?string $regex_callback = null, ?string $regex_table = null, bool $batch_float = false): ?string
 	{
 		$fn = $parameter->parent;
+		if ($fn instanceof ast_function_declaration && ($fn->parameters[1] ?? null) === $parameter
+			&& self::fields_byte_predicate_slot($owner, $fn->name(), 1, $runtime_2)
+			&& $parameter->mode === passing_mode::value && callback_type_definition::byte_predicate()->matches($parameter->type_def())) {
+			return callback_type_definition::byte_predicate()->name;
+		}
 		if ($parameter->mode === passing_mode::reference && $fn instanceof ast_function_declaration
 			&& self::mysqli_cursor_row_slot($owner, $fn->name(), 1, $runtime_2)
 			&& ($fn->parameters[1] ?? null) === $parameter && $parameter->type_def() === type_dynamic::instance()) return 'dynamic';
@@ -695,6 +700,13 @@ final class library_function extends runtime_function
 		if ($parameter->mode !== passing_mode::readonly_reference && !$writable) return null;
 		$record = Library_Opaque_Record::record($parameter->type_def(), $owner, $runtime_2);
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
+	}
+
+	/** Only the two verified byte search entry points receive an ordinary scalar callback slot. */
+	private static function fields_byte_predicate_slot(?string $module, string $key, int $slot, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-fields' && $slot === 1
+			&& in_array($key, ['fields\\byte_predicate_first', 'fields\\byte_predicate_from'], true);
 	}
 
 	/** Admit special scalar outputs only on their qualified module surfaces. */
@@ -844,6 +856,8 @@ final class library_function extends runtime_function
 			$type = $mode && is_string($slot['type'] ?? null)
 				? library_value::parameter($slot['type'], $mode, $runtime_2, $writable,
 					self::readonly_float_vector_slot($module, $key, $index, $runtime_2)) : null;
+			if ($type === null && $mode === passing_mode::value && self::fields_byte_predicate_slot($module, $key, $index, $runtime_2)
+				&& ($slot['type'] ?? null) === callback_type_definition::byte_predicate()->name) $type = callback_type_definition::byte_predicate();
 			if ($type === null && $writable !== null && $mode === passing_mode::reference && ($slot['type'] ?? null) === $writable) {
 				$type = Library_Regex_Offset::installed_match_output($writable, $nominal);
 			}

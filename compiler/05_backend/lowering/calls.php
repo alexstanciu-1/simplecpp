@@ -1105,6 +1105,10 @@ trait Scalar_Calls
 					?? $this->owner_snapshot(builtin_drop::shared, $operand, $conversion);
 				continue;
 			}
+			if ($target instanceof library_function && isset($signature->callbacks[$slot])) {
+				$args[$slot] = $this->callback_operand($operand, $signature->callbacks[$slot]);
+				continue;
+			}
 			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
 			if ($alias && $signature->inputs[$slot] !== 'place' && !$parameter_type instanceof carrier_type_definition) {
 				$input = $parameter_type;
@@ -1601,7 +1605,8 @@ trait Scalar_Calls
 			$this->function->signatures[$target->name] = $target;
 			return new scalar_place($target->name, 'function');
 		} elseif ($operand instanceof ast_lambda_expression || $operand->type_def() instanceof lambda_type_definition && $operand instanceof ast_name_expression) {
-			if ($contract?->synchronous_named_callback && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK)) {
+			if ($contract?->synchronous_named_callback && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK)
+				&& !$operand->type_def()->signature->matches(callback_type_definition::byte_predicate())) {
 				throw new diagnostic($operand->source(), $operand->byte_start(), 'Runtime 2 typed callbacks require a named synchronous target');
 			}
 			$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand) : $this->locals[spl_object_id($operand->local_binding())];

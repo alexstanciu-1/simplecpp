@@ -8,6 +8,13 @@ final class callback_type_definition extends type_definition implements referenc
 {
 	use stored_value_type;
 
+	/** The ordinary byte search callback receives one byte as an integer and returns a Boolean. */
+	public static function byte_predicate(): self
+	{
+		static $signature = null;
+		return $signature ??= new self(type_bool::instance(), [type_int64::instance()]);
+	}
+
 	/**
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.

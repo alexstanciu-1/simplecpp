@@ -1671,6 +1671,14 @@ final class Authored_Roles
 				const_reference_mask: 1, synchronous_reader: true);
 			$operations['general:func:string_utf8_is_valid'] = [$source, ['validate_utf8']];
 		}
+		$byte_search = ['byte_predicate_first', 'byte_predicate_from'];
+		$has_byte_search = array_any($byte_search, static fn(string $name): bool => isset($package->exports['func:fields\\' . $name]));
+		if ($has_byte_search) {
+			$source = new runtime_function('string_byte_find_if', [$text, callback_type_definition::byte_predicate(), $word],
+				library_value::sentinel_word->canonical(runtime_2: true), 'fields.byte_predicate', '',
+				required_parameters: 2, const_reference_mask: 1);
+			$operations['general:func:string_byte_find_if'] = [$source, $byte_search];
+		}
 		$decode = $roles['php:func:hex2bin'];
 		if (isset($package->exports['func:fields\\' . $decode[0]])) {
 			$sentinel = library_value::sentinel_text->canonical(runtime_2: true);
@@ -1698,7 +1706,7 @@ final class Authored_Roles
 		if ($package->records || array_any($package->exports, static fn($export) => !$export instanceof library_function)
 			|| !isset($package->providers['collections'])
 			|| !in_array('canonical-string', $services, true)
-			|| in_array('authored-root-throw', $services, true) !== ($decrement_export instanceof library_function || $has_html)
+			|| in_array('authored-root-throw', $services, true) !== ($decrement_export instanceof library_function || $has_html || $has_byte_search)
 			|| ($decrement_export instanceof library_function && $decrement_export->parameter_names !== ['string'])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $key => [$source, $names]) {
