@@ -326,7 +326,7 @@ IR;
 					$text .= "  %test.$id = icmp $step->predicate i64 $left, $right\n"
 						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
 				} elseif ($step instanceof generator_owner_yield) {
-					$text .= $this->cursor_owner_yield($step, $generator->contract, $id, $i + 1);
+					$text .= $this->cursor_owner_yield($step, $generator->contract, $id, $i + 1, $key);
 				} elseif ($step instanceof generator_string_value) {
 					$text .= $this->cursor_text_yield($step, $name, $id, $i + 1);
 				} elseif ($step instanceof generator_operation) {
@@ -490,11 +490,18 @@ IR;
 			$value = "%narrow.$id";
 			$storage = 'i8';
 		}
+		return $text . $this->cursor_commit_key($contract, $id, $key)
+			. "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+	}
+
+	/** Transfer the staged key after the last fallible yield operation. */
+	private function cursor_commit_key(lowered_cursor_contract $contract, string $id, ?string $key): string
+	{
 		if (($key !== null) !== ($contract->key_type !== null)) throw new \LogicException('Invalid cursor key publication');
 		if ($contract->key_type === 'string') {
-			$text .= $this->transfer(new scalar_place('key.stage', 'string'), '%key.out', true, "%commit.key.$id");
-		} elseif ($key !== null) $text .= "  store i64 $key, ptr %key.out\n";
-		return $text . "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+			return $this->transfer(new scalar_place('key.stage', 'string'), '%key.out', true, "%commit.key.$id");
+		}
+		return $key === null ? '' : "  store i64 $key, ptr %key.out\n";
 	}
 
 	/** Evaluate in written order before placing each operand in its prepared parameter slot. */
@@ -521,7 +528,7 @@ IR;
 	}
 
 	/** Publish an independent owner only after observing the prepared helper's successful status. */
-	private function cursor_owner_yield(generator_owner_yield $step, lowered_cursor_contract $contract, string $id, int $next): string
+	private function cursor_owner_yield(generator_owner_yield $step, lowered_cursor_contract $contract, string $id, int $next, ?string $key): string
 	{
 		$kind = $contract->value_type;
 		$out = new scalar_place('out', $kind);
@@ -537,7 +544,7 @@ IR;
 			$source = $slot === null ? new scalar_place('input', $kind) : new scalar_place("local.owner.$slot->index", $slot->kind->value);
 			$delivery = new lowered_owner_write($out, owner_opcode::retain, $source, null, false);
 		}
-		return $text . $this->write_owner($delivery, $write)
+		return $text . $this->cursor_commit_key($contract, $id, $key) . $this->write_owner($delivery, $write)
 			. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
 	}
 

@@ -37,7 +37,7 @@ final class lowered_cursor_contract
 	public private(set) bool $owned_text_capture;
 	/** The sole parameter and unkeyed yield share one exact shared owner type. */
 	public private(set) bool $shared_yield;
-	/** An unkeyed weak output observes a weak capture or a strong frame local. */
+	/** Deliver an owned weak output from a capture or frame local. */
 	public private(set) bool $weak_yield;
 	/** A controlled owner with a checked field read and an optional signed word. */
 	public private(set) bool $owned_word_capture;
@@ -797,10 +797,11 @@ final class lowered_generator
 			$types[$id] = 'i64';
 			$slots[$id] = $position;
 		}
-		$capture_field_read = ($this->contract->owned_word_capture || $this->contract->shared_text_fields || $this->contract->weak_text_key)
+		$text_projection = $this->contract->shared_text_fields || $this->contract->weak_text_key
+			|| ($this->contract->weak_yield && $this->contract->key_type === 'string');
+		$capture_field_read = ($this->contract->owned_word_capture || $text_projection)
 			&& $source instanceof ast_field_expression
-			&& ($source->type_def() === $this->yield_type || (($this->contract->shared_text_fields || $this->contract->weak_text_key)
-				&& $source->type_def() === type_string::instance()))
+			&& ($source->type_def() === $this->yield_type || ($text_projection && $source->type_def() === type_string::instance()))
 			&& self::owner_field($source)
 			&& $this->reads_captured_receiver($source->receiver, $capture);
 		$weak_lock_value = $this->contract->shared_lock_yield && $kind === builtin_drop::shared
@@ -1691,13 +1692,35 @@ final class lowered_generator
 			&& $operation->signature->parameter_types === ['shared'];
 	}
 
+	/** A shared capture supplies the text key and its independently retained weak view. */
+	private function fits_keyed_weak_yield_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['shared'] || $this->contract->key_type !== 'string'
+			|| $this->contract->value_type !== 'weak' || $this->word_count() || $this->text_count() || $this->owner_count()
+			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_key && $step->value instanceof generator_string_value
+				&& self::captured_text_read($step->value->operation)) continue;
+			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value
+				&& $step->source->slot === null && !$step->source->require) continue;
+			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
+				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
 	/** A copied weak capture or a weak view of a single strong local across replacement. */
 	private function fits_weak_yield_frame(): bool
 	{
+		if ($this->contract->key_type !== null) return $this->fits_keyed_weak_yield_frame();
 		$weak_capture = $this->contract->capture_types === ['weak'];
 		$shared_capture = $this->contract->capture_types === ['shared'];
 		if ((!$weak_capture && !$shared_capture && $this->contract->capture_types !== []) || $this->contract->value_type !== 'weak'
-			|| $this->contract->key_type !== null || $this->word_count() || $this->text_count() || $this->has_handles()
+			|| $this->word_count() || $this->text_count() || $this->has_handles()
 			|| $this->owner_count() !== ($weak_capture ? 0 : 1) || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if (!$weak_capture && self::weak_yield_local($local)) continue;

@@ -1,0 +1,8 @@
+function repeated_keyed_weak(shared<FrameKeyFields> $owner): Iterator<weak<FrameKeyFields>,string> {
+    try {
+        try {
+            yield $owner->label => weak($owner);
+            yield $owner->label => weak($owner);
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}
