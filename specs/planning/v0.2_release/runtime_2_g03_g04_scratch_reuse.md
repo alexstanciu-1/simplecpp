@@ -88,3 +88,67 @@ SDKs retained their catalogs and all 342 compiler inputs. The full
 G03 and G04 inventories remain a frozen candidate gate.
 [Composed selection](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/composition/report.json)
 · [Scratch allocation and overlap evidence](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/scratch)
+
+## Nullable owner receiver and guarded record result
+
+On `0de41e4d1162db2248e1e8b5f6e975d86b0ae034`, the unchanged G03
+`presence/presence_mixedUse/empty,?Box` rejects in installed Debug and
+Release with `runtime_2 shared scratch exceeds frame budget: Duo::probe`.
+The reduced [receiver fixture](../../../runtime_2/qualification/shared_scratch_reuse/receiver.phs)
+has the same denial, and enters the replacement branch on success.
+Frozen Preview C++ and LLVM both accept the original empty and live
+nullable witnesses and match the reduced fixture's output. The native
+comparison kept original source bytes and removed only the unused JSON
+dependency from the disposable manifests because the frozen SDKs lack it.
+The other seven selected positive cases also pass on both native backends.
+
+`cc0be9e85f4c909770bc586f477674a33d3645e4` retains the local
+owner through the equality, conditional replacement and result delivery.
+The two equality copies stay distinct while the comparator uses them and
+retire right then left before the branch. The replacement's checked
+copy transfers into the local on commit and disarms its guard. The two
+receiver snapshots for the return then occupy distinct backing,
+and both stay live during the checked delivery into the caller's
+inactive output fields. The three backing limits are 1,000 for the
+local, 1,000 for the largest reusable copy, and 24 for the other
+equality and return snapshot. The 2,024-byte element reservation fits
+the existing 2,048-byte limit. The earlier overlap control still emits
+separate backing for two simultaneous forwarded operands.
+
+The [receiver result qualifier](../../../runtime_2/qualification/shared_scratch_reuse/receiver_result.py)
+builds the original empty and live sources with their original installed
+manifests, inspects the actual shared body and runs a separate live
+caller with an engaged prior destination. It forces the selected
+checked callback to fail before the second receiver snapshot or
+second output field writes, since the scalar copy normally cannot
+fail from allocation. The latter edge retires the first output,
+then both input snapshots in reverse order, then the local.
+The caller's finally still sees its prior owner and scalar value,
+and both source owners retire once. ASan and UBSan remained enabled
+with LeakSanitizer disabled in the sandbox. The allocation observer
+reported zero outstanding allocations.
+
+The exact candidate replay attested 342 staged compiler inputs per
+profile at `aad61f241b869723cb91c145f4dd89b77a24cc267ccdb44b8600fc2f3193dcbc`.
+On Wide each mode matched nine G03 originals with twelve shared
+definitions and zero concrete plans. Three G04 original denials
+and their three positive neighbors matched in each mode. The denied
+cases use writable forwarding through a readonly reference, a named
+call that lacks named routing, and an incompatible reference storage type.
+
+```sh
+python3 -B runtime_2/qualification/shared_scratch_reuse/receiver_result.py "$WIDE" "$WORK/receiver"
+python3 -B runtime_2/qualification/shared_scratch_reuse/check.py "$WIDE" "$WORK/previous"
+python3 -B runtime_2/qualification/support_replay.py "$WORK/selected" \
+  --core "$CORE" --wide "$WIDE" --revision "$REVISION" --row G03 --row G04 \
+  --composition-case '^combined/(readBranch|keyAndWidth|compareTransfer)/string,string,uint32$' \
+  --composition-case '^mixed_delivery/(project_pass/string,string|project_write/string,int)$' \
+  --composition-case '^member_destinations/(member_liveAlias/hash<string,int>|member_liveSwap/vector<vector<int>>)$' \
+  --composition-case '^presence/presence_mixedUse/(empty|live),\?Box$' \
+  --composition-case '^destinations/rejectDestination/(const|named)$' \
+  --composition-case '^predicates/compareForward/Box,int16,string$'
+```
+
+[Exact selected replay](/tmp/scpp-r2-g03-managed-receiver.tMLmbcnx/final/replay/report.json)
+· [Frozen native logs](/tmp/scpp-r2-g03-managed-receiver.tMLmbcnx)
+· [Guarded failure artifacts](/tmp/scpp-r2-g03-managed-receiver.tMLmbcnx/final/receiver)
