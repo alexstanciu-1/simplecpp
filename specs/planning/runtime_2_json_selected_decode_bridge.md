@@ -28,13 +28,13 @@ int32_t projection_error(const scpp_projection_v1* outcome,
                          const char** file, uint64_t* file_size, int64_t* line);
 ```
 
-These declarations show the proposed signatures before prefixing. The C boundary transports only fixed-width scalars, counted byte borrows, and an opaque pointer. A valid input buffer stays live for the call. A zero-length buffer can have a null address. The bridge checks the length against the target's signed text capacity before taking an owned input snapshot.
+These declarations show the proposed signatures before prefixing. The C boundary transports only fixed-width scalars, counted byte borrows, and an opaque pointer. A valid input buffer stays live for the call. A zero-length buffer can have a null address. The bridge checks the length against the target's signed text capacity before taking an owned input snapshot. The caller supplies writable output storage and `projection_open` clears it before attempting any work.
 
 | Open status | Outcome and existing caller behavior |
 | --- | --- |
 | 0 | A nonnull completed projection. Construct the existing C++ result value. |
 | 1 | A nonnull completed exact-root diagnostic. Copy message, file and line into `std::unexpected(scpp::exception)`. |
-| 2 | Null result after allocation rollback. Throw `std::bad_alloc` on the native side. |
+| 2 | Null result after allocation rollback. The proposed native mapping is `std::bad_alloc`, subject to confirming the existing native behavior with injected faults. |
 | 3 | Null result on an invalid plan or unverifiable bridge state. The generated façade treats this as an integration error. |
 
 Source-language failures and cleanup finish inside the LLVM 2 caller. The flat scanner uses status 1 only for its checked parse and schema errors. Any escaping language exception or additional host failure channel requires an explicit mapping before admitting that operation.
@@ -67,7 +67,7 @@ The rows describe existing inputs. The stock structural companion has no selecte
 
 ## Prepared-plan comparison
 
-The internal opt-in resolves an LLVM 2 vector element with the prepared model field's verified collection projection. It retains the original storage type. The [qualification driver](../../runtime_2/qualification/selector_preparation/inspect.php) compares declaration-order paths, element types, required and nullable owner facts, known field names and negative diagnostics on the same owner-vector model. Its native and projected outputs match byte for byte. The default preparation path still rejects a projected vector in the installed plan, and the stock native command produces the same catalog header.
+The internal opt-in in the isolated qualification commit `6b96c2fa570a39e865012e1e7b153cde13282142` resolves an LLVM 2 vector element with the prepared model field's verified collection projection. It retains the original storage type. That commit's `runtime_2/qualification/selector_preparation/inspect.php` compares declaration-order paths, element types, required and nullable owner facts, known field names and negative diagnostics on the same owner-vector model. Its native and projected outputs match byte for byte. The default preparation path still rejects a projected vector in the installed plan, and the stock native command produces the same catalog header. Joined review carries this proposal separately from the isolated preparation experiment.
 
 Run the driver once with the native compiler and facts in mode `native`, then with the installed compiler and facts in mode `projected`. Give the modes distinct work directories and compare stdout. Mode `installed-default` exercises the qualification model with the internal option off.
 

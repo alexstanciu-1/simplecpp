@@ -103,7 +103,17 @@ buffer elements, and worker segment projection. Publish the matching element
 stride and alignment through the existing descriptor path. Qualification must
 cover local layout queries, adjacent embedded fields, vector and hash storage,
 checked worker bounds, aliasing and rollback. The exact unique allocation rule
-already reserves the byte. The decision does not extend detached ordinary
-record export admission. Implementation and replay are pending.
+already reserves the byte. Detached ordinary record export still requires a
+nonempty field list.
+
+At `81cd6f4ca`, the joined LLVM 2 SDK agrees with native for local `1:1` and
+the embedded pair's `2:0:1` layout. Its verified vector, hash and worker
+descriptors use the new geometry. Debug and Release pass both wait modes,
+overlap and checked bounds cases, and the installed indexed-copy control.
+Warm source callers recompile when a contributing field layout changes.
+The detached test exports only an integer, so an old archive keeps the
+private layout it was compiled against. Rebuilding the source creates a new
+pin that observes one-byte records. Restoring the previous pin recovers the
+old compiled behavior without transporting any empty record across the ABI.
 
 [Focused reproducer](../../runtime_2/qualification/workers_threaded/check_empty_stride.py)

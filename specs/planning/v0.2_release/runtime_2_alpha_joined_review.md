@@ -2078,8 +2078,12 @@ and a late bounds failure that preserves the prior result vector and leaves
 the earlier writer undispatched. It exercises grants and counts. Enum value
 inspection in workers, mutable vector grants, hash grants and managed enum
 payloads remain separate. Alpha uses one-byte, byte-aligned empty records
-throughout storage. The standalone, embedded, collection and worker layout
-changes are in progress.
+throughout storage. On `81cd6f4ca`, the same geometry serves standalone and
+embedded values, vector and hash elements, and worker projection. Nested
+empty fields have offsets 0 and 1. Both installed modes pass checked grants,
+overlap, bounds and rollback under both wait policies. Rebuilding a detached
+library that observes private layout creates a new pin. Restoring the old
+pin restores the old library's scalar results.
 [Read-only enum segment qualifier](../../../runtime_2/qualification/workers_threaded/check_read_enum.py)
 [Empty-record layout decision](../runtime_2_worker_inline_record_parity.md#alpha-layout-decision)
 
@@ -2107,6 +2111,35 @@ outstanding allocations. A malformed computed-key edit preserves the warm
 binary and restoring the source recovers both modes. The computed-key
 reducer also fails on both native preview backends.
 [JavaScript boxed literal qualifier](../../../runtime_2/qualification/boxed_json/js_keyed_check.py)
+
+The focused R01 replay at compiler source `8a28ea654` passes the six
+carrier and unwind fixtures and all 37 nullable-place outcomes in Debug
+and Release on the composed packed Wide SDK. Each application manifest
+uses LLVM without support sources, native bindings or fallback adapters.
+[Installed R01 qualifier](../../../runtime_2/qualification/r01_fixtures.py)
+
+At the same source pin, an actual compiler driver trace covers a cold
+shared generic source library, its detached client, unchanged rebuild,
+affecting edit, and recovery. Clang compiles seven cold units and one
+changed unit with `-x ir`. The unchanged build reuses native output, and
+restoring the source recovers the original output. No captured command
+invokes a C++ driver or accepts a C++ source.
+
+On `1375ed074`, authored hash rows can use the existing forward descriptor
+with direct shared owners and a verified compact integer-vector field.
+All four unchanged `hash_record_mixed` modes match both native previews in
+installed Debug and Release without application C++ or fallback. Four
+late allocation denials per mode keep the previous key order and field
+values. Retry matches the expected retirement order. The composed check
+passes ASan, UBSan and LeakSanitizer with zero counted live allocations.
+Nested authored records remain a distinct forward-lifetime gap.
+
+The generated selector catalog remains open. Alpha retains the published
+native selected decode, encode, visitor, and row-binding interfaces. The
+proposed LLVM 2 bridge will be reviewed before implementation. Ordinary
+`json_decode_as` takes a concrete data record. Both targets reject a vector
+as the root type and accept the supported vector fields within records.
+[Published native selector catalog](../../selector_writers.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
