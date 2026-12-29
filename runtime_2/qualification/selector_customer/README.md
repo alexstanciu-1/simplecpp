@@ -61,9 +61,19 @@ edit preserves both warm artifacts. Restoring the original bytes restores
 the exact original plan and archive pin. Both detached modes run the 27
 decode observations and three encode comparisons.
 
-The generated library exports no Customer layout. See the
-[nominal projection proposal](../../../specs/planning/runtime_2_selector_nominal_publication.md)
-for the declaration and physical metadata that a typed consumer would need.
+The original generator mode exports the checked boxed decode and checked text
+encode. For the approved typed decode, the separate qualifier supplies
+explicit exported names for `CustomerProjection` and its reachable readonly
+records. It compares the original native plan, detaches the sources and runs
+the Debug and Release clients using the verified projection descriptor.
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/projection_check.py \
+  "$installed_sdk" "$new_work_dir" "$native_oracle" "$native_plan"
+```
+
+See the [nominal projection contract](../../../specs/planning/runtime_2_selector_nominal_publication.md)
+for the metadata and the boundary of the checked result publication.
 
 ## Nullable shallow invoice projection
 

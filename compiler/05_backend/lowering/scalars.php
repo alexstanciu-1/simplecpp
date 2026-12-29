@@ -57,7 +57,8 @@ final class Scalar_Lowering
 			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof nullable_record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
 			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
-		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());
+		$name = $fn instanceof library_function ? $fn->symbol
+			: ($fn->projection_export?->symbol ?? library_function::identity($fn->root()->type_availability->library, $fn->name()));
 		$result = $fn->return_type_def();
 		$native = $result instanceof text_builder_type || carrier_storage::of($result) === carrier_storage::native_scalar;
 		$record = $result instanceof aggregate_result_type_definition || $result instanceof nullable_record_type_definition
@@ -270,7 +271,8 @@ final class Scalar_Lowering
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
 		$library = $fn->root()->type_availability->library;
-		$link_name = $library === null ? Lowered_Declarations::symbol($name) : library_function::identity($library, $name, $fn->exported);
+		$link_name = $library === null ? Lowered_Declarations::symbol($name)
+			: ($fn->projection_export?->symbol ?? library_function::identity($library, $name, $fn->exported));
 		// A reference result reuses its prepared parameter slot, including its native headers.
 		$origin = $fn->reference_return_origin;
 		if ($origin !== null) {

@@ -152,8 +152,9 @@ final class Library_Inline_Record
 
 	public static function requires_collections(array $row): bool
 	{
-		return ($row['storage'] ?? null) === self::MANAGED_STORAGE
-			&& array_any($row['fields'], static fn(array $field): bool => $field[1] === 'vector<string>');
+		return ($row['storage'] ?? null) === Library_Projection::STORAGE
+			|| (($row['storage'] ?? null) === self::MANAGED_STORAGE
+				&& array_any($row['fields'], static fn(array $field): bool => $field[1] === 'vector<string>'));
 	}
 
 	/** Verify the designated nullable output slot on both document parse exports. */

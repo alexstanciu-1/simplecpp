@@ -11,10 +11,13 @@ import sys
 
 def main(request, output):
     compiler = Path(os.environ['SCPP_SOURCE_GENERATOR_COMPILER'])
-    assert set(json.loads(request.read_bytes())) == {
+    inputs = set(json.loads(request.read_bytes()))
+    names = 'projection_names.json'
+    typed = names in inputs
+    assert inputs == {
         'selection.phs', 'model/main.phs', 'model/module.json',
         'tools/generate.py', 'tools/generate_encode.py', 'tools/plan.php', 'tools/skip.phs',
-    }
+    } | ({names} if typed else set())
     # Prepare a schema-only project so the ordinary library generator does not invoke itself.
     schema = output.parent / 'model'
     shutil.copytree('model', schema)
@@ -25,7 +28,8 @@ def main(request, output):
     plan_file = output / 'plan.json'
     plan_file.write_bytes(plan)
     subprocess.run([sys.executable, 'tools/generate.py', plan_file, 'tools/skip.phs', output / 'decode.phs'], check=True)
-    subprocess.run([sys.executable, 'tools/generate_encode.py', plan_file, output / 'encode.phs'], check=True)
+    subprocess.run([sys.executable, 'tools/generate_encode.py', plan_file, output / 'encode.phs',
+                    *([names] if typed else [])], check=True)
     model = (schema / 'main.phs').read_bytes()
     # The example's executable entry is for its own project. Only declarations belong to a library.
     entry = b'return 0;\n'

@@ -163,6 +163,9 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public private(set) ?string $archive_owner = null;
 	/** The installed field projection exposes reads and copies of provider-constructed values. */
 	public private(set) bool $archive_projection = false;
+	public private(set) bool $exported = false;
+	/** @var array<string,mixed>|null Verified ordinary projection descriptor. */
+	public private(set) ?array $archive_projection_row = null;
 	public private(set) bool $is_restricted_union;
 	/** Source family of this instantiated data struct, if any. */
 	public private(set) ?ast_generic_record_declaration $generic_origin = null;
@@ -246,9 +249,15 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 		$this->archive_owner = $module;
 	}
 
-	public function mark_archive_projection(): void
+	public function mark_exported(): void
+	{
+		$this->exported = true;
+	}
+
+	public function mark_archive_projection(?array $row = null): void
 	{
 		$this->archive_projection = true;
+		$this->archive_projection_row = $row;
 	}
 
 	public function archive_construction_forbidden(): bool
@@ -310,7 +319,6 @@ final class ast_generic_record_declaration extends ast_record_declaration
 {
 	/** PROPERTIES */
 	private application_index $specializations;
-	public private(set) bool $exported = false;
 	/** @var array<string,list<string>> */
 	public private(set) array $roles = [];
 	public private(set) int $role_mask /** uint32 */ = 0;
@@ -349,11 +357,6 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$mask = 0;
 		foreach ($roles as $name => $_) $mask |= type_registry::CAPABILITY_FLAGS[$name];
 		$this->role_mask = Generic_Capabilities::closure($mask | ($this->role_mask & (Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION)));
-	}
-
-	public function mark_exported(): void
-	{
-		$this->exported = true;
 	}
 
 	/** @param array<string,shared_generic_plan> $plans */

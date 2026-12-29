@@ -76,7 +76,7 @@ final class Program_Preparation
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
 		$method_families = self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
-		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files, $session->runtime_2) : [];
+		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files, $session->runtime_2, $session->runtime_collections_generation) : [];
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -159,6 +159,7 @@ final class Program_Preparation
 				diagnostic_group::collect($errors, $error);
 			}
 		}
+		if ($errors === []) foreach ($layouts as $layout) Library_Projection::verify_declaration($layout->declaration);
 		if ($errors === [] && $reflection) {
 			require_once __DIR__ . '/reflection.php';
 			Reflection_Preparation::bind($files);
@@ -316,10 +317,13 @@ final class Receiver_Ownership
 final class Library_Exports
 {
 	/** @param array<string,ast_file_node> $files @return list<ast_function_declaration> */
-	public static function validate(array $files, bool $runtime_2): array
+	public static function validate(array $files, bool $runtime_2, ?string $collections): array
 	{
-		$roots = [];
+		$roots = $projections = $reachable = [];
 		foreach ($files as $file) foreach ($file->declaration_nodes as $fn) {
+			if ($fn instanceof ast_record_declaration && !$fn instanceof ast_generic_record_declaration && $fn->exported) {
+				$projections[$fn->name()] = $fn;
+			}
 			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
 			$name = $fn->name();
 			if ($fn->generic_parameters) {
@@ -339,11 +343,17 @@ final class Library_Exports
 			$trusted_owner = $file->type_availability->publishes_preg_matches() || $file->type_availability->publishes_unix_endpoints()
 				|| $file->type_availability->publishes_mysqli_cursor()
 				? $file->type_availability->library : null;
+			$projection = Library_Projection::prepare($fn, $runtime_2, $collections);
+			if ($projection !== null) {
+				$fn->settle_projection_export($projection);
+				$reachable += $projection->records;
+			}
 			$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
 				|| $fn->return_type_def() instanceof text_builder_type
 				|| ($fn->return_type_def() === type_void::instance() && !self::allows_void($fn, $runtime_2))
 				|| (!library_function::admits_result($result, $trusted_owner, $name, $runtime_2)
+					&& $projection === null
 					&& Library_Inline_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null
 					&& Library_Inline_Record::direct_result($fn, $file->type_availability->library, $runtime_2) === null
 					&& Library_Regex_Offset::result($fn, $runtime_2) === null
@@ -361,6 +371,9 @@ final class Library_Exports
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}
 			}
+		}
+		foreach (array_diff_key($projections, $reachable) as $record) {
+			throw new diagnostic($record->source(), $record->byte_start(), 'Readonly record export requires a checked projection endpoint');
 		}
 		return $roots;
 	}

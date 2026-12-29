@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/library_inline_record.php';
+require_once __DIR__ . '/library_projection.php';
 require_once __DIR__ . '/library_opaque_record.php';
 require_once __DIR__ . '/library_regex_offset.php';
 require_once __DIR__ . '/library_regex_fixed_order.php';
@@ -767,6 +768,7 @@ final class library_function extends runtime_function
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
 		$result_type = match (true) {
+			$fn->projection_export !== null => $fn->projection_export->result,
 			$nominal !== null => 'result<' . $nominal->name() . '>',
 			$direct !== null => 'inline<' . $direct->name() . '>',
 			$offset_element !== null => Library_Regex_Offset::RESULT,
@@ -774,10 +776,11 @@ final class library_function extends runtime_function
 				? $fn->return_type_def()->family : ($fn->return_type_def() instanceof nullable_record_type_definition ? 'nullable' : 'opaque')) . '<' . $opaque->name() . '>',
 			default => $result->value,
 		};
-		$row = ['parameters'=>$parameters, 'result'=>$result_type, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
+		$row = ['parameters'=>$parameters, 'result'=>$result_type,
+			'symbol'=>'fn_' . ($fn->projection_export?->symbol ?? self::identity($module, $fn->name()))];
 		$abi = match (true) {
 			$has_opaque => Library_Opaque_Record::ABI,
-			$nominal !== null => Library_Inline_Record::ABI,
+			$nominal !== null || $fn->projection_export !== null => Library_Inline_Record::ABI,
 			$offset_element !== null => 'ordinary-v2',
 			default => self::abi($result, $parameters),
 		};
@@ -786,7 +789,7 @@ final class library_function extends runtime_function
 	}
 
 	/** @param array<string,mixed> $row @param array<string,ast_file_node> $nominal */
-	public static function installed(string $module, string $key, array $row, bool $runtime_2 = false, array $nominal = []): self
+	public static function installed(string $module, string $key, array $row, bool $runtime_2 = false, array $nominal = [], ?string $projection_symbol = null): self
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
@@ -943,7 +946,7 @@ final class library_function extends runtime_function
 			default => self::abi($result, $row['parameters']),
 		};
 		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
-		$symbol = self::identity($module, $key);
+		$symbol = $projection_symbol ?? self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
 		return new self($key, $symbol, $parameters, $nominal_result ?? $offset_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
 	}
@@ -1187,6 +1190,7 @@ final class library_package
 		if (!is_array($records)) throw new \RuntimeException("Invalid record inventory in $name");
 		$nominal = [];
 		if ($records) require_once __DIR__ . '/library_record.php';
+		$projections = [];
 		foreach ($records as $key => $record) {
 			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
 			if (!$runtime_2) continue;
@@ -1207,11 +1211,16 @@ final class library_package
 				if (Library_Inline_Record::requires_collections($record) && !isset($meta['requires']['collections'])) {
 					throw new \RuntimeException("Missing Runtime 2 collection generation for $key");
 				}
+			} elseif (($record['storage'] ?? null) === Library_Projection::STORAGE) {
+				$projections[$key] = $record;
 			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE
 				|| ($name === 'runtime-json-document' && $key === 'json_node' && $record === Library_Opaque_Record::JSON_NODE_HEADER)) {
 				$nominal[$key] = Library_Opaque_Record::read($name, $key, $record);
 			} elseif ($sparse === null) Library_Record::validate_tagged_record($name, $key, $record);
 		}
+		$collections = $meta['requires']['collections'] ?? null;
+		$nominal += Library_Projection::read($name, $digest, $projections, $collections);
+		$projection_symbols = Library_Projection::export_symbols($name, $meta['functions'], $projections, $collections);
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*(?:\\\\[a-zA-Z_$][a-zA-Z_$0-9]*)*$/D', $key)
@@ -1233,7 +1242,7 @@ final class library_package
 				$exports["func:$key"] = new library_generic($name, $key, $row, $runtime_2);
 				continue;
 			}
-			$fn = library_function::installed($name, $key, $row, $runtime_2, $nominal);
+			$fn = library_function::installed($name, $key, $row, $runtime_2, $nominal, $projection_symbols[$key] ?? null);
 			if ($fn->needs_collections() && !isset($meta['requires']['collections'])) {
 				throw new \RuntimeException("Missing standard collections provider for $key");
 			}
@@ -1247,6 +1256,7 @@ final class library_package
 			}
 			$artifacts[] = $path;
 		}
+		Library_Projection::verify_archive($artifacts[0], $projection_symbols);
 		$providers = [$name => $digest];
 		if (!is_array($meta['requires'] ?? null)) throw new \RuntimeException("Incomplete link closure: $name");
 		foreach ($meta['requires'] as $owner => $generation) {

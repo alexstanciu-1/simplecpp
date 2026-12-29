@@ -27,7 +27,8 @@ final class Library_Record
 				$record = Library_Inline_Record::result($family->return_type_def(), $file->type_availability->library, true)
 					?? Library_Inline_Record::direct_result($family, $file->type_availability->library, true)
 					?? Library_Regex_Offset::result($family, true);
-				if ($record !== null) $records[$record->name()] = Library_Inline_Record::header($record);
+				if ($family->projection_export !== null) $records += $family->projection_export->records;
+				elseif ($record !== null) $records[$record->name()] = Library_Inline_Record::header($record);
 				$owner = $file->type_availability->library;
 				$opaque = Library_Opaque_Record::result($family->return_type_def(), $owner, true);
 				if ($opaque !== null) $records[$opaque->name()] = Library_Opaque_Record::header($owner, $opaque->name());

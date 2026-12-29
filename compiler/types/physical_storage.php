@@ -138,6 +138,15 @@ final class Physical_Storage
 		return $offsets;
 	}
 
+	/** @return array{size:int,alignment:int,offsets:array<string,int>}|null */
+	public static function projection_geometry(record_type_definition $type): ?array
+	{
+		$offsets = [];
+		$layout = (new self())->record($type, $offsets);
+		if ($layout === null || $layout[0] > Generic_Capabilities::FRAME_BYTES) return null;
+		return ['size'=>$layout[0], 'alignment'=>$layout[1], 'offsets'=>$offsets];
+	}
+
 	public static function owner(buffer_type_definition $type): int
 	{
 		return (new self())->owner_bytes($type);

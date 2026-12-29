@@ -933,6 +933,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** PROPERTIES */
 	public private(set) bool $exported = false;
+	public private(set) ?library_projection_export $projection_export = null;
 
 	public private(set) bool $is_private;
 	public private(set) bool $is_protected;
@@ -1025,6 +1026,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function mark_exported(): void
 	{
 		$this->exported = true;
+	}
+
+	public function settle_projection_export(library_projection_export $export): void
+	{
+		$this->projection_export = $export;
 	}
 
 	public function summarize_generic(?shared_generic_plan $summary): void
@@ -1231,6 +1237,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function reset_preparation(): void
 	{
 		$this->generic_summary = $this->shared_plan = $this->shared_body = null;
+		$this->projection_export = null;
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;

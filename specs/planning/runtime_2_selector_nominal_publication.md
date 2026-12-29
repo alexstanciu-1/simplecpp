@@ -3,20 +3,16 @@
 Doc Status: planning
 
 The library generator publishes ordinary checked text and boxed Customer
-calls. It generates readonly typed projection records for internal use.
-The current compiler denies both the selected encoder with a
-`const Customer&` parameter and a checked `result<CustomerSelection0>`
-export for the unchanged selector. The installed archive therefore
-requires no model declaration on the consumer side today. The native
-preview header is a reference for the model and field traversal only.
+calls. The approved first typed path publishes the checked
+`result<CustomerProjection>` with explicitly named readonly data structs.
+The model remains authoring input. A detached consumer receives the projection
+closures as declarations synthesized from the verified archive interface.
 
 The [existing inline record interface](../../compiler/types/library_inline_record.php)
-provides the baseline. Its verified descriptor supplies the readonly field
-order and canonical scalar or supported collection types. The package loader
-synthesizes a declaration and the compiler uses the same declaration identity
-for the imported signature and consumer. The existing managed field actions
-own copies, committed transfer and release. A record name alone cannot extend
-that contract to nested records or vectors of records.
+provides the checked result and field ownership baseline. Its original word
+and managed record descriptors retain their original field interpretation.
+The new [readonly projection descriptor](../../compiler/types/library_projection.php)
+adds named child records and compact dense vectors with their element facts.
 
 ## Approved first typed publication
 
@@ -28,7 +24,8 @@ that contract to nested records or vectors of records.
   projected shape changes the publication pin. Two shapes that must
   coexist use distinct exported names. Imported result and field types
   resolve through the synthesized declaration for that exact key and
-  generation.
+  generation. Two visible packages contributing the same source basename
+  produce a conflicting record diagnostic, including for nested fields.
 - Version a closed record descriptor with an ordered field list. Each
   field has its exact source name, readonly access and a semantic type
   reference. Start with canonical integer, Boolean and counted text,
@@ -63,9 +60,9 @@ that contract to nested records or vectors of records.
   encoder over an already published projection could reuse that exact
   projection identity if its source-level contract is approved.
 
-One concrete descriptor shape to review is a record row with
-`identity` (module and exported name), `storage` (new readonly projection
-revision), `size`, `alignment`, and `fields`. Each field row has `name`,
+The implemented schema-1 record row has `identity` (module and exported name),
+`storage` (`inline-readonly-projection-v1`), `collections` (the pinned
+generation), `size`, `alignment`, and `fields`. Each field row has `name`,
 `type`, `offset` and `lifetime`. Its type is a canonical scalar ID, a
 resolved same-interface record ID, or a dense vector containing an element
 type and a verified collection provider pin. A vector's physical descriptor
@@ -75,6 +72,12 @@ inline-child or dense-vector operations, without dynamic symbols. Publish
 the ordered child closure within the same hashed interface as the endpoint
 whose result references the root. Consumer and producer independently
 derive the same integer geometry before trusting any of those fields.
+The checked endpoint incorporates the normalized transitive shape and
+collection generation in its ordinary link identity. Archive verification
+reads the qualified GNU 32-bit symbol index and verifies the associated ELF
+member header before a projected call can link. This binds the descriptor to
+the selected primary archive without invoking a new tool. Existing archive
+profiles keep their original symbol checks.
 
 For the unchanged selector the first endpoint returns
 `result<CustomerProjection>`. The closure describes the root's
@@ -89,5 +92,14 @@ Checked decode and allocation failures preserve the previous destination
 and release completed fields and rows exactly once. The existing ordinary
 selected encoder and decoder exports serve as controls.
 
-This proposal makes no change to archive admission, selector syntax, the
-generation hook, or the native preview API.
+The [installed qualifier](../../runtime_2/qualification/selector_customer/projection_check.py)
+replays the unchanged selection in Debug and Release. It exercises direct
+nested and row reads of counted strings, ordinary failed checked results,
+and allocator denial preserving the previously published aggregate in the
+caller's `finally`. The control also verifies stable names and ordinary
+symbol identity after an unrelated model edit, a different shape and
+publication after a selector edit, and exact original artifact restoration.
+The equal-layout nested rename, altered field order, vector stride and
+collection pin cases each build a correctly re-pinned interface while
+retaining the original archive. Both warm products survive rejection and
+recover on restoration.

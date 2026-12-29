@@ -120,7 +120,7 @@ def stock(stage, work, oracle, native_plan):
     observe(launcher, work, artifact, oracle)
 
 
-def verify(stage, work, oracle, native_plan):
+def generator_fixture(work, projection_names=None):
     work.mkdir()
     provider = work / 'provider'
     generator = {
@@ -128,8 +128,12 @@ def verify(stage, work, oracle, native_plan):
         'inputs': ['selection.phs', 'model/*.phs', 'model/module.json', 'tools/*'],
         'outputs': ['decode.phs', 'encode.phs', 'model.phs', 'plan.json'],
     }
+    if projection_names is not None:
+        generator['inputs'].append('projection_names.json')
     manifest(provider, name='customer_manifest', kind='library', general_api=True, sources=[],
              generator=generator, dependencies={'runtime': RUNTIME_JSON})
+    if projection_names is not None:
+        (provider / 'projection_names.json').write_text(json.dumps(projection_names))
     model = provider / 'model'
     manifest(model, name='customer_model', entry='main.phs', general_api=True,
              sources=['main.phs'], dependencies={'runtime': RUNTIME_JSON})
@@ -145,6 +149,11 @@ def verify(stage, work, oracle, native_plan):
     shutil.copyfile(HERE / 'generate_library.py', executable)
     executable.chmod(0o755)
     env = dict(os.environ, SCPP_SOURCE_GENERATORS=json.dumps({generator['executable']: str(executable)}))
+    return provider, selector, original, executable, env
+
+
+def verify(stage, work, oracle, native_plan):
+    provider, selector, original, executable, env = generator_fixture(work)
     launcher = stage / 'scpp'
 
     def build():
@@ -167,7 +176,7 @@ def verify(stage, work, oracle, native_plan):
         for path, digest in state['outputs'].items():
             assert hashlib.sha256((generated / path).read_bytes()).hexdigest() == digest
         identity = state['provenance']
-        assert identity['generator'] == generator['executable'] and identity['executable'] == str(executable)
+        assert identity['generator'] == 'customer-selector-qualification' and identity['executable'] == str(executable)
         assert identity['executable_digest'] == hashlib.sha256(executable.read_bytes()).hexdigest()
         assert identity['inputs']['selection.phs'] == hashlib.sha256(selector.read_bytes()).hexdigest()
         return state

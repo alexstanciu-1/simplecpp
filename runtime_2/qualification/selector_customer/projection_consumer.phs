@@ -1,0 +1,15 @@
+$old_wire string = '{"Id":9,"Address":{"City":{"Name":"prior heap-backed location"}},"Codes":[7],"Towns":[{"Name":"prior heap-backed town"}]}';
+$prior CustomerProjection = typed_customer_projection($old_wire);
+$args = cli_arguments();
+$wire string = $args[1];
+echo "ARM|";
+try {
+    take($prior, $error, $ok) = typed_customer_projection($wire);
+    echo "GOT|";
+    if ($ok) echo "new|";
+    else echo "checked|", $error->get_message(), "|";
+} finally {
+    echo "FIN|";
+    $row CustomerTownProjection = $prior->Towns[0];
+    echo $prior->Id, ":", $prior->Address->City->Name, ":", $prior->Active, ":", $prior->Codes[0], ":", $row->Name;
+}
