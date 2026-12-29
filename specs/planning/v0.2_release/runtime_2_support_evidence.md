@@ -266,6 +266,48 @@ control passed both modes. The original vector-prices control exited
 successfully with empty output and supplies partial evidence.
 [WSL adapter log](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/adapters-smoke.log)
 
+### E06 nullable shared call on `de880156d`
+
+The installed Core stage at `de880156d59d9a483f333faf5e0e58768fceded6`
+attested all 342 compiler inputs at digest
+`431d0c95b24b7049d87f1d065c25445ec39c139da514060a3ff42c8b3eb9926e`
+before and after this focused replay. The original source producer
+published and detached the five physical exports at
+`cc30b8921190a0a07c289d6d23d137f3fb773fd890435dc32a369da29ce3bd7b`.
+Their symbols each have one archive definition. `keep` retains the
+published storage-only `Element` projection, tagged `i64` status, and
+fresh trailing output pointer.
+
+| Installed comparison | Debug and Release |
+| --- | --- |
+| Original `physical.phs` and isolated detached `keep<?Wide>` | `Unsupported composed storage ir_optional_record_Wide`. |
+| Otherwise-equivalent source-local generic call | Same failure. |
+| Concrete source-local function and ordinary local copy of `?Wide` | Both preserve the counted NUL payload and print `drop7` after the last owner retires. |
+| Detached `keep<?Tiny>` with one required string field | Passes and retains the counted NUL payload. Adding either a nullable string field or a shared `Probe` field independently produces `Unsupported composed storage ir_optional_record_Tiny`. |
+| Original dense `physical_budget.phs` | Passes through the same detached publication and retains its managed text. |
+
+Preparation identifies `?Wide` as semantic Element and accepts the
+addressable argument. Its payload is composed with size 88, alignment 8,
+and lowered fields `string`, `i64`, `string`, `nullable_string`, and
+`shared`. Lowering produces the presence-word wrapper and asks for
+`element_ir_optional_record_Wide`. Preparation lacks the presence-aware
+Element fact because its field filter excludes both `nullable_string`
+and the shared owner. The supported `?Tiny` has that fact and range
+admission. The concrete local call reaches LLVM without an Element
+projection. The emitter trace stops in `Llvm2_Composition::geometry`
+at `composition.php:64`, while rendering the shared call's physical
+argument. The first failing condition is the managed optional geometry
+with no qualified presence-aware lifetime. This happens before the
+caller links the archive.
+[Prepared Element admission](../../../compiler/04_analyze/prepare/element_provider.php:40) ·
+[LLVM geometry check](../../../compiler/05_backend/emit_llvm_2/composition.php:56)
+
+[Exact Core stage](/tmp/scpp-r2-e06-optional-wide.neSeHvri/attestation.json) ·
+[Ordinary launcher comparisons and detached receipt](/tmp/scpp-r2-e06-optional-wide.neSeHvri/reduction.json) ·
+[Prepared and lowered detached call with emitter trace](/tmp/scpp-r2-e06-optional-wide.neSeHvri/emitter-wide-detached.json) ·
+[Source-local generic emitter trace](/tmp/scpp-r2-e06-optional-wide.neSeHvri/emitter-wide-local-generic.json) ·
+[Supported nullable control](/tmp/scpp-r2-e06-optional-wide.neSeHvri/emitter-tiny-detached.json)
+
 ### Focused P01 paired replay on `e30b65e55`
 
 The joined adapter at `ce30fa049` compared 34 invocations across six
