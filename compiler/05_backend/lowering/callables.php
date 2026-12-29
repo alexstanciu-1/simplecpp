@@ -327,9 +327,7 @@ trait Lowered_Closures
 			}
 		}
 		// These synchronous callbacks borrow lexical slots and never materialize an owned callable.
-		$collection_callback = $e->lexical_collection_callback && array_all($e->captures, static fn(ast_closure_capture $capture): bool =>
-			Lowered_Declarations::word_value($capture->type_def()) || $capture->type_def() === type_string::instance()
-			|| ($capture->by_reference && $capture->type_def() instanceof shared_record_type_definition));
+		$collection_callback = $e->lexical_collection_callback && array_all($e->captures, self::lexical_collection_capture(...));
 		$type = $e->type_def();
 		// The bound shared adapter uses this entry directly, with no captured slots or defaults.
 		$shared_callback_entry = $bound_shared_callback && !$type->has_capture && !$type->has_defaults;
@@ -360,6 +358,17 @@ trait Lowered_Closures
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
+	}
+
+	/** A synchronous collection callback can use an independently copied text table in its lexical scope. */
+	private static function lexical_collection_capture(ast_closure_capture $capture): bool
+	{
+		$type = $capture->type_def();
+		if (Lowered_Declarations::word_value($type) || $type === type_string::instance()) return true;
+		if ($capture->by_reference) return $type instanceof shared_record_type_definition;
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
+			&& $type->application->arguments === [type_string::instance(), type_string::instance()]
+			&& Type_Resolution::authored_value_call_collection($type);
 	}
 
 	/** Runtime 2 borrows lexical capture slots or receives staged by-value owner inputs.
