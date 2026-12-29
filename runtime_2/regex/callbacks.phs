@@ -37,28 +37,6 @@ function callback_capture_metadata(int $code, const CallbackRenderers &$renderer
     return true;
 }
 
-function callback_offset_cell(const string &$pairs, const string &$subject, int $at): \regex_offset_capture {
-    return [
-        "text" => capture_text($pairs, $subject, $at),
-        "byte_offset" => capture_offset($pairs, $at),
-    ];
-}
-
-function callback_offset_named_row(const string &$pairs, const string &$subject, int $bytes,
-                                    const hash<string,int> &$aliases): hash<\regex_offset_capture,string> {
-    $row hash<\regex_offset_capture,string> = [];
-    for ($at = 0; $at < $bytes; $at += 16) {
-        $group = $at >> 4;
-        $cell = callback_offset_cell($pairs, $subject, $at);
-        if ($aliases->has($group)) {
-            $name = $aliases[$group];
-            if (!$row->has($name) || $cell->byte_offset >= 0) {$row[$name] = $cell;}
-        }
-        $row[(string)$group] = $cell;
-    }
-    return move($row);
-}
-
 function callback_nullable_offset_cell(const string &$pairs, const string &$subject, int $at,
                                        int $bytes): \regex_nullable_offset_capture {
     $offset = $at >= $bytes ? -1 : capture_offset($pairs, $at);
@@ -122,11 +100,9 @@ function callback_row(const string &$subject, const CallbackRenderers &$renderer
             }
         } else if ($renderers->capture_flags === 256) {
             if ($renderers->uses_names) {
-                $offset_named_row = callback_offset_named_row($pairs, $subject, $bytes, $aliases);
+                $offset_named_row = make_php_offset_named_row($pairs, $subject, $bytes, $aliases);
             } else {
-                for ($at = 0; $at < $bytes; $at += 16) {
-                    $offset_row[] = callback_offset_cell($pairs, $subject, $at);
-                }
+                $offset_row = make_php_offset_numbered_row($pairs, $subject, $bytes);
             }
         } else if ($renderers->uses_names) {
             $named_row = make_php_named_row($pairs, $subject, $bytes, $aliases);

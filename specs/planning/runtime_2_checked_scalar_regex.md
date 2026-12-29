@@ -86,6 +86,17 @@ Named rows keep the same insertion order and last-participating alias rule.
 A miss or failure clears the destination. A flag mismatch raises before
 regex evaluation or destination mutation.
 
+With `PREG_OFFSET_CAPTURE`, single match accepts writable
+`vector<regex_offset_capture>` and `hash<regex_offset_capture,string>`.
+These outputs reuse the checked offset record and the selected canonical
+collection generation. Each participating group carries its absolute
+subject byte offset. Interior unmatched groups carry empty text and −1,
+and trailing unmatched groups are omitted. The authored collector reuses
+the checked single-match snapshot and stages a complete row before
+publishing it. A match miss or regex error clears the output. Allocation
+failure while acquiring the snapshot or building the row preserves the
+previous destination and retires staged owners and PCRE2 handles.
+
 The numbered PHP `preg_match_all` forms take an exact writable
 `vector<vector<string>>` and return a falseable hit count. Flags zero and
 `PREG_PATTERN_ORDER` include all declared columns, including empty columns on
@@ -292,7 +303,7 @@ between a miss and an empty match.
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument, offset, combined nullable-offset and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument, combined nullable-offset and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |

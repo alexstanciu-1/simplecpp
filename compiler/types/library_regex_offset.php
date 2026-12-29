@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** PHP split and callback offsets use one exact nominal Element in standard collections. */
+/** PHP split, matches and callback offsets use one exact nominal Element in standard collections. */
 final class Library_Regex_Offset
 {
 	public const string NAME = 'regex_offset_capture';
@@ -61,6 +61,29 @@ final class Library_Regex_Offset
 			throw new \RuntimeException('Incompatible Runtime 2 regex offset record');
 		}
 		return $record;
+	}
+
+	/** Verify the exact writable capture shape against the trusted producer declaration. */
+	public static function prepared_match_output(type_definition $type, string $identity): bool
+	{
+		if ($identity !== self::VECTOR && $identity !== self::HASH) return false;
+		$row = library_collection::authored($type);
+		if ($row?->name !== $identity) return false;
+		$record = Library_Inline_Record::producer_record($row->element, self::OWNER);
+		return $record !== null && Library_Inline_Record::header($record) === self::HEADER;
+	}
+
+	/** @param array<string,ast_file_node> $nominal */
+	public static function installed_match_output(string $identity, array $nominal): ?library_collection
+	{
+		$family = match ($identity) {
+			self::VECTOR => 'vector',
+			self::HASH => 'hash',
+			default => null,
+		};
+		if ($family === null) return null;
+		$element = self::installed_element($nominal);
+		return $element === null ? null : library_collection::regex_offset_row($element, $family);
 	}
 
 	/** The nullable offset record is published only by the exact callback parameter. */

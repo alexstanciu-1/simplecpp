@@ -1,0 +1,13 @@
+$row hash<regex_offset_capture,string> = [];
+take($n, $ok) = preg_match("/(?<prior>old)/", "_old", $row, PREG_OFFSET_CAPTURE);
+if (!$ok || $n !== 1) {return 1;}
+$n = 77;
+try {
+    take($n, $ok) = preg_match("/[/", "bad", $row, PREG_UNMATCHED_AS_NULL);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $row["prior"]->text, "@", $row["prior"]->byte_offset, ":", count($row), ":", $n;
+}
+return 0;

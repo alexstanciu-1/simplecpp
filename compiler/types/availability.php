@@ -102,6 +102,8 @@ final class type_availability
 		'hash<string,string>' => 'preg_match_named',
 		'vector<nullable<string>>' => 'preg_match_nullable_numbered',
 		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
+		Library_Regex_Offset::VECTOR => 'preg_match_offset_numbered',
+		Library_Regex_Offset::HASH => 'preg_match_offset_named',
 		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
 		'hash<vector<string>,string>' => 'preg_match_all_named_columns',
 	];
@@ -1923,6 +1925,7 @@ final class type_availability
 				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback', 'preg_replace_callback_array' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_match_nullable_numbered', 'preg_match_nullable_named',
+				'preg_match_offset_numbered', 'preg_match_offset_named',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',
 				'preg_replace_callback_vector', 'preg_replace_callback_int_keys', 'preg_replace_callback_string_keys',

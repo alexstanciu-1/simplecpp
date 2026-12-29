@@ -91,6 +91,94 @@ def ordered_callback_matrix(table=False, shape_slice=slice(None)):
     return ('\n'.join(text) + '\necho "verified"; return 0;\n').encode(), operations
 
 
+def verify_offset_matches(stage, work, pin, metadata, config):
+    app = work / 'preg_offset'
+    app.mkdir()
+    (app / 'module.json').write_text(json.dumps(config))
+    (app / 'main.phs').write_bytes((HERE / 'preg_offset.phs').read_bytes())
+
+    exports = {}
+    for family, shape in (('numbered', 'vector<regex_offset_capture>'), ('named', 'hash<regex_offset_capture,string>')):
+        for suffix in ('', '_flags', '_from'):
+            row = metadata['functions']['regex\\preg_offset_' + family + suffix]
+            assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+            assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':shape}, row
+            exports[family + suffix] = row['symbol']
+
+    failure = work / 'preg_offset_flags_failure'
+    failure.mkdir()
+    (failure / 'module.json').write_text(json.dumps(config))
+    guard_source = (HERE / 'preg_offset_flags_failure.phs').read_bytes()
+    allocation = work / 'preg_offset_allocation'
+    allocation.mkdir()
+    (allocation / 'module.json').write_text(json.dumps(config))
+    (allocation / 'main.phs').write_bytes((HERE / 'preg_offset_allocation.phs').read_bytes())
+
+    with replaced(stage / 'regex/preg_offset.phs', b'# Detached archive'):
+        for profile in ('debug', 'release'):
+            build(stage, app, profile, pin, [exports[role] for role in (
+                'numbered_flags', 'numbered_from', 'named_flags', 'named_from',
+            )])
+            flags = ['--release'] if profile == 'release' else []
+            for source, error in (
+                (guard_source, b'capture flags do not match the output type\n'),
+                (guard_source.replace(b', PREG_UNMATCHED_AS_NULL', b''), b'capture flags do not match the output type\n'),
+                (guard_source.replace(b'PREG_UNMATCHED_AS_NULL', b'PREG_OFFSET_CAPTURE | PREG_SET_ORDER'),
+                 b'unsupported match flags\n'),
+            ):
+                (failure / 'main.phs').write_bytes(source)
+                built = invoke(stage / 'scpp', 'build', failure, *flags)
+                assert built.returncode == 0, built.stderr
+                result = invoke(Path(built.stdout.decode().strip()))
+                assert (result.returncode, result.stdout, result.stderr) == (1, b'old@1:3:77', error), result
+
+            built = invoke(stage / 'scpp', 'build', allocation, *flags)
+            assert built.returncode == 0, built.stderr
+            verify_offset_allocations(allocation, profile, [exports['numbered_flags'], exports['named_flags']])
+
+
+def verify_offset_allocations(app, profile, exports):
+    generated = app / '.scpp' / profile / 'compiler/generated'
+    manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+    # Restrict fault injection to the selected archive call. The finally
+    # observation and its own allocations run without injection.
+    call = re.compile(r'^  (%[^\n]*? = call [^\n]*? @(' + '|'.join(exports) + r')\([^\n]*\))$', re.MULTILINE)
+    inputs = []
+    call_count = 0
+    for name in manifest['sources'].values():
+        text, count = call.subn(r'  call void @scpp_regex_allocation_window(i32 1)\n  \1\n'
+                                r'  call void @scpp_regex_allocation_window(i32 0)', (generated / name).read_text())
+        if count:
+            call_count += count
+            instrumented = app / (profile + '-' + name)
+            instrumented.write_text(text + '\ndeclare void @scpp_regex_allocation_window(i32)\n')
+            inputs.append(instrumented)
+        else:
+            inputs.append(generated / name)
+    assert call_count == 4, call_count
+
+    wrap = ['pcre2_match_8', 'pcre2_code_free_8', 'pcre2_match_data_free_8', 'malloc', 'free']
+    program = app / (profile + '-instrumented')
+    linked = invoke('clang', '-O2' if profile == 'release' else '-O0', '-Wall', '-Wextra', '-Werror',
+                    *inputs, HERE / 'preg_offset_allocation.c', *manifest['link_inputs'],
+                    *(f'-Wl,--wrap={symbol}' for symbol in wrap), '-o', program)
+    assert linked.returncode == 0, linked.stderr
+
+    for args, old_cells, new_cells in (([], 2, 5), (['named'], 3, 9)):
+        success = (0, ('é' * 70 + f'@0:{new_cells}:1').encode(), b'')
+        failed = (1, ('old' * 24 + f'@1:{old_cells}:77').encode(), b'allocation_failed\n')
+        for index in range(1, 49):
+            result = subprocess.run([program, *args], capture_output=True, timeout=5,
+                                    env=dict(os.environ, SCPP_REGEX_FAIL_ALLOCATION=str(index)))
+            observed = result.returncode, result.stdout, result.stderr
+            if observed == success:
+                assert index >= 4
+                break
+            assert observed == failed, (profile, args, index, result)
+        else:
+            raise AssertionError((profile, args, 'Allocation sweep did not reach success'))
+
+
 def verify(stage, work):
     app = work / 'app'
     app.mkdir(parents=True)
@@ -256,6 +344,8 @@ def verify(stage, work):
         for profile in ('debug', 'release'):
             nullable_match_manifest, nullable_match_program = build(stage, preg_nullable, profile, pin, nullable_match_exports)
     nullable_match_prior = nullable_match_manifest.read_bytes()
+
+    verify_offset_matches(stage, work, pin, metadata, preg_config)
 
     preg_rows = work / 'preg_rows'
     preg_rows.mkdir()
@@ -865,6 +955,8 @@ def verify(stage, work):
     with replaced(main, b'$captures hash<string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<?string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures vector<regex_nullable_offset_capture>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_named("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match_named')

@@ -17,17 +17,23 @@ function capture_text(const string &$offsets, const string &$subject, int $at): 
     return substr($subject, $start, $end - $start);
 }
 
-export function numbered_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<string>> {
+function numbered_snapshot(const string &$pattern, const string &$subject, int $offset, int &$status): string {
     $length = 0;
     $options = pattern_body($pattern, $length);
-    if ($options < 0) {return false_sentinel;}
+    if ($options < 0) {
+        $status = 1;
+        return "";
+    }
     if ($offset < 0) {
         $offset += strlen($subject);
         if ($offset < 0) {$offset = 0;}
     }
+    return \regex_pcre2_numbered($pattern, $subject, $length, $options, $offset, $status);
+}
 
+export function numbered_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<string>> {
     $status = 0;
-    $offsets = \regex_pcre2_numbered($pattern, $subject, $length, $options, $offset, $status);
+    $offsets = numbered_snapshot($pattern, $subject, $offset, $status);
     if ($status !== 0) {return false_sentinel;}
     $row vector<string> = [];
     $bytes = strlen($offsets);

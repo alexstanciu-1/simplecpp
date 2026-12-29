@@ -649,6 +649,8 @@ final class library_function extends runtime_function
 			&& library_collection::authored($parameter->type_def())?->name === Library_Regex_Callback::table_name($regex_table)) {
 			return Library_Regex_Callback::table_name($regex_table);
 		}
+		if ($runtime_2 && $writable_collection !== null && $parameter->mode === passing_mode::reference
+			&& Library_Regex_Offset::prepared_match_output($parameter->type_def(), $writable_collection)) return $writable_collection;
 		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection, $batch_float);
 		if ($input !== null) return $input;
 		$writable = $lock_output && $parameter->mode === passing_mode::reference && $parameter->type_def()->name === 'file_lock_handle';
@@ -803,6 +805,9 @@ final class library_function extends runtime_function
 			$type = $mode && is_string($slot['type'] ?? null)
 				? library_value::parameter($slot['type'], $mode, $runtime_2, $writable,
 					self::mysqli_batch_float_slot($module, $key, $index, $runtime_2)) : null;
+			if ($type === null && $writable !== null && $mode === passing_mode::reference && ($slot['type'] ?? null) === $writable) {
+				$type = Library_Regex_Offset::installed_match_output($writable, $nominal);
+			}
 			$callback = Library_Regex_Callback::slot($module, $key, $index, $runtime_2);
 			if ($type === null && $callback !== null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === $callback) {
 				$type = Library_Regex_Callback::installed($callback, $nominal);
@@ -903,6 +908,8 @@ final class library_function extends runtime_function
 			'regex\\preg_all_named_columns', 'regex\\preg_all_named_columns_flags', 'regex\\preg_all_named_columns_from' => 'hash<vector<string>,string>',
 			'regex\\preg_nullable_numbered', 'regex\\preg_nullable_numbered_flags', 'regex\\preg_nullable_numbered_from' => 'vector<nullable<string>>',
 			'regex\\preg_nullable_named', 'regex\\preg_nullable_named_flags', 'regex\\preg_nullable_named_from' => 'hash<nullable<string>,string>',
+			'regex\\preg_offset_numbered', 'regex\\preg_offset_numbered_flags', 'regex\\preg_offset_numbered_from' => Library_Regex_Offset::VECTOR,
+			'regex\\preg_offset_named', 'regex\\preg_offset_named_flags', 'regex\\preg_offset_named_from' => Library_Regex_Offset::HASH,
 			default => null,
 		};
 	}
