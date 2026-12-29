@@ -1195,6 +1195,10 @@ final class scalar_function
 				$text .= "  {$step->result->name} = field {$step->base->name}.{$step->field}\n";
 				continue;
 			}
+			if ($step instanceof lowered_element) {
+				$text .= "  element.{$step->action->name}<$step->descriptor> {$step->to->name}, {$step->from->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_field_commit) {
 				$text .= "  field.commit.$step->provider {$step->target->name}, {$step->source->name}\n";
 				continue;

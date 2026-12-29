@@ -35,8 +35,15 @@ PHS;
 $files = ['main.phs' => new source_file('main.phs', $source, flavor::php)];
 $prepared = (new Program_Frontend())->prepare_sources('main.phs', $files, new entry_target(31));
 $unit = (new Lowering_Publication($prepared))->finish()['main.phs'];
-$guards = array_filter($unit->operations['copy_through']->instructions, static fn($step) =>
+$body = $unit->operations['copy_through'];
+$guards = array_filter($body->instructions, static fn($step) =>
 	$step instanceof lowered_cleanup_local && $step->destructor instanceof lowered_descriptor_drop);
 if (lowered_cleanup_edge::names($guards) !== '[s0:descriptor.d0, s1:descriptor.d0]') {
 	throw new \RuntimeException('Expected descriptor names on the generic cleanup guards');
+}
+
+$dump = $body->dump();
+if (!str_contains($dump, "  element.copy<d0> s0, p0\n")
+	|| !str_contains($dump, "  element.copy<d0> s1, s0 ; unwind to caller [s0:descriptor.d0]\n")) {
+	throw new \RuntimeException('Expected element copies and the live descriptor guard on the second copy');
 }
