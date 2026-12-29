@@ -18,7 +18,7 @@ final class lowered_box_plan
 	/** @param list<lowered_box_entry> $entries */
 	public function __construct(public private(set) array $entries = [], public private(set) bool $append = false,
 		public private(set) bool $require_leaf = false, public private(set) ?value_kind $kind = null,
-		public private(set) bool $negate = false)
+		public private(set) bool $negate = false, public private(set) ?conversion_context $extraction = null)
 	{
 	}
 }
@@ -1187,10 +1187,24 @@ trait Lowered_Boxes
 	/** Use the exact destination and context selected by preparation, including range checks. */
 	private function unbox_word(scalar_place $destination, type_definition $target, type_definition $type, scalar_place $box, int $conversion): void
 	{
+		if ($type instanceof inline_box_type_definition && $conversion !== value_conversion::unbox_explicit) {
+			$this->function->instructions[] = $this->implicit_box_extraction($destination, $box, $target->scalar_kind(), $conversion);
+			return;
+		}
 		$expression = $target->lower_cpp_conversion($conversion, 'input', source_type: $type);
 		$recipe = new cpp_inline_adapter('unbox_word', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
 			$target, "return $expression;", false, variant: (string)$conversion);
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination, $target->scalar_kind() === value_kind::floating);
+	}
+
+	private function implicit_box_extraction(scalar_place $out, scalar_place $source, value_kind $target, int $conversion): lowered_runtime_call
+	{
+		$context = match ($conversion) {
+			value_conversion::unbox_typed => conversion_context::typed_destination,
+			value_conversion::unbox_assignment => conversion_context::assignment,
+		};
+		return new lowered_runtime_call('boxed.extract', '', [new lowered_runtime_argument($source->type, $source)], $out,
+			box_plan: new lowered_box_plan(kind: $target, extraction: $context));
 	}
 
 	/** Extract an integer from the selected boxed operand. */

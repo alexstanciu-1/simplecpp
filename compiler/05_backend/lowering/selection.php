@@ -325,6 +325,15 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
+				if (inline_box_type_definition::has_private_packed_history()
+					&& ($e->operator === binary_operator::identical || $e->operator === binary_operator::not_identical)
+					&& ($e->left->type_def() === type_null::instance() || $e->right->type_def() === type_null::instance())
+					&& ($execution = $e->execution_type()) instanceof inline_box_type_definition) {
+					$source = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
+					$present = $this->boxed_present($execution, $this->box_operand($source));
+					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+					return;
+				}
 				if ($e->fixed_comparison !== null) {
 					foreach ([$e->left, $e->right] as $operand) {
 						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);

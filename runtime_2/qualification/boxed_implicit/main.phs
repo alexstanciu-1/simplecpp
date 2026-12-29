@@ -1,0 +1,51 @@
+function key_once(int &$calls): int { ++$calls; return 2; }
+function once(dynamic $row, int &$calls): dynamic { ++$calls; return $row; }
+$cli = cli_arguments();
+$data dynamic = [7, -2.75, "a\0Z", true, null, "", [], "17"];
+$calls = 0;
+if ($cli[1] === "ok") {
+    $integer int = $data[1];
+    $from_bool int = $data[3];
+    $floating float = $data[0];
+    $floating_bool float = $data[3];
+    $text string = $data[key_once($calls)];
+    $empty string = $data[5];
+    if ($integer !== -2 || $from_bool !== 1 || $floating !== 7.0 || $floating_bool !== 1.0
+        || $text !== "a\0Z" || $empty !== "" || $calls !== 1) { return 12; }
+    $integer = $data[0];
+    $floating = $data[1];
+    $text = $data[5];
+    if ($integer !== 7 || $floating !== -2.75 || $text !== "") { return 13; }
+    if ($data === null || null === $data || !(null !== $data[6]) || $data[5] === null || null === $data[3]) { return 14; }
+    if ($data[4] !== null || null !== $data[90] || once($data[4], $calls) !== null || null === once($data[0], $calls)) { return 15; }
+    if ($calls !== 3) { return 16; }
+    $value = null === once($data[90], $calls);
+    if (!$value || $calls !== 4) { return 17; }
+    $mixed mixed = [null, false, 0];
+    if ($mixed === null || null !== $mixed[0] || $mixed[99] !== null || null === $mixed[1] || null === $mixed[2]) {
+        return 19;
+    }
+    echo "typed|assignment|binary|null|miss|once";
+    return 0;
+}
+
+$integer int = 17;
+$floating float = 3.25;
+$text string = "prior heap-owned string value";
+try {
+    if ($cli[1] === "int-miss") { $integer = $data[90]; }
+    elseif ($cli[1] === "int-float") { $integer = $data[1]; }
+    elseif ($cli[1] === "int-bool") { $integer = $data[3]; }
+    elseif ($cli[1] === "float-int") { $floating = $data[0]; }
+    elseif ($cli[1] === "float-null") { $floating = $data[4]; }
+    elseif ($cli[1] === "text-int") { $text = $data[0]; }
+    elseif ($cli[1] === "text-miss") { $text = $data[90]; }
+    elseif ($cli[1] === "typed-text") { $bad int = $data[7]; }
+    elseif ($cli[1] === "typed-float-text") { $bad float = $data[7]; }
+    elseif ($cli[1] === "typed-overflow") { $huge dynamic = 1.25e50; $bad int = $huge; }
+    elseif ($cli[1] === "typed-container") { $bad string = $data[6]; }
+    echo "unexpected";
+} finally {
+    if ($integer === 17 && $floating === 3.25 && $text === "prior heap-owned string value") { echo "prior"; }
+}
+return 18;

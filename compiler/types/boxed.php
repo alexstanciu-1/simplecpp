@@ -383,16 +383,22 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 				$this->prepare_scalar_conversion($value->right, conversion_context::typed_destination));
 			return;
 		}
-		if ($peer === type_null::instance() && ($value->operator === binary_operator::identical || $value->operator === binary_operator::not_identical)
-			&& ($box_left ? $value->right : $value->left) instanceof ast_keyword_expression) {
-			$value->settle_binary(type_bool::instance(), $this);
-			return;
-		}
+		if ($this->prepare_boxed_null_comparison($value)) return;
 		$kinds = $this->operation_kinds($value->operator, $peer, $box_left, $value);
 		if (!$kinds) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed binary operands or operator');
 		}
 		$value->settle_binary($this->boxed_result($value->operator), $this, result_kinds: $kinds);
+	}
+
+	/** Strict comparison with the literal null observes the stored kind. */
+	protected function prepare_boxed_null_comparison(ast_binary_expression $value): bool
+	{
+		$peer = $value->left->type_def() === $this ? $value->right : $value->left;
+		if ($peer->type_def() !== type_null::instance() || !$peer instanceof ast_keyword_expression
+			|| ($value->operator !== binary_operator::identical && $value->operator !== binary_operator::not_identical)) return false;
+		$value->settle_binary(type_bool::instance(), $this);
+		return true;
 	}
 
 	/** Complement produces an integer after checking the stored kind. */
@@ -627,6 +633,10 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function admits_extraction(type_definition $target, conversion_context $context): bool
 	{
+		if ($this->name === 'dynamic' && self::has_private_packed_history()
+			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment], true)) {
+			return in_array($target, [type_int64::instance(), type_float64::instance(), type_string::instance()], true);
+		}
 		return in_array($target->name, type_registry::INLINE_BOXED_SCALARS['extraction'][$context->name] ?? [], true);
 	}
 
@@ -719,6 +729,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function prepare_binary(ast_binary_expression $value): void
 	{
+		if (self::has_private_packed_history() && $this->prepare_boxed_null_comparison($value)) return;
 		throw new diagnostic($value->source(), $value->byte_start(), 'Boxed operators are unavailable in the inline scalar profile');
 	}
 

@@ -680,6 +680,7 @@ IR;
 		$source = $step->arguments[0]->value ?? null;
 		if (!$source instanceof scalar_place || !isset(type_registry::BOXED_STORAGE[$source->type])) return null;
 		$slot = self::operand($source);
+		if ($step->operation === 'boxed.extract') return $this->private_boxed_extract($step, $id, $source);
 		if ($step->operation === 'box_kind' && ($kind = $step->box_plan?->kind) !== null) {
 			if ($kind === value_kind::container && inline_box_type_definition::has_private_materialized()) {
 				$this->private_boxed_tables();
