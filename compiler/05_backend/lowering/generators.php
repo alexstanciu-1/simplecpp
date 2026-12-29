@@ -317,10 +317,12 @@ final class generator_operation implements generator_word
 	public private(set) bool $capture_field_write;
 	public private(set) bool $moves_unique_capture;
 	public private(set) bool $selects_weak_owner;
+	public private(set) bool $temporary_word_projection;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments,
-		bool $owner_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false, bool $selects_weak_owner = false)
+		bool $owner_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false, bool $selects_weak_owner = false,
+		bool $temporary_word_projection = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
@@ -329,6 +331,7 @@ final class generator_operation implements generator_word
 		$this->capture_field_write = $capture_field_write;
 		$this->moves_unique_capture = $moves_unique_capture;
 		$this->selects_weak_owner = $selects_weak_owner;
+		$this->temporary_word_projection = $temporary_word_projection;
 	}
 }
 
@@ -783,7 +786,7 @@ final class lowered_generator
 	/** Bind the expression's resolved locals directly to their suspended frame slots. */
 	private function computed_operation(ast_expression|ast_statement $source, int $conversion /** uint16 */, ?ast_parameter_declaration $capture,
 		?builtin_drop $kind = null, ?type_definition $destination = null, bool $condition = false,
-		?generator_word_slot $position = null): generator_operation
+		?generator_word_slot $position = null, bool $temporary_word_projection = false): generator_operation
 	{
 		$slots = $types = $snapshots = [];
 		foreach ($this->frame_bindings($source) as $binding) {
@@ -843,7 +846,7 @@ final class lowered_generator
 		$selects_weak_owner = $kind === builtin_drop::weak && $source instanceof ast_match_expression
 			&& $source->type_def() === $this->yield_type;
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
-			array_values($slots), $owner_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner);
+			array_values($slots), $owner_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner, $temporary_word_projection);
 	}
 
 	/** Check the prepared move against the target's by-value parameter and written operand order. */
@@ -1525,6 +1528,13 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
+			if ($captures === ['i64'] && $this->contract->value_type === 'i64'
+				&& !$this->locals && !$this->word_count() && !$this->owner_count() && !$this->text_count() && !$this->has_handles()) {
+				if ($step instanceof generator_operation && $step->temporary_word_projection && $this->reads_scalar_capture($step)) continue;
+				if ($step instanceof generator_test && $step->left instanceof generator_operation
+					&& $step->left->temporary_word_projection && $this->reads_scalar_capture($step->left)
+					&& $step->predicate === 'ne' && $step->right === 0) continue;
+			}
 			if ($step instanceof generator_record_activation
 				&& $this->fits_record_activation($step, $captures === ['i64'], $local_word)) continue;
 			if ($step instanceof generator_call_statement

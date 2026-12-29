@@ -237,9 +237,34 @@ trait Generator_Words
 		return true;
 	}
 
+	/** Recognize a full word expression that finishes a unique temporary before publication. */
+	private function temporary_word_projection(ast_expression $expression, ?ast_parameter_declaration $capture): bool
+	{
+		if ($this->contract->capture_types !== ['i64'] || $this->contract->key_type !== null
+			|| $this->contract->value_type !== 'i64' || $capture === null) return false;
+		$field = $expression;
+		$field_type = type_bool::instance();
+		if ($expression::class === ast_binary_expression::class && $expression->operator === binary_operator::add
+			&& ($expression->left_conversion | $expression->right_conversion) === value_conversion::identity
+			&& $expression->left instanceof ast_name_expression && $expression->left->local_binding() === $capture) {
+			$field = $expression->right;
+			$field_type = type_int64::instance();
+		}
+		return $field instanceof ast_field_expression && $field->type_def() === $field_type
+			&& $field->field_access === record_access::temporary_unique
+			&& ($call = $field->receiver) instanceof ast_call_expression && $call->has_direct_signature()
+			&& ($callee = $call->implementation()) instanceof ast_function_declaration && !$callee->is_async
+			&& !$callee->has_receiver() && !$callee->returns_reference && $callee->variadic_slot() === null
+			&& count($callee->parameters) === 1 && count($call->arguments) === 1
+			&& $callee->parameters[0]->mode === passing_mode::reference && $callee->parameters[0]->type_def() === type_int64::instance()
+			&& $call->arguments[0] instanceof ast_name_expression && $call->arguments[0]->local_binding() === $capture;
+	}
+
 	/** Resolve a suspended expression against its parameters and frame locals. */
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
+		if ($this->temporary_word_projection($e, $capture))
+			return $this->computed_operation($e, value_conversion::identity, $capture, temporary_word_projection: true);
 		if (Lowered_Declarations::word_value($e->type_def()) && ($this->uses_frame_operation($e) || $this->scalar_operation($e)))
 			return $this->computed_operation($e, value_conversion::identity, $capture);
 		if ($e->type_def() === type_bool::instance() && self::owner_condition($e))
