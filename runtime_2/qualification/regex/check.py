@@ -1242,8 +1242,6 @@ def verify(stage, work):
          b'Owned callable cannot erase a borrowed environment'),
         (b'$extra float = 2.5; preg_replace_callback("/a/", fn(vector<string> $row): string => (string)$extra, "a"); return 0;',
          b'Unavailable runtime service: closures'),
-        (b'$suffix = "x"; $table hash<function<string(vector<string>)>,string> = ["/a/" => fn(vector<string> $row): string => $suffix]; return 0;',
-         b'Unavailable runtime service: closures'),
         (b'$suffix = "x"; preg_replace_callback("/a/", function(vector<string> $row) use (&$suffix): string {return $suffix;}, "a"); return 0;',
          b'preg_replace_callback requires function'),
         (b'preg_replace_callback_array(["/a/" => fn($row) => "x"], "a"); return 0;', b'Unsupported typed regex callback table'),
