@@ -349,11 +349,15 @@ final class Scalar_Lowering
 			&& array_all($segments, static fn(segment_type $segment): bool => $segment->is_caller_grant($worker_pool));
 		$root_exception_result = Generic_Policy::projected_locals() && $result instanceof type_exception && !$fn->is_async
 			&& !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
+		$staged_task_scalar = $fn->is_async && ($return->async_task()?->cooperative_split_scalar ?? false);
+		if ($staged_task_scalar && !lowered_layout::carrier_layout_name($output)) {
+			throw new \LogicException('Expected a split scalar layout for a staged task result');
+		}
 		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
 			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,
-			derived_exception_inputs: $derived_exception_inputs, root_exception_inputs: $root_exception_inputs);
+			derived_exception_inputs: $derived_exception_inputs, root_exception_inputs: $root_exception_inputs, staged_task_scalar: $staged_task_scalar);
 		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
 			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
 		}

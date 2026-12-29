@@ -245,7 +245,8 @@ IR;
 	private function direct_word_task(scalar_signature $s): bool
 	{
 		return $s->async && (($s->output === 'i64' && !$s->task_slot)
-			|| (in_array($s->output, ['unique', 'string', 'nullable_string', 'ir_nullable_int64', 'ir_bool_text', 'result_int64', 'result_string'], true) && $s->direct_task_staging()));
+			|| ($s->direct_task_staging() && ($s->staged_task_scalar
+				|| in_array($s->output, ['unique', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string'], true))));
 	}
 
 	/** The wait bridge retires frames before returning its private status 2. */

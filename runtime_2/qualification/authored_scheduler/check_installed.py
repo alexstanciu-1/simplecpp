@@ -200,10 +200,36 @@ def check_nullable_integer_delivery(launcher, project, wait_probe, profile, flag
             assert (result.stdout, result.stderr) == (expected, waits), (profile, mode, fault, result)
 
 
+def check_scalar_delivery(launcher, project, wait_probe, profile, flags, archive, pin):
+    native = installed_build(launcher, project, *flags)
+    check_manifest(project, profile, archive, pin, sdk=launcher.parent)
+    outcomes = (
+        b'FR|2.5;FRfalse|92;FRfalse|93',
+        b'FR|-0;FRvalue|0;FRtrue|93',
+        b'FR|2.5;FRvalue|-7;FRvalue|0',
+        b'FRreplacement|91.5;FRreplacement|92;FRreplacement|93',
+    )
+    for mode in range(8):
+        result = run(native, *(['mode'] * mode), env={
+            'LD_PRELOAD': str(wait_probe), 'SCPP_WAIT_MODE': 'real',
+        })
+        waits = b'clock_nanosleep:0.001000000\n' * 6
+        assert (result.stdout, result.stderr) == (outcomes[mode % 4], waits), (profile, mode, result)
+
+
 def check_delivery(launcher, work, full, archive, pin):
     nullable_integer = work / 'nullable-int-result'
     shutil.copytree(ROOT / 'nullable_int_result', nullable_integer)
-    wait_probe = work / 'nullable-int-waits.so'
+    scalars = work / 'scalar-results'
+    shutil.copytree(ROOT / 'scalar_results', scalars)
+    unsupported = work / 'checked-nullable-result'
+    unsupported.mkdir()
+    (unsupported / 'module.json').write_text('''{"name":"checked-nullable-result","entry":"main.phs","sources":["main.phs"]}\n''')
+    (unsupported / 'main.phs').write_text('''async function absent():result<?int> { return null; }
+echo is_success(async_wait(absent()));
+''')
+    rejected(launcher, unsupported, b'Unpublished async result: result<nullable<int64>>')
+    wait_probe = work / 'scalar-result-waits.so'
     run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
         ROOT / 'wait_modes' / 'probe.c', '-ldl', '-o', wait_probe)
     for profile, flags in [('debug', ()), ('release', ('--release',))]:
@@ -217,7 +243,8 @@ def check_delivery(launcher, work, full, archive, pin):
         assert b'scpp_r2_word_' not in dynamic and b'fn_Q_export' not in dynamic, dynamic
         check_text_delivery(launcher, work, profile, flags, archive, pin)
         check_nullable_integer_delivery(launcher, nullable_integer, wait_probe, profile, flags, archive, pin)
-        print(f'{profile}: installed managed delivery, text and nullable integer carriers, and finally passed at {pin.strip()}.')
+        check_scalar_delivery(launcher, scalars, wait_probe, profile, flags, archive, pin)
+        print(f'{profile}: installed scalar and managed delivery and suspending finally passed at {pin.strip()}.')
 
 
 def qualify(work):

@@ -1,0 +1,39 @@
+async function finish_scalar(int $mode):int {
+    echo "F";
+    await async_sleep_ms(1);
+    echo "R";
+    if ($mode === 3) throw new Exception("replacement");
+    return 0;
+}
+
+async function produce_fraction(int $mode):float {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 1) return -0.0;
+        return 2.5;
+    } finally {
+        await finish_scalar($mode);
+    }
+}
+
+async function produce_falseable(int $mode):result_or_false<int> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 0) return false_sentinel;
+        if ($mode === 1) return 0;
+        return -7;
+    } finally {
+        await finish_scalar($mode);
+    }
+}
+
+async function produce_boolean_alternative(int $mode):result_or_bool<int> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 0) return false_sentinel;
+        if ($mode === 1) return true_sentinel;
+        return 0;
+    } finally {
+        await finish_scalar($mode);
+    }
+}

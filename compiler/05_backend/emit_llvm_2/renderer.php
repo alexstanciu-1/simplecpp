@@ -329,10 +329,9 @@ final class Llvm2_Renderer
 			$type = $this->delivery->payload ?? throw new \LogicException('Expected direct record return');
 			return "  $id = load $type, ptr $v\n" . $this->drops() . $this->delivery->send('0', $id);
 		}
-		if ($kind === scalar_return::integer && $this->function->signature->output === 'ir_nullable_int64'
-			&& $this->function->signature->direct_task_staging()) {
+		if ($kind === scalar_return::integer && $this->function->signature->staged_task_scalar) {
 			// The saved split value reaches caller staging only on the completed return edge.
-			$type = $this->record_type($this->records['ir_nullable_int64']);
+			$type = $this->record_type($this->records[$this->function->signature->output]);
 			return $this->drops() . "  store $type $v, ptr %out\n" . $this->delivery->send('0');
 		}
 		if ($kind === scalar_return::owner) return $this->deliver_owner($v);
