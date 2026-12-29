@@ -3337,6 +3337,41 @@ G03 replay observed 118 cases with zero misfits before the pause.
 | Archived FastCGI faults | The exact installed qualifier passed Debug and Release with authoring sources detached, including request and listener cleanup, expected injected host failures and metadata rejection. [FastCGI fault log](/tmp/scpp-r2-curl-repin-switch.evEwapem/fcgi-fault.log) |
 | Active source ZIP | The workflow recipe reproduced identical local ZIP bytes twice on product `0ae4d6a1a`. ZIP validation passed, the product revision is in the archive comment, and the 7,621 entries include `CMakePresets.json` and omit `v0.1/`. SHA-256 `a09793f1fb22aa1172fbd99bb8056d0fbd934cb157f5ea093ae3372f78eb648f`. [ZIP entry list](/tmp/scpp-r2-curl-repin-switch.evEwapem/source-zip-entries.txt) |
 
+### Installed generic and native link evidence at `0ae4d6a1a`
+
+The single-row G05 report passed all six observations with no gaps. The
+ordinary detached client linked the verified physical archive
+`99e8b2ccbb779e0cf7e980e422fd9ed813f5fe923b1f69a75aad06962e916845`
+and Fields. The archive owns all five shared definitions once. The
+client called `copy_ref`, `deep_copy`, `keep` and `select_middle` once
+each, and `plus_ten` twice. Debug and Release matched the original
+counted-text oracle, emitted no caller generic specializations, and
+linked only libc directly. Both stage attestations stayed unchanged.
+[G05 report](/tmp/scpp-r2-g05-frozen-0ae.vrS3ksrI/g05/report.json)
+
+Twelve ordinary archived Wide link maps cover Curl, MySQLi and FastCGI
+using clients and granted nonusing controls in both modes. The six
+using ELFs are byte-identical to the already-run hosted clients. Curl
+selected seven provider members and nine companion imports, MySQLi
+selected twelve and 44, and FastCGI selected four and ten. In each
+control, the linker extracted zero provider members and retained libc
+as its only direct dependency. Application LLVM objects triggered
+provider extraction. The selected providers referenced eight, four and
+twelve symbols, respectively, in the generated SDK text unit. Generated
+SDK objects made no references back into the service archives, and the
+direct system libraries had no undefined Simple C++ symbol prefixes.
+[Hosted link attribution](/tmp/scpp-r2-rt1-hosted-attribution.7uNemcM7/attribution.json)
+· [Attribution scope](/tmp/scpp-r2-rt1-hosted-attribution.7uNemcM7/MAPPING.md)
+
+Dev002 has passed G01 (14 observations) and G02 (30 observations).
+All 26 installed E01 observations passed emitted-unit verification,
+ASan and UBSan with default LeakSanitizer, and the original output
+oracles. The focused run exercised 76 allocation denials. All ten
+E06 instrumented executions passed independently. The unfiltered G03
+replay was active with 118 mode observations and no mismatches at this
+checkpoint. Performance waits for an explicit full-report review and a
+quiet host.
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
