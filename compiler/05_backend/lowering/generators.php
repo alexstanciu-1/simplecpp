@@ -1924,15 +1924,17 @@ final class lowered_generator
 		return true;
 	}
 
-	/** A copied weak capture or a weak view of a single strong local across replacement. */
+	/** A copied weak capture or a weak view of live shared frame slots. */
 	private function fits_weak_yield_frame(): bool
 	{
 		if ($this->contract->key_type !== null) return $this->fits_keyed_weak_yield_frame();
 		$weak_capture = $this->contract->capture_types === ['weak'];
 		$shared_capture = $this->contract->capture_types === ['shared'];
-		if ((!$weak_capture && !$shared_capture && $this->contract->capture_types !== []) || $this->contract->value_type !== 'weak'
+		$no_capture = $this->contract->capture_types === [];
+		$owner_counts = $weak_capture ? [0] : ($shared_capture ? [1] : [1, 2]);
+		if ((!$weak_capture && !$shared_capture && !$no_capture) || $this->contract->value_type !== 'weak'
 			|| $this->word_count() || $this->text_count() || $this->has_handles()
-			|| $this->owner_count() !== ($weak_capture ? 0 : 1) || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| !in_array($this->owner_count(), $owner_counts, true) || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if (!$weak_capture && self::weak_yield_local($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
@@ -1943,7 +1945,10 @@ final class lowered_generator
 				if ($active !== null && ($this->locals[$active - 1] ?? null) !== $step->target) return false;
 				$source = $step->source;
 				if ($source === null) continue;
-				if ($shared_capture && $source instanceof generator_owner_value && $source->slot === null) continue;
+				if ($source instanceof generator_owner_value) {
+					if ($shared_capture && $source->slot === null) continue;
+					if ($no_capture && !$source->require && self::weak_yield_local($source->slot)) continue;
+				}
 				if ($source instanceof generator_operation && !$source->arguments
 					&& $source->signature->owner_result() && $source->signature->output === 'shared') continue;
 			}

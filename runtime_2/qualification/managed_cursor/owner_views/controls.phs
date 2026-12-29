@@ -1,0 +1,8 @@
+function guarded_two_owners(): Iterator<weak<FrameOwner>> {
+    $first = new FrameOwner();
+    try {
+        yield weak($first);
+        $second = new FrameOwner();
+        yield weak($second);
+    } finally { echo "P|"; }
+}
