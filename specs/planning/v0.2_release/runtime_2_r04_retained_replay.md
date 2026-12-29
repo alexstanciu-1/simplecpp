@@ -60,3 +60,30 @@ XDEBUG_MODE=off python3 -B "$workers/check_text_grants.py" "$core" "$fresh_work"
 
 The focused R04 witnesses passed. Release-wide and dev002 qualification
 remain open.
+
+## Exact installed after-join replay
+
+Use the already activated Core SDK from the reviewed product. The
+qualifier accepts a detached SDK. It recovers the worker sources and
+publisher from the exact product commit into a disposable copy, requires
+the rebuilt publication and archive to match the original, then removes
+the worker sources before invoking the ordinary launcher.
+
+```bash
+XDEBUG_MODE=off python3 -B "$workers/check_join_delivery.py" "$core" \
+  --revision "$PRODUCT" --work "$AFTER_JOIN_EVIDENCE"
+```
+
+The receipt records the original SDK inventory, verified application
+LLVM and archive inputs, and the five outcome traces for each mode and
+wait policy. The observer uses AddressSanitizer on the rebuilt LLVM
+inputs, leak detection, and UBSan on the C observer. Use an environment
+that permits LeakSanitizer to inspect the process.
+
+With the staged Core compiler and packages from `5177c87b2`, the
+detached-copy run passed all four Debug/Release and sleep/active
+combinations. The first submitted error was delivered after reverse
+completion, the other errors were released once, and denial of the
+24-byte result allocation left the caller's prior result and committed
+segment writes intact. The SDK inventory stayed unchanged.
+[Exact after-join receipt](/tmp/scpp-r2-r04-after-join.Us2iBVVc/verified/report.json)

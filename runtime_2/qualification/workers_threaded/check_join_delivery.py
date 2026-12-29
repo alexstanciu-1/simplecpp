@@ -7,9 +7,16 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import sys
+import tarfile
 import tempfile
 
 from check import FIXTURE, installed_worker_links, instrument, run
+
+sys.path.insert(0, str(FIXTURE.parent))
+from support_replay import ROOT, VARIANTS, artifact_record, compiler_inputs, digest, git, package_info, stage_info, write_json
+from switch_rehearsal import tree, tree_identity
 
 THUNK = re.compile(
     r'(^define internal void @submit\.segment\.batch\.\d+\.job\.(\d+)'
@@ -94,11 +101,30 @@ def build_observed(stage, work, manifest, generated, sanitize):
     return executable
 
 
-def check(stage, work, sanitize):
-    stage = Path(shutil.copytree(stage, work / 'installation', symlinks=True))
-    run(['php8.5', stage / 'publish_text.php'])
-    run(['php8.5', stage / 'publish_worker_probe.php', '--activate'])
-    (stage / 'workers').rename(work / 'removed-sources')
+def restore_worker_sources(stage, work, revision):
+    source = work / 'candidate'
+    archive = work / 'worker-sources.tar'
+    with archive.open('wb') as output:
+        subprocess.run(['git', '-C', ROOT, 'archive', revision, 'runtime_2/workers',
+                        'runtime_2/publish_worker_probe.php'], stdout=output, check=True)
+    with tarfile.open(archive) as inputs:
+        inputs.extractall(source, filter='data')
+    shutil.copytree(source / 'runtime_2/workers', stage / 'workers', dirs_exist_ok=True)
+    shutil.copyfile(source / 'runtime_2/publish_worker_probe.php', stage / 'publish_worker_probe.php')
+    pinned = package_info(stage / 'runtime_2/worker-probe')
+    output = work / 'republished'
+    run(['php8.5', stage / 'publish_worker_probe.php', output])
+    if package_info(output) != pinned:
+        raise ValueError('Rebuilt worker archive does not match the installed publication')
+    return pinned
+
+
+def trace(result):
+    return dict(status=result.returncode, stdout=result.stdout.decode(), stderr=result.stderr.decode())
+
+
+def check_mode(stage, work, variant, sanitize, exact):
+    work.mkdir()
     app = work / 'consumer'
     app.mkdir()
     (app / 'module.json').write_text(json.dumps(
@@ -106,25 +132,26 @@ def check(stage, work, sanitize):
     shutil.copyfile(FIXTURE / 'join_delivery.phs', app / 'main.phs')
     worker = app / 'worker.phs'
     shutil.copyfile(FIXTURE / 'join_delivery_worker.phs', worker)
-    build = ['php8.5', stage / 'scpp', 'build', app]
+    build = ['php8.5', stage / 'scpp', 'build', *VARIANTS[variant], app]
     original = worker.read_text()
     worker.write_text(original.replace('return $cell[1];', 'throw new Exception("authored worker error");'))
     denied = run(build, check=False)
     assert denied.returncode and b'MT safety:' in denied.stderr, denied
     worker.write_text(original)
-    run(build)
-
-    product = app / '.scpp/debug/compiler/native/program'
-    sections = run(['readelf', '-d', product]).stdout
-    assert sections.count(b'(NEEDED)') == 1 and b'[libc.so.6]' in sections
-    generated = app / '.scpp/debug/compiler/generated'
+    built = run(build)
+    assert not built.stderr and len(built.stdout.splitlines()) == 1, built
+    product = Path(os.fsdecode(built.stdout.strip()))
+    artifacts = artifact_record(app, product, variant)
+    assert artifacts['needed'] == ['libc.so.6'], artifacts
+    generated = app / '.scpp' / variant / 'compiler/generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_text())
-    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
     executable = build_observed(stage, work, manifest, generated, sanitize)
     completion = b'complete:2\ncomplete:1\ncomplete:0\n'
+    waits = {}
+    sanitizer_options = ('halt_on_error=1:detect_leaks=1' if exact else
+                         os.environ.get('ASAN_OPTIONS', 'halt_on_error=1:detect_leaks=0'))
     for mode in ('sleep', 'active'):
-        env = {'SCPP_MT_WAIT': mode,
-               'ASAN_OPTIONS': os.environ.get('ASAN_OPTIONS', 'halt_on_error=1:detect_leaks=0')}
+        env = {'SCPP_MT_WAIT': mode, 'ASAN_OPTIONS': sanitizer_options, 'UBSAN_OPTIONS': 'halt_on_error=1'}
         regular = run([product], check=False, env=env)
         assert (regular.returncode, regular.stdout, regular.stderr) == (1, b'2:3:4|1:99', b'Segment index\n'), regular
         normal = run([product, 'success'], env=env)
@@ -141,14 +168,67 @@ def check(stage, work, sanitize):
             completion + rb'select:none\ngrow:after-all-completions\ninject:allocation:(\d+)\nallocation_failed\n',
             refused.stderr)
         assert allocation, refused
-        print(f'{mode}: completion 2→1→0, release 1/2 before selection 0, release 0 after reporting, '
+        waits[mode] = dict(ordinary_failure=trace(regular), ordinary_success=trace(normal),
+                           observed_failure=trace(failure), observed_success=trace(success),
+                           rejected_growth=trace(refused), rejected_bytes=int(allocation[1]))
+        print(f'{variant} {mode}: completion 2→1→0, release 1/2 before selection 0, release 0 after reporting, '
               f'post-join {int(allocation[1])}-byte allocation rollback', flush=True)
+    return dict(artifacts=artifacts, observed_executable=digest(executable), unsafe_worker=trace(denied), waits=waits)
+
+
+def check(sdk, work, sanitize, revision=None):
+    before = None
+    if revision:
+        inputs = compiler_inputs(revision)
+        object_format = git('rev-parse', '--show-object-format')
+        before = stage_info(sdk, 'core', inputs, object_format)
+        if 'worker-probe' not in before['defaults'] or any('error' in package for package in before['packages'].values()):
+            raise ValueError('Expected a verified Core SDK with ordinary worker activation')
+        initial_tree = tree(sdk)
+    stage = Path(shutil.copytree(sdk, work / 'installation', symlinks=True))
+    if revision:
+        provider = restore_worker_sources(stage, work, revision)
+        if provider != before['packages']['worker-probe']:
+            raise ValueError('The copied worker archive differs from the original SDK')
+    else:
+        run(['php8.5', stage / 'publish_text.php'])
+        run(['php8.5', stage / 'publish_worker_probe.php', '--activate'])
+        provider = package_info(stage / 'runtime_2/worker-probe')
+    (stage / 'workers').rename(work / 'removed-sources')
+    variants = VARIANTS if revision else ('debug',)
+    observations = {variant: check_mode(stage, work / variant, variant, sanitize, bool(revision))
+                    for variant in variants}
+    if revision and (tree(sdk) != initial_tree or before != stage_info(sdk, 'core', inputs, object_format)):
+        raise ValueError('The original Core SDK changed during qualification')
+    report = work / 'report.json'
+    witness_files = ('check_join_delivery.py', 'check.py', 'join_delivery.phs', 'join_delivery_worker.phs', 'observe_join.c')
+    write_json(report, dict(format='runtime-2-r04-after-join-v1', revision=revision, core=before,
+                            core_tree=tree_identity(initial_tree) if revision else None,
+                            worker=provider, sanitizers=sanitize, leak_check=bool(revision),
+                            observations=observations, sources={name: digest(FIXTURE / name) for name in witness_files},
+                            clang=run(['clang', '--version']).stdout.decode().strip()))
+    report.with_suffix('.sha256').write_text(f'{digest(report)}  {report.name}\n')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
     parser.add_argument('--sanitize', action='store_true')
+    parser.add_argument('--revision', help='exact product commit of an already activated Core SDK')
+    parser.add_argument('--work', type=Path, help='new directory for retained artifacts and traces')
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='scpp-installed-worker-join-') as name:
-        check(args.stage.resolve(), Path(name), args.sanitize)
+    if not __debug__:
+        parser.error('Qualification requires enabled assertions')
+    sdk = args.stage.resolve()
+    revision = git('rev-parse', '--verify', args.revision + '^{commit}') if args.revision else None
+    if revision and not args.work:
+        parser.error('Exact qualification requires --work for retained evidence')
+    if args.work:
+        work = args.work.resolve()
+        if work.is_relative_to(sdk) or sdk.is_relative_to(work):
+            parser.error('Use a new work directory separate from the SDK')
+        work.mkdir()
+        check(sdk, work, args.sanitize or bool(revision), revision)
+    else:
+        with tempfile.TemporaryDirectory(prefix='scpp-installed-worker-join-') as name:
+            check(sdk, Path(name), args.sanitize)

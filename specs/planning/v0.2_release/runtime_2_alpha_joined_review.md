@@ -4170,9 +4170,14 @@ its worker and cooperative lifecycle receipts. On exact Core and Wide
 `28cdabebd`, eight original builds, both worker modes with active and
 sleep waits, startup denial and retry, and timed cooperative delivery
 all passed. Removing the worker archive preserved the warm executable
-and manifest in each mode. The separate R04 after-join sanitizer and
-managed-text grant witnesses still need the final product pin.
+and manifest in each mode. The R04 after-join sanitizer witness now
+accepts an exact detached Core SDK. It passed Debug and Release with
+both waits on `5177c87b2`, with verified archive reproduction,
+submission-order failure delivery, exactly-once error release and
+post-join result allocation rollback. Re-run it and the managed-text
+grant witness on the final product.
 [Exact H03 report](/tmp/scpp-r2-h03-promotion.Lls99cXe/verified/report.json)
+· [Exact R04 after-join procedure](runtime_2_r04_retained_replay.md#exact-installed-after-join-replay)
 
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
