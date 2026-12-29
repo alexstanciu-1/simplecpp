@@ -95,11 +95,15 @@ stride and alignment one, and typed worker GEP over that record. Its source
 field update prints `1:1|0:7|1` on both backends. This verifies the physical
 contract for the one-byte type. The empty type remains separate.
 
-A decision about positive empty-record stride must choose whether to normalize
-the empty record itself or introduce qualified element storage distinct from its
-ordinary value layout. Normalizing the record changes its size and nested field
-offsets. A collection-only representation must identify its stride and address
-projection consistently for buffer operations, segments, and nested elements.
-Keep the exact unique allocation rule and detached ordinary record publication
-separate. This evidence changes no layout or provider contract.
+## Alpha layout decision
+
+Alpha uses size one and alignment one wherever an empty record is stored.
+Use the same canonical LLVM type for standalone values, embedded fields,
+buffer elements, and worker segment projection. Publish the matching element
+stride and alignment through the existing descriptor path. Qualification must
+cover local layout queries, adjacent embedded fields, vector and hash storage,
+checked worker bounds, aliasing and rollback. The exact unique allocation rule
+already reserves the byte. The decision does not extend detached ordinary
+record export admission. Implementation and replay are pending.
+
 [Focused reproducer](../../runtime_2/qualification/workers_threaded/check_empty_stride.py)

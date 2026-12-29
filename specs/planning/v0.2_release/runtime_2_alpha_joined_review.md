@@ -2070,6 +2070,27 @@ provider input before replacing the warm build, and recovery after restoring
 the source. General managed and detached sparse layouts remain open.
 [Installed sparse qualifier](../../../runtime_2/qualification/sparse/check_installed.py)
 
+On `a3fe76598`, R04 borrows scalar-only payload-enum vectors through their
+existing typed record layout and ordinary read leases. The relocated worker
+SDK matches native for 12 runs across Debug, Release, active and sleep waits.
+The focused witness covers cardinality, overlapping readers, an empty tail,
+and a late bounds failure that preserves the prior result vector and leaves
+the earlier writer undispatched. It exercises grants and counts. Enum value
+inspection in workers, mutable vector grants, hash grants and managed enum
+payloads remain separate. Alpha uses one-byte, byte-aligned empty records
+throughout storage. The standalone, embedded, collection and worker layout
+changes are in progress.
+[Read-only enum segment qualifier](../../../runtime_2/qualification/workers_threaded/check_read_enum.py)
+[Empty-record layout decision](../runtime_2_worker_inline_record_parity.md#alpha-layout-decision)
+
+A fresh packed Wide and cooperative SDK staged from `a3fe76598` passes the
+original and boxed twelve-module smoke cases in Debug and Release after
+relocation and publisher source detachment. Both build modes use LLVM for the
+application and select the expected module archives. The sparse receipt and
+cooperative scheduler remain present in the same installation. A staging
+attempt with an incomplete Webview include path left the destination absent.
+[Wide selection qualifier](../../../runtime_2/qualification/wide_selection/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
