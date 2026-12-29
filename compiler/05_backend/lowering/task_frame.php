@@ -20,6 +20,8 @@ final class lowered_task_frame_plan
 	public private(set) array $buffer_inputs = [];
 	/** @var array<string,lowered_projection> */
 	public private(set) array $projections = [];
+	/** @var array<string,lowered_projection> Caller storage is borrowed on resume. */
+	public private(set) array $output_projections = [];
 	/** @var array<int,array{resume:int,child:?int,cleanup:list<lowered_cleanup_local>}> */
 	public private(set) array $suspensions = [];
 	public private(set) int $size = 56;
@@ -42,6 +44,7 @@ final class lowered_task_frame_plan
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
 		$buffer_records = [];
 		$frame_records = [];
+		$record_output = $body->signature->record_result && $body->signature->direct_task_staging();
 		foreach ($body->signature->inputs as $index => $mode) {
 			$type = $body->signature->parameter_types[$index] ?? null;
 			$record = $body->layouts[$type] ?? null;
@@ -152,6 +155,9 @@ final class lowered_task_frame_plan
 					$frame_records[$step->result->name] = true;
 				} elseif (isset($buffer_records[$step->base->type]['fields'][$step->index], $this->places[$step->base->name])) {
 					$this->projections[$step->result->name] = $step;
+				} elseif (($record_output && $step->base->name === 'result')
+					|| isset($this->output_projections[$step->base->name])) {
+					$this->output_projections[$step->result->name] = $step;
 				}
 			}
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;

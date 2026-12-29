@@ -1039,7 +1039,8 @@ final class Llvm2_Renderer
 			return "  store $type zeroinitializer, ptr %{$step->slot->name}\n";
 		}
 		if ($step instanceof lowered_projection) {
-			if (isset($this->function->task_frame?->projections[$step->result->name])) return '';
+			$task = $this->function->task_frame;
+			if (isset($task?->projections[$step->result->name]) || isset($task?->output_projections[$step->result->name])) return '';
 			return $this->record_projection($step);
 		}
 		if ($step instanceof lowered_method_binding) {

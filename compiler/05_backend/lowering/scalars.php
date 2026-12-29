@@ -355,7 +355,8 @@ final class Scalar_Lowering
 		if ($staged_task_scalar && !lowered_layout::carrier_layout_name($output)) {
 			throw new \LogicException('Expected a split scalar layout for a staged task result');
 		}
-		$staged_task_record = $inline_task_record || ($task?->cooperative_checked_nullable_int ?? false);
+		$staged_task_record = $inline_task_record || ($task?->cooperative_checked_nullable_int ?? false)
+			|| ($task?->cooperative_checked_unique ?? false);
 		if ($staged_task_record && (!$task_slot || !$record_result || (!$optional_record && !$result instanceof record_type_definition))) {
 			throw new \LogicException('Expected a typed aggregate layout for a staged task result');
 		}

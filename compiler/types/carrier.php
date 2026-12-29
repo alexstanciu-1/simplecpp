@@ -792,6 +792,13 @@ final class aggregate_result_type_definition extends result_type_definition
 		return [type_registry::RECORD_RESULT_HEADER];
 	}
 
+	/** The cooperative slice uses the existing checked, source-only unique carrier. */
+	public function supports_cooperative_unique_result(): bool
+	{
+		return $this->family === 'result' && self::authored_unique($this->family, $this->payload_type)
+			&& async_task_binding::cooperative_words();
+	}
+
 	/** STATIC METHODS */
 	/** Intern by protocol and exact success type without keeping old revisions alive. */
 	public static function of(string $family, type_definition $payload): self

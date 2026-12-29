@@ -12,7 +12,8 @@ final class async_task_binding
 	/** CONSTRUCTOR */
 	public function __construct(string $identity, public private(set) bool $cooperative_split_scalar = false,
 		public private(set) bool $cooperative_checked_nullable_int = false, public private(set) bool $cooperative_shared_or_weak = false,
-		public private(set) bool $cooperative_inline_record = false, public private(set) bool $cooperative_collection = false)
+		public private(set) bool $cooperative_inline_record = false, public private(set) bool $cooperative_collection = false,
+		public private(set) bool $cooperative_checked_unique = false)
 	{
 		$this->identity = $identity;
 	}
@@ -131,7 +132,10 @@ trait composed_async_task
 			if (!$this instanceof nullable_record_type_definition || !$this->payload_type instanceof record_type_definition) return null;
 			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_inline_record: true);
 		}
-		if ($payload->cooperative_checked_nullable_int
+		if ($this instanceof aggregate_result_type_definition && $this->supports_cooperative_unique_result()) {
+			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_checked_unique: true);
+		}
+		if ($payload->cooperative_checked_unique || $payload->cooperative_checked_nullable_int
 			|| (($payload->cooperative_shared_or_weak || $payload->cooperative_collection)
 				&& !type_registry::HAS_ASYNC_FRAMES)) return null;
 		if ($payload->cooperative_split_scalar && !type_registry::HAS_ASYNC_FRAMES) {

@@ -378,6 +378,79 @@ def check_nullable_record_delivery(launcher, project, wait_probe, allocations, p
             observe(mode, b'F|R|C|' + retired + wait_failed, delay * 2 + relay_delay, 'third')
 
 
+
+def check_checked_unique_delivery(launcher, project, wait_probe, allocations, profile, flags, archive, pin):
+    native = installed_build(launcher, project, *flags)
+    check_manifest(project, profile, archive, pin, sdk=launcher.parent)
+    generated = project / f'.scpp/{profile}/compiler/generated'
+    sources = json.loads((generated / 'llvm-manifest.json').read_text())['sources']
+    carrier = 'result<unique<Ticket>>'.encode().hex()
+    layout = f'%ir_result_record_Q_unique_{carrier} = type {{ i64, ptr, ptr }}'
+    for name in ('main.phs', 'producer.phs'):
+        unit = sources.get(name) or sources[f'async-checked-unique/{name}']
+        assert layout in (generated / unit).read_text(), (profile, unit)
+
+    delay = b'clock_nanosleep:0.001000000\n'
+    relay_delay = b'clock_nanosleep:0.002000000\n'
+    prior = b'90|D90'
+    moved = b'D90success|7|D7'
+    empty = b'D90success|empty|'
+    returned = b'returned|Exception|error:1|E1|' + prior
+    caught = b'caught:2|E2|' + prior
+    escaped = b'caught:3|E3|' + prior
+    replaced = b'caught:4|E4|' + prior
+    report = struct.Struct('@NNN')
+
+    def observe(mode, stdout, stderr, fault='real'):
+        result = run(native, *(['mode'] * mode), env={
+            'LD_PRELOAD': f'{allocations}:{wait_probe}', 'SCPP_WAIT_MODE': fault,
+        })
+        calls, denied, live = report.unpack(result.stderr[-report.size:])
+        assert calls and not denied and not live, (profile, mode, result)
+        assert (result.stdout, result.stderr[:-report.size]) == (stdout, stderr), (profile, mode, fault, result)
+
+    direct = b'F|R|'
+    relay = b'F|R|C|A|'
+    outcomes = (
+        direct + moved, direct + returned, direct + empty, direct + b'D7' + caught,
+        direct + b'E1|' + caught, direct + escaped, direct + moved, direct + returned,
+        relay + moved, relay + returned, relay + empty, direct + b'D7C|A|' + caught,
+        direct + b'E1|C|A|' + caught, relay + escaped, relay + b'D7' + replaced, relay + b'E1|' + replaced,
+    )
+    for mode, output in enumerate(outcomes):
+        observe(mode, output, delay * 2 + (relay_delay if mode >= 8 else b''))
+    observe(16, b'4noD4', delay)
+
+    wait_failed = b'runtime_2 cooperative wait failed|' + prior
+    for mode in (0, 1, 8, 9):
+        retired = b'D7' if mode % 8 == 0 else b'E1|'
+        observe(mode, wait_failed, delay, 'first')
+        observe(mode, b'F|' + retired + wait_failed, delay * 2, 'late')
+        if mode >= 8:
+            observe(mode, b'F|R|C|' + retired + wait_failed, delay * 2 + relay_delay, 'third')
+
+
+def check_checked_unique_admission(launcher, work):
+    project = work / 'checked-unique-admission'
+    project.mkdir()
+    module = {'name': 'checked-unique-admission', 'entry': 'main.phs',
+              'sources': ['main.phs', 'producer.phs'], 'general_api': True}
+    (project / 'module.json').write_text(json.dumps(module))
+    shutil.copyfile(ROOT / 'checked_unique_result' / 'producer.phs', project / 'producer.phs')
+    for source, diagnostic in (
+        ('$r = async_wait(attempt(false)); take($first) = $r; take($second) = $r;',
+         b'Move-only result may already be consumed: r'),
+        ('async function forbidden():result<unique<Ticket>> { $r = await attempt(false); return $r; }',
+         b'Forward a named move-only result with return move($r)'),
+        ('async function forbidden():result_or_bool<unique<Ticket>> { return new Ticket(); }',
+         b'Unique results require a synchronous source-defined free function'),
+        ('async function forbidden<T>(T $value):result<unique<Ticket>> { return new Ticket(); }',
+         b'Generic free functions are synchronous and cannot return by reference'),
+    ):
+        (project / 'main.phs').write_text(source + '\n')
+        rejected(launcher, project, diagnostic)
+
+
 def check_delivery(launcher, work, full, archive, pin):
     nullable_integer = work / 'nullable-int-result'
     shutil.copytree(ROOT / 'nullable_int_result', nullable_integer)
@@ -391,6 +464,9 @@ def check_delivery(launcher, work, full, archive, pin):
     shutil.copytree(ROOT / 'inline_record_results', records)
     optional_records = work / 'nullable-record-results'
     shutil.copytree(ROOT / 'nullable_record_results', optional_records)
+    checked_unique = work / 'checked-unique-results'
+    shutil.copytree(ROOT / 'checked_unique_result', checked_unique)
+    check_checked_unique_admission(launcher, work)
     wait_probe = work / 'scalar-result-waits.so'
     allocations = work / 'owner-result-allocations.so'
     run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
@@ -413,6 +489,7 @@ def check_delivery(launcher, work, full, archive, pin):
         check_owner_delivery(launcher, owners, wait_probe, allocations, profile, flags, archive, pin)
         check_inline_record_delivery(launcher, records, wait_probe, allocations, profile, flags, archive, pin)
         check_nullable_record_delivery(launcher, optional_records, wait_probe, allocations, profile, flags, archive, pin)
+        check_checked_unique_delivery(launcher, checked_unique, wait_probe, allocations, profile, flags, archive, pin)
         print(f'{profile}: installed scalar and managed delivery and suspending finally passed at {pin.strip()}.')
 
 

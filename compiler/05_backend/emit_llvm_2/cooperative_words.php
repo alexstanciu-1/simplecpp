@@ -159,6 +159,7 @@ IR;
 		if ($this->function->signature->direct_task_staging()) {
 			$output = $this->function->signature->record_result ? '%result' : '%out';
 			$text .= "  $output = load ptr, ptr %output.slot\n";
+			foreach ($this->function->task_frame->output_projections as $projection) $text .= $this->record_projection($projection);
 		}
 		$plan = $this->function->task_frame;
 		foreach ($this->function->signature->inputs as $index => $mode) {

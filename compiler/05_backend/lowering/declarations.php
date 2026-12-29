@@ -750,10 +750,18 @@ final class Lowered_Declarations
 			$unique_transport = Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_unique($optional->family, $type)
 				? 'authored-unique-results' : null;
 			if ($unique_transport !== null && isset($fields['error'])) $checked_result_service = $unique_transport;
+			$cooperative_slot = null;
+			if ($optional->supports_cooperative_unique_result()) {
+				if ($checked_result_service !== 'authored-unique-results'
+					|| $fields !== ['present' => 'i64', 'payload' => 'unique', 'error' => 'exception']) {
+					throw new \LogicException('Unqualified cooperative checked unique result layout');
+				}
+				$cooperative_slot = new lowered_slot_layout(24, 8);
+			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
 				checked_result_service: $checked_result_service, aggregate_transport_service: $unique_transport,
-				sentinel_result_service: $sentinel_result_service);
+				sentinel_result_service: $sentinel_result_service, cooperative_record_slot: $cooperative_slot);
 		}
 		$payload = $this->collect_layout($type, $layouts);
 		$reserved = nullable_record_type_definition::reserved_owner($type);

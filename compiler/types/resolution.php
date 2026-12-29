@@ -162,10 +162,16 @@ final class Type_Resolution
 			if ($function->returns_reference) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a by-value return');
 			}
-			if (aggregate_result_type_definition::authored_unique($type->family, $type->payload_type)
-				&& ($function->is_async || $function->generic_parameters || $function->exported
-					|| $function->parent instanceof ast_record_declaration || $function->optional_body() === null)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique results require a synchronous source-defined free function');
+			if (aggregate_result_type_definition::authored_unique($type->family, $type->payload_type)) {
+				$cooperative = $type->supports_cooperative_unique_result();
+				if (($function->is_async && (!$cooperative || $function->parent instanceof ast_method_owner))
+					|| $function->generic_parameters || $function->exported
+					|| $function->parent instanceof ast_record_declaration || $function->optional_body() === null) {
+					$message = $function->is_async && $cooperative
+						? 'Unique results require a private non-generic source-defined free function'
+						: 'Unique results require a synchronous source-defined free function';
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), $message);
+				}
 			}
 		}
 		if ($type !== null) return $type;
