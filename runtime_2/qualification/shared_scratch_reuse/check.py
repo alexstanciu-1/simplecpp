@@ -70,15 +70,15 @@ def reused_backing(ir):
     right = re.search(r'br i1 [^\n]+, label %(rhs\d+), label %false\d+\n\1:\n[^\n]*call i64 %eq1', ir)
     assert right is not None, ir
 
-    reservations = re.findall(r' = alloca i8, i64 (%[^,]+), align 8', ir)
-    assert len(reservations) == 3, ir
-    assert sum(width.endswith('.max') for width in reservations) == 1, reservations
+    fixed_slots = re.findall(r' = alloca (?:i8, i64 24|\[24 x i8\]), align 8', ir)
+    assert len(fixed_slots) == 3, ir
+    assert not re.search(r' = alloca i8, i64 %', ir), ir
 
 
 def check_bounds(sdk, app, mode, work, entry):
     script = HERE.parent / 'composition_plan.php'
     plan = json.loads(run(['php', script, sdk, app, work / (mode + '-plan'), mode]))['plans']['Duo::probe']
-    assert plan['scratch_places'] == 4 and plan['scratch_limits'] == {'0': 672, '1': 672}, plan
+    assert plan['scratch_places'] == 5 and plan['scratch_limits'] == {'0': 1952}, plan
     call = r'call i64 @' + re.escape(plan['symbol']) + r'\(ptr @physical.string, ptr @physical.string,'
     assert re.search(call, entry), 'The actual caller must supply the verified text descriptor to both binders'
     descriptor = re.search(r'^@physical\.string = private constant %physical \{i64 (\d+), i64 (\d+),', entry, re.M)
@@ -123,7 +123,10 @@ def verify(sdk, work):
         counted(short, mode, work)
         assert run([build(overlap)]) == b'true'
         ir = probe_ir(application_ir(overlap, mode))
-        assert '%scratch.' not in ir and len(re.findall(r' = alloca i8, i64 %s', ir)) == 2, ir
+        places = re.findall(r'(%s\d+) = alloca \[24 x i8\], align 8', ir)
+        assert '%scratch.' not in ir and len(places) == 2, ir
+        assert re.search(r'call i64 @fn_g\.[^\n]*compare\(ptr %d0, ptr %eq0, ptr '
+                         + re.escape(places[0]) + ', ptr ' + re.escape(places[1]) + ',', ir), ir
 
 
 if __name__ == '__main__':

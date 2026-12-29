@@ -13,13 +13,18 @@ from check import MATRIX, application_ir, probe_ir, project, rollback, run
 
 
 def original_projects(work):
-    wanted = {'presence_mixedUse/empty,?Box', 'presence_mixedUse/live,?Box'}
+    wanted = {
+        'presence_mixedUse/empty,?Box': 'return_empty',
+        'presence_mixedUse/live,?Box': 'return_live',
+        'presence_left/live,Box': 'compare_left',
+        'presence_self/empty,?Box': 'compare_self',
+    }
     projects = {}
     for line in run(['php', MATRIX, '--inventory']).splitlines():
         case = json.loads(line)
         if case['kind'] != 'case' or case['suite'] != 'presence' or case['id'] not in wanted:
             continue
-        name = case['id'].split('/')[1].split(',')[0]
+        name = wanted[case['id']]
         app = work / name
         app.mkdir()
         source = case['source'].encode()
@@ -27,7 +32,7 @@ def original_projects(work):
         (app / 'main.phs').write_bytes(source)
         (app / 'module.json').write_text(case['manifest'])
         projects[name] = app
-    assert projects.keys() == {'empty', 'live'}, projects
+    assert projects.keys() == set(wanted.values()), projects
     return projects
 
 
@@ -111,6 +116,7 @@ def verify(sdk, work):
 
         for app in originals.values():
             assert run([build(app)]) == b''
+            probe_ir(application_ir(app, mode))
         executable = build(receiver)
         assert run([executable]) == b'armed|drop2|finally|1|23|drop1|'
         ir, failures = inspect(sdk, receiver, mode, work)
