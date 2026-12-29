@@ -3724,26 +3724,35 @@ final class Preparation
 		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
-	/** A selected regex row can use a copyable, owned environment in source locals and free-function results. */
-	private static function prepare_owned_regex_captures(ast_expression $value, type_definition $destination): void
+	/** A selected regex row can use a copyable environment in source locals and function results. */
+	private static function prepare_owned_regex_captures(ast_expression $value, type_definition $destination,
+		bool $requires_shared_capture = false): void
 	{
 		if (!$value instanceof ast_lambda_expression || !$destination instanceof owned_callable_type
 			|| $value->source()->flavor !== flavor::php) return;
 		$identity = Library_Regex_Callback::signature_identity($destination->signature);
 		if ($identity !== null && $value->root()->type_availability->has_php_regex_callback_row($identity)) {
-			self::prepare_regex_captures($value);
+			self::prepare_regex_captures($value, $requires_shared_capture);
 		}
 	}
 
 	/** Mark the exact typed regex row with the qualified by-value capture fields. */
-	private static function prepare_regex_captures(ast_lambda_expression $lambda): void
+	private static function prepare_regex_captures(ast_lambda_expression $lambda, bool $requires_shared_capture = false): void
 	{
 		$type = $lambda->type_def();
 		if ($lambda->captures === [] || $type->borrows_receiver
 			|| Library_Regex_Callback::signature_identity($type->signature) === null) return;
+		$has_shared_capture = false;
 		foreach ($lambda->captures as $capture) {
-			if ($capture->by_reference || !in_array($capture->type_def(), [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) return;
+			if ($capture->by_reference) return;
+			$field = $capture->type_def();
+			if (in_array($field, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) continue;
+			if (!$field instanceof shared_record_type_definition || !$field->required
+				|| $field->payload->declaration->kind !== record_kind::class_type
+				|| $field->payload->polymorphic() || $field->payload->exception_descendant()) return;
+			$has_shared_capture = true;
 		}
+		if ($requires_shared_capture && !$has_shared_capture) return;
 		$lambda->settle_regex_capture_snapshot();
 	}
 
@@ -4685,8 +4694,9 @@ final class Preparation
 		}
 		$this->value($value, destination: $result);
 		$conversion = $this->prepared_return_conversion($value, $result);
-		if ($this->enclosing_lambda === null && $this->owner->parent->parent instanceof ast_file_node) {
-			self::prepare_owned_regex_captures($value, $result);
+		if ($this->enclosing_lambda === null) {
+			self::prepare_owned_regex_captures($value, $result,
+				requires_shared_capture: !($this->owner->parent->parent instanceof ast_file_node));
 		}
 		return $conversion;
 	}

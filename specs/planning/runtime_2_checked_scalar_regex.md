@@ -411,12 +411,22 @@ and uses plain numbered captures. This route also works with earlier
 verified regex table archives. Contextual and declared PHP callback
 table literals reuse the existing owned by-value capture preparation.
 
+A PHP method can return a qualified regex callable whose environment
+captures a required non-polymorphic shared class handle by value.
+To capture its current instance, the method first obtains an owning
+local with `$receiver Receiver = $this` and captures that local. The
+existing callable environment retains the shared control until the
+last callable copy retires. Direct `$this` use in an arrow and
+explicit `use (&$local)` captures produce borrowed environments.
+The native and installed preg argument gates reject both borrowed
+forms, and the owned return gate rejects a borrowed receiver.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
 | Capabilities | The pinned grapheme provider. |
-| Replacement | Borrowed and receiver captures, other capture shapes, and additional construction sites. |
+| Replacement | Other capture shapes and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

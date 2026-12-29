@@ -1,0 +1,8 @@
+$counter = 0;
+$out = "";
+take($out, $ok) = preg_replace_callback("/a/", function(vector<string> $row) use (&$counter): string {
+    ++$counter;
+    return $row[0];
+}, "a");
+echo $out;
+return 0;

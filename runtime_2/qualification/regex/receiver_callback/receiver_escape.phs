@@ -1,0 +1,10 @@
+class BorrowedReceiver {
+    private string $prefix = ">";
+    public function callback(): function<string(vector<string>)> {
+        return fn($row) => $this->prefix . $row[0];
+    }
+}
+$owner = new BorrowedReceiver();
+$callback = $owner->callback();
+echo $callback(["a"]);
+return 0;
