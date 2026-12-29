@@ -2290,6 +2290,15 @@ or fallback inputs.
 [Nullable int qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_int_inputs.py) ·
 [Nullable Boolean qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_bool_inputs.py)
 
+
+At `ea8692831`, nullable float input uses its ordinary two-word aggregate
+and the same typed capture path as nullable int and Boolean. Joined source
+`3f2b85491` matches both native previews in 18 cases per installed build,
+including absence, negative zero, positive zero, a nonzero fraction,
+direct and relayed real suspension, and prelaunch and finalizer failures.
+Both earlier nullable carrier qualifiers pass on the same relocated SDK.
+[Nullable float qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_float_inputs.py)
+
 ## Alpha selector compatibility decision
 
 Alpha supports selector catalog consumers written in Simple C++ and built
@@ -2298,15 +2307,32 @@ caller API are an intentional Alpha compatibility change. The proposed
 native bridge is superseded. The preview catalog and native witnesses
 remain the reference for selected values, field order, and failures.
 
-The first witness ports one existing selected JSON consumer, reuses its
-selector definitions, and calls the catalog from a detached installed
-archive with the original provider source absent. Qualify allowed and
-failed input against the preview before marking this slice covered.
+The first witness at `3f2b85491` ports the existing Customer selected JSON
+consumer. Its qualification generator takes the unchanged selector and emits
+an ordinary `project_customer(const string&): result<mixed>` library. The
+normalized plan matched preview byte for byte with digest
+`c790628523d1184f7e5f8819f793b3ab0b02ad8082421ba62f1302f890111961`.
+The relocated packed and cooperative SDK reproduced the detached publication
+`ee25e2da279e8b6f8ad21f9cb33851b6da96ae6c71cbc79375fb614cdee1666e`
+and Customer archive
+`7b94069096b0f6649c3b9f6141fde98d6777b9a35701c4e4caf9668d4b68bd63`.
+The consumer builds after removal of model and provider sources with LLVM
+inputs and libc linkage. Both installed modes matched 27 preview outcomes,
+including 21 checked messages, byte offsets and paths and preservation of
+the prior destination. Runtime 2 retains the pull reader's source file and
+line for those errors. Preview returns an empty file and line zero. Damaged
+archive rejection and restoration passed at the same pin.
+[Customer qualifier and artifact inventory](../../../runtime_2/qualification/selector_customer/README.md)
 
-The remaining Simple C++ selector work includes the other selected decode
-shapes, selected encode, typed traversal, and row binding. Track each
-capability against the preview semantics for null and omission, ordering,
-repeated owners, error propagation, and rollback as applicable. Ordinary
+| Simple C++ selector capability | Alpha evidence and remaining work |
+| --- | --- |
+| Catalog publication | The Customer witness uses ordinary installed archive publication and an internal qualification generator. Qualify the normal manifest generator lifecycle and artifact recovery with an unchanged selector source. |
+| Selected decode | Customer strings, integers, Boolean, objects and ordered arrays are covered. Qualify other schema shapes, nullable selected fields and typed projection access. |
+| Selected encode | Match generated selection order, absent values, empty sequences and checked failure on authored Simple C++ models. |
+| Typed traversal | Match selector order and occurrence identity for repeated owners. Qualify the Simple C++ callback and lifetime contract. |
+| Row binding | Match parent and element indices, retained scalar values and rollback of rows, cells and sequences on failure. |
+
+Ordinary
 `json_decode_as` still takes a concrete data record. Both targets reject a
 vector as the root type and accept supported vector fields within records.
 [Preview selector catalog](../../selector_writers.md) ·
