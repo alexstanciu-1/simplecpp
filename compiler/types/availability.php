@@ -348,6 +348,13 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-cursor-decode');
 	}
 
+	/** The installed reader's default constructs fresh state through the existing factory. */
+	public function json_pull_reader_default(record_type_definition $type): ?library_function
+	{
+		$factory = $this->runtime_json_pull_reader['json_pull_reader_create'][1] ?? null;
+		return $factory?->return_type_def() === $type ? $factory : null;
+	}
+
 	public function json_pull_reader_operation(type_definition $type, string $method): ?runtime_function
 	{
 		$binding = $this->runtime_json_pull_reader['json_reader_' . $method][0] ?? null;

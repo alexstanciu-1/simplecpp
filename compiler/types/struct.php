@@ -463,8 +463,11 @@ final class record_type_definition extends inheritable_type_definition implement
 			if ($parameter instanceof ast_field_parameter) $field_inputs[$parameter->short_name] = true;
 		}
 		$state = record_layout_state::ready;
+		$availability = $this->declaration->root()->type_availability;
 		foreach ($this->declaration->fields as $field) {
 			try {
+				$inert_default = false;
+				$default_factory = null;
 				if ($this->declaration->is_readonly && !$field->is_readonly) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'Readonly class requires readonly trait field: ' . $field->short_name);
 				}
@@ -505,8 +508,12 @@ final class record_type_definition extends inheritable_type_definition implement
 						&& $type === ($this->declaration->generic_arguments[$field->type_reference->name] ?? null);
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
+					if ($field->initializer === null && !$this->declaration->is_restricted_union) {
+						$inert_default = Library_Inline_Record::installed_json_parse_diagnostic($type, $availability);
+						$default_factory = $availability->json_pull_reader_default($type);
+					}
 					if (!isset($field_inputs[$field->short_name]) && !$type->requires_constructor_inputs()) $constructor?->require_access($this->declaration, $field->type_reference);
-					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_inline_field_initializer()
+					if (!$data_input && !isset($field_inputs[$field->short_name]) && !$inert_default && $default_factory === null && $type->requires_inline_field_initializer()
 						&& (!isset($this->declaration->methods['__construct']) || $type->declaration instanceof ast_payload_enum_declaration)) {
 						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 							'Inline field requires a zero-argument constructor: ' . $type->name);
@@ -555,7 +562,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				}
 				$bytes += $field_bytes;
 				$storage = Value_Storage::member($storage, $type, instance_field: true);
-				$field->settle_type($type);
+				$field->settle_type($type, $default_factory, $inert_default);
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
 			}

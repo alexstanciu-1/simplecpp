@@ -36,6 +36,9 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** Prepared fact: true when a direct constructor write or data argument must supply this subobject. */
 	public private(set) bool $deferred = false;
 
+	/** Prepared fact: verified factory for a field default, or null for ordinary construction. */
+	public private(set) ?library_function $default_factory = null;
+
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
 	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
@@ -55,10 +58,12 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 
 	/** METHODS */
 	/** Publish the resolved field type, or release the previous generation’s type on invalidation. */
-	public function settle_type(?type_definition $type): void
+	public function settle_type(?type_definition $type, ?library_function $default_factory = null, bool $inert_default = false): void
 	{
 		$this->type_def = $type;
-		$this->deferred = $type instanceof record_type_definition && $type->requires_inline_field_initializer();
+		$this->default_factory = $default_factory;
+		$this->deferred = $type instanceof record_type_definition && !$inert_default && $default_factory === null
+			&& $type->requires_inline_field_initializer();
 	}
 
 	public function type_def(): type_definition

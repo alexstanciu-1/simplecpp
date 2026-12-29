@@ -523,8 +523,11 @@ trait Lowered_Records
 			} elseif ($field->type_def() instanceof record_type_definition) {
 				$nested = $field->type_def();
 				if ($field->deferred) continue;
-				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, [], $heap, $arm_inline_fields);
-				else {
+				if ($field->default_factory !== null) {
+					$this->function->define(scalar_opcode::call, [], Scalar_Lowering::library_signature($field->default_factory), $place);
+				} elseif (($constructor = $nested->constructor()) === null) {
+					$this->initialize_fields($place, $nested, [], $heap, $arm_inline_fields);
+				} else {
 					if ($arm_inline_fields) $this->arm_ordered_inline_fields($place);
 					$this->scoped(function () use ($nested, $place, $constructor) {
 						$signature = $this->signatures[spl_object_id($constructor)];
