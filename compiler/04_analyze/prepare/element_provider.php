@@ -180,7 +180,7 @@ final class Element_Provider
 		$shared_value = $value instanceof shared_record_type_definition && $value->required;
 		$qualified = match ($family) {
 			'vector' => $shared_value,
-			'hash' => ($shared_value && $key === type_string::instance())
+			'hash' => ($shared_value && in_array($key, [type_string::instance(), type_uint32::instance()], true))
 				|| ($value === type_string::instance() && $key instanceof shared_record_type_definition
 					&& $key->required && $key->has_hash_policy())
 				|| self::managed_hash_reset($value, $key),
