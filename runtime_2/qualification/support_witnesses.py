@@ -3,6 +3,7 @@
 import hashlib
 import importlib
 import json
+import re
 from pathlib import Path
 import runpy
 import shutil
@@ -47,6 +48,23 @@ def declarative(ctx, profile, name, source, expectation, origin, *, modules=(), 
     return [ctx.reject(name, profile, mode, app, expectation, reference=origin, regex=regex) for mode in MODES]
 
 
+def arity_bodies(observation, app, variant):
+    from support_composition import SHARED_DEFINITION
+
+    if observation['state'] != 'observed':
+        return
+    generated = app / '.scpp' / variant / 'compiler/generated'
+    manifest = json.loads((generated / 'llvm-manifest.json').read_text())
+    body = '\n'.join((generated / manifest['sources'][source]).read_text()
+                     for source in observation['artifacts']['llvm_units'])
+    shared = [symbol for linkage, symbol, _ in SHARED_DEFINITION.findall(body)
+              if 'available_externally' not in linkage.split()]
+    concrete = re.findall(r'^define [^\n@]*@(fn_\w+_internal_7_generic_internal_\w+)\(', body, re.M)
+    observation.update(shared_bodies=sorted(shared), concrete_bodies=sorted(concrete))
+    if len(shared) != 6 or len(set(shared)) != 6 or concrete:
+        observation.update(state='failed', reason='Expected six shared bodies and no concrete generic definitions')
+
+
 def arity(ctx, row, profile):
     script = RELEASE / 'arity.py'
     cases = runpy.run_path(str(script))
@@ -59,6 +77,7 @@ def arity(ctx, row, profile):
         app = prepare(variant + '-retained', revisions[0][1], revisions[0][2])
         expected = one_output(cases['OUTPUT'])
         original = ctx.execute('initial', profile, variant, app, expected, reference=reference(script))
+        arity_bodies(original, app, variant)
         if original['state'] != 'observed':
             results.append(original)
             continue
@@ -82,19 +101,29 @@ def arity(ctx, row, profile):
                 continue
             warm = ctx.execute(label + '-warm', profile, variant, app, expected, reference=reference(script))
             clean = ctx.execute(label + '-fresh', profile, variant, fresh, expected, reference=reference(script))
+            arity_bodies(warm, app, variant)
+            arity_bodies(clean, fresh, variant)
             results.extend((warm, clean))
             if warm['state'] == clean['state'] == 'observed':
-                same = warm['artifacts']['llvm_units'] == clean['artifacts']['llvm_units']
+                units = warm['artifacts']['llvm_units']
+                same = units == clean['artifacts']['llvm_units']
+                caller_unchanged = units['app/main.phs'] == original['artifacts']['llvm_units']['app/main.phs']
+                restored = label == 'restored'
                 results.append(ctx.case(label + '-llvm-equivalence', [profile], variant,
-                                        state='observed' if same else 'failed', retained_and_fresh_llvm_equal=same))
+                                        state='observed' if same and caller_unchanged == restored else 'failed',
+                                        retained_and_fresh_llvm_equal=same, caller_matches_original=caller_unchanged))
         if kept:
             (app / 'records.phs').write_text(revisions[0][1])
             (app / 'main.phs').write_text(revisions[0][2])
             recovered = ctx.execute('restored-after-denials', profile, variant, app, expected, reference=reference(script))
+            arity_bodies(recovered, app, variant)
             if recovered['state'] == 'observed':
-                same = recovered['artifacts']['executable'] == original['artifacts']['executable']
-                recovered['retained_executable_equal'] = same
-                if not same:
+                rebuilt = recovered['artifacts']
+                previous = original['artifacts']
+                same = rebuilt['executable'] == previous['executable']
+                same_llvm = rebuilt['llvm_units'] == previous['llvm_units']
+                recovered.update(retained_executable_equal=same, retained_llvm_equal=same_llvm)
+                if not (same and same_llvm):
                     recovered['state'] = 'failed'
             results.append(recovered)
     return results, []

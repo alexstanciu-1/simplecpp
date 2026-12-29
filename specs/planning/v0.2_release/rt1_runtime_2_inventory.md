@@ -78,6 +78,26 @@ reads produced identical package inventory and provider ancestry. The role
 plans do not report an application's final `DT_NEEDED` entries or prove
 that a hosted service is running.
 
+## Joined Alpha package inventory
+
+On `575d00f96fab65b6f9143bd6deb916b23830b251`, the static inventory
+verified 342 installed inputs in each SDK, along with package ancestry,
+archive pins, exported symbols and the provider receipts. The selected
+Core catalog has nine aliases and eight distinct archives with 62 members.
+Wide has 22 aliases and 22 distinct archives with 211 members. The Wide
+catalog digest matches the earlier snapshot. The plain WSL inventory
+still leaves the three WebView host dependencies unresolved. The isolated
+dependency view and real host execution are separate release evidence.
+[Joined inventory report](/tmp/scpp-r2-alpha-g01g02.B7lT93FJ/rt1-inventory.json)
+
+## Retained native boundaries for Alpha
+
+- PHP `date()` keeps the two bundled timelib calendar C units and the
+  calendar projection compiled as C into the date archive.
+- Current-process RSS from `memory_get_usage()` keeps the fixed-format
+  libc `__isoc99_fscanf` call for `/proc/self/statm`. The C source is the
+  compile-only ABI probe used during publication. [Current RSS evidence](runtime_2_process_current_rss_candidate.md)
+
 ## Focused fields link and reverse imports
 
 The focused Wide replay used joined `1e609541301fe0076d1b76ab1515e72895fdd264`,

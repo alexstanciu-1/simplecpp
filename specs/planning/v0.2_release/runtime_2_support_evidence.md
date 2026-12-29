@@ -20,8 +20,8 @@ below keep the pins in their linked reports.
 
 | Row | Installed witness and scope | Remaining release evidence |
 | --- | --- | --- |
-| G01 | The original [arity client](../../../compiler/tests/compiler_capabilities/release/arity.phs) and [declarations](../../../compiler/tests/compiler_capabilities/release/arity_records.phs) ran on Core Debug and Release. Both printed `last\|payload\|false\|7\|fifth\|last` with verified LLVM manifests and the selected fields archive. The runnable Debug path is [replay.py](../../../runtime_2/qualification/replay.py) with `release.arity`. | Replay the declaration field reorder, deletion, and restoration from [the arity driver](../../../compiler/tests/compiler_capabilities/release/arity.py) through ordinary retained and fresh Runtime 2 builds. |
-| G02 | Core `scpp check` rejected the same arity driver's duplicate `Packet<A,B,C,C>`, three and five arguments, and bare four-parameter `Packet`. All four returned source-located diagnostics and empty stdout. | Wire those edits into the retained workflow, including the late constraint and identity controls in the shared arity fixture. |
+| G01 | The original [arity driver](../../../compiler/tests/compiler_capabilities/release/arity.py) passed warm and fresh Core builds in Debug and Release. Field reorder changes the other unit’s caller IR. Restoration recovers the original caller IR. The client prints `last\|payload\|false\|7\|fifth\|last` with six shared bodies. | Repeat at the frozen release candidate. |
+| G02 | The original seven edits are denied in warm and fresh Core Debug and Release. After restoration the executable and LLVM units match the initial good build. | Repeat at the frozen release candidate. |
 | G03 | Existing [generic launcher replay](../../../runtime_2/qualification/replay.py) with the original Wide manifests passed `module.unified_generics`, `module.unified_records`, and `module.unified_composition` in Debug at this checkpoint. The [detached relay](../../../runtime_2/qualification/installed_generic_exports.py) also checks selected generic calls and managed destinations in both builds. | Attach the generated call, method, inference, permutation, destination and sharing counts from [composition.py](../../../compiler/tests/compiler_capabilities/release/composition.py) to an installed Runtime 2 runner. The [focused R03 replay](runtime_2_alpha_joined_review.md#focused-r01-and-r03-replay-on-the-corrected-sdks) verifies 11 application shared definitions in each grouped owner and sharing fixture. The three Wide manifest successes alone do not establish the old matrix projection count. |
 | G04 | [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) checks the real Core Integer capability denial, retains the warm product, and checks conflicting library generations independently. [Element diagnostics](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) supply the reference missing-Element and unsupported-operation sources. | Replay the Wide invalid-promise cases from the [composition catalogue](../../../compiler/tests/compiler_capabilities/unified_composition/matrix.php) with their intended diagnostics and positive neighboring cases. |
 | G05 | [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) passed on the relocated Core package with source libraries, detached leaf and relay, checked Integer admission, managed Element copies, exact generation selection and conflict recovery in both builds. | Attach that report and the matching [preview physical export](../../../compiler/tests/compiler_capabilities/release/physical.py) report to a frozen release run. The two compiler families have independent archive identities. |
@@ -551,3 +551,22 @@ The replacement traces have installed evidence. The differential still
 needs a native reference that accepts that fixture.
 
 [WSL stage and focused work directories](/tmp/scpp-r2-alpha-611.twkfio9g)
+
+### G01 and G02 arity and recovery on `575d00f96`
+
+The [installed replay](/tmp/scpp-r2-alpha-g01g02.B7lT93FJ/replay-shared/report.json)
+used the original two-unit arity sources through ordinary Core Debug and
+Release launchers. Both profiles attested 342 staged compiler inputs and
+the SDK inventories remained unchanged. G01 matched 14 observations,
+including warm and fresh LLVM unit identity after field reorder and
+restoration. The caller unit changed when the declaration reordered its
+fields and returned to the original LLVM identity on restoration. Every
+successful build kept six unique shared definitions and no concrete
+generic bodies.
+
+G02 matched 30 observations. Each mode denied seven warm and seven fresh
+builds covering a renamed declaration, duplicate binders, insufficient,
+excess and omitted arguments, a late Integer constraint and incompatible
+record identity. Warm rejection preserved the prior executable and LLVM
+manifest. Fresh rejection published no executable. Restoring the sources
+reproduced the initial executable and LLVM unit digests.
