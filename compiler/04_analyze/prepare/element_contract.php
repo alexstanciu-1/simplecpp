@@ -868,6 +868,49 @@ final class Element_Contract
 		return true;
 	}
 
+	/** Only direct receiver-field copies participate in the scoped lowering pool. */
+	private static function receiver_scratch_field(ast_expression $value): bool
+	{
+		return $value instanceof ast_field_expression && $value->receiver instanceof ast_this_expression
+			&& $value->type_def() instanceof generic_parameter_type;
+	}
+
+	/** Count the independently guarded fixed field copies in a side-effect-free test. */
+	private static function receiver_test_scratch(ast_expression $value): ?int
+	{
+		if ($value instanceof ast_not_expression) return self::receiver_test_scratch($value->operand);
+		if ($value instanceof ast_name_expression || $value instanceof ast_keyword_expression) return 0;
+		if (!$value instanceof ast_binary_expression) return null;
+		if (in_array($value->operator, [binary_operator::logical_and, binary_operator::logical_or], true)) {
+			$left = self::receiver_test_scratch($value->left);
+			$right = self::receiver_test_scratch($value->right);
+			return $left === null || $right === null ? null : $left + $right;
+		}
+		if (!in_array($value->operator, [binary_operator::identical, binary_operator::not_identical,
+			binary_operator::equal, binary_operator::not_equal], true)
+			|| !self::receiver_scratch_field($value->left) || !self::receiver_scratch_field($value->right)
+			|| $value->left->type_def() !== $value->right->type_def()
+			|| $value->left->type_def()->promises(Generic_Capabilities::INTEGER)) return null;
+		return 2;
+	}
+
+	/** Complete receiver tests retire before the terminal literal acquires its receiver fields. */
+	private static function reusable_receiver_places(ast_function_body $body): int
+	{
+		$terminal = $body->statements[array_key_last($body->statements)] ?? null;
+		if (!$terminal instanceof ast_return_statement || !($constructor = $terminal->value->record_call ?? null)
+			|| !array_all($constructor->arguments, self::receiver_scratch_field(...))) return 0;
+		$copies = 0;
+		foreach ($body->statements as $statement) {
+			if (!$statement instanceof ast_if_statement) continue;
+			foreach ($statement->arms as $arm) {
+				if ($arm->condition) $copies += self::receiver_test_scratch($arm->condition) ?? 0;
+			}
+		}
+		// A comparison holds two operands. Each short-circuit leaf retires before the next leaf or the result.
+		return max(0, $copies - max(0, 2 - count($constructor->arguments)));
+	}
+
 	/** Prove the address convention before any concrete use. */
 	public function summary(ast_function_declaration $fn): ?shared_generic_plan
 	{
@@ -899,9 +942,11 @@ final class Element_Contract
 				$this->record->snapshot($slot);
 				++$this->slots;
 			}
-			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots)
+			$places = $this->slots;
+			if (Generic_Policy::projected_locals()) $places -= self::reusable_receiver_places($fn->body());
+			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($places)
 				|| !$this->record->finish($fn, $this->binders, $this->entries)) return null;
-			$this->record->reserve_snapshots($this->slots, $this->can_stage_owned_map_row($fn));
+			$this->record->reserve_snapshots($places, $this->can_stage_owned_map_row($fn));
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
 				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
