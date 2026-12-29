@@ -294,3 +294,12 @@ function in both modes with `Unavailable runtime specialization:
 result_or_false<nullable<int>>`. The release row remains failed.
 [H03 and flavor replay](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [H04 replay and positive reduction](/tmp/scpp-r2-alpha-h04.28rPt4X5)
+
+The installed H04 route also runs the legal return as a positive control,
+paired with the same source using `result_or_bool<?int>`. The comparisons
+distinguish successful absence from successful zero. Both families print
+`false|true|true|true|true` in native preview Debug and Release. The installed
+Wide compiler at `246204393` matches both `result_or_bool<?int>` controls,
+rejects both `result_or_false<?int>` controls, and still matches thirteen
+of eighteen original denials per mode. Both SDK fingerprints remain
+unchanged. [Paired installed and preview observations](/tmp/scpp-r2-alpha-h04-gate.JCAABisS)

@@ -280,6 +280,18 @@ def horizontal(ctx, row, profile):
         if row == 'H04':
             for i, (name, data) in enumerate(denials.items()):
                 results.extend(declarative(ctx, profile, f'{i:02d}-{name}', data['source'], data['reject'], reference(script)))
+            source = '''function age(int $mode):FAMILY<?int> {
+    if ($mode < 0) return false_sentinel;
+    if ($mode === 0) return null;
+    return $mode - 1;
+}
+echo is_success(age(-1)), "|", is_success(age(0)), "|", is_success(age(1)),
+     "|", age(0) === null, "|", age(1) === 0;
+'''
+            for family in ('result_or_false', 'result_or_bool'):
+                results.extend(success(ctx, profile, f'{family}-nullable-int-return',
+                                       {'main.phs': source.replace('FAMILY', family)}, 'false|true|true|true|true',
+                                       'specs/carrier_slice.md'))
             return results, []
         modes = []
         for i, (label, case) in enumerate(states.items()):
@@ -423,7 +435,7 @@ ROUTES = {
     'H01': ('Original operator, checked failure, peer evaluation and generated write oracles', horizontal),
     'H02': ('Original alias, ownership, assignment and generated write oracles', horizontal),
     'H03': ('Original control, traversal, transfer and suspension source oracles', horizontal),
-    'H04': ('All 18 original horizontal source-denial expectations', horizontal),
+    'H04': ('All 18 original horizontal source denials and valid nullable sentinel returns', horizontal),
     'H05': ('Original C++ flavor unit in the mixed-source installed application', flavor),
     'H06': ('Original JS flavor unit in the mixed-source installed application', flavor),
     'H07': ('Original Python flavor unit in the mixed-source installed application', flavor),
