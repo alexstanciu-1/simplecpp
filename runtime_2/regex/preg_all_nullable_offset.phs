@@ -1,0 +1,127 @@
+namespace regex;
+
+function collect_php_nullable_offset_matches(const string &$pattern, const string &$subject, int $offset, bool $named, bool $columns,
+                                    vector<vector<\regex_nullable_offset_capture>> &$numbered,
+                                    vector<hash<\regex_nullable_offset_capture,string>> &$named_rows,
+                                    hash<vector<\regex_nullable_offset_capture>,string> &$named_columns): result_or_false<int> {
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    $aliases hash<string,int> = [];
+    $flags = 0;
+    $hits = 0;
+    try {
+        $width = 0;
+        if (!read_nullable_match_all_layout($code, $named, $width, $aliases)) {return false_sentinel;}
+        if ($columns) {prepare_nullable_match_all_columns<\regex_nullable_offset_capture>($width, $numbered);}
+        for (;;) {
+            $status = 0;
+            $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $bytes = strlen($pairs);
+            if ($bytes === 0) {break;}
+            if ($columns) {
+                for ($group = 0; $group < $width; ++$group) {
+                    $numbered[$group][] = nullable_offset_capture_cell($pairs, $subject, $group << 4, $bytes);
+                }
+            } else if ($named) {
+                $named_rows[] = make_php_nullable_offset_named_row($pairs, $subject, $bytes, $width, $aliases);
+            } else {
+                $numbered[] = make_php_nullable_offset_numbered_row($pairs, $subject, $bytes, $width);
+            }
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    if ($named && $columns) {name_nullable_match_all_columns<\regex_nullable_offset_capture>($numbered, $aliases, $named_columns);}
+    return $hits;
+}
+
+export function preg_all_nullable_offset_numbered_from(const string &$pattern, const string &$subject,
+                                               vector<vector<\regex_nullable_offset_capture>> &$matches,
+                                               int $flags, int $offset): result_or_false<int> {
+    $order = nullable_match_all_order($flags, 768);
+    $rows vector<vector<\regex_nullable_offset_capture>> = [];
+    $named_rows vector<hash<\regex_nullable_offset_capture,string>> = [];
+    $named_columns hash<vector<\regex_nullable_offset_capture>,string> = [];
+    take($hits, $ok) = collect_php_nullable_offset_matches($pattern, $subject, $offset, false, $order !== 2,
+                                                 $rows, $named_rows, $named_columns);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($rows);
+    return $hits;
+}
+
+export function preg_all_nullable_offset_numbered_flags(const string &$pattern, const string &$subject,
+                                                vector<vector<\regex_nullable_offset_capture>> &$matches,
+                                                int $flags): result_or_false<int> {
+    return preg_all_nullable_offset_numbered_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_nullable_offset_numbered(const string &$pattern, const string &$subject,
+                                          vector<vector<\regex_nullable_offset_capture>> &$matches): result_or_false<int> {
+    return preg_all_nullable_offset_numbered_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_all_nullable_offset_named_rows_from(const string &$pattern, const string &$subject,
+                                                 vector<hash<\regex_nullable_offset_capture,string>> &$matches,
+                                                 int $flags, int $offset): result_or_false<int> {
+    $order = nullable_match_all_order($flags, 768);
+    \regex_require_capture_rows_order($order === 2);
+    $rows vector<vector<\regex_nullable_offset_capture>> = [];
+    $named_rows vector<hash<\regex_nullable_offset_capture,string>> = [];
+    $named_columns hash<vector<\regex_nullable_offset_capture>,string> = [];
+    take($hits, $ok) = collect_php_nullable_offset_matches($pattern, $subject, $offset, true, false,
+                                                 $rows, $named_rows, $named_columns);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($named_rows);
+    return $hits;
+}
+
+export function preg_all_nullable_offset_named_rows_flags(const string &$pattern, const string &$subject,
+                                                  vector<hash<\regex_nullable_offset_capture,string>> &$matches,
+                                                  int $flags): result_or_false<int> {
+    return preg_all_nullable_offset_named_rows_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_nullable_offset_named_rows(const string &$pattern, const string &$subject,
+                                           vector<hash<\regex_nullable_offset_capture,string>> &$matches): result_or_false<int> {
+    return preg_all_nullable_offset_named_rows_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_all_nullable_offset_named_columns_from(const string &$pattern, const string &$subject,
+                                                    hash<vector<\regex_nullable_offset_capture>,string> &$matches,
+                                                    int $flags, int $offset): result_or_false<int> {
+    $order = nullable_match_all_order($flags, 768);
+    \regex_require_capture_columns_order($order !== 2);
+    $rows vector<vector<\regex_nullable_offset_capture>> = [];
+    $named_rows vector<hash<\regex_nullable_offset_capture,string>> = [];
+    $named_columns hash<vector<\regex_nullable_offset_capture>,string> = [];
+    take($hits, $ok) = collect_php_nullable_offset_matches($pattern, $subject, $offset, true, true,
+                                                 $rows, $named_rows, $named_columns);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($named_columns);
+    return $hits;
+}
+
+export function preg_all_nullable_offset_named_columns_flags(const string &$pattern, const string &$subject,
+                                                     hash<vector<\regex_nullable_offset_capture>,string> &$matches,
+                                                     int $flags): result_or_false<int> {
+    return preg_all_nullable_offset_named_columns_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_nullable_offset_named_columns(const string &$pattern, const string &$subject,
+                                               hash<vector<\regex_nullable_offset_capture>,string> &$matches): result_or_false<int> {
+    return preg_all_nullable_offset_named_columns_from($pattern, $subject, $matches, 0, 0);
+}

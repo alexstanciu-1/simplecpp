@@ -26,6 +26,10 @@ final class Link_Identity
 /** Archive declaration placeholder resolved against the consuming collection generation. */
 final class library_collection extends type_definition
 {
+	public const string NULLABLE_NUMBERED_MATRIX = 'vector<vector<nullable<string>>>';
+	public const string NULLABLE_NAMED_ROWS = 'vector<hash<nullable<string>,string>>';
+	public const string NULLABLE_NAMED_COLUMNS = 'hash<vector<nullable<string>>,string>';
+
 	/** @var array<string,array{string,class-string<type_definition>|'vector<string>'|'hash<string,string>',?class-string<type_definition>}> */
 	private const array SHAPES = [
 		'vector<string>' => ['vector', type_string::class, null],
@@ -63,6 +67,10 @@ final class library_collection extends type_definition
 		return match ($kind) {
 			'vector<nullable<string>>' => $rows[$kind] ??= new self($kind, 'vector', $text, null),
 			'hash<nullable<string>,string>' => $rows[$kind] ??= new self($kind, 'hash', $text, type_string::instance()),
+			self::NULLABLE_NUMBERED_MATRIX => $rows[$kind] ??= new self($kind, 'vector', self::nullable_regex_row('vector<nullable<string>>'), null),
+			self::NULLABLE_NAMED_ROWS => $rows[$kind] ??= new self($kind, 'vector', self::nullable_regex_row('hash<nullable<string>,string>'), null),
+			self::NULLABLE_NAMED_COLUMNS => $rows[$kind] ??= new self($kind, 'hash',
+				self::nullable_regex_row('vector<nullable<string>>'), type_string::instance()),
 			default => null,
 		};
 	}
@@ -74,21 +82,23 @@ final class library_collection extends type_definition
 		$origin = $application?->origin;
 		$family = $origin?->standard_family;
 		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
+		$arguments = $application->arguments;
+		$vector = $family === 'vector' && count($arguments) === 1;
+		$hash = $family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance();
+		if (!$vector && !$hash) return null;
 		$text = type_nullable_string::instance();
-		$identity = match (true) {
-			$family === 'vector' && $application->arguments === [$text] => 'vector<nullable<string>>',
-			$family === 'hash' && $application->arguments === [$text, type_string::instance()] => 'hash<nullable<string>,string>',
-			default => null,
-		};
-		return $identity === null ? null : self::nullable_regex_row($identity);
+		$element = $arguments[0] === $text ? $text : self::authored_nullable_regex_row($arguments[0]);
+		if ($element === null) return null;
+		return self::nullable_regex_row($vector ? 'vector<' . $element->name . '>' : 'hash<' . $element->name . ',string>');
 	}
 
 	/** Keep the selected nominal capture or its supported nested row in the placeholder. */
 	public static function regex_offset_collection(type_definition $element, string $family): ?self
 	{
 		if ($element instanceof self) {
-			if ($element->name !== Library_Regex_Offset::VECTOR
-				&& !($element->name === Library_Regex_Offset::HASH && $family === 'vector')) return null;
+			$numbered = in_array($element->name, [Library_Regex_Offset::VECTOR, Library_Regex_Offset::NULLABLE_VECTOR], true);
+			$named = in_array($element->name, [Library_Regex_Offset::HASH, Library_Regex_Offset::NULLABLE_HASH], true);
+			if (!$numbered && !($named && $family === 'vector')) return null;
 		} elseif (!Library_Regex_Offset::admits($element)) return null;
 		$identity = match ($family) {
 			'vector' => 'vector<' . $element->name . '>',
@@ -918,6 +928,12 @@ final class library_function extends runtime_function
 			'regex\\preg_all_offset_numbered', 'regex\\preg_all_offset_numbered_flags', 'regex\\preg_all_offset_numbered_from' => Library_Regex_Offset::NUMBERED_MATRIX,
 			'regex\\preg_all_offset_named_rows', 'regex\\preg_all_offset_named_rows_flags', 'regex\\preg_all_offset_named_rows_from' => Library_Regex_Offset::NAMED_ROWS,
 			'regex\\preg_all_offset_named_columns', 'regex\\preg_all_offset_named_columns_flags', 'regex\\preg_all_offset_named_columns_from' => Library_Regex_Offset::NAMED_COLUMNS,
+			'regex\\preg_all_nullable_numbered', 'regex\\preg_all_nullable_numbered_flags', 'regex\\preg_all_nullable_numbered_from' => library_collection::NULLABLE_NUMBERED_MATRIX,
+			'regex\\preg_all_nullable_named_rows', 'regex\\preg_all_nullable_named_rows_flags', 'regex\\preg_all_nullable_named_rows_from' => library_collection::NULLABLE_NAMED_ROWS,
+			'regex\\preg_all_nullable_named_columns', 'regex\\preg_all_nullable_named_columns_flags', 'regex\\preg_all_nullable_named_columns_from' => library_collection::NULLABLE_NAMED_COLUMNS,
+			'regex\\preg_all_nullable_offset_numbered', 'regex\\preg_all_nullable_offset_numbered_flags', 'regex\\preg_all_nullable_offset_numbered_from' => Library_Regex_Offset::NULLABLE_NUMBERED_MATRIX,
+			'regex\\preg_all_nullable_offset_named_rows', 'regex\\preg_all_nullable_offset_named_rows_flags', 'regex\\preg_all_nullable_offset_named_rows_from' => Library_Regex_Offset::NULLABLE_NAMED_ROWS,
+			'regex\\preg_all_nullable_offset_named_columns', 'regex\\preg_all_nullable_offset_named_columns_flags', 'regex\\preg_all_nullable_offset_named_columns_from' => Library_Regex_Offset::NULLABLE_NAMED_COLUMNS,
 			default => null,
 		};
 	}

@@ -1170,7 +1170,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1308,6 +1308,23 @@ final class Authored_Roles
 					library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
 			}
 		}
+		if ($count >= 223) {
+			foreach ([
+				'nullable_numbered'=>library_collection::NULLABLE_NUMBERED_MATRIX,
+				'nullable_named_rows'=>library_collection::NULLABLE_NAMED_ROWS,
+				'nullable_named_columns'=>library_collection::NULLABLE_NAMED_COLUMNS,
+				'nullable_offset_numbered'=>Library_Regex_Offset::NULLABLE_NUMBERED_MATRIX,
+				'nullable_offset_named_rows'=>Library_Regex_Offset::NULLABLE_NAMED_ROWS,
+				'nullable_offset_named_columns'=>Library_Regex_Offset::NULLABLE_NAMED_COLUMNS,
+			] as $family => $identity) {
+				$output = library_collection::nullable_regex_row($identity)
+					?? Library_Regex_Offset::installed_match_output($identity, $package->nominal_headers) ?? throw $invalid;
+				$operation = 'preg_all_' . $family;
+				$expected['preg_match_all_' . $family] = [[3=>$operation, 4=>$operation . '_flags', 5=>$operation . '_from'],
+					[$text, $text, $output, $word, $word], library_value::sentinel_word->canonical(true),
+					['pattern', 'subject', 'matches', 'flags', 'offset']];
+			}
+		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
@@ -1316,7 +1333,10 @@ final class Authored_Roles
 				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_match_nullable_numbered', 'preg_match_nullable_named', 'preg_match_offset_numbered', 'preg_match_offset_named',
 				'preg_match_nullable_offset_numbered', 'preg_match_nullable_offset_named',
-				'preg_match_all_offset_numbered', 'preg_match_all_offset_named_rows', 'preg_match_all_offset_named_columns' => 4,
+				'preg_match_all_offset_numbered', 'preg_match_all_offset_named_rows', 'preg_match_all_offset_named_columns',
+				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
+				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',
+				'preg_match_all_nullable_offset_named_columns' => 4,
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => 16,
 				default => 0,
@@ -1341,7 +1361,10 @@ final class Authored_Roles
 				'preg_match_offset_numbered', 'preg_match_offset_named',
 				'preg_match_nullable_offset_numbered', 'preg_match_nullable_offset_named' => 'preg_match',
 				'preg_match_all_named_rows', 'preg_match_all_named_columns', 'preg_match_all_offset_numbered',
-				'preg_match_all_offset_named_rows', 'preg_match_all_offset_named_columns' => 'preg_match_all',
+				'preg_match_all_offset_named_rows', 'preg_match_all_offset_named_columns',
+				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
+				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',
+				'preg_match_all_nullable_offset_named_columns' => 'preg_match_all',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar' => 'preg_filter',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => 'preg_replace',
 				default => $name,

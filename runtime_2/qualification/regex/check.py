@@ -152,34 +152,55 @@ def verify_offset_matches(stage, work, pin, metadata, config, nullable=False):
             verify_offset_allocations(allocation, profile, [exports['numbered_flags'], exports['named_flags']])
 
 
-def verify_all_offset_matches(stage, work, pin, metadata, config):
-    app = work / 'preg_all_offset'
+def verify_all_capture_matches(stage, work, pin, metadata, config, variant):
+    role_prefix = 'preg_all_' + variant
+    app = work / role_prefix
     app.mkdir()
     (app / 'module.json').write_text(json.dumps(config))
-    (app / 'main.phs').write_bytes((HERE / 'preg_all_offset.phs').read_bytes())
+    (app / 'main.phs').write_bytes((HERE / f'{role_prefix}.phs').read_bytes())
 
+    element, source_type, exact_flags, wrong, other = {
+        'offset': ('regex_offset_capture', 'regex_offset_capture', b'PREG_OFFSET_CAPTURE',
+                   b'PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL', b'PREG_UNMATCHED_AS_NULL'),
+        'nullable': ('nullable<string>', '?string', b'PREG_UNMATCHED_AS_NULL',
+                     b'PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL', b'PREG_OFFSET_CAPTURE'),
+        'nullable_offset': ('regex_nullable_offset_capture', 'regex_nullable_offset_capture',
+                            b'PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL',
+                            b'PREG_UNMATCHED_AS_NULL', b'PREG_OFFSET_CAPTURE'),
+    }[variant]
+    with_offsets = variant != 'nullable'
     exports = {}
     for family, shape in (
-        ('numbered', 'vector<vector<regex_offset_capture>>'),
-        ('named_rows', 'vector<hash<regex_offset_capture,string>>'),
-        ('named_columns', 'hash<vector<regex_offset_capture>,string>'),
+        ('numbered', f'vector<vector<{element}>>'),
+        ('named_rows', f'vector<hash<{element},string>>'),
+        ('named_columns', f'hash<vector<{element}>,string>'),
     ):
         for suffix in ('', '_flags', '_from'):
-            row = metadata['functions']['regex\\preg_all_offset_' + family + suffix]
+            row = metadata['functions']['regex\\' + role_prefix + '_' + family + suffix]
             assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
             assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':shape}, row
             exports[family + suffix] = row['symbol']
 
-    failure = work / 'preg_all_offset_flags_failure'
-    failure.mkdir()
-    (failure / 'module.json').write_text(json.dumps(config))
-    (failure / 'main.phs').write_bytes((HERE / 'preg_all_offset_flags_failure.phs').read_bytes())
-    allocation = work / 'preg_all_offset_allocation'
-    allocation.mkdir()
-    (allocation / 'module.json').write_text(json.dumps(config))
-    (allocation / 'main.phs').write_bytes((HERE / 'preg_all_offset_allocation.phs').read_bytes())
+    failure = work / f'{role_prefix}_flags_failure'
+    allocation = work / f'{role_prefix}_allocation'
+    for fixture, case in (
+        ('preg_all_offset_flags_failure', failure),
+        ('preg_all_offset_allocation', allocation),
+    ):
+        case.mkdir()
+        (case / 'module.json').write_text(json.dumps(config))
+        source = (HERE / f'{fixture}.phs').read_bytes()
+        source = source.replace(b'regex_offset_capture', source_type.encode())
+        source = source.replace(b'CaptureMode = PREG_OFFSET_CAPTURE;', b'CaptureMode = ' + exact_flags + b';', 1)
+        source = source.replace(b'WrongCaptureMode = PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;',
+                                b'WrongCaptureMode = ' + wrong + b';', 1)
+        source = source.replace(b'OtherWrongCaptureMode = PREG_UNMATCHED_AS_NULL;',
+                                b'OtherWrongCaptureMode = ' + other + b';', 1)
+        if not with_offsets:
+            source = source.replace(b'(string)$cell->text . "@" . (string)$cell->byte_offset', b'(string)$cell')
+        (case / 'main.phs').write_bytes(source)
 
-    with replaced(stage / 'regex/preg_all_offset.phs', b'# Detached archive'):
+    with replaced(stage / f'regex/{role_prefix}.phs', b'# Detached archive'):
         for profile in ('debug', 'release'):
             build(stage, app, profile, pin, [exports[role] for role in (
                 'numbered_flags', 'numbered_from', 'named_rows_flags', 'named_rows_from',
@@ -195,18 +216,20 @@ def verify_all_offset_matches(stage, work, pin, metadata, config):
                 (2, 2, b'unsupported match flags\n'),
                 (3, 1, b'capture rows require PREG_SET_ORDER\n'),
                 (4, 3, b'capture columns require PREG_PATTERN_ORDER\n'),
+                (5, 2, b'capture flags do not match the output type\n'),
             ):
                 result = invoke(program, *['arg'] * count)
-                assert (result.returncode, result.stdout, result.stderr) == (1, f'old@1:{cells}:77'.encode(), error), result
+                prior = f'old{"@1" if with_offsets else ""}:{cells}:77'.encode()
+                assert (result.returncode, result.stdout, result.stderr) == (1, prior, error), result
 
             built = invoke(stage / 'scpp', 'build', allocation, *flags)
             assert built.returncode == 0, built.stderr
             verify_offset_allocations(allocation, profile, [exports[role] for role in (
                 'numbered_flags', 'named_rows_flags', 'named_columns_flags',
-            )], repeated=True)
+            )], repeated=True, with_offsets=with_offsets)
 
 
-def verify_offset_allocations(app, profile, exports, repeated=False):
+def verify_offset_allocations(app, profile, exports, repeated=False, with_offsets=True):
     generated = app / '.scpp' / profile / 'compiler/generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
     # Restrict fault injection to the selected archive call. The finally
@@ -241,8 +264,8 @@ def verify_offset_allocations(app, profile, exports, repeated=False):
     for argument_count, old_cells, new_cells in cases:
         args = ['arg'] * argument_count
         result_count = 2 if repeated else 1
-        success = (0, ('é' * 70 + f'@0:{new_cells}:{result_count}').encode(), b'')
-        failed = (1, ('old' * 24 + f'@1:{old_cells}:77').encode(), b'allocation_failed\n')
+        success = (0, ('é' * 70 + f'{"@0" if with_offsets else ""}:{new_cells}:{result_count}').encode(), b'')
+        failed = (1, ('old' * 24 + f'{"@1" if with_offsets else ""}:{old_cells}:77').encode(), b'allocation_failed\n')
         for index in range(1, 129):
             result = subprocess.run([program, *args], capture_output=True, timeout=5,
                                     env=dict(environment, SCPP_REGEX_FAIL_ALLOCATION=str(index)))
@@ -423,7 +446,8 @@ def verify(stage, work):
 
     verify_offset_matches(stage, work, pin, metadata, preg_config)
     verify_offset_matches(stage, work, pin, metadata, preg_config, nullable=True)
-    verify_all_offset_matches(stage, work, pin, metadata, preg_config)
+    for variant in ('offset', 'nullable', 'nullable_offset'):
+        verify_all_capture_matches(stage, work, pin, metadata, preg_config, variant)
 
     preg_rows = work / 'preg_rows'
     preg_rows.mkdir()
@@ -1034,7 +1058,7 @@ def verify(stage, work):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<?string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
-    with replaced(main, b'$captures vector<vector<regex_nullable_offset_capture>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+    with replaced(main, b'$captures hash<vector<regex_nullable_offset_capture>,int>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_named("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match_named')
@@ -1046,7 +1070,7 @@ def verify(stage, work):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
-    with replaced(main, b'$captures vector<vector<?string>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+    with replaced(main, b'$captures vector<vector<?int>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<vector<string>,string>; preg_match_all_named_columns("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match_all_named_columns')

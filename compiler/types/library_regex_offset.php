@@ -15,6 +15,9 @@ final class Library_Regex_Offset
 	public const string NULLABLE_NAME = 'regex_nullable_offset_capture';
 	public const string NULLABLE_HASH = 'hash<regex_nullable_offset_capture,string>';
 	public const string NULLABLE_VECTOR = 'vector<regex_nullable_offset_capture>';
+	public const string NULLABLE_NUMBERED_MATRIX = 'vector<vector<regex_nullable_offset_capture>>';
+	public const string NULLABLE_NAMED_ROWS = 'vector<hash<regex_nullable_offset_capture,string>>';
+	public const string NULLABLE_NAMED_COLUMNS = 'hash<vector<regex_nullable_offset_capture>,string>';
 	public const string RESULT = 'result_or_false<vector<regex_offset_capture>>';
 	public const string SERVICE = 'authored-sentinel-vector-regex-offset';
 	public const string OWNER = 'runtime-regex';
@@ -71,7 +74,8 @@ final class Library_Regex_Offset
 	{
 		$header = match ($identity) {
 			self::VECTOR, self::HASH, self::NUMBERED_MATRIX, self::NAMED_ROWS, self::NAMED_COLUMNS => self::HEADER,
-			self::NULLABLE_VECTOR, self::NULLABLE_HASH => self::NULLABLE_HEADER,
+			self::NULLABLE_VECTOR, self::NULLABLE_HASH, self::NULLABLE_NUMBERED_MATRIX,
+			self::NULLABLE_NAMED_ROWS, self::NULLABLE_NAMED_COLUMNS => self::NULLABLE_HEADER,
 			default => null,
 		};
 		if ($header === null) return false;
@@ -94,6 +98,9 @@ final class Library_Regex_Offset
 			self::NUMBERED_MATRIX => ['vector', self::NAME, 'vector'],
 			self::NAMED_ROWS => ['vector', self::NAME, 'hash'],
 			self::NAMED_COLUMNS => ['hash', self::NAME, 'vector'],
+			self::NULLABLE_NUMBERED_MATRIX => ['vector', self::NULLABLE_NAME, 'vector'],
+			self::NULLABLE_NAMED_ROWS => ['vector', self::NULLABLE_NAME, 'hash'],
+			self::NULLABLE_NAMED_COLUMNS => ['hash', self::NULLABLE_NAME, 'vector'],
 			default => null,
 		};
 		if ($shape === null) return null;
