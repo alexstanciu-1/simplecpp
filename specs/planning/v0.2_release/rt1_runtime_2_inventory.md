@@ -449,3 +449,21 @@ XDEBUG_MODE=off python3 -B runtime_2/qualification/process_shell/check_link.py \
 [Stage attestation](/tmp/scpp-r2-rt1-process-link.9f3xVfZO/attestation.log) ·
 [Link evidence](/tmp/scpp-r2-rt1-process-link.9f3xVfZO/verified.log) ·
 [Maps and compiler traces](/tmp/scpp-r2-rt1-process-link.9f3xVfZO/verified)
+
+## Inventory and process link replay at c9fae7bb8
+
+The staged Core and Wide SDKs at `c9fae7bb8546f9745b29be2139cbb96f31fc16cb`
+each matched 342 compiler inputs. The inventory includes 22 distinct
+verified archives across both profiles. Core counted 54 members from
+740,746 archive bytes. Wide counted 211 members from 4,959,620 archive
+bytes. These are package counts.
+
+The installed Wide process shell pipe replay and literal control each
+compiled nine LLVM units in Debug and Release. In each mode the pipe
+selected one member of the nine-member process archive. The literal
+control selected zero. The selected member's eight OS imports resolve
+through libc, and its three text imports resolve through the generated
+SDK text unit. The ordinary builds contain no application C++ or fallback.
+
+[Exact staged RT1 inventory](/tmp/scpp-r2-composed-lock.KAMY6ZWN/rt1.json)
+· [Process link maps and manifests](/tmp/scpp-r2-composed-lock.KAMY6ZWN/process-link)

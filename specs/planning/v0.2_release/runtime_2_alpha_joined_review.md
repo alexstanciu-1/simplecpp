@@ -3034,8 +3034,12 @@ by this change.
   4,120-byte managed return succeeds in both modes. E01 and the remaining
   E06 descriptor case stay with the capability work. Hosted Wide smoke passes.
   [Core shared export evidence](runtime_2_support_evidence.md#core-shared-exports-and-the-nullable-physical-projection-on-246204393)
-  Ordinary Wide dependency discovery and focused deployment passed in an
-  isolated WSL package view. Release distribution qualification remains open.
+  The extracted Wide SDK at `64ac58ede` passed all 43 installed workflow
+  calls and four hosted GTK/WebKit checks in an isolated runtime dependency
+  view. The consumer ran with versioned runtime libraries and a working
+  X11 display. A fresh destination OS replay and the release attachment
+  remain open.
+  [Wide deployment evidence](runtime_2_r05_distribution.md#extracted-wide-sdk-on-a-runtime-dependency-view)
   The focused installed replay passes H05–H07. At `2da7fdaed`, all four
   unchanged H03 fixtures match their source oracles in both modes, including
   mixed-flavor generator cleanup, checked unique, and hash delivery. The

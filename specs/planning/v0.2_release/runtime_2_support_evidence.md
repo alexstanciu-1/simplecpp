@@ -835,3 +835,23 @@ unchanged H02 corpus reaches `frame_projection_byte` at line 542 on
 that pin in both modes.
 [Joined replay](/tmp/scpp-r2-composed-lock.KAMY6ZWN)
 · [Frozen comparisons and sanitizer logs](/tmp/scpp-r2-h02-lock-value-cursor.8lXsKxHq)
+
+### Focused generic composition and installed exports at c9fae7bb8
+
+The installed runner attested 342 staged compiler inputs per SDK at
+`c9fae7bb8546f9745b29be2139cbb96f31fc16cb`. Wide matched four original
+G03 cases, including `methods/same/plus/int8` and an integer destination,
+and two G04 denials with positive neighbors in Debug and Release. One
+complete original G03 group passed in each mode. Both rows remain
+partial under this selection. The full inventory has 4,486 G03 cases
+and 32 G04 cases.
+
+The separate Core installed generic export driver passed its source and
+detached libraries, checked Integer admission, warm recovery, nullable
+Exception transport and reserved nullable text hash transport in both
+modes. This establishes that path on the composed candidate. The original
+Preview generic record suite still has a separate member-projection gap
+at `Box::replace`.
+
+[Composition report](/tmp/scpp-r2-composed-lock.KAMY6ZWN/composition-targets/report.json)
+· [Installed generic export artifacts](/tmp/scpp-r2-composed-lock.KAMY6ZWN/g05-detached)
