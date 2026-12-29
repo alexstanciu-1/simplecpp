@@ -181,6 +181,80 @@ def verify_authored_inline(case, verify_rollback):
     verify_rollback(name, (9, 10, 11), previous, replacement)
 
 
+def verify_reserved_text_range(case, build, verify_rollback):
+    source_text = 'prefix\0this value must be copied through heap storage'
+    case('nullable_text_vector_range', r'''
+        struct Layout {public ?vector<string> $item;}
+        $layout Layout;
+        echo layout_sizeof(Layout), ":", layout_alignof(Layout), ":", layout_field_sizeof(Layout,item), "|";
+        $source vector<string> = ["prefix\0this value must be copied through heap storage"];
+        $empty vector<string>;
+        $rows vector<?vector<string>> = [null, $empty, $source];
+        $copy = $rows;
+        echo isset($rows[0]), "|", isset($rows[1]), ":", count($rows[1]), "|";
+        $source[0] = "source edited";
+        $rows[0] = $source;
+        $rows[2][0] = "row edited";
+        $rows[2] = null;
+        $rows[1][] = "previously empty";
+        echo $rows[0][0], "|", $rows[1][0], "|", isset($rows[2]), "|", isset($copy[0]), "|", count($copy[1]), "|", $copy[2][0];
+    ''', out='16:8:16|false|true:0|source edited|previously empty|false|false|0|' + source_text)
+
+    range_text = 'long heap-owned source text\0still counted'
+    grown = '3:12:false:0:' + range_text
+    name = 'nullable_text_vector_range_growth'
+    case(name, r'''
+        $text vector<string> = ["long heap-owned source text\0still counted"];
+        $present ?vector<string> = move($text);
+        $empty vector<string>;
+        $rows vector<?vector<string>> = [null, $empty, $present];
+        $completed = false;
+        try {
+            $rows->reserve(12);
+            $completed = true;
+        } finally {
+            if (!$completed) {
+                echo "saved:", count($rows), ":", $rows->capacity(), ":", isset($rows[0]), ":", count($rows[1]), ":", $rows[2][0], "|";
+                $rows->reserve(12);
+                echo "retry|";
+            }
+            echo count($rows), ":", $rows->capacity(), ":", isset($rows[0]), ":", count($rows[1]), ":", $rows[2][0];
+        }
+    ''', out=grown)
+    # The first outer reserve follows construction of the three nullable entries.
+    verify_rollback(name, (10,), 'saved:3:3:false:0:' + range_text + '|retry|' + grown, grown)
+
+    # The same element descriptor serves hash values, raw buffers and generic copies.
+    shared_text = 'long heap-backed text\0for descriptor consumers'
+    case('nullable_text_vector_range_consumers', r'''
+        function copyIt<T>(T $value):T {return $value;}
+        $source vector<string> = ["long heap-backed text\0for descriptor consumers"];
+        $present ?vector<string> = $source;
+        $empty ?vector<string> = null;
+        $rows hash<?vector<string>,string> = ["absent" => null, "present" => $source];
+        $snapshot = $rows;
+        $rows["absent"] = $source;
+        $rows["present"] = null;
+        $source[0] = "changed";
+        $storage buffer<?vector<string>>;
+        $storage->grow_to(2);
+        $storage->construct_next($empty);
+        $storage->construct_next($present);
+        $storage->replace_initialized(0, $present);
+        $storage->replace_initialized(1, $empty);
+        $from_buffer ?vector<string> = $storage->read_initialized(0);
+        $cleared ?vector<string> = $storage->read_initialized(1);
+        $from_generic ?vector<string> = copyIt($present);
+        $absent_generic ?vector<string> = copyIt($empty);
+        $present = null;
+        echo isset($rows["present"]), ":", isset($snapshot["absent"]), ":", $snapshot["present"][0], "|";
+        echo isset($cleared), ":", $from_buffer[0], "|", isset($absent_generic), ":", $from_generic[0];
+    ''', out=f'false:false:{shared_text}|false:{shared_text}|false:{shared_text}')
+
+    for neighbor in ('byte', 'bool', 'float'):
+        build(f'$rows vector<?vector<{neighbor}>>; echo count($rows);', reject='Unavailable experimental buffer layout')
+
+
 def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_rollback):
     metadata(root, work)
     case('nullable_vector_ternary_context', '''
@@ -214,6 +288,7 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
     ''', out='C0|C0|C0|C0|C4|C4|CV2|CV2|Cfalse|CFselected failure|7')
     verify_append_presence(case, verify_ir, inject, work, check, build)
     verify_authored_inline(case, verify_rollback)
+    verify_reserved_text_range(case, build, verify_rollback)
     case('nullable_vector_zero', '''
         $none ?vector<int> =null;$empty vector<int>;
         $v ?vector<int> =$empty;$copy ?vector<int> =$v;$moved ?vector<int> =move($copy);
@@ -310,7 +385,6 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
     for acquisition, preserved in ((13, '10:10|11:11|92'), (15, '90:10|11:11|92')):
         verify_ir('nested_nullable_vector_collection_replace', 1, preserved, 'allocation_failed\n',
                   lambda ir: inject(ir, acquisition))
-    build('$rows vector<?vector<string>>; echo count($rows);', reject='Unavailable experimental buffer layout')
     build('$rows hash<?hash<int,string>,string>; echo count($rows);', reject='Unavailable experimental buffer layout')
     case('nullable_vector_replace', '''
         $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];
