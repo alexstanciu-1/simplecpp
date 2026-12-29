@@ -1166,9 +1166,9 @@ def verify(stage, work):
     with replaced(main, b'$status = 0; $bytes = 0; $stride = 0; regex_pcre2_named("/a/", "a", 1, 0, 0, $status, $bytes, $stride); return 0;\n'):
         reject(b'regex_pcre2_named')
     with replaced(main, b'$row result_or_false<hash<int,int>>; return 0;\n'):
-        reject(b'Unavailable runtime specialization')
+        reject(b'Local type requires an initializer')
     with replaced(main, b'$row result_or_false<vector<vector<int>>>; return 0;\n'):
-        reject(b'Unavailable runtime specialization')
+        reject(b'Local type requires an initializer')
     with replaced(main, b'$code = 0; $data = 0; regex_pcre2_repeat_open("/a/", 1, 0, $code, $data); return 0;\n'):
         reject(b'regex_pcre2_repeat_open')
     with replaced(main, b'$row result_or_false<vector<hash<string,int>>>; return 0;\n'):
