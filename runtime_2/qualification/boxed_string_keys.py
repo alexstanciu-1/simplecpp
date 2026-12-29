@@ -61,10 +61,13 @@ echo (int)$base["00"];
 '''.replace('FAMILY', family)
 
 
-def publish(sdk, work, name, source):
+def publish(sdk, work, name, source, *, dependencies=None):
     provider = work/(name+'-provider')
     provider.mkdir()
-    (provider/'module.json').write_text(json.dumps(dict(name=name, kind='library', sources=['ops.phs'])))
+    manifest = dict(name=name, kind='library', sources=['ops.phs'])
+    if dependencies:
+        manifest['dependencies'] = dependencies
+    (provider/'module.json').write_text(json.dumps(manifest))
     (provider/'ops.phs').write_text(source)
     published = Path(boxed_archive.run(['php8.5', sdk/'scpp', 'build', provider]).stdout.decode().strip())
     package = Path(shutil.copytree(published, work/(name+'-relocated package')))

@@ -127,6 +127,28 @@ packed-history catalog. Materialized v5 reaches the strict null comparison
 at line 39. The focused `element_check.py` exercises both collection growth
 rollback paths, exact earlier catalog pins, and the composed-record control.
 
+### Detached generic Elements
+
+Run `python3 -B runtime_2/qualification/boxed_json/generic_element_check.py --sanitize`
+for the ordinary archive path. The packed-history SDK publishes leaf exports
+with borrowed and by-value Element arguments and fresh tagged results. A
+second ordinary library forwards the borrowed descriptor and retains the
+pinned leaf archive. The consumer provides concrete family descriptors in
+Debug and Release. It uses only the relay package and the selected SDK
+closure after removal of publisher source and the original leaf package.
+
+The consumer observes mixed copy-on-write and dynamic shared mutation. An
+exception after the archive returns keeps the previous target and retires the
+temporary. The observer counted 22 allocation-denial positions with zero
+live blocks. Warm builds reject damage to the retained leaf archive and a
+conflicting explicit leaf generation. Restoration recovers the original
+output and executable. The earlier v5 SDK rejects the packed canonical ABI.
+
+| Package | Observed interface pin | Observed own archive SHA-256 |
+| --- | --- | --- |
+| Element leaf | `4777bc6cd05df6b551f3037e6aed27be47f4dd76e9abc6e8c8703f5790aec36e` | `486c0bf961af037bdd8226c97f7ac5c323b7cf316990850170fb81df7b6fb168` |
+| Element relay | `f21e285a47ba29b83e991a71a20ffbcab9e2bcfdaf2867666f4fe679a9c7b463` | `64bff9d5be76b7a2d6bc9811a929d7a32de56557ed77143d180b62401fb83c31` |
+
 ## PHP boxed member and output policy
 
 In the packed-history SDK, named and computed `dynamic` keys use ordinary
