@@ -63,7 +63,9 @@ $build = static function (Incremental_Project $project, string $generated, strin
 $roots = $project->session()->files();
 check_retained(isset($roots['r2_collections/vector.phs'], $roots['r2_collections/hash.phs']), 'trusted provider source units');
 [$warm, $same] = $build($project, $generated, "$work/native", 'initial');
-check_retained($warm['preparation']['reused'] === $cold['preparation']['prepared'] && !$warm['preparation']['prepared']
+// Dependencies can reuse preparation even on the first application build.
+$cold_count = $cold['preparation']['prepared'] + $cold['preparation']['reused'];
+check_retained($warm['preparation']['reused'] === $cold_count && !$warm['preparation']['prepared']
 	&& !$warm['emitted_sources'] && $same === $initial && $project->session()->files() === $roots, 'no-op AST and body reuse');
 
 $write($edited);
