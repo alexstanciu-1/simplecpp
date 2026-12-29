@@ -268,3 +268,14 @@ workflow.
 [Wide receipt](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/wide-qualified/distribution.json) ·
 [Local handoff driver](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/handoff.py) ·
 [Receiver verification](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/verify-handoff.log)
+
+### Date archive notice
+
+The Date publisher now places the bundled timelib notice
+`LICENSE.timelib.rst` beside its selected archive. On the private Wide
+SDK at `51636bfdf`, a missing source notice rejected republishing before
+the selected manifest, interface or archive changed. Restoring the
+source notice reproduced all three artifacts byte for byte and supplied
+the matching sidecar. The selected Date interface stayed
+`e978e7bdc9ffd958df3f5cb92d76d5914621a33803590e38a1adf96ecbe67817`.
+[Date notice replay](/tmp/scpp-r2-temporary-cursor-joined.K7McuPN9/date-notice)

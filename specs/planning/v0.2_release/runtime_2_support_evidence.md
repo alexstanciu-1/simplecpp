@@ -963,3 +963,27 @@ style check. Installed Core Dict, installed Wide cursor text and all
 34 E04 observations passed again with the same package catalogs and
 342 attested inputs per SDK.
 [Final E04 report](/tmp/scpp-r2-dict-text-geometry.lWTYJjOf/e04-final/report.json)
+
+### Temporary unique text projection and cross-source callers
+
+At `ba3862c9e`, installed Core and Wide Debug and Release passed the
+temporary projection qualifier. The producer copies the field text
+before retiring its temporary unique owner. The 16-byte capture-free
+frame stores no owner across suspension. The qualifier checks destructor
+order, throwing construction, unopened and moved cursors, and warm
+rejection and restoration. The existing managed-text and sparse
+qualifiers also pass.
+
+The isolated `e189dd823` candidate matched six cases on both frozen
+preview backends. ASan, UBSan and LeakSanitizer passed. Denying the
+yielded heap-text copy preserved the caller's prior output, with one
+destructor before the producer and caller finalizers. The unchanged H02
+fixture now reaches `frame_keyed_fields` on line 731 in both builds.
+
+The H05, H06 and H07 installed cross-source rows passed on `ba3862c9e`
+with two observations each. The ordinary Wide application combines
+PHP, C++, JavaScript and Python surface syntax in LLVM 2 without
+application C++ compilation or fallback. Both SDK inventories were
+unchanged after the replay.
+[Composed cursor and cross-source reports](/tmp/scpp-r2-temporary-cursor-joined.K7McuPN9)
+· [Frozen comparison and allocation logs](/tmp/scpp-r2-h02-temporary-text-projection.9KJeBGUD)
