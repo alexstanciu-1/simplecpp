@@ -45,3 +45,61 @@ list. The detached scalar result carries the observation alone. A
 positive inline element stride and an empty inline record archive value
 would require separate physical and publication decisions.
 [Ordinary binary exports](../authored_libraries.md#ordinary-binary-exports)
+
+## Empty record stride evidence on `f22a668dd`
+
+The source rule for a worker segment admits scalars and recursively isolated
+structs without bases or methods. A fieldless `data struct Row {}` meets that
+isolation test. Native preview `e0cb73aca` admits local rows, their collection
+construction, and named read/write grants plus an inline write grant. The
+installed launcher rejects both named grant types with `Caller job requires a
+supported vector or hash segment`. The isolated vector construction also fails
+at the compact layout gate. [Parallel block expressions](../compiler_entry_v0_2.md#parallel-block-expressions)
+
+The same native source was emitted to C++ and built with `-O0 -g` and
+`-O2 -DNDEBUG` against the same prebuilt native runtime. All five vector outcomes matched under active
+and sleep waits. The leftmost output reports size and alignment. The rightmost
+output reports the count and contents of the destination result vector.
+
+| Source case | Exit | Output | Diagnostic |
+| --- | ---: | --- | --- |
+| Overlapping readers and a disjoint writer through an alias | 0 | `1:1\|4:4:0\|3:2:2:11` | |
+| Overlapping reader and writer through an alias | 1 | `1:1\|4:4:0\|1:99` | `Overlapping read and write segments` |
+| Overlapping writers through an alias | 1 | `1:1\|4:4:0\|1:99` | `Overlapping exclusive segments` |
+| Tail-empty writer, empty-vector reader and a nonempty writer | 0 | `1:1\|4:4:0\|3:10:0:11` | |
+| Offset one into an empty vector, even at length zero | 1 | `1:1\|4:4:0\|1:99` | `Segment bounds` |
+
+A string-key hash uses the same source isolation rule. Native preview returns
+`1:11` for its disjoint read/write grants through an alias. Installed Runtime 2
+rejects both hash worker parameters. The native source writer fixtures observe
+their grants with `count`. A separate source whole-slot copy reaches
+`Unsupported scalar lowering: ast_index_assignment` on native C++. A direct
+native C++ observer then exercises the real slot operations. A checked read in
+one grant and a checked write in a disjoint grant address adjacent `Row` objects,
+and the out-of-bounds index raises `Segment index`. This observer uses
+`sizeof(Row)` through the existing native borrow contract in both build modes.
+
+There is no qualified Runtime 2 Element descriptor for this shape. The installed
+worker's record gate and the compact provider's lifetime and fixed-slot gates
+require a nonempty field list. The LLVM 2 descriptor geometry independently
+rejects a fieldless aggregate. The canonical descriptor carries one stride and
+alignment, and the worker projects positions with the actual record LLVM type.
+Heap bounds divide by a validated positive stride. Simply publishing stride one
+would leave typed worker projection stepping by the zero-sized LLVM aggregate.
+[Worker grant gate](../../compiler/types/segment.php) · [Element provider](../../compiler/04_analyze/prepare/element_provider.php) · [Descriptor geometry](../../compiler/05_backend/emit_llvm_2/composition.php) · [Worker projection](../../compiler/05_backend/emit_llvm_2/parallel.php) · [Buffer geometry](../buffer_storage.md#dense-storage)
+
+The emitted Runtime 2 local has `%r_Empty = type { }` and the pair has two such
+fields. The size query uses GEP over those types and returns zero. The adjacent
+one-byte record control instead emits `{ i8 }`, a canonical descriptor with
+stride and alignment one, and typed worker GEP over that record. Its source
+field update prints `1:1|0:7|1` on both backends. This verifies the physical
+contract for the one-byte type. The empty type remains separate.
+
+A decision about positive empty-record stride must choose whether to normalize
+the empty record itself or introduce qualified element storage distinct from its
+ordinary value layout. Normalizing the record changes its size and nested field
+offsets. A collection-only representation must identify its stride and address
+projection consistently for buffer operations, segments, and nested elements.
+Keep the exact unique allocation rule and detached ordinary record publication
+separate. This evidence changes no layout or provider contract.
+[Focused reproducer](../../runtime_2/qualification/workers_threaded/check_empty_stride.py)
