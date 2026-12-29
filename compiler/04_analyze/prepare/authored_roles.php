@@ -1507,6 +1507,12 @@ final class Authored_Roles
 						parameter_names: $table_labels, synchronous_reader: true);
 					$table_key = 'preg_replace_callback_array' . ($prefix === '' && $family === 'scalar' ? '' : '_' . $prefix . $family);
 					$bindings[$table_key] = [$table_source, array_fill(2, 4, $table)];
+					if ($prefix === '' && $family === 'scalar') {
+						$general_table = new runtime_function('regex_replace_callback_array', array_slice($table_parameters, 0, 3),
+							$return, $table->symbol, '', required_parameters: 2, const_reference_mask: 3,
+							required_module: 'runtime-regex', synchronous_reader: true);
+						$bindings['regex_replace_callback_array'] = [$general_table, [2=>$table, 3=>$table]];
+					}
 				}
 				if ($prefix === '' && $family === 'scalar') {
 					$general = new runtime_function('regex_replace_callback', array_slice($parameters, 0, 4), $return, $export->symbol, '',

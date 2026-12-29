@@ -1,0 +1,7 @@
+{
+    "name": "regex_general_callback_table_probe",
+    "entry": "main.phs",
+    "general_api": true,
+    "sources": ["main.phs"],
+    "dependencies": {"runtime": {"modules": ["regex"]}}
+}

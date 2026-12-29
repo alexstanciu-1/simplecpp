@@ -1,0 +1,76 @@
+class GeneralTableTrace {
+    public static string $log = "";
+    public static int $calls = 0;
+}
+
+function begin_rule(vector<string> $row): string {
+    GeneralTableTrace::$log .= $row[0];
+    ++GeneralTableTrace::$calls;
+    return match ($row[0]) {"a" => "AB", "z" => "_", default => $row[0]};
+}
+
+function next_rule(vector<string> $row): string {
+    GeneralTableTrace::$log .= $row[0];
+    ++GeneralTableTrace::$calls;
+    return match ($row[0]) {"A" => "x", "B" => "y", default => $row[0]};
+}
+
+function throw_rule(vector<string> $row): string {
+    GeneralTableTrace::$log .= $row[0];
+    ++GeneralTableTrace::$calls;
+    if ($row[0] === "B") {throw new Exception("General callback refused");}
+    return "x";
+}
+
+$out = "prior";
+$rules hash<function<string(vector<string>)>,string> = ["/[az]/" => begin_rule(...), "/[AB]/" => next_rule(...)];
+take($out, $ok) = regex_replace_callback_array($rules, "aa", 1);
+if (!$ok || $out !== "xBa" || GeneralTableTrace::$log !== "aA" || GeneralTableTrace::$calls !== 2) {return 1;}
+echo $out, ":", GeneralTableTrace::$log, ":", GeneralTableTrace::$calls, "\n";
+
+GeneralTableTrace::$log = "";
+GeneralTableTrace::$calls = 0;
+take($out, $ok) = regex_replace_callback_array($rules, "aa");
+if (!$ok || $out !== "xyxy" || GeneralTableTrace::$log !== "aaABAB" || GeneralTableTrace::$calls !== 6) {return 2;}
+echo $out, ":", GeneralTableTrace::$log, ":", GeneralTableTrace::$calls, "\n";
+
+$prefix = str_repeat("!", 24);
+take($out, $ok) = regex_replace_callback_array([
+    "/(a)/" => fn($row) => $prefix . $row[1],
+    "/!/" => fn($row) => '$1',
+], "a", 1);
+if (!$ok || $out !== '$1' . str_repeat("!", 23) . "a") {return 3;}
+echo $out, "\n";
+
+take($out, $ok) = regex_replace_callback_array(["/(a)(x)?()/" => fn($row) => (string)count($row) . "[" . $row[1] . $row[2] . $row[3] . "]"], "a");
+if (!$ok || $out !== "4[a]") {return 4;}
+echo $out, "\n";
+$retained = str_repeat("retained", 5);
+take($out, $ok) = regex_replace_callback_array([], $retained);
+if (!$ok || $out !== $retained) {return 5;}
+
+GeneralTableTrace::$log = "";
+GeneralTableTrace::$calls = 0;
+take($out, $ok) = regex_replace_callback_array(["/[az]/" => begin_rule(...), "/[/" => next_rule(...)], "aa");
+if ($ok || $out !== $retained || GeneralTableTrace::$log !== "aa" || GeneralTableTrace::$calls !== 2) {return 6;}
+echo "invalid:", $out, ":", GeneralTableTrace::$log, ":", GeneralTableTrace::$calls, "\n";
+
+GeneralTableTrace::$log = "";
+GeneralTableTrace::$calls = 0;
+take($out, $ok) = regex_replace_callback_array(
+    ["/z/" => begin_rule(...), "/(*LIMIT_MATCH=100)(*NO_AUTO_POSSESS)(*NO_START_OPT)(a|(b+)+$)/" => next_rule(...)],
+    "zabbbbbbbbbbbbbbbbbbbbbbbbbb!");
+if ($ok || $out !== $retained || GeneralTableTrace::$log !== "za" || GeneralTableTrace::$calls !== 2) {return 7;}
+echo "engine:", $out, ":", GeneralTableTrace::$log, ":", GeneralTableTrace::$calls, "\n";
+
+GeneralTableTrace::$log = "";
+GeneralTableTrace::$calls = 0;
+try {
+    take($out, $ok) = regex_replace_callback_array(["/a/" => begin_rule(...), "/[AB]/" => throw_rule(...)], "a");
+    return 8;
+} catch (Exception $error) {
+    if ($error->get_message() !== "General callback refused" || $out !== $retained
+        || GeneralTableTrace::$log !== "aAB" || GeneralTableTrace::$calls !== 3) {return 9;}
+    echo "throw:", $out, ":", GeneralTableTrace::$log, ":", GeneralTableTrace::$calls, "\n";
+}
+return 0;

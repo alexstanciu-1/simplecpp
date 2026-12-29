@@ -2293,6 +2293,14 @@ final class Preparation
 		}
 		$record = Resolved_Value::declared_record($type);
 		if ($record?->application?->origin->standard_family !== null) {
+			$element = $record->application->arguments[0];
+			if ($syntax instanceof ast_keyed_collection_expression && $syntax->source()->flavor === flavor::php
+				&& $record->application->origin->standard_family === 'hash' && $element instanceof owned_callable_type
+				&& ($identity = Library_Regex_Callback::signature_identity($element->signature)) !== null
+				&& $syntax->root()->type_availability->publishes_regex_callback_table($identity)) {
+				$this->prepare_regex_table_literal($syntax, $record, $prepared_key, initializing: $initializing);
+				return;
+			}
 			self::standard_literal($syntax, $record, fn($item, $target) => $item === $prepared_key ? null : $this->collection_element($item, $target, $initializing),
 				$this->symbols, $this->owner, $this->dependencies);
 			return;
@@ -3771,13 +3779,20 @@ final class Preparation
 		$identity = $table === null ? null : Library_Regex_Callback::table_identity($table->name);
 		if ($table === null || ($identity === Library_Regex_Callback::BOXED && $boxed === null)) return null;
 		$record = $this->runtime_collection($table, $argument);
-		self::standard_literal($argument, $record, function ($operand, $type) use ($first, $prepared) {
-			if ($operand !== $first->key && (!$prepared || $operand !== $first->value)) {
-				$this->value($operand, destination: $type);
-				if ($type instanceof owned_callable_type && $operand instanceof ast_lambda_expression) self::prepare_regex_captures($operand);
+		$this->prepare_regex_table_literal($argument, $record, $first->key, $prepared ? $first->value : null);
+		return $table;
+	}
+
+	/** Keep the same owned capture preparation for contextual and declared regex tables. */
+	private function prepare_regex_table_literal(ast_keyed_collection_expression $argument, record_type_definition $record,
+		?ast_expression $key = null, ?ast_expression $value = null, ?string $initializing = null): void
+	{
+		self::standard_literal($argument, $record, function ($operand, $type) use ($key, $value, $initializing) {
+			if ($operand !== $key && $operand !== $value) {
+				$this->collection_element($operand, $type, $initializing);
+				self::prepare_owned_regex_captures($operand, $type);
 			}
 		}, $this->symbols, $this->owner, $this->dependencies);
-		return $table;
 	}
 
 	/** A callee can replace the slot only after its arguments are evaluated. @param int[] $writes */

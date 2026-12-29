@@ -403,12 +403,20 @@ or an unannotated first inline callback selects the boxed row.
 The packed-history SDK supplies `result_or_false<mixed>` for checked
 boxed PHP grep and filter, including ordered filter rules.
 
+General `regex_replace_callback_array` uses the existing checked
+scalar table archive entry. The source route accepts a string-keyed
+`function<string(vector<string>)>` table, a string subject and an
+optional per-rule limit. The provider keeps the PHP count slot private
+and uses plain numbered captures. This route also works with earlier
+verified regex table archives. Contextual and declared PHP callback
+table literals reuse the existing owned by-value capture preparation.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
 | Capabilities | The pinned grapheme provider. |
-| Replacement | The General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
+| Replacement | Borrowed and receiver captures, other capture shapes, and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.
