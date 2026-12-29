@@ -279,3 +279,105 @@ source notice reproduced all three artifacts byte for byte and supplied
 the matching sidecar. The selected Date interface stayed
 `e978e7bdc9ffd958df3f5cb92d76d5914621a33803590e38a1adf96ecbe67817`.
 [Date notice replay](/tmp/scpp-r2-temporary-cursor-joined.K7McuPN9/date-notice)
+
+## Payload audit and native notices
+
+The checksum-verified local `271b3ab02` assets were extracted again for
+inspection. The RT1 inventory accounted for all seven Core static archives
+and all 22 Wide static archives through installed interfaces or the private
+cooperative receipt. Neither archive contained a standalone ELF or DSO.
+Within this static inventory, each strong undefined archive symbol mapped
+to an installed archive definition, generated SDK text, libc or a declared
+system companion. This inventory matches names across an installed profile.
+Application link maps and transitive host dependencies have separate evidence.
+
+The isolated host resolved Core's numeric math role and all twelve Wide
+companion roles, with eleven distinct libraries. Plain WSL lacked
+`libwebkit2gtk-4.1.so.0`, `libjavascriptcoregtk-4.1.so.0`, and
+`libjson-glib-1.0.so.0`. The table records the Ubuntu package mapping for
+the bytes used in the existing isolated dependency view.
+
+| Consumer role | Ubuntu package supplying the library |
+| --- | --- |
+| libc startup and math | `libc6` |
+| GTK | `libgtk-3-0t64` |
+| GLib, GObject and GIO | `libglib2.0-0t64` |
+| WebKitGTK, JavaScriptCoreGTK and JSON-GLib | `libwebkit2gtk-4.1-0`, `libjavascriptcoregtk-4.1-0`, `libjson-glib-1.0-0` |
+| Curl, MariaDB and FastCGI | `libcurl4t64`, `libmariadb3`, `libfcgi0t64` |
+
+These are destination OS libraries. The compiler host supplies PHP,
+Clang, the system linker and their platform inputs. Wide publication
+also uses the development headers and import libraries for the retained
+native providers. The approved artifact workflow still needs a reviewed
+dependency manifest for those distinct roles.
+
+The inspected Wide tarball contained the repository's Unicode notice
+under the Regex generation and the repository's timelib notice under
+`datetime-strtotime`. The static PCRE2-8 archive matched
+`libpcre2-dev:amd64 10.42-4ubuntu2.2` byte for byte, but the package's
+local copyright file was absent from the tarball. The separately
+selectable `datetime-date` generation also contains timelib calendar
+objects and lacked a notice in its own directory. The Strtotime notice
+was available elsewhere in the Wide payload. These are file and source
+provenance observations for R08 review.
+
+Date now copies the verified repository notice beside its archive, as
+Strtotime already does. Wide staging can take an explicit pinned PCRE2
+archive and notice pair. Place both files under the directory containing
+the input receipt and provide the full SHA-256 values.
+
+```json
+{
+  "origin": "libpcre2-dev:amd64 10.42-4ubuntu2.2",
+  "archive": {
+    "path": "libpcre2-8.a",
+    "sha256": "5ed0d1c223f4f367a492fa0b4a2afa105ec9752d44f9575504a6c49ecf048f6a"
+  },
+  "notice": {
+    "path": "copyright",
+    "sha256": "030511beb4d9d620ad09914c369c36ec0528dcf301d1923cc643c948ee7c6a38"
+  }
+}
+```
+
+```bash
+bash runtime_2/stage.sh "$NEW_WIDE_SDK" --boxed-sdk --wide --cooperative-async \
+  "--pcre2-input=$ABSOLUTE_INPUT_RECEIPT"
+```
+
+The two inputs must match the pinned bytes before publication. The
+existing PCRE2 ABI probe also checks the chosen archive. Ordinary discovery
+still follows Clang. When both files match the installed
+`libpcre2-dev` ownership and checksums, the publisher can carry the
+package notice automatically. Other ordinary installations retain their
+existing Regex path. An explicit receipt supplies the two files on hosts
+without the dpkg package inventory. The installed Regex generation carries
+the notice and a provenance receipt with the archive and notice digests.
+
+Use `distribution.py --require-notices` when qualifying the local release
+handoff. It verifies the Date, Strtotime and Unicode notices against the
+repository at the requested revision. It matches the PCRE2 receipt to the
+engine archive in the selected Regex interface and verifies the notice
+digest. This check also runs after extraction. Rejected archive or notice
+pins and incomplete explicit inputs leave the prior package untouched.
+The [focused receipt qualifier](../../../runtime_2/qualification/regex/package_notice_check.py)
+also checks ordinary Regex operation when dpkg provenance is unavailable.
+The original Date qualifier and the new receipt qualifier passed locally.
+
+With these changes, fresh Core and Wide notice-qualified archives at
+`d28bff2628c8b6708c80f59af3c723356adb981e` each passed all 43 extracted
+R05 calls and pack-twice checksum verification. Core remained byte
+identical. Wide added the Date notice, PCRE2 notice and PCRE2 receipt,
+and verified five notice or receipt files in total. The old Wide archive
+still qualified without the opt-in flag and reproduced its previous
+digest. The opt-in run rejected it before creating output.
+
+| Notice-qualified asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Core | 1,639,181 | `07bdfa5dc8020b8c6898e07686b60adc58f79b3428021beb99f82f6006bec025` |
+| Wide | 2,835,503 | `c8efecef2d946455d70c0df2d7d3cacdcb248c620ba671e3ce5af5c62ac03e52` |
+
+[Original payload audit](/tmp/scpp-r2-sdk-payload-audit.H2jwtWoQ/payload-audit.json) ·
+[Host packages and versions](/tmp/scpp-r2-sdk-payload-audit.H2jwtWoQ/host-packages.json) ·
+[Core repack receipt](/tmp/scpp-r2-sdk-notices-verification.kbQrohb4/core-qualified/distribution.json) ·
+[Wide repack receipt](/tmp/scpp-r2-sdk-notices-verification.kbQrohb4/wide-qualified/distribution.json)
