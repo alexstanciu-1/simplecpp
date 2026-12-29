@@ -458,6 +458,12 @@ final class compilation_session
 		return $result;
 	}
 
+	/** Source units handled by the Simple C++ frontend. @return array<string,source_unit> */
+	public function frontend_units(): array /** array<string,source_unit> */
+	{
+		return array_filter($this->units(), static fn(source_unit $unit): bool => $unit->module->type === 'default');
+	}
+
 	/**
 	 * A complete frontend inventory is required before global publication.
 	 *
@@ -468,10 +474,7 @@ final class compilation_session
 	public function files(): array /** array<string,ast_file_node> */
 	{
 		$result = [];
-		foreach ($this->units() as $key => $source) {
-			if ($source->module->type === 'c++') {
-				continue;
-			}
+		foreach ($this->frontend_units() as $key => $source) {
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
 		return $result + $this->library_headers + $this->companions;

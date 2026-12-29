@@ -35,7 +35,7 @@ final class Program_Frontend
 		if ($session->scope !== null) {
 			throw new \LogicException('Incremental frontend publications cannot be prepared in place yet');
 		}
-		$units = array_filter($session->units(), static fn(source_unit $unit): bool => $unit->module->type === 'default');
+		$units = $session->frontend_units();
 		foreach ($units as $unit) {
 			$unit->ast = null;
 		}
