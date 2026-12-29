@@ -55,3 +55,49 @@ empty SELECT, failed replacement and a staged buffer allocation denial.
 A detached archive exercises true and false directly. Its generated
 manifest contains the exact archive and qualified system companion with
 empty native-source and helper lists. An unrelated Numeric app links libc.
+
+## Hosted R05 replay at `25f016463`
+
+A private Wide SDK copy verified all 342 compiler inputs at
+`25f016463b5b342443a12756f85503520b0f69da`, with compiler input digest
+`e8caec29da9816103cc84f9e9bf2eb6e5323b67a487d8ab18b657c392fd00b8d`
+and catalog digest
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+The selected MySQLi publication was
+`7ea8fd60bbc8826b3c57f0defe6e3466eb5c09af53c4da60945d19bf4af17a01`,
+with archive
+`27d488928d7bad53cbc815de07339073752cf804668627af27a6a154422e3b59`.
+Ubuntu 24.04 provided MariaDB 10.11.14 and `libmariadb.so.3` with SHA-256
+`e49b3fd1d0a50ecf857ec2929e96cbcab0a7e50688ff1e4bddf45575efe0929a`.
+
+The ordinary launcher built the unchanged [public lifecycle](../../../runtime_2/qualification/mysqli/main.phs),
+[typed stream](../../../runtime_2/qualification/mysqli/typed_cursor.phs),
+[boxed execution](../../../runtime_2/qualification/mysqli/boxed_execute/main.phs),
+and [retained boxed parameters](../../../runtime_2/qualification/mysqli/boxed_retained/main.phs)
+witnesses in Debug and Release with the provider authoring directory
+detached. All eight executions matched their expected traces. Both modes
+emitted LLVM IR, selected the pinned MySQLi and fields archives, and linked
+`libmariadb.so.3` and libc. The manifests had no application C++ input,
+support source, or adapters.
+
+A separate connection probe exercised PHP `new mysqli` and general
+`db_connect` against the same socket before startup, after shutdown, and
+after restart. With the service absent, the PHP object reported connection
+error 2002 and the general carrier reported a failed connection with an
+error message. Once the service was available, the same built programs
+connected, fetched two rows, closed the connections and still read the
+buffered result. The application executable and LLVM manifest digests
+stayed fixed in each build mode.
+
+The disposable server used a private data directory and Unix socket. A
+SQL query verified `@@skip_networking` was enabled. Both stops exited
+cleanly and removed their socket and PID file. The restarted server used
+the same data directory and still held a marker inserted before shutdown.
+This replay used WSL. The final frozen archive still needs
+its fresh receiving-OS replay.
+
+[SDK attestation](/tmp/scpp-r2-mysqli-25f.lwx51UP7/sdk-attestation.json) ·
+[Hosted driver](/tmp/scpp-r2-mysqli-25f.lwx51UP7/hosted.py) ·
+[Hosted and recovery trace](/tmp/scpp-r2-mysqli-25f.lwx51UP7/hosted.log) ·
+[Initial server log](/tmp/scpp-r2-mysqli-25f.lwx51UP7/db/initial-server.log) ·
+[Restart server log](/tmp/scpp-r2-mysqli-25f.lwx51UP7/db/restart-server.log)
