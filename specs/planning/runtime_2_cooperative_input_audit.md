@@ -82,3 +82,27 @@ The frame case is scoped to the verified nominal integer-vector input
 and its same-typed local staging. General vector locals in tasks
 without that input, other element types, borrowed collections and
 other source carriers have separate admission gates.
+
+## Byte input
+
+Joined baseline `e9cf89af9` rejects `byte` at cooperative parameter
+preparation. The corrected preparation admits owned by-value `byte` and
+uses the existing normalized call word. The typed frame reserves a
+word-aligned local slot for the existing byte stores and zero-extending
+loads. Its capture, scheduler, and public ABI use the existing protocol.
+Writable and readonly reference parameters still reject.
+
+The cross-unit byte qualifier matched both pinned native previews and
+installed LLVM 2 Debug and Release. It exercises zero, 128 and 255 through
+both direct and relayed calls while a later operand reassigns the caller
+slot. The producer waits in the body and again in `finally`. Fourteen
+ordinary cases per mode cover success, replacement exceptions, and throws
+before task creation. Twelve injected host-wait failures per installed mode
+preserve the prior destination. LLVM verification checks the capture word,
+byte storage operations, unsigned widening and absence of application C++
+inputs. The existing float-input qualifier also passes both installed modes.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_byte_inputs.py \
+  "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
+```

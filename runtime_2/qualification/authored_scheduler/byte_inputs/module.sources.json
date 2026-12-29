@@ -1,0 +1,9 @@
+{
+    "generated": true,
+    "modules": {
+        "async-byte-input": {
+            "main.phs": "php",
+            "producer.phs": "php"
+        }
+    }
+}

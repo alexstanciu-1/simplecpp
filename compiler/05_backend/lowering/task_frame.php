@@ -74,7 +74,8 @@ final class lowered_task_frame_plan
 				continue;
 			}
 			$kind = match ($place->type) {
-				'i64', 'u64', 'f64', 'pending' => 'i64',
+				// Byte loads and stores use the low-address byte of a word-aligned frame slot.
+				'i64', 'u64', 'f64', 'u8', 'pending' => 'i64',
 				'shared', 'unique', 'weak', 'exception' => 'ptr',
 				'string' => 'text',
 				'nullable_string' => 'nullable_text',

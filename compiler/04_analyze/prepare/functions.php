@@ -448,7 +448,7 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}
 				if ($cooperative_task
-					&& ((!$cooperative_vector && !in_array($parameter_type, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
+					&& ((!$cooperative_vector && !in_array($parameter_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 						&& !$parameter_type instanceof type_nullable_int64 && !$parameter_type instanceof type_nullable_bool_t
 						&& !$parameter_type instanceof type_nullable_float64 && !$parameter_type instanceof type_nullable_string
 						&& !$parameter_type instanceof shared_record_type_definition && !$parameter_type instanceof unique_record_type_definition
@@ -456,7 +456,7 @@ final class Function_Preparation
 						&& !($parameter_type instanceof enum_type_definition && $parameter_type->prepared()
 							&& $parameter_type->backing() === type_int64::instance()))
 						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, bool, float, string, nullable int, nullable bool, nullable float, nullable string, int-backed enum, shared record, unique record, weak record, or vector<int> value parameter');
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable bool, nullable float, nullable string, int-backed enum, shared record, unique record, weak record, or vector<int> value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');

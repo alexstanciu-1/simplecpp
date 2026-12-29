@@ -9,6 +9,7 @@ from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 CASES = {
+    'byte': (b':19|', ((b'0', b'0'), (b'128', b'128'), (b'255', b'255'))),
     'float': (b':9.5|', ((b'-0', b'17'), (b'0', b'17'), (b'-1.25', b'17'))),
     'enum': (b':4294967297|', ((b'-7', b'-7'), (b'0', b'0'), (b'4294967297', b'4294967297'))),
 }
@@ -68,6 +69,8 @@ def verify(sdk, work, natives, kind='float'):
         ir = producer.read_text()
         assert 'llvm.coro.' not in ir
         assert 'store i64 %p0, ptr %capture.0' in ir and '%p0 = load i64, ptr %capture.0' in ir
+        if kind == 'byte':
+            assert 'load i8' in ir and 'store i8' in ir and 'zext i8' in ir
         run('opt-18', '-passes=verify', '-disable-output', producer)
         print(f'{profile}: direct and relayed {kind} inputs preserve their value, order and failure cleanup.', flush=True)
     assert len(archives) == 1, archives
