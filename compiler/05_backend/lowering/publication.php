@@ -221,6 +221,9 @@ final class Lowering_Publication
 						$weak_text_key = $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $single_value && $yield_type === type_int64::instance() && $type->iteration_key_type() === type_string::instance()
 							&& $capture_type instanceof weak_record_type_definition;
+						$literal_text_key = $capture === null && $yield_type === type_int64::instance()
+							&& $type->iteration_key_type() === type_string::instance()
+							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string');
 						$temporary_text_field = $capture === null && $yield_type === type_string::instance() && $type->iteration_key_type() === null
 							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $unit->requirements->provides('storage:unique');
@@ -233,7 +236,7 @@ final class Lowering_Publication
 						$packed_typed_capture = $packed_weak_selection || ($unit->requirements->provides('scalar-generator') && $yield_type === type_int64::instance()
 							&& self::packed_typed_capture($decl, $unit->requirements, $type->iteration_key_type()));
 						$direct = $scalar_frame || $text_frame || $private_snapshot !== null || $borrowed_collection
-							|| $shared_yield || $shared_field_yield || $weak_yield || $owned_word_capture || $shared_lock_yield || $shared_text_fields || $temporary_text_field || $weak_text_key || $packed_typed_capture;
+							|| $shared_yield || $shared_field_yield || $weak_yield || $owned_word_capture || $shared_lock_yield || $shared_text_fields || $temporary_text_field || $weak_text_key || $packed_typed_capture || $literal_text_key;
 						$unit->requirements->require_at($direct ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',

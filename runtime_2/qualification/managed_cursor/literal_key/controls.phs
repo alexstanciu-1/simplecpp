@@ -1,0 +1,9 @@
+function observed_literal_keys(): Iterator<int,string> {
+    try {
+        try {
+            yield "" => 1;
+            yield "heap literal key\0with live bytes" => 2;
+            yield "another heap literal key\0that stays counted" => 3;
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}

@@ -1488,6 +1488,9 @@ final class lowered_generator
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
+		if ($captures === [] && $this->contract->key_type === 'string' && $this->contract->value_type === 'i64') {
+			return $this->fits_literal_key_frame();
+		}
 		if ($this->contract->shared_yield || $this->contract->shared_field_yield) return $this->fits_shared_capture_frame();
 		if ($this->contract->shared_lock_yield) return $this->fits_shared_lock_frame();
 		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
@@ -1535,6 +1538,23 @@ final class lowered_generator
 			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
 				&& !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
+
+	/** Literal keys use the canonical advance staging slot without owning a capture. */
+	private function fits_literal_key_frame(): bool
+	{
+		if ($this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
+			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_key && $step->value instanceof generator_string_value && $step->value->bytes !== null) continue;
+			if (is_int($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
+				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
 		}
 		return true;
 	}
