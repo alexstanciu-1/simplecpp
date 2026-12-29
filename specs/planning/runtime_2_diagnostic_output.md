@@ -4,9 +4,9 @@ Doc Status: planning
 
 The [PHP output contract](../output_v0_2.md#php-diagnostic-output) publishes
 `var_dump` through the structural Encoder. The prepared operand carries its
-typed shape and any verified collection projections. Runtime 2 currently lacks
-the binding and the LLVM 2 implementation. The older LLVM emitter uses a
-native C++ visitor.
+typed shape and any verified collection projections. Runtime 2 implements
+that boundary for a checked Result operand as of `10c8cca8c`. The older LLVM
+emitter uses a native C++ visitor.
 
 At joined pin `91c200a5e`, the installed `error_result` fixture first stops
 at `var_dump`. The native fixture reports two successful integer zero
@@ -21,17 +21,17 @@ box, nullable text and counted bytes containing NUL.
 
 The current exception owner stores message, file and line in the approved
 private root prefix. Its derived membership table identifies types through
-stable keys. It has no printable source class label. Preserve the owner and
-Result value layouts. The proposed static diagnostic fact carries a counted
-label from the prepared source declaration and advertises it through an
-independently checked marker. Existing membership lookup and typed catches
-must preserve their behavior across units. Verify exact roots and qualified
-derived labels, and record the result of diagnostic observations on an
-older derived owner without that fact.
+stable keys. The static diagnostic fact carries a counted label from the prepared source
+declaration and advertises it through an independently checked marker. The
+owner and Result value layouts and membership lookup are preserved. The
+worker's older-descriptor replay preserved cross-unit typed rethrow identity.
+Observing that same derived error without the label raises
+`result_error_source_label_missing` before printing the error object.
 
 Use the common prepared Encoder shape and ordinary stdout policy for portable
 printing. Keep owned payloads and errors live through their observation.
-Extend the Result witnesses through the record case, then replay the published
-structural roots for scalar widths, absent payloads, arrays and maps in
-traversal order, boxes and recursion. Record which cases run without a JSON
-grant and inspect the installed manifest for application native inputs.
+The exact joined packed SDK passes all 12 unchanged error and record Result
+outcomes in Debug and Release, with no application native inputs or forward
+adapters. The worker also checked the scalar Result diagnostic without JSON
+or packed modules. The published direct scalar, nominal, array and map
+roots and recursive shapes require their own installed replay.

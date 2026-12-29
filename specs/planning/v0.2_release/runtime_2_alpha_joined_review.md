@@ -1450,8 +1450,16 @@ executables match all 401 bytes of the unchanged native vector and hash
 fixture. The worker's 70 sanitizer-backed allocation denials leave zero
 live blocks, and insertion and overwrite preserve prior entries and order.
 The older SDK denies the new detached archive on its single missing service,
-then the current SDK recovers. Whole-hash replacement still has two late
-failure paths with extra authored retirement of unpublished staged members.
+then the current SDK recovers.
+
+On `aa82ce455`, whole-hash replacement applies the same distinction between
+unpublished copies and retired entries. The worker's nine late failure
+positions preserved prior values and iteration order, avoided authored
+retirement of unpublished copies, and permitted retry. Installed Debug and
+Release matched the unchanged fixture and passed 108 sanitizer-counted
+denials with zero live allocations. The previous detached archive still
+links. Detached archives with output-emitting destructors have a separate
+cleanup lowering failure under investigation.
 [Optional record collection evidence](../runtime_2_optional_record_collection_lifetime.md)
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
@@ -1530,9 +1538,23 @@ Results use the existing 24-byte shared-owner aggregate. The cross-unit
 witness matched native in both installed modes, including forwarding,
 typed rethrow identity, later-argument failure, prior destination and
 exactly-once retirement. The worker's sanitized replay denied 24
-allocations with zero live blocks. The unchanged record Result fixture
-still stops at `var_dump`. Its seven other cases match native in a scratch
-copy with the two dump calls removed.
+allocations with zero live blocks.
+
+On `c8d56dc17`, derived exception construction accepts fields using the
+existing split nullable scalar layout. The worker's cross-source constructor
+probe verified absent and present fields, typed rethrow identity and exactly
+one managed field retirement in both modes. Its sanitizer replay found zero
+live allocations across 24 denials per mode, including partial construction.
+
+On `10c8cca8c`, checked Result diagnostics use the existing typed shape and
+stdout policy. A checked static descriptor fact supplies a derived error's
+source label. An older descriptor still supports typed rethrow. Observing
+one without a label reports `result_error_source_label_missing`. All 12
+modes of unchanged `error_result` and `record_result_fields` pass the
+existing runtime oracle on the joined installed SDK in Debug and Release.
+The four manifests have no native or support sources, adapters, binding
+module or helper calls. Direct structural roots, typed collection payloads
+and recursive nominal shapes remain open.
 [Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
 [Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
 
