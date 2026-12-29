@@ -471,9 +471,11 @@ final class ast_clean_statement extends ast_reset_statement
 			'hash' => defined(type_registry::class . '::AUTHORED_SCALAR_HASH_RESET') && type_registry::AUTHORED_SCALAR_HASH_RESET,
 			default => false,
 		};
+		// The whole hash retires unsigned word keys through their qualified buffer.
 		$authored = $family !== null && $origin->root()->type_availability->source_collection === $family
 			&& (($scalar_reset && array_all($application->arguments,
-				static fn(type_definition $part): bool => $part instanceof default_reset_type && $part->scalar_kind() !== null))
+				static fn(type_definition $part, int $position /** uint32 */): bool => $part->scalar_kind() !== null
+					&& ($part instanceof default_reset_type || ($family === 'hash' && $position === 1 && $part === type_uint64::instance()))))
 				|| (defined(type_registry::class . '::AUTHORED_TEXT_RECORD_RESET') && type_registry::AUTHORED_TEXT_RECORD_RESET
 					&& ($family === 'vector' || ($family === 'hash' && $application->arguments[1] === type_string::instance()))
 					&& Element_Provider::text_record_reset($application->arguments[0])));

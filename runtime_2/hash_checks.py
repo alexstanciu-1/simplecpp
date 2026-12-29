@@ -204,6 +204,45 @@ run(false, true);
         source.unlink()
 
 
+def clean_unsigned_key_hashes(case, work, module, build):
+    source = work / 'app/clean_unsigned_hash_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name],
+                  dependencies={'runtime': {'modules': ['numeric']}})
+    source.write_text('''
+function reset_map(hash<string,uint64> &$items):void {
+    clean($items);
+}
+''')
+    try:
+        heap = 'heap allocated text with counted\0bytes'
+        case('authored_unsigned_key_hash_default_reset', r'''
+$first = stable_hash_string_u64("first");
+$second = stable_hash_string_u64("second");
+$items hash<string,uint64> = [$first=>"heap allocated text with counted\0bytes", $second=>"second"];
+$saved = $items;
+$alias = &$items;
+reset_map($alias);
+echo count($items), ":", isset($items[$first]), ":", count($saved), "|";
+clean($items);
+$items[$second] = "refilled";
+if ($alias[$second] !== "refilled" || $saved[$first] !== "heap allocated text with counted\0bytes") {return 1;}
+foreach ($saved as $value) { echo $value, "|"; }
+echo $alias[$second];
+''', out=f'0:false:2|{heap}|second|refilled')
+
+        build('$word = stable_hash_string_u64("first"); clean($word);',
+              reject='Cannot clean storage of type uint64')
+        build('$items hash<?string,uint64>; clean($items);',
+              reject='Cannot clean storage of type hash<nullable<string>, uint64>')
+        build('class Key {} $items hash<string,Key>; clean($items);',
+              reject='Cannot clean storage of type hash<string, Key>')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def clean_scalar_hashes(case, work, module):
     source = work/'app/clean_scalar_hash_provider.phs'
     original_module = module.copy()
