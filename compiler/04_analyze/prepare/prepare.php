@@ -4625,13 +4625,19 @@ final class Preparation
 		if ($active !== null) $active[$id] = true;
 		$shape = $type->structural_encoding();
 		$projection = self::structural_collection($type, $site);
-		if ($active !== null && ($projection !== null || $shape === encoding_shape::sequence || $shape === encoding_shape::mapping)) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump does not support typed collection operands or fields');
-		}
 		if ($projection !== null) {
+			if ($active !== null && ($projection->element->scalar_kind() === null
+				|| !in_array($projection->element->structural_encoding(),
+					[encoding_shape::leaf, encoding_shape::signed_integer, encoding_shape::unsigned_integer], true)
+				|| !in_array($projection->key_type, [null, type_int64::instance(), type_string::instance()], true))) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump requires scalar collection values and integer or text keys');
+			}
 			$collections[$type->name] = $projection;
-			$this->require_encoding($projection->element, $site, $seen, $collections, $field);
+			$this->require_encoding($projection->element, $site, $seen, $collections, $field, $active);
 			return;
+		}
+		if ($active !== null && ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping)) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump requires a canonical typed collection projection');
 		}
 		switch ($shape) {
 			case encoding_shape::record:
@@ -6630,7 +6636,7 @@ final class Preparation
 		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
 		$index = $type->declaration->fields[$keys]->type_def();
 		if (!$index instanceof buffer_type_definition || $index->inline || $index->wide) return null;
-		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type === type_string::instance());
+		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type);
 	}
 
 	/** Structural codecs visit a list's selected element, never its private record schema.

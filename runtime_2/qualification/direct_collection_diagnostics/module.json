@@ -1,0 +1,1 @@
+{"name":"direct_collection_dump","entry":"main.phs","sources":["main.phs","provider.phs"],"dependencies":{"runtime":{"modules":["numeric"]}}}

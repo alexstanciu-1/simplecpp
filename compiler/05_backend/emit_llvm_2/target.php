@@ -37,6 +37,7 @@ final class Llvm2_Target
 		$services[Runtime_Requirements::FORM_WARNING] = 'llvm';
 		$services[Runtime_Requirements::RECORD_DIAGNOSTICS] = 'llvm';
 		$services[Runtime_Requirements::SCALAR_DIAGNOSTICS] = 'llvm';
+		$services[Runtime_Requirements::COLLECTION_DIAGNOSTICS] = 'llvm';
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
 		$services[Runtime_Requirements::FILE_LOCK] = 'llvm';
 		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';

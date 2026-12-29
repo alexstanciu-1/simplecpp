@@ -1,0 +1,40 @@
+if (cli_argc() > 1) {
+    try {
+        echo "start|";
+        var_dump(make_words(true));
+        return 2;
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|";
+    } finally { echo "end"; }
+    return 0;
+}
+
+$ints vector<int> = [17, -4];
+var_dump($ints);
+var_dump(make_words(false));
+$scores = make_scores();
+var_dump($scores);
+$ints_hash hash<int,int> = [17=>20, -5=>30];
+var_dump($ints_hash);
+$ints_hash->remove(17);
+$ints_hash[17] = 40;
+var_dump($ints_hash);
+$bits vector<bool> = [false, true];
+var_dump($bits);
+$numbers vector<float> = [-0.0, 1e-4];
+var_dump($numbers);
+$empty vector<string> = [];
+var_dump($empty);
+$no_scores hash<int,string> = [];
+var_dump($no_scores);
+$words = make_words(false);
+$p Packet = {words:$words, scores:$scores};
+var_dump($p);
+$optional ?vector<string> = null;
+var_dump($optional);
+$optional = $empty;
+var_dump($optional);
+$optional = $words;
+var_dump($optional);
+if ($words[0] !== "a\0b" || $scores["second"] !== 21) return 3;
+return 0;

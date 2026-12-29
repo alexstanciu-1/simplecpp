@@ -1,0 +1,15 @@
+data struct Packet { public vector<string> $words; public hash<int,string> $scores; }
+
+function make_words(bool $failed):vector<string> {
+    echo "V|";
+    $words vector<string> = ["a\0b", "this heap-backed text outlives the producer"];
+    if ($failed) throw new Exception("producer failed");
+    return $words;
+}
+
+function make_scores():hash<int,string> {
+    echo "H|";
+    $scores hash<int,string> = ["second"=>20, "a\0b"=>30, "first"=>40];
+    $scores["second"] = 21;
+    return $scores;
+}

@@ -322,8 +322,12 @@ final class layout_query_function extends runtime_function
 /** Prepared, synchronous access to a standard collection's live values and optional dense keys. */
 final class structural_collection
 {
+	public bool $text_key {
+		get => $this->key_type === type_string::instance();
+	}
+
 	public function __construct(public private(set) type_definition $element, public private(set) string $values,
-		public private(set) ?string $keys = null, public private(set) bool $text_key = false)
+		public private(set) ?string $keys = null, public private(set) ?type_definition $key_type = null)
 	{
 	}
 }

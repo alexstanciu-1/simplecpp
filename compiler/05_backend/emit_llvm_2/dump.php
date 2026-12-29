@@ -13,7 +13,9 @@ trait Llvm2_Dump
 		$shape = $dump->shape;
 		$root = $shape->shape === encoding_shape::optional ? $shape->element : $shape;
 		$record = in_array($root->shape, [encoding_shape::record, encoding_shape::owner], true);
-		$this->requirements->need($record ? Runtime_Requirements::RECORD_DIAGNOSTICS : Runtime_Requirements::SCALAR_DIAGNOSTICS);
+		if ($root->projection === null) {
+			$this->requirements->need($record ? Runtime_Requirements::RECORD_DIAGNOSTICS : Runtime_Requirements::SCALAR_DIAGNOSTICS);
+		}
 		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes("NULL\n");
 		$source = self::operand($dump->value);
 		return $dump->value instanceof scalar_place
@@ -156,16 +158,17 @@ missing:
 IR;
 	}
 
-	/** Write counted text without truncating embedded NUL bytes. */
-	private function dump_text(string $source, string $indent): string
+	/** Write a counted text value or key without truncating embedded NUL bytes. */
+	private function dump_text(string $source, string $indent, bool $key = false): string
 	{
 		$id = '%dump.text.' . $this->next++;
 		$size = substr($id, 1) . '.length';
+		$prefix = $key ? $this->dump_bytes($indent . '["') : $this->dump_bytes($indent . 'string(')
+			. $this->print_word("%$size") . $this->dump_bytes(') "');
 		return $this->text_call('size_of', [$source], $size)
-			. $this->view(new scalar_place(substr($source, 1), 'string'), $id)
-			. $this->dump_bytes($indent . 'string(') . $this->print_word("%$size")
-			. $this->dump_bytes(') "') . $this->output_bytes("$id.data", "%$size", $id)
-			. $this->dump_bytes("\"\n");
+			. $this->view(new scalar_place(substr($source, 1), 'string'), $id) . $prefix
+			. $this->output_bytes("$id.data", "%$size", $id)
+			. $this->dump_bytes($key ? "\"]=>\n" : "\"\n");
 	}
 
 	/** Render the physical shape selected in lowering.
@@ -177,6 +180,7 @@ IR;
 		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes($indent . "NULL\n");
 		if ($shape->storage === 'string') return $this->dump_text($source, $indent);
 		$id = '%dump.value.' . $this->next++;
+		if ($shape->projection !== null) return $this->dump_collection($dump, $shape, $source, $depth, $ancestors, $id);
 		if ($shape->shape === encoding_shape::record || $shape->shape === encoding_shape::owner) {
 			return $this->dump_record($dump, $shape, $source, $depth, $ancestors, $id);
 		}
@@ -276,8 +280,14 @@ IR;
 			$address = '';
 			$payload = $source;
 			$storage = 'string';
-		} elseif (($layout = $this->records[$kind] ?? null) !== null && array_keys($layout->fields) === ['present', 'payload']
-			&& $layout->reserved_owner === null) {
+		} elseif (($layout = $this->records[$kind] ?? null)?->reserved_owner !== null
+			&& $shape->element->projection !== null && $layout->fields['payload'] === $shape->element->storage) {
+			$ops = $this->nullable_ops($kind);
+			$start = "  $id.present = call i1 $ops.present(ptr $source)\n";
+			$address = '';
+			$payload = $source;
+			$storage = $layout->fields['payload'];
+		} elseif ($layout !== null && array_keys($layout->fields) === ['present', 'payload']) {
 			$type = $this->record_type($layout);
 			$present = $this->member_type($layout, 'present');
 			$start = "  $id.flag = getelementptr $type, ptr $source, i32 0, i32 0\n"
@@ -292,6 +302,65 @@ IR;
 			. $address . $this->dump_shape($dump, $shape->element, $payload, $storage, $depth, $ancestors)
 			. "  br label %$label.done\n$label.absent:\n" . $this->dump_bytes(str_repeat('  ', $depth) . "NULL\n")
 			. "  br label %$label.done\n$label.done:\n";
+	}
+
+	/** Visit the provider's occupied dense columns. The borrowed slots never cross a user call. */
+	private function dump_collection(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
+		array $ancestors, string $id): string
+	{
+		$this->requirements->need(Runtime_Requirements::COLLECTION_DIAGNOSTICS);
+		$layout = $this->records[$shape->storage];
+		[$values, $stride, $member] = $this->dump_collection_column($layout, $shape->projection, $source, "$id.values");
+		if ($member !== $shape->slot || ($shape->element->storage !== 'string'
+			&& !in_array($member, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true))) {
+			throw new \RuntimeException('Unavailable in runtime_2: diagnostic collection element storage');
+		}
+		$label = substr($id, 1);
+		$indent = str_repeat('  ', $depth);
+		$text = $values;
+		$key = "$id.position";
+		$key_read = '';
+		if ($shape->keys !== null) {
+			[$keys, $key_stride, $key_member] = $this->dump_collection_column($layout, $shape->keys, $source, "$id.keys");
+			if ($key_member !== ($shape->text_key ? 'string' : 'i64')) {
+				throw new \LogicException('Unqualified diagnostic key storage');
+			}
+			$text .= $keys;
+			$key_read = "  $id.key = getelementptr [$key_stride x i8], ptr $id.keys.data, i64 $id.position\n";
+			if ($shape->text_key) {
+				$key_read .= $this->dump_text("$id.key", $indent . '  ', key: true);
+			} else {
+				$key = "$id.number";
+				$key_read .= "  $key = load i64, ptr $id.key\n";
+			}
+		}
+		if (!$shape->text_key) {
+			$key_read .= $this->dump_bytes($indent . '  [') . $this->print_word($key) . $this->dump_bytes("]=>\n");
+		}
+		$storage = self::narrow($member) ?? 'i64';
+		return $text . $this->dump_bytes($indent . 'array(') . $this->print_word("$id.values.size") . $this->dump_bytes(") {\n")
+			. "  br label %$label.start\n$label.start:\n  br label %$label.test\n$label.test:\n"
+			. "  $id.position = phi i64 [0, %$label.start], [$id.next, %$label.advance]\n"
+			. "  $id.more = icmp ult i64 $id.position, $id.values.size\n"
+			. "  br i1 $id.more, label %$label.item, label %$label.done\n$label.item:\n"
+			. $key_read . "  $id.value = getelementptr [$stride x i8], ptr $id.values.data, i64 $id.position\n"
+			. $this->dump_shape($dump, $shape->element, "$id.value", $storage, $depth + 1, $ancestors)
+			. "  br label %$label.advance\n$label.advance:\n  $id.next = add nuw i64 $id.position, 1\n"
+			. "  br label %$label.test\n$label.done:\n" . $this->dump_bytes($indent . "}\n");
+	}
+
+	/** @return array{string,int,string} Borrowed column view, element stride and physical element slot. */
+	private function dump_collection_column(lowered_layout $layout, string $field, string $source, string $id): array
+	{
+		$buffer = $layout->buffer_slot($field) ?? throw new \LogicException('Missing diagnostic column layout');
+		$member = compact_buffer::child($buffer);
+		$type = $this->record_type($layout);
+		$index = $layout->indices[$field];
+		$address = new scalar_place(substr($id, 1) . '.owner', 'sequence');
+		$address->bind_buffer($buffer);
+		$text = "  %$address->name = getelementptr $type, ptr $source, i32 0, i32 $index\n"
+			. $this->view($address, $id);
+		return [$text, $this->geometry($member)->stride, $member];
 	}
 
 	/** Select the literal diagnostic spelling for a Boolean word. */
