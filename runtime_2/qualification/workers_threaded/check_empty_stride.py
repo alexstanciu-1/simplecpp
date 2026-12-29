@@ -151,6 +151,43 @@ def library(work, name, source):
     return path
 
 
+def verify_buffer_geometry(sdk, work):
+    app = work / 'empty_buffer_geometry'
+    write_fixture(app, {
+        'record.phs': '''
+data struct Empty {}
+data struct Cell { public Empty $part; public byte $payload; }
+data struct ByteRow { public byte $payload; }
+''',
+        'main.phs': '''
+$inline buffer<Empty,1>;
+$heap buffer<Empty>;
+$nested buffer<Cell,20>;
+$one_byte buffer<ByteRow,1>;
+$empty Empty;
+$cell Cell;
+$inline->construct_next($empty);
+$heap->grow_to(1);
+$heap->construct_next($empty);
+$cell->payload = (byte)7;
+$nested->construct_next($cell);
+$cell->payload = (byte)9;
+$nested->construct_next($cell);
+$first = $nested->read_initialized(0);
+$second = $nested->read_initialized(1);
+echo layout_sizeof(Empty), ":", layout_alignof(Empty), "|",
+     layout_sizeof(Cell), ":", layout_alignof(Cell), ":", layout_offsetof(Cell, part), ":", layout_offsetof(Cell, payload), "|",
+     $inline->capacity(), ":", $inline->initialized_count(), "|",
+     $heap->capacity(), ":", $heap->initialized_count(), "|",
+     $nested->capacity(), ":", $nested->initialized_count(), ":", (int)$first->payload, ":", (int)$second->payload, "|",
+     $one_byte->capacity();
+''',
+    })
+    for mode, flags in PROFILES:
+        actual = run([sdk / 'scpp', 'run', app, *flags]).stdout
+        assert actual == b'1:1|2:1:0:1|1:1|1:1|20:2:7:9|1', (mode, actual)
+
+
 def verify_layout_dependencies(sdk, work, baseline):
     caller = work / 'layout_caller'
     declarations, uses = GEOMETRY.lstrip().split('echo ', 1)
@@ -217,6 +254,7 @@ def qualify(stage, work, checkout, archive, clang, baseline):
     run(['php8.5', sdk / 'publish_text.php'])
     pin = run(['php8.5', sdk / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
     (sdk / 'workers').rename(work / 'detached workers')
+    verify_buffer_geometry(sdk, work)
     verify_layout_dependencies(sdk, work, baseline)
     observe = {'empty_vector': (VECTOR, VECTOR_OUTCOMES), 'empty_hash': (HASH, HASH_OUTCOMES),
                'empty_dense': (DENSE, ((0, b'1', b''),)), 'empty_geometry': (GEOMETRY, ((0, b'1:1|2:0:1', b''),)),

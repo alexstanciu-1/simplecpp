@@ -91,7 +91,8 @@ final class Physical_Storage
 		}
 		if (($overlay = self::scalar_union_overlay($type)) !== null) return $this->records[$key] = $overlay;
 		$alignment = 1;
-		$bytes = 0;
+		// Match the addressable byte used by LLVM 2 for an empty record slot.
+		$bytes = $record->fields === [] ? 1 : 0;
 		foreach ($record->fields as $field) {
 			$child = $this->element($field->type_def(), true);
 			if (!$child) return null;
