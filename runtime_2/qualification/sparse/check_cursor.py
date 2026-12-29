@@ -21,8 +21,8 @@ def function(text, name):
     return match[1]
 
 
-def verify_ir(producer, provider):
-    for kind in ('private_rows', 'borrowed_rows', 'narrow_rows'):
+def verify_ir(producer, provider, kinds=('private_rows', 'borrowed_rows', 'narrow_rows')):
+    for kind in kinds:
         resume = function(producer, '@fn_Q_cursor_next_' + kind)
         assert 'icmp slt i64' in resume and resume.count('icmp sle i64') == 2, kind
         assert '@cursor_drain_' + kind in resume and '@cursor_retire_' + kind in resume, kind

@@ -44,6 +44,23 @@ backends provide the independent physical traversal oracle through explicit
 checked provider calls. Both previews agree on the mutation, relocation and
 abandonment traces, and preview LLVM also agrees on checked delivery.
 
+The detached launcher fixture relocates a published SDK with its publisher
+and seed removed. In debug and release, a single private cursor skips a
+removed slot and yields the surviving row. The LLVM manifest pins the
+selected provider source generation, and the frame uses the same checked
+live-slot protocol. An ordinary archive with the same package name works as
+a path dependency. Selecting it at the runtime sparse catalog entry fails
+before linking and preserves the previous executable and LLVM manifest.
+Restoring the source generation reproduces the prior outputs and artifacts.
+
+The installed source receipt authorizes sparse operations on a verified
+source unit. A detached native archive would need an independently verified
+binding from the selected generation to the concrete provider specialization,
+checked traversal entries and owner copy and drop behavior. The consumer
+would also need an archive pin in its build manifest and validated physical
+facts for its frame. The current ordinary archive metadata supplies no such
+binding.
+
 This evidence is limited to the explicitly selected PHS source provider,
 plain integer pair and existing scalar producer profile. Exported generic
 sparse archives, managed or arbitrary element descriptors,

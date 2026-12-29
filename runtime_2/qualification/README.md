@@ -75,10 +75,13 @@ staged compiler. It compares a private snapshot with a pinned shared field
 across removal, slot reuse, relocation, abandonment and a failed byte delivery.
 The installed launcher check then publishes the source provider in a fresh
 stage, runs those traces through normal debug and release builds, and checks
-receipt, service, source and ownership rejection.
+receipt, service, source and ownership rejection. The detached check copies the
+fresh stage, relocates the published provider without its publisher or seed,
+and verifies that a valid ordinary archive cannot fill the same runtime role.
 
 ```bash
 python3 -B "$q/sparse/check_cursor.py" "$stage" "$work/sparse-cursor"
+python3 -B "$q/sparse/check_detached.py" "$stage" "$work/detached-sparse-cursor"
 python3 -B "$q/sparse/check_installed.py" "$stage" "$work/installed-sparse-cursor"
 ```
 

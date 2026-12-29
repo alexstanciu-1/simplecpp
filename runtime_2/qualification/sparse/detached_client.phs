@@ -1,0 +1,17 @@
+function private_rows(SparseProbe<int,int> $table): Iterator<int,int> {
+    foreach ($table as $key => $value) {
+        yield $key => $value;
+    }
+}
+
+$table SparseProbe<int,int>;
+$table->put(0, 10);
+$table->put(5, 15);
+if ($table->remove(0) !== 1) {
+    return 1;
+}
+$cursor = private_rows($table);
+foreach ($cursor as $key => $value) {
+    echo $key, ":", $value;
+}
+return 0;
