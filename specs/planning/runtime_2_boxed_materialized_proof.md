@@ -136,3 +136,13 @@ The unchanged `boxed_elements_records.phs` passes with the matching installed pr
 The native comparison in `runtime_2/qualification/boxed_json/element_check.py` takes the preview compiler checkout and the directory containing its matching `sdk-cpp` and `sdk-llvm` publications. The uninstalled native-reference profile alone does not publish the collection path used by the frozen fixture.
 
 ASan, LSan, and UBSan found zero live blocks after all 44 acquisition denials. Five failures during vector growth and suffix construction preserve the old size and prefix, two buffer failures preserve the initialized count, and two hash failures preserve the old boxed values and managed label.
+
+## Indexed writes through boxed fields
+
+The opt-in materialized profile admits plain bracket assignment through an existing writable boxed instance field. Direct field stores retain their holder and match the preview's RHS-before-key trace. A nested store retains the selected holder and snapshots each key in source order before the RHS. It descends through the current contents of that field after the RHS, even when the holder variable or the field was rebound. The existing boxed store performs the final insertion. Mixed writes commit private child copies back from the leaf, and dynamic writes reach the existing shared child.
+
+The cross-unit fixture matches ten native traces in detached installed Debug and Release. It shows the last selected holder retiring after the write, an owned text key surviving a later rebind, mixed copy isolation, dynamic shared visibility and separate absent, null and scalar intermediate outcomes. The nested missing-key diagnostic uses private ID 292. Warm source-edit and deletion recovery and both prior profile pins pass. Computed and named dynamic writes, append, compound operations, and independent nested-local writes retain their prior admission.
+
+ASan, LSan, and UBSan report zero live blocks on all 23 mixed and 12 dynamic acquisition denials. Late failures across the three mixed detach levels preserve the original field and external mixed copy. Dynamic key-owner and row allocations fail without publishing a partial write through either alias.
+
+Run the exact qualification with `runtime_2/qualification/boxed_json/indexed_field_check.py`.

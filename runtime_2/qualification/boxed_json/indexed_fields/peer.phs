@@ -1,0 +1,33 @@
+class Boxes {
+    public mixed $values;
+    public dynamic $shared;
+    public int $id;
+    public function __construct(mixed $values,dynamic $shared,int $id) {
+        $this->values=$values;
+        $this->shared=$shared;
+        $this->id=$id;
+    }
+    public function __destruct() { echo "D",$this->id; }
+}
+function make_boxes(int $id): Boxes {
+    $values mixed=["group"=>["field"=>$id]];
+    $child dynamic=["field"=>$id]; $shared dynamic=["group"=>$child];
+    return new Boxes($values,$shared,$id);
+}
+function pick(Boxes &$cursor, Boxes $new): string {
+    echo "K";
+    $cursor=$new;
+    return "group";
+}
+function key():string { echo "I"; return "field"; }
+function replace(Boxes $old,string &$field):int {
+    echo "R";
+    $old->values=["group"=>["field"=>71]];
+    $child dynamic=["field"=>72]; $outer dynamic=["group"=>$child]; $old->shared=$outer;
+    $field="other";
+    return 7;
+}
+function value():int { echo "V"; return 8; }
+function missing_group():string { echo "G"; return "group"; }
+function invalid_key():int { echo "N"; return -1; }
+function fail_value(mixed $source):int { echo "F"; return (int)$source; }

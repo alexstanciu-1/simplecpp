@@ -154,6 +154,72 @@ IR;
 		return $text . $this->private_boxed_container($slot, count($step->entries), "$id.table") . $inserts;
 	}
 
+	/** Descend only after RHS completion. Mixed publishes private copies back from the leaf. */
+	private function private_boxed_path_store(lowered_inline_box_path_store $step, string $id): string
+	{
+		$this->private_boxed_tables();
+		$parent = self::operand($step->root);
+		$mixed = (int)($step->root->type === 'mixed');
+		$text = '';
+		$publish = [];
+		$paths = $step->keys;
+		$leaf = array_pop($paths);
+		foreach ($paths as $i => $key) {
+			$row = "$id.parent.$i";
+			$child = self::operand($step->children[$i]);
+			[$normalize, $key_args] = $this->private_boxed_key($key, $row);
+			$text .= $normalize . $this->private_boxed_path_child($parent, $key_args, $child, $row, $i === 0);
+			if ($mixed) {
+				$publish[] = $this->private_boxed_path_publish($parent, $key_args, $key instanceof scalar_place,
+					$child, $mixed, "$id.write.$i");
+			}
+			$parent = $child;
+		}
+		[$normalize, $key_args] = $this->private_boxed_key($leaf, "$id.leaf");
+		$text .= $normalize . $this->private_boxed_path_publish($parent, $key_args, $leaf instanceof scalar_place,
+			self::operand($step->value), $mixed, "$id.leaf");
+		return $text . implode('', array_reverse($publish));
+	}
+
+	/** A missing parent key differs from a present null child. */
+	private function private_boxed_path_child(string $parent, string $key_args, string $child, string $id, bool $first): string
+	{
+		$label = substr($id, 1);
+		$text = '';
+		if ($first) {
+			$text = "  $id.limit = call i64 @boxed.limit(ptr $parent)\n"
+				. "  $id.container = icmp sge i64 $id.limit, 0\n"
+				. $this->guard("$id.container", 'boxed_expected_container');
+		}
+		$text .= "  $id.result = call {i64,%boxed.value} @boxed.get(ptr $parent, $key_args)\n"
+			. "  $id.state = extractvalue {i64,%boxed.value} $id.result, 0\n"
+			. $this->private_boxed_check("$id.state", $id)
+			. "  $id.child = extractvalue {i64,%boxed.value} $id.result, 1\n"
+			. "  $id.tag = extractvalue %boxed.value $id.child, 0\n"
+			. "  $id.null = icmp eq i64 $id.tag, 0\n"
+			. "  br i1 $id.null, label %$label.presence, label %$label.check.child\n$label.presence:\n"
+			. "  $id.has = call {i64,i64} @boxed.has(ptr $parent, $key_args)\n"
+			. "  $id.found = extractvalue {i64,i64} $id.has, 1\n"
+			. "  $id.absent = icmp eq i64 $id.found, 0\n"
+			. "  br i1 $id.absent, label %$label.missing, label %$label.check.child\n$label.missing:\n"
+			. $this->propagate(self::diagnostic('boxed_missing_key')) . "$label.check.child:\n"
+			. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.child)\n"
+			. "  $id.live = icmp ne ptr $id.owner, null\n"
+			. $this->guard("$id.live", 'boxed_expected_container')
+			. "  call void @retain(ptr $id.owner)\n  store %boxed.value $id.child, ptr $child\n";
+		return $text;
+	}
+
+	/** The selected key already owns any bytes needed by this checked insertion. */
+	private function private_boxed_path_publish(string $parent, string $key_args, bool $text, string $value,
+		int $mixed /** uint8 */, string $id): string
+	{
+		$text_key = (int)$text;
+		return "  $id.value = load %boxed.value, ptr $value\n"
+			. "  $id.state = call i64 @boxed.set(ptr $parent, i1 $mixed, i1 $text_key, i1 false, $key_args, %boxed.value $id.value)\n"
+			. $this->private_boxed_check("$id.state", $id);
+	}
+
 	/** The prepared key is a word or one borrowed canonical text slot. @return array{string,string} */
 	private function private_boxed_key(int|string|scalar_place $source, string $id, bool $check_range = false): array
 	{

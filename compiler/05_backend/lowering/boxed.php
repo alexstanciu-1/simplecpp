@@ -37,6 +37,24 @@ final class lowered_inline_keyed_box implements lowered_operation
 	}
 }
 
+/** One prepared boxed field path, with stable key snapshots and private child storage. */
+final class lowered_inline_box_path_store implements lowered_operation
+{
+	/**
+	 * @param list<scalar_place|int|string> $keys Ordered parent keys followed by the leaf key.
+	 * @param list<scalar_place> $children One cleanup-armed snapshot for each parent key.
+	 */
+	public function __construct(public private(set) scalar_place $root, public private(set) array $keys,
+		public private(set) array $children, public private(set) scalar_place $value)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Boxed locals use the prepared value family for copy, mutation and checked reads. */
 trait Lowered_Boxes
 {
@@ -404,6 +422,17 @@ trait Lowered_Boxes
 			else Scalar_Lowering::unsupported($receiver);
 			$receiver = $receiver->receiver;
 		}
+		if ($site::class === ast_index_assignment::class && $root instanceof ast_field_expression && $type instanceof inline_box_type_definition) {
+			$saved = [];
+			foreach (array_reverse($keys) as $key) {
+				$saved[] = is_string($key) ? $this->string_literal_slot($key) : $this->hash_key($key);
+			}
+			$value = $this->boxed_input($type, $site->value, $site->conversion());
+			$children = [];
+			for ($i = 1; $i < count($saved); ++$i) $children[] = $this->empty_box($kind);
+			$this->function->instructions[] = new lowered_inline_box_path_store($place, $saved, $children, $value);
+			return;
+		}
 		$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
 		$args = [new lowered_runtime_argument($kind->value . '_ref', $place)];
 		$parents = [];
@@ -532,8 +561,9 @@ trait Lowered_Boxes
 		$key_type = $statement->index->type_def();
 		if (!in_array($key_type, [type_string::instance(), type_int64::instance()], true)) Scalar_Lowering::unsupported($statement);
 		$this->scoped(function () use ($statement, $key_type) {
-			$slot = $this->reference($statement->receiver);
 			$target = $statement->receiver->type_def();
+			$slot = $target instanceof inline_box_type_definition && $statement->receiver instanceof ast_field_expression
+				? $this->collection_place($statement->receiver) : $this->reference($statement->receiver);
 			$input = $statement->value->type_def();
 			if (boxed_type_definition::integer_input($input)) {
 				// Complete the RHS before evaluating and validating the key as one argument.
