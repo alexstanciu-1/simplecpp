@@ -1,0 +1,54 @@
+data struct FilterRow {
+    public int $n;
+    public bool $keep;
+}
+
+function keep_record(FilterRow $row):bool {
+    $n = $row->n;
+    $selected = $row->keep;
+    echo 'record:', $n, '|';
+    $row->n = 99;
+    $row->keep = false;
+    if ($n < 0) { throw Exception::make('stop record'); }
+    return $selected;
+}
+
+function record_input():vector<FilterRow> {
+    echo 'record source|';
+    return [['n'=>2, 'keep'=>true], ['n'=>0, 'keep'=>false], ['n'=>7, 'keep'=>true]];
+}
+
+function record_filter():int {
+    $empty vector<FilterRow>;
+    if (count(sequence_filter($empty, keep_record(...))) !== 0) return 1;
+    $input = record_input();
+    $dense = sequence_filter($input, keep_record(...));
+    if (count($dense) !== 2 || $dense[0]->n !== 2 || !$dense[0]->keep || $dense[1]->n !== 7 || $input[0]->n !== 2) return 2;
+    echo 'record dense|';
+    $other = collection_filter($input, keep_record(...));
+    $other[0] = ['n'=>42, 'keep'=>false];
+    if ($dense[0]->n !== 2 || $input[0]->n !== 2 || !$input[0]->keep) return 3;
+    try {
+        $stopping vector<FilterRow> = [['n'=>4, 'keep'=>true], ['n'=>-3, 'keep'=>true], ['n'=>8, 'keep'=>true]];
+        $dense = collection_filter($stopping, keep_record(...));
+        return 4;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop record' || count($dense) !== 2 || $dense[0]->n !== 2 || $dense[1]->n !== 7) return 5;
+        echo 'record prior|';
+    }
+    return 0;
+}
+
+function record_allocation():int {
+    $old vector<FilterRow> = [['n'=>99, 'keep'=>false]];
+    $input vector<FilterRow>;
+    for ($i = 1; $i <= 11; $i++) { $input[] = ['n'=>$i, 'keep'=>true]; }
+    echo 'arm|';
+    try {
+        $old = collection_filter($input, keep_record(...));
+        echo 'commit|';
+    } finally {
+        echo 'state:', count($old), ':', $old[0]->n, ':', $old[0]->keep, '|';
+    }
+    return 0;
+}

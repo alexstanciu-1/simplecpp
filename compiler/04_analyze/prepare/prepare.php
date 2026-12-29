@@ -6043,20 +6043,23 @@ final class Preparation
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
+		$nullable_int_map_input = false;
 		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
 			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
-			$nullable_int_filter = $standard === 'vector' && $element === type_nullable_int64::instance()
-				&& $callback instanceof ast_callable_reference
-				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
+			$named_vector = $standard === 'vector' && $callback instanceof ast_callable_reference;
+			$named_vector_filter = $named_vector && in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true)
+				&& self::runtime_named_vector_filter_element($element);
+			$nullable_int_map_input = $named_vector && $element === type_nullable_int64::instance()
+				&& in_array($operation, [runtime_factory::collection_map, runtime_factory::sequence_map], true);
 			$identity_filter = $key instanceof shared_record_type_definition && $key->required
 				&& $key->payload->declaration->kind === record_kind::class_type && $element === type_int64::instance()
 				&& $callback instanceof ast_callable_reference
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::keyed_filter], true);
 			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
 				|| (!$identity_filter && $key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
-				|| (!$nullable_int_filter && !self::runtime_scalar_transform_element($element))) {
+				|| (!$named_vector_filter && !$nullable_int_map_input && !self::runtime_scalar_transform_element($element))) {
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}
 		}
@@ -6095,13 +6098,15 @@ final class Preparation
 			throw new diagnostic($callback->source(), $callback->byte_start(), 'Invalid callback signature for ' . $operation->name);
 		}
 		$result = $signature->result;
+		if ($nullable_int_map_input && $result !== type_int64::instance()) {
+			throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires an int result for a nullable int input in Runtime 2');
+		}
 		if (!$filter && !$boxed && Generic_Policy::projected_locals() && !self::runtime_scalar_transform_element($result)) {
 			// These named vector maps use ordinary carrier or shared-owner return and the existing append lifetime.
 			$named_vector_map = $input instanceof record_type_definition && $input->application?->origin->standard_family === 'vector'
 				&& $element === type_int64::instance() && $callback instanceof ast_callable_reference
 				&& in_array($operation, [runtime_factory::collection_map, runtime_factory::sequence_map], true)
-				&& ($result === type_nullable_int64::instance() || ($result instanceof shared_record_type_definition && $result->required
-					&& $result->payload->declaration->kind === record_kind::class_type && Element_Provider::range($result)));
+				&& ($result === type_nullable_int64::instance() || self::runtime_required_class_transform_element($result));
 			if (!$named_vector_map) {
 				throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires a scalar collection result in Runtime 2');
 			}
@@ -6652,6 +6657,22 @@ final class Preparation
 		$source = $template->parameters[0] ?? null;
 		return $source?->type_def() === $binder && $template->return_type_def() === $binder
 			&& array_all($template->parameters, static fn(ast_parameter_declaration $parameter) => $parameter->mode === passing_mode::value);
+	}
+
+	/** A named filter receives an ordinary split integer, retained class handle, or flat scalar record copy. */
+	private static function runtime_named_vector_filter_element(type_definition $type): bool
+	{
+		if ($type === type_nullable_int64::instance() || self::runtime_required_class_transform_element($type)) return true;
+		return $type instanceof record_type_definition && $type->declaration->kind === record_kind::structure
+			&& !($type->storage_facts() & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+			&& Element_Provider::fixed_slot($type) && Element_Provider::range($type);
+	}
+
+	/** The named call and collection range share the required class handle lifetime. */
+	private static function runtime_required_class_transform_element(type_definition $type): bool
+	{
+		return $type instanceof shared_record_type_definition && $type->required
+			&& $type->payload->declaration->kind === record_kind::class_type && Element_Provider::range($type);
 	}
 
 	/** The canonical Runtime 2 transform publishes normalized words or independently owned text. */
