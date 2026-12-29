@@ -29,6 +29,9 @@ CASES = (
     (1, b'mode:3|' + PREFIX + b'previous:2:9|' + PRIOR, b'rows.json:' + ROW_ERROR + b'\n'),
 )
 DENIAL = b'JSON decoding cannot stage inline authored cleanup in vector elements'
+INLINE_SUCCESS = b'mode:0|' + PRIOR + b'selected:4:10|kept:4:10|' + COMPLETE
+INLINE_CASES = ((0, INLINE_SUCCESS, b''), *CASES[1:])
+NAMED_SUCCESS = b'mode:0|' + PRIOR + b'retained:10|' + COMPLETE * 2 + b'selected:4:10|kept:4:10|' + COMPLETE
 
 
 def run(*command):
@@ -57,20 +60,20 @@ def build(stage, app, mode, archive):
     return Path(result.stdout.decode().strip()), generated
 
 
-def observe(binary):
-    for count, expected in enumerate(CASES):
+def observe(binary, cases=CASES):
+    for count, expected in enumerate(cases):
         result = run(binary, *(['arg'] * count))
         assert (result.returncode, result.stdout, result.stderr) == expected, (count, result)
 
 
-def allocations(app, work, generated, providers):
+def allocations(app, work, generated, providers, success=SUCCESS):
     work.mkdir()
     link = app / 'gen'
     link.symlink_to(generated)
     try:
         binary = compile_probe(app, work, True, providers)
         count, stdout = inject(binary, 0)
-        assert stdout == SUCCESS and count > 0, (count, stdout)
+        assert stdout == success and count > 0, (count, stdout)
         allowed = {b'mode:0|' + b''.join(reversed(ROWS[:n])) + b'selected:2:9|' + PRIOR for n in range(5)}
         seen = set()
         for nth in range(1, count + 1):
@@ -111,16 +114,37 @@ def verify(stage, work, previous=None, sanitize=False):
             allocations(app, work / mode, generated, providers)
         print(f'{mode}: growth, late row error, trailing-byte rollback and cursor unwind passed.')
 
+    inline = source.replace('data class Rows', 'data struct Rows')
+    path.write_text(inline)
+    for mode in ('debug', 'release'):
+        binary, generated = build(stage, app, mode, archive)
+        observe(binary, INLINE_CASES)
+        if sanitize:
+            allocations(app, work / f'inline-{mode}', generated, providers, INLINE_SUCCESS)
+        print(f'{mode}: temporary inline result transferred its vector and preserved the target on failure.')
+
+    take = '        take($previous, $error, $ok) = read_rows($incoming);'
+    retained = '''        $retained = read_rows($incoming);
+        take($previous, $error, $ok) = $retained;
+        take($again, $error, $again_ok) = $retained;
+        if (!$again_ok) return 9;
+        if (count($again->items) !== 4 || $again->tail !== 10) return 9;
+        echo "retained:", $again->tail, "|";'''
+    path.write_text(inline.replace(take, retained, 1))
+    observe(build(stage, app, 'debug', archive)[0], ((0, NAMED_SUCCESS, b''),))
+
     nested = ('data class OtherLink { public readonly int $value; }\n'
               'data struct Other { public ?OtherLink $link = null; public function __destruct() {} }\n')
     nested += source.replace('public readonly int $weight', 'public readonly Other $nested; public readonly int $weight')
-    for rejected in (source.replace('data class Rows', 'data struct Rows'), nested):
-        path.write_text(rejected)
-        result = run(stage / 'scpp', 'build', app)
-        assert result.returncode == 1 and DENIAL in result.stderr, result
+    path.write_text(nested)
+    result = run(stage / 'scpp', 'build', app)
+    assert result.returncode == 1 and DENIAL in result.stderr, result
+    path.write_text(inline.replace('public readonly int $tail;', 'public readonly int $tail; public function __destruct() {}'))
+    result = run(stage / 'scpp', 'build', app)
+    assert result.returncode == 1 and b'JSON tree decoding cannot defer authored child cleanup' in result.stderr, result
     path.write_text(source)
     observe(build(stage, app, 'debug', archive)[0])
-    print(f'JSON-only manifest used detached reader {archive.parent.name}. Inline parent and nested owner denial checks recovered.')
+    print(f'JSON-only manifest used detached reader {archive.parent.name}. Inline root and retained result controls passed.')
 
 
 if __name__ == '__main__':

@@ -1175,7 +1175,12 @@ trait Lowered_Carriers
 		if ($slot instanceof lowered_optional_record) {
 			$type = $operand->source->type_def();
 			if ($type->payload_type instanceof record_type_definition) {
-				if ($fresh) $this->copy_record($out, $slot->payload);
+				// A direct checked call owns a fresh carrier. Transfer its payload before retiring the carrier.
+				if (Generic_Policy::projected_locals() && $type->family === 'result' && $operand->source instanceof ast_call_expression
+					&& $type->payload_type->supports_value_move() && Value_Storage::can_replace($type->payload_type->storage_facts())
+					&& !isset($this->staged_operands[spl_object_id($operand->source)])) {
+					$this->transfer_success($out, $slot, consume: true, fresh: $fresh);
+				} elseif ($fresh) $this->copy_record($out, $slot->payload);
 				else $this->replace_record($out, $slot->payload);
 			} elseif ($fresh && $type->payload_type instanceof nullable_record_type_definition) {
 				$this->copy_optional_record($this->optional_record_parts($out), $this->optional_record_parts($slot->payload), fresh: true);

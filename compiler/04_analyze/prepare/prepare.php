@@ -4495,6 +4495,7 @@ final class Preparation
 		}
 		$active[$type->name] = true;
 		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
+		$movable_root = $root && !$class && $type->supports_value_move() && Value_Storage::can_replace($type->storage_facts());
 		foreach ($node->data_constructor->parameters as $field) {
 			$input = $field->storage_type();
 			$list = $lists[$input->name] ?? null;
@@ -4507,7 +4508,7 @@ final class Preparation
 				&& ($list === null || $input->application?->origin->standard_family === 'vector')
 				&& $field->initializer === null) {
 				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
-					&& (!$class || !$can_stream || !self::streamable_json_vector_record($leaf, $leaves))) {
+					&& ((!$class && !$movable_root) || !$can_stream || !self::streamable_json_vector_record($leaf, $leaves))) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON decoding cannot stage inline authored cleanup in vector elements');
 				}
 				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream, $inline_cleanup);

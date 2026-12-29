@@ -148,7 +148,7 @@ final class Record_Decode_Publication
 				&& !$layouts[$record_element]->has_raw_owner_members($layouts)
 				&& $field->initializer === null
 				&& ((!$layouts[$record_element]->subobject_drops && $leaf->declaration->method('__destruct') === null)
-					|| ($immediate && $stage_inputs && $list && $layouts[$record_element]->composed_range))) {
+					|| ($immediate && $list && $layouts[$record_element]->composed_range))) {
 				$reader = null;
 			} elseif ($reader === null || (!$list && !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true))) {
 				Scalar_Lowering::unsupported($field);
