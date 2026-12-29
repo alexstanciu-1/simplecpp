@@ -132,7 +132,6 @@ final class lowered_cursor_frame_plan
 		$pin = $producer->contract->borrowed_collection;
 		if ($collection) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
-		$first_local = count($this->slots);
 		if ($producer->contract->owned_text_capture) {
 			$offset = 8;
 			foreach ($producer->contract->capture_types as $index => $kind) {
@@ -150,13 +149,17 @@ final class lowered_cursor_frame_plan
 			}
 			$this->size = $offset;
 		} else {
-			$words = $collection ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
-			$role = !$collection && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
+			$captured_word = !$collection && $producer->contract->capture_type === 'i64';
+			if ($captured_word) $this->slots[] = ['kind' => 'i64', 'offset' => 8, 'role' => 'capture'];
+			$words = $producer->word_count();
+			if (!$collection && !$captured_word) $words = max(1, $words);
+			$role = $producer->word_count() ? 'local' : 'reserved';
+			$offset = (count($this->slots) - 1) * 8;
 			for ($i = 0; $i < $words; ++$i) {
 				$this->words[] = count($this->slots);
-				$this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
+				$offset = $this->append_slot('i64', $role, $offset);
 			}
-			$this->size = (count($this->slots) - 1) * 8;
+			$this->size = $offset;
 		}
 		$this->cleanup = [];
 		foreach ($producer->locals as $slot => $local) {
@@ -1303,13 +1306,14 @@ final class lowered_generator
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
 	}
 
-	/** The inline scalar frame has one word for a capture or local, and two state indexes. */
+	/** Qualify the producer's direct scalar or text frame and its lexical cleanup. */
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
-		$local_word = !$captures && in_array($this->word_count(), [1, 2], true) && !$this->owner_count()
-			&& !$this->text_count() && !$this->has_handles();
+		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
+		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
+			&& !$this->owner_count() && !$this->text_count() && !$this->has_handles();
 		if (($captures !== [] && $captures !== ['i64'] && !$this->contract->owned_text_capture) || $this->contract->key_type !== null
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || ($this->word_count() && !$local_word)
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
@@ -1318,6 +1322,7 @@ final class lowered_generator
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void) return false;
 			$operation = $local->operation;
 			if (!$operation->arguments || $this->reads_scalar_capture($operation)) continue;
+			if ($local_word && $captured_word_local && $this->fits_captured_word_finalizer($operation)) continue;
 			if (!$local_word || count($operation->arguments) !== 1 || !self::scalar_local_slot($operation->arguments[0] ?? null)
 				|| $operation->signature->inputs !== ['place'] || $operation->signature->parameter_types !== ['i64']) return false;
 		}
@@ -1392,6 +1397,16 @@ final class lowered_generator
 				|| ($kind = $this->mixed_frame_slot($slot)) === null || $kind !== $signature->parameter_types[$index]) return false;
 		}
 		return true;
+	}
+
+	/** Bind the inner helper's original word operands to separate capture and local addresses. */
+	private function fits_captured_word_finalizer(generator_operation $operation): bool
+	{
+		$arguments = $operation->arguments;
+		$signature = $operation->signature;
+		return count($arguments) === 2 && in_array(null, $arguments, true)
+			&& count(array_filter($arguments, static fn($slot): bool => self::scalar_local_slot($slot))) === 1
+			&& $signature->inputs === ['place', 'place'] && $signature->parameter_types === ['i64', 'i64'];
 	}
 
 	/** A helper may read the sole capture directly from its typed address. */
