@@ -2844,6 +2844,13 @@ release inventories remain open.
 
 ## Remaining Alpha gates
 
+- The [R05 package replay](runtime_2_r05_distribution.md) found and repaired
+  a generic record export regression introduced with readonly projection
+  publication. Joined `4ca52ac68` passes the unchanged relocated workflow
+  and the installed selector qualifier. Five missing or corrupt package
+  cases preserve the warm executable and manifest in both modes. The
+  repeatable local Wide tar covers ordinary unpacked execution. Release
+  distribution tooling and clean-host deployment still need qualification.
 - Complete the agreed Simple C++ selector catalog path, including ordinary
   publication, typed projection access, encode, traversal, and row binding.
   Alpha approved enabling the existing manifest generator on library roots
