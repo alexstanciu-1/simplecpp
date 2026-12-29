@@ -1783,6 +1783,52 @@ link manifests show detached archives and zero application C++ inputs or
 fallback bindings.
 [Installed heap staging qualifier](../../../runtime_2/qualification/installed_generic_heap/check.py)
 
+On `8dea6a9e1` and `ae5928e47`, General UTF-8 validation, count, lookup and
+slice reuse one authored counted scanner. Codepoint operations fall back to
+unsigned byte units for the entire malformed input. Native and installed
+checks cover all four flavors, extreme bounds, embedded NUL, and argument
+ordering. The worker's slice allocation denials preserve the previous
+destination and leave zero live allocations. The stock witness selects the
+fields archive explicitly. The packed SDK publishes it with its usual roles.
+[UTF-8 qualifier](../../../runtime_2/qualification/fields/validate_utf8_check.py)
+
+On `6e0020a39`, all four PHP `htmlspecialchars` arities use authored fields
+roles and the same UTF-8 classifier. The worker matched 315 outputs to both
+native preview and stock PHP, and matched twelve validation failures to
+native. The failure checks retain the prior heap-backed output. In each mode,
+nine post-setup allocation denials preserve the destination with zero live
+allocations. The unchanged JSON replay still passes after the scanner change.
+[HTML qualifier](../../../runtime_2/qualification/fields/htmlspecialchars_check.py)
+
+On `b9ab18332`, `string_byte_find_if` uses the ordinary fields archive and
+the existing synchronous callback ABI. Named predicates, capture-free
+closures, forwarded predicates and nested calls match native. A predicate
+can replace the original string while the search reads the original counted
+bytes, and a later effect in the offset argument also preserves the earlier
+subject value. Invalid offsets leave the caller's prior output in `finally`.
+[Byte predicate qualifier](../../../runtime_2/qualification/fields/byte_predicate/check.py)
+
+On `78eec2038`, canonical scalar sequence, collection, keyed and PHP array
+maps reuse checked traversal and staged results. The native and installed
+checks match named and lexical predicates, immutable captured owners, binary
+text results, ordered arguments, rebound collection holders and rollback.
+The worker's 58 injected denials all preserve the prior output with zero
+live allocations. The fixed-array and boxed map surfaces remain open.
+[Typed map qualifier](../../../runtime_2/qualification/typed_maps/check.py)
+
+On `604a84835`, PHP `str_replace_first` and `stristr` use the verified
+counted search and substring operations. The two-unit replay preserves
+present empty text separately from false, counted NUL bytes, the first
+replacement and signed-offset errors from the existing position functions.
+[Counted search qualifier](../../../runtime_2/qualification/fields/case_folded_check.py)
+
+The composed `604a84835` packed SDK runs the UTF-8, HTML, byte search,
+first replacement, folded search and typed map checks in Debug and Release.
+It also matches all five frozen JSON cases with fields generation
+`13ab326e84e5300192664af4ab95cc5f37f96aab07e01a30f3e87bc47d93feed`.
+The unchanged Core fixture reaches fixed-row `array_map`, `strrchr`, reordered
+named `strstr` and `hash_string` as its first remaining preparation diagnostics.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
