@@ -6043,7 +6043,7 @@ final class Preparation
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
-		$named_dense = $named_keyed = $named_record_map = $named_int_map_input = $inline_filter_input = false;
+		$named_dense = $named_keyed = $dense_record_map = $named_int_map_input = $inline_filter_input = false;
 		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
@@ -6051,7 +6051,8 @@ final class Preparation
 			$named = $callback instanceof ast_callable_reference;
 			$named_dense = $named && $standard === 'vector' && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::sequence_filter, runtime_factory::collection_map, runtime_factory::sequence_map], true);
-			$named_record_map = $named && $standard === 'vector' && ($named_dense || $callback_first);
+			$dense_record_map = $standard === 'vector' && in_array($operation, [runtime_factory::array_map,
+				runtime_factory::sequence_map, runtime_factory::collection_map], true);
 			$named_keyed = $named && $standard === 'hash' && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::keyed_filter, runtime_factory::collection_map, runtime_factory::keyed_map], true);
 			$inline_filter = $filter && $callback instanceof ast_lambda_expression && $callback->captures === []
@@ -6118,7 +6119,10 @@ final class Preparation
 			// The existing append and keyed builders can own the ordinary return carriers admitted here.
 			$named_map_result = $element === type_int64::instance() && (($named_dense && $result === type_nullable_int64::instance())
 				|| (($named_dense || ($named_keyed && $key === type_string::instance())) && self::runtime_required_class_transform_element($result)));
-			$record_result = $named_record_map && $element === type_int64::instance() && self::runtime_scalar_transform_record($result);
+			$inline_record_map = $callback instanceof ast_lambda_expression && $type instanceof lambda_type_definition
+				&& !$type->has_capture && !($result->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+			$record_result = $dense_record_map && $element === type_int64::instance()
+				&& ($callback instanceof ast_callable_reference || $inline_record_map) && self::runtime_scalar_transform_record($result);
 			if (!$named_map_result && !$record_result) {
 				throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires a scalar collection result in Runtime 2');
 			}
