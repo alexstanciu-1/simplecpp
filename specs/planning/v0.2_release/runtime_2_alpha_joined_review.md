@@ -3584,6 +3584,32 @@ typed destinations, mixed table and buffer forwarding, and later
 argument positions. Its coverage remains focused.
 [Late-sample report](/tmp/scpp-r2-b2a-late-controls.DLXUTLqo/replay/report.json)
 
+### Adjacent named writable callback coverage
+
+The writable `edit_with` reduction from Preview's
+`unified_callbacks` compilation exposed a separate typed-call
+admission gap outside the frozen 19-row replay. Product `f11d85f31`
+combines shared callback delivery with the existing named typed
+convention for an exact writable scalar place. Both Core and Wide
+verified all 342 compiler inputs and passed the installed qualifier in
+Debug and Release. Cross-unit integer, byte, and floating-point
+writes reached the original place. A target that wrote and then
+threw left that mutation visible, preserved the caller's prior result
+through `finally`, and released all three counted allocations.
+Warm failed edits preserved the executable and manifest. Recovery
+matched fresh LLVM.
+[Core qualifier](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/writable-core.log)
+· [Wide qualifier](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/writable-wide.log)
+
+The unchanged complete `unified_callbacks` fixture still reaches a
+closure admission check with the writable and shared repairs combined.
+The failing input is the shared int-to-int call using a capture-free
+inline lambda. Its named-target counterpart matches the full Preview
+trace. The remaining repair belongs to source-local shared callback
+lowering.
+[Composite baseline](/tmp/scpp-r2-callback-composite-probe.path)
+· [Closure admission audit](/tmp/scpp-r2-lexical-callback-audit.4M49uc2l)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
