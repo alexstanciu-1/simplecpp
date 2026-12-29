@@ -120,9 +120,12 @@ trait composed_async_task
 	{
 		$payload = $this->payload_type->async_task();
 		if ($payload === null) return null;
+		if ($payload->cooperative_inline_record && !type_registry::HAS_ASYNC_FRAMES) {
+			if (!$this instanceof nullable_record_type_definition || !$this->payload_type instanceof record_type_definition) return null;
+			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_inline_record: true);
+		}
 		if ($payload->cooperative_checked_nullable_int
-			|| (($payload->cooperative_shared_or_weak || $payload->cooperative_inline_record || $payload->cooperative_vector)
-				&& !type_registry::HAS_ASYNC_FRAMES)) return null;
+			|| (($payload->cooperative_shared_or_weak || $payload->cooperative_vector) && !type_registry::HAS_ASYNC_FRAMES)) return null;
 		if ($payload->cooperative_split_scalar && !type_registry::HAS_ASYNC_FRAMES) {
 			// Qualify the wrapper's owned error slot separately from its nullable payload.
 			if (!$this instanceof aggregate_result_type_definition || !$this->has_error_alternative()

@@ -19,6 +19,14 @@ class lowered_slot_layout
 	{
 	}
 
+	/** The inline optional prefixes the payload with its ordinary presence word. */
+	public function with_record_presence(): self
+	{
+		$alignment = max(8, $this->alignment);
+		$payload = (8 + $this->alignment - 1) & -$this->alignment;
+		return new self(($payload + $this->stride + $alignment - 1) & -$alignment, $alignment);
+	}
+
 	/** STATIC METHODS */
 	/** Compose the frame slot from the same words and canonical text used by the inline layout. */
 	public static function cooperative_record(array $fields): self

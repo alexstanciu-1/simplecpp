@@ -781,7 +781,8 @@ final class Lowered_Declarations
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 			$fields, managed_value: true, optional_payload: $type->name,
 			composed_range: Element_Provider::composed_record($type),
-			nullable_inline_element: Element_Provider::nullable_inline_element($optional));
+			nullable_inline_element: Element_Provider::nullable_inline_element($optional),
+			cooperative_record_slot: $payload->cooperative_record_slot?->with_record_presence());
 	}
 
 	/** @param array<string,lowered_layout> $layouts Publish dependencies shared by dense and sparse element providers. */

@@ -334,6 +334,45 @@ def check_inline_record_delivery(launcher, project, wait_probe, allocations, pro
     observe(3, b'F|R|C|D7|' + wait_failed, delay * 2 + relay_delay, 'third')
 
 
+
+def check_nullable_record_delivery(launcher, project, wait_probe, allocations, profile, flags, archive, pin):
+    native = installed_build(launcher, project, *flags)
+    check_manifest(project, profile, archive, pin, sdk=launcher.parent)
+    delay = b'clock_nanosleep:0.001000000\n'
+    relay_delay = b'clock_nanosleep:0.002000000\n'
+    prior = b'90:prior:' + b'y' * 40 + b'|D90|'
+    delivered = b'D90|7:returned:' + b'x' * 40 + b'|D7|'
+    absent = b'D90|absent|'
+    report = struct.Struct('@NNN')
+
+    def observe(mode, stdout, stderr, fault='real'):
+        result = run(native, *(['mode'] * mode), env={
+            'LD_PRELOAD': f'{allocations}:{wait_probe}', 'SCPP_WAIT_MODE': fault,
+        })
+        calls, denied, live = report.unpack(result.stderr[-report.size:])
+        assert calls and not denied and not live, (profile, mode, result)
+        assert (result.stdout, result.stderr[:-report.size]) == (stdout, stderr), (profile, mode, fault, result)
+
+    direct = b'F|R|'
+    relay = b'F|R|C|A|'
+    outcomes = (
+        direct + delivered, direct + absent, direct + b'D7|producer|' + prior,
+        direct + b'producer|' + prior, direct + delivered,
+        relay + delivered, relay + absent, direct + b'D7|C|A|producer|' + prior,
+        relay + b'producer|' + prior, relay + b'D7|relay|' + prior,
+    )
+    for mode, output in enumerate(outcomes):
+        observe(mode, output, delay * 2 + (relay_delay if mode >= 5 else b''))
+    observe(10, b'7:x', b'')
+    wait_failed = b'runtime_2 cooperative wait failed|' + prior
+    for mode in (0, 1, 5, 6):
+        retired = b'D7|' if mode % 5 == 0 else b''
+        observe(mode, wait_failed, delay, 'first')
+        observe(mode, b'F|' + retired + wait_failed, delay * 2, 'late')
+        if mode >= 5:
+            observe(mode, b'F|R|C|' + retired + wait_failed, delay * 2 + relay_delay, 'third')
+
+
 def check_delivery(launcher, work, full, archive, pin):
     nullable_integer = work / 'nullable-int-result'
     shutil.copytree(ROOT / 'nullable_int_result', nullable_integer)
@@ -345,6 +384,8 @@ def check_delivery(launcher, work, full, archive, pin):
     shutil.copytree(ROOT / 'owner_results', owners)
     records = work / 'inline-record-results'
     shutil.copytree(ROOT / 'inline_record_results', records)
+    optional_records = work / 'nullable-record-results'
+    shutil.copytree(ROOT / 'nullable_record_results', optional_records)
     wait_probe = work / 'scalar-result-waits.so'
     allocations = work / 'owner-result-allocations.so'
     run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
@@ -366,6 +407,7 @@ def check_delivery(launcher, work, full, archive, pin):
         check_checked_nullable_delivery(launcher, checked_nullable, wait_probe, profile, flags, archive, pin)
         check_owner_delivery(launcher, owners, wait_probe, allocations, profile, flags, archive, pin)
         check_inline_record_delivery(launcher, records, wait_probe, allocations, profile, flags, archive, pin)
+        check_nullable_record_delivery(launcher, optional_records, wait_probe, allocations, profile, flags, archive, pin)
         print(f'{profile}: installed scalar and managed delivery and suspending finally passed at {pin.strip()}.')
 
 

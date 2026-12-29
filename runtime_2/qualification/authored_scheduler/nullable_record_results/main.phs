@@ -1,0 +1,25 @@
+async function relay_optional(int $mode):?OptionalReceipt {
+    try {
+        return await make_optional($mode);
+    } finally {
+        echo "C|";
+        await async_sleep_ms(2);
+        echo "A|";
+        if ($mode === 4) throw new Exception("relay");
+    }
+}
+
+$scenario = cli_argc() - 1;
+if ($scenario === 10) {
+    $record = async_wait(optional());
+    if ($record !== null) echo $record->n, ":", $record->s;
+    return 0;
+}
+$mode = $scenario % 5;
+$destination ?OptionalReceipt = new OptionalReceipt(90, "prior:" . str_repeat("y", 40));
+try {
+    if ($scenario >= 5) $destination = async_wait(relay_optional($mode));
+    else $destination = async_wait(make_optional($mode));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+if ($destination === null) echo "absent|";
+else echo $destination->id, ":", $destination->text, "|";
