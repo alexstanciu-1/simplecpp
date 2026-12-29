@@ -10,6 +10,21 @@ function check_utf8(string $input, bool $valid): void {
     }
 }
 
+function ordered_input(int &$order): string {
+    $order = $order * 10 + 1;
+    return "a\0é";
+}
+
+function replace_input(string &$input): int {
+    $input = "changed";
+    return 0;
+}
+
+function ordered_bound(int &$order, int $value): int {
+    $order = $order * 10 + $value;
+    return $value;
+}
+
 $calls = 0;
 if (!string_utf8_is_valid(validate_once($calls)) || $calls !== 1) { return 1; }
 
@@ -42,4 +57,47 @@ check_utf8(string_byte_from_int(195) . $nul, false);
 check_utf8(string_byte_from_int(224) . $last . "!", false);
 check_utf8(string_byte_from_int(240) . $last . $last . "!", false);
 check_utf8($long . $illegal, false);
-echo "UTF-8 validation passed\n";
+
+$scalars = "é中😀\0";
+if (string_utf8_codepoint_count($scalars) !== 5 || cpp_codepoint_count($scalars) !== 5
+    || string_utf8_codepoint_count("") !== 0
+    || string_utf8_codepoint_at($scalars, 0) !== 101 || string_utf8_codepoint_at($scalars, 1) !== 769
+    || string_utf8_codepoint_at($scalars, 2) !== 20013 || js_codepoint_at($scalars, 3) !== 128512
+    || string_utf8_codepoint_at($scalars, 4) !== 0 || string_utf8_codepoint_at($scalars, 5) !== -1
+    || string_utf8_codepoint_at($scalars, -1) !== -1 || string_utf8_codepoint_at("", 0) !== -1
+    || string_utf8_codepoint_at($scalars, 9223372036854775807) !== -1) { return 2; }
+$maximum = string_byte_from_int(244) . string_byte_from_int(143) . $last . $last;
+if (string_utf8_codepoint_at($maximum, 0) !== 1114111) { return 3; }
+if (string_utf8_slice_codepoints($scalars, 2, 9223372036854775807) !== "中😀\0"
+    || py_slice_codepoints($scalars, 1, 2) !== "́中"
+    || string_utf8_slice_codepoints($scalars, 5, 1) !== ""
+    || string_utf8_slice_codepoints($scalars, 9223372036854775807, 1) !== ""
+    || string_utf8_slice_codepoints($scalars, 0, 0) !== ""
+    || string_utf8_slice_codepoints($scalars, 0, -9223372036854775807 - 1) !== ""
+    || string_utf8_slice_codepoints($scalars, -1, 2) !== ""
+    || string_utf8_slice_codepoints("", 0, 2) !== "") { return 4; }
+
+// A malformed byte outside the requested range switches even earlier positions to bytes.
+$broken = "é\0" . $long . $illegal;
+if (string_utf8_codepoint_count($broken) !== strlen($broken)
+    || string_utf8_codepoint_at($broken, 0) !== 195 || string_utf8_codepoint_at($broken, 1) !== 169
+    || string_utf8_codepoint_at($broken, 2) !== 0
+    || string_utf8_codepoint_at($broken, strlen($broken) - 1) !== 255
+    || string_utf8_slice_codepoints($broken, 1, 2) !== string_byte_from_int(169) . $nul
+    || string_utf8_slice_codepoints($broken, 1, 9223372036854775807) !== substr($broken, 1)
+    || string_utf8_slice_codepoints($broken, strlen($broken), 1) !== "") { return 5; }
+$truncated = "é\0" . string_byte_from_int(240) . $last . $last;
+if (string_utf8_codepoint_count($truncated) !== 6
+    || string_utf8_codepoint_at($truncated, 3) !== 240) { return 6; }
+
+$order = 0;
+$result = string_utf8_slice_codepoints(ordered_input($order), ordered_bound($order, 1), ordered_bound($order, 2));
+if ($result !== "\0é" || $order !== 112) { return 7; }
+
+$original = "é past the inline text storage capacity\0😀";
+if (string_utf8_slice_codepoints($original, replace_input($original), 1) !== "é" || $original !== "changed") { return 8; }
+$original = "é past the inline text storage capacity\0😀";
+$slice = string_utf8_slice_codepoints($original, 0, 9223372036854775807);
+$original = "changed";
+if ($slice !== "é past the inline text storage capacity\0😀") { return 9; }
+echo "UTF-8 validation and codepoints passed\n";

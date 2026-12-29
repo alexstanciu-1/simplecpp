@@ -1679,6 +1679,17 @@ final class Authored_Roles
 				required_parameters: 2, const_reference_mask: 1);
 			$operations['general:func:string_byte_find_if'] = [$source, $byte_search];
 		}
+		$codepoints = [
+			'count_codepoints' => ['string_utf8_codepoint_count', [$text], $word],
+			'codepoint_at' => ['string_utf8_codepoint_at', [$text, $word], $word],
+			'slice_codepoints' => ['string_utf8_slice_codepoints', [$text, $word, $word], $text],
+		];
+		foreach ($codepoints as $export => [$name, $parameters, $result]) {
+			if (!isset($package->exports['func:fields\\' . $export])) continue;
+			$source = new runtime_function($name, $parameters, $result, 'fields.' . $export, '',
+				const_reference_mask: 1, synchronous_reader: true);
+			$operations['general:func:' . $name] = [$source, [$export]];
+		}
 		$decode = $roles['php:func:hex2bin'];
 		if (isset($package->exports['func:fields\\' . $decode[0]])) {
 			$sentinel = library_value::sentinel_text->canonical(runtime_2: true);
