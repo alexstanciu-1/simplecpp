@@ -2604,6 +2604,55 @@ retry and propagates `allocation_failed`. This result qualifies the joined
 compiler correction and preserves the original frozen compile-time failure.
 [Installed MySQLi witness and replay driver](../../../runtime_2/qualification/mysqli/frozen_capture_switch_check.py)
 
+
+## Fresh selected Core and Wide SDKs
+
+The WSL checkpoint `05affcf99ec9cec11fceef61f56a560e8a259f82` builds fresh
+Core and Wide SDKs with `stage.sh SDK --boxed-sdk --cooperative-async` and
+`stage.sh SDK --boxed-sdk --wide --cooperative-async`. Both are relocated
+before application builds and use their ordinary `scpp` launcher and project
+manifests. The replay removes the scheduler, JSON, filesystem, and fields
+publisher sources from both installations, and the UI and Webview publisher
+sources from Wide.
+
+| Selected artifact | Pin |
+| --- | --- |
+| Core catalog | `ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3` |
+| Wide catalog | `b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b` |
+| Scheduler publication | `3646a83014d09add3bb0ef2ac51f0320f22f3f52cb20b6655f1b373a9dc125b2` |
+| Scheduler archive | `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806` |
+
+Core matches all ten outcomes of the unchanged fixture in Debug and Release.
+The numeric transport witness passes both modes, including five narrow widths
+and opaque `uint64` storage. The checked Integer and Element source and
+detached archive replay passes in both modes with conflicting-generation
+recovery. The packed `mixed` and `dynamic` async input tests also pass with
+70 counted allocation denials per mode and zero live blocks.
+
+Both installations run the combined boxed JSON and cooperative async witness
+in Debug and Release. A suspending finalizer either delivers heap-backed text
+or replaces the return with an exception and preserves the caller's prior
+value. Missing scheduler selection rejects both builds and leaves both warm
+executables and LLVM manifests byte-identical. Restoring the existing
+selection recovers both modes. The Wide witness also links its installed
+JSON document and pull reader companion archives and matches all five frozen
+JSON outcomes in Debug and Release. The driver accepts the staged SDK as a
+disposable input for this rollback check.
+[Installed SDK qualifier](../../../runtime_2/qualification/authored_scheduler/check_sdk.py)
+
+Wide publication initially stopped at missing GTK development headers and,
+after supplying staged headers, at missing WebKit runtime discovery. The
+ordinary installer left the requested destination absent on both attempts.
+It then published all twelve selected Wide modules using the prior WSL
+qualification headers and staged shared libraries. The unchanged and boxed
+Wide smoke applications both pass in Debug and Release in that hosted setup.
+The ordinary launcher uses LLVM inputs and the installed module archives.
+The local Xvfb socket requires host permission. Under the command sandbox,
+an independent GTK probe fails to connect and the Wide application stops at
+UI initialization. The ordinary host still needs its own desktop
+prerequisites for a clean-host qualification.
+[Wide selection qualifier](../../../runtime_2/qualification/wide_selection/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

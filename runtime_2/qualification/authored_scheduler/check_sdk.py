@@ -106,20 +106,22 @@ $table mixed=[]; $table["selected"]=async_wait(number()); echo (int)$table["sele
 
 
 
-def qualify_boxed_async(work):
+def qualify_boxed_async(work, sdk=None):
     work.mkdir()
-    stage = ('bash', installed.REPO / 'runtime_2/stage.sh')
-    assembled = work / 'assembled-sdk'
-    installed.run(*stage, assembled, '--boxed-sdk', '--cooperative-async')
-    installed.run(*stage, assembled, '--boxed-sdk', '--cooperative-async', expected=1)
-    sdk = assembled.rename(work / 'relocated boxed async sdk')
-    (sdk / 'cooperative').rename(work / 'retired-scheduler-source')
-    (sdk / 'json').rename(work / 'retired-json-source')
+    if sdk is None:
+        stage = ('bash', installed.REPO / 'runtime_2/stage.sh')
+        assembled = work / 'assembled-sdk'
+        installed.run(*stage, assembled, '--boxed-sdk', '--cooperative-async')
+        installed.run(*stage, assembled, '--boxed-sdk', '--cooperative-async', expected=1)
+        sdk = assembled.rename(work / 'relocated boxed async sdk')
+        (sdk / 'cooperative').rename(work / 'retired-scheduler-source')
+        (sdk / 'json').rename(work / 'retired-json-source')
     selection = sdk / 'compiler/generated/private-cooperative/active'
     pin = selection.read_text()
     runtime = sdk / 'runtime_2'
     catalog = json.loads((runtime / 'module.json').read_bytes())
     assert {'fields', 'filesystem', 'json', 'json-structural'} <= catalog['modules'].keys()
+    required_archives = {'private-cooperative', 'json'} | ({'json-document', 'json-reader'} & catalog['modules'].keys())
     project = work / 'combined'
     project.mkdir()
     config = {'name': 'boxed-async', 'entry': 'main.phs', 'sources': ['main.phs', 'producer.phs'],
@@ -146,7 +148,9 @@ async function consume(bool $replace): string { return await produce($replace); 
     launcher = sdk / 'scpp'
     success = b'suspend|resume|["heap-backed text delivered from the producer"]'
     failure = b'suspend|resume|replacement|["previous heap-backed destination"]'
-    for mode, flags in [('debug', ()), ('release', ('--release',))]:
+    modes = [('debug', ()), ('release', ('--release',))]
+    warm = {}
+    for mode, flags in modes:
         assert installed.run(launcher, 'run', project, *flags).stdout == success
         assert installed.run(launcher, 'run', project, *flags, '--', 'replace').stdout == failure
         generated = project / '.scpp' / mode / 'compiler/generated'
@@ -155,25 +159,41 @@ async function consume(bool $replace): string { return await produce($replace); 
         assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
         links = [Path(path) for path in manifest['link_inputs']]
         roots = {path.parent.parent.name for path in links}
-        assert {'private-cooperative', 'json'} <= roots <= {'private-cooperative', 'json', 'fields'}, manifest
+        assert required_archives <= roots <= required_archives | {'fields'}, (required_archives, roots)
         for archive in links:
             assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+        executable = installed.installed_build(launcher, project, *flags)
+        warm[mode] = {path: hashlib.sha256(path.read_bytes()).digest()
+                      for path in (executable, generated / 'llvm-manifest.json')}
     selection.unlink()
     try:
-        installed.rejected(launcher, project, b'Unavailable in runtime_2: cooperative-word-frames')
+        for mode, flags in modes:
+            rejected = installed.run(launcher, 'build', project, *flags, expected=1)
+            assert b'Unavailable in runtime_2: cooperative-word-frames' in rejected.stderr, rejected
+            for path, digest in warm[mode].items():
+                assert hashlib.sha256(path.read_bytes()).digest() == digest, (mode, path)
     finally:
         selection.write_text(pin)
-    assert installed.run(launcher, 'run', project).stdout == success
+    for _, flags in modes:
+        assert installed.run(launcher, 'run', project, *flags).stdout == success
     print(f'Relocated boxed and async SDK passes both modes. Scheduler {pin.strip()}.')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path)
+    parser.add_argument('--sdk', type=Path, help='replay the boxed async check on a staged disposable SDK')
     args = parser.parse_args()
+
+    def check(work):
+        if args.sdk:
+            qualify_boxed_async(work / 'boxed-async', args.sdk.resolve())
+        else:
+            qualify(work)
+
     if args.work:
         args.work.mkdir()
-        qualify(args.work.resolve())
+        check(args.work.resolve())
     else:
         with tempfile.TemporaryDirectory(prefix='scpp-installed-async-sdk-') as name:
-            qualify(Path(name))
+            check(Path(name))
