@@ -2,6 +2,8 @@
 
 import argparse
 import gzip
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,6 +27,55 @@ def archive(payload, destination):
                 raise subprocess.CalledProcessError(producer.returncode, tar)
 
 
+def release_notices(sdk, identity):
+    """Check notices against the selected native inputs and the pinned repository."""
+    if identity['profile'] != 'wide':
+        return {}
+    packages = identity['stage']['packages']
+    notices = {}
+
+    def pinned_notice(alias, filename, expected):
+        package = packages.get(alias, {})
+        publication = package.get('publication')
+        if not isinstance(publication, str) or not PIN.fullmatch(publication):
+            raise ValueError(f'Missing selected notice-bearing package: {alias}')
+        relative = Path('runtime_2') / alias / publication / filename
+        if not (sdk / relative).is_file() or digest(sdk / relative) != expected:
+            raise ValueError(f'Missing or mismatched release notice: {relative}')
+        notices[str(relative)] = expected
+        return sdk / relative
+
+    def repository_digest(path):
+        source = subprocess.check_output(['git', 'show', identity['revision'] + ':' + path], cwd=ROOT)
+        return hashlib.sha256(source).hexdigest()
+
+    timelib = repository_digest('runtime/src/datetime/timelib/LICENSE.rst')
+    for alias in ('datetime-date', 'datetime-strtotime'):
+        pinned_notice(alias, 'LICENSE.timelib.rst', timelib)
+    regex_notice = pinned_notice('regex', 'LICENSE.unicode.txt', repository_digest('tools/unicode/LICENSE.txt'))
+    receipt_path = regex_notice.with_name('pcre2-notice.json')
+    if not receipt_path.is_file():
+        raise ValueError('Missing PCRE2 release notice receipt')
+    receipt = json.loads(receipt_path.read_bytes())
+    if not isinstance(receipt, dict):
+        raise ValueError('Invalid PCRE2 release notice receipt')
+    archive = receipt.get('archive_sha256')
+    notice = receipt.get('notice_sha256')
+    origin = receipt.get('origin')
+    if (receipt.get('format') != 'runtime-2-pcre2-notice-v1' or not isinstance(origin, str) or not origin.strip()
+        or not isinstance(archive, str) or not PIN.fullmatch(archive)
+        or not isinstance(notice, str) or not PIN.fullmatch(notice)
+        or archive not in packages['regex']['archives']):
+        raise ValueError('Invalid PCRE2 release notice receipt')
+    engine = receipt_path.with_name(archive + '.a')
+    symbols = subprocess.check_output(['nm', '-g', '--defined-only', '-P', engine], text=True, timeout=30)
+    if not any(line.startswith('pcre2_compile_8 T ') for line in symbols.splitlines()):
+        raise ValueError('PCRE2 release notice receipt does not identify the engine archive')
+    pinned_notice('regex', 'LICENSE.pcre2.txt', notice)
+    notices[str(receipt_path.relative_to(sdk))] = digest(receipt_path)
+    return notices
+
+
 def qualify(args):
     sdk = args.sdk.resolve(strict=True)
     work = args.work.resolve()
@@ -36,6 +87,7 @@ def qualify(args):
 
     original = tree(sdk)
     identity = runtime2_identity(sdk, revision, args.profile, args.catalog, args.fundamentals)
+    notices = release_notices(sdk, identity) if args.require_notices else None
     work.mkdir(parents=True)
     try:
         payload = work / 'payload' / 'simplecpp'
@@ -65,6 +117,8 @@ def qualify(args):
         if tree_identity(tree(extracted)) != tree_identity(entries):
             raise ValueError('Extracted files, permissions, or links differ from the staged payload')
         relocated = runtime2_identity(extracted, revision, args.profile, args.catalog, args.fundamentals)
+        if args.require_notices and release_notices(extracted, relocated) != notices:
+            raise ValueError('Extracted release notices differ from the staged records')
 
         workflow = work / 'workflow'
         command = ['python3', '-B', WORKFLOW, workflow, '--runtime2-stage', extracted]
@@ -76,9 +130,11 @@ def qualify(args):
         if tree(sdk) != original:
             raise ValueError(f'Supplied SDK changed during qualification: {sdk}')
     calls = len((workflow / 'timings.jsonl').read_text().splitlines())
-    write_json(work / 'distribution.json', dict(archive=package.name, sha256=checksum, bytes=package.stat().st_size,
-                                               payload_entries=len(entries), workflow_calls=calls,
-                                               source=identity, extracted=relocated))
+    receipt = dict(archive=package.name, sha256=checksum, bytes=package.stat().st_size,
+                   payload_entries=len(entries), workflow_calls=calls, source=identity, extracted=relocated)
+    if notices is not None:
+        receipt['release_notices'] = notices
+    write_json(work / 'distribution.json', receipt)
     print(f'Repeatable {args.profile} archive and relocated R05 workflow passed: {package} ({checksum})')
 
 
@@ -90,6 +146,8 @@ if __name__ == '__main__':
     parser.add_argument('--profile', required=True, choices=('core', 'wide'))
     parser.add_argument('--catalog', required=True)
     parser.add_argument('--fundamentals', required=True)
+    parser.add_argument('--require-notices', action='store_true',
+                        help='verify the exact retained third-party notices before release packaging')
     if not __debug__:
         parser.error('Keep Python assertions enabled for the R05 workflow')
     try:

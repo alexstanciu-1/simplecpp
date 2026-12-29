@@ -8,6 +8,7 @@ require_once "$root/boot.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
+require_once __DIR__ . '/regex/engine_input.php';
 
 
 /** Stage the authored regex module and the checked-in Unicode 14 raw pattern as a source literal. */
@@ -42,7 +43,10 @@ function runtime_regex_source(string $work): string
 }
 
 try {
-	if ($argc !== 1) throw new \RuntimeException('Expected the staged Runtime 2 regex publisher without arguments');
+	$argument = $argv[1] ?? '';
+	if ($argc > 2 || ($argc === 2 && !str_starts_with($argument, Regex_Engine_Input::OPTION))) {
+		throw new \RuntimeException('Usage: publish_regex.php [--pcre2-input=/absolute/input.json]');
+	}
 	$catalog = __DIR__ . '/runtime_2/module.json';
 	$runtime = json_decode((string)@file_get_contents($catalog), true, flags: JSON_THROW_ON_ERROR);
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)
@@ -54,15 +58,12 @@ try {
 	Llvm2_Target::regex_preg_diagnostics();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$found = Native_Build::execute([$clang, "--target=$target", '-print-file-name=libpcre2-8.a'], __DIR__);
-	$engine = $found->exit_code === 0 ? realpath(trim($found->stdout)) : false;
-	if (!$engine || !is_file($engine)) throw new \RuntimeException('Expected a local PCRE2-8 development archive');
+	$engine = $argc === 1 ? Regex_Engine_Input::discover($clang, $target, __DIR__)
+		: Regex_Engine_Input::explicit(substr($argument, strlen(Regex_Engine_Input::OPTION)));
 	$work = __DIR__ . '/regex-build';
 	if (!is_dir($work) && !@mkdir($work)) throw new \RuntimeException('Cannot stage the regex qualification');
-	$engine_bytes = file_get_contents($engine);
-	if ($engine_bytes === false) throw new \RuntimeException('Cannot read the local PCRE2-8 development archive');
-	$archive = "$work/" . hash('sha256', $engine_bytes) . '.a';
-	Library_Build::write($archive, $engine_bytes);
+	$archive = "$work/" . hash('sha256', $engine->archive) . '.a';
+	Library_Build::write($archive, $engine->archive);
 	$probe = "$work/abi";
 	$built = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		__DIR__ . '/regex/abi.c', $archive, '-o', $probe], __DIR__);
@@ -93,6 +94,7 @@ try {
 		Library_Build::write("$generation/" . basename($file), file_get_contents($file));
 	}
 	Library_Build::write("$generation/LICENSE.unicode.txt", file_get_contents(__DIR__ . '/regex/LICENSE.unicode.txt'));
+	$engine->publish_notice($generation);
 	library_package::load($output, 'runtime-regex', $pin, Llvm2_Target::abi());
 	Library_Build::write("$output/module.json", file_get_contents("$prepared/module.json"));
 	$runtime['modules']['regex'] = 'regex';

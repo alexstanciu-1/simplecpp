@@ -10,8 +10,13 @@ activate_boxed=false
 activate_wide=false
 activate_async=false
 activate_workers=false
+pcre2_input=()
 if (( $# )) && [[ ${!#} == --threaded-workers ]]; then
   activate_workers=true
+  set -- "${@:1:$#-1}"
+fi
+if (( $# )) && [[ ${!#} == --pcre2-input=* ]]; then
+  pcre2_input=("${!#}")
   set -- "${@:1:$#-1}"
 fi
 selection=${1:-}
@@ -41,7 +46,7 @@ if (( $# )); then
       ;;
   esac
   if ! $activate_boxed && ! $activate_async; then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--wide] [--cooperative-async] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
+    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--wide] [--cooperative-async] [--pcre2-input=/absolute/input.json] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
     exit 1
   fi
   if $activate_boxed; then
@@ -50,6 +55,10 @@ if (( $# )); then
   if $activate_async; then
     sdk_profile+=(--cooperative-async)
   fi
+fi
+if (( ${#pcre2_input[@]} )) && ! $activate_wide; then
+  echo '--pcre2-input requires --boxed-sdk --wide' >&2
+  exit 1
 fi
 if $activate_boxed || $activate_async || $activate_workers; then
   if [[ -e "$dest" || -L "$dest" ]]; then
@@ -136,7 +145,7 @@ if [[ -n "$install_root" ]]; then
     php8.5 "$dest/publish_datetime_clock.php" --activate
     php8.5 "$dest/publish_datetime_date.php" --activate
     php8.5 "$dest/publish_datetime_strtotime.php" --activate
-    php8.5 "$dest/publish_regex.php"
+    php8.5 "$dest/publish_regex.php" "${pcre2_input[@]}"
     php8.5 "$dest/publish_io.php"
     php8.5 "$dest/publish_process_peak_rss.php" --activate
     php8.5 "$dest/publish_curl.php" --activate
