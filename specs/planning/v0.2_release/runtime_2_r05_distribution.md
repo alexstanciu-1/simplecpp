@@ -206,3 +206,65 @@ own witnesses.
 [ELF and manifest evidence](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/hosted-artifacts.json) ·
 [Runtime package list](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/runtime-packages.tsv) ·
 [Excluded development packages](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/excluded-devel.tsv)
+
+## Local Core and Wide artifact handoff
+
+The dry run used published compiler
+`271b3ab02bfa4194100d3f37ea23b67a909448fe`. Fresh Core and Wide
+publications used `--boxed-sdk --cooperative-async` and
+`--boxed-sdk --wide --cooperative-async` respectively. The Wide producer
+used the existing isolated WSL development dependency view. Both
+installations attested 342 staged compiler inputs at digest
+`cbfd155a733c48e11ae9d82f0a2e0a6034f2a3c72160a05d6e7e9c16bf509e58`.
+The independently recorded Core and Wide catalog and fundamentals pins
+matched. The existing distribution qualifier reproduced each archive from
+its staged payload and passed all 43 extracted R05 calls in each profile.
+
+| Local asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `simplecpp-runtime2-sdk-core-linux-x86_64-271b3ab02.tar.gz` | 1,639,181 | `07bdfa5dc8020b8c6898e07686b60adc58f79b3428021beb99f82f6006bec025` |
+| `simplecpp-runtime2-sdk-wide-linux-x86_64-271b3ab02.tar.gz` | 2,830,689 | `178a592d2a16e9cc38b5279e2e2373c52374400cabe5d2afc24bbe672d0967f7` |
+| `simplecpp-runtime2-sdk-linux-x86_64-271b3ab02.SHA256SUMS` | 248 | `a9b042577bf1b701ab2efc3addde8a03a298298fa194a91a21c0794a7a1049b0` |
+
+The handoff copies the qualified archives to their outward-facing names
+after verifying each receipt's full commit, profile and archive digest.
+It writes one standard SHA-256 line per SDK archive with its final
+basename. The existing qualifier's `simplecpp.tar.gz` name stays confined
+to the private per-profile directory. The receiver can verify the outward
+names before unpacking.
+
+```bash
+cd "$HANDOFF_DIRECTORY"
+sha256sum --strict --check simplecpp-runtime2-sdk-linux-x86_64-271b3ab02.SHA256SUMS
+```
+
+Each archive has a `simplecpp/` root. Extract the profiles into separate
+destination directories. Both named assets passed the checksum and gzip
+checks, and their independently extracted launchers reported LLVM 2.
+A private Wide archive copy with added bytes failed checksum verification.
+The two local qualification receipts stay with the handoff so the reviewer
+can match assets to their compiler revision, selected provider IDs and
+verification results.
+
+The active-source workflow uses a separate artifact name,
+`simplecpp-active.zip`. Its local recipe at the same commit passed ZIP
+validation, contained `CMakePresets.json`, and omitted `v0.1/`. The SDK
+checksum manifest covers the two SDK archives. The source ZIP keeps its
+existing workflow and attachment path. An approved release attachment can
+transfer the already-qualified SDK archives and their manifest using these
+names, with the content digests verified at handoff. This dry run created
+only local files.
+
+R08 also calls for clean installation, dependency manifests, documentation
+and review of third-party notices. The Wide archive includes the timelib
+and Unicode license notices associated with their installed providers.
+The remaining release work includes a fresh destination OS replay of the
+exact receiving archives, review of the dependency and notice inventories,
+and verification of the SDK artifacts attached by the approved release
+workflow.
+
+[Local artifact handoff](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/handoff) ·
+[Core receipt](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/core-qualified/distribution.json) ·
+[Wide receipt](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/wide-qualified/distribution.json) ·
+[Local handoff driver](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/handoff.py) ·
+[Receiver verification](/tmp/scpp-r2-sdk-handoff.d7cgo5KP/verify-handoff.log)
