@@ -567,10 +567,10 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_materialized();
 	}
 
-	/** The inline mixed provider transfers an owned slot to its canonical null state. */
+	/** Transfer an owned slot to its canonical null state when the provider supports it. */
 	public function supports_value_move(): bool
 	{
-		return $this->name === 'mixed';
+		return $this->name === 'mixed' || self::has_private_packed_history();
 	}
 
 	public function supports_box_literals(): bool
