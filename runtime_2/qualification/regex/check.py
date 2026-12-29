@@ -816,8 +816,8 @@ def verify(stage, work):
             failure = invoke(Path(result.stdout.decode().strip()))
             assert (failure.returncode, failure.stdout, failure.stderr) == (1, output, error), failure
             generated = failure_app / '.scpp' / profile / 'compiler/generated'
-            manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
-            ir = '\n'.join((generated / path).read_text() for path in manifest['sources'].values())
+            failure_manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+            ir = '\n'.join((generated / path).read_text() for path in failure_manifest['sources'].values())
             assert '@' + metadata['functions']['regex\\' + role]['symbol'] + '(' in ir
 
     lookalike = work / 'writable_lookalike'
