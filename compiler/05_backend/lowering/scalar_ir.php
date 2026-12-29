@@ -449,6 +449,12 @@ final class scalar_signature
 	/** METHODS */
 	public function construct_into(scalar_place $place): void
 	{
+		if ($this->projected?->managed_output) {
+			$projection = clone $this->projected;
+			$projection->construct_into($place);
+			$this->projected = $projection;
+			return;
+		}
 		if (!$this->shared || $this->fresh_result || $place->type !== $this->output || $place->aggregate || $place->global)
 			throw new \LogicException('Invalid fresh result binding');
 		if (isset($this->buffers['result'])) $place->bind_buffer($this->buffers['result']);

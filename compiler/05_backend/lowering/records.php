@@ -52,6 +52,10 @@ trait Lowered_Records
 		}
 		$drop = $this->declarations->destructors[$record->name()] ?? null;
 		if (Lowered_Declarations::managed_record($type)) {
+			if (($place = $this->construct_vector_record_copy($type, $local->initializer)) !== null) {
+				$this->locals[spl_object_id($local)] = $place;
+				return;
+			}
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
 			if ($local->initializer->constructs_inline_record()) $this->initialize_record($place, $local->initializer);
 			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer, fresh: true));
@@ -74,6 +78,28 @@ trait Lowered_Records
 			if ($this->function->region === null) Scalar_Lowering::unsupported($local);
 			$this->arm_record_destructor($type, $place);
 		}
+	}
+
+	/** A vector element copy constructs the lexical local directly. The provider owns partial rollback. */
+	private function construct_vector_record_copy(record_type_definition $type, ast_expression $source): ?scalar_place
+	{
+		if (!$this->requirements?->provides('composed-elements') || !$source instanceof ast_index_expression
+			|| ($read = $source->collection_call)?->name !== 'at') return null;
+		$receiver = $read->receiver?->type_def();
+		if (!$receiver instanceof record_type_definition || $receiver->application?->origin->standard_family !== 'vector') return null;
+		$layout = $this->declarations->layout($type, $this->function, true);
+		if (!$layout->composed_range || $layout->has_heap_only_subobjects() || $layout->has_optional_fields
+			|| $layout->optional_payload !== null || $layout->active_cases || $layout->subobject_drops) return null;
+		$signature = $this->published_direct_signature($read);
+		$physical = $signature?->projected;
+		if (!$physical?->managed_output || $physical->output !== $layout->name) return null;
+		$place = $this->function->place($layout->name);
+		$signature = clone $signature;
+		$signature->construct_into($place);
+		$this->method_call($read, $signature, $place);
+		$this->begin_record_members($place, $layout, initialize: false);
+		$this->complete_record($type, $place);
+		return $place;
 	}
 
 	/** The copied subobjects now belong to the destination's lexical scope. */
