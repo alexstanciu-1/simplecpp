@@ -46,14 +46,16 @@ final class Authored_Roles
 		$exports = $roles['runtime-2-json-scalars']['php:func:json_encode'];
 		$decode = $roles['runtime-2-json-boxed'];
 		$boxed_encode = $roles['runtime-2-json-boxed-encoders'];
-		if (count($package->exports) === count($exports) + count($decode) + count($boxed_encode)) $exports += $boxed_encode;
+		$publication = $package->exports['func:json_boxed_mixed\\encode_publication'] ?? null;
+		$count = count($package->exports) - (int)($publication !== null);
+		if ($count === count($exports) + count($decode) + count($boxed_encode)) $exports += $boxed_encode;
 		$result = type_registry::specialize('result', type_string::instance());
 		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON scalar exports');
 		$invalid_boxed = new \RuntimeException('Incompatible Runtime 2 JSON boxed exports');
 		$services = $package->services ?? [];
-		$boxed = count($package->exports) !== count($exports);
+		$boxed = $count !== count($exports);
 		if ($package->records || $result === null || array_diff(['authored-result-string', 'canonical-string'], $services)) throw $invalid;
-		if ($boxed && (!library_value::boxed_result_archive(true) || count($package->exports) !== count($exports) + count($decode)
+		if ($boxed && (!library_value::boxed_result_archive(true) || $count !== count($exports) + count($decode)
 			|| array_diff([library_value::BOXED_SERVICE, library_value::DYNAMIC_RESULT_SERVICE, library_value::MIXED_RESULT_SERVICE, 'boxed-json-proof'], $services))) {
 			throw $invalid_boxed;
 		}
@@ -68,6 +70,16 @@ final class Authored_Roles
 			$source = new runtime_function('json_encode', [$type], $result, $export->symbol, '',
 				const_reference_mask: (int)$readonly, required_module: 'runtime-json', php_exact_inputs: 1, synchronous_reader: true);
 			$bindings[] = [$source, $export];
+		}
+		if ($publication !== null) {
+			$mixed = type_registry::resolve('mixed');
+			if (!$boxed || !$publication instanceof library_function || $publication->parameters !== [$mixed]
+				|| $publication->parameter_names !== ['value'] || $publication->is_reference(0)
+				|| $publication->is_const_reference(0) || $publication->return_type_def() !== $result
+				|| !in_array(Runtime_Requirements::JSON_PUBLICATION_FLOAT, $services, true)) throw $invalid_boxed;
+			$source = new runtime_function('json_encode_publication', [$mixed], $result, $publication->symbol, '',
+				required_module: 'runtime-json', php_exact_inputs: 1, synchronous_reader: true);
+			$bindings[] = [$source, $publication];
 		}
 		if ($boxed) foreach ($decode as $name => [$symbol, $identity]) {
 			$export = $package->exports['func:' . $symbol] ?? null;

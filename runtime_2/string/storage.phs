@@ -462,8 +462,47 @@ function decimal_render(StringStorage &$out,const buffer<int,88> &$exact,int $ra
     format_decimal($out,$exponent);
 }
 
-// The caller supplies the normalized bits, preserving negative zero and NaNs.
+function decimal_render_publication(StringStorage &$out, int $exponent, int $digits): void {
+    $text StringStorage;
+    format_decimal($text, $digits);
+    $count = $text->length();
+    if ($count > 1 && $digits % 10 === 0) {
+        ++$exponent;
+        $count = 1;
+    }
+    if ($exponent < -4 || $exponent >= 17) {
+        $out->append($text, 0, 1);
+        $out->push((byte)46);
+        if ($count > 1) { $out->append($text, 1, $count - 1); }
+        else { $out->push((byte)48); }
+        $out->push((byte)101);
+        $out->push((byte)($exponent < 0 ? 45 : 43));
+        format_decimal($out, $exponent < 0 ? 0 - $exponent : $exponent);
+    } else if ($exponent < 0) {
+        $out->push((byte)48);
+        $out->push((byte)46);
+        for ($i = -1; $i > $exponent; --$i) { $out->push((byte)48); }
+        $out->append($text, 0, $count);
+    } else if ($exponent + 1 >= $count) {
+        $out->append($text, 0, $count);
+        for ($i = $count; $i <= $exponent; ++$i) { $out->push((byte)48); }
+    } else {
+        $out->append($text, 0, $exponent + 1);
+        $out->push((byte)46);
+        $out->append($text, $exponent + 1, $count - $exponent - 1);
+    }
+}
+
 function format_binary64(StringStorage &$out,int $bits):void {
+    format_shortest_binary64($out, $bits, false);
+}
+
+function format_json_publication_binary64(StringStorage &$out, int $bits): void {
+    format_shortest_binary64($out, $bits, true);
+}
+
+// Shortest digits are shared by the standalone text and publication policies.
+function format_shortest_binary64(StringStorage &$out, int $bits, bool $publication): void {
     $biased=($bits>>52)&2047;
     $fraction=$bits&4503599627370495;
     if ($biased===2047 && $fraction!==0) {
@@ -487,7 +526,8 @@ function format_binary64(StringStorage &$out,int $bits):void {
     $digits=decimal_shortest($exact,$rank,$mantissa,$power,$fraction===0 && $biased>1);
     $exponent=$rank-1;
     if ($power<0) {$exponent+=$power;}
-    decimal_render($out,$exact,$rank,$exponent,$digits);
+    if ($publication) { decimal_render_publication($out, $exponent, $digits); }
+    else { decimal_render($out,$exact,$rank,$exponent,$digits); }
 }
 
 function format_json_binary64(StringStorage &$out, int $bits): void {

@@ -700,7 +700,9 @@ trait Lowered_Runtime_Calls
 		}
 		ksort($args);
 		if ($fn->symbol === 'entry.environment') $this->requirements?->require_at('entry-environment', $site);
-		if ($fn->service_name === Library_Query::FLOAT_FORMAT) $this->requirements?->require_at(Library_Query::FLOAT_FORMAT, $site);
+		if (in_array($fn->service_name, [Library_Query::FLOAT_FORMAT, Runtime_Requirements::JSON_PUBLICATION_FLOAT], true)) {
+			$this->requirements?->require_at($fn->service_name, $site);
+		}
 		if (in_array($fn->service_name, ['process-peak-rss', 'process-current-rss', Runtime_Requirements::PROCESS_SHELL,
 			Runtime_Requirements::PROCESS_CHILD, Runtime_Requirements::PROCESS_CHANNEL, Runtime_Requirements::PROCESS_FRAGMENT, 'regex-pcre2', Runtime_Requirements::REGEX_PREG_NUMBERED, 'boxed-json-proof', library_value::BOXED_SERVICE], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);

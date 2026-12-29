@@ -16,7 +16,7 @@ final class Boxed_Json_Source
 		if ($abi->exit_code !== 0) throw new \RuntimeException("Incompatible JSON decimal ABI\n" . $abi->stderr);
 
 		$files = ['document_number.phs', 'document_string.phs', 'document_lexical.phs'];
-		if (!$qualification) $files[] = 'writer.phs';
+		if (!$qualification) array_push($files, 'writer.phs', 'publication_text.phs');
 		foreach ($files as $file) Library_Build::write("$destination/$file", file_get_contents(__DIR__ . "/$file"));
 
 		$reader = file_get_contents(__DIR__ . '/boxed_reader.phs.in');
@@ -36,7 +36,8 @@ PHS : '';
 			if (!$qualification) {
 				$writer = "boxed_writer_$family.phs";
 				Library_Build::write("$destination/$writer", strtr(file_get_contents(__DIR__ . '/boxed_writer.phs.in'),
-					['@NAMESPACE@'=>$namespace, '@FAMILY@'=>$family, '@SUFFIX@'=>$suffix]));
+					['@NAMESPACE@'=>$namespace, '@FAMILY@'=>$family, '@SUFFIX@'=>$suffix,
+						'@PUBLICATION@'=>$family === 'mixed' ? self::publication_export() : '']));
 				$files[] = $writer;
 			}
 		}
@@ -45,4 +46,14 @@ PHS : '';
 			'name'=>$name, 'kind'=>'library', 'general_api'=>true, 'sources'=>$files,
 		], JSON_THROW_ON_ERROR));
 	}
+	/** Publish the formatted mode only for the existing mixed entry point. */
+	private static function publication_export(): string
+	{
+		return <<<'PHS'
+export function encode_publication(mixed $value): result<string> {
+    return encode_box($value, true);
+}
+PHS;
+	}
+
 }

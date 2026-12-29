@@ -65,6 +65,7 @@ foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
 }
 $signatures = $contract['roles'] + [
     'format_query_binary64'=>['place', 'value'],
+    'format_json_publication_binary64'=>['place', 'value'],
 	'builder_append'=>['place', 'view'], 'builder_snapshot'=>['place', 'view'],
 	'builder_append_int'=>['place', 'value'], 'builder_take'=>['place', 'place'],
 	'builder_reserve'=>['place', 'value'], 'builder_capacity'=>['view'], 'builder_byte_len'=>['view'],
@@ -81,7 +82,8 @@ $wordReferences = [];
 $viewTypes = [];
 $results = [];
 // Only the trusted JSON publisher can resolve this declaration.
-$calls = ['r2.format_json_binary64'=>[1=>'format_json_binary64'], 'r2.format_query_binary64'=>[1=>'format_query_binary64']];
+$calls = ['r2.format_json_binary64'=>[1=>'format_json_binary64'], 'r2.format_query_binary64'=>[1=>'format_query_binary64'],
+    Runtime_Requirements::JSON_PUBLICATION_FLOAT=>[1=>'format_json_publication_binary64']];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
     $adapters = $binding['adapters'] ?? [$binding];

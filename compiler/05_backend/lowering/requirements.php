@@ -38,6 +38,7 @@ final class Runtime_Requirements
 	public const string NULLABLE_HASH_RANGE_DISCARD = 'nullable-hash-range-discard-v1';
 	public const string AUTHORED_HASH_RANGE = 'authored-hash-forward-range-v1';
 	public const string RESULT_DIAGNOSTICS = 'authored-result-diagnostics';
+	public const string JSON_PUBLICATION_FLOAT = 'r2.format_json_publication_binary64';
 	public const string FORM_WARNING = 'form-stderr-warning-v1';
 	public const string RECORD_DIAGNOSTICS = 'authored-record-diagnostics';
 	public const string SCALAR_DIAGNOSTICS = 'authored-scalar-diagnostics';

@@ -27,6 +27,7 @@ final class type_availability
 	/** @var array<string,runtime_function> Verified boxed source names for the opt-in v4 package. */
 	private array $runtime_json_decoders = [];
 	private ?runtime_function $runtime_json_float_format = null;
+	private ?runtime_function $runtime_json_publication_float = null;
 	/** @var array<string,runtime_function> Private operations for a trusted boxed JSON source unit. */
 	private array $runtime_boxed_json_source = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified targets indexed by the installed source binding's symbol. */
@@ -1599,6 +1600,9 @@ final class type_availability
 		$this->runtime_json_float_format = new runtime_function('json_finite_decimal', [type_float64::instance()],
 			type_string::instance(), 'r2.format_json_binary64', '', php_exact_inputs: 1, fresh_owner: true,
 			service_name: 'r2.format_json_binary64');
+		$this->runtime_json_publication_float = new runtime_function('json_publication_decimal', [type_float64::instance()],
+			type_string::instance(), Runtime_Requirements::JSON_PUBLICATION_FLOAT, '', php_exact_inputs: 1, fresh_owner: true,
+			service_name: Runtime_Requirements::JSON_PUBLICATION_FLOAT);
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-float-format');
 	}
 
@@ -2032,6 +2036,9 @@ final class type_availability
 			|| ($flavor === flavor::php && $key === 'func:json_decode'))) return $this->runtime_json_decoders[$key];
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
+		}
+		if ($flavor === flavor::php && $key === 'func:json_publication_decimal' && $this->runtime_json_publication_float !== null) {
+			return $this->runtime_json_publication_float;
 		}
 		if ($flavor === flavor::php && isset($this->runtime_cooperative_scheduler[$key])) {
 			return $this->runtime_cooperative_scheduler[$key];

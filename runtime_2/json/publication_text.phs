@@ -1,0 +1,67 @@
+namespace json_publication_internal;
+
+// Decode one scalar for an escaped output. Invalid input never advances the caller's slot.
+function read_scalar(const string &$text, int &$position, int $size): int {
+    $lead = (int)$text[$position];
+    if ($lead < 194 || $lead > 244) { return -1; }
+    $width = $lead < 224 ? 2 : ($lead < 240 ? 3 : 4);
+    if ($size - $position < $width) { return -1; }
+    $second = (int)$text[$position + 1];
+    if ($second < 128 || $second > 191
+        || ($lead === 224 && $second < 160) || ($lead === 237 && $second >= 160)
+        || ($lead === 240 && $second < 144) || ($lead === 244 && $second >= 144)) { return -1; }
+    $scalar = ($lead & (127 >> $width)) << 6 | ($second & 63);
+    for ($i = 2; $i < $width; ++$i) {
+        $tail = (int)$text[$position + $i];
+        if ($tail < 128 || $tail > 191) { return -1; }
+        $scalar = ($scalar << 6) | ($tail & 63);
+    }
+    $position += $width;
+    return $scalar;
+}
+
+function append_unicode(int $unit, string &$output): void {
+    $digits = "0123456789abcdef";
+    $output .= chr(92) . "u";
+    for ($shift = 12; $shift >= 0; $shift -= 4) {
+        $output .= substr($digits, ($unit >> $shift) & 15, 1);
+    }
+}
+
+function append_quoted(const string &$text, string &$output): bool {
+    $quote = chr(34);
+    $output .= $quote;
+    $size = strlen($text);
+    $start = 0;
+    $position = 0;
+    while ($position < $size) {
+        $code = (int)$text[$position];
+        $escape = match ($code) {
+            34, 47, 92 => $code, 8 => 98, 9 => 116, 10 => 110, 12 => 102, 13 => 114,
+            default => 0
+        };
+        if ($code >= 32 && $code < 128 && $escape === 0) {
+            ++$position;
+            continue;
+        }
+        if ($position > $start) { $output .= substr($text, $start, $position - $start); }
+        if ($code >= 128) {
+            $scalar = read_scalar($text, $position, $size);
+            if ($scalar < 0) { return false; }
+            if ($scalar <= 65535) { append_unicode($scalar, $output); }
+            else {
+                $scalar -= 65536;
+                append_unicode(55296 + ($scalar >> 10), $output);
+                append_unicode(56320 + ($scalar & 1023), $output);
+            }
+        } else {
+            if ($escape !== 0) { $output .= chr(92) . chr($escape); }
+            else { append_unicode($code, $output); }
+            ++$position;
+        }
+        $start = $position;
+    }
+    if ($size > $start) { $output .= substr($text, $start, $size - $start); }
+    $output .= $quote;
+    return true;
+}

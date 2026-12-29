@@ -31,7 +31,10 @@ final class Llvm2_Target
 		// Unsigned words reuse the published checked-result layout.
 		$services['authored-result-uint8'] = 'llvm';
 		$services['authored-result-uint32'] = 'llvm';
-		if (self::query_float_format()) $services[Library_Query::FLOAT_FORMAT] = 'llvm';
+		if (self::has_word_formatter(Library_Query::FLOAT_FORMAT, 'format_query_binary64')) $services[Library_Query::FLOAT_FORMAT] = 'llvm';
+		if (self::has_word_formatter(Runtime_Requirements::JSON_PUBLICATION_FLOAT, 'format_json_publication_binary64')) {
+			$services[Runtime_Requirements::JSON_PUBLICATION_FLOAT] = 'llvm';
+		}
 		$services['buffer-element:u64'] = 'llvm';
 		$services[Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD] = 'llvm';
 		$services[Runtime_Requirements::AUTHORED_HASH_RANGE] = 'llvm';
@@ -94,16 +97,16 @@ final class Llvm2_Target
 		return $services;
 	}
 
-	/** The optional query role must exist in the installation's sealed text generation. */
-	private static function query_float_format(): bool
+	/** Verify optional numeric text roles against the installation's sealed generation. */
+	private static function has_word_formatter(string $service, string $expected): bool
 	{
 		try {
 			$text = self::text();
 		} catch (\RuntimeException) {
 			return false;
 		}
-		$name = $text['calls'][Library_Query::FLOAT_FORMAT][1] ?? null;
-		$role = $name === 'format_query_binary64' ? ($text['roles'][$name] ?? null) : null;
+		$name = $text['calls'][$service][1] ?? null;
+		$role = $name === $expected ? ($text['roles'][$name] ?? null) : null;
 		return ($role['inputs'] ?? null) === ['place', 'value'] && ($role['void'] ?? null) === true
 			&& ($role['output'] ?? null) === 'i64';
 	}
