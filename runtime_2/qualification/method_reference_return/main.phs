@@ -1,0 +1,26 @@
+$value = 7;
+$free =& identity($value);
+$free = 9;
+echo "free|", $value, "|";
+
+if (cli_argc() > 1) {
+    $prior = 77;
+    try {
+        if (cli_argc() === 2) {
+            $prior = receiver()->select($value, true);
+        } else {
+            $prior = receiver()->select($value, fail_argument());
+        }
+    } finally {
+        echo "finally|", $prior, ":", $value, "|";
+    }
+    return 1;
+}
+
+$alias =& receiver()->select($value, false);
+$alias = 42;
+echo $value, "|";
+$values vector<int> = [17];
+$items =& receiver()->select_vector($values);
+$items[0] = 73;
+echo $values[0], "|";

@@ -1,0 +1,28 @@
+class Helper {
+    public final function &select(int &$slot, bool $fail):int {
+        echo "scalar|";
+        if ($fail) { throw new Exception("method failed"); }
+        return $slot;
+    }
+
+    public final function &select_vector(vector<int> &$slot):vector<int> {
+        echo "vector|";
+        return $slot;
+    }
+
+    public function __destruct() { echo "drop|"; }
+}
+
+function receiver():Helper {
+    echo "receiver|";
+    return new Helper();
+}
+
+function &identity(int &$slot):int {
+    return $slot;
+}
+
+function fail_argument():bool {
+    echo "argument|";
+    throw new Exception("argument failed");
+}
