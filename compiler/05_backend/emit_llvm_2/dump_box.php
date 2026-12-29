@@ -7,7 +7,7 @@ namespace scpp\compiler;
 trait Llvm2_Dump_Box
 {
 	/** Observe a borrowed packed value without staging another owner. */
-	private function dump_box(string $family, string $source, int $depth, string $id): string
+	private function dump_box(string $family, string $source, int|string $depth, string $id): string
 	{
 		if ($this->archive || !inline_box_type_definition::has_private_packed_history()) {
 			throw new \RuntimeException('Unavailable in runtime_2: packed boxed Result diagnostics require an application unit');
@@ -23,7 +23,7 @@ trait Llvm2_Dump_Box
 		return "  $id.status = call i64 $call\n"
 			. "  $id.written = icmp eq i64 $id.status, 0\n"
 			. "  br i1 $id.written, label %$label.ok, label %$label.failed\n$label.failed:\n"
-			. $this->propagate("$id.status") . "$label.ok:\n";
+			. ($this->dump_visitor ? "  ret i64 $id.status\n" : $this->propagate("$id.status")) . "$label.ok:\n";
 	}
 
 	/** Each write must finish before the next, including writes inside a recursively visited table.
@@ -50,12 +50,12 @@ trait Llvm2_Dump_Box
 	private function dump_box_helpers(): void
 	{
 		if (isset($this->globals['dump.box'])) return;
+		$this->dump_path_helpers();
 		$this->private_boxed_tables();
 		$this->stdout_word_helper();
 		$format = $this->literal('%ld');
 		$word = static fn(string $value): string => "@stdout.word(ptr $format, i64 $value)";
 		$write = $this->dump_box_fragment(...);
-		$spaces = $write('  ');
 		$close = $write("}\n");
 		$null = $write("NULL\n");
 		$cycle = $write("*RECURSION*\n");
@@ -75,29 +75,9 @@ trait Llvm2_Dump_Box
 		$end = $this->dump_box_steps('end', [$indent, $close], 'done');
 		$this->dump_float_helpers();
 		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
-		$io_failure = $this->buffered_output() ? 'echo: stdout write failed' : 'output_failed';
-		$io_status = self::diagnostic($io_failure);
+		$io_status = $this->dump_output_status();
 		$kind_status = self::diagnostic('boxed_scalar_kind');
 		$this->globals['dump.box'] = <<<IR
-define internal i1 @dump.indent(i64 %depth) {
-entry:
-  br label %test
-test:
-  %i = phi i64 [%depth, %entry], [%next, %advance]
-  %complete = icmp eq i64 %i, 0
-  br i1 %complete, label %done, label %write
-write:
-  %written = call i1 $spaces
-  br i1 %written, label %advance, label %failed
-advance:
-  %next = sub i64 %i, 1
-  br label %test
-failed:
-  ret i1 false
-done:
-  ret i1 true
-}
-
 define internal i64 @dump.box(ptr %slot, i64 %depth, i1 %dynamic, ptr %active) {
 entry:
   %frame = alloca {ptr,ptr}, align 8
@@ -138,19 +118,8 @@ string:
 $text
 container:
   %table.owner = inttoptr i64 %bits to ptr
-  br label %scan
-scan:
-  %ancestor = phi ptr [%active, %container], [%older, %advance]
-  %outermost = icmp eq ptr %ancestor, null
-  br i1 %outermost, label %header, label %seen
-seen:
-  %prior = load ptr, ptr %ancestor
-  %repeated = icmp eq ptr %prior, %table.owner
-  br i1 %repeated, label %cycle, label %advance
-advance:
-  %older.slot = getelementptr {ptr,ptr}, ptr %ancestor, i32 0, i32 1
-  %older = load ptr, ptr %older.slot
-  br label %scan
+  %repeated = call i1 @dump.path.contains(ptr %active, ptr %table.owner)
+  br i1 %repeated, label %cycle, label %header
 cycle:
   %cycle.ok = call i1 $cycle
   br i1 %cycle.ok, label %done, label %output.failed
@@ -215,6 +184,57 @@ output.failed:
 IR;
 	}
 
+
+	/** Both walkers borrow a stack of active control pointers for the current descent. */
+	private function dump_path_helpers(): void
+	{
+		if (isset($this->globals['dump.path'])) return;
+		$this->output_helper();
+		$spaces = $this->dump_box_fragment('  ');
+		$this->globals['dump.path'] = <<<IR
+define internal i1 @dump.indent(i64 %depth) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [%depth, %entry], [%next, %advance]
+  %complete = icmp eq i64 %i, 0
+  br i1 %complete, label %done, label %write
+write:
+  %written = call i1 $spaces
+  br i1 %written, label %advance, label %failed
+advance:
+  %next = sub i64 %i, 1
+  br label %test
+failed:
+  ret i1 false
+done:
+  ret i1 true
+}
+
+define internal i1 @dump.path.contains(ptr %active, ptr %owner) {
+entry:
+  br label %scan
+scan:
+  %ancestor = phi ptr [%active, %entry], [%older, %advance]
+  %outermost = icmp eq ptr %ancestor, null
+  br i1 %outermost, label %absent, label %seen
+seen:
+  %prior = load ptr, ptr %ancestor
+  %repeated = icmp eq ptr %prior, %owner
+  br i1 %repeated, label %present, label %advance
+advance:
+  %older.slot = getelementptr {ptr,ptr}, ptr %ancestor, i32 0, i32 1
+  %older = load ptr, ptr %older.slot
+  br label %scan
+present:
+  ret i1 true
+absent:
+  ret i1 false
+}
+
+IR;
+	}
+
 	/** Reuse the authored shortest round-trip formatter and retire the temporary after writing. */
 	private function dump_float_helpers(): void
 	{
@@ -227,8 +247,7 @@ IR;
 		$text_type = $this->buffer_type($this->text_key());
 		$open = $this->dump_box_fragment('float(');
 		$close = $this->dump_box_fragment(")\n");
-		$io_failure = $this->buffered_output() ? 'echo: stdout write failed' : 'output_failed';
-		$io_status = self::diagnostic($io_failure);
+		$io_status = $this->dump_output_status();
 		$this->globals['dump.float'] = <<<IR
 define internal {ptr,i64} @dump.text.view(ptr %text) {
   %view = call {ptr,i64,i64} $ops.view(ptr %text)

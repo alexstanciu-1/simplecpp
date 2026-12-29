@@ -1,0 +1,18 @@
+$root Node = {id: 1, text: "root"};
+$child Node = {id: 2, text: "a\0b: descendant with heap text"};
+$root->left = $child;
+$root->right = $child;
+$child->left = $root;
+echo "before|";
+try {
+    inspect($root);
+    echo "second|";
+    inspect($child);
+} finally {
+    $child->left = null;
+    $root->left = null;
+    $root->right = null;
+    echo "F|";
+}
+echo "done|";
+return 0;

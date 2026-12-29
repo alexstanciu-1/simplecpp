@@ -336,7 +336,8 @@ final class structural_collection
 final class dump_function extends runtime_function
 {
 	/** @param array<string,structural_collection> $collections */
-	public function __construct(type_definition $input, public private(set) array $collections /** array<string,structural_collection> */)
+	public function __construct(type_definition $input, public private(set) array $collections /** array<string,structural_collection> */,
+		public private(set) bool $recursive)
 	{
 		parent::__construct('var_dump', [$input], type_void::instance(), '::scpp::dump_value', 'scpp/encoder.hpp', const_reference_mask: 1);
 	}

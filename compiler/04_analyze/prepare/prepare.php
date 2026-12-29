@@ -4096,8 +4096,9 @@ final class Preparation
 			$direct = $runtime->portable && !$checked;
 			$payload = $checked ? $type->payload_type : $type;
 			$seen = $collections = [];
-			$this->require_encoding($payload, $arg, $seen, $collections, active: $direct ? [] : null);
-			$call->settle_runtime(new dump_function($type, $collections));
+			$recursive = false;
+			$this->require_encoding($payload, $arg, $seen, $collections, active: $direct ? [] : null, recursive: $recursive);
+			$call->settle_runtime(new dump_function($type, $collections, $recursive));
 			return;
 		}
 		if ($runtime instanceof php_kind_predicate) {
@@ -4631,11 +4632,12 @@ final class Preparation
 	 * @param array<string,structural_collection> $collections
 	 * @param array<int,true>|null $active Schema path for Runtime 2 direct diagnostics. */
 	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */,
-		array &$collections /** array<string,structural_collection> */, ?string $field = null, ?array $active = null): void
+		array &$collections /** array<string,structural_collection> */, ?string $field = null, ?array $active = null, bool &$recursive = false): void
 	{
 		$id = spl_object_id($type);
 		if (isset($active[$id])) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump does not support a recursive data record schema');
+			$recursive = true;
+			return;
 		}
 		if (isset($seen[$id])) return;
 		$seen[$id] = true;
@@ -4657,7 +4659,7 @@ final class Preparation
 				}
 			}
 			$collections[$type->name] = $projection;
-			$this->require_encoding($projection->element, $site, $seen, $collections, $field, $active);
+			$this->require_encoding($projection->element, $site, $seen, $collections, $field, $active, $recursive);
 			return;
 		}
 		if ($active !== null && ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping)) {
@@ -4667,14 +4669,14 @@ final class Preparation
 			case encoding_shape::record:
 				$this->watch_encode_schema($type);
 				foreach ($type->declaration->data_constructor->parameters as $parameter) {
-					$this->require_encoding($parameter->type_def(), $site, $seen, $collections, $type->name . '::$' . $parameter->short_name, $active);
+					$this->require_encoding($parameter->type_def(), $site, $seen, $collections, $type->name . '::$' . $parameter->short_name, $active, $recursive);
 				}
 				return;
 			case encoding_shape::owner:
-				$this->require_encoding($type->payload, $site, $seen, $collections, $field, $active);
+				$this->require_encoding($type->payload, $site, $seen, $collections, $field, $active, $recursive);
 				return;
 			case encoding_shape::optional:
-				$this->require_encoding($type->payload_type, $site, $seen, $collections, $field, $active);
+				$this->require_encoding($type->payload_type, $site, $seen, $collections, $field, $active, $recursive);
 				return;
 			case encoding_shape::sequence:
 			case encoding_shape::mapping:

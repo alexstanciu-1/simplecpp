@@ -43,10 +43,11 @@ final class lowered_structural_export implements lowered_operation
 }
 
 /** A synchronous Encoder visit reads a settled value without extending its lifetime. */
-final readonly class lowered_dump implements lowered_operation
+final class lowered_dump implements lowered_operation
 {
 	/** @param array<string,lowered_structural_record> $records */
-	public function __construct(public int|string|scalar_place $value, public lowered_structural_shape $shape, public array $records)
+	public function __construct(public private(set) int|string|scalar_place $value, public private(set) lowered_structural_shape $shape,
+		public private(set) array $records, public private(set) bool $recursive = false)
 	{
 	}
 
@@ -143,7 +144,7 @@ trait Lowered_Dumps
 					default => $this->value($source),
 				},
 			};
-			$this->function->instructions[] = new lowered_dump($value, $shape, $records);
+			$this->function->instructions[] = new lowered_dump($value, $shape, $records, $binding->recursive);
 		});
 	}
 

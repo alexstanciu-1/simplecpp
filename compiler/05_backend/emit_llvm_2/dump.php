@@ -6,6 +6,124 @@ namespace scpp\compiler;
 /** Use the lowered structural plan to visit borrowed storage with the common stdout policy. */
 trait Llvm2_Dump
 {
+	/** Visitor failures return to the observing source expression for cleanup. */
+	private bool $dump_visitor = false;
+	/** Publish one private callback per concrete record in the prepared graph. */
+	private function declare_recursive_dump(lowered_dump $dump): void
+	{
+		if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: recursive diagnostics require an application unit');
+		$this->dump_owner_visitor();
+		$this->dump_visitor = true;
+		try {
+			foreach (array_keys($dump->records) as $name) {
+				$symbol = "dump.visit.$name";
+				if (isset($this->globals[$symbol])) continue;
+				$fields = $this->dump_fields($dump, $name, '%item', '%depth', []);
+				$this->globals[$symbol] = "define internal i64 @$symbol(ptr %item, i64 %depth, ptr %active) {\n"
+					. "entry:\n$fields  ret i64 0\n}\n";
+			}
+		} finally {
+			$this->dump_visitor = false;
+		}
+	}
+
+	/** The owner stays borrowed while its control pointer is on the current stack path. */
+	private function dump_owner_visitor(): void
+	{
+		if (isset($this->globals['dump.owner'])) return;
+		$this->ownership();
+		$this->dump_path_helpers();
+		$cycle = $this->dump_box_fragment("*RECURSION*\n");
+		$null = $this->dump_box_fragment("NULL\n");
+		$status = $this->dump_output_status();
+		$this->globals['dump.owner'] = <<<IR
+define internal i64 @dump.owner(ptr %slot, i64 %depth, ptr %active, ptr %visit) {
+entry:
+  %owner = load ptr, ptr %slot
+  %absent = icmp eq ptr %owner, null
+  br i1 %absent, label %write, label %check
+check:
+  %repeated = call i1 @dump.path.contains(ptr %active, ptr %owner)
+  br i1 %repeated, label %write, label %record
+record:
+  %frame = alloca {ptr,ptr}, align 8
+  store ptr %owner, ptr %frame
+  %parent = getelementptr {ptr,ptr}, ptr %frame, i32 0, i32 1
+  store ptr %active, ptr %parent
+  %value = getelementptr %control, ptr %owner, i32 1
+  %result = call i64 %visit(ptr %value, i64 %depth, ptr %frame)
+  ret i64 %result
+write:
+  %indented = call i1 @dump.indent(i64 %depth)
+  br i1 %indented, label %marker, label %failed
+marker:
+  br i1 %absent, label %missing, label %cycle
+missing:
+  %none = call i1 $null
+  br i1 %none, label %done, label %failed
+cycle:
+  %visited = call i1 $cycle
+  br i1 %visited, label %done, label %failed
+done:
+  ret i64 0
+failed:
+  ret i64 $status
+}
+
+IR;
+	}
+
+	/** Literal depth remains folded for an acyclic dump. @return array{int|string,string} */
+	private function dump_child_depth(int|string $depth): array
+	{
+		if (is_int($depth)) return [$depth + 1, ''];
+		$child = '%dump.depth.' . $this->next++;
+		return [$child, "  $child = add i64 $depth, 1\n"];
+	}
+
+	private function dump_line(int|string $depth, string $bytes): string
+	{
+		if (is_int($depth)) return $this->dump_bytes(str_repeat('  ', $depth) . $bytes);
+		return $this->dump_indent($depth) . $this->dump_bytes($bytes);
+	}
+
+	private function dump_indent(int|string $depth): string
+	{
+		if (is_int($depth)) return $depth === 0 ? '' : $this->dump_bytes(str_repeat('  ', $depth));
+		$id = '%dump.indent.' . $this->next++;
+		return "  $id = call i1 @dump.indent(i64 $depth)\n" . $this->dump_write_guard($id);
+	}
+
+	private function dump_output_status(): string
+	{
+		[$message, $diagnostic] = $this->output_failure();
+		return self::diagnostic($message, $diagnostic);
+	}
+
+	private function dump_write_guard(string $written): string
+	{
+		$label = 'dump.output.' . $this->next++;
+		return "  br i1 $written, label %$label.ok, label %$label.failed\n$label.failed:\n"
+			. '  ret i64 ' . $this->dump_output_status() . "\n$label.ok:\n";
+	}
+
+	private function dump_output(string $bytes, string $length, string $id): string
+	{
+		if (!$this->dump_visitor) return $this->output_bytes($bytes, $length, $id);
+		return "  $id.written = call i1 @output(ptr $bytes, i64 $length)\n" . $this->dump_write_guard("$id.written");
+	}
+
+	/** Print a word through the visitor’s checked sink or the observing function’s ordinary sink. */
+	private function dump_number(string $word, bool $unsigned = false): string
+	{
+		if (!$this->dump_visitor) return $this->print_word($word, $unsigned);
+		$this->requirements->need($unsigned ? 'unsigned-integer-output' : 'integer-output');
+		$this->stdout_word_helper();
+		$format = $this->literal($unsigned ? "%lu\0" : "%ld\0");
+		$id = '%dump.number.' . $this->next++;
+		return "  $id = call i1 @stdout.word(ptr $format, i64 $word)\n" . $this->dump_write_guard($id);
+	}
+
 	/** Dispatch the prepared root while its borrowed storage is live. */
 	private function structural_dump(lowered_dump $dump): string
 	{
@@ -16,11 +134,12 @@ trait Llvm2_Dump
 		if ($root->projection === null) {
 			$this->requirements->need($record ? Runtime_Requirements::RECORD_DIAGNOSTICS : Runtime_Requirements::SCALAR_DIAGNOSTICS);
 		}
+		if ($dump->recursive) $this->declare_recursive_dump($dump);
 		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes("NULL\n");
 		$source = self::operand($dump->value);
 		return $dump->value instanceof scalar_place
 			? $this->dump_shape($dump, $shape, $source, $dump->value->type, 0, [])
-			: $this->dump_word($shape, $source, '');
+			: $this->dump_word($shape, $source, 0);
 	}
 
 	/** Select the success payload or stored error using the existing Result representation. */
@@ -70,7 +189,7 @@ trait Llvm2_Dump
 
 	private function dump_bytes(string $bytes): string
 	{
-		return $this->output_bytes($this->literal($bytes), (string)strlen($bytes), '%dump.bytes.' . $this->next++);
+		return $this->dump_output($this->literal($bytes), (string)strlen($bytes), '%dump.bytes.' . $this->next++);
 	}
 
 	/** Resolve the source label before writing the stored error and its root fields. */
@@ -92,7 +211,7 @@ trait Llvm2_Dump
 			$position = $index + 1;
 			$text .= "  $id.$field = getelementptr $type, ptr $id.root, i32 0, i32 $position\n"
 				. $this->dump_bytes("    [\"$field\"]=>\n")
-				. $this->dump_text("$id.$field", '    ');
+				. $this->dump_text("$id.$field", 2);
 		}
 		return $text . "  $id.line.addr = getelementptr $type, ptr $id.root, i32 0, i32 3\n"
 			. "  $id.line = load i64, ptr $id.line.addr\n" . $this->dump_bytes("    [\"line\"]=>\n    int(")
@@ -159,26 +278,26 @@ IR;
 	}
 
 	/** Write a counted text value or key without truncating embedded NUL bytes. */
-	private function dump_text(string $source, string $indent, bool $key = false): string
+	private function dump_text(string $source, int|string $depth, bool $key = false): string
 	{
 		$id = '%dump.text.' . $this->next++;
 		$size = substr($id, 1) . '.length';
-		$prefix = $key ? $this->dump_bytes($indent . '["') : $this->dump_bytes($indent . 'string(')
-			. $this->print_word("%$size") . $this->dump_bytes(') "');
-		return $this->text_call('size_of', [$source], $size)
+		$prefix = $key ? $this->dump_line($depth, '["') : $this->dump_line($depth, 'string(')
+			. $this->dump_number("%$size") . $this->dump_bytes(') "');
+		$fail = $this->dump_visitor ? static fn(string $state): string => "  ret i64 $state\n" : null;
+		return $this->text_call('size_of', [$source], $size, fail: $fail)
 			. $this->view(new scalar_place(substr($source, 1), 'string'), $id) . $prefix
-			. $this->output_bytes("$id.data", "%$size", $id)
+			. $this->dump_output("$id.data", "%$size", $id)
 			. $this->dump_bytes($key ? "\"]=>\n" : "\"\n");
 	}
 
 	/** Render the physical shape selected in lowering.
 	 * @param array<string,true> $ancestors */
 	private function dump_shape(lowered_dump $dump, lowered_structural_shape $shape, string $source, string $storage,
-		int $depth, array $ancestors): string
+		int|string $depth, array $ancestors): string
 	{
-		$indent = str_repeat('  ', $depth);
-		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes($indent . "NULL\n");
-		if ($shape->storage === 'string') return $this->dump_text($source, $indent);
+		if ($shape->shape === encoding_shape::null_value) return $this->dump_line($depth, "NULL\n");
+		if ($shape->storage === 'string') return $this->dump_text($source, $depth);
 		$id = '%dump.value.' . $this->next++;
 		if ($shape->projection !== null) return $this->dump_collection($dump, $shape, $source, $depth, $ancestors, $id);
 		if ($shape->shape === encoding_shape::record || $shape->shape === encoding_shape::owner) {
@@ -200,38 +319,43 @@ IR;
 				$text .= "  $id.ext = $extend $storage $word to i64\n";
 				$word = "$id.ext";
 			}
-			return $text . $this->dump_word($shape, $word, $indent);
+			return $text . $this->dump_word($shape, $word, $depth);
 		}
 		throw new \RuntimeException("Unavailable in runtime_2: diagnostic payload {$shape->shape->name} ($shape->storage)");
 	}
 
 	/** Scalar expressions and stored members both arrive as normalized words. */
-	private function dump_word(lowered_structural_shape $shape, string $word, string $indent): string
+	private function dump_word(lowered_structural_shape $shape, string $word, int|string $depth): string
 	{
-		if ($shape->storage === 'bool') return $this->dump_boolean($word, $indent);
+		if ($shape->storage === 'bool') return $this->dump_boolean($word, $depth);
 		if ($shape->storage === 'f64') {
 			if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: floating diagnostics require an application unit');
 			$this->dump_float_helpers();
-			return $this->dump_bytes($indent) . $this->dump_call_status("@dump.float(i64 $word)", '%dump.float.' . $this->next++);
+			return $this->dump_indent($depth) . $this->dump_call_status("@dump.float(i64 $word)", '%dump.float.' . $this->next++);
 		}
 		if (!in_array($shape->shape, [encoding_shape::signed_integer, encoding_shape::unsigned_integer], true)) {
 			throw new \LogicException('Expected a prepared scalar diagnostic word');
 		}
-		return $this->dump_bytes($indent . 'int(')
-			. $this->print_word($word, $shape->shape === encoding_shape::unsigned_integer) . $this->dump_bytes(")\n");
+		return $this->dump_line($depth, 'int(')
+			. $this->dump_number($word, $shape->shape === encoding_shape::unsigned_integer) . $this->dump_bytes(")\n");
 	}
 
 	/** Read fields in prepared schema order, following the owner's physical base paths.
 	 * @param array<string,true> $ancestors */
-	private function dump_record(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
+	private function dump_record(lowered_dump $dump, lowered_structural_shape $shape, string $source, int|string $depth,
 		array $ancestors, string $id): string
 	{
 		$name = $shape->record;
+		if ($dump->recursive) {
+			$active = $this->dump_visitor ? '%active' : 'null';
+			$visitor = "@dump.visit.$name";
+			$call = $shape->shape === encoding_shape::owner
+				? "@dump.owner(ptr $source, i64 $depth, ptr $active, ptr $visitor)"
+				: "$visitor(ptr $source, i64 $depth, ptr $active)";
+			return $this->dump_call_status($call, $id);
+		}
 		if (isset($ancestors[$name])) throw new \RuntimeException('Unavailable in runtime_2: recursive diagnostic schema');
 		$ancestors[$name] = true;
-		$record = $dump->records[$name];
-		$layout = $this->records[$name];
-		$indent = str_repeat('  ', $depth);
 		$label = substr($id, 1);
 		$shared = $shape->shape === encoding_shape::owner;
 		$text = '';
@@ -242,7 +366,20 @@ IR;
 				. "  $id.record.base = getelementptr %control, ptr $id.owner, i32 1\n";
 			$source = "$id.record.base";
 		}
-		$text .= $this->dump_bytes($indent . "object($record->name)(" . count($record->fields) . ") {\n");
+		$text .= $this->dump_fields($dump, $name, $source, $depth, $ancestors);
+		if (!$shared) return $text;
+		return $text . "  br label %$label.done\n$label.absent:\n" . $this->dump_line($depth, "NULL\n")
+			. "  br label %$label.done\n$label.done:\n";
+	}
+
+	/** Read fields in schema order, following the physical paths to inherited members.
+	 * @param array<string,true> $ancestors */
+	private function dump_fields(lowered_dump $dump, string $name, string $source, int|string $depth, array $ancestors): string
+	{
+		$record = $dump->records[$name];
+		$layout = $this->records[$name];
+		[$child_depth, $depth_ir] = $this->dump_child_depth($depth);
+		$text = $depth_ir . $this->dump_line($depth, "object($record->name)(" . count($record->fields) . ") {\n");
 		foreach ($record->fields as $field => $member) {
 			$base = $layout;
 			$container = $source;
@@ -257,19 +394,16 @@ IR;
 			}
 			$type = $this->record_type($base);
 			$index = $base->indices[$field];
-			$text .= $this->dump_bytes($indent . "  [\"$field\"]=>\n")
+			$text .= $this->dump_line($child_depth, "[\"$field\"]=>\n")
 				. "  $cursor = getelementptr $type, ptr $container, i32 0, i32 $index\n"
-				. $this->dump_shape($dump, $member, $cursor, $this->member_type($base, $field), $depth + 1, $ancestors);
+				. $this->dump_shape($dump, $member, $cursor, $this->member_type($base, $field), $child_depth, $ancestors);
 		}
-		$text .= $this->dump_bytes($indent . "}\n");
-		if (!$shared) return $text;
-		return $text . "  br label %$label.done\n$label.absent:\n" . $this->dump_bytes($indent . "NULL\n")
-			. "  br label %$label.done\n$label.done:\n";
+		return $text . $this->dump_line($depth, "}\n");
 	}
 
 	/** Read the payload only on the present branch of its lowered nullable layout.
 	 * @param array<string,true> $ancestors */
-	private function dump_nullable(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
+	private function dump_nullable(lowered_dump $dump, lowered_structural_shape $shape, string $source, int|string $depth,
 		array $ancestors, string $id): string
 	{
 		$kind = $shape->storage;
@@ -300,12 +434,13 @@ IR;
 		}
 		return $start . "  br i1 $id.present, label %$label.live, label %$label.absent\n$label.live:\n"
 			. $address . $this->dump_shape($dump, $shape->element, $payload, $storage, $depth, $ancestors)
-			. "  br label %$label.done\n$label.absent:\n" . $this->dump_bytes(str_repeat('  ', $depth) . "NULL\n")
+			. "  br label %$label.done\n$label.absent:\n" . $this->dump_line($depth, "NULL\n")
 			. "  br label %$label.done\n$label.done:\n";
 	}
 
-	/** Visit the provider's occupied dense columns. The borrowed slots never cross a user call. */
-	private function dump_collection(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
+	/** Visit the provider's occupied dense columns. The borrowed slots never cross a user call.
+	 * @param array<string,true> $ancestors */
+	private function dump_collection(lowered_dump $dump, lowered_structural_shape $shape, string $source, int|string $depth,
 		array $ancestors, string $id): string
 	{
 		$this->requirements->need(Runtime_Requirements::COLLECTION_DIAGNOSTICS);
@@ -323,8 +458,8 @@ IR;
 			throw new \RuntimeException('Unavailable in runtime_2: diagnostic collection element storage');
 		}
 		$label = substr($id, 1);
-		$indent = str_repeat('  ', $depth);
-		$text = $values;
+		[$child_depth, $depth_ir] = $this->dump_child_depth($depth);
+		$text = $values . $depth_ir;
 		$key = "$id.position";
 		$key_read = '';
 		if ($shape->keys !== null) {
@@ -335,25 +470,25 @@ IR;
 			$text .= $keys;
 			$key_read = "  $id.key = getelementptr [$key_stride x i8], ptr $id.keys.data, i64 $id.position\n";
 			if ($shape->text_key) {
-				$key_read .= $this->dump_text("$id.key", $indent . '  ', key: true);
+				$key_read .= $this->dump_text("$id.key", $child_depth, key: true);
 			} else {
 				$key = "$id.number";
 				$key_read .= "  $key = load i64, ptr $id.key\n";
 			}
 		}
 		if (!$shape->text_key) {
-			$key_read .= $this->dump_bytes($indent . '  [') . $this->print_word($key) . $this->dump_bytes("]=>\n");
+			$key_read .= $this->dump_line($child_depth, '[') . $this->dump_number($key) . $this->dump_bytes("]=>\n");
 		}
 		$storage = $record ? $this->record_type($this->records[$member]) : (self::narrow($member) ?? 'i64');
-		return $text . $this->dump_bytes($indent . 'array(') . $this->print_word("$id.values.size") . $this->dump_bytes(") {\n")
+		return $text . $this->dump_line($depth, 'array(') . $this->dump_number("$id.values.size") . $this->dump_bytes(") {\n")
 			. "  br label %$label.start\n$label.start:\n  br label %$label.test\n$label.test:\n"
 			. "  $id.position = phi i64 [0, %$label.start], [$id.next, %$label.advance]\n"
 			. "  $id.more = icmp ult i64 $id.position, $id.values.size\n"
 			. "  br i1 $id.more, label %$label.item, label %$label.done\n$label.item:\n"
 			. $key_read . "  $id.value = getelementptr [$stride x i8], ptr $id.values.data, i64 $id.position\n"
-			. $this->dump_shape($dump, $shape->element, "$id.value", $storage, $depth + 1, $ancestors)
+			. $this->dump_shape($dump, $shape->element, "$id.value", $storage, $child_depth, $ancestors)
 			. "  br label %$label.advance\n$label.advance:\n  $id.next = add nuw i64 $id.position, 1\n"
-			. "  br label %$label.test\n$label.done:\n" . $this->dump_bytes($indent . "}\n");
+			. "  br label %$label.test\n$label.done:\n" . $this->dump_line($depth, "}\n");
 	}
 
 	/** @return array{string,int,string} Borrowed column view, element stride and physical element slot. */
@@ -371,14 +506,14 @@ IR;
 	}
 
 	/** Select the literal diagnostic spelling for a Boolean word. */
-	private function dump_boolean(string $word, string $indent): string
+	private function dump_boolean(string $word, int|string $depth): string
 	{
 		$id = '%dump.bool.' . $this->next++;
 		$yes = $this->literal("bool(true)\n");
 		$no = $this->literal("bool(false)\n");
-		return $this->dump_bytes($indent)
+		return $this->dump_indent($depth)
 			. "  $id.truth = icmp ne i64 $word, 0\n  $id.data = select i1 $id.truth, ptr $yes, ptr $no\n"
 			. "  $id.length = select i1 $id.truth, i64 11, i64 12\n"
-			. $this->output_bytes("$id.data", "$id.length", $id);
+			. $this->dump_output("$id.data", "$id.length", $id);
 	}
 }
