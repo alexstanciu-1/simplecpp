@@ -294,6 +294,7 @@ final class rewrite_rule_overloads extends runtime_overloads
 /** A PHP observation resolved through the operand's structural encoding capability. */
 final class dump_contract extends runtime_overloads
 {
+	/** @param array<int,array<string,runtime_function>> $by_arity */
 	public function __construct(array $by_arity, ?type_definition $list_context = null,
 		public private(set) bool $portable = false)
 	{

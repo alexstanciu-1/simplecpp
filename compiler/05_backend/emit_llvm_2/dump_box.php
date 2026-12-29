@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Borrow packed boxed rows during a synchronous diagnostic. */
 trait Llvm2_Dump_Box
 {
+	/** Observe a borrowed packed value without staging another owner. */
 	private function dump_box(string $family, string $source, int $depth, string $id): string
 	{
 		if ($this->archive || !inline_box_type_definition::has_private_packed_history()) {
@@ -25,7 +26,8 @@ trait Llvm2_Dump_Box
 			. $this->propagate("$id.status") . "$label.ok:\n";
 	}
 
-	/** Each write must finish before the next, including writes inside a recursively visited table. */
+	/** Each write must finish before the next, including writes inside a recursively visited table.
+	 * @param string[] $steps */
 	private function dump_box_steps(string $prefix, array $steps, string $next): string
 	{
 		$text = '';
@@ -44,6 +46,7 @@ trait Llvm2_Dump_Box
 		return '@output(ptr ' . $this->literal($bytes) . ', i64 ' . strlen($bytes) . ')';
 	}
 
+	/** Emit the packed-row walker and the helpers shared by its scalar leaves. */
 	private function dump_box_helpers(): void
 	{
 		if (isset($this->globals['dump.box'])) return;

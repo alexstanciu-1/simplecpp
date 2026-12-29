@@ -1458,8 +1458,13 @@ positions preserved prior values and iteration order, avoided authored
 retirement of unpublished copies, and permitted retry. Installed Debug and
 Release matched the unchanged fixture and passed 108 sanitizer-counted
 denials with zero live allocations. The previous detached archive still
-links. Detached archives with output-emitting destructors have a separate
-cleanup lowering failure under investigation.
+links. On `73ed65618`, integer output in an authored destructor follows
+the existing cleanup output boundary. Detached Debug and Release builds
+preserve published retirement order and leave unpublished copies quiet.
+The prior literal-only archive still loads. Buffered short writes terminate
+at the destructor boundary. Ordinary output failures still run the caller's
+`finally` block.
+[Archive destructor qualifier](../../../runtime_2/qualification/io_stdout/destructor_archive.py)
 [Optional record collection evidence](../runtime_2_optional_record_collection_lifetime.md)
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi

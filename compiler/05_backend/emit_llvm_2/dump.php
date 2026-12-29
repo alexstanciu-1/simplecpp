@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Use the lowered structural plan to visit borrowed storage with the common stdout policy. */
 trait Llvm2_Dump
 {
+	/** Dispatch the prepared root while its borrowed storage is live. */
 	private function structural_dump(lowered_dump $dump): string
 	{
 		if ($dump->shape->shape === encoding_shape::result) return $this->result_dump($dump, '%dump.' . $this->next++);
@@ -17,6 +18,7 @@ trait Llvm2_Dump
 		return $this->dump_shape($dump, $dump->shape, self::operand($dump->value), $dump->value->type, 0, []);
 	}
 
+	/** Select the success payload or stored error using the existing Result representation. */
 	private function result_dump(lowered_dump $dump, string $id): string
 	{
 		$this->requirements->need(Runtime_Requirements::RESULT_DIAGNOSTICS);
@@ -66,6 +68,7 @@ trait Llvm2_Dump
 		return $this->output_bytes($this->literal($bytes), (string)strlen($bytes), '%dump.bytes.' . $this->next++);
 	}
 
+	/** Resolve the source label before writing the stored error and its root fields. */
 	private function dump_stored_error(string $owner, string $id): string
 	{
 		$this->result_error_label();
@@ -91,6 +94,7 @@ trait Llvm2_Dump
 			. $this->print_word("$id.line") . $this->dump_bytes(")\n  }\n");
 	}
 
+	/** Provide label lookup for the exact root and for derived membership tables with a label trailer. */
 	private function result_error_label(): void
 	{
 		if (isset($this->globals['root.error.source_label'])) return;
@@ -149,6 +153,7 @@ missing:
 IR;
 	}
 
+	/** Write counted text without truncating embedded NUL bytes. */
 	private function dump_text(string $source, string $indent): string
 	{
 		$id = '%dump.text.' . $this->next++;
@@ -160,7 +165,8 @@ IR;
 			. $this->dump_bytes("\"\n");
 	}
 
-	/** Physical shape has already been selected by semantic preparation and lowering. */
+	/** Render the physical shape selected in lowering.
+	 * @param array<string,true> $ancestors */
 	private function dump_shape(lowered_dump $dump, lowered_structural_shape $shape, string $source, string $storage,
 		int $depth, array $ancestors): string
 	{
@@ -199,7 +205,8 @@ IR;
 		throw new \RuntimeException("Unavailable in runtime_2: diagnostic payload {$shape->shape->name} ($shape->storage)");
 	}
 
-	/** Read fields in prepared schema order, following the owner's physical base paths. */
+	/** Read fields in prepared schema order, following the owner's physical base paths.
+	 * @param array<string,true> $ancestors */
 	private function dump_record(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
 		array $ancestors, string $id): string
 	{
@@ -244,6 +251,8 @@ IR;
 			. "  br label %$label.done\n$label.done:\n";
 	}
 
+	/** Read the payload only on the present branch of its lowered nullable layout.
+	 * @param array<string,true> $ancestors */
 	private function dump_nullable(lowered_dump $dump, lowered_structural_shape $shape, string $source, int $depth,
 		array $ancestors, string $id): string
 	{
@@ -273,6 +282,7 @@ IR;
 			. "  br label %$label.done\n$label.done:\n";
 	}
 
+	/** Select the literal diagnostic spelling for a Boolean word. */
 	private function dump_boolean(string $word, string $indent): string
 	{
 		$id = '%dump.bool.' . $this->next++;
