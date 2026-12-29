@@ -7,7 +7,7 @@ committed worker code into one checkout before Alpha promotion review. The
 default compiler and runtime selection on the production branch still requires
 its own approval and qualification.
 
-[Current freeze decision and required evidence](#freeze-decision-at-48ccf3c48)
+[Freeze candidate and current qualification](#freeze-candidate-at-ab36ab077)
 
 | Area | Joined code | Qualification boundary |
 | --- | --- | --- |
@@ -3200,6 +3200,46 @@ Their stage receipts match after all three focused replays.
 Full P01 still requires the 145-case offline reference and hosted
 fixtures on the final candidate. The remaining known source failures on
 the combined pin are the E01 callable and managed enum fixtures.
+
+## Freeze candidate at `ab36ab077`
+
+Pin product revision `ab36ab0772202b5f032e731fefdfdd03f0994542`
+for the full qualification. The fresh Core and Wide stages attest all
+342 compiler files at `5b57d6f65dea80520a5e07c55a045fa0cf31c3365f12f74da1d5d412888e6f33`
+and retain their receipts after replay.
+
+| Focused gate | Result on the pinned product |
+| --- | --- |
+| E01 | All 26 original observations pass. Nullary integer callables reuse the shared callable slot. Managed enum buffers select the lifetime for the active payload. Both endpoints in a shared inline range use the prepared buffer policy. [Combined Element report](/tmp/scpp-r2-alpha-e01-callable-joined.RJ5n466Z/final-element/report.json) |
+| E06 | All ten original observations pass, including the detached nullable managed caller. [Combined Element report](/tmp/scpp-r2-alpha-e01-callable-joined.RJ5n466Z/final-element/report.json) |
+| P01 | The original Regex and selector cases match all ten paired native traces in installed Wide Debug and Release. [Regex report](/tmp/scpp-r2-alpha-e01-callable-joined.RJ5n466Z/final-regex/report.json) · [Selector report](/tmp/scpp-r2-alpha-e01-callable-joined.RJ5n466Z/final-selector/report.json) |
+| R05 preflight | Two reproducible packs, strict checksum rejection, five Wide notice and receipt files, and 50 ordinary CLI calls across relocated Core and Wide passed. Rejected edits preserved the previous product. Recovery matched the prior executable and emitted LLVM. [Receiver report](/tmp/scpp-r2-r05-ab36-freeze.dp2sZu4B/preflight/receiver.json) |
+
+The matched callable controls preserved the previous binding during
+allocation failure and rejected borrowed captures during a warm edit.
+Managed enum fault injection released every tracked allocation after
+23 failures per mode in the unchanged fixture, including instrumented
+samples. Matched direct and shared copies and overlap preserved binary
+text, accepted retry and retained the active owners through the final
+release across 52 targeted denials. The compact single-text qualifier
+also retains its existing layouts, rollback, and inline budget boundary.
+[Callable evidence](/tmp/scpp-r2-e01-callable-fix.eVVZjm6c/check-focused.log)
+· [Managed enum instrumented evidence](/tmp/scpp-r2-e01-enum-fix.cRm8UcKp/original-sanitized.json)
+· [Shared inline range evidence](/tmp/scpp-r2-enum-review.3oLXMhjW/combined-observations.json)
+· [Tagged enum qualifier](/tmp/scpp-r2-alpha-e01-callable-joined.RJ5n466Z/tagged-qualifier-final.log)
+
+The local Core package SHA-256 is
+`f6b518817fc6e79e91c64e2c0b7b2478fcfe59a1e8341360f846a9e02eac88dd`.
+The Wide package SHA-256 is
+`5819f25197bee42dc500c90fd537efb8dfd4f34495bc667f909dcce7cc87bc2f`.
+The archive set remains a local qualification handoff.
+[Archives and checksum file](/tmp/scpp-r2-r05-ab36-freeze.dp2sZu4B/preflight/handoff)
+
+The focused reports leave the complete provider-specific E01 edit/fault
+matrix, exact E06 instrumentation, 145-case P01 replay with hosted
+services, and the remaining R01–R05/RT1 gates for full qualification.
+The receiving OS, exact extracted Wide hosted tests, and matched
+performance and rollback evidence are release gates on this pin.
 
 ### Evidence required after choosing the freeze candidate
 

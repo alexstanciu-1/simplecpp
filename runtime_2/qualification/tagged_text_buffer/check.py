@@ -1,4 +1,4 @@
-"""Qualify bounded shared text enum buffers through an installed Runtime 2 SDK."""
+"""Qualify compact text and general managed enum ranges in an installed Runtime 2 SDK."""
 
 import argparse
 import hashlib
@@ -103,22 +103,46 @@ def qualify(sdk, work, references):
         application(app, source)
         verify_application(sdk, app, observer, right)
 
-    enum = 'enum Cell {case Left(string); case Right(string); case Empty;}\n'
-    for name, source, error in [
-        ('oversize', enum + '$rows buffer<Cell,64>;', b'Inline buffer exceeds local storage budget'),
-        ('no_empty', 'enum Cell {case Left(string); case Right(string);} $rows buffer<Cell,2>;',
-         b'needs active-case range lifetime'),
-        ('multiple_empty', 'enum Cell {case Left(string); case Empty; case Absent;} $rows buffer<Cell,2>;',
-         b'needs active-case range lifetime'),
-        ('mixed', 'enum Cell {case Left(string); case Count(int); case Empty;} $rows buffer<Cell,2>;',
-         b'needs active-case range lifetime'),
-        ('multiple', 'enum Cell {case Left(string,int); case Right(string); case Empty;} $rows buffer<Cell,2>;',
-         b'needs active-case range lifetime'),
+    for name, declaration, first, second, arms, expected in [
+        ('no_empty', 'case Left(string); case Right(string);', 'Left(TEXT)', 'Right(TEXT)',
+         'Cell::Left($s) => "L:" . $s, Cell::Right($s) => "R:" . $s', b'R:TEXT|L:TEXT'),
+        ('multiple_empty', 'case Left(string); case Empty; case Absent;', 'Left(TEXT)', 'Absent',
+         'Cell::Left($s) => $s, Cell::Empty => "empty", Cell::Absent => "absent"', b'absent|TEXT'),
+        ('mixed', 'case Left(string); case Count(int); case Empty;', 'Left(TEXT)', 'Count(7)',
+         'Cell::Left($s) => $s, Cell::Count($n) => $n === 7 ? "seven" : "wrong", Cell::Empty => "empty"',
+         b'seven|TEXT'),
+        ('multiple', 'case Left(string,int); case Right(string); case Empty;', 'Left(TEXT,7)', 'Right(TEXT)',
+         'Cell::Left($s,$n) => $n === 7 ? "L:" . $s : "wrong", Cell::Right($s) => "R:" . $s, Cell::Empty => "empty"',
+         b'R:TEXT|L:TEXT'),
     ]:
+        text = r'"heap-backed text with a counted\0 zero"'
+        source = f'''enum Cell {{ {declaration} }}
+function show_cell(Cell $value):string {{ return match ($value) {{ {arms} }}; }}
+$rows buffer<Cell,2>;
+$rows->construct_next(Cell::{first.replace('TEXT', text)});
+$rows->grow_to(8);
+$copy = $rows;
+$rows->replace_initialized(0, Cell::{second.replace('TEXT', text)});
+$first = $rows->read_initialized(0);
+$second = $copy->read_initialized(0);
+$rows->reset();
+$copy->reset();
+echo show_cell($first), "|", show_cell($second);
+'''
         app = work / name
         application(app, source)
-        checked = run(sdk / 'scpp', 'check', app)
-        assert checked.returncode == 1 and error in checked.stderr, checked
+        for flags in [(), ('--release',)]:
+            built = run(sdk / 'scpp', 'build', app, *flags)
+            assert (built.returncode, built.stderr) == (0, b''), built
+            result = run(Path(built.stdout.decode().strip()))
+            output = expected.replace(b'TEXT', b'heap-backed text with a counted\0 zero')
+            assert (result.returncode, result.stdout, result.stderr) == (0, output, b''), result
+        print(f'{name}: Debug and Release verified', flush=True)
+
+    app = work / 'oversize'
+    application(app, 'enum Cell {case Left(string); case Right(string); case Empty;} $rows buffer<Cell,64>;')
+    checked = run(sdk / 'scpp', 'check', app)
+    assert checked.returncode == 1 and b'Inline buffer exceeds local storage budget' in checked.stderr, checked
 
 
 if __name__ == '__main__':
