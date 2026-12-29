@@ -1,0 +1,66 @@
+if (cli_argc() === 1) { return check_frame_weak_locals(); }
+if (cli_argc() === 2) {
+    $owner shared<CapturedOwner> = new CapturedOwner();
+    $unopened = frame_weak_locals(weak($owner));
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $owner shared<CapturedOwner> = new CapturedOwner();
+    $prior weak<CapturedOwner>;
+    {
+        $cursor = frame_weak_locals(weak($owner));
+        foreach ($cursor as $item) {
+            if (lock($item) !== $owner) { return 1; }
+            $owner = null;
+            echo "first|";
+            break;
+        }
+        foreach ($cursor as $item) {
+            $prior = $item;
+            if (lock($item)->n !== 9) { return 2; }
+            echo "second|";
+            break;
+        }
+    }
+    if ($prior->is_empty() || lock($prior) !== null) { return 3; }
+    echo "expired|";
+    return 0;
+}
+$owner shared<WeakLocalWitness> = new WeakLocalWitness(1);
+$saved weak<WeakLocalWitness>;
+if (cli_argc() === 4) {
+    $cursor = rejected_temporary_observer(weak($owner));
+    try {
+        foreach ($cursor as $item) {
+            if (lock($item) !== $owner) { return 4; }
+            $saved = $item;
+            $owner = null;
+            echo "first|";
+        }
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    finally {
+        if (!$saved->is_empty() && lock($saved) === null) { echo "expired|"; }
+    }
+    foreach ($cursor as $item) { return 5; }
+    return 0;
+}
+$cursor = successful_temporary_observer(weak($owner));
+try {
+    foreach ($cursor as $item) {
+        $saved = $item;
+        if ($owner !== null) {
+            if (lock($item) !== $owner) { return 6; }
+            $owner = null;
+            echo "first|";
+        } else {
+            if ($item->is_empty() || lock($item) !== null) { return 7; }
+            echo "observed expired|";
+            if (cli_argc() === 6) { break; }
+        }
+    }
+} finally {
+    if (!$saved->is_empty() && lock($saved) === null) { echo "saved expired|"; }
+}
+return 0;

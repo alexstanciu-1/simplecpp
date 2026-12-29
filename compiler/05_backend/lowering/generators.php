@@ -1924,6 +1924,47 @@ final class lowered_generator
 		return true;
 	}
 
+	/** A weak capture can be cleared or copied into two weak locals alongside one strong source. */
+	private function fits_captured_weak_locals_frame(): bool
+	{
+		$weak = $shared = 0;
+		foreach ($this->locals as $local) {
+			if (self::observer_frame_local($local)) {
+				if ($local->kind === builtin_drop::weak) ++$weak;
+				else ++$shared;
+				continue;
+			}
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		if ($weak === 0 || $weak > 2 || $shared > 1) return false;
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_owner_write && $this->fits_observer_frame_write($step)) continue;
+			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value && !$step->source->require
+				&& ($step->source->slot === null || self::observer_frame_local($step->source->slot))) continue;
+			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
+				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
+	/** Replacements either borrow a live slot or stage an ordinary checked owner result. */
+	private function fits_observer_frame_write(generator_owner_write $step): bool
+	{
+		$target = $step->target;
+		$source = $step->source;
+		$active = $step->activate;
+		if ($target === null) return $source === null && $active === null;
+		if (!self::observer_frame_local($target) || ($active !== null && ($this->locals[$active - 1] ?? null) !== $target)) return false;
+		if ($source === null) return true;
+		if ($source instanceof generator_operation) return !$source->arguments && $source->signature->owner_result()
+			&& $source->signature->output === $target->kind->value;
+		if ($source->require) return false;
+		if ($source->slot === null) return $target->kind === builtin_drop::weak;
+		return self::observer_frame_local($source->slot)
+			&& ($target->kind === builtin_drop::weak || $target->kind === $source->slot->kind);
+	}
+
 	/** A copied weak capture or a weak view of live shared frame slots. */
 	private function fits_weak_yield_frame(): bool
 	{
@@ -1931,10 +1972,11 @@ final class lowered_generator
 		$weak_capture = $this->contract->capture_types === ['weak'];
 		$shared_capture = $this->contract->capture_types === ['shared'];
 		$no_capture = $this->contract->capture_types === [];
-		$owner_counts = $weak_capture ? [0] : ($shared_capture ? [1] : [1, 2]);
+		$owner_counts = $weak_capture ? [0, 1, 2, 3] : ($shared_capture ? [1] : [1, 2]);
 		if ((!$weak_capture && !$shared_capture && !$no_capture) || $this->contract->value_type !== 'weak'
 			|| $this->word_count() || $this->text_count() || $this->has_handles()
 			|| !in_array($this->owner_count(), $owner_counts, true) || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		if ($weak_capture && $this->owner_count()) return $this->fits_captured_weak_locals_frame();
 		foreach ($this->locals as $local) {
 			if (!$weak_capture && self::weak_yield_local($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
@@ -2127,6 +2169,12 @@ final class lowered_generator
 		$operation = $value->operation;
 		return $value->captured_text_method && $operation->signature->void && $operation->arguments === [null]
 			&& $operation->signature->inputs === ['place', 'place'] && $operation->signature->parameter_types === ['string', 'shared'];
+	}
+
+	private static function observer_frame_local(mixed $slot): bool
+	{
+		return $slot instanceof generator_owner_slot && !$slot->parameter && !$slot->iteration_pin
+			&& in_array($slot->kind, [builtin_drop::shared, builtin_drop::weak], true);
 	}
 
 	private static function weak_yield_local(mixed $slot): bool
