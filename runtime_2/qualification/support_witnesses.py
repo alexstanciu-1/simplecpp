@@ -191,6 +191,64 @@ def physical(ctx, row, profile):
                     'installed sanitizer adapter. The behavior oracle, archive pin and imported export counts are recorded here.']
 
 
+def element_key_and_access(ctx, profile):
+    observations = []
+    for name in ('sharing', 'owned'):
+        source = RELEASE / (name + '.phs')
+        files = {'main.phs': source.read_text()}
+        expectations = one_output('passed')
+        if name == 'owned':
+            definitions, entry, main = files['main.phs'].partition('function check():void')
+            if not entry:
+                raise ValueError('The split point in the original nested Element fixture changed')
+            files = {'main.phs': entry + main, 'ops.phs': definitions}
+            expectations.append((['bounds'], 1, b'', b'sequence_index_out_of_range\n'))
+        manifest = dict(name='element-' + name, entry='main.phs', general_api=True, sources=list(files))
+        app = ctx.app('element-' + name, files, manifest)
+        observations.extend(ctx.execute('element-' + name, profile, mode, app, expectations,
+                                        reference=reference(source)) for mode in MODES)
+
+    identity = """class Identity {public int $n;}
+$key = new Identity();
+$alias = $key;
+$other = new Identity();
+$inner vector<int> = [17];
+$values hash<vector<int>,Identity> = [];
+$values[$key] = $inner;
+$key->n = 9;
+$inner[0] = 88;
+if (isset($values[$other]) || !isset($values[$alias])) {return 1;}
+echo $values[$alias][0];
+"""
+    observations.extend(success(ctx, profile, 'nested-owner-key', {'main.phs': identity}, '17',
+                                reference(CAPS / 'unified_collections/main.phs')))
+
+    original = reference(STANDARD / 'run.py')
+    for name, code, pattern, origin in [
+        ('key-policy-float', '$bad hash<int,float> = [];', 'must satisfy HashKey: float64', original),
+        ('key-policy-unbound',
+         'function deny<V,K>(const vector<hash<V,K>> &$rows, K $key):V {return $rows[0][$key];}',
+         'must satisfy HashKey: K', reference(RELEASE / 'owned.phs')),
+        ('key-type-read', '$h hash<int,int> = []; echo $h[1.5];', 'Hash key requires int64', original),
+        ('key-type-write', '$h hash<int,int> = []; $h[1.5]=7;', 'Hash key requires int64', original),
+        ('key-type-presence', '$h hash<int,int> = []; echo isset($h[1.5]);', 'Hash key requires int64', original),
+        ('key-type-coalesce', '$h hash<int,int> = []; echo $h[1.5] ?? 2;', 'Hash key requires int64', original),
+        ('readonly-vector-write', 'function deny(const vector<int> &$x):void {$x[]=1;}',
+         'Cannot write through read-only reference: x', original),
+        ('readonly-hash-write', 'function deny(const hash<int,string> &$x):void {$x["k"]=1;}',
+         'Cannot write through read-only reference: x', original),
+        ('readonly-nested-write', 'function deny(const vector<hash<vector<int>,string>> &$rows):void '
+         '{$rows[0]["k"][0]=1;}', 'Cannot write through read-only reference: rows',
+         reference(RELEASE / 'sharing.phs')),
+        ('private-vector-slot', '$v vector<int> = []; $v->items->clear();',
+         'Cannot access private field .*::items', original),
+        ('private-sparse-buffer', '$bad sparse_buffer<int>;', 'Type does not accept arguments: sparse_buffer',
+         reference(CAPS / 'rt2/installed.py')),
+    ]:
+        observations.extend(declarative(ctx, profile, name, code, pattern, origin, regex=name == 'private-vector-slot'))
+    return observations
+
+
 def element_copy(ctx, row, profile):
     groups = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement',
               'callable', 'enums', 'exceptions', 'budget', 'fixed') if row == 'E01' else ('nested', 'identity', 'deep', 'siblings')
@@ -207,6 +265,7 @@ def element_copy(ctx, row, profile):
     if row == 'E01':
         return observations, ['The original provider-specific Element edit states and instrumentation must be matched '
                               'before calling the whole storage/copy family qualified.']
+    observations.extend(element_key_and_access(ctx, profile))
     sparse = ctx.stage_reports[profile]['packages'].get('sparse-cursor', {})
     if sparse.get('source'):
         client = CAPS / 'rt2/client.inc'
@@ -230,11 +289,16 @@ def element_copy(ctx, row, profile):
                                                  'pinned source verification, bounds and warm/fresh recovery'],
                                        variants=MODES, private_copy=True,
                                        sanitizer='address/undefined on the driver-built allocation probe, leak sanitizer disabled' if sanitizer else None))
+        observations.append(ctx.driver('detached-sparse-integer-pair', profile, 'sparse/check_archive.py', sanitizer,
+                                       coverage=['ordinary installed archive selection with provider sources removed',
+                                                 'checked integer-pair traversal, managed-shape rejection and receipt rollback'],
+                                       variants=MODES,
+                                       sanitizer='address/undefined on the driver-built allocation probe, leak sanitizer disabled' if sanitizer else None))
     else:
         observations.append(ctx.case('checked-sparse-traversal', [profile], None, state='unavailable',
                                      reason='This source-provider witness requires the checked sparse source receipt. '
                                             'An independently published archive needs its own archive witness.'))
-    return observations, ['Full HashKey and access denials and detached sparse shapes require independent evidence.']
+    return observations, []
 
 
 def unique_element(ctx, row, profile):
