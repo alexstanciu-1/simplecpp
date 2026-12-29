@@ -6076,8 +6076,11 @@ final class Preparation
 		$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 		$family = $origin?->standard_family;
 		$standard = $family !== null;
-		if (Generic_Policy::projected_locals() && (!$standard || $origin->root()->type_availability->source_collection !== $family)) {
-			throw new diagnostic($source->source(), $source->byte_start(), 'in_array requires a canonical vector or hash in Runtime 2');
+		$fixed_bytes = Generic_Policy::projected_locals() && $input instanceof fixed_array_type
+			&& $input->iteration_value_type() === type_uint8::instance();
+		if (Generic_Policy::projected_locals() && !$fixed_bytes
+			&& (!$standard || $origin->root()->type_availability->source_collection !== $family)) {
+			throw new diagnostic($source->source(), $source->byte_start(), 'in_array requires a canonical vector, hash or fixed byte row in Runtime 2');
 		}
 		$element = $standard ? $input->application->arguments[0] : ($input instanceof collection_value_source ? $input->iteration_value_type() : null);
 		if ($type !== $element || $type->scalar_kind() === null
@@ -6092,7 +6095,7 @@ final class Preparation
 			$parameters[] = type_bool::instance();
 		}
 		$this->retain_member_place($source);
-		if ($standard) {
+		if ($standard || $fixed_bytes) {
 			$this->standard_scan($call, $source, null, null, false);
 			return;
 		}

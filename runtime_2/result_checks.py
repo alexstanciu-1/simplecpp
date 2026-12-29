@@ -195,10 +195,22 @@ if ($left >= $right || $left >= "t") {{return 1;}}
 $joined = $left . $right;
 $joined .= forward_text(1);
 echo $joined;''', out='inline' + HEAP + 'inline')
+        case('authored_checked_text_comparison', '''
+function replace_peer(string &$source): result<string> {
+    echo "R";
+    $prior = $source;
+    $source = "replacement";
+    return $prior;
+}
+$local = "old\\0managed text longer than inline";
+echo $local === replace_peer($local), "|", $local, "|";
+echo forward_text(1) === "inline", "|", forward_text(1) !== forward_text(2);
+''', out='Rtrue|replacement|true|true')
         for label, expression, trace in (
             ('concat_left', '$kept = failed() . right();', 'Lkeep'),
             ('concat_right', '$kept = right() . failed();', 'RLkeep'),
             ('order', 'if (failed() < right()) echo "unexpected";', 'Lkeep'),
+            ('equality', 'if (failed() === right()) echo "unexpected";', 'Lkeep'),
         ):
             case('authored_text_operator_' + label, f'''
 function failed(): result<string> {{echo "L"; return forward_text(3);}}

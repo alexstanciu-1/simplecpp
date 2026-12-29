@@ -216,8 +216,17 @@ echo "ok";
           reject='in_array requires value traversal with a matching comparable scalar needle')
     build('$values vector<bool>=[true]; echo in_array(false,$values,1);',
           reject='in_array strict flag requires bool')
-    build('$values fixed_array<byte,1>=[2]; echo in_array((byte)2,$values);',
-          reject='in_array requires a canonical vector or hash in Runtime 2')
+    case('authored_fixed_byte_membership', '''
+        function row_index_for_membership(): int { echo "R"; return 1; }
+        function strict_for_membership(bool $flag): bool { echo "F"; return $flag; }
+        $rows fixed_array<fixed_array<byte,2>,2> = [[0,2],[4,255]];
+        $empty fixed_array<byte,0> = [];
+        echo in_array((byte)255, $rows[row_index_for_membership()], strict_for_membership(false)), "|";
+        echo in_array((byte)255, $rows[0], strict_for_membership(true)), "|";
+        echo in_array((byte)0, $empty, strict_for_membership(false));
+    ''', out='RFtrue|Ffalse|Ffalse')
+    build('$values fixed_array<byte,1>=[2]; echo in_array(2,$values);',
+          reject='in_array requires value traversal with a matching comparable scalar needle')
     case('authored_typed_filter_scalars', '''
         $values vector<bool>=[false,true,false,true];
         $found = array_filter($values);

@@ -1005,9 +1005,35 @@ trait Lowered_Carriers
 		return true;
 	}
 
+	/** Check and retain authored result text before evaluating the other operand. */
+	private function checked_text_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): bool
+	{
+		$peer = $site->peer_equality;
+		$text = type_string::instance();
+		if ($peer?->execution !== $text || $peer->left_conversion !== value_conversion::identity
+			|| $peer->right_conversion !== value_conversion::identity) return false;
+		$left = $site->left->type_def();
+		$right = $site->right->type_def();
+		$left_checked = $left instanceof type_result_string && $peer->left === value_projection::checked;
+		$right_checked = $right instanceof type_result_string && $peer->right === value_projection::checked;
+		if ((!$left_checked && !$right_checked) || (!$left_checked && $left !== $text) || (!$right_checked && $right !== $text)) return false;
+		$checked = value_conversion::EXTRACT | value_conversion::identity;
+		$conversion = $left_checked ? $checked : value_conversion::identity;
+		if ($site->right instanceof ast_string_expression) $first = $this->string_operator_operand($site->left, $conversion);
+		else {
+			$first = $this->function->place('string');
+			$this->initialize_string_operator_operand($first, $site->left, $conversion);
+		}
+		$second = $this->string_operator_operand($site->right, $right_checked ? $checked : value_conversion::identity);
+		$order = $this->function->define(scalar_opcode::string_compare, [$first, $second]);
+		$this->function->instructions[] = new lowered_branch($predicate, $order, 0, $yes, $no);
+		return true;
+	}
+
 	/** Compare two-state carriers. Snapshot each operand before its sibling can mutate its slot. */
 	private function carrier_comparison(ast_binary_expression $e, string $predicate, lowered_label $yes, lowered_label $no): bool
 	{
+		if ($this->authored_text_result() && $this->checked_text_comparison($e, $predicate, $yes, $no)) return true;
 		if (carrier_storage::reserved_layout('nullable_string') !== null
 			&& $this->nullable_text_comparison($e, $predicate, $yes, $no)) return true;
 		$left = value_projection::comparison_type($e->left);
