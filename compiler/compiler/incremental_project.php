@@ -86,7 +86,7 @@ final class Incremental_Project
 	private function compile(compilation_session $session, array $optimize_functions /** list<string> */): incremental_build_report
 	{
 		$report = Incremental_Preparation::prepare($session, $this->target);
-		$files = $session->files();
+		$files = $session->prepared_files();
 		$entry = $session->entry_key();
 		$program = new prepared_program($entry, $files, new prepared_entry($files[$entry], $this->target), $session);
 		$changed = $session->preparation_work->emission_sources();

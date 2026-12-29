@@ -62,8 +62,10 @@ final class Incremental_Preparation
 				$work->enqueue($session->entry_key(), $main->body());
 			}
 		}
-		foreach ($work->pending() as $bodies)
+		$weak_provider = $session->runtime_weak_identity;
+		foreach ($work->pending() as $path => $bodies)
 		{
+			if ($path === $weak_provider?->key) continue;
 			foreach ($bodies as $body)
 			{
 				/** @var ast_function_body $body */
@@ -79,11 +81,23 @@ final class Incremental_Preparation
 				}
 			}
 		}
-		$reused = $work->body_count() - $prepared;
 		if ($errors !== []) {
 			throw new diagnostic_group(Declaration_Diagnostics::ordered(array_values($errors)));
 		}
+		$prepared += Program_Preparation::prepare_weak_identity($session, $symbols, $session->dependency_watches, $work);
 		$prepared_requests = Program_Preparation::requested_implementations($method_families, $symbols, $session->dependency_watches, $work);
+		// The fixed point can add the first concrete user or retire the last generic user.
+		if ($weak_provider !== null && $session->dependency_watches->needs_weak_identity() !== $session->weak_identity_active) {
+			$prepared += Program_Preparation::prepare_weak_identity($session, $symbols, $session->dependency_watches, $work);
+			$prepared_requests += Program_Preparation::requested_implementations($method_families, $symbols, $session->dependency_watches, $work);
+		}
+		$reused = $work->body_count() - $prepared;
+		if ($weak_provider !== null && !$session->weak_identity_active) {
+			foreach ($weak_provider->ast->functions() as $function) {
+				if (!$function->is_static && $function->optional_body() !== null) --$reused;
+			}
+		}
+		$files = $session->prepared_files();
 		$prepared += $prepared_requests;
 		$reused += ($session->dependency_watches->generic_functions()?->count() ?? 0)
 			+ ($session->dependency_watches->generic_record_methods()?->count() ?? 0)

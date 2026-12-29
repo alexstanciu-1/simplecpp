@@ -87,7 +87,9 @@ final class Program_Preparation
 		if ($session !== null) {
 			$session->dependency_watches = $dependencies;
 		}
+		$weak_provider = $session?->runtime_weak_identity;
 		foreach ($files as $file) {
+			if ($file === $weak_provider?->ast) continue;
 			try {
 				Function_Preparation::bodies($file, $symbols, $dependencies);
 			} catch (diagnostic|diagnostic_group $error) {
@@ -100,7 +102,14 @@ final class Program_Preparation
 			diagnostic_group::collect($errors, $error);
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
+		self::prepare_weak_identity($session, $symbols, $dependencies);
 		self::requested_implementations($method_families, $symbols, $dependencies, exports: $exports);
+		// Completing a concrete generic or static body can discover the first provider call.
+		if ($weak_provider !== null && $dependencies->needs_weak_identity() !== $session->weak_identity_active) {
+			self::prepare_weak_identity($session, $symbols, $dependencies);
+			self::requested_implementations($method_families, $symbols, $dependencies, exports: $exports);
+		}
+		if ($weak_provider !== null && !$session->weak_identity_active) unset($files[$weak_provider->key]);
 		$dependencies->validate_reference_calls();
 		$dependencies->validate_workers();
 		Receiver_Ownership::settle($files, $dependencies);
@@ -209,6 +218,30 @@ final class Program_Preparation
 			$functions->publish_graph($graph, $work);
 		}
 		return $total;
+	}
+
+	/** Activate only the installed body owner. Retire its generic call edges when the last consumer disappears. */
+	public static function prepare_weak_identity(?compilation_session $session, scope $symbols, Dependency_Watches $dependencies,
+		?preparation_work $work = null): int
+	{
+		$provider = $session?->runtime_weak_identity;
+		if ($provider === null) return 0;
+		$active = $dependencies->needs_weak_identity();
+		$prepared = 0;
+		foreach ($provider->ast->functions() as $function) {
+			$body = $function->optional_body();
+			if ($body === null) continue;
+			if ($active && !$body->is_prepared()) {
+				(new Preparation())->function_body($body, $symbols, null, $dependencies);
+				$prepared++;
+			} elseif (!$active) {
+				$dependencies->forget($body);
+				if ($body->is_prepared()) Function_Preparation::reset_body($body);
+				$work?->complete($provider->key, $body);
+			}
+		}
+		$session->select_weak_identity($active);
+		return $prepared;
 	}
 
 	/** Only the explicitly selected entry may contain executable statements. */

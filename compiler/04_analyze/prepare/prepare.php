@@ -1272,6 +1272,9 @@ final class Preparation
 			$statement->source_value->prepare_member_borrow();
 			$source_type = $statement->source_value->member_type();
 		}
+		if ($source_type instanceof weak_key_map_type && $this->dependencies !== null) {
+			$this->dependencies->use_weak_identity($this->owner);
+		}
 		$roles = Collection_Roles::mask($source_type);
 		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
 		$suspended = $function->is_async || generator_type_definition::produces($function);
@@ -5335,6 +5338,7 @@ final class Preparation
 					throw new diagnostic($call->source(), $call->byte_start(), 'Arrow method call requires a struct or collection receiver');
 				}
 				$this->runtime_call($call, $runtime);
+				if ($receiver->member_type() instanceof weak_key_map_type) $this->dependencies?->use_weak_identity($this->owner);
 				return;
 			}
 		}

@@ -138,6 +138,10 @@ final class Function_Preparation
 	private static function expression(ast_expression $value): void
 	{
 		$value->reset_preparation();
+		if ($value instanceof ast_probe_word) {
+			foreach ($value->args as $argument) self::expression($argument);
+			return;
+		}
 		if ($value instanceof ast_property_write_expression) {
 			$value->write->reset_preparation();
 			self::expression($value->write->target);

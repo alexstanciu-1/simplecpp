@@ -64,6 +64,7 @@ final class compilation_session
 	public private(set) ?string $worker_archive_pin = null;
 	public private(set) ?string $runtime_collections_generation = null;
 	public private(set) ?source_unit $runtime_weak_identity = null;
+	public private(set) bool $weak_identity_active = false;
 	public private(set) ?string $sparse_cursor_generation = null;
 	public private(set) ?string $sparse_cursor_archive = null;
 	public private(set) bool $independent_llvm = false;
@@ -462,6 +463,22 @@ final class compilation_session
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
 		return $result + $this->library_headers + $this->companions;
+	}
+
+	/** Publish the preparation state of the installed opaque provider, independently of its input identity. */
+	public function select_weak_identity(bool $active): void
+	{
+		$this->weak_identity_active = $active;
+	}
+
+	/** @return array<string,ast_file_node> Source units in the current prepared closure. */
+	public function prepared_files(): array
+	{
+		$files = $this->files();
+		if ($this->runtime_weak_identity !== null && !$this->weak_identity_active) {
+			unset($files[$this->runtime_weak_identity->key]);
+		}
+		return $files;
 	}
 
 	/** STATIC METHODS */
