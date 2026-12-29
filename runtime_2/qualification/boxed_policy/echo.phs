@@ -1,0 +1,7 @@
+$null mixed = null;
+$false mixed = false;
+$true dynamic = true;
+$zero dynamic = 0;
+$empty mixed = [];
+$object dynamic = ["v" => 1];
+echo "[", $null, "|", $false, "|", $true, "|", $zero, "|", $empty, "|", $object, "]";

@@ -458,8 +458,7 @@ final class Preparation
 				$type = $receiver->prepare_collection_borrow();
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 					&& (!$receiver instanceof ast_name_expression || $prepared_root !== null)) {
-					if (!inline_box_type_definition::has_private_materialized() || $statement instanceof ast_computed_member_assignment
-						|| !$this->inline_box_write_place($prepared_root ?? $receiver)) {
+					if (!inline_box_type_definition::has_private_materialized() || !$this->inline_box_write_place($prepared_root ?? $receiver)) {
 						throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require a named local, parameter or qualified instance field');
 					}
 				}

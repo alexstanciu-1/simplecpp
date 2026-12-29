@@ -460,7 +460,7 @@ trait Lowered_Boxes
 			$receiver = $receiver->receiver;
 		}
 		$append = $site instanceof ast_append_statement;
-		if ($type instanceof inline_box_type_definition && ($site::class === ast_index_assignment::class || $append
+		if ($type instanceof inline_box_type_definition && ($site instanceof ast_index_assignment || $site instanceof ast_field_assignment || $append
 			|| ($site instanceof ast_index_compound && ($site->box_calculation !== null || $site->operator === binary_operator::coalesce)))) {
 			$saved = [];
 			foreach (array_reverse($keys) as $key) {
@@ -481,7 +481,10 @@ trait Lowered_Boxes
 				$value = $this->empty_box($kind);
 				$text = $site->box_calculation->text ? $this->string_literal_slot('') : null;
 				$this->function->instructions[] = new lowered_inline_box_calculation($site->box_calculation, $previous, $right, $value, $text);
-			} else $value = $this->boxed_input($type, $site->value, $site->conversion());
+			} else {
+				$conversion = $site instanceof ast_field_assignment ? $site->conversion : $site->conversion();
+				$value = $this->boxed_input($type, $site->value, $conversion);
+			}
 			$path = $this->inline_box_path($place, $saved, $kind, $append);
 			$this->function->instructions[] = new lowered_inline_box_path_store($path, $value, $compound, append: $append);
 			return;
@@ -1097,6 +1100,11 @@ trait Lowered_Boxes
 		$this->scoped(function () use ($operand, $type, $out) {
 			$source = $this->box_operand($operand->receiver);
 			$key = $this->hash_key($operand->index);
+			if ($type instanceof inline_box_type_definition) {
+				$path = $this->inline_box_path($source, [$key], self::box_kind($type));
+				$this->function->instructions[] = new lowered_inline_box_path_read($path, $out);
+				return;
+			}
 			$signature = [
 				new cpp_adapter_parameter($type, 'row', cpp_adapter_mode::const_reference),
 				new cpp_adapter_parameter(type_string::instance(), 'key', cpp_adapter_mode::const_reference),

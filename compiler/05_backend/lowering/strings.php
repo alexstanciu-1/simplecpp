@@ -248,8 +248,7 @@ trait Lowered_String_Output
 			$arguments = $parameters = [];
 			$operand = 'nullptr';
 		} elseif ($boxed) {
-			$box = $interpolation && $type instanceof literal_key_interpolation_type && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
-				? $this->boxed_interpolation_entry($input, $type) : $this->box_operand($input);
+			$box = $this->boxed_text_operand($input, $interpolation);
 			if ($type instanceof inline_box_type_definition && in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true)) {
 				return $this->checked_box_extraction($place, $box, value_kind::string, $conversion);
 			}
@@ -293,6 +292,17 @@ trait Lowered_String_Output
 			enum_cases: new lowered_enum_cases($type->name, $name ? enum_case_use::name : enum_case_use::value, $constants));
 	}
 
+	/** A keyed interpolation requires its entry before applying the ordinary scalar text policy. */
+	private function boxed_text_operand(ast_expression $value, bool $interpolation): scalar_place
+	{
+		$type = $value->type_def();
+		if ($interpolation && $type instanceof boxed_type_definition && $type instanceof literal_key_interpolation_type
+			&& $value instanceof ast_index_expression && $value->index instanceof ast_string_expression) {
+			return $this->boxed_interpolation_entry($value, $type);
+		}
+		return $this->box_operand($value);
+	}
+
 	/** Construct owned text using the same prepared formatter for casts and insertions. */
 	private function initialize_formatted_text(scalar_place $place, ast_expression $value, prepared_text_format $format, bool $interpolation = false): void
 	{
@@ -311,7 +321,7 @@ trait Lowered_String_Output
 			$this->initialize_string($place, $value);
 			return;
 		} elseif ($conversion === value_conversion::unbox_explicit && (!$interpolation || $this->requirements?->provides('inline-boxed-scalars'))) {
-			$this->function->define(scalar_opcode::box_to_string, [$this->box_operand($value), $place]);
+			$this->function->define(scalar_opcode::box_to_string, [$this->boxed_text_operand($value, $interpolation), $place]);
 		} else {
 			$this->function->instructions[] = match ($conversion) {
 				value_conversion::identity => new lowered_string_transfer(string_transfer::copy, $place, $this->reference($value)),
@@ -900,7 +910,9 @@ trait Lowered_String_Output
 		if ($type instanceof boxed_type_definition && $this->requirements?->provides('inline-boxed-scalars')) {
 			$this->requirements->need('inline-boxed-scalars');
 			$owned = $this->function->place('string');
-			$this->function->define(scalar_opcode::box_to_string, [$slot, $owned]);
+			$args = [$slot, $owned];
+			if (inline_box_type_definition::has_private_packed_history()) $args[] = $type instanceof type_dynamic ? 'Object' : 'Array';
+			$this->function->define(scalar_opcode::box_to_string, $args);
 			$this->guard_native_slot($owned);
 			$this->function->instructions[] = new lowered_string_echo($owned);
 			return;

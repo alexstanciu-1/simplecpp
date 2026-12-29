@@ -31,7 +31,7 @@ trait Llvm2_Inline_Boxes
 			if ($table !== null) return $table;
 		}
 		if ($step->op === scalar_opcode::box_to_string) {
-			return $this->inline_box_to_string($type, $a, $step->arguments[1], $tags);
+			return $this->inline_box_to_string($type, $a, $step->arguments[1], $tags, $step->arguments[2] ?? null);
 		}
 		if ($step->op === scalar_opcode::box_extract) {
 			return $this->inline_box_to_int($type, $a, '%' . $step->result, $tags);
@@ -236,8 +236,9 @@ trait Llvm2_Inline_Boxes
 			. "  $id = select i1 $id.float, i64 $id.truncated, i64 $id.word\n";
 	}
 
-	/** Format an already selected scalar through the installed canonical text provider. @param array<string,int> $tags */
-	private function inline_box_to_string(string $type, string $slot, scalar_place $out, array $tags /** array<string,int> */): string
+	/** Format a selected scalar, or the container label supplied by the echo operation. @param array<string,int> $tags */
+	private function inline_box_to_string(string $type, string $slot, scalar_place $out,
+		array $tags /** array<string,int> */, ?string $container_label): string
 	{
 		if (isset($tags['string'])) $this->private_boxed_tables();
 		$id = 'box.text.' . $this->next++;
@@ -259,6 +260,11 @@ trait Llvm2_Inline_Boxes
 					. "  $source.text = getelementptr %control, ptr $source.owner, i32 1\n"
 					. $this->fresh_text($out, 'append_text', ["$source.text"]),
 			} . "  br label %$id.done\n";
+		}
+		if ($container_label !== null) {
+			$text .= "    i64 4, label %$id.container\n";
+			$rendered[] = "$id.container:\n" . $this->fresh_text($out, 'append_text', [$this->text_input($container_label)])
+				. "  br label %$id.done\n";
 		}
 		return $text . "  ]\n$id.invalid:\n" . $this->propagate(self::diagnostic('boxed_scalar_kind'))
 			. implode('', $rendered) . "$id.done:\n";
