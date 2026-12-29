@@ -3003,15 +3003,13 @@ by this change.
   [Core shared export evidence](runtime_2_support_evidence.md#core-shared-exports-and-the-nullable-physical-projection-on-246204393)
   Ordinary Wide dependency discovery and focused deployment passed in an
   isolated WSL package view. Release distribution qualification remains open.
-  The latest focused installed replay passes H05–H07. H03 still rejects the
-  original mixed-flavor generator and async-delivery fixtures. The owned text
-  capture now passes independently and the original generator fixture reaches
-  its nested producer. H04 rejects
-  all 18 original declarations, with five reporting a missing nullable
-  false-result specialization before reaching their required placement
-  diagnostic. The replay now pairs a valid return of that type with the
-  working `result_or_bool<?int>` return. Both return controls pass preview.
-  [Horizontal replay and reduction](runtime_2_support_evidence.md#horizontal-replay-on-9e416df1c) ·
+  The focused installed replay passes H05–H07. In H03, the original mixed-flavor
+  generator fixture now matches its ordinary preview trace and byte-range
+  failure in both modes. Cooperative `?int` delivery passes, while other async
+  results and inputs still block the original `async_delivery` fixture.
+  H04 reaches all 18 required placement diagnostics and passes both valid
+  nullable sentinel return controls in both installed modes.
+  [H04 evidence](runtime_2_support_evidence.md#h04-source-only-false-sentinel-publication-on-9d5eb7312) ·
   [H03 frame and delivery gaps](runtime_2_h03_suspension_gaps.md)
 - The `root_nullable_value_parameter` witness from
   [the result checks](../../../runtime_2/result_checks.py) passed through a

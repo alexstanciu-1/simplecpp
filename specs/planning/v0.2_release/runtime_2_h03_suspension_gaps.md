@@ -44,7 +44,19 @@ observer counted one allocation and matching release for heap text.
 Denying it preserved the caller's prior label and left no live tracked
 allocation. The unchanged full fixture now reaches `nested(int,string)`
 at `provider.phs:15`. Its multiple captures and persistent locals still
-need a typed frame and active cleanup qualification.
+needed a typed frame and active cleanup qualification at this checkpoint.
+
+### Nested captures and persistent locals
+
+Joined `77b349957` adds [typed nested capture and local cleanup](runtime_2_nested_generator_frame.md).
+Joined `3758e9182` separates the captured integer from the persistent local
+in `local_cleanup(int)` and passes each typed address to its finalizer.
+The original `generator_finally` sources now build on installed LLVM 2 in
+Debug and Release. Default output matches the preview, and the original
+byte-error mode prints `G` and reports `integer_cast_out_of_range` with
+status 1. The separate abandonment control prints `TU` and exits with
+Runtime 2's ordinary failure status. The native harness installs a
+terminate handler for that control and observes status 86.
 
 ## Cooperative async delivery
 
@@ -92,7 +104,7 @@ other result and input families listed above. A cooperative checked
 it receives a source diagnostic during preparation. The legacy async
 profile retains its existing composed binding.
 
-H03 remains open for the nested generator and remaining async carriers.
+H03 remains open for the remaining async carriers and inputs.
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·
