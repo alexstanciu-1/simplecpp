@@ -526,6 +526,38 @@ finally { echo "K",$answer,"|",$original[0]; }
     ''', out='record result:prior destination|caller retains this long original string')
 
 
+    integer_text_transport = '''
+        function render(vector<int> $copy):string {
+            $copy[0]=-42;
+            return "heap-backed named text abcdefghijklmnop\\0".(string)$copy[0];
+        }
+        $original vector<int>=[17,252];
+        $named function<string(vector<int>)>=render(...);
+        $lambda function<string(vector<int>)>=function(vector<int> $copy):string {
+            $copy[0]=-36;
+            return "heap-backed lambda text abcdefghijklmnop\\0".(string)$copy[0];
+        };
+        echo $named($original),"|",$lambda($original),"|",$original[0],":",count($original);
+    '''
+    case('capture_free_integer_vector_text_transport', integer_text_transport,
+         out='heap-backed named text abcdefghijklmnop\0-42|heap-backed lambda text abcdefghijklmnop\0-36|17:2')
+    case('capture_free_integer_vector_text_failure', '''
+        $original vector<int>=[17,252];
+        $cancel function<string(vector<int>)>=function(vector<int> $copy):string {
+            $copy[0]=-36;
+            try {return "discarded heap-backed result abcdefghijklmnop".(string)$copy[0];}
+            finally {throw new Exception("text result cancelled");}
+        };
+        $answer="prior heap-backed destination abcdefghijklmnop";
+        try {$answer=$cancel($original);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$answer,"|",$original[0],":",count($original);}
+    ''', out='text result cancelled:prior heap-backed destination abcdefghijklmnop|17:2')
+    build('$f function<string(vector<byte>)>=function(vector<byte> $copy):string {return (string)$copy[0];};',
+          reject='Unsupported callback signature component: vector<byte>')
+    build('$f function<string(const vector<int>&)>=function(const vector<int> &$copy):string {return (string)$copy[0];};',
+          reject='Unavailable runtime service: closures')
+
+
 def exercise(case, verify_ir, inject, work, build):
     build('$b buffer<int>; $b->construct_repeated(3,529);',reject='Unknown buffer method construct_repeated')
     case('authored_vector_diagnostic_spelling','throw new Exception("negative_vector_size");',1,'','negative_vector_size\n')

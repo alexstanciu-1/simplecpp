@@ -512,7 +512,7 @@ trait Lowered_Closures
 		}
 		if ($signature->result === type_string::instance()) {
 			return count($signature->inputs) === 1 && $signature->input_mode(0) === passing_mode::value
-				&& library_collection::authored($signature->inputs[0])?->name === 'vector<string>';
+				&& in_array(library_collection::authored($signature->inputs[0])?->name, ['vector<int64>', 'vector<string>'], true);
 		}
 		$result = library_collection::authored($signature->result)?->name;
 		if ($signature->inputs === [$signature->result] && $signature->input_mode(0) === passing_mode::value) {
