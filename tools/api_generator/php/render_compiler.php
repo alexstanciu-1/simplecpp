@@ -834,7 +834,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
 
     if ($inlineBoxes['private_tables'] ?? false) {
         foreach (array_keys($inlineBoxes['families']) as $family) {
-            $runtimeCases[] = "\t\t\t'php:$family:clear' => \$bindings[\$key] ??= new runtime_function('clear', [type_$family::instance()], type_void::instance(), 'clear', '', reference_mask: 1, receiver_method: true),";
+            $clearFlavors = ($inlineBoxes['private_materialized'] ?? false) ? ['php', 'cpp', 'js'] : ['php'];
+            $clearKeys = array_map(static fn($flavor) => var_export("$flavor:$family:clear", true), $clearFlavors);
+            $runtimeCases[] = "\t\t\t" . implode(', ', $clearKeys) . " => \$bindings[\$key] ??= new runtime_function('clear', [type_$family::instance()], type_void::instance(), 'clear', '', reference_mask: 1, receiver_method: true),";
             if ($inlineBoxes['private_materialized'] ?? false) foreach (['has', 'remove'] as $name) {
                 $keys = array_map(static fn($flavor) => var_export("$flavor:$family:$name", true), ['php', 'cpp', 'js']);
                 $receiverReference = (int)($name === 'remove');

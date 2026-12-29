@@ -96,3 +96,13 @@ The matching native witness covers mixed detachment, dynamic shared writes, enco
 Each ASan, LSan, and UBSan allocation witness denies four acquisitions. The two replacement failures occur after all three element evaluations and preserve the original table through finally. All eight failures leave zero live blocks. V4 and V5 retain their exact JSON publication pins and there is no new carrier layout.
 
 The changes cover positional literals. Nonempty keyed and object literals still need their separate duplicate-key publication. The full C++ and JS method witnesses now reach the existing `clear` admission gap. The standalone append statement and nested stores are separate lowering gaps. The installed witness is `runtime_2/qualification/boxed_json/positional_check.py`.
+
+## Boxed clear across source flavors
+
+The opt-in materialized profile publishes the existing writable-receiver, zero-argument `clear()` method for both `mixed` and `dynamic` in C++ and JS source. The PHP spelling continues to use the same operation. Lowering still uses the existing checked clear, which publishes a new empty table when a shared mixed owner must detach and clears a dynamic owner in place. The storage and archive pins stay the same.
+
+The detached installed Debug and Release witness compares seven traces with native preview. It checks all three source spellings, the unchanged mixed copy and its insertion order, clearing a shared dynamic table during PHP traversal, retained current values, reuse and rebinding. It also checks decoded array and object identity after clear and repopulation, plus six scalar/null failures that run finally. The unchanged PHP, C++, and JS published method batteries all produce `31111023133111102210`. The v4 control retains its PHP method and denies the C++ and JS spellings. Independent C++/JS traversal and temporary receivers remain outside this slice.
+
+Run the installed and counted allocation witness with `runtime_2/qualification/boxed_json/clear_check.py`.
+
+ASan, LSan, and UBSan found zero live blocks after all 36 acquisition denials across the C++ and JS witnesses. In each flavor, the last of ten mixed allocation sites is the detach attempted by clear. Its failure leaves both prior values visible in finally. The dynamic clear adds zero acquisitions to its eight-allocation setup.
