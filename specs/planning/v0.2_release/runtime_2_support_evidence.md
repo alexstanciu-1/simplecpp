@@ -1380,3 +1380,60 @@ cases remain in the capability workstream.
 | E01 | 18 of 26 observations passed. The document collection assignment, callable Element declaration, active-case enum buffer read, and `Detail` exception buffer element still reject in both modes. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e01-refresh/report.json) |
 | E06 | 8 of 10 observations passed, including the 4,120-byte managed return. The original detached client calling `keep<?Wide>` fails in caller-side composed storage in both modes. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e06-refresh/report.json) |
 | P01 | The pinned Regex-enabled Preview reference includes the owned-callback fixture. Both installed modes still reject its callback at line 158. This replay selects `regex_tables` alone. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/p01-regex-refresh/report.json) |
+### G05 independent shared export boundary at `5b8e081b8`
+
+[G05](support_v02.tsv) qualifies ordinary synchronous, separately published
+shared free functions over Element or Integer. The producer emits one
+callable definition per export before a consumer exists. Its pinned interface
+records ordered binders and constraints, value or readonly-reference
+parameters, result binder and ordered descriptor projections. A relocated
+consumer supplies the underlying descriptors and fresh destination, calls
+those symbols without provider source or a caller-owned specialization,
+and preserves checked failure and generation conflict behavior. See the
+[descriptor export contract](../../authored_libraries.md#descriptor-based-free-functions).
+
+On Core `5b8e081b895b257b41c8f88e8cf2b92396596c3f`, the existing
+[installed generic exports qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
+passed source and detached leaf/relay, checked Integer admission, generation
+conflict and recovery, and nullable Exception and text-hash ownership. The
+principal application's exit 42 and empty streams are exact expected values.
+The qualifier verified them and emitted its own success record. The G05
+runner observation is `observed`. Its unconditional additional requirement
+for the Preview physical matrix makes the row `partial`.
+
+A separate focused launcher check published the exact original
+[`physical.py` producer](../../../compiler/tests/compiler_capabilities/release/physical.py)
+before creating the client, then detached its sources. Publication
+`cc30b8921190a0a07c289d6d23d137f3fb773fd890435dc32a369da29ce3bd7b`
+carried one archive definition of each export in
+`99e8b2ccbb779e0cf7e980e422fd9ed813f5fe923b1f69a75aad06962e916845.a`.
+The receipt declared Element for `copy_ref`, `deep_copy` and `keep`, Integer
+for `plus_ten`, and three ordered Element binders for `select_middle`.
+`copy_ref` uses a readonly-reference operand. All five use the current
+`tagged-i64` return with a fresh trailing destination. `select_middle`
+published the result and Element projection for binder 1. The other four
+project binder 0.
+
+The tiny separate client exercised all five exports in Debug and Release
+with its own record containing heap text and a counted NUL. The checked
+Integer body served both signed `int8` and unsigned `byte`. Each mode had
+one direct call to each shared symbol and two calls to `plus_ten`, with no
+caller definition or specialization and no C++ or fallback. A string
+argument to `plus_ten` was denied in both modes, preserved both warm
+artifacts, and restored the original executable after recovery.
+
+The exact E06 replay on the same pin published the original five exports
+and accepted four of five original clients, including the 4,120-byte managed
+case. The original `physical` fails before execution at caller-side
+`keep<?Wide>` with `Unsupported composed storage ir_optional_record_Wide`.
+This is a product gap in a semantically admitted Element layout. E06 owns
+its unchanged forwarding, temporary, scratch and lifetime witness and its
+separate sanitizer evidence. The failure does not invalidate the independent
+publisher, receipt or symbol evidence for G05. Any G05 status change should
+retain an explicit exact-pin publication and linkage witness. Full release
+support still depends on closing the E06 product gap.
+
+[Current G05 row](/tmp/scpp-r2-g05-audit-5b8.2ekro2vx/g05-runner/report.json) ·
+[Exact producer and five-export caller](/tmp/scpp-r2-g05-audit-5b8.2ekro2vx/physical-g05-report.json) ·
+[Focused publication driver](/tmp/scpp-r2-g05-audit-5b8.2ekro2vx/publish-audit.py) ·
+[Same-pin original E06 report](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e06-refresh/report.json)
