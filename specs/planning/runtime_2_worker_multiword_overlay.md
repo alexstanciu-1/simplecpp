@@ -1,0 +1,117 @@
+# Runtime 2 worker grants over a multiword trivial union
+
+Doc Status: planning
+
+The [segment contract](../compiler_entry_v0_2.md#parallel-block-expressions)
+admits read and write borrows of isolated elements whose providers keep
+the original slots and their logical coordinates stable through join.
+Hash grants add ordered, readonly keys. The [restricted union
+contract](../compact_layout_types.md#restricted-unions) permits a trivial
+inline record as an arm. A worker can mutate an already active arm
+through an exclusive grant.
+
+## Existing installed boundaries
+
+| Scope | Existing focused qualification |
+| --- | --- |
+| Fixed and runtime-sized batches, caps and zero jobs | [Installed batch](../../runtime_2/qualification/workers_threaded/check_batch.py), [runtime-sized batches](../../runtime_2/qualification/workers_threaded/check_each.py), [named ranges](../../runtime_2/qualification/workers_threaded/check_range.py) |
+| Plain isolated records, scalar and readonly text vector grants | [Record parity](../../runtime_2/qualification/workers_threaded/check_record_parity.py), [scalar vector grants](../../runtime_2/qualification/workers_threaded/check_vector_grants.py), [counted text grants](../../runtime_2/qualification/workers_threaded/check_text_grants.py) |
+| Ordered hash grants, scalar payload enums and empty records | [Hash grants](../../runtime_2/qualification/workers_threaded/check_hash_grants.py), [payload enum grants](../../runtime_2/qualification/workers_threaded/check_read_enum.py), [empty stride](../../runtime_2/qualification/workers_threaded/check_empty_stride.py) |
+| Single-word numeric or Boolean union overlays | [Scalar union qualifier](../../runtime_2/qualification/workers_threaded/check_scalar_union.py) |
+| Failure disposal in both wait policies | [Startup](../../runtime_2/qualification/workers_threaded/check_batch.py) observes partial startup, retry and exactly-once joining. [After-join delivery](../../runtime_2/qualification/workers_threaded/check_join_delivery.py) observes ordered failure selection and release, plus preserved destination and committed writes after result allocation failure. |
+
+These witnesses use verified standard vector or dense hash layouts. A
+readonly text vector borrow is explicitly qualified. Its provider does
+not supply mutable text values or arbitrary managed records; an isolated
+scalar or recursively isolated record is the ordinary source boundary.
+The Runtime 2 caller also requires a local canonical vector or hash and its
+verified structural projection. General storage families such as sparse
+providers would need their own stable grant and logical-coordinate evidence.
+The existing sparse cursor receipt establishes traversal, independently of
+worker borrows. See [installed Runtime 2 worker
+readiness](v0.2_release/runtime_2_alpha_joined_review.md#r01-carriers-and-r04-waits-on-c8b76ce74).
+
+## Bounded provider gap
+
+The cross-unit witness uses `data struct Pair { public int $left; public
+int $right; }` and `union Row { public Pair $pair; public bool $ok; }`.
+It stores three rows in a vector and gives workers disjoint ranges for a
+nested write and a read. Distinct modes exercise an inactive arm and a
+late overlap. The app preserves a prior batch result of `[99]` on
+failure and prints the original first row from `finally`.
+
+Native preview `e0cb73aca22cda4b4cd609fdb8ef8ab6d88395a7` emitted
+the unchanged sources to C++. On Clang 18, both `-O0 -g` and
+`-O2 -DNDEBUG` matched all three transcripts with active and sleep waits.
+
+| Case | Exit | Stdout | Stderr |
+| --- | --- | --- | --- |
+| Disjoint writer and reader | 0 | `24:8\|25\|25` | Empty |
+| Inactive arm read | 1 | `24:8\|20\|99` | `inactive_union_member` |
+| Overlapping reader and writer | 1 | `24:8\|20\|99` | `Overlapping read and write segments` |
+
+Installed Runtime 2 at `77b34995773f4b7524c3cbb6d1227b37fdcde522`
+builds the union locally, emits `%r_Row = type { i64, [2 x i64] }`, and
+prints `24:8|25` after the same nested write in Debug and Release. The
+ordinary `vector<Row>` storage-only control independently fails with
+`Unavailable experimental buffer layout: Row`. The two-worker program
+stops on the named parameter admission gate in both modes. The diagnostic
+branch refers to an undefined `$record_grants` and therefore prints a PHP
+warning followed by `Caller job requires a vector segment of int`, even
+though the verified worker package is active. The correct condition is the
+already-set `$worker_pool`. The denial and the diagnostic defect are
+separate. No unsupported worker is dispatched.
+
+The SDK was freshly staged with `--boxed-sdk --cooperative-async`. Its
+worker provider was explicitly activated using `publish_worker_probe.php
+--activate`, then its publisher sources were detached. Catalog SHA-256
+was `6fe811a01d38f4191f25b7dd206e26e65f0184380ce77aa59b1908889893afdf`.
+The worker package was
+`726a3850674dc54449e7beba3a79ee68bbfd3ce43f52b6e9f7223e0c9b4bcc03`
+with archive
+`0f3e951db8c47e25a6eda71a988034970a4934137c81401a4451aa0639ab226f.a`.
+
+The witness uses the [existing native and launcher helpers](../../runtime_2/qualification/workers_threaded/check_record_parity.py).
+For the installed rejection, run the disposable SDK's
+`scpp build "$WORK/union-range"` with and without `--release`. For
+the two smaller controls use `union-storage` and `union-local` in the
+same command. For the native programs, set `SCPP_MT_WAIT=active` or
+`SCPP_MT_WAIT=sleep` and pass zero, one or two arguments.
+[Witness sources and installed stderr](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/union-range) ·
+[Native baseline transcript](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/native.log) ·
+[Source staging helper](/tmp/scpp-r2-r04-provider-next.YCiAZ12O/verify.py)
+
+## Proposed boundary
+
+[Physical preparation](../../compiler/types/physical_storage.php) fixes
+`scalar_union_overlay` at 16 bytes with alignment 8 and requires every arm
+to be a scalar. The Element provider and [worker admission](../../compiler/types/segment.php)
+both consume that proof. Lowering already derives the number of overlay
+words for local unions independently, compares that derived width to the
+prepared slot when present, and projects nested fields using the usual
+union selection guard. Existing [descriptor emission](../../compiler/05_backend/emit_llvm_2/descriptors.php)
+uses the verified stride and alignment to describe the union as one
+trivial slot. The [worker GEP](../../compiler/05_backend/emit_llvm_2/parallel.php)
+already uses the emitted whole record type when that proof exists.
+
+For this shape, extend the prepared overlay proof to a trivial, isolated
+inline record built from already admitted word fields. Use the maximum arm
+extent rounded to words, plus the same tag word and existing 8-byte
+alignment. Keep the lowering equality check, and validate both buffer
+stride and typed worker projection in the new qualifier. The slot has no
+active-arm cleanup, and moving or copying the tag and overlay together
+does not acquire an owner. The existing member-selection check precedes
+access and keeps nested writes within the current arm. The evidence
+supports a provider capability expansion through existing data and worker
+ABIs. It does not require a change to the tagged encoding, scheduler or
+archive schema.
+
+Start with dense vector storage and coexistence of read and write
+grants. Add counted allocation denial for an unpublished vector change,
+the inactive-arm failure and disjoint/overlap controls under both waits,
+and a warm layout edit and restoration. Qualify the integer/text-key hash
+extension separately if it fits the same verified columns. Arrays,
+managed arms, inherited or polymorphic layouts, alignment above eight,
+custom providers and detached nominal union values fall outside this
+slice. No admission or physical representation changes accompany this
+note.
