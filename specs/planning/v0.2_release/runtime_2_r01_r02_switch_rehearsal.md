@@ -129,3 +129,50 @@ selection that keeps the previous launcher, provider, and products
 together. This run covers sequential WSL promotion and rollback for the
 same unchanged cross-unit program. It does not cover live concurrent
 switching, a production default change, or the full release matrix.
+
+## Published candidate replay and warm rejection
+
+The existing qualifier passed again at exact published
+`b4473b5fbac4bb084420e9196832617d46b2b3c5`. It ran 56 ordinary
+launcher calls, including the shared-directory control, using new private
+copies. The preview kept its sealed provider
+`ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127`
+and selected LLVM. The Runtime 2 Wide stage selected LLVM 2 and verified
+342 compiler files at digest
+`01b4dc031a10f1f196d50b30c5683c9255cef987b0cc4f111b504f2db8d3b702`.
+It used the Wide catalog
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`
+and fundamentals receipt
+`660fa0fdcaa9a63cd2cbb818ba83e27ef1672a120198103b50da87c75a659af3`.
+Both SDK input trees and all three source files in each lane were
+unchanged.
+
+Both ordinary backends emitted LLVM manifests without application C++,
+native/support source entries, helpers, bindings or fallback adapters.
+Both Runtime 2 products linked the verified fields archive and had libc
+as their only direct dynamic dependency. The unchanged program exits
+180 with no arguments and 104 with one argument, with empty stdout and
+stderr in both build modes. These executable SHA-256 digests also
+matched after rollback and re-selection.
+
+| Mode | Preview LLVM | Runtime 2 LLVM 2 |
+| --- | --- | --- |
+| Debug | `d2adf06a51e85c6eb65756b97b7998687afb96f5a941cb1c216d83ade7e418ed` | `e3617f4102697a648a192db7edd91e874253ab19bd42de1246043607ce8d592b` |
+| Release | `ab711fc85890a230df6dafedcfea1eea0e61806ccbab4b5a0f7f41423f49d41b` | `fd511af5a1296e347125188d4e7b476a1b03940f0c420a482334f623949dc142` |
+
+After both lanes were warm, an additional control withheld the Runtime 2
+registry again. In Debug and Release, each `check`, `build` and `run` call
+exited 1 with `Republish the standalone runtime_2 compiler catalog`.
+Every rejection preserved the complete 56-entry artifact inventory across
+the two lanes, including each executable, manifest, native receipt, IR
+unit and object hash and mtime. Restoring the exact registry bytes recovered
+the Runtime 2 lane. Preview recovered its warm products on selection and
+was the final active checkpoint. The separate shared-directory control
+reproduced the incoming Preview Debug executable and manifest hashes
+through a rebuild with new mtimes.
+
+[Identity receipts](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/identities.json) ·
+[Standard launcher calls](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/events-standard.jsonl) ·
+[Rollback artifact snapshots](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/preservation.json) ·
+[Warm rejection control](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/warm-rejection.json) ·
+[Shared output control](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/shared-output.json)
