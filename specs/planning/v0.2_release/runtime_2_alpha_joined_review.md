@@ -3315,9 +3315,12 @@ Dev002 controller `936311` began exclusive qualification in
 `/home/alex-ai/tmp/scpp-r2-0ae4-dev002.mDPyyHfE`. It verified product
 `0ae4d6a1a` and runner `5b19d48b5` in separate checkouts, both archive
 checksums and installed attestations, the independent 145-case Preview
-reference, and clean default configure. The default build precedes
-CTest, full installed qualification and quiet performance. The previous
-`ab36ab077` controller remains paused at its recorded checkpoint. Its
+reference, and the clean default configure and build. CTest passed all
+992 cases in 97.37 seconds. Dev002 also passed both package distribution
+checks, retained Wide Debug and Release, RT1 static inventory and both
+R01/R02 switch rehearsals. The installed support matrix continues. The
+separate frontend and performance controllers wait behind that run. The
+previous `ab36ab077` controller remains paused at its recorded checkpoint. Its
 G03 replay observed 118 cases with zero misfits before the pause.
 
 | Exact corrected-pin WSL check | Evidence |
@@ -3330,6 +3333,9 @@ G03 replay observed 118 cases with zero misfits before the pause.
 | Archived desktop | Original and boxed Debug and Release reached `webview_ready` on authenticated Xvfb with runtime-only Wide prerequisites. All four emitted 39 LLVM units each with verified archives, direct GTK/WebKit/JSC/JSON-GLib imports, and zero application C++ or fallback. Archive extraction and SDK inputs matched before and after. [Desktop artifacts](/tmp/scpp-r2-curl-archived-desktop.T1BPwpH3/artifacts.json) |
 | Curl loopback and detached archive | Both modes passed all nine HTTP requests per mode including counted binary PATCH and POST, redirect, status, empty body and reset. The transfer qualifier verified detached selection, allocation rollback, cleanup and invalid metadata. [Curl link and smoke receipts](/tmp/scpp-r2-curl-repin-switch.evEwapem/curl-transfer-summary.json) |
 | RT1 archive and companion inventory | Core verified eight archives and its math companion. Wide verified 23 archives and resolved all 12 companion roles in the runtime-only view. Plain WSL lacks WebKitGTK, JavaScriptCoreGTK and JSON-GLib. The client receipts above provide selected link and import evidence. [Plain inventory](/tmp/scpp-r2-curl-repin-switch.evEwapem/rt1-plain.json) · [Runtime-only inventory](/tmp/scpp-r2-curl-repin-switch.evEwapem/rt1-runtime.json) |
+| E01 shared body inventory | The original budget, document, exception, callable and enum applications emitted 1, 5, 3, 1 and 1 application-owned shared definitions respectively in each mode. The exception application calls its single shared `first` body three times with the selected shared physical descriptor. [Application definitions and manifest hashes](/tmp/scpp-r2-curl-repin-switch.evEwapem/e01-shared-definitions.json) |
+| Archived FastCGI faults | The exact installed qualifier passed Debug and Release with authoring sources detached, including request and listener cleanup, expected injected host failures and metadata rejection. [FastCGI fault log](/tmp/scpp-r2-curl-repin-switch.evEwapem/fcgi-fault.log) |
+| Active source ZIP | The workflow recipe reproduced identical local ZIP bytes twice on product `0ae4d6a1a`. ZIP validation passed, the product revision is in the archive comment, and the 7,621 entries include `CMakePresets.json` and omit `v0.1/`. SHA-256 `a09793f1fb22aa1172fbd99bb8056d0fbd934cb157f5ea093ae3372f78eb648f`. [ZIP entry list](/tmp/scpp-r2-curl-repin-switch.evEwapem/source-zip-entries.txt) |
 
 ### Evidence required after choosing the freeze candidate
 
