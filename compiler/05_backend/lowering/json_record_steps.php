@@ -13,7 +13,7 @@ trait Lowered_Json_Record_Steps
 		foreach ($binding->schemas as $type) {
 			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations,
 				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true,
-				lists: $binding->lists, contract: $binding->contract);
+				lists: $binding->lists, contract: $binding->contract, immediate: true);
 			foreach ($type->declaration->data_constructor->parameters as $parameter) {
 				$input = $parameter->storage_type();
 				$element = ($binding->lists[$input->name] ?? null)?->element ?? $input;
@@ -163,9 +163,17 @@ trait Lowered_Json_Record_Steps
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $read, $done);
 			$this->function->instructions[] = $read;
 			$this->scoped(function () use ($source, $steps, $builders, $reader, $field, $element, $error, $exit, $storage, $layout) {
+				$completed = null;
 				if ($field->reader === null) {
-					$item = $element instanceof shared_record_type_definition ? $this->empty_json_tree_owner() : $this->record_slot($element);
-					$this->read_json_child($source, $builders, $reader, $element, $item, $error, $exit);
+					$slot = match (true) {
+						$element instanceof shared_record_type_definition => $this->empty_json_tree_owner(),
+						$element->declaration->method('__destruct') !== null => $this->optional_record_storage(
+							aggregate_result_type_definition::of('result', $element), $source),
+						default => $this->record_slot($element),
+					};
+					$this->read_json_child($source, $builders, $reader, $element, $slot, $error, $exit);
+					if ($slot instanceof lowered_optional_record) $completed = $slot;
+					$item = $completed?->payload ?? $slot;
 				} else {
 					$item = $this->json_record_step($source, $steps[$field->reader], [$reader], $error, $exit);
 					if (is_string($item)) {
@@ -176,6 +184,8 @@ trait Lowered_Json_Record_Steps
 				}
 				$this->reserve_json_record_item($storage, $layout);
 				$this->function->instructions[] = new collection_leaf('append', $storage, input: $item, buffer: $layout);
+				// Publication transfers the authored lifetime. The staging guard still releases its backing members.
+				if ($completed !== null) $this->function->store($completed->present, 0);
 			});
 			$this->jump($advance);
 			$this->function->instructions[] = $done;

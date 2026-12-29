@@ -251,7 +251,8 @@ finally:
 inline_vector_source = child_vector/'main.phs'
 saved = inline_vector_source.read_text()
 try:
-    inline_vector_source.write_text(saved.replace('data class TrackedRow', 'data struct TrackedRow'))
+    inline_vector_source.write_text(saved.replace('data class TrackedRow', 'data struct TrackedRow')
+                                    .replace('data class Rows', 'data struct Rows'))
     run(launcher, 'check', child_vector, code=1, diagnostic=b'JSON decoding cannot stage inline authored cleanup in vector elements')
 finally:
     inline_vector_source.write_text(saved)

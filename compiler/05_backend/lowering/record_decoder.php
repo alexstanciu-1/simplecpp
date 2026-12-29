@@ -110,7 +110,7 @@ final class Record_Decode_Publication
 	 * @param array<string,structural_collection> $lists */
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
 		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = [],
-		?json_decoder_contract $contract = null): lowered_record_decoder
+		?json_decoder_contract $contract = null, bool $immediate = false): lowered_record_decoder
 	{
 		$record = $type->declaration;
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
@@ -146,7 +146,8 @@ final class Record_Decode_Publication
 				$reader = null;
 			} elseif ($leaf instanceof record_type_definition && $sequence && ($list || $storage === 'sequence') && $record_element !== null
 				&& !$layouts[$record_element]->has_raw_owner_members($layouts)
-				&& !$layouts[$record_element]->subobject_drops && $leaf->declaration->method('__destruct') === null && $field->initializer === null) {
+				&& !$layouts[$record_element]->subobject_drops && $field->initializer === null
+				&& ($leaf->declaration->method('__destruct') === null || ($immediate && $stage_inputs && $list && $layouts[$record_element]->composed_range))) {
 				$reader = null;
 			} elseif ($reader === null || (!$list && !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true))) {
 				Scalar_Lowering::unsupported($field);

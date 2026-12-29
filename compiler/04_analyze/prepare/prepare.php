@@ -4467,7 +4467,8 @@ final class Preparation
 			} elseif ($leaf instanceof record_type_definition
 				&& ($list === null || $input->application?->origin->standard_family === 'vector')
 				&& $field->initializer === null) {
-				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+					&& (!$class || !$can_stream || !self::streamable_json_vector_record($leaf, $leaves))) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON decoding cannot stage inline authored cleanup in vector elements');
 				}
 				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream, $inline_cleanup);
@@ -4478,6 +4479,17 @@ final class Preparation
 		}
 		unset($active[$type->name]);
 		$validated[$type->name] = true;
+	}
+
+	/** A staged row may own an authored root drop. Its fields must copy without authored effects. @param list<type_definition> $leaves */
+	private static function streamable_json_vector_record(record_type_definition $type, array $leaves): bool
+	{
+		return ($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) === Value_Storage::AUTHORED_DROP
+			&& Element_Provider::composed_record($type) && $type->declaration->data_constructor !== null
+			&& array_all($type->declaration->data_constructor->parameters, static function ($field) use ($leaves): bool {
+				$input = $field->storage_type();
+				return in_array($input, $leaves, true) || self::nominal_json_vector($input);
+			});
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
