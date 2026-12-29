@@ -47,7 +47,8 @@ trait Llvm2_Nullable
 			$physical = $this->geometry($payload->name);
 			$element_layout = match ($profile) {
 				'nullable_vector' => in_array($key, ['i64', 'string', 'u8', 'f64'], true),
-				'nullable_hash' => $key === 'string' && in_array($payload->buffer_slot('values'), ['string', 'i64'], true),
+				'nullable_hash' => in_array($key, ['i64', 'u8', 'string'], true)
+				&& in_array($payload->buffer_slot('values'), ['string', 'i64'], true),
 				default => false,
 			};
 			if ($layout !== Llvm2_Target::facts()['nullable_storage'][$profile]

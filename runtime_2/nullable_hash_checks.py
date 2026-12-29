@@ -110,9 +110,86 @@ def verify_reserved_int_hash_range(case, build, verify_rollback):
     # The outer reserve grows keys, nullable values, hashes and the index in order.
     verify_rollback(name, (31, 32, 33, 34), 'saved:' + grown + '|retry|' + grown, grown)
 
-    for element in ('hash<int,byte>', 'hash<float,string>', 'hash<string,int>'):
+    verify_reserved_integral_key_hash_range(case, verify_rollback)
+    for element in ('hash<float,byte>', 'hash<float,string>', 'hash<bool,int>'):
         build(f'$values hash<?{element},string>; echo count($values);',
               reject='Unavailable experimental buffer layout')
+
+
+def verify_reserved_integral_key_hash_range(case, verify_rollback):
+    heap = 'old heap text with counted\0bytes'
+    for key, key_literal in (('int', '-12'), ('byte', '(byte)251')):
+        for value, old, updated, rendered in (
+            ('int', '7', '9', '7'),
+            ('string', r'"old heap text with counted\0bytes"', '"changed"', heap),
+        ):
+            source = r'''
+            struct Layout {public ?hash<@value@,@key@> $item;}
+            function copyIt<T>(T $value):T {return $value;}
+            echo layout_sizeof(Layout), ":", layout_alignof(Layout), "|";
+            $key = @sample_key@;
+            $source hash<@value@,@key@> = [$key=>@old@];
+            $empty hash<@value@,@key@>;
+            $some ?hash<@value@,@key@> = $source;
+            $none ?hash<@value@,@key@> = null;
+
+            $rows hash<?hash<@value@,@key@>,string> = ["absent"=>$none, "empty"=>$empty, "present"=>$some];
+            $snapshot = $rows;
+            $rows["absent"] = $some;
+            $rows["present"] = null;
+            $source[$key] = @new@;
+            echo isset($snapshot["absent"]), ":", isset($rows["empty"]), ":", count($rows["empty"]), ":",
+                $snapshot["present"][$key], ":", $rows["absent"][$key], ":", isset($rows["present"]), "|";
+
+            $vector vector<?hash<@value@,@key@>> = [null, $some];
+            $vector->reserve(12);
+            echo isset($vector[0]), ":", $vector[1][$key], "|";
+            $storage buffer<?hash<@value@,@key@>>;
+            $storage->grow_to(2);
+            $storage->construct_next($none);
+            $storage->construct_next($some);
+            $storage->replace_initialized(0,$some);
+            $storage->replace_initialized(1,$none);
+            $from_buffer ?hash<@value@,@key@> = $storage->read_initialized(0);
+            $cleared ?hash<@value@,@key@> = $storage->read_initialized(1);
+            $from_generic ?hash<@value@,@key@> = copyIt($some);
+            $some = null;
+            echo $from_buffer[$key], ":", isset($cleared), ":", $from_generic[$key];
+            '''
+            for marker, text in (('key', key), ('sample_key', key_literal), ('value', value),
+                                 ('old', old), ('new', updated)):
+                source = source.replace(f'@{marker}@', text)
+            output = f'64:8|false:true:0:{rendered}:{rendered}:false|false:{rendered}|{rendered}:false:{rendered}'
+            case(f'nullable_{key}_key_{value}_hash_consumers', source, out=output)
+
+        name = f'nullable_{key}_key_text_hash_growth'
+        source = r'''
+            function report(const hash<?hash<string,@key@>,string> &$rows, @key@ $key):void {
+                echo count($rows), ":", isset($rows["absent"]), ":", isset($rows["empty"]), ":",
+                    count($rows["empty"]), ":", $rows["present"][$key];
+            }
+            $key = @sample_key@;
+            $source hash<string,@key@> = [$key=>"old heap text with counted\0bytes"];
+            $empty hash<string,@key@>;
+            $rows hash<?hash<string,@key@>,string> = ["absent"=>null, "empty"=>$empty, "present"=>$source];
+            $completed = false;
+            try {
+                $rows->reserve(96);
+                $completed = true;
+            } finally {
+                if (!$completed) {
+                    echo "saved:";
+                    report($rows,$key);
+                    $rows->reserve(96);
+                    echo "|retry|";
+                }
+                report($rows,$key);
+            }
+        '''.replace('@key@', key).replace('@sample_key@', key_literal)
+        grown = f'3:false:true:0:{heap}'
+        case(name, source, out=grown)
+        # Deny each outer reserve allocation, including the nullable value range.
+        verify_rollback(name, (27, 28, 29, 30), 'saved:' + grown + '|retry|' + grown, grown)
 
 
 def verify_reserved_scalar_children(case, build, verify_rollback):
@@ -639,7 +716,6 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     for ordinal in range(1,12):
         verify_ir('nullable_hash_nested',1,'1|old value that requires its own heap storage|2|managed alpha requires its own heap storage',
                   'allocation_failed\n',lambda ir:fail_copy(ir,ordinal))
-    build('$v vector<?hash<int,byte>>;echo $v->size();',reject='Unavailable experimental buffer layout')
     build('class Item{} $v ?hash<weak<Item>,int> = null;',
           reject='Nullable hash element lifetime is outside the compact pilot')
     case('nullable_hash_readonly_slot', '''
