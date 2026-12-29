@@ -4263,6 +4263,38 @@ their starting test revision and outcomes.
 · [Focused qualifier replay](/tmp/scpp-r2-alpha-g01-g02-joined.icVFiGcj/replay/report.json)
 · [Focused link comparison](/tmp/scpp-r2-g01-provider-audit.1hDh527R/prune-control.json)
 
+G03 matched all 10,116 executions. Each mode emitted 5,740 application
+shared bodies, with zero concrete fallback plans. Both modes produced
+the raw projection SHA-256 `d1d0524c0fea942dce7dbe83fda3d4cbc742e96aff26cda8b58d808b406ea951`,
+so G03 remains partial against the frozen Preview inventory. G04 passed
+64 expected rejections and 52 positive controls. G05 passed all six
+installed export checks. The archived and current projection rows must
+be reconciled before closing the aggregate gate.
+[Complete case ledger and report](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/composition-complete/SHA256SUMS)
+
+### Pruned weak-key review archives
+
+Product `acdc6fcee4dbb24af59fe94534dbe3c8f6b9fb2d` prepares the weak-key
+provider only when a live prepared body needs it. In both resident
+build modes, changing a vector-only caller to use weak keys and back
+produced zero, nine, zero, and nine owned RuntimeHash bodies across the
+four stages. The compiler retained a partial ordinary hash caller's
+five bodies independently. Rejected edits preserved the previous
+publication, and restored LLVM matched a fresh build.
+
+The fresh Core and Wide archives reproduced, passed the relocated R05
+workflow, and passed focused G01, G02, G05 and both Preview-paired
+weak-map originals. Retained Wide Debug and Release also passed.
+This pruning change preserves the current Preview reentrant prune
+behavior. Full qualification still requires an exact replay of the
+new archives after the outstanding projection review.
+[Archive checksums](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/archives/handoff/SHA256SUMS)
+· [Focused replay](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/focused/report.json)
+· [Resident Core Debug](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/resident-debug.json)
+· [Resident Core Release](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/resident-release.json)
+· [Retained Wide Debug](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/retained-wide-debug.json)
+· [Retained Wide Release](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/retained-wide-release.json)
+
 The full installed replay for `9044e2864` is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
