@@ -1871,3 +1871,26 @@ The unchanged H02 ownership application now reaches the capture-free
 consuming unique callable at line 98 in both installed modes.
 [Composed replay](/tmp/scpp-r2-weak-predicate-current.z9rubznm)
 · [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-stored-weak-predicate.zJAoO3PH)
+
+### Stored callable consuming a unique owner
+
+The composed `0bc210301a52c19bda587fdf40978ce6ccf7cc74` compiler
+passed installed Core and Wide Debug and Release. The capture-free
+callable uses the existing controlled unique pointer and tagged indirect
+result. The call consumes the staged input once. An empty input moves
+successfully. A throwing body before or after a move leaves the prior
+caller destination in place and runs the active cleanup. The qualifier
+also verifies warm rejection and recovery. The composed Wide stage
+repeated the by-value weak predicate qualifier in both modes.
+
+The unchanged H02 ownership application now reaches the writable
+reference-return call at line 103 in both modes.
+[Composed replay](/tmp/scpp-r2-owned-unique-joined.nszz4tkm)
+· [Frozen comparisons](/tmp/scpp-r2-h02-owned-unique-callable.b1C99sEO)
+
+On public `c46471a54`, G05 repeated all six independent publication and
+linkage observations. H03 repeated all eight source observations and both
+pinned lifecycle qualifiers. Both reports verified unchanged Core and
+Wide stages.
+[G05 report](/tmp/scpp-r2-weak-predicate-current.z9rubznm/g05-current/report.json)
+· [H03 report](/tmp/scpp-r2-weak-predicate-current.z9rubznm/h03-current/report.json)
