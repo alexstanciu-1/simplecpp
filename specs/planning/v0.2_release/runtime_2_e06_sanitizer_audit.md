@@ -57,8 +57,8 @@ address-instrumented executions passed with its leak phase disabled.
 The earlier [4,120-byte managed scratch probe](../../../runtime_2/qualification/installed_generic_heap/check.py)
 and its [leak-enabled run](/tmp/scpp-r2-alpha-generic-refresh.6Vy5nlLi/heap-leak-sanitized.log)
 cover a separate source fixture and allocation-denial oracle at an
-earlier pin. The exact original `physical_large` leak result remains
-unverified.
+earlier pin. The reviewed replay below covers the original
+`physical_large` client on a later staged SDK.
 
 ## Frozen Preview gate and remaining E06 work
 
@@ -123,3 +123,33 @@ stdout, and nonzero exit status. A modified caller IR was rejected
 before a work directory was created. The original `physical` caller
 was likewise rejected at preflight with the recorded
 `Unsupported composed storage ir_optional_record_Wide` reason.
+
+## Reviewed default leak replay
+
+On WSL, helper revision `8046a4f53` read the ordinary E06 replay for
+`1ea676951a7d2b7bad3077c1f1d02ae310abff6b`. The replay report SHA-256
+was `0597cf59133ee3102dbf3cff2277a84e1cee390607354737723038e72566785b`.
+The verified detached publication and primary archive were
+`e458e83f43636dfa782e164be848c9ab377ce39e5a0e337a175955e1e343f931`
+and `99e8b2ccbb779e0cf7e980e422fd9ed813f5fe923b1f69a75aad06962e916845`.
+The instrumented copy had archive digest
+`d02046e9f42bc56ccb62c32e0e4e67d7e3e89412983b57b2d0c93ee3d9a41551`.
+The staged SDK and ordinary package passed the before-and-after checks.
+
+The default command in the standard local sandbox reported
+`leak-check-unavailable` for both modes because LeakSanitizer could
+not attach under ptrace. Running the same command under reviewed
+escalation, with a fresh work directory and no system setting changes,
+passed AddressSanitizer and the default LeakSanitizer phase in Debug
+and Release. Each execution exited zero, matched the 134-byte stdout
+oracle, and produced empty stderr. Each relink recorded 57 entry,
+20 `deep_copy`, and one `keep` instrumentation checks.
+
+The ordinary replay still rejects the original `physical` caller in
+both modes with `Unsupported composed storage ir_optional_record_Wide`.
+The reviewed result covers `physical_large` only. No dev002 commands
+ran for this replay.
+
+[Ordinary replay](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/e01-e06/report.json)
+· [Standard sandbox report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-current-default/report.json)
+· [Reviewed default report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-current-reviewed/report.json)
