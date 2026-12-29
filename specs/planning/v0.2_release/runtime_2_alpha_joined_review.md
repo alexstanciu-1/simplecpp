@@ -4131,6 +4131,26 @@ review of that policy and its complete ownership evidence.
 [Isolated weak hash replay](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/complete-paired/report.json)
 · [Recursive native prune](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/reenter-two/preview.txt)
 
+A disposable version unlinks before retiring the strong key and passes
+the new recursive controls plus the unchanged `weak_hash`. In the
+one-row control the nested prune removes zero while the outer call
+removes one. With two expired rows, each prune removes one and each key
+destructor runs once. The combined isolated
+`hash_nested_fields` advances to storage for `weak_key_map` after the
+strong and weak value reset calls and the live weak-value cache. Keep
+the weak-key map's separate contract for weak key snapshots, owner
+identity, and strong values.
+[Combined isolated hash replay](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/combined-paired/report.json)
+
+H03 now checks exact executable, fixture and provider identities in
+its worker and cooperative lifecycle receipts. On exact Core and Wide
+`28cdabebd`, eight original builds, both worker modes with active and
+sleep waits, startup denial and retry, and timed cooperative delivery
+all passed. Removing the worker archive preserved the warm executable
+and manifest in each mode. The separate R04 after-join sanitizer and
+managed-text grant witnesses still need the final product pin.
+[Exact H03 report](/tmp/scpp-r2-h03-promotion.Lls99cXe/verified/report.json)
+
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
