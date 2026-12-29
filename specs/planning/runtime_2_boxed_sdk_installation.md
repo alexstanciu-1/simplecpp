@@ -49,8 +49,6 @@ observed stops on the selected installation.
 
 | Published surface | Observed stop |
 | --- | --- |
-| `boxed_elements.phs` | Standalone `mixed` has no generic value transport |
-| `boxed_elements_buffer.phs`, `boxed_elements_collections.phs` | Standalone `mixed` fails implicit Element for `buffer` and `vector`. The record-field fixture `boxed_elements_records.phs` runs and prints `caughtrecords`. |
 | `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
 | `boxed_conversions.py` | The full workload next reaches explicit conversion between boxed families. The float and narrow-integer extraction paths are qualified below. |
 | `boxed_policies.phs` | Computed dynamic member at line 11 |
@@ -85,6 +83,22 @@ The complete native `boxed_conversions.py` workload passes. The installed
 workload advances to its explicit `dynamic` to `mixed` conversion on line 18.
 Family conversion, broader boxed operations and default activation remain
 separate work.
+
+## Standalone boxed Elements
+
+Both opt-in materialized catalogs use the same 24-byte, 8-aligned boxed
+slot and existing managed range callbacks for standalone `mixed` and
+`dynamic` elements. The callbacks retain on copy, transfer on relocation,
+and release on retirement. Mixed writes detach copied bindings, and dynamic
+aliases share mutations. Boxed keys remain outside HashKey.
+
+The unchanged `boxed_elements_buffer.phs` and
+`boxed_elements_collections.phs` pass installed Debug and Release under
+both catalogs and match the native C++ and LLVM preview runs. The
+`boxed_elements.phs` shared generic fixture prints `121212` with the
+packed-history catalog. Materialized v5 reaches the strict null comparison
+at line 39. The focused `element_check.py` exercises both collection growth
+rollback paths, exact earlier catalog pins, and the composed-record control.
 
 ## PHP positional lists and canonical vector casts
 

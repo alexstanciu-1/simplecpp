@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Private boxed tables use the target's shared control and one ordered row buffer. */
 trait Llvm2_Private_Boxed_Tables
 {
-	/** Only the materialized profile exposes this box as a composed record child. */
+	/** Only the materialized profile supplies managed range operations for boxed slots. */
 	private static function boxed_element_slot(string $slot): bool
 	{
 		return inline_box_type_definition::has_private_materialized() && isset(type_registry::BOXED_STORAGE[$slot]);

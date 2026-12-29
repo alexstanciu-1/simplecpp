@@ -581,15 +581,15 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return 0;
 	}
 
-	/** A qualified field needs managed record lifetime without supplying Element or carrier evidence. */
+	/** Materialized slots have complete range lifetime independent of payload kind. */
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | ($this->supports_instance_field() ? Value_Storage::MANAGED : 0);
+		return Value_Storage::STORABLE | (self::has_private_materialized() ? Value_Storage::MANAGED | Value_Storage::NATIVE : 0);
 	}
 
 	public function supports_generic_binding(): bool
 	{
-		return false;
+		return self::has_private_materialized();
 	}
 
 	/** The inline mixed provider transfers an owned slot to its canonical null state. */

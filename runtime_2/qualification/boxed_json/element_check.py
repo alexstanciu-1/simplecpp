@@ -1,4 +1,4 @@
-"""Qualify composed Element lifetime for boxed instance fields in opt-in v5."""
+"""Qualify standalone and composed boxed Element lifetime in opt-in v5."""
 import argparse
 import json
 from pathlib import Path
@@ -12,10 +12,11 @@ from removal_check import EARLIER, PROFILE
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).with_name('element')
-PUBLISHED = ROOT/'compiler/tests/compiler_capabilities/standard_collections/boxed_elements_records.phs'
+PUBLISHED = ROOT/'compiler/tests/compiler_capabilities/standard_collections'
 PEER = (FIXTURE/'peer.phs').read_text()
 MAIN = (FIXTURE/'main.phs').read_text()
 EXPECTED = b'begin|committed|429986'
+STANDALONE_EXPECTED = b'begin|0:0:7:9:13'
 
 
 def native_installed(preview, packages, project, oracle, expected):
@@ -34,7 +35,7 @@ def native_installed(preview, packages, project, oracle, expected):
         assert (native.stdout,native.stderr) == (expected,b''), native
 
 
-def paired(sdk, preview, packages, project, oracle, expected):
+def paired(sdk, preview, packages, project, oracle, expected, *, record_elements=False):
     native_installed(preview, packages, project, oracle, expected)
     for flags in ([], ['--release']):
         result = check.run([sdk/'scpp','run',project,*flags])
@@ -45,7 +46,8 @@ def paired(sdk, preview, packages, project, oracle, expected):
         assert not any(bundle[key] for key in ('link_inputs','native_sources','helper_calls','support_sources','bindings')), bundle
         ir = ''.join(path.read_text() for path in gen.glob('llvm-*.ll'))
         assert '@element.boxed.acquire' in ir and '@element.boxed.retire' in ir
-        assert '@compound.acquire' in ir and '@compound.retire' in ir
+        if record_elements:
+            assert '@compound.acquire' in ir and '@compound.retire' in ir
 
 
 def audit(project, work, sanitize):
@@ -66,6 +68,25 @@ def audit(project, work, sanitize):
           f'Preserved committed state across {list(phases.values())} vector, buffer and hash failures.', flush=True)
 
 
+def audit_standalone(project, work, sanitize):
+    probe = work/'standalone-audit'
+    probe.mkdir()
+    (probe/'gen').symlink_to(project/'.scpp/debug/compiler/generated')
+    test = check.rollback.compile_probe(probe, probe, sanitize)
+    count, output = check.rollback.run(test, 0)
+    assert output == STANDALONE_EXPECTED
+    failed_vector = b'begin|0:1:1:7:11'
+    failed_buffer = b'begin|1:19:1:7:11'
+    seen = set()
+    for ordinal in range(1, count + 1):
+        _, output = check.rollback.run(test, ordinal)
+        assert output in (b'', b'begin|', failed_vector, failed_buffer), (ordinal, output)
+        seen.add(output)
+    assert {failed_vector, failed_buffer} <= seen, seen
+    print(f'{count} standalone acquisition denials leave zero live blocks. '
+          'Preserved vector contents and the buffer initialized range across growth failures.', flush=True)
+
+
 def qualify(preview, packages, work, sanitize):
     stage, previous = work/'stage', work/'prior-v4'
     for sdk, profile in ((stage, PROFILE), (previous, EARLIER)):
@@ -79,15 +100,25 @@ def qualify(preview, packages, work, sanitize):
         assert manifest['publication'] == pin and archive.is_file(), manifest
     sdk = work/'relocated sdk'
     stage.rename(sdk)
-    published = app(work, 'unchanged-boxed-records', PUBLISHED.read_text(), {})
-    paired(sdk, preview, packages, published, work/'published-native', b'caughtrecords')
+    published = app(work, 'unchanged-boxed-records', (PUBLISHED/'boxed_elements_records.phs').read_text(), {})
+    paired(sdk, preview, packages, published, work/'published-native', b'caughtrecords', record_elements=True)
     project = app(work, 'element-rollback', MAIN, {})
     attach(project, 'peer.phs', PEER)
-    paired(sdk, preview, packages, project, work/'rollback-native', EXPECTED)
+    paired(sdk, preview, packages, project, work/'rollback-native', EXPECTED, record_elements=True)
     print('Unchanged boxed record fixture and separate cross-unit trace match native in installed Debug and Release.', flush=True)
 
+    for name, output in (('boxed_elements_buffer', b'buffers'), ('boxed_elements_collections', b'collections')):
+        standalone = app(work, name, (PUBLISHED/(name + '.phs')).read_text(), {})
+        paired(sdk, preview, packages, standalone, work/(name + '-native'), output)
     direct = app(work, 'standalone-box-denial', '$slots buffer<mixed>;', {})
-    denies(sdk, direct, b'Buffer element must satisfy Element: mixed')
+    denies(previous, direct, b'Buffer element must satisfy Element: mixed')
+    vector = app(work, 'standalone-vector-denial', '$items vector<dynamic>=[];', {})
+    denies(previous, vector, b'must satisfy implicit Element: dynamic')
+    key = app(work, 'boxed-hash-key-denial', '$items hash<int,mixed>=[];', {})
+    denies(sdk, key, b'must satisfy HashKey: mixed')
+    standalone = app(work, 'standalone-rollback', (FIXTURE/'standalone.phs').read_text(), {})
+    paired(sdk, preview, packages, standalone, work/'standalone-native', STANDALONE_EXPECTED)
+    audit_standalone(standalone, work, sanitize)
     denies(previous, published, b'Unsupported instance field type: mixed')
     edit = project/'peer.phs'
     edit.write_text(PEER.replace('    public mixed $value;', '    public int $unrelated;\n    public mixed $value;')
@@ -100,7 +131,7 @@ def qualify(preview, packages, work, sanitize):
     fresh = app(work, 'fresh-element-rollback', MAIN, {})
     attach(fresh, 'peer.phs', PEER)
     observe(sdk, fresh, EXPECTED)
-    print('Field-layout edit, source deletion, fresh recovery, exact prior pins and direct box denial verified.', flush=True)
+    print('Field-layout edit, source deletion, fresh recovery, exact prior pins and boxed key denial verified.', flush=True)
     audit(project, work, sanitize)
 
 

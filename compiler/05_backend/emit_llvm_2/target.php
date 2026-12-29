@@ -63,7 +63,10 @@ final class Llvm2_Target
 		$services['mysqli-query-result'] = 'llvm';
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
-			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
+			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) {
+				$services["storage:$family"] = 'llvm';
+				if (inline_box_type_definition::has_private_materialized()) $services["buffer-element:$family"] = 'llvm';
+			}
 		}
 		if (library_value::boxed_archive(true)) $services[library_value::BOXED_SERVICE] = 'llvm';
 		if (inline_box_type_definition::has_private_json_probe()) {
