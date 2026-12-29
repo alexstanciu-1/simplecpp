@@ -534,7 +534,29 @@ unset($again);
 try {$text=$alias(9);}
 finally {echo "K",$text;}
 ''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
-        build('$labels vector<byte>=[(byte)17]; $f function<string(int)>=fn($i)=>(string)$labels[$i];',
+        source.write_text('''function make_reader():function<string(int)> {
+    $labels vector<byte>=[(byte)17,(byte)252];
+    echo "B";
+    $reader function<string(int)>=fn($i)=>(string)$labels[$i];
+    $labels[0]=(byte)42;
+    $labels->clear();
+    echo "F";
+    return $reader;
+}
+''')
+        name = 'escaping_single_byte_vector_reader'
+        case(name, setup + '''$again=$alias;
+unset($alias);
+echo $again(0),"|",$again(1);
+unset($again);
+''', out='BF17|252')
+        # Fail environment allocation and the compact byte snapshot separately.
+        verify_rollback(name, (3, 4), 'B', 'BF17|252')
+        case('escaping_single_byte_vector_reader_failure', setup + '''
+try {$text=$alias(9);}
+finally {echo "K",$text;}
+''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
+        build('$labels vector<float>=[1.5]; $f function<string(int)>=fn($i)=>(string)$labels[$i];',
               reject='Unavailable runtime service: closures')
     finally:
         module.clear()
