@@ -1388,7 +1388,8 @@ abstract class type_definition
 		if (isset($bindings[$this::class])) return $bindings[$this::class];
 		$direct = async_task_binding::cooperative_words()
 			&& ($this === type_int64::instance() || $this === type_void::instance() || $this === type_string::instance()
-				|| $this instanceof type_nullable_string || $this instanceof type_result_int64 || $this instanceof type_result_string);
+				|| $this instanceof type_nullable_int64 || $this instanceof type_nullable_string
+				|| $this instanceof type_result_int64 || $this instanceof type_result_string);
 		$available = type_registry::HAS_ASYNC_FRAMES || $direct;
 		if (!$available || !type_registry::async_value($this)) return null;
 		return $bindings[$this::class] = new async_task_binding($this->concrete_identity());

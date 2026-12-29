@@ -1,0 +1,20 @@
+async function relay_optional(int $mode):?int {
+    try {
+        return await produce_optional($mode);
+    } finally {
+        echo "C";
+        await async_sleep_ms(2);
+        echo "D";
+    }
+}
+
+$mode = (cli_argc() - 1) % 4;
+$destination ?int = 91;
+try {
+    if (cli_argc() > 4) $destination = async_wait(relay_optional($mode));
+    else $destination = async_wait(produce_optional($mode));
+} catch (Exception $failure) {
+    echo $failure->get_message();
+} finally {
+    echo "|", $destination === null ? "absent" : "present", "|", $destination ?? 12;
+}

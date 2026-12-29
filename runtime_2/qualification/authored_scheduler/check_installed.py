@@ -179,7 +179,33 @@ def stage_delivery_fixture(work):
     return full
 
 
+def check_nullable_integer_delivery(launcher, project, wait_probe, profile, flags, archive, pin):
+    native = installed_build(launcher, project, *flags)
+    check_manifest(project, profile, archive, pin, sdk=launcher.parent)
+    outcomes = (b'|absent|12', b'|present|0', b'|present|-7', b'replacement|present|91')
+    delay = b'clock_nanosleep:0.001000000\n'
+    for mode in range(8):
+        result = run(native, *(['mode'] * mode), env={
+            'LD_PRELOAD': str(wait_probe), 'SCPP_WAIT_MODE': 'real',
+        })
+        prefix = b'FRCD' if mode >= 4 else b'FR'
+        waits = delay * 2 + (b'clock_nanosleep:0.002000000\n' if mode >= 4 else b'')
+        assert (result.stdout, result.stderr) == (prefix + outcomes[mode % 4], waits), (profile, mode, result)
+    for mode in (0, 4):
+        for fault, prefix, waits in (('first', b'', delay), ('late', b'F', delay * 2)):
+            result = run(native, *(['mode'] * mode), env={
+                'LD_PRELOAD': str(wait_probe), 'SCPP_WAIT_MODE': fault,
+            })
+            expected = prefix + b'runtime_2 cooperative wait failed|present|91'
+            assert (result.stdout, result.stderr) == (expected, waits), (profile, mode, fault, result)
+
+
 def check_delivery(launcher, work, full, archive, pin):
+    nullable_integer = work / 'nullable-int-result'
+    shutil.copytree(ROOT / 'nullable_int_result', nullable_integer)
+    wait_probe = work / 'nullable-int-waits.so'
+    run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
+        ROOT / 'wait_modes' / 'probe.c', '-ldl', '-o', wait_probe)
     for profile, flags in [('debug', ()), ('release', ('--release',))]:
         for mode, output in enumerate(OUTPUTS):
             result = run(launcher, 'run', full, *flags, '--', *(['mode'] * mode))
@@ -190,7 +216,8 @@ def check_delivery(launcher, work, full, archive, pin):
         dynamic = run('readelf', '--dyn-syms', '--wide', native).stdout
         assert b'scpp_r2_word_' not in dynamic and b'fn_Q_export' not in dynamic, dynamic
         check_text_delivery(launcher, work, profile, flags, archive, pin)
-        print(f'{profile}: installed managed delivery, text carriers and finally passed at {pin.strip()}.')
+        check_nullable_integer_delivery(launcher, nullable_integer, wait_probe, profile, flags, archive, pin)
+        print(f'{profile}: installed managed delivery, text and nullable integer carriers, and finally passed at {pin.strip()}.')
 
 
 def qualify(work):
