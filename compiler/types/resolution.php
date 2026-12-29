@@ -692,7 +692,9 @@ final class Type_Resolution
 		if ($authored_unique && !($syntax->parent instanceof ast_local_declaration || $syntax->parent instanceof ast_function_declaration)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
 		}
-		$authored_collection = aggregate_result_type_definition::authored_collection($family, $element);
+		$authored_collection = aggregate_result_type_definition::authored_collection($family, $element)
+			|| (aggregate_result_type_definition::source_checked_int_vector($family, $element)
+				&& self::source_checked_result_site($syntax));
 		$authored_boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($family, $element);
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
 			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner || $authored_checked_class || $authored_unique || $authored_collection || $authored_boxed_sentinel
@@ -716,6 +718,16 @@ final class Type_Resolution
 			if ($source !== $resolved) $source .= ' (resolved as ' . $resolved . ')';
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
+	}
+
+	/** A source-only checked result can name a local or a private synchronous producer's return. */
+	private static function source_checked_result_site(ast_type_reference $syntax): bool
+	{
+		$owner = $syntax->parent;
+		return $owner instanceof ast_local_declaration
+			|| ($owner instanceof ast_function_declaration && $syntax === $owner->return_type_reference
+				&& !$owner->exported && !$owner->is_async && !$owner->returns_reference && !$owner->generic_parameters
+				&& !$owner->parent instanceof ast_method_owner && $owner->optional_body() !== null);
 	}
 
 	private static function collection_origin(symbol_entry $entry, string $family): ast_generic_record_declaration

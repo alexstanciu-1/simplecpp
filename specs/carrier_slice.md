@@ -366,6 +366,12 @@ Extract a `result<vector<string>>` before counting or indexing the vector.
 Extract a `result<string>` before reading a byte. An empty vector counts as
 zero and the extracted payload's ordinary index type and bounds rules apply.
 
+Runtime 2 also supports checked `result<vector<int>>` in locals and in
+synchronous source-defined free functions with an unexported by-value return.
+This uses the checked record carrier with the canonical compact integer
+vector, including an independently copyable payload and failure-safe
+delivery into an existing destination.
+
 ## Nullable scalar instance fields
 
 The default publication admits nullable int64, float64, bool and string as

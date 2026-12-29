@@ -748,6 +748,79 @@ finally {echo "K",$calls,count($existing),"|",$existing[0];}
         source.unlink()
 
 
+def checked_vector_int_results(case, verify_ir, inject, work, module, build):
+    import json
+    config = work / 'config.json'
+    original_config = config.read_bytes()
+    source = work / 'app/vector_int_result_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
+    source.write_text('''function fetch_int_vector(int $state):result<vector<int>> {
+    echo "S";
+    if ($state < 0) { return new Exception("producer declined"); }
+    if ($state === 0) { $empty vector<int> = []; return $empty; }
+    $values vector<int> = [0,-19,9223372036854775807];
+    return move($values);
+}
+function relay_int_vector(int $state, int $divisor):result<vector<int>> {
+    try { return fetch_int_vector($state); }
+    finally { echo "F",8/$divisor; }
+}
+''')
+    try:
+        case('authored_vector_int_result', '''
+$r result<vector<int>> = relay_int_vector(1,2);
+if (!(take($first)=$r)) {return 1;}
+$first[0] = 99;
+if (!(take($second)=$r)) {return 2;}
+if (count($second)!==3 || $second[0]!==0 || $second[1]!==-19 || $second[2]!==9223372036854775807) {return 3;}
+$existing vector<int> = [42];
+$miss = relay_int_vector(-1,2);
+take($existing,$error,$ok) = $miss;
+if ($ok || $existing[0]!==42 || $error->get_message()!=="producer declined") {return 4;}
+if ($miss->error()->get_line()!==3) {return 5;}
+take($existing,$error,$ok) = fetch_int_vector(0);
+if (!$ok || $error || !empty($existing)) {return 6;}
+echo "ok";
+''', out='SF4SF4Sok')
+        case('authored_vector_int_checked', '''
+$existing vector<int> = [42];
+try { $staged vector<int> = fetch_int_vector(-1); $existing=$staged; }
+finally { echo "K",count($existing),"|",$existing[0]; }
+''', code=1, out='SK1|42', err='carrier_no_value\n')
+        case('authored_vector_int_cancel', '''
+$existing vector<int> = [42];
+try { take($existing)=relay_int_vector(1,0); }
+finally { echo "K",count($existing),"|",$existing[0]; }
+''', code=1, out='SFK1|42', err='division_by_zero\n')
+        case('authored_vector_int_acquire', '''
+$existing vector<int> = [42];
+$stored = relay_int_vector(1,2);
+try { take($existing)=$stored; }
+finally { echo "K",count($existing),"|",$existing[0]; }
+''', out='SF4K3|0')
+        verify_ir('authored_vector_int_acquire', 1, 'SF4K1|42', 'allocation_failed\n', lambda ir: inject(ir, 1))
+        for signature in ('result_or_false<vector<int>>', 'result_or_bool<vector<int>>', 'result<vector<byte>>'):
+            build(f'function unsupported():{signature} {{return false;}}',
+                  reject=f'Unavailable runtime specialization: {signature}')
+        for declaration in (
+            'async function unsupported():result<vector<int>> {}',
+            'function unsupported(result<vector<int>> $value):void {}',
+            'struct Wrapper { public function unsupported():result<vector<int>> {} }',
+        ):
+            build(declaration, reject='Unavailable runtime specialization: result<vector<int>>')
+        module.pop('entry')
+        module.update(kind='library', sources=['main.phs'])
+        build('export function unsupported():result<vector<int>> {}',
+              reject='Unavailable runtime specialization: result<vector<int>>')
+    finally:
+        module.clear()
+        module.update(original_module)
+        config.write_bytes(original_config)
+        source.unlink()
+
+
 def sentinel_vector_string_results(case, work, module):
     import json
     config = work/'config.json'

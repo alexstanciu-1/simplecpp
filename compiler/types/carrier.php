@@ -874,6 +874,26 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>']);
 	}
 
+	/** The checked record carrier can stage, transfer and retire a compact integer vector locally. */
+	public static function source_checked_int_vector(string $family, type_definition $type): bool
+	{
+		if ($family !== 'result' || !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
+			|| !defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') || !type_registry::AUTHORED_RECORD_RESULTS
+			|| !$type instanceof record_type_definition || !$type->supports_carrier_storage()
+			|| !$type->supports_value_copy() || !Value_Storage::can_replace($type->storage_facts())) return false;
+		$application = $type->application;
+		$origin = $application?->origin;
+		$element = type_registry::integer();
+		if ($origin?->standard_family !== 'vector' || $origin->root()->type_availability->source_collection !== 'vector'
+			|| $application->arguments !== [$element]) return false;
+		$fields = $type->declaration->fields;
+		return count($fields) === 1 && array_all($fields, static function (ast_instance_field $field) use ($element): bool {
+			$storage = $field->storage_type();
+			return $storage instanceof buffer_type_definition && $storage->element_type === $element
+				&& !$storage->wide && $storage->inline === 0;
+		});
+	}
+
 	/** The packed-history catalog supplies a complete managed false-only box carrier. */
 	public static function authored_boxed_sentinel(string $family, type_definition $type): bool
 	{
