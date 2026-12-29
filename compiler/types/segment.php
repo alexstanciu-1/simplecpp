@@ -139,7 +139,8 @@ final class segment_type extends type_definition implements python_index_read_ty
 			&& $record->methods === [] && ($record->fields !== [] || Element_Provider::composed_record($type))
 			&& array_all($record->fields, static function (ast_instance_field $field): bool {
 				$child = $field->type_def();
-				return $child instanceof record_type_definition ? self::caller_record($child)
+				return $child instanceof record_type_definition
+					? (self::caller_record($child) || self::caller_payload_enum($child))
 					: $child instanceof type_definition && $child !== type_uint64::instance() && thread_access::transferable($child);
 			});
 	}

@@ -1,5 +1,6 @@
 """Qualify worker grants over canonical scalar-payload enum vectors and hashes."""
 import argparse
+import json
 from pathlib import Path
 import shutil
 
@@ -23,33 +24,55 @@ EXPECTED = (
     (1, b'|2|91:92:93:94:|4:1', b'Overlapping read and write segments\n'),
     (1, b'|2|91:92:93:94:|4:1', b'Segment bounds\n'),
 )
+NESTED = (
+    (0, b'24:8:8|11:1|8:42|13:1|13:8', b''),
+    (1, b'24:8:8|11:1|8:42|11:1|99', b'Overlapping read and write segments\n'),
+    (1, b'24:8:8|11:1|8:42|11:1|99', b'Segment bounds\n'),
+    (1, b'24:8:8|11:1|8:42|13:1|99', b'Segment index\n'),
+    (0, b'1|13|13:8', b''),
+)
+
+
+def compare(sdk, work, checkout, archive, clang, pin, fixture, expected, layout):
+    app = work / fixture
+    sources = {source.name: source.read_text() for source in sorted((FIXTURE / fixture).glob('*.phs'))}
+    manifest = write_fixture(app, sources)
+    native = native_build(checkout, archive, clang, manifest, work / ('native-' + fixture))
+    for mode, flags in PROFILES:
+        program = installed_build(sdk, app, pin, mode, flags)
+        files = (app / '.scpp' / mode / 'compiler/generated').glob('*.ll')
+        ir = b'\n'.join(filename.read_bytes() for filename in files)
+        assert b'%r_Reading = type { i64, i64 }' in ir
+        assert b'@physical.r_Reading = private constant %physical {i64 16, i64 8,' in ir
+        assert all(fragment in ir for fragment in layout), (fixture, mode)
+        for wait in ('active', 'sleep'):
+            for argc, outcome in enumerate(expected):
+                arguments = ['arg'] * argc
+                reference = transcript(native, arguments, wait)
+                actual = transcript(program, arguments, wait)
+                assert actual == reference == outcome, (fixture, mode, wait, argc, actual, reference, outcome)
 
 
 def qualify(stage, work, checkout, archive, clang):
     work.mkdir(parents=True)
     sdk = Path(shutil.copytree(stage, work / 'relocated worker SDK', symlinks=True))
     run(['php8.5', sdk / 'publish_text.php'])
-    pin = run(['php8.5', sdk / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
+    runtime = sdk / 'runtime_2'
+    catalog = json.loads((runtime / 'module.json').read_text())
+    if 'worker-probe' in catalog.get('defaults', []):
+        pin = json.loads((runtime / 'worker-probe/module.json').read_text())['publication']
+    else:
+        pin = run(['php8.5', sdk / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
     (sdk / 'workers').rename(work / 'detached worker sources')
-
-    app = work / 'read_enum'
-    sources = {source.name: source.read_text() for source in sorted((FIXTURE / 'read_enum').glob('*.phs'))}
-    manifest = write_fixture(app, sources)
-    native = native_build(checkout, archive, clang, manifest, work / 'native-read-enum')
-    for mode, flags in PROFILES:
-        program = installed_build(sdk, app, pin, mode, flags)
-        files = (app / '.scpp' / mode / 'compiler/generated').glob('*.ll')
-        ir = b'\n'.join(filename.read_bytes() for filename in files)
-        assert b'%r_Reading = type { i64, i64 }' in ir
-        assert b'getelementptr %r_Reading, ptr ' in ir
-        assert b'getelementptr [16 x i8], ptr %values.base' in ir
-        assert b'@physical.r_Reading = private constant %physical {i64 16, i64 8,' in ir
-        for wait in ('active', 'sleep'):
-            for argc, expected in enumerate(EXPECTED):
-                arguments = ['arg'] * argc
-                reference = transcript(native, arguments, wait)
-                actual = transcript(program, arguments, wait)
-                assert actual == reference == expected, (mode, wait, argc, actual, reference, expected)
+    compare(sdk, work, checkout, archive, clang, pin, 'read_enum', EXPECTED, (
+        b'getelementptr %r_Reading, ptr ', b'getelementptr [16 x i8], ptr %values.base',
+    ))
+    compare(sdk, work, checkout, archive, clang, pin, 'read_enum_nested', NESTED, (
+        b'%r_Row = type { i64, %r_Reading }',
+        b'getelementptr %r_Row, ptr %data, i64 %offset',
+        b'@physical.r_Row = private constant %physical {i64 24, i64 8,',
+        b'%r_Row, ptr null, i32 0, i32 1) to i64), ptr @physical.r_Reading',
+    ))
 
     blocked = (
         ('read_heap_enum', 'read_segment<Reading>', 'case Measured(string);',
@@ -62,13 +85,18 @@ def qualify(stage, work, checkout, archive, clang):
         ('worker_replace', 'segment<Reading>', 'case Measured(int);',
          '$values[0] = $values[1]; return count($values);',
          b'Unsupported scalar lowering: scpp\\compiler\\ast_index_assignment'),
+        ('nested_heap_enum', 'read_segment<Row>', 'case Measured(string);',
+         'return count($values);', b'Segment requires isolated inline elements'),
     )
     for name, argument, case, body, diagnostic in blocked:
         denied = work / name
+        record = 'data struct Row { public Reading $reading; }' if name == 'nested_heap_enum' else ''
+        element = 'Row' if record else 'Reading'
         manifest = write_fixture(denied, {'main.phs': f'''
 enum Reading {{ case Missing; {case} }}
+{record}
 function size({argument} $values): int {{ {body} }}
-$rows vector<Reading> = [];
+$rows vector<{element}> = [];
 echo mt_join(size(segment($rows, 0, 0)))[0];
 '''})
         result = run([sdk / 'scpp', 'build', denied], check=False)
@@ -77,7 +105,7 @@ echo mt_join(size(segment($rows, 0, 0)))[0];
                              manifest, work / ('native-' + name)], check=False)
         assert native_denial.returncode == 1 and diagnostic in native_denial.stderr, native_denial
 
-    print(f'Enum vector and hash grants matched native in {len(EXPECTED) * 4} runs with worker provider {pin}.')
+    print(f'Enum vector and hash grants matched native in {(len(EXPECTED) + len(NESTED)) * 4} runs with worker provider {pin}.')
 
 
 if __name__ == '__main__':
