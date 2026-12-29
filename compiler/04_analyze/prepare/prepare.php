@@ -6529,10 +6529,12 @@ final class Preparation
 			if ($capture->by_reference) return;
 			$field = $capture->type_def();
 			if (in_array($field, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) continue;
-			if ((!$field instanceof shared_record_type_definition && !$field instanceof weak_record_type_definition)
-				|| $field->payload->exception_descendant()
-				|| !in_array($field->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true)) return;
-			$has_shared_capture = $has_shared_capture || $field instanceof shared_record_type_definition;
+			$shared = $field instanceof shared_record_type_definition;
+			if ((!$shared && !$field instanceof weak_record_type_definition) || $field->payload->exception_descendant()) return;
+			$kind = $field->payload->declaration->kind;
+			if (!in_array($kind, [record_kind::class_type, record_kind::interface_type], true)
+				&& !($shared && $kind === record_kind::structure)) return;
+			$has_shared_capture = $has_shared_capture || $shared;
 		}
 		if ($requires_shared_capture && !$has_shared_capture) return;
 		$lambda->settle_regex_capture_snapshot();
