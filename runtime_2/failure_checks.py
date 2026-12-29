@@ -36,6 +36,23 @@ def verify(check, build, work, root, sanitized=False, *, module):
         if sanitized:
             checks['instrumented'] += 1
 
+    def verify_rollback(name, acquisitions, previous, success):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from rollback import compile_probe, run
+
+        directory = work/name
+        with TemporaryDirectory(dir=directory) as temporary:
+            probe = compile_probe(directory, Path(temporary), sanitized)
+            for acquisition in acquisitions:
+                _, output = run(probe, acquisition)
+                assert output == previous.encode(), (name, acquisition, output)
+            total, output = run(probe, 0)
+            assert total >= max(acquisitions) and output == success.encode(), (name, total, output)
+        checks['transformed'] += len(acquisitions) + 1
+        if sanitized:
+            checks['instrumented'] += len(acquisitions) + 1
+
     def case(name, text, code=0, out='', err=''):
         assert name not in cases, name
         cases.add(name)
@@ -420,5 +437,5 @@ echo relay(3);'''
     dense(case,verify_ir,inject,work,root)
     from vector_checks import mutations, vectors
     mutations(case,verify_ir,inject)
-    vectors(case,verify_ir,inject,work,root,build,check,module)
+    vectors(case,verify_ir,inject,work,root,build,check,module,verify_rollback=verify_rollback)
     return dict(cases=len(cases),**checks)

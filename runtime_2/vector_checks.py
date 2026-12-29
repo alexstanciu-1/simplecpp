@@ -31,7 +31,7 @@ def mutations(case, verify_ir, inject):
     ''',out='2529')
     verify_ir('compact_failure',1,'8529',FAILURE,lambda ir:inject(ir,2))
 
-def vectors(case, verify_ir, inject, work, root, build, check,module):
+def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify_rollback):
     config=work/'config.json'
     original=config.read_bytes()
     build('$v vector<int>;',reject='Type does not accept arguments: vector')
@@ -47,7 +47,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         range_admission(case, build)
         exercise(case,verify_ir,inject,work,build)
         from nullable_vector_checks import verify as nullable_vectors
-        nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
+        nullable_vectors(case,verify_ir,inject,work,root,module,check,build,verify_rollback=verify_rollback)
         standard(case,verify_ir,inject,work,build)
         cursor_extents(case, work)
         clean_scalar_vectors(case,work,module,build)
