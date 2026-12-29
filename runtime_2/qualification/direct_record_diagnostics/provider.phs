@@ -1,0 +1,31 @@
+data struct Point {
+    public int $n;
+    public bool $ok;
+}
+
+data class Base {
+    public int $a;
+}
+
+data class Child extends Base {
+    public ?string $label;
+    public function __destruct() { echo "D|"; }
+}
+
+data struct Pair {
+    public Child $left;
+    public Child $right;
+}
+
+function make_point(int $n):Point {
+    echo "point|";
+    if ($n < 0) throw new Exception("producer failed");
+    $value Point = {n: $n, ok: true};
+    return $value;
+}
+
+function make_child():Child {
+    echo "child|";
+    $value Child = {a: 1, label: "a\0b: heap-backed text after an embedded null"};
+    return $value;
+}

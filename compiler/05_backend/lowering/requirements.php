@@ -37,6 +37,7 @@ final class Runtime_Requirements
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
 	public const string NULLABLE_HASH_RANGE_DISCARD = 'nullable-hash-range-discard-v1';
 	public const string RESULT_DIAGNOSTICS = 'authored-result-diagnostics';
+	public const string RECORD_DIAGNOSTICS = 'authored-record-diagnostics';
 	public const string MISSING_RESULT_ERROR_LABEL = 'result_error_source_label_missing';
 	public const int MISSING_RESULT_ERROR_LABEL_CODE = 335;
 	public const string BOXED_FAMILY_CONVERSION = 'boxed-scalar-family-conversion-v1';

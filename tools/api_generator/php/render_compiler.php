@@ -788,7 +788,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], list_context: $context),";
     }
     if ($intrinsics['authored_result_diagnostics'] ?? false) {
-        $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], portable_results_only: true),";
+        $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], portable: true),";
     }
     if (isset($runtime['query_builder'])) $runtimeCases[] = compilerQueryBuilder($runtime['query_builder'], $runtimeTypes);
     foreach ($runtime['regex']['callbacks'] ?? [] as $name => $binding) {

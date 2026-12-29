@@ -295,7 +295,7 @@ final class rewrite_rule_overloads extends runtime_overloads
 final class dump_contract extends runtime_overloads
 {
 	public function __construct(array $by_arity, ?type_definition $list_context = null,
-		public private(set) bool $portable_results_only = false)
+		public private(set) bool $portable = false)
 	{
 		parent::__construct($by_arity, list_context: $list_context);
 	}

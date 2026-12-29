@@ -4077,12 +4077,14 @@ final class Preparation
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
 			$checked = $type->result_protocol()?->has_error_alternative();
-			if ($runtime->portable_results_only && !$checked) {
-				throw new diagnostic($arg->source(), $arg->byte_start(), 'Runtime 2 var_dump requires a checked Result');
+			$direct = $runtime->portable && !$checked;
+			if ($direct && !$type instanceof nullable_record_type_definition
+				&& !in_array($type->structural_encoding(), [encoding_shape::record, encoding_shape::owner], true)) {
+				throw new diagnostic($arg->source(), $arg->byte_start(), 'Runtime 2 var_dump requires a checked Result or a data record');
 			}
 			$payload = $checked ? $type->payload_type : $type;
 			$seen = $collections = [];
-			$this->require_encoding($payload, $arg, $seen, $collections);
+			$this->require_encoding($payload, $arg, $seen, $collections, active: $direct ? [] : null);
 			$call->settle_runtime(new dump_function($type, $collections));
 			return;
 		}
@@ -4613,28 +4615,40 @@ final class Preparation
 
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
 	 * @param bool[] $seen
-	 * @param array<string,structural_collection> $collections */
-	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, array &$collections /** array<string,structural_collection> */, ?string $field = null): void
+	 * @param array<string,structural_collection> $collections
+	 * @param array<int,true>|null $active Schema path for Runtime 2 direct record diagnostics. */
+	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */,
+		array &$collections /** array<string,structural_collection> */, ?string $field = null, ?array $active = null): void
 	{
-		if (isset($seen[spl_object_id($type)])) return;
-		$seen[spl_object_id($type)] = true;
-		if ($projection = self::structural_collection($type, $site)) {
+		$id = spl_object_id($type);
+		if (isset($active[$id])) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump does not support a recursive data record schema');
+		}
+		if (isset($seen[$id])) return;
+		$seen[$id] = true;
+		if ($active !== null) $active[$id] = true;
+		$shape = $type->structural_encoding();
+		$projection = self::structural_collection($type, $site);
+		if ($active !== null && ($projection !== null || $shape === encoding_shape::sequence || $shape === encoding_shape::mapping)) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump does not support typed collection fields');
+		}
+		if ($projection !== null) {
 			$collections[$type->name] = $projection;
 			$this->require_encoding($projection->element, $site, $seen, $collections, $field);
 			return;
 		}
-		switch ($type->structural_encoding()) {
+		switch ($shape) {
 			case encoding_shape::record:
 				$this->watch_encode_schema($type);
 				foreach ($type->declaration->data_constructor->parameters as $parameter) {
-					$this->require_encoding($parameter->type_def(), $site, $seen, $collections, $type->name . '::$' . $parameter->short_name);
+					$this->require_encoding($parameter->type_def(), $site, $seen, $collections, $type->name . '::$' . $parameter->short_name, $active);
 				}
 				return;
 			case encoding_shape::owner:
-				$this->require_encoding($type->payload, $site, $seen, $collections, $field);
+				$this->require_encoding($type->payload, $site, $seen, $collections, $field, $active);
 				return;
 			case encoding_shape::optional:
-				$this->require_encoding($type->payload_type, $site, $seen, $collections, $field);
+				$this->require_encoding($type->payload_type, $site, $seen, $collections, $field, $active);
 				return;
 			case encoding_shape::sequence:
 			case encoding_shape::mapping:

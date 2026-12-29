@@ -792,7 +792,7 @@ final class Llvm2_Renderer
 	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
 	private function operation(object $step): string
 	{
-		if ($step instanceof lowered_dump) return $this->result_dump($step, '%dump.' . $this->next++);
+		if ($step instanceof lowered_dump) return $this->structural_dump($step);
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'worker.balanced_range') {
 			return $this->balanced_segment_range($step);

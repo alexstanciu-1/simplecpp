@@ -3,9 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Visit a checked Result using the existing stdout policy and borrowed storage. */
+/** Use the lowered structural plan to visit borrowed storage with the common stdout policy. */
 trait Llvm2_Dump
 {
+	private function structural_dump(lowered_dump $dump): string
+	{
+		if ($dump->shape->shape === encoding_shape::result) return $this->result_dump($dump, '%dump.' . $this->next++);
+		if (!$dump->value instanceof scalar_place
+			|| !in_array($dump->shape->shape, [encoding_shape::record, encoding_shape::owner, encoding_shape::optional], true)) {
+			throw new \LogicException('Expected a prepared direct data record diagnostic');
+		}
+		$this->requirements->need(Runtime_Requirements::RECORD_DIAGNOSTICS);
+		return $this->dump_shape($dump, $dump->shape, self::operand($dump->value), $dump->value->type, 0, []);
+	}
+
 	private function result_dump(lowered_dump $dump, string $id): string
 	{
 		$this->requirements->need(Runtime_Requirements::RESULT_DIAGNOSTICS);
@@ -158,7 +169,7 @@ IR;
 		if ($shape->storage === 'string') return $this->dump_text($source, $indent);
 		$id = '%dump.value.' . $this->next++;
 		if ($shape->storage === 'f64') {
-			if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: floating Result diagnostics require an application unit');
+			if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: floating diagnostics require an application unit');
 			$this->dump_float_helpers();
 			return $this->dump_bytes($indent) . "  $id.word = load i64, ptr $source\n"
 				. $this->dump_call_status("@dump.float(i64 $id.word)", $id);
@@ -185,7 +196,7 @@ IR;
 			if ($shape->storage === 'bool') return $text . $this->dump_boolean($word, $indent);
 			return $text . $this->dump_bytes($indent . 'int(') . $this->print_word($word, $unsigned) . $this->dump_bytes(")\n");
 		}
-		throw new \RuntimeException("Unavailable in runtime_2: Result diagnostic payload {$shape->shape->name} ($shape->storage)");
+		throw new \RuntimeException("Unavailable in runtime_2: diagnostic payload {$shape->shape->name} ($shape->storage)");
 	}
 
 	/** Read fields in prepared schema order, following the owner's physical base paths. */
@@ -193,7 +204,7 @@ IR;
 		array $ancestors, string $id): string
 	{
 		$name = $shape->record;
-		if (isset($ancestors[$name])) throw new \RuntimeException('Unavailable in runtime_2: recursive Result diagnostic schema');
+		if (isset($ancestors[$name])) throw new \RuntimeException('Unavailable in runtime_2: recursive diagnostic schema');
 		$ancestors[$name] = true;
 		$record = $dump->records[$name];
 		$layout = $this->records[$name];
@@ -254,7 +265,7 @@ IR;
 			$payload = "$id.payload";
 			$storage = $this->member_type($layout, 'payload');
 		} else {
-			throw new \RuntimeException("Unavailable in runtime_2: Result diagnostic nullable storage $kind");
+			throw new \RuntimeException("Unavailable in runtime_2: diagnostic nullable storage $kind");
 		}
 		return $start . "  br i1 $id.present, label %$label.live, label %$label.absent\n$label.live:\n"
 			. $address . $this->dump_shape($dump, $shape->element, $payload, $storage, $depth, $ancestors)
