@@ -4272,6 +4272,20 @@ installed export checks. The archived and current projection rows must
 be reconciled before closing the aggregate gate.
 [Complete case ledger and report](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/composition-complete/SHA256SUMS)
 
+Against a diagnostic splice of the older Runtime 2 evidence, 1,068
+current cases per mode add only the `dbool` projection. These are the
+cases with a word layout, word stride and hash projection together.
+The installed LLVM shows the canonical one-byte descriptor forwarded
+through RuntimeHash lookup or insertion to its private `$ordered`
+argument. The 80 older Boolean projection roles are retained in the
+comparison. Accounting for the added operand still leaves an older
+fingerprint difference. Recover the complete `bfde0c70e` Preview LLVM
+standard-provider inventory and require the frozen SHA-256 before
+classifying the remaining deltas.
+[Projection census](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-census.json)
+· [Generated LLVM evidence](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-evidence.json)
+· [Historical recovery procedure](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/closure.md)
+
 ### Pruned weak-key review archives
 
 Product `acdc6fcee4dbb24af59fe94534dbe3c8f6b9fb2d` prepares the weak-key
