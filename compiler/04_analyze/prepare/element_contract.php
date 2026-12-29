@@ -899,10 +899,12 @@ final class Element_Contract
 				$this->record->snapshot($slot);
 				++$this->slots;
 			}
+			if ($fn->is_async || $fn->returns_reference || !$this->record->finish($fn, $this->binders, $this->entries)) return null;
 			$places = $this->slots;
-			if (Generic_Policy::projected_locals()) $places -= self::reusable_receiver_places($fn->body());
-			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($places)
-				|| !$this->record->finish($fn, $this->binders, $this->entries)) return null;
+			if (Generic_Policy::projected_locals() && !isset($this->record->providers['init'])) {
+				$places -= self::reusable_receiver_places($fn->body());
+			}
+			if (!shared_generic_plan::fits($places)) return null;
 			$this->record->reserve_snapshots($places, $this->can_stage_owned_map_row($fn));
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
@@ -1119,7 +1121,8 @@ final class Element_Contract
 	private static function reusable_receiver_places(ast_function_body $body): int
 	{
 		$terminal = $body->statements[array_key_last($body->statements)] ?? null;
-		if (!$terminal instanceof ast_return_statement || !($constructor = $terminal->value->record_call ?? null)
+		$value = $terminal instanceof ast_return_statement ? $terminal->value : null;
+		if (!$value?->type_def() instanceof record_type_definition || !($constructor = $value->record_call ?? null)
 			|| !array_all($constructor->arguments, self::receiver_scratch_field(...))) return 0;
 		$copies = 0;
 		foreach ($body->statements as $statement) {
