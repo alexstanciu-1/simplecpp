@@ -1640,3 +1640,26 @@ function parts_capacity(const StringPartsStorage &$builder):int {return StringPa
 function parts_count(const StringPartsStorage &$builder):int {return StringPartsStorage::count($builder);}
 function parts_byte_len(const StringPartsStorage &$builder):int {return StringPartsStorage::byte_len($builder);}
 function parts_clear(StringPartsStorage &$builder):void {$builder->clear();}
+
+struct OptionalBufferTextCell {
+    private readonly StringStorage $data;
+
+    public function __construct(const StringStorage &$text) {
+        $this->data = $text;
+    }
+
+    public function copy_to(StringStorage &$out):void {
+        $out = $this->data;
+    }
+}
+
+// The buffer adapter supplies an initialized empty slot and commits it after success.
+function compact_buffer_text_pack(shared<OptionalBufferTextCell> &$out, const StringStorage &$text):void {
+    $cell shared<OptionalBufferTextCell> = new OptionalBufferTextCell($text);
+    $out = $cell;
+}
+
+// A present cell remains immutable while its text is copied into the initialized output.
+function compact_buffer_text_unpack(StringStorage &$out, const shared<OptionalBufferTextCell> &$cell):void {
+    $cell->copy_to($out);
+}

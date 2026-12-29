@@ -60,10 +60,26 @@ if (!$parts_key || $parts_layout->fields !== [$parts['field']=>'sequence', 'leng
     throw new \RuntimeException('Incompatible canonical parts builder layout');
 }
 $functions = [];
-foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
-    if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
+$records = [];
+foreach ($program->files as $file) foreach ($file->declaration_nodes as $declaration) {
+    if ($declaration instanceof ast_function_declaration) $functions[$declaration->name()] = $declaration;
+    if ($declaration instanceof ast_record_declaration) $records[$declaration->name()] = $declaration->definition;
 }
-$signatures = $contract['roles'] + [
+$text_type = $records[$record];
+$cell = 'OptionalBufferTextCell';
+$cell_type = $records[$cell] ?? throw new \RuntimeException('Missing private compact buffer text cell');
+$cell_layout = ($unit->symbols["class:$cell"] ?? throw new \RuntimeException('Missing compact buffer text cell layout'))->layout;
+$data = $cell_type->declaration->fields['data'] ?? null;
+Llvm2_Target::owner_control();
+if ($cell_layout->fields !== ['data'=>$layout->name] || $cell_layout->indices !== ['data'=>0]
+    || !$cell_layout->managed_value || $cell_layout->has_optional_fields || $cell_layout->owned_subobjects
+    || $cell_layout->owned_base || $cell_layout->union_words || $cell_type->base() !== null
+    || !$data?->is_private || !$data->is_readonly || $data->type_def() !== $text_type
+    || $cell_type->declaration->method('__destruct') !== null) {
+    throw new \RuntimeException('Incompatible compact buffer text cell layout');
+}
+$cell_roles = ['compact_buffer_text_pack'=>0, 'compact_buffer_text_unpack'=>1];
+$signatures = $contract['roles'] + array_fill_keys(array_keys($cell_roles), ['place', 'view']) + [
     'format_query_binary64'=>['place', 'value'],
     'format_json_publication_binary64'=>['place', 'value'],
 	'builder_append'=>['place', 'view'], 'builder_snapshot'=>['place', 'view'],
@@ -161,6 +177,16 @@ foreach ($signatures as $name=>$inputs) {
         $record_slot = ($builder_inputs[$name] ?? null) === $i ? $builder_layout->name : $layout->name;
         if (($parts_inputs[$name] ?? null) === $i) $record_slot = $parts_layout->name;
         $slot = $view ? carrier_storage::direct_name($view) : ($word ? 'i64' : $record_slot);
+        if (isset($cell_roles[$name])) {
+            $actual = $param->type_def();
+            if ($cell_roles[$name] === $i) {
+                if (!$actual instanceof shared_record_type_definition || $actual->required || $actual->payload !== $cell_type)
+                    throw new \RuntimeException("Invalid shared compact buffer text argument for $name");
+                $slot = 'shared';
+            } elseif ($actual !== $text_type) {
+                throw new \RuntimeException("Invalid canonical storage argument for $name");
+            }
+        }
         if (($view && $param->type_def() !== $view) || ($s->parameter_types[$i] ?? 'i64') !== $slot)
             throw new \RuntimeException("Invalid parameter for $name");
     }
