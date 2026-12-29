@@ -366,6 +366,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_keyword_expression && $value->word === 'null') return 0;
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');
+		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
 		if ($value instanceof ast_comparison_chain || $value instanceof ast_binary_expression && $value->operator->membership()) return $this->truth_word($value);
 		if ($value instanceof ast_match_expression || $value instanceof ast_ternary_expression || $value instanceof ast_not_expression
 			|| ($value instanceof ast_binary_expression && ($value->operator->lazy() || self::predicate($value->operator) !== null))) {
@@ -373,7 +374,6 @@ trait Scalar_Expressions
 			if (!Lowered_Declarations::word_value($type) && !$type instanceof record_type_definition) Scalar_Lowering::unsupported($value);
 			return $this->selection($value);
 		}
-		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
 		if (Lowered_Declarations::managed_record($value->type_def())) Scalar_Lowering::unsupported($value);
 		if (($value instanceof ast_keyed_collection_expression || $value instanceof ast_collection_expression || $value->constructs_inline_record())
 			&& $value->type_def() instanceof record_type_definition) {

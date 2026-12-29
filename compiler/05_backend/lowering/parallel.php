@@ -334,11 +334,19 @@ trait Lowered_Parallel
 		return 'ir_segment_range';
 	}
 
-	/** A native binding or application call can supply the same owned pair of coordinates. */
+	/** Compute an owned pair of coordinates before borrowing the collection. */
 	private function range_place(ast_expression $range): scalar_place
 	{
 		if ($range->type_def() !== type_segment_range::instance()) Scalar_Lowering::unsupported($range);
 		if ($range instanceof ast_name_expression) return $this->reference($range);
+		if ($range instanceof ast_ternary_expression || $range instanceof ast_match_expression) {
+			$place = $this->function->place($this->range_layout());
+			$this->write_conditional($range, function (ast_expression $arm, int $conversion) use ($place) {
+				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
+				$this->write_selected_value($place, $arm);
+			});
+			return $place;
+		}
 		if (!$range instanceof ast_call_expression) Scalar_Lowering::unsupported($range);
 		$place = $this->function->place($this->range_layout());
 		if (($binding = $this->runtime_binding($range, $range->type_def())) !== null) {
