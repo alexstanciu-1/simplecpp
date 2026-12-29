@@ -1709,20 +1709,6 @@ final class lowered_generator
 		return !$source->require && ($source->slot === null || self::unique_frame_local($source->slot));
 	}
 
-	/** A fallible move call binds the packed capture and its signed operands by address. */
-	private static function fits_unique_frame_call(generator_operation $operation): bool
-	{
-		if (!$operation->moves_unique_capture || $operation->signature->inputs !== ['place', 'place', 'place']) return false;
-		$owner = $captured_word = $local_word = false;
-		foreach ($operation->arguments as $argument) {
-			if ($argument instanceof generator_owner_slot && $argument->parameter && $argument->kind === builtin_drop::unique) $owner = true;
-			elseif ($argument instanceof generator_word_slot && $argument->parameter && $argument->storage === 'i64') $captured_word = true;
-			elseif (self::scalar_local_slot($argument)) $local_word = true;
-			else return false;
-		}
-		return $owner && $captured_word && $local_word;
-	}
-
 	/** Resume a bounded checked field read with the optional captured word. */
 	private function fits_owned_word_capture_frame(): bool
 	{
@@ -2233,6 +2219,20 @@ final class lowered_generator
 		$operation = $value->operation;
 		return $value->captured_text_method && $operation->signature->void && $operation->arguments === [null]
 			&& $operation->signature->inputs === ['place', 'place'] && $operation->signature->parameter_types === ['string', 'shared'];
+	}
+
+	/** A fallible move call binds the packed capture and its signed operands by address. */
+	private static function fits_unique_frame_call(generator_operation $operation): bool
+	{
+		if (!$operation->moves_unique_capture || $operation->signature->inputs !== ['place', 'place', 'place']) return false;
+		$owner = $captured_word = $local_word = false;
+		foreach ($operation->arguments as $argument) {
+			if ($argument instanceof generator_owner_slot && $argument->parameter && $argument->kind === builtin_drop::unique) $owner = true;
+			elseif ($argument instanceof generator_word_slot && $argument->parameter && $argument->storage === 'i64') $captured_word = true;
+			elseif (self::scalar_local_slot($argument)) $local_word = true;
+			else return false;
+		}
+		return $owner && $captured_word && $local_word;
 	}
 
 	private static function unique_frame_local(mixed $slot): bool
