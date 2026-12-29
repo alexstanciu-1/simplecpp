@@ -1263,3 +1263,64 @@ publication receipts.
 [Composed replay](/tmp/scpp-r2-selected-joined.wiel2328)
 · [Frozen numeric comparison](/tmp/scpp-r2-h02-packed-numeric.G5pVd3qy)
 · [Frozen observer comparison](/tmp/scpp-r2-h02-selected-observer.i9lG00K7)
+
+### Owned text startup and yielded field snapshots
+
+The composed `19b7f458ace02ff137f06db4cfb5354d02319b5e` compiler
+passed the original five `owned_strings` outcomes per mode and the
+counted startup allocation, normal exit, and failed-entry traces in
+installed Core Debug and Release. At `3433f2fa6`, installed Wide passed
+all 22 H01 observations, including `nullable_results`. The runner
+recognizes the four original fixtures that explicitly assert zero status
+and empty streams on success. Both frozen Preview backends independently
+matched all 24 executions of those fixtures.
+[Startup and incremental evidence](runtime_2_owned_text_startup.md)
+· [Composed H01 report](/tmp/scpp-r2-startup-snapshot-joined.86__mjhz/h01-final/report.json)
+
+The same compiler passed the Wide yielded-owner and selected-observer
+qualifiers in Debug and Release. A yielded nullable field retains the
+selected child independently of the holder, and a checked read through
+an absent holder preserves the caller's prior owner. The isolated
+`0dc6b41b6` run matched both Preview backends, passed LLVM verification
+and ASan, UBSan and LeakSanitizer, and counted no allocations inside
+field snapshots. The unchanged ownership source then reaches the
+separate `frame_literal_key` gate in the provider unit in both modes.
+
+The same Core stage also passed the source and detached generic-export
+qualifier, including checked Integer admission, managed returns and warm
+recovery. Both stage receipts verify 342 compiler inputs and unchanged
+catalog and publication data.
+[Composed replay](/tmp/scpp-r2-startup-snapshot-joined.86__mjhz)
+· [Frozen yielded-owner comparisons](/tmp/scpp-r2-h02-yielded-owner.g75LK6ct)
+
+### Capture-free literal cursor keys and replay preflight
+
+The literal-key slice uses the existing 16-byte capture-free frame and
+the canonical owned-text key storage. The isolated `7ab0effa6` comparison
+matched six traces against both Preview backends. LLVM verification and
+ASan, UBSan and LeakSanitizer passed. Denying the final heap-key allocation
+preserved the preceding counted-NUL key and value and ran nested cleanup
+in order. The composed `826ca45fd` compiler passed the literal-key
+qualifier on Core and Wide and repeated the yielded-owner qualifier on
+Wide, in Debug and Release. All 22 H01 observations passed again. The
+unchanged ownership source reaches the `frame_owner_views` body at
+line 274 in both modes.
+[Frozen literal-key comparisons](/tmp/scpp-r2-h02-literal-key.hrqneopY)
+· [Composed replay](/tmp/scpp-r2-literal-startup-joined.xefnf6km)
+
+The P01 runner now encodes slash-containing offline case IDs into a single
+work directory name. `sequence_assignment/batch.phs` and
+`structured/loops.phs` matched the unchanged pinned Preview capture in
+both installed modes at `3433f2fa6`. The focused result remains partial.
+[Nested-case P01 replay](/tmp/scpp-r2-startup-snapshot-joined.86__mjhz/p01-nested/report.json)
+· [Freeze host prerequisites](runtime_2_r05_distribution.md)
+
+On the preceding public `ca3f76064` candidate, the eight original H03
+source/mode observations matched all ten expected executions, including
+`generator_finally` and `async_delivery`. The runner still records an
+independent hosted wait and worker lifecycle gap. The attested Wide stage
+at `ca3f76064` also passed the instrumented wait scenarios. The ordinary
+worker lifecycle evidence is from an earlier candidate. Attach these
+paths to the same frozen pin during qualification.
+[H03 source report](/tmp/scpp-r2-h03-joined-replay.cUP3Hf2g/h03/report.json)
+· [H03 follow-up evidence](runtime_2_h03_suspension_gaps.md)
