@@ -2995,6 +2995,19 @@ by this change.
   capability work. Hosted Wide smoke passes.
   Ordinary Wide dependency discovery and focused deployment passed in an
   isolated WSL package view. Release distribution qualification remains open.
+  The latest focused installed replay passes H05–H07. H03 still rejects the
+  original mixed-flavor generator and async-delivery fixtures. H04 rejects
+  all 18 original declarations, with five reporting a missing nullable
+  false-result specialization before reaching their required placement
+  diagnostic. Preview executes an ordinary return of that type. No row
+  scope changed. [Horizontal replay and reduction](runtime_2_support_evidence.md#horizontal-replay-on-9e416df1c)
+- The [disposable R01/R02 switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md)
+  matched preview and Runtime 2 on unchanged cross-unit inputs in each
+  build mode. The incomplete candidate rejected without producing an
+  application. Separate checkpoint lanes preserved warm outputs byte for
+  byte and at their original timestamps. The same-directory control needed
+  a rebuild to recover identical preview output. This is local rollback
+  evidence for one witness, with the production switch still held.
 - Freeze a single candidate for the full release replay, including retained
   frontend artifacts, the RT1 native inventory, reliability and sanitizer
   runs, performance dispositions, and switch and rollback rehearsal. The
