@@ -547,8 +547,19 @@ def virtual_units(case, module, app, verify_ir, inject):
 def erased_slot_admission(case, build):
     update = 'function update(int &$value):void {$value=2;}'
     scalar_reject = 'Writable scalar reference parameters are unavailable in Runtime 2 virtual and interface methods'
-    build('class Item {public virtual ' + update + '}', reject=scalar_reject)
-    build('interface Item {public function update(int &$value):void;}', reject=scalar_reject)
+    for scalar in ('float', 'string'):
+        build(f'class Item {{public virtual function update({scalar} &$value):void {{}}}}', reject=scalar_reject)
+        build(f'interface Item {{public function update({scalar} &$value):void;}}', reject=scalar_reject)
+
+    build('class Parent {public virtual ' + update + '''}
+        class Child extends Parent {public override function update(int $value):void {}}
+    ''', reject='Override signature must match exactly')
+    build('''
+        interface Item {public function update(int &$value):void;}
+        class Child implements Item {public override function update(const int &$value):void {}}
+    ''', reject='Override signature must match exactly')
+    build('class Item {public virtual function &update(int &$value):int {return $value;}}',
+          reject='Method reference return requires a final non-overriding instance method')
     for collection in ('vector<int>', 'hash<int,string>'):
         parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
         result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
@@ -578,6 +589,51 @@ def erased_slot_admission(case, build):
     echo $number,":",$values[0],":",$map["key"],":",read_value(new SourceReader());
     StaticItem::update($number);echo ":",$number;
     ''', out='2:4:8:4:7')
+
+    writable_slots = '''
+        struct Guard {public function __destruct(){echo "G";}}
+        class Base {
+            public virtual function update(int &$value,int $previous):int {return 100;}
+        }
+        class Derived extends Base {
+            public override function update(int &$alias,int $saved):int {
+                $guard Guard;
+                $alias+=2;
+                if ($saved<0) {throw new Exception("virtual");}
+                return $saved;
+            }
+        }
+        interface Mutator {public function update(int &$value,int $previous):int;}
+        class Concrete implements Mutator {
+            public override function update(int &$alias,int $saved):int {
+                $guard Guard;
+                $alias+=4;
+                if ($saved<0) {throw new Exception("interface");}
+                return $saved;
+            }
+        }
+        function through_base(Base $target,int &$value):int {
+            $alias =& $value;
+            return $target->update(previous:$value,value:$alias);
+        }
+        function through_interface(Mutator $target,int &$value):int {
+            $alias =& $value;
+            return $target->update(previous:$value,value:$alias);
+        }
+    '''
+    case('erased_writable_int_reference', writable_slots + '''
+        $number=3;
+        $first=through_base(new Derived(),$number);echo "V",$first,":",$number,"|";
+        $second=through_interface(new Concrete(),$number);echo "I",$second,":",$number;
+    ''', out='GV3:5|GI5:9')
+    case('erased_writable_int_reference_failure', writable_slots + '''
+        $number=-1;
+        try {through_base(new Derived(),$number);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$number,"|";}
+        $number=-2;
+        try {through_interface(new Concrete(),$number);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$number;}
+    ''', out='Gvirtual:1|Ginterface:2')
 
 
 def private_unique(case, build, module, app):

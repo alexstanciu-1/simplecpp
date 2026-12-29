@@ -1371,12 +1371,13 @@ final class Lowered_Declarations
 			|| self::retained_owner($type) === builtin_drop::shared;
 	}
 
-	/** Erased receivers share ordinary parameter storage for supported value arguments. */
+	/** Erased receivers share ordinary parameter storage, including a qualified writable word address. */
 	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
 	{
 		$type = $parameter->type_def();
 		if (Scalar_Function_Lowering::word_hash_storage(Type_Resolution::published_collection($type) ?? $type) !== null) return true;
 		if ($parameter->type_reference instanceof ast_variadic_type_reference && self::managed_record($type)) return true;
+		if (Generic_Policy::projected_locals() && $parameter->mode === passing_mode::reference && $type === type_int64::instance()) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| carrier_storage::direct_name($type) !== null
