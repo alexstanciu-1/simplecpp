@@ -1,0 +1,56 @@
+if (cli_argc() === 1) { return check_packed_frame(); }
+if (cli_argc() === 2) {
+    $left shared<PackedFrameItem> = new PackedFrameItem(1);
+    $watch = weak($left);
+    $right unique<PackedFrameItem> = new PackedFrameItem(2);
+    {
+        $cursor = packed_frame_items(suffix: packed_word(4), watch: weak($left), right: move($right), left: $left, start: packed_word(5));
+        $left = null;
+        $prior = 0;
+        try {
+            foreach ($cursor as $value) {
+                if ($value === 12) {
+                    if (lock($watch)->id !== 1) { return 1; }
+                } elseif ($value !== 5 || lock($watch) !== null || $watch->is_empty()) { return 1; }
+                $prior = $value;
+                echo $value, "|";
+            }
+        } finally { echo "prior ", $prior, "|"; }
+    }
+    if ($watch->is_empty() || lock($watch) !== null || $right !== null) { return 2; }
+    echo "expired|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $right unique<PackedFrameItem> = new PackedFrameItem(2);
+    $watch weak<PackedFrameItem>;
+    try {
+        $unreached = packed_frame_items(left: packed_staged_left(), right: move($right), watch: $watch, start: packed_word(0));
+        return 3;
+    } catch (Exception $failure) {
+        if ($right !== null) { return 4; }
+        echo $failure->get_message(), "|";
+    }
+    return 0;
+}
+if (cli_argc() === 4) {
+    $watch weak<PackedFrameItem>;
+    $right unique<PackedFrameItem> = new PackedFrameItem(2);
+    try {
+        $unreached = packed_frame_items(start: packed_word(0), left: packed_staged_left(), right: move($right), watch: $watch);
+        return 5;
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|", $right->id, "|";
+    }
+    return 0;
+}
+if (cli_argc() === 5) {
+    $right unique<PackedFrameItem> = new PackedFrameItem(2);
+    $left shared<PackedFrameItem> = new PackedFrameItem(1);
+    $other shared<PackedFrameItem> = new PackedFrameItem(9);
+    foreach (packed_frame_items(10, $left, weak($other), move($right)) as $value) { return 6; }
+    echo "different|";
+    return 0;
+}
+echo private_unique_word(), "|";
+return 0;

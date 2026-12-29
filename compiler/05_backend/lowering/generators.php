@@ -51,12 +51,14 @@ final class lowered_cursor_contract
 	public private(set) bool $temporary_text_field;
 	/** Lock the weak capture in a synchronous key helper. */
 	public private(set) bool $weak_text_key;
+	/** Addressable, declaration-ordered owner and word capture slots. */
+	public private(set) bool $packed_owner_words;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false, bool $packed_owner_words = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -79,6 +81,7 @@ final class lowered_cursor_contract
 		$this->shared_text_fields = $shared_text_fields;
 		$this->temporary_text_field = $temporary_text_field;
 		$this->weak_text_key = $weak_text_key;
+		$this->packed_owner_words = $packed_owner_words;
 	}
 
 	/** METHODS */
@@ -187,12 +190,18 @@ final class lowered_cursor_frame_plan
 		} elseif ($producer->contract->shared_text_fields && $producer->text_count()) {
 			$this->text[0] = count($this->slots);
 			$this->size = $this->append_slot('string', 'text_local', 16);
-		} elseif ($producer->contract->owned_text_capture) {
+		} elseif ($producer->contract->owned_text_capture || $producer->contract->packed_owner_words) {
 			$offset = 8;
 			foreach ($producer->contract->capture_types as $index => $kind) {
 				$this->captures[$producer->contract->capture_offsets[$index]] = count($this->slots);
-				$role = $kind === 'string' ? 'owned_text_capture' : 'capture';
-				$offset = $this->append_slot($kind, $role, $offset);
+				$role = match ($kind) {
+					'string' => 'owned_text_capture',
+					'weak' => 'weak_capture',
+					'shared', 'unique' => 'owned_capture',
+					default => 'capture',
+				};
+				$physical = in_array($kind, ['shared', 'weak', 'unique'], true) ? 'ptr' : $kind;
+				$offset = $this->append_slot($physical, $role, $offset);
 			}
 			for ($i = 0; $i < $producer->word_count(); ++$i) {
 				$this->words[] = count($this->slots);
@@ -1480,6 +1489,7 @@ final class lowered_generator
 		if ($this->contract->weak_text_key) return $this->fits_weak_text_key_frame();
 		if ($this->contract->temporary_text_field) return $this->fits_temporary_text_projection();
 		if ($this->contract->owned_word_capture) return $this->fits_owned_word_capture_frame();
+		if ($this->contract->packed_owner_words) return $this->fits_packed_owner_word_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
 		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
@@ -1695,6 +1705,61 @@ final class lowered_generator
 			return false;
 		}
 		return true;
+	}
+
+	/** Qualify operations borrowing the parameter slots of the existing packed frame. */
+	private function fits_packed_owner_word_frame(): bool
+	{
+		if ($this->contract->key_type !== null || $this->contract->value_type !== 'i64'
+			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
+			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
+				|| !$this->packed_capture_operation($local->operation, 'i64')) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($this->packed_capture_word($step)) continue;
+			if ($step instanceof generator_test && $this->packed_capture_word($step->left)
+				&& $this->packed_capture_word($step->right)) continue;
+			if ($step instanceof generator_owner_write && $step->target?->parameter && $step->activate === null
+				&& in_array($step->target->kind, [builtin_drop::shared, builtin_drop::weak], true)) {
+				$source = $step->source;
+				if ($source === null) continue;
+				if ($source instanceof generator_operation && $source->signature->owner_result()
+					&& $this->packed_capture_operation($source, $step->target->kind->value)) continue;
+				if ($source instanceof generator_owner_value && !$source->require && $source->slot?->parameter
+					&& ($step->target->kind === $source->slot->kind
+						|| ($step->target->kind === builtin_drop::weak && $source->slot->kind === builtin_drop::shared))) continue;
+			}
+			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
+				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
+	/** Check each prepared operand against its published parameter slot. */
+	private function packed_capture_operation(generator_operation $operation, string $result): bool
+	{
+		$signature = $operation->signature;
+		if ($signature->output !== $result || $signature->return_origin !== null || $signature->shared
+			|| $signature->inputs !== array_fill(0, count($operation->arguments), 'place')) return false;
+		foreach ($operation->arguments as $index => $slot) {
+			if (!$slot instanceof generator_owner_slot && !$slot instanceof generator_word_slot) return false;
+			$kind = $signature->parameter_types[$index];
+			$position = array_search($slot->index, $this->contract->capture_offsets, true);
+			if (!$slot->parameter || $position === false || $this->contract->capture_types[$position] !== $kind) return false;
+		}
+		return true;
+	}
+
+	private function packed_capture_word(mixed $word): bool
+	{
+		return is_int($word) || ($word instanceof generator_word_slot && $word->parameter && $word->storage === 'i64')
+			|| ($word instanceof generator_operation && !$word->signature->void && !$word->signature->indirect_result()
+				&& $this->packed_capture_operation($word, 'i64'))
+			|| ($word instanceof generator_word_binary && in_array($word->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
+				&& $this->packed_capture_word($word->left) && $this->packed_capture_word($word->right));
 	}
 
 	/** Qualify owned text delivery or paired text keys and word values from one shared capture. */

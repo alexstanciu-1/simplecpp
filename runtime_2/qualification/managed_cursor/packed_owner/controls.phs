@@ -1,0 +1,15 @@
+function packed_staged_left(): shared<PackedFrameItem> {
+    echo "L|";
+    return new PackedFrameItem(7);
+}
+
+function packed_word(int $word): int {
+    echo "W", $word, "|";
+    if ($word === 0) { throw new Exception("packed word failed"); }
+    return $word;
+}
+
+function private_unique_word(): int {
+    $local unique<PackedFrameItem> = new PackedFrameItem(8);
+    return $local->id;
+}

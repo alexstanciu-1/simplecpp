@@ -216,8 +216,10 @@ final class Lowering_Publication
 						$temporary_text_field = $capture === null && $yield_type === type_string::instance() && $type->iteration_key_type() === null
 							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $unit->requirements->provides('storage:unique');
+						$packed_owner_words = $direct_frame && $yield_type === type_int64::instance()
+							&& self::packed_owner_words($decl, $unit->requirements);
 						$direct = $scalar_frame || $text_frame || $private_snapshot !== null || $borrowed_collection
-							|| $shared_yield || $weak_yield || $owned_word_capture || $shared_lock_yield || $shared_text_fields || $temporary_text_field || $weak_text_key;
+							|| $shared_yield || $weak_yield || $owned_word_capture || $shared_lock_yield || $shared_text_fields || $temporary_text_field || $weak_text_key || $packed_owner_words;
 						$unit->requirements->require_at($direct ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
@@ -258,7 +260,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame, $shared_yield, $weak_yield, $owned_word_capture, $shared_lock_yield, $shared_field_effects, $shared_text_fields, $temporary_text_field, $weak_text_key);
+						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame, $shared_yield, $weak_yield, $owned_word_capture, $shared_lock_yield, $shared_field_effects, $shared_text_fields, $temporary_text_field, $weak_text_key, $packed_owner_words);
 						$unit->symbols[$key] = new lowered_generator($contract, $unit->requirements->provides('scalar-generator'));
 						$this->generators[$key] = $decl;
 						continue;
@@ -580,5 +582,24 @@ final class Lowering_Publication
 			}
 		}
 		return $units;
+	}
+
+	/** STATIC METHODS */
+	/** Select the qualified packed word and controlled-owner capture forms. */
+	private static function packed_owner_words(ast_function_declaration $decl, Runtime_Requirements $requirements): bool
+	{
+		$shape = [];
+		foreach ($decl->parameters as $parameter) {
+			if ($parameter->mode !== passing_mode::value) return false;
+			$type = $parameter->type_def();
+			$shape[] = match (true) {
+				$type === type_int64::instance() => 'i64',
+				$type instanceof shared_record_type_definition && !$type->required && Scalar_Function_Lowering::error_type($type) === null => 'shared',
+				$type instanceof weak_record_type_definition => 'weak',
+				$type instanceof unique_record_type_definition && $requirements->provides('storage:unique') => 'unique',
+				default => null,
+			};
+		}
+		return in_array($shape, [['i64', 'shared', 'weak', 'unique', 'i64'], ['shared', 'i64', 'weak']], true);
 	}
 }

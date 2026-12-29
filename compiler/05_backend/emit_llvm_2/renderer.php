@@ -858,7 +858,7 @@ final class Llvm2_Renderer
 			return $step->batch ? $this->each_batch_snapshot($step) : $this->caller_vector_join($step);
 		}
 		if ($step instanceof lowered_cursor_open) {
-			if ($step->contract->owned_word_capture) return $this->cursor_open_owned_words($step);
+			if ($step->contract->owned_word_capture || $step->contract->packed_owner_words) return $this->cursor_open_owned_words($step);
 			if ($step->contract->owned_text_capture && $step->arguments) return $this->cursor_open_mixed_capture($step);
 			$owner_capture = $step->contract->direct_owner_capture();
 			if ($step->arguments || !in_array($step->contract->capture_types, $owner_capture ? [['shared'], ['weak']] : [[], ['i64'], ['string']], true)) {
