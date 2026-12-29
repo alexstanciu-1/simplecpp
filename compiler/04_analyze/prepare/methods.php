@@ -76,7 +76,7 @@ final class Method_Preparation
 					'Writable scalar reference parameters are unavailable in Runtime 2 virtual and interface methods');
 			}
 			if ($parameter->mode === passing_mode::value && !$parameter->type_reference instanceof ast_variadic_type_reference
-				&& self::unpublished_collection_slot($type)) {
+				&& self::unpublished_collection_slot($type) && !Type_Resolution::authored_dispatch_snapshot($parameter)) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(),
 					'Runtime 2 virtual and interface collection parameters require a published transport');
 			}

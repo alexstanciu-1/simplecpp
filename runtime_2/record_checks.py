@@ -560,12 +560,16 @@ def erased_slot_admission(case, build):
     ''', reject='Override signature must match exactly')
     build('class Item {public virtual function &update(int &$value):int {return $value;}}',
           reject='Method reference return requires a final non-overriding instance method')
-    for collection in ('vector<int>', 'hash<int,string>'):
-        parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
-        result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
+    parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
+    for collection in ('vector<string>', 'vector<byte>', 'hash<int,string>'):
         build(f'class Item {{public virtual function read({collection} $items):int {{return count($items);}}}}',
               reject=parameter_reject)
         build(f'interface Item {{public function read({collection} $items):int;}}', reject=parameter_reject)
+    borrow_reject = 'Writable inline record parameters require a direct synchronous call with an eligible borrow origin'
+    build('class Item {public virtual function read(vector<int> &$items):int {return count($items);}}', reject=borrow_reject)
+    build('interface Item {public function read(vector<int> &$items):int;}', reject=borrow_reject)
+    result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
+    for collection in ('vector<int>', 'hash<int,string>'):
         build(f'class Item {{public virtual function list_items():{collection} {{$items {collection}; return $items;}}}}',
               reject=result_reject)
         build(f'interface Item {{public function list_items():{collection};}}', reject=result_reject)
@@ -634,6 +638,57 @@ def erased_slot_admission(case, build):
         try {through_interface(new Concrete(),$number);}
         catch (Exception $failure) {echo $failure->get_message(),":",$number;}
     ''', out='Gvirtual:1|Ginterface:2')
+
+    snapshot_slots = '''
+        struct Guard {public function __destruct(){echo "G";}}
+        class Base {
+            public virtual function read(vector<int> $input,int $marker):int {return 100;}
+        }
+        class Derived extends Base {
+            public override function read(vector<int> $items,int $tag):int {
+                $guard Guard;
+                $first=$items[0];
+                $items->clear();
+                if ($tag<0) throw new Exception("virtual snapshot");
+                return $first+$tag;
+            }
+        }
+        interface Reader {public function read(vector<int> $input,int $marker):int;}
+        class Concrete implements Reader {
+            public override function read(vector<int> $items,int $tag):int {
+                $guard Guard;
+                $first=$items[0];
+                $items->clear();
+                if ($tag<0) throw new Exception("interface snapshot");
+                return $first+$tag;
+            }
+        }
+        function change(vector<int> &$original,int $tag):int {
+            $original[0]=91;
+            return $tag;
+        }
+        function virtual_read(Base $target,vector<int> &$items,int $tag):int {
+            return $target->read(input:$items,marker:change($items,$tag));
+        }
+        function interface_read(Reader $target,vector<int> &$items,int $tag):int {
+            return $target->read(input:$items,marker:change($items,$tag));
+        }
+    '''
+    case('erased_integer_vector_snapshot', snapshot_slots + '''
+        $original vector<int>=[5,8];
+        $found=virtual_read(new Derived(),$original,7);
+        echo $found,":",$original[0],":",count($original),"|";
+        $original[0]=6;
+        $found=interface_read(new Concrete(),$original,7);
+        echo $found,":",$original[0],":",count($original);
+    ''', out='G12:91:2|G13:91:2')
+    case('erased_integer_vector_snapshot_failure', snapshot_slots + '''
+        $original vector<int>=[5,8];
+        try { virtual_read(new Derived(),$original,-1); }
+        catch (Exception $failure) {echo $failure->get_message(),":",$original[0],":",count($original),"|";}
+        try { interface_read(new Concrete(),$original,-1); }
+        catch (Exception $failure) {echo $failure->get_message(),":",$original[0],":",count($original);}
+    ''', out='Gvirtual snapshot:91:2|Ginterface snapshot:91:2')
 
 
 def private_unique(case, build, module, app):
