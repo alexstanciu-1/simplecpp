@@ -24,7 +24,7 @@ below keep the pins in their linked reports.
 | G02 | The original seven edits are denied in warm and fresh Core Debug and Release. After restoration the executable and LLVM units match the initial good build. | Repeat at the frozen release candidate. |
 | G03 | Existing [generic launcher replay](../../../runtime_2/qualification/replay.py) with the original Wide manifests passed `module.unified_generics`, `module.unified_records`, and `module.unified_composition` in Debug at this checkpoint. The [detached relay](../../../runtime_2/qualification/installed_generic_exports.py) also checks selected generic calls and managed destinations in both builds. | Attach the generated call, method, inference, permutation, destination and sharing counts from [composition.py](../../../compiler/tests/compiler_capabilities/release/composition.py) to an installed Runtime 2 runner. The [focused R03 replay](runtime_2_alpha_joined_review.md#focused-r01-and-r03-replay-on-the-corrected-sdks) verifies 11 application shared definitions in each grouped owner and sharing fixture. The three Wide manifest successes alone do not establish the old matrix projection count. |
 | G04 | [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) checks the real Core Integer capability denial, retains the warm product, and checks conflicting library generations independently. [Element diagnostics](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) supply the reference missing-Element and unsupported-operation sources. | Replay the Wide invalid-promise cases from the [composition catalogue](../../../compiler/tests/compiler_capabilities/unified_composition/matrix.php) with their intended diagnostics and positive neighboring cases. |
-| G05 | [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) passed on the relocated Core package with source libraries, detached leaf and relay, checked Integer admission, managed Element copies, exact generation selection and conflict recovery in both builds. | Attach that report and the matching [preview physical export](../../../compiler/tests/compiler_capabilities/release/physical.py) report to a frozen release run. The two compiler families have independent archive identities. |
+| G05 | The installed runner publishes the original five [physical exports](../../../compiler/tests/compiler_capabilities/release/physical.py), verifies one definition of each, and exercises their pinned linkage in a [compact detached client](../../../runtime_2/qualification/physical_export_consumer.phs) in Debug and Release. The [installed generic exports qualifier](../../../runtime_2/qualification/installed_generic_exports.py) adds detached relay, ownership, Integer and generation conflict coverage. | Repeat on the frozen Core pin. E06 carries the original full physical callers and lifetime evidence. |
 | E01 | [Standalone boxed Element](../../../runtime_2/qualification/boxed_json/element_check.py) and [detached generic Element](../../../runtime_2/qualification/boxed_json/generic_element_check.py) exercise the packed SDK. [Generic exports](../../../runtime_2/qualification/installed_generic_exports.py) exercises nullable owner copies, vector delivery, and text-keyed hash values. | The complete Core copy, range, list and map family from [Element eligibility](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) still needs a single installed report, including unboxed fixed and managed providers. |
 | E02 | Core `scpp check` on the existing Element driver's `struct Token {public int $id;}` and `buffer<unique<Token>>`, `vector<unique<Token>>`, and `hash<unique<Token>,int>` rejected all three with `Element requires Copyable`. These are preparation denials. | Retain the three source diagnostics in the installed report. |
 | E03 | Core rejects `$n int16=3;` without the numeric import and accepts it with the import. A parameter `const json_document &$handle` or `const json_pull_reader &$handle` is unknown in Core and in Wide without an import. Both are admitted with the Wide JSON import. The probes only check declarations. [Numeric execution control](../../../runtime_2/qualification/numeric_transport/check.py). | Retain the Core and Wide import pairs and their different numeric and JSON diagnostic wording. The Core JSON catalog lacks the Wide document and pull-reader companions. |
@@ -1398,9 +1398,8 @@ On Core `5b8e081b895b257b41c8f88e8cf2b92396596c3f`, the existing
 passed source and detached leaf/relay, checked Integer admission, generation
 conflict and recovery, and nullable Exception and text-hash ownership. The
 principal application's exit 42 and empty streams are exact expected values.
-The qualifier verified them and emitted its own success record. The G05
-runner observation is `observed`. Its unconditional additional requirement
-for the Preview physical matrix makes the row `partial`.
+The qualifier verified them and emitted its own success record. On that pin the
+runner recorded the driver as `observed` and the row as `partial`.
 
 A separate focused launcher check published the exact original
 [`physical.py` producer](../../../compiler/tests/compiler_capabilities/release/physical.py)
@@ -1470,3 +1469,27 @@ locals and all ten H03 observations. The unchanged ownership source reaches
 `frame_call_values` at line 491 in both installed modes.
 [Composed replay](/tmp/scpp-r2-unique-locals-joined.jd3ukb4l)
 · [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-unique-locals.KgIGNYwm)
+
+### G05 runner gate at `0c5755c99`
+
+A focused `--row G05` replay passed at
+`0c5755c99cf826d179efc216ef3ae3e519558db4`. The runner published the
+unchanged `physical.py` producer before creating the compact client,
+verified the detached receipt and archive hashes, and counted one archive
+definition of each shared export. The compact LLVM 2 client made six
+direct calls to the five exports in each build mode, including signed
+`int8` and unsigned `byte` calls to `plus_ten`. It retained a heap-backed
+record value with a counted NUL and emitted no caller-owned generic body.
+The same detached `plus_ten<string>` wrong-call control reported the
+Integer constraint at its source location in Debug and Release, with no
+executable. The existing generic export driver also passed and the stage
+inventories stayed fixed.
+
+The shared publication helper serves the separate E06 route. Its same-pin
+control still matched eight original observations and reached the unchanged
+`Unsupported composed storage ir_optional_record_Wide` failure in both
+builds of `physical`. E06 retains that caller layout gap and the wider
+lifetime and sanitizer requirements.
+
+[G05 publication, linkage and wrong-call report](/tmp/scpp-r2-g05-runner-0c5.0o6ddi46/g05-release-witness/report.json) ·
+[E06 separate control](/tmp/scpp-r2-g05-runner-0c5.0o6ddi46/e06-control/report.json)

@@ -1,0 +1,22 @@
+data struct ConsumerRow {
+    public int $id;
+    public string $text;
+}
+
+$text = "managed text beyond the inline capacity\0old";
+$arg ConsumerRow;
+$arg->id = 17;
+$arg->text = $text;
+$copy = copy_ref<string>($text);
+$owned = keep<ConsumerRow>($arg);
+$result = deep_copy<ConsumerRow>($owned);
+$middle = select_middle<int,string,bool>(1,$copy,true);
+$byte byte = 245;
+$small int8 = -128;
+$max = plus_ten<byte>($byte);
+$min = plus_ten<int8>($small);
+$text = "modified";
+$arg->text = $text;
+$owned->text = $text;
+if ($result->id !== 17 || $result->text !== $copy || $middle !== $copy) {return 8;}
+echo $result->id, "|", $middle, "|", $max, "|", $min;

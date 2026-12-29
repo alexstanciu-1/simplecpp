@@ -143,19 +143,63 @@ def generic_exports(ctx, label, profile):
 
 
 def library(ctx, row, profile):
-    return [generic_exports(ctx, 'detached-generic-exports', profile)], [
-        'The preview physical export matrix in physical.py is a separate witness. '
-        'The principal detached generic client observes exit status 42 with no output.']
-
-
-def physical(ctx, row, profile):
     script = RELEASE / 'physical.py'
-    data = runpy.run_path(str(script))
-    owner = ctx.app('source-library', {'ops.phs': data['LIBRARY']}, dict(name='support', kind='library', sources=['ops.phs']))
+    publication, package = publish_physical_exports(ctx, profile, runpy.run_path(str(script))['LIBRARY'])
+    results = [publication, generic_exports(ctx, 'detached-generic-exports', profile)]
+    if package is None:
+        return results, []
+
+    pin, archives, functions = package
+    symbols = physical_export_symbols(functions)
+    expected_calls = dict.fromkeys(symbols, 1) | {'plus_ten': 2}
+    status, log, counts = export_definition_counts(ctx, 'physical-export-definitions', archives, symbols)
+    publication.update(archive_definition_counts=counts, archive_definition_log=log)
+    if status or set(counts.values()) != {1}:
+        publication.update(state='failed', reason='Expected one archive definition of every physical export.')
+        return results, []
+
+    manifest = dict(name='app', entry='main.phs', general_api=True, sources=['main.phs'],
+                    dependencies={'support': {'path': '../support'}, 'runtime': {'modules': ['numeric']}})
+    caller = HERE / 'physical_export_consumer.phs'
+    app = ctx.app('physical-export-consumer', {'main.phs': caller.read_bytes()}, manifest)
+    denied = ctx.app('physical-export-integer-denial', {'main.phs': 'return plus_ten<string>("wrong");\n'}, manifest)
+    for mode in MODES:
+        record = ctx.execute('physical-export-consumer', profile, mode, app,
+                             one_output(b'17|managed text beyond the inline capacity\0old|255|-118'),
+                             reference=reference(caller))
+        record['detached_package'] = pin
+        if record['state'] == 'observed':
+            evidence = record['artifacts']
+            status, log, linked = export_definition_counts(ctx, 'physical-export-linked-symbols',
+                                                            [evidence['executable_path']], symbols)
+            generated = app / '.scpp' / mode / 'compiler/generated'
+            bundle = json.loads((generated / 'llvm-manifest.json').read_bytes())
+            ir = (generated / bundle['sources']['app/main.phs']).read_text()
+            calls = {name: len(re.findall(r'\bcall i64 @' + re.escape(symbol) + r'\(', ir))
+                     for name, symbol in symbols.items()}
+            caller_bodies = re.findall(r'^define [^\n]*@(fn_g\.[^\s(]+|scpp_g_\w+|fn_Q_\w*generic_internal_\w+)\(', ir, re.M)
+            record.update(archive_definition_counts=linked, archive_definition_log=log,
+                          direct_export_calls=calls, caller_generic_bodies=caller_bodies)
+            pinned = all(bundle['link_inputs'].count(path) == 1 for path in archives)
+            if status or set(linked.values()) != {1} or not pinned:
+                record.update(state='failed', reason='The program did not link each required detached export once.')
+            elif calls != expected_calls or caller_bodies:
+                record.update(state='failed', reason='Expected direct calls to the archive without caller-owned generic implementations.')
+        results.append(record)
+        results.append(ctx.reject('physical-export-integer-denial', profile, mode, denied,
+                                  'must satisfy Integer', reference=reference(script)))
+    return results, []
+
+
+def publish_physical_exports(ctx, profile, source):
+    script = RELEASE / 'physical.py'
+    owner = ctx.app('source-library', {'ops.phs': source}, dict(name='support', kind='library', sources=['ops.phs']))
     published, log = ctx.compile('physical-library-publish', profile, 'debug', owner)
+    publication = ctx.case('physical-library-publish', [profile], 'debug', state='observed', log=log,
+                           reference=reference(script), producer_source_sha256=hashlib.sha256(source.encode()).hexdigest())
     if published.returncode or published.stderr or len(published.stdout.splitlines()) != 1:
-        return [ctx.case('physical-library-publish', [profile], 'debug', state='failed', log=log,
-                         reason=published.stderr.decode(errors='replace')[:350])], []
+        publication.update(state='failed', reason=published.stderr.decode(errors='replace')[:350])
+        return publication, None
     package = ctx.current / 'support'
     shutil.copytree(Path(published.stdout.decode().strip()), package)
     owner.rename(ctx.current / 'retired-library-source')
@@ -164,10 +208,55 @@ def physical(ctx, row, profile):
     if hashlib.sha256(interface).hexdigest() != pin or list(package.rglob('*.phs')):
         raise ValueError('The physical library was not detached with a verified publication pin')
     contract = json.loads(interface)
-    symbols = {name: fn['abi']['symbol'] for name, fn in contract['functions'].items()}
-    if set(symbols) != {'keep', 'select_middle', 'deep_copy', 'copy_ref', 'plus_ten'}:
+    archives = {str(package / pin / (digest + '.a')): digest for digest in contract['archives']}
+    if not archives or any(hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest for path, digest in archives.items()):
+        raise ValueError('The detached physical export archive differs from its pinned digest')
+    functions = contract['functions']
+    if set(functions) != {'keep', 'select_middle', 'deep_copy', 'copy_ref', 'plus_ten'}:
         raise ValueError('The physical library changed its exports')
-    archive_paths = {str(package / pin / (digest + '.a')) for digest in contract['archives']}
+    publication.update(detached_package=pin, archives=archives, exports=functions)
+    return publication, (pin, archives, functions)
+
+
+def physical_export_symbols(functions):
+    expected = {
+        'copy_ref': (['Element'], ['readonly_reference'], 0),
+        'deep_copy': (['Element'], ['value'], 0),
+        'keep': (['Element'], ['value'], 0),
+        'plus_ten': (['Integer'], ['value'], 0),
+        'select_middle': (['Element'] * 3, ['value'] * 3, 1),
+    }
+    symbols = {}
+    for name, (constraints, modes, result) in expected.items():
+        signature = functions[name]['generic']
+        abi = functions[name]['abi']
+        operands = [(operand['mode'], operand['binder']) for operand in signature['parameters']]
+        if ([binder['constraint'] for binder in signature['binders']] != constraints
+            or operands != list(zip(modes, range(len(modes))))
+            or signature['result'] != result or abi['projections'] != [[result, 'element']]
+            or abi['needs'] != [result] or abi['storage_only'] != (name != 'plus_ten')
+            or (abi['version'], abi['return'], abi['destination']) != (2, 'tagged-i64', 'fresh-trailing-pointer')):
+            raise ValueError(f'The detached physical export {name} has a different signature')
+        symbols[name] = abi['symbol']
+    if len(set(symbols.values())) != len(expected):
+        raise ValueError('Detached physical exports do not have distinct symbols')
+    return symbols
+
+
+def export_definition_counts(ctx, label, artifacts, symbols):
+    nm, log = ctx.command(label, ['nm', '--defined-only', *artifacts])
+    definitions = nm.stdout.decode().split()
+    return nm.returncode, log, {key: definitions.count(symbol) for key, symbol in symbols.items()}
+
+
+def physical(ctx, row, profile):
+    script = RELEASE / 'physical.py'
+    data = runpy.run_path(str(script))
+    publication, package = publish_physical_exports(ctx, profile, data['LIBRARY'])
+    if package is None:
+        return [publication], []
+    pin, archives, functions = package
+    symbols = {name: fn['abi']['symbol'] for name, fn in functions.items()}
     result = []
     for name, (stdout, imports_, locals_) in data['CASES'].items():
         app = ctx.app(name, {'main.phs': (RELEASE / (name + '.phs')).read_bytes()},
@@ -180,11 +269,11 @@ def physical(ctx, row, profile):
             record['detached_package'] = pin
             if record['state'] == 'observed':
                 evidence = record['artifacts']
-                nm, log = ctx.command(name + '-archive-definitions', ['nm', '--defined-only', evidence['executable_path']])
-                definitions = nm.stdout.decode().split()
-                counts = {key: definitions.count(symbols[key]) for key in imports_}
+                status, log, counts = export_definition_counts(ctx, name + '-archive-definitions',
+                                                                [evidence['executable_path']],
+                                                                {key: symbols[key] for key in imports_})
                 record.update(archive_definition_counts=counts, archive_definition_log=log, local_oracle=list(locals_))
-                if nm.returncode or set(counts.values()) != {1} or not archive_paths <= evidence['link_archives'].keys():
+                if status or set(counts.values()) != {1} or not set(archives) <= evidence['link_archives'].keys():
                     record.update(state='failed', reason='The program did not link each required detached export once.')
             result.append(record)
     return result, ['The original allocation and scratch projections and instrumented lifetime proof require a separate '
