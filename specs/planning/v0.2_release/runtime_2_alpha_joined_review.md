@@ -2359,6 +2359,29 @@ The concurrent shared-owner and enum qualifiers still pass. The scheduler
 archive remains `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
 [Unique input qualifier](../../../runtime_2/qualification/authored_scheduler/check_unique_inputs.py)
 
+
+The relocated packed Wide SDK with source at `a3ccce931` and recorded
+checkpoint `55ebbb744` passes all ten unchanged Core outcomes, the numeric
+transport fixture and its five narrow width controls, and six R01 carrier
+and unwind fixtures with all 37 nullable-place outcomes in Debug and Release.
+The focused drivers require LLVM inputs without application C++ or fallback.
+[Core qualifier](../../../runtime_2/qualification/core_frozen/check.py) ·
+[Numeric qualifier](../../../runtime_2/qualification/numeric_transport/check.py) ·
+[R01 qualifier](../../../runtime_2/qualification/r01_fixtures.py)
+
+The next Element sample found a detached generic copy of `?hash<string,string>`
+reaching the legacy record descriptor gate. `7f62c8697` admits the existing
+64-byte reserved nullable hash as a presence-aware shared Element descriptor.
+The detached caller passes that descriptor to the existing generic body. Both
+installed modes distinguish absence from a present empty hash and preserve
+populated copies through source mutation. The same descriptor serves vector
+growth, copy and replacement. Both native previews match the by-value generic
+and vector cases. The native readonly generic witness rejected that nullable
+operand, so the readonly call is an installed control. ASan and UBSan passed
+69 allocation denials per installed mode with zero counted live allocations
+and 28 complete prior-destination traces. Leak detection was disabled.
+[Installed generic export qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
+
 ## Alpha selector compatibility decision
 
 Alpha supports selector catalog consumers written in Simple C++ and built
@@ -2474,6 +2497,26 @@ The fresh relocated twelve-module SDK at `a3ccce931` passed the original
 and boxed Wide launcher smoke cases in Debug and Release. The filesystem
 and MySQLi publisher sources were detached before the application builds.
 This is the focused WSL batch evidence.
+
+
+### One-statement MySQLi mode-switch acceptance
+
+The frozen `55ebbb744` SDK rejects a `db_execute` observation on a statement
+that later binds retained slots. The compiler reports `Bound owner must stay
+confined without aliases of unproven lifetime` before linking the application.
+The requested one-statement immediate, retained, immediate sequence therefore
+has a frozen acceptance failure. The underlying Connector/C archive remains
+`27d488928d7bad53cbc815de07339073752cf804668627af27a6a154422e3b59` at publication
+`3c5c61781635720b0aa9db48940aafb917b74ca52175df6ebe283d77eaf9a288`. The frozen
+catalog digest is `b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+The selected Linux Connector/C is `libmariadb.so.3` version 3.3.17 with digest
+`e49b3fd1d0a50ecf857ec2929e96cbcab0a7e50688ff1e4bddf45575efe0929a`.
+
+The follow-up investigates admitting only the exact verified synchronous
+MySQLi role as a confined observation. Acceptance still requires the live
+transition, preserved descriptor after a rejected rebind, reassigned slots,
+mode-specific result values, and exact capture and descriptor release in
+both installed build modes.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
