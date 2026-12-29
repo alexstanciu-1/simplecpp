@@ -276,3 +276,35 @@ five match calls in each mode. The observer was outside the ordinary SDK
 build and is excluded from all archive and dynamic dependency counts.
 This establishes actual engine use for one service-free path. Other
 Regex shapes and service-backed modules remain outside this link witness.
+
+## Native worker and cooperative scheduler attribution
+
+The worker-selected Core and Wide SDKs at `fdd8e3b99` verified all 341 staged
+compiler inputs, the installed collection generation, and all package and
+archive pins. Core verified nine catalog entries and eight archive pins.
+Wide verified 23 catalog entries, 23 archive pins, and all 12 system
+companion roles in the isolated WSL dependency view. Both profiles select
+the same eight-member worker archive and two-member cooperative archive.
+
+The ordinary Wide launcher built four applications in Debug and Release
+with the same SDK selection. The literal control and cooperative-only
+witness print `42`. The unchanged R04 worker fixture prints
+`48|95|59|3`. The combined split-source worker and cooperative case prints
+`FR|9|5:9`. A linker map records actual archive member extraction.
+
+| Application | Worker members | Cooperative members | Application LLVM compile jobs |
+| --- | ---: | ---: | ---: |
+| Literal control | 0 of 8 | 0 of 2 | 4 |
+| Threaded worker batch | 6 of 8 | 0 of 2 | 4 |
+| Cooperative wait | 0 of 8 | 2 of 2 | 4 |
+| Combined | 6 of 8 | 2 of 2 | 5 |
+
+Only the worker cases import pthread create, join, mutex, and condition
+operations. Only the cooperative cases import `clock_nanosleep`. Libc is
+the sole direct dynamic dependency in all eight builds. The LLVM manifests
+exclude application native sources, helper calls, bindings, and fallback
+adapters. The literal application's link inputs contain neither scheduling
+archive.
+
+[Selected SDK inventory](/tmp/scpp-r2-alpha-fdd8.m1ap26u3/rt1-selected.json) ·
+[Link maps and import results](/tmp/scpp-r2-alpha-fdd8.m1ap26u3/rt1-link)
