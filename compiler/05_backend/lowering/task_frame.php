@@ -132,6 +132,12 @@ final class lowered_task_frame_plan
 				$this->places[$place->name] = $this->add_slot($place->type, 'construction', $slot->stride, $slot->alignment);
 				continue;
 			}
+			// A local dense integer vector uses the same compact owner as a captured or staged vector.
+			// Its existing lexical guards, not the frame input cleanup, retire its buffer.
+			if (!isset($buffer_records[$place->type]) && $record?->managed_value
+				&& array_keys($record->fields) === ['items'] && $record->physical_fields() === ['items' => ['i64', 32, 0]]) {
+				$buffer_records[$place->type] = ['fields' => ['i64'], 'bytes' => compact_buffer::bytes('i64')];
+			}
 			if (isset($buffer_records[$place->type])) {
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', $buffer_records[$place->type]['bytes']);
 				continue;
