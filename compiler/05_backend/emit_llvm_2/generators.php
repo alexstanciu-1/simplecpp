@@ -248,9 +248,10 @@ IR;
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 		}
 		$plan = $this->cursor_plan($name);
-		if ($generator->contract->weak_yield && array_any($generator->states, static fn(array $state): bool =>
-			array_any($state, static fn(mixed $step): bool => $step instanceof generator_owner_write
-				&& $step->activate === null && $step->source instanceof generator_operation))) {
+		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield;
+		if ($owner_writes && array_any($generator->states, static fn(array $state): bool =>
+			array_any($state, static fn(mixed $step): bool => ($step instanceof generator_owner_write
+				&& $step->activate === null || $step instanceof generator_owner_yield) && $step->source instanceof generator_operation))) {
 			$text .= "  %owner.stage = alloca ptr, align 8\n";
 		}
 		foreach ($plan->owners as $slot => $field) {
@@ -299,7 +300,7 @@ IR;
 					continue;
 				}
 				if ($step instanceof generator_owner_write) {
-					$text .= $generator->contract->weak_yield ? $this->cursor_local_owner_write($step, $name, $id)
+					$text .= $owner_writes ? $this->cursor_local_owner_write($step, $name, $id)
 						: $this->cursor_pin_receiver($name, $id, $step->activate);
 					continue;
 				}
@@ -322,13 +323,7 @@ IR;
 					$text .= "  %test.$id = icmp $step->predicate i64 $left, $right\n"
 						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
 				} elseif ($step instanceof generator_owner_yield) {
-					$slot = $step->source->slot;
-					$kind = $generator->contract->value_type;
-					$source = $slot === null ? new scalar_place('input', $kind) : new scalar_place("local.owner.$slot->index", $slot->kind->value);
-					$delivery = new lowered_owner_write(new scalar_place('out', $kind), owner_opcode::retain, $source, null, false);
-					$next = $i + 1;
-					$text .= $this->write_owner($delivery, "%yield.$id")
-						. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+					$text .= $this->cursor_owner_yield($step, $generator->contract, $id, $i + 1);
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
 					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);
@@ -521,8 +516,30 @@ IR;
 		return "value.$id";
 	}
 
+	/** Publish an independent owner only after observing the prepared helper's successful status. */
+	private function cursor_owner_yield(generator_owner_yield $step, lowered_cursor_contract $contract, string $id, int $next): string
+	{
+		$kind = $contract->value_type;
+		$out = new scalar_place('out', $kind);
+		$text = '';
+		$write = "%yield.$id";
+		if ($step->source instanceof generator_operation) {
+			$write = "%deliver.$id";
+			$stage = new scalar_place('owner.stage', $kind);
+			$text = $this->cursor_computed_value($step->source, $contract->name, $id, owner_output: $stage);
+			$delivery = new lowered_owner_write($out, owner_opcode::take, $stage, null, false);
+		} else {
+			$slot = $step->source->slot;
+			$source = $slot === null ? new scalar_place('input', $kind) : new scalar_place("local.owner.$slot->index", $slot->kind->value);
+			$delivery = new lowered_owner_write($out, owner_opcode::retain, $source, null, false);
+		}
+		return $text . $this->write_owner($delivery, $write)
+			. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+	}
+
 	/** Execute a prepared helper using only the verified addresses of its frame operands. */
-	private function cursor_computed_value(generator_operation $step, string $name, string $id, ?int $record_field /** uint32 */ = null): string
+	private function cursor_computed_value(generator_operation $step, string $name, string $id,
+		?int $record_field /** uint32 */ = null, ?scalar_place $owner_output = null): string
 	{
 		$signature = $step->signature;
 		$this->imports[$signature->name] = $signature;
@@ -531,7 +548,7 @@ IR;
 		$call = "%yield.$id";
 		$status = $layout->state($call);
 		$addresses = '';
-		$arguments = [];
+		$arguments = $owner_output === null ? [] : ['ptr ' . self::operand($owner_output)];
 		foreach ($step->arguments as $index => $slot) {
 			if ($slot instanceof generator_record_guard) {
 				if ($record_field === null || $index !== 0) throw new \LogicException('Unqualified cursor record operand');
@@ -618,7 +635,8 @@ IR;
 	/** Activate or replace a local only after acquiring the selected shared owner. */
 	private function cursor_local_owner_write(generator_owner_write $step, string $name, string $id): string
 	{
-		$slot = new scalar_place("local.owner.{$step->target->index}", 'shared');
+		$target = $step->target;
+		$slot = $target === null ? new scalar_place('input', 'weak') : new scalar_place("local.owner.$target->index", $target->kind->value);
 		$source = $step->source;
 		$initialize = $step->activate !== null;
 		$text = '';
@@ -626,7 +644,7 @@ IR;
 			$write = new lowered_owner_write($slot, owner_opcode::empty, null, null, $initialize);
 			$text .= $this->write_owner($write, "%owner.$id");
 		} elseif ($source instanceof generator_owner_value) {
-			$input = new scalar_place('input', 'shared');
+			$input = new scalar_place('input', $slot->type);
 			if ($source->require) {
 				$text .= "  %required.$id = load ptr, ptr %input\n  %present.$id = icmp ne ptr %required.$id, null\n"
 					. $this->cursor_guard("%present.$id", 'ownership_empty_access', $name, $id);
@@ -634,14 +652,8 @@ IR;
 			$write = new lowered_owner_write($slot, owner_opcode::retain, $input, null, $initialize);
 			$text .= $this->write_owner($write, "%owner.$id");
 		} else {
-			$signature = $source->signature;
-			$this->imports[$signature->name] = $signature;
-			$target = $this->function_address($signature);
-			$status = "%owner.$id";
-			$staged = $initialize ? $slot : new scalar_place('owner.stage', 'shared');
-			$text .= "  $status = call i64 $target(ptr %$staged->name)\n  $status.failed = icmp ne i64 $status, 0\n"
-				. "  br i1 $status.failed, label %owner.fail.$id, label %owner.ok.$id\nowner.fail.$id:\n"
-				. $this->cursor_fail($name, $id, $status) . "owner.ok.$id:\n";
+			$staged = $initialize ? $slot : new scalar_place('owner.stage', $slot->type);
+			$text .= $this->cursor_computed_value($source, $name, $id, owner_output: $staged);
 			if (!$initialize) {
 				$write = new lowered_owner_write($slot, owner_opcode::take, $staged, null, false);
 				$text .= $this->write_owner($write, "%owner.commit.$id");
