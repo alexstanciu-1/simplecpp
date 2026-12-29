@@ -78,6 +78,19 @@ final class lowered_task_frame_plan
 				$this->places["capture.$index"] = $this->add_slot($type, 'capture', count($record->fields) * 8);
 			} else $this->places["capture.$index"] = $this->add_slot('i64', 'capture');
 		}
+		// Producer pending returns and caller staging use the same verified compact owner.
+		foreach ([$body->signature, ...array_values($body->signatures)] as $signature) {
+			if (!$signature->staged_task_vector) continue;
+			$record = $body->layouts[$signature->output] ?? null;
+			$physical = $record?->physical_fields();
+			if (!$record?->managed_value || ($physical !== ['items' => ['i64', 32, 0]]
+				&& $physical !== ['items' => ['string', 32, 0]])) {
+				throw new \LogicException('Unqualified cooperative compact vector result layout');
+			}
+			$owner = $record->buffer_slot('items');
+			$buffer_records[$signature->output] = ['fields' => [compact_buffer::provider($owner)],
+				'bytes' => compact_buffer::bytes($owner)];
+		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
 			if ($record?->checked_result_service === 'authored-result-nullable-int') {

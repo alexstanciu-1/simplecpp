@@ -1,0 +1,49 @@
+function show_words(const vector<string> &$words):void {
+    echo $words[0], "|";
+}
+
+async function suspend_caller(bool $replace):void {
+    $words vector<string> = ["heap-backed prior vector destination"];
+    try {
+        $words = await relay_words($replace);
+    } catch (Exception $error) {
+        echo $error->get_message(), "|";
+    } finally {
+        echo "C|";
+        show_words($words);
+    }
+}
+
+async function suspend_integer():void {
+    $in vector<int> = [2];
+    $v vector<int> = await list_int($in);
+    echo $v[0], "|", $in[0], "|";
+    await list_text(false);
+}
+
+$mode = count(cli_arguments()) - 1;
+if ($mode < 2) {
+    await suspend_caller($mode === 1);
+    return 0;
+}
+if ($mode === 6) {
+    await suspend_integer();
+    return 0;
+}
+if ($mode === 2) {
+    $in vector<int> = [2];
+    $v vector<int> = async_wait(list_int($in));
+    echo $v[0], "|", $in[0], "|";
+    async_wait(list_text(false));
+    return 0;
+}
+$words vector<string> = ["heap-backed prior vector destination"];
+try {
+    if ($mode === 5) $words = async_wait(relay_words(false));
+    else $words = async_wait(list_text($mode === 4));
+} catch (Exception $error) {
+    echo $error->get_message(), "|";
+} finally {
+    echo "C|";
+    show_words($words);
+}

@@ -246,7 +246,7 @@ IR;
 	private function direct_word_task(scalar_signature $s): bool
 	{
 		return $s->async && (($s->output === 'i64' && !$s->task_slot)
-			|| ($s->direct_task_staging() && ($s->staged_task_scalar || $s->staged_task_record || $s->staged_task_owner
+			|| ($s->direct_task_staging() && ($s->staged_task_scalar || $s->staged_task_record || $s->staged_task_vector || $s->staged_task_owner
 				|| in_array($s->output, ['unique', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string'], true))));
 	}
 
