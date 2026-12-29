@@ -459,3 +459,17 @@ proposed for release. See [R05](r05_results.md),
   public attachments and compare them with the approved digests.
   [Release procedure](../../git_workflow_release_procedure.md) ·
   [Active source workflow](../../../.github/workflows/active-source.yml)
+
+### Composed notice-qualified SDKs
+
+At `17afb6171abe1e29df1e51425fbb26cb91535327`, both fresh SDKs passed
+43 extracted R05 workflow calls and reproduced identical bytes on
+repeat packaging with `--require-notices`. The Wide package contains
+five verified notice and receipt files. The explicit input,
+discovery and negative notice controls passed on that SDK. The
+composed Core and Wide archive SHA-256 values are
+`ba649e371da807fadbec8f56365b3365831168f854d520e92f85239dde5f88f2`
+and `49b9a324794f2e8640aec09eb264857da99cd4752375b6ec29770d63995645a1`.
+These are local candidate artifacts for the reviewed pin.
+[Core receipt](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/package-core/distribution.json)
+· [Wide receipt](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/package-wide/distribution.json)

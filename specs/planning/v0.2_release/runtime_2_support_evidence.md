@@ -987,3 +987,24 @@ application C++ compilation or fallback. Both SDK inventories were
 unchanged after the replay.
 [Composed cursor and cross-source reports](/tmp/scpp-r2-temporary-cursor-joined.K7McuPN9)
 · [Frozen comparison and allocation logs](/tmp/scpp-r2-h02-temporary-text-projection.9KJeBGUD)
+
+### Keyed text field delivery and the complete generic record fixture
+
+At `17afb6171abe1e29df1e51425fbb26cb91535327`, installed Wide
+Debug and Release passed the keyed cursor qualifier. The producer
+stages the text key, evaluates the value, and publishes the pair after
+both succeed. The isolated `fbce63ebf` producer matches both frozen
+preview backends. Its injected heap-key copy denial preserves the
+caller's earlier key and value, skips value evaluation and retires the
+owner once. The unchanged H02 fixture reaches `frame_expired_key`.
+[Composed keyed cursor evidence](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/keyed-wide)
+· [Frozen keyed comparator and allocator replay](/tmp/scpp-r2-h02-keyed-fields.GJLC7JqW)
+
+The freshly installed Core and Wide SDKs on the same pin ran the full
+unchanged generic record source, including appended `composed.inc`,
+from source and detached archives in Debug and Release. All four
+buffer diagnostics reached their language catch. Derived and foreign
+controls, a detached library with an internal catch, an earlier
+compatible Dict archive, counted allocation failures and warm artifact
+recovery passed. Each SDK matched 342 compiler inputs before and after
+the replay. [Checked buffer evidence](runtime_2_checked_buffer_bounds.md)
