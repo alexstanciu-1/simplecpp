@@ -360,6 +360,30 @@ rejects both `result_or_false<?int>` controls, and still matches thirteen
 of eighteen original denials per mode. Both SDK fingerprints remain
 unchanged. [Paired installed and preview observations](/tmp/scpp-r2-alpha-h04-gate.JCAABisS)
 
+### Focused H01 peer and numeric parity on `a2888372e`
+
+The installed Wide stage verified all 341 compiler and generator inputs
+against `a2888372e18deb32e1044673978529009a215a2d`. Its catalog is
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+The original [peer fixture](../../../compiler/tests/compiler_capabilities/release/horizontal_peers.phs)
+exited 0 with exact stdout `Rok` and empty stderr in Debug and Release.
+The original [numeric fixture](../../../compiler/tests/compiler_capabilities/numeric_payloads.phs)
+and its Python source matched the default output
+`LRLRnan|inf|-inf|-0|-0|0|-0|0`. The original 27-argument overflow case
+exited 1 with stdout `LR2` and stderr `power_overflow` followed by a
+newline. Both frozen native previews matched all three observations.
+
+Installed LLVM 2 manifests had no application native sources or adapters.
+Both products selected the verified fields archive
+`57d32da9c34c998e8abe0f63d54b8971fb81f557ad51d72c7509ee1e3d09485e`.
+The peer binary had only libc as a dynamic dependency. The numeric binary
+used libc and libm. The full H01 row remains open.
+
+[SDK attestation](/tmp/scpp-r2-h01-peers.jfxRIxRJ/stage.json) ·
+[Installed replay](/tmp/scpp-r2-h01-peers.jfxRIxRJ/final-installed.log) ·
+[Native C++ comparison](/tmp/scpp-r2-h01-peers.jfxRIxRJ/cpp.log) ·
+[Native LLVM comparison](/tmp/scpp-r2-h01-peers.jfxRIxRJ/llvm.log)
+
 ### H04 source-only false sentinel publication on `9d5eb7312`
 
 The Runtime 2 compiler catalog now admits the exact authored
