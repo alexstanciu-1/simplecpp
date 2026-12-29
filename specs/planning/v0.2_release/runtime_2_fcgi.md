@@ -89,3 +89,48 @@ an injected listen denial and socket cleanup, a poll failure followed by
 successful use of the listener in `finally`, and interrupted poll with
 ordinary absence and retry. The occupied file keeps its original bytes.
 The exact fixed-message predecessor still links under the new launcher.
+
+## Hosted R05 replay at `25f016463`
+
+A private Wide SDK copy verified all 342 compiler inputs byte-for-byte at
+`25f016463b5b342443a12756f85503520b0f69da`, with compiler input digest
+`e8caec29da9816103cc84f9e9bf2eb6e5323b67a487d8ab18b657c392fd00b8d`
+and catalog digest
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+The selected FastCGI publication was
+`302ea46e2fbf9063438ea294784ae0b18523e5718df85632fb26ff449c135e5c`,
+with the same native archive `d17520177c507f754dc20bbba45767d4c2ec31bc15e292bbae4ceb78fc5c252b`
+and the installed fields archive.
+
+The unchanged qualifier passed under the ordinary installed launcher in
+Debug and Release with provider sources detached. Both modes emitted LLVM
+IR and linked the verified FastCGI and fields archives with `libfcgi.so.0`
+and `libc.so.6`. The application manifests had no native or support
+sources and no adapters. Both modes passed binary request and response,
+oversize, abandon, fault and cleanup cases. The installed selection also
+rejected a tampered interface and built after restoring the generation.
+
+A follow-up used the same executable for the missing and recovered service
+cases. The `cgi-fcgi` client returned status 2 while the private socket was
+absent. After starting the application, the same path served all four
+expected replies. The listener removed the socket at shutdown, and the
+next client attempt again failed with status 2. Both the executable and
+its LLVM manifest kept their original hashes in each mode.
+
+```bash
+SCPP_FCGI_INCLUDE="$LOCAL_PACKAGE_PAYLOAD/usr/include" XDEBUG_MODE=off \
+  python3 -B runtime_2/qualification/fcgi/check.py "$PRIVATE_WIDE_SDK" "$NEW_WORK"
+```
+
+The initial sandboxed run could build but received `Operation not permitted`
+when binding the disposable Unix socket. A run with permission to bind
+that local socket passed. The host supplied `libfcgi-bin` and `libfcgi0t64`
+version `2.4.2-2.1ubuntu0.24.04.1`. The qualifier used the header from a
+private extracted package only to build its C fault injector. The normal
+launcher and service recovery run required no FastCGI development package.
+The fresh receiving-OS replay of the release archive remains open.
+
+[SDK attestation](/tmp/scpp-r2-fastcgi-25f.Me8RLodJ/sdk-attestation.json) ·
+[Hosted qualifier](/tmp/scpp-r2-fastcgi-25f.Me8RLodJ/hosted.log) ·
+[Recovery driver](/tmp/scpp-r2-fastcgi-25f.Me8RLodJ/recovery.py) ·
+[Recovery log](/tmp/scpp-r2-fastcgi-25f.Me8RLodJ/recovery.log)
