@@ -11,6 +11,7 @@ from contextlib import chdir
 import hashlib
 import importlib
 import json
+import locale
 import os
 from pathlib import Path
 import runpy
@@ -57,8 +58,8 @@ def read_trace(path):
     return json.loads(path.read_bytes()) if path.is_file() else []
 
 
-def child_observe(name, program, output):
-    runtime, controls = corpus()
+def record_program_observations(program, output, invoke):
+    """Record each assertion driver's real executable exits and output bytes."""
     observed = []
     real_run = subprocess.run
 
@@ -69,33 +70,71 @@ def child_observe(name, program, output):
         kwargs.pop('capture_output', None)
         kwargs['stdout'] = kwargs['stderr'] = subprocess.PIPE
         check = kwargs.pop('check', False)
+        text = kwargs.pop('text', False)
+        universal = kwargs.pop('universal_newlines', False)
+        encoding, errors = kwargs.pop('encoding', None), kwargs.pop('errors', None)
+        text = text or universal or encoding is not None or errors is not None
+        if text:
+            encoding, errors = encoding or locale.getpreferredencoding(False), errors or 'strict'
+            if isinstance(kwargs.get('input'), str):
+                kwargs['input'] = kwargs['input'].encode(encoding, errors)
         result = real_run(command, *args, **kwargs)
         observed.append(dict(args=list(map(os.fsdecode, command[1:])), status=result.returncode,
                              stdout_hex=result.stdout.hex(), stderr_hex=result.stderr.hex()))
+        if text:
+            result.stdout, result.stderr = (stream.decode(encoding, errors).replace('\r\n', '\n').replace('\r', '\n')
+                                            for stream in (result.stdout, result.stderr))
         if check:
             result.check_returncode()
         return result
 
     try:
         with patch.object(subprocess, 'run', execute):
-            if name in runtime.CASES:
-                driver = original_driver(name)
-                with patch.object(sys, 'argv', [str(driver), '--case', name, '--check-program', str(program)]):
-                    try:
-                        runpy.run_path(str(driver), run_name='__main__')
-                    except SystemExit as error:
-                        if error.code not in (0, None):
-                            raise
-            else:
-                controls.observe(name, program, output.with_suffix('.cwd'))
+            invoke()
     finally:
         output.write_text(json.dumps(observed) + '\n')
     if not observed:
-        raise ValueError(f'The original {name} witness recorded no executions')
+        raise ValueError(f'The original witness recorded no executions of {program}')
+
+
+def child_observe(name, program, output):
+    runtime, controls = corpus()
+
+    def invoke():
+        if name not in runtime.CASES:
+            controls.observe(name, program, output.with_suffix('.cwd'))
+            return
+        driver = original_driver(name)
+        with patch.object(sys, 'argv', [str(driver), '--case', name, '--check-program', str(program)]):
+            try:
+                runpy.run_path(str(driver), run_name='__main__')
+            except SystemExit as error:
+                if error.code not in (0, None):
+                    raise
+
+    record_program_observations(program, output, invoke)
 
 
 def observe_command(name, program, output):
     return [sys.executable, '-Bu', __file__, 'observe', name, program, output]
+
+
+def observe_module_command(name, program, work):
+    return [sys.executable, '-Bu', __file__, 'observe-module', name, program, work]
+
+
+def observe_module(name, program, work):
+    """Use the original executable oracle with its files isolated from build output."""
+    corpus()
+    independent = importlib.import_module('independent_modules')
+    for module, case, _, oracle in independent.cases():
+        if f'{module}.{case}' == name and callable(oracle):
+            work.mkdir()
+            trial = work / 'program'
+            trial.symlink_to(program)
+            record_program_observations(program, work / 'trace.json', lambda: oracle(trial))
+            return
+    raise ValueError(f'No specialized original module oracle for {name}')
 
 
 def assert_reference(sdk, pin):
@@ -309,6 +348,10 @@ def main():
     observe.add_argument('name')
     observe.add_argument('program', type=Path)
     observe.add_argument('output', type=Path)
+    module = modes.add_parser('observe-module')
+    module.add_argument('name')
+    module.add_argument('program', type=Path)
+    module.add_argument('work', type=Path)
     args = parser.parse_args()
     if not __debug__:
         parser.error('Qualification needs enabled assertions')
@@ -317,8 +360,10 @@ def main():
         if set(args.case) - set(runtime.CASES + controls.CASES):
             parser.error('Unknown frozen P01 fixture')
         capture(args)
-    else:
+    elif args.mode == 'observe':
         child_observe(args.name, args.program.resolve(strict=True), args.output)
+    else:
+        observe_module(args.name, args.program.resolve(strict=True), args.work)
 
 
 if __name__ == '__main__':

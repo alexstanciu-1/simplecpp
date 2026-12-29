@@ -601,7 +601,7 @@ def flavor(ctx, row, profile):
     return results, []
 
 
-def differential(ctx, row, profile):
+def independent_modules(ctx, profile):
     import p01_differential
 
     independent = standard('independent_modules')
@@ -613,10 +613,9 @@ def differential(ctx, row, profile):
             results.append(ctx.case(name, [profile], None, state='unavailable', reason=f'Missing or invalid {module} package.',
                                     reference=origin))
             continue
-        if callable(expected):
-            results.append(ctx.case(name, [profile], None, state='unavailable',
-                                    reason='This module probe needs its specialized environment and callback oracle.', reference=origin))
-            continue
+        if module == 'process' and name == 'fragments':
+            worker = 'compiler/host/fragment_worker.php'
+            source = source.replace(str(ROOT / worker), str(ctx.stages[profile] / worker))
         files = {'main.phs': source}
         if name == 'sentinels':
             files.update(independent.mysqli.HELPERS)
@@ -624,8 +623,29 @@ def differential(ctx, row, profile):
         manifest = dict(name='app', entry='main.phs', general_api=True, sources=list(files),
                         dependencies={'runtime': {'modules': [module]}})
         app = ctx.app(f'module-{module}-{name}', files, manifest)
+        label = f'{module}.{name}'
         for mode in MODES:
-            results.append(ctx.execute(f'{module}.{name}', profile, mode, app, one_output(expected), reference=origin))
+            if not callable(expected):
+                results.append(ctx.execute(label, profile, mode, app, one_output(expected), reference=origin,
+                                           exit_status_oracle=expected == ''))
+                continue
+            try:
+                program, artifacts = ctx.build(label, profile, mode, app)
+                trial = app / f'oracle-{mode}'
+                observed, log = ctx.command(label + '-original-oracle', p01_differential.observe_module_command(
+                    label, program, trial), cwd=app)
+                results.append(ctx.case(label, [profile], mode, state='observed' if observed.returncode == 0 else 'failed',
+                                        oracle_status=observed.returncode, log=log, artifacts=artifacts, reference=origin,
+                                        traces=p01_differential.read_trace(trial / 'trace.json')))
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                results.append(ctx.case(label, [profile], mode, state='failed', reason=str(error), reference=origin))
+    return results
+
+
+def differential(ctx, row, profile):
+    import p01_differential
+
+    results = independent_modules(ctx, profile)
     results.extend(p01_differential.offline(ctx, profile))
     for service in ('curl', 'mysqli', 'fcgi'):
         reason = None
