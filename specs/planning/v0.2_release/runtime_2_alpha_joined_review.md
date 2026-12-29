@@ -2803,8 +2803,14 @@ release inventories remain open.
   modes with the provider sources absent. Each mode passed 64 counted
   allocation denials and preserved the three prior buffers. This witness
   copies the prior batch and leaves source IDs absent. The broader selector
-  surface and remaining codec shapes are open. The approved producer-local
-  typed source ID reader has a separate qualification slice.
+  surface and remaining codec shapes are open. At `b02649861`, the authored
+  producer-local reader passed installed Debug and Release. Two occurrences
+  of the same owner returned `0`, a distinct equal-valued owner returned
+  `29`, and an unregistered owner returned absence. Each mode preserved
+  rows, cells, and sequences on a reader throw and 77 allocation denials,
+  with successful retry and zero tracked live allocations. The detached
+  JSON control still returned absent source IDs. Archive callbacks are
+  deferred. [Selector identity evidence](../runtime_2_selector_occurrence_rows.md)
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. At `368792a74` the
   detached `SparseProbe<int,int>` archive passed the joined installed
@@ -2826,8 +2832,11 @@ release inventories remain open.
   [support evidence index](runtime_2_support_evidence.md). The installed
   runner routes all 19 rows and retains missing evidence explicitly. Focused
   replay found compile failures in the original E01 and E06 witnesses at
-  `a6d05c4b0`. Hosted Wide smoke passes. Clean-host dependency discovery and
-  deployment remain open.
+  `a6d05c4b0`. Joined P01 and G03/G04 adapters now run focused subsets.
+  P01 has two native-positive build gaps and one installed-only regex
+  failure. G03 rejects the original `methods/same/plus/int8` case. E01 and
+  E06 remain assigned to the capability audit. Hosted Wide smoke passes.
+  Clean-host dependency discovery and deployment remain open.
 - Freeze a single candidate for the full release replay, including retained
   frontend artifacts, the RT1 native inventory, reliability and sanitizer
   runs, performance dispositions, and switch and rollback rehearsal. The
