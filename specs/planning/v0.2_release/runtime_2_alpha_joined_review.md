@@ -2840,7 +2840,7 @@ release inventories remain open.
   with successful retry and zero tracked live allocations. The detached
   JSON control still returned absent source IDs. Archive callbacks are
   deferred. [Selector identity evidence](../runtime_2_selector_occurrence_rows.md)
-  The detached shallow Invoice projection at `8263770ae` uses
+  The detached shallow Invoice projection at `d44bd8938` uses
   `inline-readonly-projection-v2` for typed nullable fields and the empty
   `DeliveryNote` child. Debug and Release each matched 12 native selected
   encodes and 12 checked failures. The authored traversal and row binder
