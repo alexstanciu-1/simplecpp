@@ -422,16 +422,18 @@ trait Lowered_Carriers
 				$this->function->instructions[] = new lowered_string_format($out, 'int64', $word);
 				return;
 			}
-			if ($this->split_sentinel($type)) {
-				if ($formatter !== null) {
-					if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
-					$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
-					return;
-				}
-				if (in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
-					$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
-					return;
-				}
+			$split_sentinel = $this->split_sentinel($type);
+			if ($split_sentinel && $formatter !== null) {
+				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
+				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
+				return;
+			}
+			$nullable_scalar = $type instanceof nullable_type_definition
+				&& ($input === type_int64::instance() || self::word_scalar($input));
+			if (($split_sentinel || $nullable_scalar)
+				&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
+				$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
+				return;
 			}
 			if ($target === type_int64::instance() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
 				$this->function->store($out, $word);
