@@ -170,7 +170,14 @@ final class Library_Build
 			foreach ($session->library_services as $name => $uses) {
 				if ($uses === null) throw new \RuntimeException("Republish $name with physical service requirements");
 				$required = new Runtime_Requirements();
-				foreach ($uses as $role) $required->need($role);
+				foreach ($uses as $role) {
+					if ($session->runtime_2 && !isset($services[$role])
+						&& in_array($role, [Library_Query::FLOAT_FORMAT, Runtime_Requirements::JSON_PUBLICATION_FLOAT], true)) {
+						// Report a missing or damaged provider receipt before reporting an absent formatter.
+						Llvm2_Target::text();
+					}
+					$required->need($role);
+				}
 				$required->validate($services, "library $name", $session->runtime_2 ? 'runtime_2' : 'the scalar bootstrap SDK');
 			}
 		}

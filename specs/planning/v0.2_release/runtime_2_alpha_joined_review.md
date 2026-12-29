@@ -2653,6 +2653,44 @@ UI initialization. The ordinary host still needs its own desktop
 prerequisites for a clean-host qualification.
 [Wide selection qualifier](../../../runtime_2/qualification/wide_selection/check.py)
 
+
+The relocated Core SDK also passes the unchanged eight-mode managed async
+fixture and the six-mode heap-backed `result<string>` fixture in both build
+modes. Direct `async_wait` and relayed `await` deliver 72 counted bytes,
+including 24 NULs. Host probes confirm the real waits, including the wait in
+`finally`. Returned failure, a throwing `finally`, and an injected wait
+failure preserve the prior destination. LLVM verification passes and the
+applications link only libc as a dynamic dependency.
+[Installed cooperative qualifiers](../../../runtime_2/qualification/authored_scheduler/check_installed.py)
+
+The focused R04 replay activates the worker archive on a copy of the exact
+Core SDK. In both active and sleep modes, denying the second thread startup
+preserves the prior result and staged grants. Retry reuses the already started
+thread, and shutdown joins each started thread once. The after-join observer
+forces completion order 2, 1, 0 and propagates failure 0 by submission order.
+It releases failures 1 and 2 before selection and failure 0 after reporting.
+A denied 24-byte result allocation preserves `[99]` and the committed
+writes. ASan and UBSan pass with leak detection disabled in WSL. Worker
+publication `726a3850674dc54449e7beba3a79ee68bbfd3ce43f52b6e9f7223e0c9b4bcc03`
+uses archive `0f3e951db8c47e25a6eda71a988034970a4934137c81401a4451aa0639ab226f`.
+The qualifier verifies the full link closure, including the selected default
+fields archive, before building the observation executable.
+[Startup qualifier](../../../runtime_2/qualification/workers_threaded/check_batch.py) ·
+[After-join qualifier](../../../runtime_2/qualification/workers_threaded/check_join_delivery.py)
+
+
+The relocated R05 workflow initially stopped on both `05affcf99` SDKs
+when it removed the canonical text receipt. The launcher rejected execution
+but reported an unavailable query format service. Library preflight now
+checks the sealed text provider when a required text formatter is missing.
+The provider's own diagnostic reports a missing receipt before validation
+reports an individual missing formatter. The full relocated workflow driver
+then passed on both SDKs with the corrected compiler. It exercises ordinary
+project, source-file and stdin entry points, the four file flavors, source
+and detached libraries, the filesystem queue example, missing host tools,
+receipt and registry recovery, and `clean` preserving unrelated user files.
+[Relocated launcher workflow](../../../compiler/tests/compiler_capabilities/release/workflow.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
