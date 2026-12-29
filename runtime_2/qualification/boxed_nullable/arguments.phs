@@ -1,0 +1,30 @@
+function show_text(?string $value, int $suffix): string {
+    echo "C";
+    if ($value === null) return "absent";
+    return "[" . ($value ?? "missing") . "]:" . (string)$suffix;
+}
+function change(mixed &$value): int { echo "R"; $value="after"; return 7; }
+function later(): int { echo "L"; return 8; }
+function show_number(?int $value): int { return $value ?? -1; }
+function show_flag(?bool $value): int { if ($value === null) return -1; return (int)($value ?? false); }
+function checked_return(mixed $value): ?string { return $value; }
+$held mixed = "a heap-backed nullable argument\0with counted tail";
+$prior string = "prior";
+if (cli_argc() === 2) {
+    try { $prior = show_text(mixed_value(3), later()); }
+    finally { echo $prior; }
+    return 99;
+}
+echo show_text(mixed_value(0), later()), "|", show_text(mixed_value(1), later()), "|";
+echo show_text(dynamic_value(false), 0), "|", show_text(dynamic_value(true), 1), "|";
+echo show_text($held, change($held)), "|", (string)$held, "|";
+$for_number mixed = 0;
+$for_flag dynamic = false;
+echo show_number(mixed_value(0)), ":", show_number($for_number), ":", show_flag($for_flag);
+$mixed_text mixed = "typed";
+$plain string = $mixed_text;
+$nullable ?string = $mixed_text;
+$mixed_text = "replacement";
+$nullable = $mixed_text;
+if ($plain !== "typed" || ($nullable ?? "") !== "replacement" || (checked_return($mixed_text) ?? "") !== "replacement") return 61;
+return 0;

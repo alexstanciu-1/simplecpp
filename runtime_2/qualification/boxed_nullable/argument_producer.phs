@@ -1,0 +1,11 @@
+function mixed_value(int $kind): mixed {
+    echo "M";
+    if ($kind === 1) return "";
+    if ($kind === 3) return 7;
+    return null;
+}
+function dynamic_value(bool $present): dynamic {
+    echo "D";
+    if ($present) return "dynamic";
+    return null;
+}

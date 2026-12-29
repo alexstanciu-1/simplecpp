@@ -660,7 +660,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment, conversion_context::explicit_cast], true)) {
 			if (in_array($target, [type_bool::instance(), type_float64::instance(), type_int64::instance()], true)) return true;
 			if (self::integer_input($target)) return $context !== conversion_context::assignment;
-			if ($this->name === 'dynamic' && $target === type_string::instance()) return true;
+			if ($target === type_string::instance()) return true;
 		}
 		return in_array($target->name, type_registry::INLINE_BOXED_SCALARS['extraction'][$context->name] ?? [], true);
 	}

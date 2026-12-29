@@ -1392,23 +1392,44 @@ trait Lowered_Boxes
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination, $target->scalar_kind() === value_kind::floating);
 	}
 
-	/** A boxed null gives an absent nullable argument without extracting a Boolean. */
-	private function boxed_nullable_bool_argument(ast_expression $operand, inline_box_type_definition $type): scalar_place
+	/** A boxed null gives an absent nullable argument without extracting a scalar. */
+	private function boxed_nullable_word_argument(ast_expression $operand, inline_box_type_definition $type, type_definition $payload_type, string $layout): scalar_place
 	{
 		$box = $this->box_operand($operand);
-		$this->carrier_layout('ir_nullable_bool_t');
-		$out = $this->function->place('ir_nullable_bool_t');
+		$this->carrier_layout($layout);
+		$out = $this->function->place($layout);
 		$present = $this->function->field($out, 'present');
 		$payload = $this->function->field($out, 'payload');
 		$this->function->store($present, 0);
 		$this->function->store($payload, 0);
 		$this->begin_flow();
-		$value = $this->label('boxed_bool_present');
-		$done = $this->label('boxed_bool_ready');
+		$value = $this->label('boxed_word_present');
+		$done = $this->label('boxed_word_ready');
 		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $box), 0, $value, $done);
 		$this->function->instructions[] = $value;
-		$this->unbox_word($payload, type_bool::instance(), $type, $box, value_conversion::unbox_typed);
+		$this->unbox_word($payload, $payload_type, $type, $box, value_conversion::unbox_typed);
 		$this->function->store($present, 1);
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+		return $out;
+	}
+
+	/** Preserve boxed null at a nullable text parameter and transfer an acquired string on success. */
+	private function boxed_nullable_text_argument(ast_expression $operand, inline_box_type_definition $type): scalar_place
+	{
+		$box = $this->box_operand($operand);
+		$out = $this->native_value_slot('nullable_string');
+		$this->begin_flow();
+		$value = $this->label('boxed_text_present');
+		$done = $this->label('boxed_text_ready');
+		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $box), 0, $value, $done);
+		$this->function->instructions[] = $value;
+		$this->scoped(function () use ($out, $box) {
+			$text = $this->function->place('string');
+			$this->function->instructions[] = $this->checked_box_extraction($text, $box, value_kind::string, value_conversion::unbox_typed);
+			$this->guard_native_slot($text);
+			$this->function->define(scalar_opcode::nullable_take, [$out, $text]);
+		});
 		$this->jump($done);
 		$this->function->instructions[] = $done;
 		return $out;
