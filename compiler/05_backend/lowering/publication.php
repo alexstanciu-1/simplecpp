@@ -156,6 +156,9 @@ final class Lowering_Publication
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
 						$private_snapshot = $collection_frame && $capture_type instanceof record_type_definition
 							? $this->cursor_collection_kind($capture_type, $decl) : null;
+						if ($collection_frame && $type->admits_boxed_capture($decl, $capture, $capture_type)) {
+							$private_snapshot = cursor_snapshot_kind::boxed_values;
+						}
 						$borrowed_collection = $collection_frame && $capture_type instanceof shared_record_type_definition
 							&& $this->has_pinnable_collection_field($capture_type->payload, $decl);
 						$unit->requirements->require_at(($scalar_frame || $private_snapshot !== null || $borrowed_collection) ? 'scalar-generator' : 'generator', $decl);
@@ -185,6 +188,7 @@ final class Lowering_Publication
 								Scalar_Function_Lowering::native_integer_hash($input) === builtin_drop::hash_string => 'hash',
 								$scalar !== null => $scalar,
 								$input === type_string::instance() => 'string',
+								$private_snapshot === cursor_snapshot_kind::boxed_values => 'shared',
 								$input instanceof boxed_type_definition => $input->name,
 								$owner !== null => $owner->value,
 								lowered_cursor_contract::snapshot_type($input) !== null => 'shared',

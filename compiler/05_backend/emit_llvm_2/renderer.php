@@ -252,7 +252,7 @@ final class Llvm2_Renderer
 	}
 
 	/** Convert binary64 bits only after proving the requested integer range. */
-	private function float_to_integer(string $id, string $a, int $bits /** uint8 */, bool $signed): string
+	private function float_to_integer(string $id, string $a, int $bits /** uint8 */, bool $signed, ?\Closure $guard = null): string
 	{
 		// Exclude NaN and out-of-word values before fptosi. Narrow only after truncation toward zero.
 		$this->requirements->need('checked-word');
@@ -260,7 +260,7 @@ final class Llvm2_Renderer
 			. "  $id.lo = fcmp oge double $id.fp, 0xC3E0000000000000\n"
 			. "  $id.hi = fcmp olt double $id.fp, 0x43E0000000000000\n"
 			. "  $id.ok = and i1 $id.lo, $id.hi\n"
-			. $this->guard("$id.ok", 'integer_cast_out_of_range')
+			. ($guard === null ? $this->guard("$id.ok", 'integer_cast_out_of_range') : $guard("$id.ok", 'integer_cast_out_of_range'))
 			. "  $id = fptosi double $id.fp to i64\n";
 		return $text . ($bits === 64 ? '' : $this->bounds($id, $bits, $signed, false));
 	}

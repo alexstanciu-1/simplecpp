@@ -409,7 +409,8 @@ final class Function_Preparation
 					$start = $syntax->byte_start();
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
-				if ($parameter_type instanceof inline_box_type_definition && ($is_producer
+				if ($parameter_type instanceof inline_box_type_definition && (($is_producer
+					&& !($type instanceof generator_type_definition && $type->admits_boxed_capture($declaration, $parameter, $parameter_type)))
 					|| ($declaration->has_virtual_dispatch() && !self::boxed_dispatch_parameter($declaration, $parameter, $parameter_type)))) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Inline boxed scalar parameters require direct synchronous delivery');
 				}

@@ -1284,7 +1284,13 @@ final class Preparation
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
 		if ($source_type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
-			if ($source->flavor !== flavor::php || $suspended || !$statement->source_value instanceof ast_name_expression) {
+			$capture = $suspended && $statement->source_value instanceof ast_name_expression
+				? $statement->source_value->local_binding() : null;
+			$producer = $capture instanceof ast_parameter_declaration && $function instanceof ast_function_declaration
+				&& generator_type_definition::produces($function) && ($iterator = $function->return_type_def()) instanceof generator_type_definition
+				&& $iterator->admits_boxed_capture($function, $capture, $source_type)
+				&& $statement->value::class === ast_produced_binding::class && $statement->key === null && !$statement->keys_only;
+			if ($source->flavor !== flavor::php || ($suspended && !$producer) || !$statement->source_value instanceof ast_name_expression) {
 				throw new diagnostic($source, $statement->byte_start(), 'Private boxed table traversal requires a named synchronous PHP-flavor collection');
 			}
 			if (inline_box_type_definition::has_private_string_keys() && !inline_box_type_definition::has_private_owned_text()

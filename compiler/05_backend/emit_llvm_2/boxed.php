@@ -359,8 +359,10 @@ IR;
 	}
 
 	/** Use the normal checked integer conversion after testing the prepared tag actions. @param array<string,int> $tags */
-	private function inline_box_to_int(string $type, string $slot, string $id, array $tags /** array<string,int> */, bool $load = true): string
+	private function inline_box_to_int(string $type, string $slot, string $id, array $tags /** array<string,int> */, bool $load = true,
+		?\Closure $guard = null): string
 	{
+		$guard ??= $this->guard(...);
 		$actions = type_registry::INLINE_BOXED_SCALARS['casts'];
 		$float = array_search('floating_integer', $actions, true);
 		$bool = array_search('boolean_integer', $actions, true);
@@ -374,10 +376,10 @@ IR;
 			. "  $id.bool = icmp eq i64 $id.tag, {$tags[$bool]}\n"
 			. "  $id.integral = or i1 $id.int, $id.bool\n"
 			. "  $id.admitted = or i1 $id.integral, $id.float\n"
-			. $this->guard("$id.admitted", 'boxed_scalar_kind')
+			. $guard("$id.admitted", 'boxed_scalar_kind')
 			// A nonfloating payload feeds safe zero to the ordinary checked conversion.
 			. "  $id.bits = select i1 $id.float, i64 $id.word, i64 0\n"
-			. $this->float_to_integer("$id.truncated", "$id.bits", 64, true)
+			. $this->float_to_integer("$id.truncated", "$id.bits", 64, true, $guard)
 			. "  $id = select i1 $id.float, i64 $id.truncated, i64 $id.word\n";
 	}
 

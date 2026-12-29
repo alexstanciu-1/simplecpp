@@ -12,6 +12,7 @@ enum cursor_snapshot_kind
 	case dense_integer_vector;
 	case checked_integer_hash;
 	case checked_integer_sparse;
+	case boxed_values;
 }
 
 /** Capture storage and output types of a function-specific cursor. */
@@ -57,7 +58,8 @@ final class lowered_cursor_contract
 	public function snapshot_parameter(ast_function_declaration $producer): ?ast_parameter_declaration
 	{
 		$first = $producer->parameters[0] ?? null;
-		return $this->capture_type === 'shared' && $first !== null && self::snapshot_type($first->type_def()) !== null ? $first : null;
+		return $this->capture_type === 'shared' && $first !== null && ($this->private_snapshot === cursor_snapshot_kind::boxed_values
+			|| self::snapshot_type($first->type_def()) !== null) ? $first : null;
 	}
 
 	/** Use addressable parameter storage for multiple captures or a typed slot. */
@@ -80,6 +82,12 @@ final class lowered_cursor_contract
 	}
 
 	/** STATIC METHODS */
+	/** Use ordinary boxed field lifetime for the capture and the row reached by the cursor. */
+	public static function boxed_snapshot(string $kind): lowered_layout
+	{
+		return new lowered_layout('r_Q_cursor_' . $kind, ['items' => $kind, 'current' => $kind], managed_value: true);
+	}
+
 	/** Store standard collection records and native string vectors in private frame owners. */
 	public static function snapshot_type(type_definition $type): ?type_definition
 	{
@@ -478,7 +486,9 @@ final class lowered_generator
 	{
 		$fn->body()->require_prepared();
 		$state = [];
-		if ($snapshot = $this->contract->snapshot_parameter($fn)) $this->snapshots[spl_object_id($snapshot)] = $snapshot->type_def();
+		if ($this->contract->private_snapshot !== cursor_snapshot_kind::boxed_values && ($snapshot = $this->contract->snapshot_parameter($fn))) {
+			$this->snapshots[spl_object_id($snapshot)] = $snapshot->type_def();
+		}
 		foreach ($fn->parameters as $i => $parameter) {
 			$id = spl_object_id($parameter);
 			$type = $parameter->type_def();
@@ -728,6 +738,33 @@ final class lowered_generator
 			$this->states[$test->state] = [new generator_test($position, 'slt', $limit, $body, $end)];
 			$this->states[$check->state] = [new generator_jump($body, [])];
 		}
+		unset($this->loop_targets[$id]);
+	}
+
+	/** The table owns iteration order. Save its initial bound and reload its current rows at each resume.
+	 * @param array<int,object|int> $state */
+	private function boxed_collection_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations,
+		array &$state, int $live): void
+	{
+		$kind = $capture->type_def()->name;
+		$position = $this->temporary_word();
+		$limit = $this->temporary_word();
+		$state[] = new generator_word_write($position, 0);
+		$state[] = new generator_word_write($limit, new generator_boxed_limit($kind));
+		$advance = new generator_target($live);
+		$advance->state = count($this->states) + 1;
+		$this->goto_state($state, $advance, $live);
+		$body = new generator_target($live);
+		$body->state = $advance->state + 1;
+		$end = new generator_target($live);
+		$this->end_state($state, new generator_boxed_advance($kind, $position, $limit, $body, $end));
+		$this->boxed_element = $s->value;
+		$id = spl_object_id($s);
+		$this->loop_targets[$id] = [$end, $advance];
+		$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $live);
+		$this->goto_state($state, $advance, $inner);
+		$end->state = count($this->states);
+		$this->boxed_element = null;
 		unset($this->loop_targets[$id]);
 	}
 
@@ -994,6 +1031,12 @@ final class lowered_generator
 				&& $s->value::class === ast_produced_binding::class && !$s->keys_only && $s->conversion === value_conversion::identity) {
 				$this->field_collection_loop($s, $src, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $element === null
+				&& $this->contract->private_snapshot === cursor_snapshot_kind::boxed_values && $capture !== null
+				&& $s->source_value instanceof ast_name_expression && $s->source_value->local_binding() === $capture
+				&& $s->value::class === ast_produced_binding::class && $s->destination === $s->value
+				&& $s->key === null && !$s->keys_only && $s->conversion === value_conversion::identity) {
+				$this->boxed_collection_loop($s, $capture, $declarations, $state, $live);
+			} elseif ($s instanceof ast_foreach_statement && $element === null
 				&& $s->value::class === ast_produced_binding::class
 				&& ($s->conversion === value_conversion::identity || ($s->conversion === value_conversion::unbox_assignment
 					&& $s->destination->type_def() === type_int64::instance() && Scalar_Function_Lowering::box_kind($s->source_value->type_def()) !== null))) {
@@ -1253,8 +1296,12 @@ final class lowered_generator
 			if ($step instanceof generator_owner_write && $this->collection_pin($step->target) && $step->activate !== null
 				&& ($this->locals[$step->activate - 1] ?? null) === $step->target
 				&& $step->source instanceof generator_owner_value && $step->source->slot === null && $step->source->require) continue;
+			if ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values && $step instanceof generator_boxed_advance
+				&& $this->collection_word_slot($step->position) && $this->collection_word_slot($step->limit)) continue;
 			if ($step instanceof generator_key && !$step->format_integer && $this->collection_word($step->value)) continue;
-			if ($step instanceof generator_word_write && $this->collection_word_slot($step->slot) && $this->collection_word($step->value)) continue;
+			if ($step instanceof generator_word_write && $this->collection_word_slot($step->slot)
+				&& ($this->collection_word($step->value) || ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values
+					&& $step->value instanceof generator_boxed_limit))) continue;
 			if ($step instanceof generator_test && $this->collection_word($step->left) && $this->collection_word($step->right)) continue;
 			if ($this->collection_word($step) || ($step instanceof generator_operation && $this->collection_operation($step))) continue;
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
@@ -1277,6 +1324,8 @@ final class lowered_generator
 	private function collection_word(mixed $value): bool
 	{
 		return is_int($value) || $this->collection_word_slot($value)
+			|| ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values
+				&& $value instanceof generator_box_integer && !$value->assignment && !$value->temporary)
 			|| ($value instanceof generator_operation && !$value->signature->void && $this->collection_operation($value))
 			|| ($value instanceof generator_word_binary && in_array($value->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
 				&& $this->collection_word($value->left) && $this->collection_word($value->right));
@@ -1433,6 +1482,10 @@ trait Lowered_Cursors
 			$name = 'r_Q_cursor_' . $kind->value;
 			return $this->function->layouts[$name] ??= new lowered_layout($name, ['items' => $kind->value], managed_value: true);
 		}
+		if ($type instanceof inline_box_type_definition) {
+			$layout = lowered_cursor_contract::boxed_snapshot($type->name);
+			return $this->function->layouts[$layout->name] ??= $layout;
+		}
 		$name = $this->carrier_name($type) ?? throw new \LogicException('Unqualified cursor snapshot');
 		$this->carrier_layout($name);
 		return $this->function->layouts[$name];
@@ -1453,6 +1506,8 @@ trait Lowered_Cursors
 		elseif ($type instanceof vector_type_definition) {
 			$input = $this->vector_address($source, vector_storage_kind::of($type));
 			$this->copy_field($layout, 'items', $this->function->field($stage, 'items'), $input);
+		} elseif ($type instanceof inline_box_type_definition) {
+			$this->copy_field($layout, 'items', $this->function->field($stage, 'items'), $this->box_operand($source));
 		} else $this->write_direct_carrier($stage, $source, $conversion);
 		$this->register_owned_layout($layout);
 		$owner = $this->function->place('shared');

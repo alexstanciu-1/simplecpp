@@ -202,7 +202,9 @@ IR;
 					$text .= "  store i64 $value, ptr %local.word.{$step->slot->index}\n";
 					continue;
 				}
-				if ($step instanceof generator_jump) {
+				if ($step instanceof generator_boxed_advance) {
+					$text .= $this->cursor_boxed_advance($step, $name, $id);
+				} elseif ($step instanceof generator_jump) {
 					$text .= $this->cursor_jump($step, $name, $id);
 				} elseif ($step instanceof generator_test) {
 					$left = $this->cursor_local_word($step->left, $name, "left.$id", $text);
@@ -212,7 +214,7 @@ IR;
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
 					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);
-				} elseif ($step instanceof generator_word_slot || $step instanceof generator_word_binary) {
+				} elseif ($step instanceof generator_word_slot || $step instanceof generator_word_binary || $step instanceof generator_box_integer) {
 					$value = $this->cursor_local_word($step, $name, "yield.$id", $text);
 					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
 				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
@@ -251,9 +253,24 @@ IR;
 	}
 
 	/** Render an already qualified word expression in its prepared evaluation order. */
-	private function cursor_local_word(int|generator_word_slot|generator_word_binary|generator_operation $value, string $name, string $id, string &$text): string
+	private function cursor_local_word(int|generator_word_slot|generator_word_binary|generator_operation|generator_box_integer|generator_boxed_limit $value,
+		string $name, string $id, string &$text): string
 	{
 		if (is_int($value)) return (string)$value;
+		if ($value instanceof generator_box_integer) {
+			$text .= $this->cursor_boxed_slot($value->kind, $id, 'current');
+			$guard = fn(string $valid, string $message): string => $this->cursor_guard($valid, $message, $name, substr($valid, 1));
+			$text .= $this->inline_box_to_int($this->inline_box_type($value->kind), "%box.slot.$id", "%word.$id",
+				type_registry::INLINE_BOXED_SCALARS['tags'], guard: $guard);
+			return "%word.$id";
+		}
+		if ($value instanceof generator_boxed_limit) {
+			$text .= $this->cursor_boxed_slot($value->kind, $id, 'items')
+				. "  %word.$id = call i64 @boxed.limit(ptr %box.slot.$id)\n"
+				. "  %valid.$id = icmp sge i64 %word.$id, 0\n"
+				. $this->cursor_guard("%valid.$id", 'boxed_expected_container', $name, $id);
+			return "%word.$id";
+		}
 		if ($value instanceof generator_operation) {
 			$text .= $this->cursor_computed_value($value, $name, $id);
 			return "%value.$id";
@@ -271,6 +288,37 @@ IR;
 			$text .= "  %word.$id = $op nsw i64 $left, $right\n";
 		}
 		return "%word.$id";
+	}
+
+	/** Project the stored box from the active frame's ordinary private snapshot. */
+	private function cursor_boxed_slot(string $kind, string $id, string $field): string
+	{
+		$this->private_boxed_tables();
+		$layout = lowered_cursor_contract::boxed_snapshot($kind);
+		$type = $this->record_type($layout);
+		return "  %box.owner.$id = load ptr, ptr %input\n"
+			. "  %box.payload.$id = getelementptr %control, ptr %box.owner.$id, i32 1\n"
+			. "  %box.slot.$id = getelementptr $type, ptr %box.payload.$id, i32 0, i32 {$layout->indices[$field]}\n";
+	}
+
+	private function cursor_boxed_advance(generator_boxed_advance $step, string $name, string $id): string
+	{
+		return $this->cursor_boxed_slot($step->kind, "$id.items", 'items')
+			. $this->cursor_boxed_slot($step->kind, "$id.current", 'current')
+			. "  %limit.$id = load i64, ptr %local.word.{$step->limit->index}\n"
+			. "  %ready.$id = call i64 @boxed.next(ptr %box.slot.$id.items, ptr %local.word.{$step->position->index}, i64 %limit.$id, ptr %box.slot.$id.current, ptr null)\n"
+			. "  %valid.$id = icmp sge i64 %ready.$id, 0\n"
+			. $this->cursor_guard("%valid.$id", 'boxed_expected_container', $name, $id)
+			. "  %reached.$id = icmp ne i64 %ready.$id, 0\n"
+			. "  br i1 %reached.$id, label %resume.{$step->body->state}, label %resume.{$step->end->state}\n";
+	}
+
+	private function cursor_guard(string $valid, string $message, string $name, string $id): string
+	{
+		$error = self::diagnostic($message);
+		return "  br i1 $valid, label %guard.ok.$id, label %guard.fail.$id\nguard.fail.$id:\n"
+			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
+			. $this->cursor_advance_failed($name, $id) . "guard.ok.$id:\n";
 	}
 
 	/** The byte check finishes before the yielded output or next resume index is published. */

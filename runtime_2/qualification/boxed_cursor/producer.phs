@@ -1,0 +1,10 @@
+function walk_mixed(mixed $items): Iterator<int> {
+	try {
+		foreach ($items as $item) { yield (int)$item; }
+	} finally { echo "m"; }
+}
+function walk_dynamic(dynamic $items): Iterator<int> {
+	try {
+		foreach ($items as $item) { yield (int)$item; }
+	} finally { echo "d"; }
+}

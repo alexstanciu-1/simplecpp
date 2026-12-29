@@ -49,13 +49,38 @@ observed stops on the selected installation.
 
 | Published surface | Observed stop |
 | --- | --- |
-| Remaining direct boxed operators | Same-family equality, ordering, numeric arithmetic and integer bitwise operators pass. The PHP concatenation expression and remaining operator rows still need separate replay. |
-| Dynamic member and storage variants | Computed indexed compounds and updates pass through local and instance-field storage. Named static default-null declarations, reads and whole-value assignment pass. Computed static writes and named member compounds still need focused qualification. |
-| Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
+| Direct boxed operators | The published direct operator fixture, including counted-string concatenation, passes with the ordinary numeric grant. PHP boxed concatenation assignment also matches the preview. |
+| Dynamic member and storage variants | Computed indexed compounds and updates pass through local and instance-field storage. Named static default-null declarations, reads, whole-value assignment and computed static writes have focused qualification. |
+| Vector-to-box casts | Explicit scalar and record vector casts are qualified. Both preview backends and the packed installation deny explicit nested vector boxing at the inner vector element type. |
 | Non-null boxed static initializer and dynamic namespace global | The existing preparation gates deny these forms. |
 
 Full frozen semantic, performance, and failure qualification remain promotion
 gates.
+
+## Boxed integer cursor captures
+
+The packed-history SDK admits a PHP-flavor integer iterator producer with one
+required by-value `mixed` or `dynamic` parameter and value-only traversal of
+that parameter. A private shared snapshot owns the capture and the reached
+boxed row using the ordinary boxed field lifetime. Mixed copies preserve
+their value across caller mutation. Dynamic aliases continue sharing live
+rows, bounded by the initial extent. Row conversion completes before the
+caller's destination changes. Early close, exhaustion and failed advance
+drain active producer cleanup before releasing the capture.
+
+The frozen `boxed_delivery` source runs with its ordinary numeric grant.
+Run `python3 -B runtime_2/qualification/boxed_cursor/check.py RELOCATED_SDK NEW_WORK_DIRECTORY`
+for both installed modes, cross-source lifetime and diagnostic traces,
+compiler edit and recovery, exact archive checks and counted failure
+cleanup. The focused traces agree with both preview backends, including
+the caller's previous value and both `finally` effects after failure.
+The qualified signature is limited to this value-only integer producer.
+The relocated stage used compiler inventory
+`f99f1e0b11b98e8658bea0cfe85e4ce70f818551a4f4b0a7e19713c7c2d7a2ec`
+and its ambient fields interface
+`41d64af1b1e5794712f27a9ef030bf1faa9e2e2047d76319b95dddc6d212d58a`.
+The stock catalog still admits ordinary integer cursors, and the previous
+materialized catalog still denies boxed producer parameters.
 
 ## Checked boxed scalar extraction
 
