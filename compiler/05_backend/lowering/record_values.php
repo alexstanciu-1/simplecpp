@@ -392,6 +392,10 @@ trait Lowered_Record_Values
 			? $this->function->place($this->declarations->layout($type, $this->function)->name)
 			: $this->record_slot($type);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
+		elseif ($source instanceof ast_cast_expression && $source->conversion() === value_conversion::identity
+			&& $source->operand->checked_result?->payload_type === $type && $type->declaration->archive_owner === 'runtime-json-document') {
+			$this->scoped(fn() => $this->copy_record($slot, $this->checked_record_payload($source->operand), fresh: true));
+		}
 		elseif ($source instanceof ast_call_expression) {
 			$this->scoped(function () use ($source, $slot) {
 				if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);

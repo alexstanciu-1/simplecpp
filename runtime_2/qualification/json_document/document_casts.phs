@@ -1,0 +1,41 @@
+function parse_value(const string &$text): json_document {
+    $detail ?json_parse_error = null;
+    return (json_document)json_document_parse($text, $detail);
+}
+
+function cast_member(const json_node &$root, const string &$key, int &$calls): json_node {
+    ++$calls;
+    return (json_node)json_node_member($root, $key);
+}
+
+$args = cli_arguments();
+$calls = 0;
+$detail ?json_parse_error = null;
+$text string = '{"value":73}';
+$doc = parse_value($text);
+$root json_node = (json_node)json_document_root($doc);
+$key string = "value";
+$prior = cast_member($root, $key, $calls);
+if (count($args) < 2) {
+    $value int = json_node_int($prior);
+    echo $value, "|", $calls;
+    return 0;
+}
+try {
+    try {
+        if ($args[1] === "document") {
+            $doc = (json_document)json_document_parse('{"a":0,"a":1}', $detail);
+        } else {
+            $missing string = "missing";
+            $prior = cast_member($root, $missing, $calls);
+        }
+    } finally {
+        $retained_tree json_node = (json_node)json_document_root($doc);
+        $retained_leaf json_node = (json_node)json_node_member($retained_tree, "value");
+        $from_document int = json_node_int($retained_leaf);
+        $from_node int = json_node_int($prior);
+        echo $from_document, "|", $from_node, "|", $calls;
+        if ($detail !== null) { echo "|", $detail->category; }
+    }
+} catch (Exception $failure) { echo "|unexpected catch"; }
+return 1;

@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path)
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
+parser.add_argument('--native-casts', type=Path)
 parser.add_argument('--sanitize', action='store_true')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
@@ -27,15 +28,21 @@ def run(*command, code=0, diagnostic=b''):
     return seen.stdout
 
 
-app = work/'customer'
-app.mkdir()
-units = {'main.phs': 'document_public_main.phs', 'owner.phs': 'document_public_owner.phs'}
-for target, source in units.items():
-    shutil.copyfile(here/source, app/target)
-(app/'module.json').write_text(json.dumps({
-    'name': 'json_document_check', 'general_api': True, 'sources': list(units),
-    'dependencies': {'runtime': {'modules': ['json']}},
-}))
+def project(name, units):
+    app = work/name
+    app.mkdir()
+    for target, source in units.items():
+        shutil.copyfile(here/source, app/target)
+    (app/'module.json').write_text(json.dumps({
+        'name':name, 'general_api':True, 'sources':list(units),
+        'dependencies':{'runtime':{'modules':['json']}},
+    }))
+    return app
+
+
+app = project('json_document_check', {'main.phs':'document_public_main.phs', 'owner.phs':'document_public_owner.phs'})
+casts = project('json_document_casts', {'main.phs':'document_casts.phs'})
+elements = project('json_document_elements', {'main.phs':'document_elements.phs'})
 catalog = stage/'runtime_2/module.json'
 original = json.loads(catalog.read_bytes())
 assert 'json' in original['modules'] and 'json-document' not in original['modules']
@@ -53,10 +60,21 @@ if args.native:
     assert run(args.native.resolve()) == b'verified'
 
 
-def build(mode):
+def check_casts(exe):
+    assert run(exe) == b'73|1'
+    for mode, stdout in (('node', b'73|73|2'), ('document', b'73|73|1|duplicate_key')):
+        seen = sp.run([exe, mode], cwd=work, capture_output=True, timeout=15)
+        assert (seen.returncode, seen.stdout, seen.stderr) == (1, stdout, b'carrier_no_value\n'), seen
+
+
+if args.native_casts:
+    check_casts(args.native_casts.resolve())
+
+
+def build(mode, project=app):
     options = ['--release'] if mode == 'release' else []
-    exe = Path(run(launcher, 'build', *options, app).decode().strip())
-    generated = app/'.scpp'/mode/'compiler/generated'
+    exe = Path(run(launcher, 'build', *options, project).decode().strip())
+    generated = project/'.scpp'/mode/'compiler/generated'
     manifest = json.loads((generated/'llvm-manifest.json').read_bytes())
     assert manifest['format'] == 'scpp-llvm-text-v1', manifest
     assert not any(manifest.get(k) for k in ('native_sources', 'support_sources', 'helper_calls', 'bindings')), manifest
@@ -64,10 +82,11 @@ def build(mode):
     ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
     assert '%r_json_document = type { ptr }' in ir and '%r_json_node = type { ptr, i64 }' in ir
     assert '%r_json_parse_error = type { [3 x i64], i64, [3 x i64] }' in ir
-    assert all('@' + role['symbol'] in ir for role in meta['functions'].values())
+    if project == app:
+        assert all('@' + role['symbol'] in ir for role in meta['functions'].values())
     linked = run('readelf', '-d', exe)
     assert b'[libc.so.6]' in linked and b'libc++' not in linked and b'libstdc++' not in linked
-    assert run(exe) == b'verified'
+    return exe
 
 
 sources = [stage/'json', stage/'json-document-build/source']
@@ -76,15 +95,17 @@ detached.mkdir()
 try:
     for source in sources:
         source.rename(detached/source.name)
-    build('debug')
-    build('release')
+    for mode in ('debug', 'release'):
+        assert run(build(mode)) == b'verified'
+        check_casts(build(mode, casts))
+        assert run(build(mode, elements)) == b'73|41|2|0'
     saved = archive.read_bytes()
     try:
         archive.write_bytes(b'damaged archive')
         run(launcher, 'build', app, code=1, diagnostic=b'runtime-json-document')
     finally:
         archive.write_bytes(saved)
-    build('debug')
+    assert run(build('debug')) == b'verified'
 finally:
     for source in sources:
         moved = detached/source.name

@@ -1,0 +1,27 @@
+function index_once(int &$calls): int { ++$calls; return 0; }
+function remove_nodes(vector<json_node> &$nodes): int { $nodes->clear(); return 0; }
+
+function retained_nodes(): vector<json_node> {
+    $detail ?json_parse_error = null;
+    $doc json_document = (json_document)json_document_parse('{"array":[73,29]}', $detail);
+    $root json_node = (json_node)json_document_root($doc);
+    $nodes vector<json_node> = [(json_node)json_node_member($root, "array")];
+    return move($nodes);
+}
+
+$detail ?json_parse_error = null;
+$docs vector<json_document> = [(json_document)json_document_parse('{"value":41}', $detail)];
+$doc = $docs[0];
+$docs->clear();
+$root json_node = (json_node)json_document_root($doc);
+$map hash<json_node,int> = [0 => (json_node)json_node_member($root, "value")];
+$doc = (json_document)json_document_parse("[]", $detail);
+$root = (json_node)json_document_root($doc);
+$nodes = retained_nodes();
+$calls = 0;
+$first json_node = (json_node)json_node_at($nodes[index_once($calls)], remove_nodes($nodes));
+$second = $map[index_once($calls)];
+$map->clear();
+$a int = json_node_int($first);
+$b int = json_node_int($second);
+echo $a, "|", $b, "|", $calls, "|", count($nodes);

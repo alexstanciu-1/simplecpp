@@ -3077,7 +3077,10 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_cast_expression) {
-			$type = Type_Resolution::resolve($syntax->type_reference, watcher: $this->owner);
+			$written = $syntax->type_reference;
+			$type = $syntax->lexical_root()->type_availability->has_json_document_value($written->name)
+				? Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies)
+				: Type_Resolution::resolve($written, watcher: $this->owner);
 			$this->value($syntax->operand, $initializing, destination: $type instanceof boxed_type_definition ? $type : null);
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
