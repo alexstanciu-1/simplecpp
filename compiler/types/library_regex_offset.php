@@ -147,6 +147,12 @@ final class Library_Regex_Offset
 		return $file;
 	}
 
+	/** Only the verified imported capture cells may initialize implicitly inside an enclosing record. */
+	public static function has_inline_default(record_type_definition $type): bool
+	{
+		return isset(self::$installed[$type->declaration]);
+	}
+
 	/** @param array<string,ast_file_node> $nominal */
 	public static function installed_element(array $nominal, string $name = self::NAME): ?type_definition
 	{

@@ -901,10 +901,11 @@ final class record_type_definition extends inheritable_type_definition implement
 		return false;
 	}
 
-	/** An enclosing record can initialize a verified inert field without calling a constructor. */
+	/** An enclosing record can initialize a verified provider default without calling a constructor. */
 	public function requires_inline_field_initializer(): bool
 	{
-		return $this->requires_constructor_inputs() && !Library_Opaque_Record::has_inert_inline_default($this);
+		return $this->requires_constructor_inputs() && !Library_Opaque_Record::has_inert_inline_default($this)
+			&& !Library_Regex_Offset::has_inline_default($this);
 	}
 
 	/** A concrete allocation must stay un-lockable through its entire constructor chain. */

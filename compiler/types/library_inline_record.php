@@ -217,7 +217,9 @@ final class Library_Inline_Record
 		if ($module === 'runtime-json-document' && $name === self::JSON_PARSE_ERROR && $row !== self::JSON_PARSE_ERROR_HEADER) throw $invalid;
 		$sequence = self::json_sequence_stage($module, $name);
 		if ($sequence && $row !== self::JSON_STAGE_HEADER) throw $invalid;
+		$regex_offset = $module === Library_Regex_Offset::OWNER && $name === Library_Regex_Offset::NAME;
 		$nullable_offset = $module === Library_Regex_Offset::OWNER && $name === Library_Regex_Offset::NULLABLE_NAME;
+		if ($regex_offset && $row !== Library_Regex_Offset::HEADER) throw $invalid;
 		if ($nullable_offset && ($row !== Library_Regex_Offset::NULLABLE_HEADER
 			|| nullable_type_definition::reserved_layout('nullable_string') === null)) throw $invalid;
 		$types = match (true) {
@@ -239,7 +241,8 @@ final class Library_Inline_Record
 			}
 			if (!is_string($key) || isset($fields[$key]) || !is_string($type) || !isset($types[$type])) throw $invalid;
 			$managed = $managed || $type !== 'int64';
-			$fields[$key] = 'public readonly ' . $types[$type] . ' $' . Library_Record::identifier($key) . ';';
+			$default = ($regex_offset || $nullable_offset) && $key === 'byte_offset' ? ' = -1' : '';
+			$fields[$key] = 'public readonly ' . $types[$type] . ' $' . Library_Record::identifier($key) . $default . ';';
 		}
 		if (($storage === self::MANAGED_STORAGE) !== $managed) throw $invalid;
 		$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
