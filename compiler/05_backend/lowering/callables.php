@@ -543,6 +543,7 @@ trait Lowered_Closures
 		sort($kinds);
 		return in_array($kinds, [
 			['vector<int64>'],
+			['vector<string>'],
 			['hash<string,string>', 'vector<string>'],
 			['hash<string,string>', 'vector<int64>'],
 		], true);

@@ -459,8 +459,6 @@ echo "ok";
 try { $text=$alias(9); }
 finally { echo "K",$text; }
 ''', 1, 'FKoriginal output', 'sequence_index_out_of_range\n')
-        build('$labels vector<string>=["a"]; $f function<string(int)>=fn($i)=>$labels[$i];',
-              reject='Unavailable runtime service: closures')
         source.write_text('''function make_reader():function<string(int)> {
     $labels vector<int>=[17,36];
     $details hash<string,string>=["a"=>"captured text beyond inline storage:","b"=>"another saved entry"];
@@ -510,6 +508,29 @@ unset($again);
         # After the source exists, acquire the environment and then the captured compact owner.
         verify_rollback(name, (3, 4), 'B', 'BF17|-36')
         case('escaping_single_integer_vector_reader_failure', setup + '''
+try {$text=$alias(9);}
+finally {echo "K",$text;}
+''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
+        source.write_text('''function make_reader():function<string(int)> {
+    $labels vector<string>=["first heap-backed text abcdefghijklmnop\\0tail", "second heap-backed text abcdefghijklmnop"];
+    echo "B";
+    $reader function<string(int)>=fn($i)=>$labels[$i];
+    $labels[0]="replaced";
+    $labels->clear();
+    echo "F";
+    return $reader;
+}
+''')
+        name = 'escaping_single_text_vector_reader'
+        success = 'BFfirst heap-backed text abcdefghijklmnop\0tail|second heap-backed text abcdefghijklmnop'
+        case(name, setup + '''$again=$alias;
+unset($alias);
+echo $again(0),"|",$again(1);
+unset($again);
+''', out=success)
+        # Fail environment allocation, vector storage, and each separately copied text value.
+        verify_rollback(name, (7, 8, 9, 10), 'B', success)
+        case('escaping_single_text_vector_reader_failure', setup + '''
 try {$text=$alias(9);}
 finally {echo "K",$text;}
 ''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
