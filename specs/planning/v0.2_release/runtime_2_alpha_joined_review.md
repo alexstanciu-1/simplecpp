@@ -3372,6 +3372,35 @@ replay was active with 118 mode observations and no mismatches at this
 checkpoint. Performance waits for an explicit full-report review and a
 quiet host.
 
+### Open G03 scratch reservation on `0ae4d6a1a`
+
+A focused late G03 sample on exact `0ae4d6a1a` passed seven of eight
+selected cases in each build mode. The original
+`table_words/memberEntries_snapshot/LargeTag,string` fixture failed before
+linking with `runtime_2 shared scratch exceeds frame budget: Duo::probe`.
+The focused G04 slice passed four original denials and their four
+positive neighbors in each mode. [Late projection report](/tmp/scpp-r2-0ae-late-projections.AeTXQVcM/replay/report.json)
+
+The follow-up selected eight `memberEntries_snapshot` cases crossing
+`int8`, `bool`, `SignedTag` and `LargeTag` with integer or string keys.
+All eight and `memberEntries_revisit/LargeTag,string` fail with the same
+diagnostic in both build modes. `memberEntries_walk/LargeTag,string`
+matches in both modes. [Snapshot neighborhood report](/tmp/scpp-r2-0ae-snapshot-neighbors.GaHqp5ID/replay/report.json)
+
+The source's mutable by-value result and the acquired iteration value
+are simultaneously live. Preparation reserves one descriptor-sized
+snapshot for the binder. Lowering forwards both values with that same
+binder descriptor. LLVM 2 charges the prepared 1,952-byte limit twice
+and rejects its 3,904-byte reservation under the 2,048-byte shared
+frame limit. The actual `LargeTag` stride is four bytes. The repair
+must account for both live slots while preserving the approved bounded
+stack and checked heap staging behavior. [Exact diagnostic trace](/tmp/scpp-r2-scratch-budget.9Gr3veF7/debug.stderr)
+
+The live dev002 serial run had observed 218 matching G03 executions out
+of 10,116 at its checkpoint. The late WSL failures belong to the same
+product pin. Performance and promotion remain held while the original
+failure is fixed and the candidate is qualified again.
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
