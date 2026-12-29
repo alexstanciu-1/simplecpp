@@ -471,7 +471,7 @@ final class compilation_session
 				'element_access'=>true, 'writable_iteration'=>true,
 				'projection'=>[
 					'values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'copied_lookup_payloads'=>['string'],
-					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position', 'live_has', 'live_count'],
+					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position', 'live_has', 'live_count', 'cache_position', 'cache_limit', 'cache_ordinal', 'cache_next'],
 				],
 				'operations'=>[
 					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],

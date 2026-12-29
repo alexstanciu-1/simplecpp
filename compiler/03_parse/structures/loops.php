@@ -144,6 +144,14 @@ enum iteration_delivery
 	case borrowed_write;
 }
 
+/** The cache seeks after a stable ordinal and reads the selected dense position's ordinal. */
+final class weak_cache_cursor_plan
+{
+	public function __construct(public private(set) ast_collection_call $seek, public private(set) ast_collection_call $ordinal)
+	{
+	}
+}
+
 /** Traversal owns its source, produced bindings and braced body. */
 final class ast_foreach_statement extends ast_repeating_statement
 {
@@ -166,6 +174,7 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) ?ast_collection_call $key_call = null;
 	/** Prepared fact: checked search returning the next live physical index plus one, or zero. */
 	public private(set) ?ast_collection_call $sparse_next = null;
+	public private(set) ?weak_cache_cursor_plan $cache_cursor = null;
 	/** Prepared fact: ordinary delivery into a pre-existing binding. */
 	public private(set) ?ast_assignment_statement $delivery = null;
 
@@ -192,13 +201,15 @@ final class ast_foreach_statement extends ast_repeating_statement
 
 	/** METHODS */
 	/** Reset and publish the prepared calls used by this traversal generation. */
-	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key, ?ast_collection_call $sparse_next = null): void
+	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key, ?ast_collection_call $sparse_next = null,
+		?weak_cache_cursor_plan $cache_cursor = null): void
 	{
 		$this->mode = $this->value instanceof ast_writable_element ? iteration_delivery::borrowed_write : iteration_delivery::owned;
 		$this->limit_call = $limit;
 		$this->item_call = $item;
 		$this->key_call = $key;
 		$this->sparse_next = $sparse_next;
+		$this->cache_cursor = $cache_cursor;
 		$this->delivery = null;
 	}
 

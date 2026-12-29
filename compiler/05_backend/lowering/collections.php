@@ -1500,6 +1500,25 @@ trait Lowered_Collections
 		return $next;
 	}
 
+	/** Seek a live dense row by logical order, then enforce the original cursor cutoff. @return array{int|string,int|string} */
+	private function checked_cache_next(weak_cache_cursor_plan $plan, string $previous, int|string $extent,
+		lowered_label $body, lowered_label $end): array
+	{
+		$this->locals[spl_object_id($plan->seek->arguments[0])] = $previous;
+		$selected = $this->value($plan->seek);
+		$found = $this->label('cache_found');
+		$this->function->instructions[] = new lowered_branch('sgt', $selected, 0, $found, $end);
+		$this->function->instructions[] = $found;
+		$index = $this->function->define(scalar_opcode::subtract, [$selected, 1]);
+		$this->locals[spl_object_id($plan->ordinal->arguments[0])] = $index;
+		$next = $this->value($plan->ordinal);
+		$ordered = $this->label('cache_ordered');
+		$this->function->instructions[] = new lowered_branch('sgt', $next, $previous, $ordered, $end);
+		$this->function->instructions[] = $ordered;
+		$this->function->instructions[] = new lowered_branch('sle', $next, $extent, $body, $end);
+		return [$index, $next];
+	}
+
 	/** Cap visits at the initial count and recheck the live prefix after each body. */
 	private function bounded_collection_loop(ast_expression $source, ?ast_call_expression $limit, ast_node $loop,
 		\Closure $visit, ?\Closure $after_source = null): void
@@ -1530,20 +1549,22 @@ trait Lowered_Collections
 		$body = $this->label('item');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$advance = $loop instanceof ast_foreach_statement ? $loop->sparse_next : null;
+		$cache = $loop instanceof ast_foreach_statement ? $loop->cache_cursor : null;
 		$this->function->instructions[] = $test;
-		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end, $advance) {
+		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end, $advance, $cache) {
 			$index = $this->function->load($position);
 			$extent = $extent instanceof scalar_place ? $this->function->load($extent) : $extent;
 			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check ?? $body, $end);
 			$next = null;
 			if ($limit) {
 				$this->function->instructions[] = $check;
-				if ($advance) $next = $this->checked_sparse_next($advance, $limit, $index, $extent, $body, $end);
+				if ($cache) [$index, $next] = $this->checked_cache_next($cache, $index, $extent, $body, $end);
+				elseif ($advance) $next = $this->checked_sparse_next($advance, $limit, $index, $extent, $body, $end);
 				else $this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
 			}
 			$this->function->instructions[] = $body;
 			if ($next === null) $next = $this->function->define(scalar_opcode::add, [$index, 1]);
-			else $index = $this->function->define(scalar_opcode::subtract, [$next, 1]);
+			elseif ($advance) $index = $this->function->define(scalar_opcode::subtract, [$next, 1]);
 			$this->function->store($position, $next);
 			$visit($index, $owner, $end);
 		});

@@ -473,7 +473,9 @@ final class Preparation
 				$roles = Collection_Roles::mask($type);
 				if ($statement::class === ast_index_assignment::class && ($roles & (Generic_Capabilities::INSERT | Generic_Capabilities::REPLACE))) {
 					if ($prepared_root !== null) $this->prepare_projection($receiver);
-					$this->collection_call($statement, $receiver, ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace', [$statement->index, $statement->value]);
+					$method = $type instanceof record_type_definition && $type->application?->weak_cache
+						? 'cache_put' : (($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace');
+					$this->collection_call($statement, $receiver, $method, [$statement->index, $statement->value]);
 				} else {
 					if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
 						throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
@@ -1348,7 +1350,7 @@ final class Preparation
 			$position->attach($statement);
 			$second = new ast_collection_position($input->start, $input->end);
 			$second->attach($statement);
-			$limit = $this->collection_call($statement, $input, 'size', []);
+			$limit = $this->collection_call($statement, $input, $weak_cache ? 'cache_limit' : 'size', []);
 			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
 			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
 			if (generator_type_definition::produces($function)) {
@@ -1358,7 +1360,17 @@ final class Preparation
 					}
 				}
 			}
-			$statement->traversal($limit, $item, $key);
+			$cursor = null;
+			if ($weak_cache) {
+				$after = new ast_collection_position($input->start, $input->end);
+				$after->attach($statement);
+				$selected = new ast_collection_position($input->start, $input->end);
+				$selected->attach($statement);
+				$cursor = new weak_cache_cursor_plan(
+					$this->collection_call($statement, $input, 'cache_next', [$after]),
+					$this->collection_call($statement, $input, 'cache_ordinal', [$selected]));
+			}
+			$statement->traversal($limit, $item, $key, cache_cursor: $cursor);
 		}
 		$python = $source->flavor === flavor::python;
 		$paired = $python && $statement->key !== null;
@@ -4980,7 +4992,8 @@ final class Preparation
 			default => Type_Resolution::nullable_value($value),
 		};
 		if (!$result) throw new diagnostic($site->source(), $site->byte_start(), 'No optional lookup for ' . $value->diagnostic_name());
-		$probe = new ast_collection_call($site->start, $site->end, 'position', token_kind::member, [$key], $receiver);
+		$probe = new ast_collection_call($site->start, $site->end, $application->weak_cache ? 'cache_position' : 'position',
+			token_kind::member, [$key], $receiver);
 		$probe->attach($site);
 		$this->call($probe, $initializing);
 		$index = new ast_collection_position($site->start, $site->end);
@@ -4993,7 +5006,7 @@ final class Preparation
 		if ($application->weak_cache) {
 			$erase_position = new ast_collection_position($site->start, $site->end);
 			$erase_position->attach($site);
-			$erase = new ast_collection_call($site->start, $site->end, 'remove_position', token_kind::member, [$erase_position], $receiver);
+			$erase = new ast_collection_call($site->start, $site->end, 'cache_remove', token_kind::member, [$erase_position], $receiver);
 			$erase->attach($site);
 			$this->call($erase, $initializing);
 		}
@@ -5194,7 +5207,8 @@ final class Preparation
 								}
 							}
 							$provider = $receiver instanceof ast_this_expression && $call->lexical_root()->type_availability->source_collection === 'hash';
-							if (!$provider && ($record->application?->weak_cache || in_array($name, ['live_has', 'live_count', 'live_prune', 'remove_position'], true))) {
+							if (!$provider && ($record->application?->weak_cache || str_starts_with($name, 'cache_')
+								|| in_array($name, ['live_has', 'live_count', 'live_prune', 'reserve_storage', 'put_storage', 'remove_position'], true))) {
 								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
 							}
 						}
@@ -6979,7 +6993,8 @@ final class Preparation
 			}
 			$value = $keyed ? $entry->value : $entry;
 			if ($prepare !== null) $prepare($value, $element);
-			self::initializer_call($literal, $keyed ? 'insert_initial' : 'append', $keyed ? [$entry->key, $value] : [$value],
+			$method = $type->application->weak_cache ? 'cache_insert_initial' : ($keyed ? 'insert_initial' : 'append');
+			self::initializer_call($literal, $method, $keyed ? [$entry->key, $value] : [$value],
 				$symbols, $watcher, $dependencies, $tail === null ? null : [$tail[$position]]);
 		}
 	}
