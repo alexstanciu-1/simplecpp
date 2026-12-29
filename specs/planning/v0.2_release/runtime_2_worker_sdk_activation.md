@@ -117,3 +117,24 @@ relocated SDK.
 [Cooperative damage control](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/cooperative.log) ·
 [App alias control](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/alias.log) ·
 [Comparison driver](/tmp/scpp-r2-worker-sdk-activation.JytpCGM4/verify.py)
+
+## Composed Core worker replay at 0de41e4d1
+
+A fresh Core SDK installed with `--threaded-workers` on
+`0de41e4d1162db2248e1e8b5f6e975d86b0ae034` matched all 342 compiler
+inputs and selected worker publication
+`b2d6a18c4883f3d30afd447fe80501ea6597e998ec7b94ad7932ef451e76d5cf`.
+The ordinary launcher passed Debug and Release active and sleep
+checks. It validated the worker archive on demand and recovered after
+missing and damaged archive tests. Worker-free applications and an
+ordinary source dependency also passed that selection replay.
+
+The separate installed join probe completed workers in order 2, 1, 0
+under both wait policies. It released failures 1 and 2 before selecting
+submission 0 and released that error after reporting. Injecting the
+24-byte result allocation failure after join preserved the prior
+destination and left completed segment writes visible. The same
+observations passed with ASan and UBSan using the disposable observer.
+[SDK attestation](/tmp/scpp-r2-workers-0de.1dFWazwh/selected.json)
+· [Launcher selection evidence](/tmp/scpp-r2-workers-0de.1dFWazwh/selection)
+· [Instrumented join artifacts](/tmp/scpp-r2-workers-0de.1dFWazwh/join-delivery-sanitized)

@@ -1172,3 +1172,14 @@ both Wide modes with `Unavailable runtime service: closures`. The
 same input executes four verified paths in Preview. This is a
 confirmed owned callback build gap.
 [Paired Regex report](/tmp/scpp-r2-key-argument-joined.cAnjLnAC/p01-regex-paired/report.json)
+
+### Focused arity, edit recovery and collection access at 0de41e4d1
+
+The installed runner attested 342 compiler inputs per SDK at
+`0de41e4d1162db2248e1e8b5f6e975d86b0ae034`. G01 passed all 14
+observations and G02 passed all 30, covering generated declarations,
+warm rejection, restoration and fresh builds. E05 passed all 42
+nested collection access observations on the published profile. The
+SDK inventories stayed unchanged.
+[Arity and edit replay](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/freeze-arity/report.json)
+· [E05 collection access replay](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/freeze-e05/report.json)
