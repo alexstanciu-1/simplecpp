@@ -50,7 +50,6 @@ observed stops on the selected installation.
 | Published surface | Observed stop |
 | --- | --- |
 | Other direct boxed arithmetic and comparisons | The published bitwise and shift fixture passes. Addition, ordering and other direct operator rows still need separate replay. |
-| `boxed_conversions.py` | The workload reaches boxing of a nullable `int16` at line 148. Checked extraction and scalar family conversion are qualified below. |
 | Computed dynamic write variants | Plain named and computed access passed. Compounds, updates and named static storage still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
@@ -100,10 +99,8 @@ The [focused qualifier](../../runtime_2/qualification/boxed_implicit/family_chec
 replays five native cases in installed Debug and Release. It covers both
 cast directions, retained counted text, signed zero, single evaluation,
 and empty and nested container failures that preserve the destination
-and its aliases. The unchanged conversion workload advances to its typed
-Boolean line. A prefix ending immediately before that line matches all
-four native outcomes in both installed modes, including the original
-scalar round trip and container failure. A detached ordinary archive selected publication
+and its aliases. The family conversion control matches all four outcomes of the native
+prefix, including the scalar round trip and original container failure. A detached ordinary archive selected publication
 `72aacac3193c97b06a5484d26973849d9ca1196793073a7ac9e67f151f3f2a6a`
 with producer archive
 `2d7754b523b2d7e22dbf62dd3bf2eae2e46e399daeeaa3bb56749efa5e172177`.
@@ -126,9 +123,29 @@ compares nine native outcomes in installed Debug and Release. It checks
 one operand evaluation, failure cleanup, preserved destination values and
 the distinction between nullable absence and present false. The original
 conversion program's prefix through its Boolean and keyed-numeric rows
-matches all four native outcomes in both modes. The full unchanged program
-still gates nullable carrier-to-box input. Runtime packages, physical
-layouts and diagnostic numbers are unchanged.
+matches all four native outcomes in both modes. The subsequent nullable
+input qualifier replays the full unchanged program. Runtime packages,
+physical layouts and diagnostic numbers are unchanged.
+
+## PHP nullable scalar input
+
+The packed-history SDK validates nullable input against the existing PHP
+implicit payload rules and the destination's scalar domain. The common
+lowerer evaluates the carrier once. A missing carrier produces boxed null.
+A present scalar uses its verified split slot or nullable text layout, then
+uses the ordinary boxing operation. Counted text is copied from the live
+carrier only after presence succeeds. The existing box and carrier layouts
+remain unchanged.
+
+The [qualifier](../../runtime_2/qualification/boxed_nullable/check.py)
+replays all four unchanged `boxed_conversions.py` outcomes in installed
+Debug and Release. The cross-source native comparison covers signed narrow
+values, false, signed zero, present empty and absent text, counted binary
+text, replacement and boxing at call and return boundaries. All six
+allocation denials leave zero live blocks. Failures before replacement
+preserve the previous mixed value. The unchanged `boxed_key_coalesce`
+fixture also matches all three native preview outcomes in both modes,
+including absent, empty and binary nullable values inside keyed literals.
 
 ## Standalone boxed Elements
 

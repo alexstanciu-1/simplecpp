@@ -1303,6 +1303,21 @@ reuse checked int64 operations. Both detached qualification archives deny
 an older same-layout SDK that lacks the corresponding diagnostic service.
 [Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
 
+Through `df29425aa`, the packed-history SDK matches native for the full
+published boxed scalar conversions and key/coalescing fixtures. Typed
+Boolean extraction distinguishes a stored false value from an absent
+nullable argument. Carrier-to-box input preserves absence, signed zero,
+empty text and counted binary bytes. The allocation probe covers six
+failure positions through the installed compiler with zero live blocks.
+[Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md#php-nullable-scalar-input)
+
+On `3a7a78957`, the canonical PHP string catalog supplies the three
+`STR_PAD_*` constants through the existing integer resolver. The unchanged
+Point harness and direct padding checks match native in installed Debug
+and Release. Point runs both active and sleep waits. The padding checks
+include binary fill and both checked errors with the prior destination
+preserved. The stock canonical text and worker package pins reproduced.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
