@@ -5006,7 +5006,8 @@ final class Preparation
 		if ($application->weak_cache) {
 			$erase_position = new ast_collection_position($site->start, $site->end);
 			$erase_position->attach($site);
-			$erase = new ast_collection_call($site->start, $site->end, 'cache_remove', token_kind::member, [$erase_position], $receiver);
+			$method = $application->arguments[1] instanceof shared_record_type_definition ? 'cache_remove_owned_key' : 'cache_remove';
+			$erase = new ast_collection_call($site->start, $site->end, $method, token_kind::member, [$erase_position], $receiver);
 			$erase->attach($site);
 			$this->call($erase, $initializing);
 		}
@@ -5201,14 +5202,16 @@ final class Preparation
 								}
 								if ($name === 'prune_expired' && !$call->arguments) {
 									$this->require_weak_cache_write($call, $receiver);
-									$this->collection_call($call, $receiver, 'live_prune', [], $initializing);
+									$method = $record->application->arguments[1] instanceof shared_record_type_definition
+										? 'live_prune_owned_keys' : 'live_prune';
+									$this->collection_call($call, $receiver, $method, [], $initializing);
 									$call->settle_runtime(new runtime_function($name, [], type_int64::instance(), '', ''));
 									return;
 								}
 							}
 							$provider = $receiver instanceof ast_this_expression && $call->lexical_root()->type_availability->source_collection === 'hash';
 							if (!$provider && ($record->application?->weak_cache || str_starts_with($name, 'cache_')
-								|| in_array($name, ['live_has', 'live_count', 'live_prune', 'reserve_storage', 'put_storage', 'remove_position'], true))) {
+								|| in_array($name, ['live_has', 'live_count', 'live_prune', 'live_prune_owned_keys', 'reserve_storage', 'put_storage', 'remove_position', 'prune_storage'], true))) {
 								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
 							}
 						}

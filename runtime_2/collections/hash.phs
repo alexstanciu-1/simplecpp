@@ -230,12 +230,23 @@ data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertabl
         return $this->remove_position($i, false);
     }
 
-    public function live_prune():int {
+    public function live_prune():int { return $this->prune_storage(false); }
+    public function live_prune_owned_keys():int { return $this->prune_storage(true); }
+
+    public function prune_storage(bool $retain_key):int {
         $removed = 0;
         $i = 0;
         while ($i < $this->values->initialized_count()) {
             if (__runtime_weak_alive($this->values, $i) !== 0) {
                 $i = $i + 1;
+            } elseif ($retain_key) {
+                // A key destructor can prune other rows. Resume after this row's original ordinal.
+                $ordinal = $this->cache_ordinal($i);
+                $this->cache_remove_owned_key($i);
+                $removed = $removed + 1;
+                $next = $this->cache_next($ordinal);
+                if ($next === 0) { return $removed; }
+                $i = $next - 1;
             } else {
                 $this->cache_remove($i);
                 $removed = $removed + 1;
@@ -246,6 +257,12 @@ data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertabl
 
     // The verified provider consumes a selected position before it can escape.
     public function cache_remove(int $i):bool { return $this->remove_position($i, true); }
+
+    public function cache_remove_owned_key(int $i):bool {
+        // A shared key copy retains without allocating. Its destructor may reenter after unlink and retirement.
+        $retained_key = $this->keys->read_initialized($i);
+        return $this->remove_position($i, true);
+    }
 
     public function remove_position(int $i, bool $ordered):bool {
         $word = $i;
