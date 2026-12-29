@@ -87,7 +87,7 @@ IR;
 		// Owned staging is consumed only after frame allocation succeeds.
 		foreach ($s->inputs as $index => $mode) {
 			$kind = $plan->owned_inputs[$index] ?? null;
-			if ($kind === 'shared') {
+			if ($kind === 'shared' || $kind === 'unique') {
 				$slot = $plan->places["p$index"];
 				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
 					. "  %owner.$index = load ptr, ptr %p$index\n"
@@ -182,7 +182,7 @@ IR;
 		}
 		$inputs = '';
 		foreach (array_reverse($this->function->task_frame->owned_inputs, true) as $index => $kind) {
-			if ($kind === 'shared') {
+			if ($kind === 'shared' || $kind === 'unique') {
 				$inputs .= $this->reset_owner("%p$index", "%release.input.$index");
 			} else {
 				$ops = $kind === 'nullable_string' ? $this->nullable_ops($kind) : $this->text_ops();
@@ -253,6 +253,13 @@ IR;
 		$s = $step->callee;
 		if (!$this->direct_word_task($s) || $step->indirect !== null) {
 			throw new \LogicException('Unqualified async word call');
+		}
+		foreach ($s->owner_payloads as $index => $payload) {
+			if ($s->parameter_types[$index] !== 'unique') continue;
+			$argument = $step->arguments[$index];
+			if (!$argument instanceof scalar_place || $argument->type !== 'unique' || $argument->exact_owner?->direct) {
+				throw new \LogicException('Cooperative unique input requires a controlled owner slot');
+			}
 		}
 		$this->imports[$this->identity($s)] = $s;
 		$text = "  %$label.child = call " . $this->signature($s, $step->arguments, $step->result) . "\n"

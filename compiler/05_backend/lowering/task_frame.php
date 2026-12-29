@@ -36,11 +36,11 @@ final class lowered_task_frame_plan
 			if ($mode !== ($type === 'nullable_string' ? 'snapshot' : 'value'))
 				throw new \RuntimeException('Private direct task requires owned value parameters');
 			if (in_array($type, ['string', 'nullable_string'], true)
-				|| ($type === 'shared' && isset($body->signature->owner_payloads[$index]))) {
+				|| (in_array($type, ['shared', 'unique'], true) && isset($body->signature->owner_payloads[$index]))) {
 				[$kind, $bytes] = match ($type) {
 					'string' => ['text', lowered_slot_layout::TEXT_WORDS * 8],
 					'nullable_string' => ['nullable_text', type_registry::NULLABLE_STORAGE[$type]['size']],
-					'shared' => ['ptr', 8],
+					'shared', 'unique' => ['ptr', 8],
 				};
 				$this->places["p$index"] = $this->add_slot($kind, 'owned_input', $bytes);
 				$this->owned_inputs[$index] = $type;

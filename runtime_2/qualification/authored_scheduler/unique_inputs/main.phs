@@ -1,0 +1,22 @@
+function later(bool $fail, bool $abort):bool {
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+function closed_owner():int {
+    $closed unique<Captured> = new Captured();
+    $closed->id = 91;
+    return $closed->id;
+}
+$mode = cli_argc() - 1;
+if ($mode === 6) { echo closed_owner(), "|"; return 0; }
+$value unique<Captured> = new Captured();
+$value->id = 3;
+$prior = 42;
+$fail = $mode % 2 === 1;
+try {
+    if ($mode < 2 || $mode === 4)
+        $prior = async_wait(inspect_owner(move($value), later($fail, $mode === 4)));
+    else $prior = async_wait(relay_owner(move($value), later($fail, $mode === 5)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", $value === null ? "empty" : "live", "|";
