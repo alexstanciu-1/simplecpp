@@ -3659,6 +3659,35 @@ preserved the prior executables and manifests. The rollback recovered
 the prior Preview artifacts, and the supplied SDKs remained unchanged.
 [Promotion and rollback receipts](/tmp/scpp-r2-switch-9044.6HBfm3X9/verified-receipts.json)
 
+### Live 24-job replay and exact-pin checks
+
+The dev002 run for product `9044e2864` and qualification checkout
+`605584704` passed all 992 default CTests in 92.46 seconds.
+The live replay command shows `--composition-jobs 24` with no case
+or mode filters. The first ten samples observed all 24 worker
+threads, and at least one sample had 24 active direct PHP children.
+The G03 record count rose from 48 to 340 in 30.43 seconds, with all
+340 matched. That interval measured about 576 mode observations per
+minute. It does not estimate the later grouped programs or hosted
+suites. The host samples recorded no CPU throttling, OOM or memory
+and I/O pressure in the interval.
+[Live command and sampling receipt](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/evidence/composition-start.json)
+
+| Gate | Additional evidence on the official extracted `9044e2864` SDKs |
+| --- | --- |
+| R04 | All ten ordinary E06 executions and all ten ASan/LeakSanitizer executions matched their oracles. H03 passed the eight fixture-mode observations and both independent lifecycle qualifiers. Exact native output matched the earlier `b2a0195bf` records. SDK inputs and detached packages were preserved. [Ordinary E06](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/final-adapter-e06/report.json) · [Instrumented oversized value](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/final-adapter-e06-lsan-physical_large/report.json) · [H03 report](/tmp/scpp-r2-9044-h03.4LxlgWJZ/h03/report.json) |
+| R05 | The active source ZIP reproduced twice, recorded the exact product revision in its comment and excluded `v0.1/`. The unchanged Wide FastCGI fixture passed over a disposable Unix socket in both modes, including counted NUL bytes, ordered duplicate headers, failures and socket cleanup. [Source ZIP receipt](/tmp/scpp-r2-source-9044.MNHA77vn/receipt.json) · [FastCGI receipt](/tmp/scpp-r2-9044-hosted.VWu3vOcY/report.json) |
+| RT1 | Both archive package inventories and all 13 resolved system companion roles matched the `b2a0195bf` bytes in the same WSL dependency view. Both SDKs attest 342 compiler input files. The unchanged shared callback clients used LLVM application inputs exclusively on both profiles. The Wide Regex callback selected 12 Regex and 19 static PCRE2 members. The unused grant selected none, and both links directly depended only on libc. [Exact inventory](/tmp/scpp-r2-rt1-9044.2ixP9cNP/static-9044.json) · [Native-link receipts](/tmp/scpp-r2-rt1-9044.2ixP9cNP/verified-link-receipts.json) |
+
+The independent callback audit also reproduced preexisting denials
+for concrete readonly-vector callback signatures. Their integer named
+control passes, the inline control requires a named target, and the
+Boolean controls still report the extended-signature boundary. The
+prepared shared adapter fix covers all six admitted forms. The
+concrete inline and Boolean variants are distinct parity items
+outside the frozen `unified_callbacks` and G03 cases.
+[Concrete vector controls](/tmp/scpp-r2-shared-lambda-kinds.ygKchR9f/receipt.md)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
