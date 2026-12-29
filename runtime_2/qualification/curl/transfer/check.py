@@ -55,13 +55,19 @@ def app(name, filename='main.phs', replacement=None, config=None):
     return path
 
 
-def build(project, archive, mode='debug'):
+def build_manifest(project, mode):
     flags = ('--release',) if mode == 'release' else ()
     exe = Path(os.fsdecode(run(launch, 'build', *flags, project).strip()))
-    generated = project/'.scpp'/mode/'compiler'/'generated'
-    manifest = json.loads((generated/'llvm-manifest.json').read_bytes())
+    manifest = json.loads((project/'.scpp'/mode/'compiler'/'generated'/'llvm-manifest.json').read_bytes())
+    return exe, manifest
+
+
+def build(project, archive, mode='debug'):
+    exe, manifest = build_manifest(project, mode)
     assert manifest['runtime_curl_library'] is True
-    assert manifest['link_inputs'] == [str(archive)], manifest
+    links = manifest['link_inputs']
+    assert links.count(str(archive)) == 1, manifest
+    assert [path for path in links if path != str(archive)] == ambient_links[mode], manifest
     assert not any(manifest.get(key) for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls'))
     assert set(re.findall(rb'\(NEEDED\).*?\[(.*?)\]', run('readelf', '-d', exe))) == {b'libcurl.so.4', b'libc.so.6'}
     assert not any(term in run('nm', '-u', exe) for term in (b'__cxa_throw', b'__gxx_personality', b'_Z'))
@@ -78,6 +84,12 @@ meta = json.loads((pkg/generation/'interface.json').read_bytes())
 assert hashlib.sha256((pkg/generation/'interface.json').read_bytes()).hexdigest() == generation
 archive = pkg/generation/(meta['archives'][0]+'.a')
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+literal = app('ambient control', replacement='echo "ambient";', config={'name':'curl_ambient_control', 'sources':['main.phs']})
+ambient_links = {}
+for mode in ('debug', 'release'):
+    exe, manifest = build_manifest(literal, mode)
+    assert run(exe) == b'ambient' and not manifest.get('runtime_curl_library')
+    ambient_links[mode] = manifest['link_inputs']
 assert set(meta['records']) == {'curl_handle', 'curl_response'}
 response = meta['records']['curl_response']
 assert response == {'storage':'inline-readonly-managed-v1', 'fields':[

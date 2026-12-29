@@ -360,6 +360,17 @@ rejects both `result_or_false<?int>` controls, and still matches thirteen
 of eighteen original denials per mode. Both SDK fingerprints remain
 unchanged. [Paired installed and preview observations](/tmp/scpp-r2-alpha-h04-gate.JCAABisS)
 
+### Focused H02 carrier assignment on `a2888372e`
+
+The original `carrier_value_arguments` fixture matched both frozen preview
+emitters on installed Wide Debug and Release. The default cleanup trace,
+named call and typed callback failures (`FDS`), return finalizer failure
+(`UTS`), and failed reference-slot or direct assignment (`41` and `42`)
+matched. Both assignments preserved the caller's prior owner. Each failing
+case exited 1. The builds used verified LLVM artifacts and linked libc.
+[Installed replay](/tmp/scpp-r2-h02-carriers.RL0nNErT/installed.log) ·
+[Assignment checks](/tmp/scpp-r2-h02-carriers.RL0nNErT/assignment.log)
+
 ### Focused H01 peer and numeric parity on `a2888372e`
 
 The installed Wide stage verified all 341 compiler and generator inputs

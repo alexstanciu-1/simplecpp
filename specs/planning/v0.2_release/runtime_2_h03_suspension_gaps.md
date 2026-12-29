@@ -148,11 +148,27 @@ checks insertion order, counted NUL bytes, and prior output preservation
 with both waits and a suspending finalizer.
 [Collection delivery evidence](runtime_2_h03_collection_delivery.md)
 
-The H03 replay recognizes the unchanged `integer_control` and `void_never`
-programs as exit-status oracles. Each source returns a distinct nonzero code
-if an internal semantic assertion fails. The generator fixture continues
-to match in both modes. The async build still rejects checked unique.
-[Joined H03 replay](/tmp/scpp-r2-alpha-a288.3ur6yaka/h03/report.json)
+Joined `2da7fdaed` delivers private checked `result<unique<T>>` through its
+existing 24-byte carrier. A successful alternative moves the unique handle
+once. An ordinary failed result carries the owned exception to the caller.
+A replacement exception or wait failure retires the undelivered active
+alternative and preserves the prior destination. On resume, projections
+into caller staging are rederived from the saved pointer. The checks cover
+both wait forms and both carrier alternatives, including empty success and
+single consumption.
+
+At that revision all eight installed H03 observations matched the original
+source oracles in Debug and Release. The unchanged `integer_control` and
+`void_never` fixtures use exit-status assertions. The unchanged generator
+and async sources execute their original checks. The replay labels the row
+partial because it leaves host wait instrumentation and worker startup and
+retirement to their independent qualifiers. The installed wait probe on
+the same SDK matched real, interrupted, permanent and nested failure traces
+and preserved the caller's prior text on cancellation. The fixed-batch
+qualifier on stock Core at the same revision separately exercised publisher
+activation, active and sleep waits, missing-archive recovery, and partial
+startup retry with each thread joined once.
+[Joined H03 replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/h03/report.json)
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·

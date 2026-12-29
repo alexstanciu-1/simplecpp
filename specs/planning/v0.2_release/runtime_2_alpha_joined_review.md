@@ -3025,10 +3025,10 @@ by this change.
   [Core shared export evidence](runtime_2_support_evidence.md#core-shared-exports-and-the-nullable-physical-projection-on-246204393)
   Ordinary Wide dependency discovery and focused deployment passed in an
   isolated WSL package view. Release distribution qualification remains open.
-  The focused installed replay passes H05–H07. In H03, the original mixed-flavor
-  generator fixture now matches its ordinary preview trace and byte-range
-  failure in both modes. Cooperative `?int` delivery passes, while other async
-  results and inputs still block the original `async_delivery` fixture.
+  The focused installed replay passes H05–H07. At `2da7fdaed`, all four
+  unchanged H03 fixtures match their source oracles in both modes, including
+  mixed-flavor generator cleanup, checked unique, and hash delivery. The
+  per-row replay keeps hosted wait and worker lifecycle evidence separate.
   H04 reaches all 18 required placement diagnostics and passes both valid
   nullable sentinel return controls in both installed modes.
   [H04 evidence](runtime_2_support_evidence.md#h04-source-only-false-sentinel-publication-on-9d5eb7312) ·
@@ -3041,6 +3041,15 @@ by this change.
   Direct collection borrows, scalar interface dispatch, and a static
   interface call matched the positive control in both modes.
   [Core replay work](/tmp/scpp-r2-alpha-7b84.ps2cggxj)
+- The Core and Wide replay at `2da7fdaed` includes `9bbab4703`. Both modes
+  passed the nullable text-vector range, growth and descriptor-consumer
+  cases plus three neighboring admission denials. That ordinary launcher
+  replay did not inject the separate range allocation failure. The
+  method-backed float iterator preserved signed zero and the prior result
+  on failure. The Wide curl loopback fixture observed omitted bodies,
+  explicit empty bodies, counted binary data and reset on the wire. Its
+  archive check now compares against the ambient links of a literal client
+  built with the same SDK.
 - The `root_nullable_value_parameter` witness from
   [the result checks](../../../runtime_2/result_checks.py) passed through a
   freshly installed boxed and cooperative Core SDK at `a104ba23a` in both
