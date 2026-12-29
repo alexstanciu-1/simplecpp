@@ -261,14 +261,17 @@ final class Element_Contract
 		return true;
 	}
 
-	/** Charge a copy of a directly projected value or readonly input field at descriptor width. */
-	private function projected_input_snapshot(ast_expression $value): bool
+	/** Charge a directly projected field copy at descriptor width. Receiver result fields are counted separately. */
+	private function projected_input_snapshot(ast_expression $value, bool $including_receiver = false): bool
 	{
 		if (!Generic_Policy::projected_locals() || !$this->record || !$value instanceof ast_field_expression
-			|| !$value->type_def() instanceof generic_parameter_type || !$value->receiver instanceof ast_name_expression
-			|| !($parameter = $value->receiver->local_binding()) instanceof ast_parameter_declaration
-			|| !in_array($parameter->mode, [passing_mode::value, passing_mode::readonly_reference], true)
+			|| !$value->type_def() instanceof generic_parameter_type
 			|| ($slot = record_projection::position($value->type_def(), $this->binders)) === null) return false;
+		$receiver = $value->receiver;
+		if (!$including_receiver || !$receiver instanceof ast_this_expression) {
+			if (!$receiver instanceof ast_name_expression || !($parameter = $receiver->local_binding()) instanceof ast_parameter_declaration
+				|| !in_array($parameter->mode, [passing_mode::value, passing_mode::readonly_reference], true)) return false;
+		}
 		$this->record->snapshot($slot);
 		return true;
 	}
@@ -650,7 +653,7 @@ final class Element_Contract
 			if ($this->record) {
 				if (!$this->record->require_type($type, $this->binders, $compare)) return false;
 				if ($compare) foreach ([$value->left, $value->right] as $operand) {
-					if ($this->projected_input_snapshot($operand)) ++$this->slots;
+					if ($this->projected_input_snapshot($operand, including_receiver: true)) ++$this->slots;
 				}
 			} elseif ($this->collection instanceof hash_type_definition || $type !== $this->element) return false;
 			$this->equality = $this->equality || $compare;
