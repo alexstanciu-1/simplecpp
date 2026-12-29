@@ -326,6 +326,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) bool $project_cardinality = false;
 	/** Prepared fact: evaluating the receiver or an argument can suspend this coroutine. */
 	public bool $suspending_operands = false;
+	/** Prepared fact: a direct method reprojects its retained receiver after the awaited argument. */
+	public private(set) bool $reproject_suspended_receiver = false;
 	/** Prepared fact: earlier reader inputs stable until invocation, indexed in written order. */
 	public private(set) int $stable_reads /** uint32 */ = 0;
 	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
@@ -479,6 +481,12 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->conversions = $conversions;
 	}
 
+	/** Mark the retained receiver of a qualified cooperative call. */
+	public function retain_suspended_receiver(): void
+	{
+		$this->reproject_suspended_receiver = true;
+	}
+
 	/** @return ast_expression[] Runtime operands in evaluation order; a type qualifier does not evaluate. */
 	public function runtime_operands(?runtime_function $binding = null): array /** list<ast_expression> */
 	{
@@ -598,6 +606,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->cardinality = null;
 		$this->project_cardinality = false;
 		$this->suspending_operands = false;
+		$this->reproject_suspended_receiver = false;
 		$this->stable_reads = 0;
 		$this->library_alias = false;
 		$this->formatted_input = null;

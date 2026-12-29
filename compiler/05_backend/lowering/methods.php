@@ -86,6 +86,17 @@ trait Lowered_Methods
 		$result = $signature->void || $destination !== null ? null : $this->function->place(
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
 		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner, $method) {
+			if ($site->reproject_suspended_receiver) {
+				$handle = $this->owner_snapshot(builtin_drop::shared, $receiver);
+				$this->function->instructions[] = new lowered_owner_require($handle);
+				$arguments = $this->arguments($site, $signature, true);
+				$record = $receiver->member_type()->receiver_record();
+				$payload = $this->function->require_owner($handle, $this->declarations->layout($record, $this->function, true));
+				$payload = $this->function->base_place($payload, $owner);
+				$value = $this->emit_bound_call($site, $signature, $destination, $payload, null, $handle, $arguments);
+				if ($result !== null) $this->function->store($result, $value);
+				return;
+			}
 			$access = $site->receiver_access;
 			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);

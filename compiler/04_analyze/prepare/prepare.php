@@ -2672,7 +2672,8 @@ final class Preparation
 	}
 
 	/** Resolve each expression once; a reference retains its exact declaration binding. */
-	private function value(ast_expression $syntax, ?string $initializing = null, bool $allow_callback = false, ?type_definition $destination = null): void
+	private function value(ast_expression $syntax, ?string $initializing = null, bool $allow_callback = false, ?type_definition $destination = null,
+		bool $cooperative_argument = false): void
 	{
 		if ($syntax instanceof ast_take_expression) {
 			$this->prepare_take($syntax, $initializing);
@@ -3447,7 +3448,7 @@ final class Preparation
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Callable reference requires a typed callback argument');
 		}
 		if ($syntax instanceof ast_await_expression) {
-			$expected = $this->prepare_await_context($syntax);
+			$expected = $this->prepare_await_context($syntax, $cooperative_argument);
 			$suspends = $this->owner->parent->is_async;
 			if ($suspends) ++$this->suspension_count;
 			$target = $this->async_producer($syntax->operand, $initializing,
@@ -4892,7 +4893,7 @@ final class Preparation
 	}
 
 	/** Only a suspension examines its parent path. Eligibility uses the facts from the ordinary binder. */
-	private function prepare_await_context(ast_await_expression $syntax): ?type_definition
+	private function prepare_await_context(ast_await_expression $syntax, bool $cooperative_argument): ?type_definition
 	{
 		if ($this->enclosing_lambda !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Await requires a function body outside a lambda');
 		if (!$this->owner->parent->is_async) return null;
@@ -4901,7 +4902,7 @@ final class Preparation
 		if (async_task_binding::cooperative_words() && !($parent instanceof ast_local_declaration
 			|| $parent instanceof ast_return_statement || $parent instanceof ast_discard_statement
 			|| $parent instanceof ast_assignment_statement && $parent::class === ast_assignment_statement::class)) {
-			$expected = self::await_word_predicate($syntax) ? type_int64::instance() : self::prepare_await_field_store($syntax);
+			$expected = $cooperative_argument || self::await_word_predicate($syntax) ? type_int64::instance() : self::prepare_await_field_store($syntax);
 			if ($expected === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
 		}
 		for ($context = $syntax->parent; $context instanceof ast_expression || $context instanceof ast_match_arm
@@ -6372,7 +6373,13 @@ final class Preparation
 				$conversions[] = value_conversion::identity;
 				continue;
 			}
-			if ($argument !== $prepared) $this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition, destination: $type);
+			if ($argument !== $prepared) {
+				$cooperative_argument = $argument instanceof ast_await_expression
+					&& $type === type_int64::instance() && $binding === null && $function instanceof ast_function_declaration
+					&& $call instanceof ast_call_expression && $this->prepare_cooperative_argument($call, $function, $index);
+				$this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition,
+					destination: $type, cooperative_argument: $cooperative_argument);
+			}
 			if ($slot === 0 && $call instanceof ast_collection_call) self::prepare_collection_key($call, $argument, $type);
 			if ($unpacked && $slot === $variadic && $argument->type_def() !== $type) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->diagnostic_name());
@@ -6404,6 +6411,32 @@ final class Preparation
 		// Invocation follows every argument evaluation. Preserve earlier snapshots, invalidate future reads.
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		return $conversions;
+	}
+
+	/** Direct integer delivery can cross a suspended call with one retained receiver or a frame-local reference. */
+	private function prepare_cooperative_argument(ast_call_expression $call, ast_function_declaration $target, int $index): bool
+	{
+		if (!$this->owner->parent->is_async || !async_task_binding::cooperative_words()
+			|| !$target->supports_scoped_borrow() || $target->return_type_def() !== type_int64::instance()
+			|| $target->variadic_slot() !== null || isset($call->named)
+			|| count($call->arguments) !== count($target->parameters)
+			|| $target->parameters[$index]->mode !== passing_mode::value) return false;
+		$parent = $call->parent;
+		if (!($parent instanceof ast_return_statement || $parent instanceof ast_call_statement || $parent instanceof ast_local_declaration
+			|| $parent instanceof ast_assignment_statement && $parent::class === ast_assignment_statement::class)) return false;
+		if ($target->has_receiver()) {
+			$receiver = $call->receiver;
+			if ($index !== 0 || count($call->arguments) !== 1 || !$receiver instanceof ast_field_expression
+				|| $receiver->field_access !== record_access::checked_shared || !$receiver->type_def() instanceof shared_record_type_definition
+				|| !$receiver->receiver instanceof ast_name_expression || $receiver->receiver->local_binding() === null) return false;
+			$call->retain_suspended_receiver();
+			return true;
+		}
+		if ($call->receiver !== null || $index !== 1 || count($call->arguments) !== 2
+			|| $target->parameters[0]->type_def() !== type_int64::instance()
+			|| $target->parameters[0]->mode !== passing_mode::reference) return false;
+		$first = $call->arguments[0];
+		return $first instanceof ast_name_expression && ($local = $first->local_binding()) !== null && $local::class === ast_local_declaration::class;
 	}
 
 	/** Prepare one declared by-value argument for native and source calls, including guarded object conversions. */
