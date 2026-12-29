@@ -292,6 +292,9 @@ IR;
 					if ($step->value instanceof generator_box_key) {
 						$text .= $this->cursor_boxed_key($step->value, $name, $id);
 						$key = '%key.stage';
+					} elseif ($step->value instanceof generator_string_value) {
+						$text .= $this->cursor_text_copy($step->value, $name, "key.$id", 'key.stage');
+						$key = '%key.stage';
 					} else $key = $this->cursor_local_word($step->value, $name, "key.$id", $text);
 					continue;
 				}
@@ -581,19 +584,23 @@ IR;
 		return $place;
 	}
 
-	/** Copy a snapshot or a projected field into the caller's initialized text slot. */
+	/** Copy a snapshot or projection into the initialized output or staging slot. */
+	private function cursor_text_copy(generator_string_value $value, string $name, string $id, string $target): string
+	{
+		if ($value->operation !== null) {
+			return $this->cursor_computed_value($value->operation, $name, $id, output: new scalar_place($target, 'string'));
+		}
+		$text = '';
+		$source = $this->cursor_binding($value->slot, $name, "text.$id", $text);
+		$copy = $this->owner_copy($this->text_key(), $this->text_ops());
+		return $text . "  %copied.$id = call i1 $copy(ptr %$target, ptr $source)\n"
+			. $this->cursor_guard("%copied.$id", 'allocation_failed', $name, "text.$id");
+	}
+
 	private function cursor_text_yield(generator_string_value $value, string $name, string $id, int $next): string
 	{
-		$text = '';
-		if ($value->operation !== null) {
-			$text = $this->cursor_computed_value($value->operation, $name, $id, output: new scalar_place('out', 'string'));
-		} else {
-			$source = $this->cursor_binding($value->slot, $name, "text.$id", $text);
-			$copy = $this->owner_copy($this->text_key(), $this->text_ops());
-			$text .= "  %copied.$id = call i1 $copy(ptr %out, ptr $source)\n"
-				. $this->cursor_guard("%copied.$id", 'allocation_failed', $name, "text.$id");
-		}
-		return $text . "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+		return $this->cursor_text_copy($value, $name, $id, 'out')
+			. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
 	}
 
 	/** A local text lifetime begins only after its ordinary construction succeeds. */

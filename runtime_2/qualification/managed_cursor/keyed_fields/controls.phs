@@ -1,0 +1,12 @@
+function frame_failed_value(shared<FrameKeyFields> $owner): int {
+    $owner->label = "value changed the captured owner";
+    echo "V!";
+    throw new Exception("value failure");
+}
+
+function keyed_failure(shared<FrameKeyFields> $owner): Iterator<int,string> {
+    try {
+        yield $owner->label => 20;
+        yield $owner->label => frame_failed_value($owner);
+    } finally { echo "P|"; }
+}
