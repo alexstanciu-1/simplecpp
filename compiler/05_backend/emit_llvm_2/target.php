@@ -33,6 +33,7 @@ final class Llvm2_Target
 		if (inline_box_type_definition::has_private_packed_history()) $services['boxed-integer-complement-v1'] = 'llvm';
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
 		$services[Runtime_Requirements::RESULT_DIAGNOSTICS] = 'llvm';
+		$services[Runtime_Requirements::FORM_WARNING] = 'llvm';
 		$services[Runtime_Requirements::RECORD_DIAGNOSTICS] = 'llvm';
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
 		$services[Runtime_Requirements::FILE_LOCK] = 'llvm';

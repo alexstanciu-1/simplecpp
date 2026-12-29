@@ -910,6 +910,7 @@ final class library_function extends runtime_function
 		if ($result === library_value::unit && !$has_builder
 			&& !($opaque_abi && self::desktop_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes))
 			&& !($opaque_abi && self::fcgi_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes))
+			&& !self::form_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !self::process_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !self::mysqli_close_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
@@ -962,6 +963,21 @@ final class library_function extends runtime_function
 			'regex\\preg_all_nullable_offset_named_columns', 'regex\\preg_all_nullable_offset_named_columns_flags', 'regex\\preg_all_nullable_offset_named_columns_from' => Library_Regex_Offset::NULLABLE_NAMED_COLUMNS,
 			default => Library_Regex_Fixed_Order::writable_slot($key),
 		};
+	}
+
+	/** Admit the installed form parser's fixed void signature.
+	 * @param list<type_definition> $parameters
+	 * @param list<string> $labels
+	 * @param list<passing_mode> $modes
+	 */
+	public static function form_void_endpoint(?string $module, string $key, bool $runtime_2,
+		array $parameters, array $labels, array $modes): bool
+	{
+		return $runtime_2 && $module === 'runtime-form' && $key === 'parse_form'
+			&& inline_box_type_definition::has_private_packed_history()
+			&& $parameters === [type_string::instance(), type_registry::resolve('mixed')]
+			&& $labels === ['input', 'output']
+			&& $modes === [passing_mode::readonly_reference, passing_mode::reference];
 	}
 
 	/** The clock archive has one fixed ordinary void endpoint. */

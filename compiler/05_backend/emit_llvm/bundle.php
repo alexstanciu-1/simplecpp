@@ -104,6 +104,12 @@ final class Llvm_Bundle
 	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null, ?string $text_archive = null): void
 	{
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
+		$library_services = $program->session?->library_services ?? [];
+		if ($program->session?->type_availability->has_runtime_form() && !array_any($output->sources,
+			static fn(llvm_source_output $unit): bool => $unit->requirements->uses_runtime_form)) {
+			$links = array_values(array_diff($links, $program->session->modules['runtime-form']->artifacts));
+			unset($library_services['runtime-form']);
+		}
 		$files = $sources = $adapters = $calls = [];
 		foreach ($output->sources as $path => $unit) {
 			$name = self::unit($path);
@@ -115,7 +121,7 @@ final class Llvm_Bundle
 		$text_pin = null;
 		if ($program->session?->runtime_2 && (array_any($output->sources,
 			static fn(llvm_source_output $unit): bool => isset($unit->requirements->all()['canonical-string']))
-			|| array_any($program->session->library_services, static fn(?array $roles): bool => in_array('canonical-string', $roles ?? [], true)))) {
+			|| array_any($library_services, static fn(?array $roles): bool => in_array('canonical-string', $roles ?? [], true)))) {
 			if ($text_archive !== null) {
 				$text_pin = Llvm2_Text_Archive::pin($text_archive);
 			} else {
@@ -168,7 +174,7 @@ final class Llvm_Bundle
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
 			if ($program->session?->runtime_2) {
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service, $package]) {
-					$from_library = array_any($program->session->library_services,
+					$from_library = array_any($library_services,
 						static fn(?array $roles): bool => in_array($service, $roles ?? [], true));
 					$from_source = $package === null && array_any($output->sources,
 						static fn(llvm_source_output $unit): bool => isset($unit->requirements->all()[$service]));

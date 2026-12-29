@@ -618,6 +618,28 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-date', synchronous_reader: true), $targets];
 	}
 
+	/** Validate the selected form parser's exact writable output transport.
+	 * @return array{runtime_function,library_function}
+	 */
+	public static function runtime_form(library_package $package): array
+	{
+		$text = type_string::instance();
+		$mixed = type_registry::resolve('mixed');
+		$void = type_void::instance();
+		$export = $package->exports['func:parse_form'] ?? null;
+		$services = ['canonical-string', 'authored-root-throw', 'boxed-table-archive-v1', Runtime_Requirements::FORM_WARNING];
+		if (!inline_box_type_definition::has_private_packed_history() || !$export instanceof library_function
+			|| count($package->exports) !== 1 || $package->records || array_diff($services, $package->services ?? [])
+			|| $export->parameters !== [$text, $mixed] || $export->parameter_names !== ['input', 'output']
+			|| !$export->is_const_reference(0) || $export->is_reference(0)
+			|| !$export->is_reference(1) || $export->is_const_reference(1) || $export->return_type_def() !== $void) {
+			throw new \RuntimeException('Incompatible Runtime 2 PHP form parser export');
+		}
+		return [new runtime_function('parse_str', [$text, $mixed], $void, $export->symbol, '',
+			reference_mask: 2, const_reference_mask: 1, required_module: 'runtime-form',
+			parameter_names: ['string', 'result'], synchronous_reader: true), $export];
+	}
+
 	/** Verify the independently delivered arities of the staged PHP strtotime alias.
 	 * @return array{runtime_function,array<int,library_function>}
 	 */

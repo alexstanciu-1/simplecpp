@@ -43,6 +43,9 @@ final class type_availability
 	private ?array $runtime_datetime_date = null;
 	/** @var array{runtime_function,array<int,library_function>}|null */
 	private ?array $runtime_datetime_strtotime = null;
+	/** @var array{runtime_function,library_function}|null */
+	private ?array $runtime_form = null;
+	private ?runtime_function $runtime_form_warning = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_datetime_local_calendar = null;
 	private ?runtime_function $runtime_datetime_mktime = null;
@@ -1414,6 +1417,39 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
+	/** Expose the private stderr endpoint only to the trusted form publisher. */
+	public function bind_runtime_form_provider(): void
+	{
+		if ($this->library !== 'runtime-form' || $this->runtime_form_warning !== null
+			|| !inline_box_type_definition::has_private_packed_history()) {
+			throw new \LogicException('Expected an unbound Runtime 2 form publisher with packed mixed storage');
+		}
+		$this->runtime_form_warning = new runtime_function('form_write_warning', [type_string::instance()],
+			type_void::instance(), 'form.stderr_warning', '', const_reference_mask: 1, synchronous_reader: true,
+			service_name: Runtime_Requirements::FORM_WARNING);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-form-stderr');
+	}
+
+	/** Bind the PHP parser from the checked installation role. */
+	public function bind_runtime_form(library_package $package): void
+	{
+		if (!$this->allows('runtime-form') || $this->runtime_form !== null || isset($this->imports['func:parse_str'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 PHP form provider');
+		}
+		$this->runtime_form = Authored_Roles::runtime_form($package);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	public function has_runtime_form(): bool
+	{
+		return $this->runtime_form !== null;
+	}
+
+	public function is_runtime_form_export(library_function $target): bool
+	{
+		return $target === ($this->runtime_form[1] ?? null);
+	}
+
 	/** Bind the installed fields archive only after selecting its pinned collection family. */
 	public function bind_runtime_fields(library_package $package): void
 	{
@@ -1867,6 +1903,9 @@ final class type_availability
 		if ($this->runtime_datetime_strtotime !== null && $source === $this->runtime_datetime_strtotime[0]) {
 			return $this->runtime_datetime_strtotime[1][$arity] ?? null;
 		}
+		if ($this->runtime_form !== null && $arity === 2 && $source === $this->runtime_form[0]) {
+			return $this->runtime_form[1];
+		}
 		$reader = $this->runtime_json_pull_reader[$source->name()] ?? null;
 		if ($reader !== null && $source === $reader[0] && count($source->parameters) === $arity) return $reader[1];
 		$document = $this->runtime_json_document[$source->name()] ?? null;
@@ -2083,6 +2122,12 @@ final class type_availability
 			if ($process !== null && (($process[2] ?? true) ? $flavor === flavor::php : $this->general_api || $flavor === flavor::cpp)) {
 				return $process[0];
 			}
+		}
+		if ($flavor === flavor::php && $key === 'func:parse_str' && $this->runtime_form !== null) {
+			return $this->runtime_form[0];
+		}
+		if ($flavor === flavor::php && $key === 'func:form_write_warning' && $this->runtime_form_warning !== null) {
+			return $this->runtime_form_warning;
 		}
 		if ($flavor === flavor::php && $key === 'func:strtotime' && $this->runtime_datetime_strtotime !== null) {
 			return $this->runtime_datetime_strtotime[0];

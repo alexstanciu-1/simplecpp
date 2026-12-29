@@ -165,6 +165,9 @@ trait Scalar_Calls
 	{
 		$target = $site->has_direct_signature() ? $site->implementation() : null;
 		if ($target instanceof library_function) {
+			if ($site->lexical_root()->type_availability->is_runtime_form_export($target)) {
+				$this->requirements?->use_runtime_form();
+			}
 			foreach ([...$target->parameters, $target->return_type_def()] as $type) {
 				if ($type instanceof record_type_definition) $this->declarations->layout($type, $this->function, true);
 				if (carrier_storage::of($type) === carrier_storage::split) $this->carrier_layout(carrier_storage::direct_name($type));

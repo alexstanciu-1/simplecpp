@@ -6,6 +6,20 @@ namespace scpp\compiler;
 /** Buffered echo and ordinary stream delivery share the selected libc stdout stream. */
 trait Llvm2_Io_Stdout
 {
+	/** Send an authored form warning to stderr without changing its pending result. */
+	private function form_stderr_warning(lowered_runtime_call $step, string $id): string
+	{
+		$data = $step->arguments[0]->value ?? null;
+		if (count($step->arguments) !== 1 || !$data instanceof scalar_place || $data->type !== 'string'
+			|| $step->result !== null || ($step->declaration[0] ?? null) !== Runtime_Requirements::FORM_WARNING) {
+			throw new \LogicException('Unqualified Runtime 2 form warning');
+		}
+		$this->requirements->need(Runtime_Requirements::FORM_WARNING);
+		$size = substr($id, 1) . '.length';
+		return $this->text_call('size_of', [self::operand($data)], $size) . $this->view($data, $id)
+			. '  call ' . $this->external('write') . "(i32 2, ptr $id.data, i64 %$size)\n";
+	}
+
 	private function io_stdout_write(lowered_runtime_call $step, string $id): string
 	{
 		$data = $step->arguments[0]->value;

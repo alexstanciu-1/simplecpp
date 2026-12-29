@@ -944,6 +944,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::WEBVIEW_HOST) {
 			return $this->webview_host($step, $id);
 		}
+		if ($step instanceof lowered_runtime_call && $step->operation === 'form.stderr_warning') return $this->form_stderr_warning($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->declaration[0] ?? null, ['io-stream-owner-proof', Runtime_Requirements::IO_STREAM, Runtime_Requirements::IO_STDIO], true)) {
 			return $this->io_stream_owner($step, $id);

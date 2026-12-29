@@ -65,6 +65,7 @@ final class Module_Loader
 	/** Aliases the entry directly requested from the trusted Runtime 2 catalog. @var list<string> */
 	private array $runtime_requested = [];
 	private bool $runtime_fields_selected = false;
+	private bool $runtime_form_selected = false;
 	private bool $runtime_workers_selected = false;
 
 	/** CONSTRUCTOR */
@@ -91,7 +92,7 @@ final class Module_Loader
 		$this->entry_manifest = $manifest;
 		$this->dependency_roots = [];
 		$this->runtime_requested = [];
-		$this->runtime_fields_selected = $this->runtime_workers_selected = false;
+		$this->runtime_fields_selected = $this->runtime_form_selected = $this->runtime_workers_selected = false;
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
@@ -104,7 +105,8 @@ final class Module_Loader
 			$defaults = $this->strings($document['defaults'] ?? [], 'defaults');
 			$this->runtime_fields_selected = (!$library || $entry !== 'runtime-fields') && in_array('fields', $defaults, true);
 			$this->runtime_workers_selected = !$library && in_array('worker-probe', $defaults, true);
-			if ($this->runtime_fields_selected || $this->runtime_workers_selected) {
+			$this->runtime_form_selected = !$library && in_array('form', $defaults, true);
+			if ($this->runtime_fields_selected || $this->runtime_form_selected || $this->runtime_workers_selected) {
 				if ($this->register($catalog, $document) !== 'runtime') {
 					throw new \RuntimeException('Built-in runtime manifest must be named runtime');
 				}
@@ -614,6 +616,12 @@ final class Module_Loader
 		$catalog = $this->manifest_path($this->runtime);
 		return isset($this->documents[$catalog]->modules['datetime-strtotime'])
 			? $this->installed_runtime_package('datetime-strtotime', 'PHP strtotime') : null;
+	}
+
+	/** Only the installed catalog may select the PHP form parser role. */
+	public function runtime_form_package(): ?library_package
+	{
+		return $this->runtime_form_selected ? $this->installed_runtime_package('form', 'PHP form parser') : null;
 	}
 
 	public function runtime_fields_package(): ?library_package

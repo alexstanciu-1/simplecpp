@@ -119,6 +119,10 @@ final class Library_Build
 				$session->type_availability->bind_runtime_datetime_date($date);
 				$session->entry->dependencies['runtime-datetime-date'] = $session->modules['runtime-datetime-date'];
 			}
+			if (($form = $loader->runtime_form_package()) !== null) {
+				$session->type_availability->bind_runtime_form($form);
+				$session->entry->dependencies['runtime-form'] = $session->modules['runtime-form'];
+			}
 			if (($strtotime = $loader->runtime_datetime_strtotime_package()) !== null) {
 				$session->type_availability->bind_runtime_datetime_strtotime($strtotime);
 				$session->entry->dependencies['runtime-datetime-strtotime'] = $session->modules['runtime-datetime-strtotime'];

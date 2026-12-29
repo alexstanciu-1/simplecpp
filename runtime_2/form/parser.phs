@@ -87,12 +87,10 @@ function form_field(mixed $table, string $name, const string &$value): mixed {
     return form_set($table,$path,0,$value,$name);
 }
 
-// Return whether the input limit was reached so the caller can issue the PHP warning.
-export function parse_form(const string &$input, mixed &$output): int {
+export function parse_form(const string &$input, mixed &$output): void {
     $end=form_find($input,"\0",0,strlen($input));
     $pos=0;
     $count=0;
-    $warning=0;
     // Publish the completed table only after parsing succeeds.
     $result mixed=[];
     while ($pos<$end) {
@@ -102,12 +100,14 @@ export function parse_form(const string &$input, mixed &$output): int {
         $pos=$next+1;
         if ($field==="") continue;
         ++$count;
-        if ($count>1000) { $warning=1; break; }
+        if ($count>1000) {
+            form_write_warning("Warning: parse_str(): Input variables exceeded 1000.\n");
+            break;
+        }
         $equal=form_find($field,"=",0,strlen($field));
         $name=urldecode(substr($field,0,$equal));
         $value=$equal===strlen($field) ? "" : urldecode(substr($field,$equal+1));
         $result=form_field($result,$name,$value);
     }
     $output=$result;
-    return $warning;
 }

@@ -37,6 +37,7 @@ final class Runtime_Requirements
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
 	public const string NULLABLE_HASH_RANGE_DISCARD = 'nullable-hash-range-discard-v1';
 	public const string RESULT_DIAGNOSTICS = 'authored-result-diagnostics';
+	public const string FORM_WARNING = 'form-stderr-warning-v1';
 	public const string RECORD_DIAGNOSTICS = 'authored-record-diagnostics';
 	public const string MISSING_RESULT_ERROR_LABEL = 'result_error_source_label_missing';
 	public const int MISSING_RESULT_ERROR_LABEL_CODE = 335;
@@ -62,6 +63,7 @@ final class Runtime_Requirements
 	/** @var array<string,string> */
 	private array $uses = [];
 	public private(set) bool $uses_json_structural = false;
+	public private(set) bool $uses_runtime_form = false;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,string>|null $available Verified service map shared by the generation. */
@@ -70,6 +72,11 @@ final class Runtime_Requirements
 	}
 
 	/** METHODS */
+	public function use_runtime_form(): void
+	{
+		$this->uses_runtime_form = true;
+	}
+
 	public function use_json_structural(): void
 	{
 		$this->uses_json_structural = true;
