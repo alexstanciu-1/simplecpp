@@ -12,18 +12,18 @@ its own approval and qualification.
 | Results and generics | Fixed-prefix derived exceptions through existing result layouts and descriptor-driven Integer forwarding | Cross-unit result identity, cleanup order, final release and installed Integer forwarding have focused gates. All five preview Result dispatch modes now pass through the installed launcher in debug and release. A failed PHP scalar Result Elvis preserves the prior destination and skips the fallback. |
 | Collection cursors | Producer-specific typed frames, dense vector snapshots, live vector fields and four-buffer integer hashes | The stable private vector may omit the current-extent check. A mutating or live receiver and every hash cursor keep checked reads and both extent checks. The trusted LP64 integer-pair sparse fixture passed copy, relocation, tombstone reuse and failed checked reads. A staged trusted-provider harness also passed source-level private and borrowed sparse cursors across removal, slot reuse, relocation, and rejected byte delivery. The ordinary launcher can explicitly select and pin the checked sparse source provider. Pin rotation, corrupt and missing provider rejection, and restoration passed in both profiles. General sparse adapters, archives, managed and runtime-selected layouts remain open. |
 | Nullable collections | Compact vector and hash owners with exact synchronous whole-slot borrows | The unchanged preview borrow fixture passed in debug and release. A cross-unit test shares a readonly and writable vector slot alongside a value snapshot, then clears a borrowed hash field through a throwing call. Both witnesses passed ASan, UBSan and leak detection. Compact nullable integer vector elements now use the same 16-byte layout in a vector or hash. All 37 modes of the unchanged nullable collection fixture, including nullable string byte access, match installed preview expectations in debug and release. Canonical string emptiness uses byte length and keeps checked failure on absence. |
-| Boxed tables | Materialized v5 and the separate packed-history SDK | Focused qualification covers mixed copy-on-write, dynamic aliases, boxed JSON, fields and record Elements, keyed literals, plain indexed writes and compounds, and detached by-value and reference calls. Earlier catalogs retain their own ABI. Append and ordinary activation remain open. |
+| Boxed tables | Materialized v5 and the separate packed-history SDK | Focused qualification covers mixed copy-on-write, dynamic aliases, boxed JSON, fields and record Elements, keyed literals, plain indexed writes and compounds, and detached by-value and reference calls. Earlier catalogs retain their own ABI. Append and the explicit boxed SDK installer pass focused checks. Default activation and the remaining boxed API rows remain open. |
 | Cooperative async | Authored scheduler and direct LLVM 2 frames for words, staged unique, string, and Result values | All eight unchanged managed modes passed through the ordinary installed launcher in debug and release with explicit private profile selection. The canonical text unit and optional text archive keep independent pins. Heap-backed text and failed `result<string>` delivery passed both `await` and `async_wait`, including a suspending `finally` that replaces a pending exit. The nine text delivery modes also passed ASan, UBSan and leak detection. Nullable text passed eight further installed cases in debug and release, preserving absence, present-empty, heap text and the prior destination when a suspending finalizer throws. Ordinary opt-in SDK installation now preserves the existing source and manifest admission. The approved permanent host-wait policy now retires suspended frames and raises a checked caller error. Installed catch, synchronous finally, prior destination and ordinary wake behavior passed focused checks. |
 | R04 | Qualified POSIX host bridge, authored admission and partitioning, scalable worker frames, and authored result delivery | Installed fixed segment batches dispatch through the authored process pool. A three-job batch built by the installed launcher preserves the prior inputs and result on second-thread startup failure, reuses the already started worker on retry, and joins both workers once at shutdown. The injected-failure probe runs the same built executable with a host observer. Runtime-sized fixed-width vector grants now use ordered, checked snapshots with one stable allocation per nonempty repeated entry. Installed runs passed serial, sleep and active waits, zero jobs and snapshot overflow before dispatch. The isolated slab qualification matched 46 native cases and balanced 144 injected allocation failures. The installed fixed-batch proof with a private observer forced completion 2→1→0 in both wait modes. Errors 1 and 2 were released exactly once before error 0 was selected. Error 0 was released after reporting. A failed result allocation after join preserved the prior result and committed writes. Canonical integer-vector batches now accept published `segment_range` grants. The installed range proof covers checked partitioning, ordered arguments, late backing growth, zero bounds, and both wait policies. Plain inline-record vector grants passed 18 focused outcomes across sleep and active waits. Hash grants, managed fields and mixed-width worker arithmetic remain open. |
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | All twelve published module aliases available for selection | The selection witness and installed composites passed. Remaining API coverage and frozen-matrix replay are tracked in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order helper admission and remaining boxed forms are still open. |
+| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and status-only single matching are installed. The boxed forms and status-only match-all remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Linux Unix endpoint I/O also passed the installed gate. |
 | Wide curl | Typed options, transfer, reset, and checked shared diagnostics | Materialized v5 adds both information APIs. The packed-history profile adds the mixed option and rejects older incompatible producers. Default boxed activation and frozen replay remain open. |
 | Wide process | Installed RSS observations, shell, managed children, channels and fragments | Binary capture, launch and wait outcomes, descriptor cleanup and snapshot rollback passed focused checks. Replay the published operation matrix on the frozen candidate. |
-| Wide JSON | Scalar and boxed codecs, documents, nodes, pull readers and generated data-record decoding | The installed reader handles recursive schemas and authored cleanup for shared children. Broad structural encode, inline authored cleanup, remaining boxed coverage and default activation need qualification. |
+| Wide JSON | Scalar and boxed codecs, documents, nodes, pull readers and generated data-record decoding | The installed reader handles recursive schemas and authored cleanup for shared children. Structural encode uses typed visitors and verified scalar encoders. Inline authored cleanup, remaining boxed coverage and default activation need qualification. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -892,6 +892,43 @@ releases completed children in reverse field order. Direct cursor failure
 completes child cleanup before the caller observes the prior value.
 The joined vector fixture covers rollback after a later malformed element.
 [JSON evidence](../runtime_2_json_pull_reader.md)
+
+On `5b37fa0f2`, PHP status-only `preg_match` and 32 typed fixed-order
+endpoints passed the joined installed modes. The worker replayed nineteen
+earlier compatible publications. The new archive preserves the status
+distinction between a miss and an input error, and the typed paths
+preserve previous output through failed acquisition.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+On `3c8c28393`, boxed append covers live local slots and retained
+instance fields. The joined C++ preview trace matches across PHP, C++ and
+JS. All 34 injected denials leave zero live blocks. One crash in the
+legacy LLVM preview reduces to a keyed removal and is recorded separately.
+[Boxed evidence](../runtime_2_boxed_materialized_proof.md)
+
+On `08d211419`, boxed mysqli packed row fetch passed the joined detached
+check for direct and prepared results. It preserves counted binary values
+and scalar kinds, shares the result position, and advances once on row
+allocation failure while preserving the previous destination. Error
+transport retains each backend's existing allocation diagnostic.
+[MySQLi evidence](runtime_2_mysqli_boxed_row.md)
+
+On `89fb5867b`, `stage.sh --boxed-sdk` installs the explicit packed-history
+catalog with JSON, filesystem, fields and canonical text. The relocated
+launcher and a detached ordinary library passed both profiles. Stock and
+earlier v4 and v5 archives keep their exact pins under matching SDKs.
+[Installation evidence](../runtime_2_boxed_sdk_installation.md)
+
+On `0e9042417`, the installed structural JSON encoder writes nested
+records, inherited fields, vectors, and nullable scalar fields using the
+published scalar encoders. It visits shared subobjects on independent
+branches and detects a cycle only on the active path. Native and installed
+traces match on compact bytes, single evaluation, and checked failure on
+cycles and nonfinite numbers. The previous output survives either failure.
+The relocation witness covers an application and an exported detached
+library, with archive-only JSON linkage. All 70 allocation denials leave
+zero live blocks. The stock JSON publication remains
+`e599b98cc82cd46ac10cecdc6d448e0f267b5860593f43edd6aa5f5be01c214c`.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

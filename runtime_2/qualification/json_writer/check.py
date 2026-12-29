@@ -45,6 +45,14 @@ package = stage/'runtime_2/json'
 pin = json.loads((package/'module.json').read_bytes())['publication']
 interface = json.loads((package/pin/'interface.json').read_bytes())
 archive = str(package/pin/(interface['archives'][0]+'.a'))
+expected_links = {archive}
+catalog = stage/'runtime_2'
+for name in json.loads((catalog/'module.json').read_bytes()).get('defaults', []):
+    dependency = catalog/name
+    selection = json.loads((dependency/'module.json').read_bytes())['publication']
+    generation = dependency/selection
+    info = json.loads((generation/'interface.json').read_bytes())
+    expected_links.update(str(generation/(digest+'.a')) for digest in info['archives'])
 source = stage/'json'
 detached = work/'publisher source'
 source.rename(detached)
@@ -55,7 +63,7 @@ try:
         assert run(program) == expected
         generated = app/'.scpp'/mode/'compiler/generated'
         data = json.loads((generated/'llvm-manifest.json').read_bytes())
-        assert data['format'] == 'scpp-llvm-text-v1' and data['link_inputs'] == [archive]
+        assert data['format'] == 'scpp-llvm-text-v1' and set(data['link_inputs']) == expected_links
         assert not any(data.get(key) for key in ('native_sources', 'support_sources', 'helper_calls', 'bindings'))
         ir = '\n'.join((generated/name).read_text() for name in data['sources'].values())
         assert 'define internal i64 @fn_Q_json_encode_' in ir
