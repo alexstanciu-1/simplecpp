@@ -2541,8 +2541,9 @@ This is the focused WSL batch evidence.
 
 ### One-statement MySQLi mode-switch acceptance
 
-The frozen `55ebbb744` SDK rejects a `db_execute` observation on a statement
-that later binds retained slots. The compiler reports `Bound owner must stay
+The frozen SDK at compiler `a3ccce93112a285d56780871abc3769d8c61717f` and
+documentation checkpoint `55ebbb744` rejects `db_execute` both before and
+after retained binding in the same statement scope. The compiler reports `Bound owner must stay
 confined without aliases of unproven lifetime` before linking the application.
 The requested one-statement immediate, retained, immediate sequence therefore
 has a frozen acceptance failure in Debug and Release. The immediate-only
@@ -2554,11 +2555,25 @@ catalog digest is `b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e866
 The selected Linux Connector/C is `libmariadb.so.3` version 3.3.17 with digest
 `e49b3fd1d0a50ecf857ec2929e96cbcab0a7e50688ff1e4bddf45575efe0929a`.
 
-The follow-up investigates admitting only the exact verified synchronous
-MySQLi role as a confined observation. Acceptance still requires the live
-transition, preserved descriptor after a rejected rebind, reassigned slots,
-mode-specific result values, and exact capture and descriptor release in
-both installed build modes.
+The joined compiler at `c807a7bfab87e0353b66b4cfb4305156aeec55af` admits the
+exact verified synchronous MySQLi export and nominal statement argument as a
+confined observation. The qualifier verifies rejection of an arbitrary call,
+a source function with the same spelling, and the unsupported named form.
+The SDK replay overlays the joined compiler files onto a separate copy of the
+frozen SDK and reuses the same catalog, publication, archive and loaded
+Connector/C. It uses MariaDB 10.11.14 on a private Unix socket.
+
+Both installed modes pass the one-statement sequence for invalid-code rebind
+and for a forced allocation denial. The retained retry reads the reassigned
+slots through the original descriptor. The final immediate execute uses its
+own capture and different type-code order. Results distinguish SQL NULL,
+present-empty and counted embedded NUL data. The counted observer reports
+one native statement, four live binds, four executions and four retrieved
+results, exactly four capture retirements, one descriptor retirement and one
+statement close in each run. The injected-denial run reaches the checked
+retry and propagates `allocation_failed`. This result qualifies the joined
+compiler correction and preserves the original frozen compile-time failure.
+[Installed MySQLi witness and replay driver](../../../runtime_2/qualification/mysqli/frozen_capture_switch_check.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
