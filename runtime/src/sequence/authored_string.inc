@@ -84,7 +84,6 @@ namespace scpp_ir {
 
 
 
-
 #ifndef SCPP_COMPACT_BUFFER_HPP
 #define SCPP_COMPACT_BUFFER_HPP
 
@@ -373,7 +372,9 @@ struct buffer_read_range {
     const unsigned char* data;
     uint64_t live;
     template<class Count> buffer_read_range(const basic_buffer_header<Count>& h) noexcept : data(h.data), live(h.live) {}
+#ifndef SCPP_BUFFER_OWNER_ONLY
     buffer_read_range(const scpp::detail::vector_storage& h) noexcept : data(h.data()), live(h.size()) {}
+#endif
 };
 
 inline int buffer_compare_range(buffer_read_range a, uint64_t at, buffer_read_range b, uint64_t start, uint64_t count) {
