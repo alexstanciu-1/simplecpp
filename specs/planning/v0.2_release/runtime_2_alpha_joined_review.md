@@ -4174,10 +4174,12 @@ and manifest in each mode. The R04 after-join sanitizer witness now
 accepts an exact detached Core SDK. It passed Debug and Release with
 both waits on `5177c87b2`, with verified archive reproduction,
 submission-order failure delivery, exactly-once error release and
-post-join result allocation rollback. Re-run it and the managed-text
-grant witness on the final product.
+post-join result allocation rollback. The managed-text grant witness
+passed both wait policies and build modes with leak detection on the
+same detached Core, including worker copy and delivery allocation
+denials and warm recovery. Replay both witnesses on the final product.
 [Exact H03 report](/tmp/scpp-r2-h03-promotion.Lls99cXe/verified/report.json)
-· [Exact R04 after-join procedure](runtime_2_r04_retained_replay.md#exact-installed-after-join-replay)
+· [Exact R04 procedure](runtime_2_r04_retained_replay.md#exact-installed-worker-replay)
 
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,

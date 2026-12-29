@@ -12,7 +12,7 @@ import sys
 import tarfile
 import tempfile
 
-from check import FIXTURE, installed_worker_links, instrument, run
+from check import FIXTURE, execution_trace, installed_worker_links, instrument, run
 
 sys.path.insert(0, str(FIXTURE.parent))
 from support_replay import ROOT, VARIANTS, artifact_record, compiler_inputs, digest, git, package_info, stage_info, write_json
@@ -119,10 +119,6 @@ def restore_worker_sources(stage, work, revision):
     return pinned
 
 
-def trace(result):
-    return dict(status=result.returncode, stdout=result.stdout.decode(), stderr=result.stderr.decode())
-
-
 def check_mode(stage, work, variant, sanitize, exact):
     work.mkdir()
     app = work / 'consumer'
@@ -168,12 +164,12 @@ def check_mode(stage, work, variant, sanitize, exact):
             completion + rb'select:none\ngrow:after-all-completions\ninject:allocation:(\d+)\nallocation_failed\n',
             refused.stderr)
         assert allocation, refused
-        waits[mode] = dict(ordinary_failure=trace(regular), ordinary_success=trace(normal),
-                           observed_failure=trace(failure), observed_success=trace(success),
-                           rejected_growth=trace(refused), rejected_bytes=int(allocation[1]))
+        waits[mode] = dict(ordinary_failure=execution_trace(regular), ordinary_success=execution_trace(normal),
+                           observed_failure=execution_trace(failure), observed_success=execution_trace(success),
+                           rejected_growth=execution_trace(refused), rejected_bytes=int(allocation[1]))
         print(f'{variant} {mode}: completion 2→1→0, release 1/2 before selection 0, release 0 after reporting, '
               f'post-join {int(allocation[1])}-byte allocation rollback', flush=True)
-    return dict(artifacts=artifacts, observed_executable=digest(executable), unsafe_worker=trace(denied), waits=waits)
+    return dict(artifacts=artifacts, observed_executable=digest(executable), unsafe_worker=execution_trace(denied), waits=waits)
 
 
 def check(sdk, work, sanitize, revision=None):

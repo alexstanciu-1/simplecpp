@@ -61,17 +61,20 @@ XDEBUG_MODE=off python3 -B "$workers/check_text_grants.py" "$core" "$fresh_work"
 The focused R04 witnesses passed. Release-wide and dev002 qualification
 remain open.
 
-## Exact installed after-join replay
+## Exact installed worker replay
 
 Use the already activated Core SDK from the reviewed product. The
-qualifier accepts a detached SDK. It recovers the worker sources and
+qualifiers accept a detached SDK. The after-join qualifier recovers the worker sources and
 publisher from the exact product commit into a disposable copy, requires
 the rebuilt publication and archive to match the original, then removes
-the worker sources before invoking the ordinary launcher.
+the worker sources before invoking the ordinary launcher. The text-grant
+observer links against the selected archives from the detached installation.
 
 ```bash
 XDEBUG_MODE=off python3 -B "$workers/check_join_delivery.py" "$core" \
   --revision "$PRODUCT" --work "$AFTER_JOIN_EVIDENCE"
+XDEBUG_MODE=off python3 -B "$workers/check_text_grants.py" "$core" \
+  "$TEXT_GRANT_EVIDENCE" --revision "$PRODUCT"
 ```
 
 The receipt records the original SDK inventory, verified application
@@ -87,3 +90,13 @@ completion, the other errors were released once, and denial of the
 24-byte result allocation left the caller's prior result and committed
 segment writes intact. The SDK inventory stayed unchanged.
 [Exact after-join receipt](/tmp/scpp-r2-r04-after-join.Us2iBVVc/verified/report.json)
+
+The managed-text grant replay on the same detached Core passed in both
+build modes and wait policies with leak detection. It verified startup
+retry, independent worker copies, denied copy and result allocations,
+and balanced retirement. All four rejected source edits per mode
+preserved the warm executable and manifest. Restoring the original
+source reproduced its executable and LLVM unit hashes. Warm recovery
+and fresh replay also matched manifest hashes. The manifest differences
+from the initial build were limited to input and inventory digests.
+[Exact text-grant receipt](/tmp/scpp-r2-r04-text-grants.FXoz5hH0/final/report.json)

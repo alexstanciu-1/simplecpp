@@ -22,6 +22,10 @@ def run(args, *, check=True, **options):
     return result
 
 
+def execution_trace(result):
+    return dict(status=result.returncode, stdout=result.stdout.decode(), stderr=result.stderr.decode())
+
+
 def installed_worker_links(stage, manifest):
     runtime = stage / 'runtime_2'
     catalog = json.loads((runtime / 'module.json').read_bytes())
