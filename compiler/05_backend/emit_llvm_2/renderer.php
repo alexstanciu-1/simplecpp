@@ -1062,7 +1062,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);
 		if ($step instanceof collection_word_result) return "  store i64 " . self::operand($step->word) . ", ptr %out\n";
-		if ($step instanceof lowered_slot_input) return "  %{$step->address->name} = getelementptr i8, ptr %{$step->source->name}, i64 0\n";
+		if ($step instanceof lowered_slot_input) return $this->slot_input($step, $id);
 		if ($step instanceof lowered_output || $step instanceof lowered_string_init || $step instanceof lowered_string_echo
 			|| $step instanceof lowered_string_result || $step instanceof lowered_string_transfer || $step instanceof lowered_string_bytes
 			|| $step instanceof lowered_literal_comparison || ($step instanceof lowered_member_init && $step->slot->type === 'string'))

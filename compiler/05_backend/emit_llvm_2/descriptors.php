@@ -227,6 +227,21 @@ IR;
 		return $text . " ]\n$label.invalid:\n  unreachable\n";
 	}
 
+	/** Equal-width slots borrow the source. A wider retained slot receives the extended value. */
+	private function slot_input(lowered_slot_input $step, string $id): string
+	{
+		$this->globals['generic.slot.widen'] ??= "define internal void @generic.slot.widen(ptr %word, ptr %source, ptr %value) alwaysinline nounwind {\n"
+			. self::widen_element('%word', '%source', '%value', '%slot')
+			. "  ret void\n}\n";
+		$source = '%' . $step->source->name;
+		$word = '%' . $step->word->name;
+		$label = substr($id, 1);
+		return "  $id.to = load i64, ptr %$step->slot\n  $id.from = load i64, ptr %$step->value\n"
+			. "  $id.same = icmp eq i64 $id.to, $id.from\n  br i1 $id.same, label %$label.ready, label %$label.convert\n"
+			. "$label.convert:\n  call void @generic.slot.widen(ptr $word, ptr $source, ptr %$step->value)\n"
+			. "  br label %$label.ready\n$label.ready:\n  %{$step->address->name} = select i1 $id.same, ptr $source, ptr $word\n";
+	}
+
 	/** Read exactly the prepared physical width before extending the logical Integer value. */
 	private static function widen_element(string $to, string $from, string $descriptor, string $id): string
 	{

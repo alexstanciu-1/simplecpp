@@ -264,6 +264,18 @@ def enum_storage(case,work,build):
         foreach($m as $k=>$x){echo $k,match($x){Data::Pair($a,$c)=>$a+(int)$c,Data::Other($b0)=>$b0?8:9,Data::Empty=>0,};}
     ''',out='12622830')
     bodies(work,'enum_storage',15)
+    case('backed_enum_hash_values', '''
+        enum Signed:int {case Negative=-7; case Positive=12;}
+        enum Unsigned:int {case Zero=0; case High=255;}
+        function signed_value():Signed {return Signed::Negative;}
+        function unsigned_value():Unsigned {return Unsigned::High;}
+        $signed hash<Signed,string> = ["first"=>signed_value()];
+        $unsigned hash<Unsigned,string> = ["first"=>unsigned_value()];
+        $signed["next"] = Signed::Positive;
+        $unsigned["next"] = Unsigned::Zero;
+        echo enum_value($signed["first"]), ":", enum_value($signed["next"]), "|",
+            enum_value($unsigned["first"]), ":", enum_value($unsigned["next"]);
+    ''',out='-7:12|255:0')
     build('''
         enum Data{case Pair(string);case Empty;}
         $v vector<Data>=[Data::Pair("owned")];
