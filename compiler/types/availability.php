@@ -67,6 +67,7 @@ final class type_availability
 	private ?library_function $runtime_json_cursor_decode = null;
 	private ?library_function $runtime_json_cursor_tree = null;
 	private ?json_decoder_contract $runtime_json_text_tree = null;
+	private bool $runtime_json_tree_owners = false;
 	private bool $runtime_json_cursor_source = false;
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
@@ -249,7 +250,7 @@ final class type_availability
 		if ($this->runtime_json === null || !$this->allows($module) || $this->runtime_json_pull_reader) {
 			throw new \RuntimeException('Conflicting Runtime 2 JSON pull reader provider');
 		}
-		[$bindings, $cursor, $tree, $text_tree] = Authored_Roles::runtime_json_pull_reader($package);
+		[$bindings, $cursor, $tree, $text_tree, $owners] = Authored_Roles::runtime_json_pull_reader($package);
 		$signatures = [];
 		foreach ($bindings as $name => [$source, $target]) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException("Conflicting Runtime 2 JSON pull reader export: $name");
@@ -259,6 +260,8 @@ final class type_availability
 		$this->runtime_json_cursor_decode = $cursor;
 		if ($tree !== null) $signatures[] = $tree->physical_signature();
 		$this->runtime_json_cursor_tree = $tree;
+		if ($owners !== null) $signatures[] = $owners->physical_signature();
+		$this->runtime_json_tree_owners = $owners !== null;
 		if ($text_tree !== null) {
 			$signatures[] = $text_tree->physical_signature();
 			$this->runtime_json_text_tree = new json_decoder_contract('', nominal_text: $text_tree);
@@ -276,6 +279,18 @@ final class type_availability
 	public function json_text_tree(): ?json_decoder_contract
 	{
 		return $this->runtime_json_text_tree;
+	}
+
+	public function json_tree_owners(): bool
+	{
+		return $this->runtime_json_tree_owners;
+	}
+
+	public function json_owner_result(type_definition $payload): bool
+	{
+		return $this->json_tree_owners() && $payload instanceof shared_record_type_definition && $payload->required
+			&& $payload->payload->declaration->kind === record_kind::class_type && $payload->payload->declaration->is_data
+			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
 	public function bind_runtime_json_cursor_source(): void

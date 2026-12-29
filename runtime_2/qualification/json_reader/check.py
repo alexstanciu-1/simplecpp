@@ -17,6 +17,7 @@ parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
 parser.add_argument('--native-record', type=Path)
 parser.add_argument('--native-tree', type=Path)
+parser.add_argument('--native-owner', type=Path)
 parser.add_argument('--prior-stage', type=Path, help='staged SDK holding prior reader and document selections')
 parser.add_argument('--prior-flat-stage', type=Path, help='staged SDK holding the earlier flat decoder')
 parser.add_argument('--sanitize', action='store_true')
@@ -80,7 +81,7 @@ def install(alias, *options):
     return pin, meta, package/pin/(meta['archives'][0] + '.a')
 
 
-def build(app, mode, packages):
+def build(app, mode, packages, output=b'verified'):
     options = ['--release'] if mode == 'release' else []
     exe = Path(run(launcher, 'build', *options, app).decode().strip())
     generated = app/'.scpp'/mode/'compiler/generated'
@@ -92,7 +93,7 @@ def build(app, mode, packages):
     assert '%r_json_pull_reader = type { ptr }' in ir
     linked = run('readelf', '-d', exe)
     assert b'[libc.so.6]' in linked and b'libc++' not in linked and b'libstdc++' not in linked, linked
-    assert run(exe) == b'verified'
+    assert run(exe) == output
     return exe, generated, manifest
 
 
@@ -104,13 +105,25 @@ assert 'json' in original['modules'] and not {'json-document', 'json-reader'} & 
 run(launcher, 'check', reader, code=1, diagnostic=b'json_pull_reader')
 pin, meta, archive = install('json-reader', '--pull-reader')
 assert set(meta['records']) == {'json_pull_reader', 'scpp_json_cursor_sequence_stage'}
-assert len(meta['functions']) == 18, meta
+assert len(meta['functions']) == 19, meta
+owner_marker = meta['functions']['json_reader_tree_accepts_owners']['symbol']
 decode_export, tree_export, text_tree_export = (
     meta['functions'][name]['symbol'] for name in
     ('json_reader_decode_fields', 'json_reader_decode_tree', 'json_reader_decode_text_tree')
 )
 decoder = project('record-decoder', {'main.phs': 'record_decode/main.phs', 'packet.phs': 'record_decode/packet.phs'})
 tree = project('tree-decoder', {'main.phs': 'tree_decode/main.phs', 'records.phs': 'tree_decode/records.phs'})
+owners = project('owner-decoder', {'main.phs': 'owner_decode/main.phs', 'records.phs': 'owner_decode/records.phs'})
+owner_vectors = project('owner-vector-decoder', {
+    'main.phs': 'owner_vector_decode/main.phs', 'records.phs': 'owner_vector_decode/records.phs',
+})
+owner_success = b'verified|drop:cursor|drop:prior|'
+owner_previous = b'prior heap-backed child|drop:cursor|drop:prior|'
+owner_failure = b'bad.json: byte 67 at $["secondary"]["label"]: expected string\n'
+owner_vector_failure = b'bad.json: byte 105 at $["children"][1]: expected object\n'
+if args.native_owner:
+    assert run(args.native_owner.resolve()) == owner_success
+    assert run(args.native_owner.resolve(), 'field', code=1, diagnostic=owner_failure) == owner_previous
 assert json.loads(catalog.read_bytes())['modules'] == original['modules'] | {'json-reader': 'json-reader'}
 if args.native:
     assert run(args.native.resolve()) == b'verified'
@@ -128,7 +141,7 @@ try:
     for mode in ('debug', 'release'):
         _, generated, manifest = build(reader, mode, [archive])
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
-        assert all('@' + role['symbol'] in ir for role in meta['functions'].values() if role['symbol'] not in (decode_export, tree_export, text_tree_export))
+        assert all('@' + role['symbol'] in ir for role in meta['functions'].values() if role['symbol'] not in (decode_export, tree_export, text_tree_export, owner_marker))
         exe, generated, manifest = build(decoder, mode, [archive])
         check_record_modes(exe)
         assert any('@' + decode_export + '(' in (generated/name).read_text() for name in manifest['sources'].values())
@@ -136,7 +149,11 @@ try:
         check_tree_modes(exe)
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
         assert all('@' + symbol + '(' in ir for symbol in (tree_export, text_tree_export))
-    for private in ('json_reader_kind', 'json_reader_decode_fields', 'json_reader_decode_tree', 'json_reader_decode_text_tree'):
+        for subject, diagnostic in ((owners, owner_failure), (owner_vectors, owner_vector_failure)):
+            exe, _, _ = build(subject, mode, [archive], owner_success)
+            assert run(exe, 'field', code=1, diagnostic=diagnostic) == owner_previous
+    for private in ('json_reader_kind', 'json_reader_decode_fields', 'json_reader_decode_tree',
+                    'json_reader_decode_text_tree', 'json_reader_tree_accepts_owners'):
         (reader/'main.phs').write_text(f'$reader = json_pull_reader_create();\n{private}($reader);\n')
         run(launcher, 'check', reader, code=1, diagnostic=f'Unknown function: {private}'.encode())
     shutil.copyfile(here/'main.phs', reader/'main.phs')
@@ -164,6 +181,16 @@ try:
 finally:
     schema.write_text(saved)
 build(tree, 'debug', [archive])
+
+schema = owners/'records.phs'
+saved = schema.read_text()
+try:
+    schema.write_text(saved.replace('    public int $weight = 7;', '    public int $weight = 7;\n'
+                                    '    public function __destruct() { echo "drop child"; }'))
+    run(launcher, 'check', owners, code=1, diagnostic=b'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup')
+finally:
+    schema.write_text(saved)
+build(owners, 'debug', [archive], owner_success)
 
 document_pin, _, document_archive = install('json-document')
 combined = project('both', {'main.phs': 'composition.phs'})
@@ -240,16 +267,20 @@ if args.sanitize:
     from rollback import compile_probe, run as inject
 
     providers = sorted((stage/'json-reader-build/library-llvm').glob('*.ll'))
-    for subject in (reader, decoder, tree):
+    for subject in (reader, decoder, tree, owners, owner_vectors):
         shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
         probe = subject/'probe'
         probe.mkdir()
         exe = compile_probe(subject, probe, True, providers)
         calls, output = inject(exe, 0)
-        assert output == b'verified' and calls > 0
+        owner_subject = subject in (owners, owner_vectors)
+        assert output == (owner_success if owner_subject else b'verified') and calls > 0
         for nth in range(1, calls + 1):
             _, output = inject(exe, nth)
-            assert not output, (nth, output)
+            if owner_subject:
+                assert output in (b'', b'drop:prior|', b'drop:cursor|drop:prior|'), (nth, output)
+            else:
+                assert not output, (nth, output)
         print(f'{subject.name}: {calls} allocation denials, zero live allocations')
 
     for subject, mode, code, stdout, diagnostic in (
@@ -258,6 +289,8 @@ if args.sanitize:
         (decoder, 'replace', 0, b'replaced', b''),
         (tree, 'field', 1, b'previous heap-backed record field|previous entry|-7',
          b'bad.json: byte 114 at $["entries"][1]["label"]: expected string\n'),
+        (owners, 'field', 1, owner_previous, owner_failure),
+        (owner_vectors, 'field', 1, owner_previous, owner_vector_failure),
     ):
         probe = subject/f'probe-{mode}'
         probe.mkdir()

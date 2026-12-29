@@ -62,7 +62,13 @@ class CursorDecodeTree {
         } else {
             $child_start = $schema[$descriptor + 1];
             $child_size = $schema[$descriptor + 2];
-            if ($kind === 5) {
+            if ($kind === 7) {
+                $next = $cursor->kind();
+                if (!is_success($next)) { return $next->error(); }
+                $token string = $next;
+                if ($token === "null") { return $cursor->read_null(); }
+            }
+            if ($kind !== 6) {
                 $child = $this->read_record($cursor, $names, $defaults, $schema, $child_start, $child_size);
                 if (!is_success($child)) { return $child->error(); }
                 $row int = $child;
@@ -91,7 +97,7 @@ class CursorDecodeTree {
         for ($i = 0; $i < $size; ++$i) {
             $index = $start + $i;
             $kind = $schema[1 + 3 * $index] >> 1;
-            if ($kind < 0 || $kind > 6) { return new Exception("invalid cursor tree schema"); }
+            if ($kind < 0 || $kind > 7) { return new Exception("invalid cursor tree schema"); }
             $first = -1;
             if ($kind <= 2) {
                 $first = count($this->text);
@@ -161,3 +167,6 @@ export function json_reader_decode_text_tree(const string &$input, const vector<
     if (!is_success($started)) { return $started->error(); }
     return (new CursorDecodeTree())->decode($cursor, $names, $defaults, $schema);
 }
+
+// Advertises nullable owner fields in the private tree schema.
+export function json_reader_tree_accepts_owners(): bool { return true; }

@@ -612,8 +612,10 @@ final class Type_Resolution
 		}
 		if ($family === 'result') {
 			$record = Resolved_Value::declared_record($element);
+			$availability = $syntax->root()->type_availability;
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
-				&& $syntax->root()->type_availability->allows('runtime-json') && runtime_functions::resolve('php:func:json_decode_as') !== null) {
+				&& $availability->allows('runtime-json')
+				&& (runtime_functions::resolve('php:func:json_decode_as') !== null || $availability->json_owner_result($element))) {
 				$record->require_destruction($syntax, true);
 				if ($watcher !== null) $dependencies?->watch($symbols->entry($record->declaration->symbol_key()), $watcher, dependency_use::record_result->value);
 				return $record->record_result();

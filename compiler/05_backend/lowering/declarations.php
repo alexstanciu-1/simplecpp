@@ -712,7 +712,9 @@ final class Lowered_Declarations
 				&& type_registry::AUTHORED_RECORD_RESULTS) {
 				$checked_result_service = 'authored-result-record';
 			}
-			if (Generic_Policy::projected_locals() && isset($fields['error']) && aggregate_result_type_definition::authored_owner($type)) {
+			if (Generic_Policy::projected_locals() && isset($fields['error'])
+				&& (aggregate_result_type_definition::authored_owner($type) || ($optional->family === 'result'
+					&& $site->root()->type_availability->json_owner_result($type)))) {
 				$checked_result_service = 'authored-result-owner';
 			}
 			$sentinel_result_service = null;

@@ -360,7 +360,8 @@ trait Lowered_Optional_Records
 		$reader = $binding->nominal_text;
 		$schemas = [];
 		foreach ($binding->schemas as $type) {
-			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations, source_json: true,
+			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations,
+				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true,
 				lists: $binding->lists, contract: $binding->contract);
 		}
 		$names = $defaults = $offsets = [];
@@ -381,8 +382,7 @@ trait Lowered_Optional_Records
 			foreach ($carrier->payload_type->declaration->fields as $name => $field) {
 				$pools[$name] = $this->json_vector_items($this->function->field($stage->payload, $name), $field->storage_type());
 			}
-			$record = $this->record_slot($binding->target);
-			$this->json_tree_record($binding->target, $binding->lists, $schemas, $pools, 0, $record);
+			$record = $this->json_tree_value($binding->target, $binding->lists, $schemas, $pools, 0, $slot->payload->type === 'shared');
 			$this->publish_optional_record($slot, $record);
 		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
 	}
@@ -405,14 +405,16 @@ trait Lowered_Optional_Records
 				'read_boolean' => 1,
 				'read_integer' => $field->sequence ? 3 : 2,
 				'read_string' => $field->sequence ? 4 : 0,
-				null => $field->sequence ? 6 : 5,
+				null => $field->sequence ? 6 : ($field->nullable_owner ? 7 : 5),
 			};
 			array_push($descriptors, 2 * $kind + (int)$field->required, 0, 0);
 		}
-		foreach ($fields as $index => $field) {
+		foreach (array_values($type->declaration->data_constructor->parameters) as $index => $parameter) {
+			$field = $fields[$index];
 			if ($field->reader !== null) continue;
-			$input = $type->declaration->fields[$field->name]->storage_type();
-			$child = ($lists[$input->name] ?? null)?->element ?? $input;
+			$input = $parameter->storage_type();
+			$leaf = ($lists[$input->name] ?? null)?->element ?? $input;
+			$child = $leaf instanceof shared_record_type_definition ? $leaf->payload : $leaf;
 			$offset = 1 + 3 * ($start + $index);
 			$descriptors[$offset + 1] = $this->json_tree_schema($child, $lists, $schemas, $names, $defaults, $descriptors, $offsets);
 			$descriptors[$offset + 2] = count($schemas[$child->name]->fields);
@@ -420,14 +422,27 @@ trait Lowered_Optional_Records
 		return $start;
 	}
 
-	private function json_tree_record(record_type_definition $type, array $lists, array $schemas, array $pools,
-		int|string $row, scalar_place $record): void
+	private function json_tree_value(record_type_definition $type, array $lists, array $schemas, array $pools,
+		int|string $row, bool $shared): scalar_place
+	{
+		$values = $this->json_tree_fields($type, $lists, $schemas, $pools, $row);
+		if ($shared) return $this->initialize_decoded_owner($type,
+			fn(scalar_place $receiver) => $this->initialize_fields($receiver, $type, $values, heap: true));
+		$record = $this->record_slot($type);
+		$this->initialize_fields($record, $type, $values);
+		return $record;
+	}
+
+	private function json_tree_fields(record_type_definition $type, array $lists, array $schemas, array $pools,
+		int|string $row): array
 	{
 		[$spans, $span_buffer] = $pools['spans'];
 		[$text, $text_buffer] = $pools['text'];
 		$values = [];
-		foreach ($schemas[$type->name]->fields as $index => $field) {
-			$input = $type->declaration->fields[$field->name]->storage_type();
+		$fields = $schemas[$type->name]->fields;
+		foreach (array_values($type->declaration->data_constructor->parameters) as $index => $parameter) {
+			$field = $fields[$index];
+			$input = $parameter->storage_type();
 			$offset = $this->function->define(scalar_opcode::add, [$row, 2 * $index]);
 			$first = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', $offset));
 			if ($field->sequence) {
@@ -437,19 +452,29 @@ trait Lowered_Optional_Records
 				$pool = $pools[$field->reader === 'read_string' ? 'text' : 'words'];
 				$values[$field->name] = $this->json_copy_staged_vector($input, $pool, $first, $count,
 					$child === null ? null : function (scalar_place $item) use ($child, $lists, $schemas, $pools): scalar_place {
-						$record = $this->record_slot($child);
-						$this->json_tree_record($child, $lists, $schemas, $pools, $this->function->load($item), $record);
-						return $record;
+						$shared = $child instanceof shared_record_type_definition;
+						return $this->json_tree_value($shared ? $child->payload : $child, $lists, $schemas, $pools,
+							$this->function->load($item), $shared);
 					});
+			} elseif ($input instanceof shared_record_type_definition) {
+				$read = fn(): scalar_place => $this->json_tree_value($input->payload, $lists, $schemas, $pools, $first, true);
+				if ($input->required) $values[$field->name] = $read();
+				else {
+					$child = $values[$field->name] = $this->function->place('shared');
+					$this->function->instructions[] = new lowered_owner_write($child, owner_opcode::empty, null, null, true);
+					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $child);
+					++$this->next_guard;
+					$this->short_selection($this->missing_json_tree_field($first), null, function () use ($child, $read) {
+						$owner = $read();
+						$this->function->instructions[] = new lowered_owner_write($child, owner_opcode::take, $owner, null, false);
+					});
+				}
 			} elseif ($field->reader === null) {
 				$child = $values[$field->name] = $this->record_slot($input);
-				$read = fn() => $this->json_tree_record($input, $lists, $schemas, $pools, $first, $child);
+				$read = fn() => $this->initialize_fields($child, $input, $this->json_tree_fields($input, $lists, $schemas, $pools, $first));
 				if ($field->required) $read();
-				else {
-					$after_missing = $this->function->define(scalar_opcode::add, [$first, 1]);
-					$missing = $this->function->define(scalar_opcode::is_zero, [$after_missing]);
-					$this->short_selection($missing, fn() => $this->initialize_fields($child, $input, []), $read);
-				}
+				else $this->short_selection($this->missing_json_tree_field($first),
+					fn() => $this->initialize_fields($child, $input, []), $read);
 			} else {
 				$item = $this->json_vector_element($text, $text_buffer, 'string', $first);
 				if ($field->reader === 'read_string') $values[$field->name] = $item;
@@ -460,7 +485,13 @@ trait Lowered_Optional_Records
 				}
 			}
 		}
-		$this->initialize_fields($record, $type, $values);
+		return $values;
+	}
+
+	private function missing_json_tree_field(int|string $first): string
+	{
+		$after_missing = $this->function->define(scalar_opcode::add, [$first, 1]);
+		return $this->function->define(scalar_opcode::is_zero, [$after_missing]);
 	}
 
 	/** Copy a validated span into an independently owned field vector. */
@@ -587,6 +618,17 @@ trait Lowered_Optional_Records
 	/** Allocate and initialize a fully read class using ordinary ownership and unwind rules. */
 	private function construct_decoded_owner(record_type_definition $type, lowered_record_decoder $schema, scalar_place $stage): scalar_place
 	{
+		return $this->initialize_decoded_owner($type, function (scalar_place $receiver) use ($type, $schema, $stage) {
+			if ($stage->type === $receiver->type) {
+				$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
+			} else {
+				$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
+			}
+		});
+	}
+
+	private function initialize_decoded_owner(record_type_definition $type, \Closure $initialize): scalar_place
+	{
 		$layout = $this->declarations->layout($type, $this->function, true);
 		$this->register_owned_layout($layout);
 		$owner = $this->function->place('shared');
@@ -595,11 +637,7 @@ trait Lowered_Optional_Records
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
 		++$this->next_guard;
 		$receiver = $this->function->require_owner($owner, $layout);
-		if ($stage->type === $layout->name) {
-			$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
-		} else {
-			$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
-		}
+		$initialize($receiver);
 		if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 			$this->function->destructors[$drop->record] = $drop;
 			$this->function->instructions[] = new lowered_owner_constructed($owner, $drop, $this->allocated_type($type));

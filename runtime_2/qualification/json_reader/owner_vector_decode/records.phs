@@ -1,0 +1,35 @@
+data class Child {
+    public readonly string $label;
+    public int $weight = 7;
+}
+
+data class BatchBase {
+    public int $tag = 11;
+}
+
+data class OwnedBatch extends BatchBase {
+    public readonly Child $first;
+    public readonly ?Child $secondary;
+    public ?Child $optional = null;
+    public readonly vector<Child> $children;
+    public readonly string $case_name;
+
+    public function __destruct() {
+        echo "drop:", $this->case_name, "|";
+    }
+}
+
+function open_owned_batch(string $source, string $file): json_pull_reader {
+    $reader = json_pull_reader_create();
+    take($started, $error, $ok) = $reader->start($source, $file, 128);
+    if (!$ok) { throw $error; }
+    return move($reader);
+}
+
+function decode_owned_cursor(const json_pull_reader &$reader): OwnedBatch {
+    return OwnedBatch::decode($reader);
+}
+
+function decode_owned_text(const string &$text): result<OwnedBatch> {
+    return json_decode_as<OwnedBatch>($text);
+}

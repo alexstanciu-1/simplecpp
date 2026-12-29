@@ -4264,7 +4264,7 @@ final class Preparation
 		json_decoder_contract $contract, ast_node $type_site): runtime_function
 	{
 		$tree = $call->lexical_root()->type_availability->json_text_tree();
-		if ($tree !== null && ($contract === $tree || self::nested_json_fields($record))) {
+		if ($tree !== null && ($contract === $tree || self::needs_json_tree($record))) {
 			$reader = $this->project_runtime_call($call, $tree->nominal_text);
 			return $this->decode_binding($record, $tree, $type_site, false, $reader, true, true);
 		}
@@ -4297,12 +4297,14 @@ final class Preparation
 		return in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
 	}
 
-	private static function nested_json_fields(ast_record_declaration $record): bool
+	private static function needs_json_tree(ast_record_declaration $record): bool
 	{
-		return $record->data_constructor !== null && array_any($record->data_constructor->parameters, static function ($field): bool {
-			$input = $field->storage_type();
-			return $input instanceof record_type_definition && !self::nominal_json_vector($input);
-		});
+		return $record->kind === record_kind::class_type || ($record->data_constructor !== null
+			&& array_any($record->data_constructor->parameters, static function ($field): bool {
+				$input = $field->storage_type();
+				return $input instanceof shared_record_type_definition
+					|| ($input instanceof record_type_definition && !self::nominal_json_vector($input));
+			}));
 	}
 
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor,
@@ -4313,7 +4315,8 @@ final class Preparation
 			json: true, lists: $lists, nominal_text: $nominal_text !== null);
 		if ($tree) {
 			$active = $validated = [];
-			self::check_nominal_json_tree($node->definition, $site, $lists, $active, $validated);
+			self::check_nominal_json_tree($node->definition, $site, $lists, $active, $validated,
+				$site->root()->type_availability->json_tree_owners(), root: true);
 		} elseif ($nominal_text !== null) {
 			$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
 			if ($node->kind !== record_kind::structure || $node->definition->base() !== null || $node->method('__destruct') !== null
@@ -4326,15 +4329,20 @@ final class Preparation
 		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences, $tree);
 	}
 
-	/** The installed tree plan admits finite inline schemas and their ordinary dense vectors. */
+	/** Admit finite schemas whose nested owners can be created after grammar validation. */
 	private static function check_nominal_json_tree(record_type_definition $type, ast_node $site, array $lists,
-		array &$active, array &$validated): void
+		array &$active, array &$validated, bool $owners, bool $root = false): void
 	{
 		if (isset($validated[$type->name])) return;
 		$node = $type->declaration;
-		if (isset($active[$type->name]) || $node->kind !== record_kind::structure || $type->base() !== null
-			|| $node->method('__destruct') !== null) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires acyclic inline data structs without authored cleanup');
+		$class = $owners && $node->kind === record_kind::class_type;
+		if (isset($active[$type->name]) || (!$class && $node->kind !== record_kind::structure)) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires an acyclic data record schema supported by the selected reader');
+		}
+		for ($part = $type; $part !== null; $part = $part->base()) {
+			if ((!$root || !$class) && $part->declaration->method('__destruct') !== null) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
+			}
 		}
 		$active[$type->name] = true;
 		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
@@ -4342,10 +4350,14 @@ final class Preparation
 			$input = $field->storage_type();
 			$list = $lists[$input->name] ?? null;
 			$leaf = $list?->element ?? $input;
-			if ($leaf instanceof record_type_definition
+			if ($owners && $leaf instanceof shared_record_type_definition
+				&& ($list === null || ($leaf->required && $input->application?->origin->standard_family === 'vector'))
+				&& ($field->initializer === null || ($list === null && !$leaf->required && $field->initializer->type_def() === type_null::instance()))) {
+				self::check_nominal_json_tree($leaf->payload, $site, $lists, $active, $validated, $owners);
+			} elseif ($leaf instanceof record_type_definition
 				&& ($list === null || $input->application?->origin->standard_family === 'vector')
 				&& $field->initializer === null) {
-				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated);
+				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners);
 			} elseif (!in_array($leaf, $leaves, true)
 				|| ($list !== null && (!self::nominal_json_vector($input) || $field->initializer !== null))) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported installed JSON tree field: ' . $type->name . '::$' . $field->short_name);
@@ -5610,7 +5622,7 @@ final class Preparation
 			if ($name === 'decode' && $record instanceof ast_record_declaration && $record->is_data
 				&& ($cursor = $call->lexical_root()->type_availability->json_cursor_decode()) !== null) {
 				$tree = $call->lexical_root()->type_availability->json_cursor_decode(tree: true);
-				$nested = $tree !== null && self::nested_json_fields($record);
+				$nested = $tree !== null && self::needs_json_tree($record);
 				$reader = $this->project_runtime_call($call, $nested ? $tree : $cursor);
 				$contract = new json_decoder_contract('', nominal_text: $reader);
 				$this->runtime_call($call, $this->decode_binding($record, $contract, $call, true, $reader, true, $nested));
