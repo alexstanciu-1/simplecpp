@@ -1558,12 +1558,6 @@ final class lowered_generator
 		return true;
 	}
 
-	private static function weak_yield_local(mixed $slot): bool
-	{
-		return $slot instanceof generator_owner_slot && $slot->kind === builtin_drop::shared
-			&& !$slot->parameter && !$slot->iteration_pin;
-	}
-
 	/** One word and one text capture, each with at most one suspended local of its kind. */
 	private function fits_mixed_capture_frame(): bool
 	{
@@ -1709,6 +1703,12 @@ final class lowered_generator
 	}
 
 	/** STATIC METHODS */
+	private static function weak_yield_local(mixed $slot): bool
+	{
+		return $slot instanceof generator_owner_slot && $slot->kind === builtin_drop::shared
+			&& !$slot->parameter && !$slot->iteration_pin;
+	}
+
 	private static function scalar_local_slot(mixed $value): bool
 	{
 		return $value instanceof generator_word_slot && !$value->parameter && in_array($value->index, [0, 1], true) && $value->storage === 'i64';
