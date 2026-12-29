@@ -1,0 +1,52 @@
+function relay(cursor<frame_text_projection> $cursor):cursor<frame_text_projection> { return move($cursor); }
+
+if (cli_argc() === 2) {
+    $unopened = frame_text_projection();
+    echo "unopened";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $prior = "existing caller-owned text";
+    try {
+        foreach (inspect_text_projection() as $text) {
+            $prior = $text;
+            echo "body|";
+        }
+    } finally { echo "caller finally ", $prior; }
+    return 0;
+}
+if (cli_argc() === 4) {
+    $prior = "existing caller-owned text";
+    try {
+        foreach (rejected_text_projection() as $text) { $prior = $text; return 1; }
+    } catch (Exception $failure) { echo "caught ", $failure->get_message(), "|"; }
+    finally { echo "caller finally ", $prior; }
+    return 0;
+}
+if (cli_argc() === 5) {
+    try {
+        foreach (inspect_text_projection() as $text) {
+            echo "body ", $text, "|";
+            throw new Exception("consumer");
+        }
+    } catch (Exception $failure) { echo "caught ", $failure->get_message(); }
+    return 0;
+}
+if (cli_argc() === 6) {
+    $text = private_text();
+    echo "private ", $text;
+    return 0;
+}
+$cursor = frame_text_projection();
+echo "open|";
+$snapshot string;
+foreach ($cursor as $text) {
+    $snapshot = $text;
+    echo "|body ", $text, "|";
+    break;
+}
+$moved = relay(move($cursor));
+foreach ($moved as $text) { return 2; }
+foreach ($moved as $text) { return 3; }
+echo "kept ", $snapshot;
+return 0;

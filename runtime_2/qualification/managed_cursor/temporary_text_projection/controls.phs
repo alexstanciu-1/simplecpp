@@ -1,0 +1,37 @@
+struct InspectedText {
+    public string $text = "a temporary heap string\0with a tail";
+    public function __destruct() { echo "drop[", $this->text, "]|"; }
+}
+
+function inspect_text_temporary():unique<InspectedText> {
+    echo "factory|";
+    return new InspectedText();
+}
+
+function inspect_text_projection():Iterator<string> {
+    try { yield inspect_text_temporary()->text; }
+    finally { echo "producer finally|"; }
+}
+
+struct RejectedText {
+    public string $text = "heap text before failed construction";
+    public function __construct() {
+        echo "construct|";
+        throw new Exception("text construction");
+    }
+    public function __destruct() { echo "incomplete destructor"; }
+}
+
+function rejected_text_temporary():unique<RejectedText> {
+    return new RejectedText();
+}
+
+function rejected_text_projection():Iterator<string> {
+    try { yield rejected_text_temporary()->text; }
+    finally { echo "producer finally|"; }
+}
+
+function private_text():string {
+    $local unique<InspectedText> = new InspectedText();
+    return $local->text;
+}

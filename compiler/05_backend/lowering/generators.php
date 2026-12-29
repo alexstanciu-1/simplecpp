@@ -47,12 +47,14 @@ final class lowered_cursor_contract
 	public private(set) bool $shared_field_effects;
 	/** Captured shared text fields can be appended and projected into owned text. */
 	public private(set) bool $shared_text_fields;
+	/** A unique temporary can supply a copied text field without becoming frame-owned. */
+	public private(set) bool $temporary_text_field;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -73,6 +75,7 @@ final class lowered_cursor_contract
 		$this->shared_lock_yield = $shared_lock_yield;
 		$this->shared_field_effects = $shared_field_effects;
 		$this->shared_text_fields = $shared_text_fields;
+		$this->temporary_text_field = $temporary_text_field;
 	}
 
 	/** METHODS */
@@ -483,12 +486,15 @@ final class generator_string_value
 	public private(set) ?string $bytes;
 	public private(set) ?generator_text_slot $slot;
 	public private(set) ?generator_operation $operation;
+	public private(set) bool $temporary_unique_field;
 
-	public function __construct(?string $bytes, ?generator_text_slot $slot = null, ?generator_operation $operation = null)
+	public function __construct(?string $bytes, ?generator_text_slot $slot = null, ?generator_operation $operation = null,
+		bool $temporary_unique_field = false)
 	{
 		$this->bytes = $bytes;
 		$this->slot = $slot;
 		$this->operation = $operation;
+		$this->temporary_unique_field = $temporary_unique_field;
 	}
 
 	/** Describe this source in a lowered cursor dump. */
@@ -827,8 +833,15 @@ final class lowered_generator
 	{
 		if ($e instanceof ast_string_expression) return new generator_string_value($e->bytes());
 		if (($e instanceof ast_field_expression && self::owner_field($e)) || ($e instanceof ast_call_expression && self::call_uses_owner($e))
-			|| $this->uses_frame_operation($e))
-			return new generator_string_value(null, operation: $this->computed_operation($e, value_conversion::identity, $capture));
+			|| $this->uses_frame_operation($e)) {
+			$temporary = $this->contract->temporary_text_field && $e instanceof ast_field_expression
+				&& $e->type_def() === type_string::instance() && $e->field_access === record_access::temporary_unique
+				&& ($receiver = $e->receiver) instanceof ast_call_expression && !$receiver->arguments && $receiver->has_direct_signature()
+				&& ($factory = $receiver->implementation()) instanceof ast_function_declaration && !$factory->parameters
+				&& !$factory->is_async && !$factory->has_receiver() && !$factory->returns_reference;
+			return new generator_string_value(null, operation: $this->computed_operation($e, value_conversion::identity, $capture),
+				temporary_unique_field: $temporary);
+		}
 		if ($e instanceof ast_name_expression && ($local = $e->local_binding()) !== null) {
 			$id = spl_object_id($local);
 			if (($slot = $this->text_slots[$id] ?? $this->parameter_text[$id] ?? null) !== null) return new generator_string_value(null, $slot);
@@ -1425,6 +1438,7 @@ final class lowered_generator
 		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
 		if ($this->contract->shared_field_effects) return $this->fits_shared_field_frame();
 		if ($this->contract->shared_text_fields) return $this->fits_shared_text_field_frame();
+		if ($this->contract->temporary_text_field) return $this->fits_temporary_text_projection();
 		if ($this->contract->owned_word_capture) return $this->fits_owned_word_capture_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
@@ -1579,6 +1593,26 @@ final class lowered_generator
 				&& $this->borrows_shared_capture($step)) continue;
 			if ($this->shared_field_word($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
 				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
+	/** A temporary unique owner is acquired and retired inside a synchronous text helper. */
+	private function fits_temporary_text_projection(): bool
+	{
+		if ($this->contract->capture_types || $this->contract->value_type !== 'string'
+			|| $this->contract->key_type !== null || $this->word_count() || $this->text_count() || $this->owner_count()
+			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_string_value && $step->temporary_unique_field
+				&& $step->operation->signature->void && !$step->operation->arguments
+				&& $step->operation->signature->inputs === ['place'] && $step->operation->signature->parameter_types === ['string']) continue;
+			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
+				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
 			return false;
 		}
 		return true;
