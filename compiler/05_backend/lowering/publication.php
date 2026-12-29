@@ -657,7 +657,7 @@ final class Lowering_Publication
 		}
 		return match ($key) {
 			null => in_array($shape, [['i64', 'shared', 'weak', 'unique', 'i64'], ['shared', 'i64', 'weak'], ['f64'],
-				['shared', 'int8']], true),
+				['shared', 'int8'], ['i64', 'i64']], true),
 			type_int64::instance() => $shape === ['shared', 'int8', 'int16', 'int32', 'uint8', 'uint16', 'uint32', 'f64'],
 			type_string::instance() => $requirements->provides('canonical-string') && $shape === ['string', 'shared', 'unique', 'string', 'bool'],
 			default => false,
