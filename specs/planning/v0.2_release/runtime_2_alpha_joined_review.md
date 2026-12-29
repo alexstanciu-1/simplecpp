@@ -3828,10 +3828,98 @@ following release evidence against its published Core and Wide stages.
 | R05 | Checksummed reproducible Core and Wide payloads, ordinary launcher and retained frontend on the extracted SDKs, verified notices, and a fresh receiving host with the required Wide companions and hosted fixtures. [Receiving-host preflight](runtime_2_r05_distribution.md#freeze-preflight-at-299851bb4) · [Current MySQLi service replay](runtime_2_mysqli_lifecycle.md) |
 | RT1 | Reconciled native-service and archive inventory for both profiles, with actual LLVM-only client link maps, ordinary detached ownership, and reverse-import evidence under the selected providers. [Native inventory](rt1_runtime_2_inventory.md) |
 
-The corrected pin is now running on dev002. The exact matched
-performance comparison and any surviving regressions belong in its
-promotion review. Production defaults, production integration, and release
-publication each remain subject to the user's approval.
+### Terminal dev002 replay for `9044e2864`
+
+The installed replay used product `9044e2864f773de94bf00c09680d69dc44071eff`
+and the certified reference and runner checkout
+`6055847048d2e90609b5f90331080515f090346b`. Stage inputs remained
+unchanged. The default CTest suite passed 992 of 992. In the 19-row
+installed report, 13 rows passed, E01 and E06 were partial, and G03,
+G05, E05 and P01 failed. Exact supplemental evidence covers the E01
+and E06 checks and the G05 and E05 fixture omissions. G03 and P01 need
+a clean replay on the next product revision.
+
+The 145 certified P01 originals produced 290 Debug and Release
+observations. Of these, 228 matched Preview (78.62%). Thirty originals
+failed to build in both modes. `sequence_stored_record` built in both
+modes and differed in its destructor trace. The separate
+52 supplemental mode observations yielded 12 successful observations,
+36 failures and four unavailable inputs. The six separately hosted
+observations and the desktop witness passed. Keep the supplemental and
+hosted counts separate from the certified differential.
+[Sealed terminal report](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/evidence/full-support-terminal/installed-evidence/full-support/report.json)
+SHA-256 `2d7d6ec548baaa81006e74f68940fb818a4f07d36522eff7a69ed4f629550363`.
+
+The focused `sequence_stored_record` replay ran the normal path, failed
+index write and explicit throw in both modes with the exact installed
+Wide SDK. Exit codes and stderr agreed in all six runs. Both variants
+observe two differing destructor values before the explicit reserve
+marker. The normal path also observes differing values during indexed
+replacement and returned vector construction. The Runtime 2 buffer
+contract distinguishes internal relocation and discard from the
+retirement of authored values. Keep this failure open until the
+individual lifetime sites are classified against that contract.
+[Stored record traces](/tmp/scpp-r2-p01-stored-record.wLkkRR3Y/report.json)
+
+On isolated product `0c132853507fe89b2cbc4c4d506e34f2e91dee77`, the
+receiver scratch repair passed 58 focused observations, including the
+12 original source cases and three groups that failed on dev002. On
+isolated product `dbb07ec0b6fd5f95c3d83fa9772bfb1576b39478`, the named
+readonly-vector callback repair matched the original
+`authored_generic_records` Preview trace in both modes, including the
+focused false and throwing callbacks and rollback after a rejected
+incremental edit. The two fixes are combined in `ba78472da`. Their
+isolated receipts do not change the terminal counts.
+[Receiver scratch replay](/tmp/scpp-r2-g03-presence.4XeABHDv/selection-final/report.json)
+· [Named vector callback replay](/tmp/scpp-r2-p01-readonly-vector.LvSFjx0d/candidate/report.json)
+
+The combined WSL replay for `ba78472da` matched 25 generated cases and
+four groups in each mode, plus the original `authored_generic_records`
+in both modes. The installed stage inputs remained unchanged.
+[Combined focused replay](/tmp/scpp-r2-p01-combined.1Khqwa6F/report/report.json)
+
+The supplemental module runner now gives the original General API grant
+to the same fixtures as the Preview driver. Focused replay of 17
+previously failing labels on exact `9044e2864` matched 22 mode
+observations and four more explicit successful zero-output runs. The
+other ten mode observations expose five build gaps in virtual file
+stream results, owned Process callbacks, and Regex, FastCGI and Webview
+default construction. The remaining supplemental label is outside this
+focused replay.
+[Supplemental runner parity replay](/tmp/scpp-r2-p01-supplemental.2m2AnOjb/runner-replay/report.json)
+
+The standalone method-reference fix `ddd8bb4615` passed the unchanged
+`method_reference_return` fixture in both modes. Installed focused
+controls verified pointer preservation across receiver cleanup, callee
+and argument failures, and warm recovery. A pre-existing unique
+reference control passed as well. This fix is combined in `28bd51867`.
+The paired original and cleanup, thrown-call, and warm recovery
+controls also passed on that combined revision in both modes.
+[Combined method reference replay](/tmp/scpp-r2-p01-combined-ref.DxJNFdIT/report/report.json)
+
+The `weak_hash` fixture fails before LLVM emission. It combines ordinary
+stored weak observations and a live-only weak cache. The exact
+installed SDK admits reduced stored weak vector and text-hash cases.
+It rejects the reduced live text cache and crashes while resolving the
+original live cache with a shared interface key. Retain the distinct
+published cache contract and qualify the complete original after repair.
+[Weak collection probes](/tmp/scpp-r2-p01-weak-hash.DutaNPkP/minimal-report.json)
+
+For the remaining originals, group the first diagnostics by the owning
+operation. Typed map and filter have three record-domain failures.
+Eight originals first reject the generator service, including retained
+cursor parameters and cross-unit cleanup. Three originals first fail
+async frame or delivery admission. The callable and variadic failures
+include managed arguments, writable collection borrows and captured
+closures. Hash fields, sorted keys, virtual returns and weak caches have
+separate preparation or transport failures. Some cases may expose a
+second failure after the first is repaired. Keep the original witnesses
+intact throughout.
+
+The installed replay is terminal. The matched performance gate is held
+until a functional pin is ready for dev002. Production defaults,
+production integration, and release publication require the user's
+approval.
 
 ## Performance dispositions for the freeze
 
