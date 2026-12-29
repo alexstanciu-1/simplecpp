@@ -412,6 +412,14 @@ HORIZONTAL = {
     'H03': 'integer_control void_never generator_finally async_delivery',
 }
 
+# These original native drivers assert zero status and both empty streams on
+# their silent success routes. The fixture bodies return a failure status on a
+# violated source check, or throw if a required assertion fails.
+HORIZONTAL_STATUS_ORACLES = {
+    'integer_enums', 'floating_boolean', 'scalar_local_writes', 'scalar_payload_enums',
+    'integer_control', 'void_never',
+}
+
 
 def horizontal_observations(name, cases):
     observations = one_output(cases['SUCCESS_OUTPUT'].get(name, b''))
@@ -472,8 +480,7 @@ echo is_success(age(-1)), "|", is_success(age(0)), "|", is_success(age(1)),
         app.mkdir()
         cases['stage_fixture'](name, app)
         observations, approved_diagnostic = horizontal_observations(name, cases)
-        # These fixtures report semantic assertion failures as distinct entry return values.
-        exit_status_oracle = name in ('integer_control', 'void_never')
+        exit_status_oracle = name in HORIZONTAL_STATUS_ORACLES
         for mode in MODES:
             result = ctx.execute(name, profile, mode, app, observations, reference=reference(RELEASE / 'horizontal.py'),
                                  exit_status_oracle=exit_status_oracle)
