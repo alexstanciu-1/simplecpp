@@ -39,7 +39,9 @@ IR;
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
 		if (self::boxed_element_slot($slot)) return $this->boxed_element_ops();
-		if ($slot === 'nullable_string' || ($this->records[$slot] ?? null)?->nullable_element()) {
+		$record = $this->records[$slot] ?? null;
+		$discard = $record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']]);
+		if ($slot === 'nullable_string' || $record?->nullable_element()) {
 			$ops = $this->nullable_ops($slot);
 			$copy = "$ops.assign";
 			$width = $this->geometry($slot)->stride;
@@ -53,8 +55,19 @@ IR;
 			$copy = $this->owner_copy($key, $ops);
 			$width = compact_buffer::bytes($key);
 		}
-		$this->globals[$name] = <<<IR
+		$release = $discard ? "$name.release" : "$name.retire";
+		$policy = $discard ? ', ptr %dispose' : '';
+		$drop = $discard ? '%dispose' : "$ops.drop";
+		$retire = $discard ? <<<IR
 define internal void $name.retire(ptr %context, ptr %base, i64 %count) {
+  call void $release(ptr %context, ptr %base, i64 %count, ptr $ops.drop)
+  ret void
+}
+
+IR : '';
+		$rollback = $discard ? ", ptr $ops.discard" : '';
+		$this->globals[$name] = <<<IR
+{$retire}define internal void $release(ptr %context, ptr %base, i64 %count$policy) {
 entry:
   br label %test
 test:
@@ -64,7 +77,7 @@ test:
 drop:
   %i = sub nuw i64 %left, 1
   %slot = getelementptr [$width x i8], ptr %base, i64 %i
-  call void $ops.drop(ptr %slot)
+  call void $drop(ptr %slot)
   br label %test
 done:
   ret void
@@ -84,7 +97,7 @@ copy:
   %next = add nuw i64 %i, 1
   br i1 %ok, label %test, label %rollback
 rollback:
-  call void $name.retire(ptr %context, ptr %dst, i64 %i)
+  call void $release(ptr %context, ptr %dst, i64 %i$rollback)
   ret i1 false
 success:
   ret i1 true

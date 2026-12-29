@@ -195,19 +195,41 @@ IR;
 		$type = $this->record_type($record);
 		$descriptor = $this->physical_descriptor("element_$payload");
 		$retire = $this->bound_call($descriptor, 'retire');
+		$authored = isset($this->function->destructors[$payload]);
+		$release = $authored ? "$name.release" : "$name.drop";
+		$policy = $authored ? ', i1 %published' : '';
+		$drop = !$authored ? '' : <<<IR
+define internal void $name.drop(ptr %slot) {
+  call void $release(ptr %slot, i1 true)
+  ret void
+}
+define internal void $name.discard(ptr %slot) {
+  call void $release(ptr %slot, i1 false)
+  ret void
+}
+
+IR;
+		$dispose = !$authored ? '' : <<<IR
+  br i1 %published, label %authored, label %discard
+discard:
+  call void @compound.retire(ptr $descriptor, ptr %payload, i64 1)
+  br label %done
+authored:
+
+IR;
 		$this->globals[$name] = <<<IR
 define internal void $name.init(ptr %slot) {
   store i64 0, ptr %slot
   ret void
 }
-define internal void $name.drop(ptr %slot) {
+{$drop}define internal void $release(ptr %slot$policy) {
   %state = load i64, ptr %slot
   %present = icmp ne i64 %state, 0
   br i1 %present, label %retire, label %done
 retire:
   store i64 0, ptr %slot
   %payload = getelementptr $type, ptr %slot, i32 0, i32 1
-  call void {$retire}ptr %payload, i64 1)
+{$dispose}  call void {$retire}ptr %payload, i64 1)
   br label %done
 done:
   ret void

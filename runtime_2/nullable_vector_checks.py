@@ -173,12 +173,11 @@ def verify_authored_inline(case, verify_ir, inject):
         }
         echo "retire|";
     ''', out='armed|saved:3:true:1:2|retire|D2|D1|D2|D1|D2|D1|')
-    # The last failure currently runs an extra authored drop on scratch.
-    # The native trace has only storage cleanup for that unpublished first copy.
-    previous = 'saved:1:false:1:2|D2|D1|D2|D1|'
-    for acquisition, retired in ((9, ''), (10, ''), (11, 'D1|')):
-        verify_ir(name, 1, 'armed|' + retired + previous, 'allocation_failed\n',
-                  lambda ir: inject(ir, acquisition))
+    # The last failure discards the first completed copy without authored
+    # retirement. The absent row and the partially acquired row never retire.
+    previous = 'armed|saved:1:false:1:2|D2|D1|D2|D1|'
+    for acquisition in (9, 10, 11):
+        verify_ir(name, 1, previous, 'allocation_failed\n', lambda ir: inject(ir, acquisition))
 
 
 def verify(case, verify_ir, inject, work, root, module, check, build):
