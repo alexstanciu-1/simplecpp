@@ -248,3 +248,26 @@ export function substring_part_folded(const string &$haystack, const string &$ne
 export function substring_tail_folded(const string &$haystack, const string &$needle): result_or_false<string> {
     return substring_part_folded($haystack, $needle, false);
 }
+
+export function fingerprint_hex(const string &$input): string {
+    $high = 0xcbf29ce4;
+    $low = 0x84222325;
+    $mask = 0xffffffff;
+    $length = strlen($input);
+    for ($offset = 0; $offset < $length; ++$offset) {
+        $low ^= (int)$input[$offset];
+        // The FNV prime is 435 + 2^40. Keep both halves in the signed int range.
+        $product = $low * 435;
+        $high = ($high * 435 + ($low << 8) + ($product >> 32)) & $mask;
+        $low = $product & $mask;
+    }
+
+    $digits = "0123456789abcdef";
+    $hex = str_repeat("\0", 16);
+    for ($index = 0; $index < 16; ++$index) {
+        $word = $index < 8 ? $high : $low;
+        $shift = (7 - ($index & 7)) * 4;
+        $hex[$index] = $digits[($word >> $shift) & 15];
+    }
+    return move($hex);
+}

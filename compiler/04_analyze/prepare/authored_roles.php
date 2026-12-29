@@ -1695,6 +1695,11 @@ final class Authored_Roles
 				const_reference_mask: 1, synchronous_reader: true);
 			$operations['general:func:content_sha256'] = [$source, ['digest_hex']];
 		}
+		if (isset($package->exports['func:fields\\fingerprint_hex'])) {
+			$source = new runtime_function('hash_string', [$text], $text, 'fields.fingerprint_hex', '',
+				const_reference_mask: 1, synchronous_reader: true);
+			$operations['general:func:hash_string'] = [$source, ['fingerprint_hex']];
+		}
 		$decode = $roles['php:func:hex2bin'];
 		if (isset($package->exports['func:fields\\' . $decode[0]])) {
 			$sentinel = library_value::sentinel_text->canonical(runtime_2: true);
