@@ -1430,10 +1430,18 @@ replacement and clear. Seven overwrite and eleven vector-copy allocation
 denials per mode leave zero live blocks. The last vector-copy denial
 preserves the previous destination. An instrumented native comparison
 shows one extra authored destructor in Runtime 2 during rollback of the
-unpublished first copy. That failure trace remains open.
+unpublished first copy on this pin.
 The unchanged optional-record collection fixture still needs the forward
 hash value descriptor and independent rollback and retirement ordering.
 [Nullable vector checks](../../../runtime_2/nullable_vector_checks.py)
+
+On `faeb0ecc6`, a failed nullable vector range acquisition discards its
+completed scratch prefix with member-only cleanup. The replacement and
+range-copy replays passed in installed Debug and Release with seven and
+eleven allocation denials per mode, respectively. All denials left zero
+live blocks. The last range failure preserves the previous destination and
+matches native without the extra scratch destructor. The forward hash value
+descriptor remains under review.
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
@@ -1495,6 +1503,27 @@ rebinding, and a rejected kind before the next argument runs. Its sanitized
 replay passed five allocation denials per mode, with both reached failures
 preserving the prior output.
 [Boxed and Exception argument qualifier](../../../runtime_2/qualification/boxed_nullable/argument_check.py)
+
+On `085217e0c`, strict PHP comparisons of boxed Results with null observe the
+checked payload. Successful boxed null and false remain distinct. A stored
+error raises `carrier_no_value` in either operand order. The joined packed
+SDK passed the fifteen boxed Result outcomes, the existing Result dispatch,
+nullable float updates, braced interpolation and false-only mixed Result
+oracles, and all 37 nullable-place outcomes in Debug and Release. The ten
+narrow vector field cases separately matched native in both modes.
+[Installed R01 qualifier](../../../runtime_2/qualification/r01_fixtures.py)
+
+Through `91c200a5e`, required derived exception inputs to synchronous source
+functions use the existing caller-owned snapshot. Checked data-class
+Results use the existing 24-byte shared-owner aggregate. The cross-unit
+witness matched native in both installed modes, including forwarding,
+typed rethrow identity, later-argument failure, prior destination and
+exactly-once retirement. The worker's sanitized replay denied 24
+allocations with zero live blocks. The unchanged record Result fixture
+still stops at `var_dump`. Its seven other cases match native in a scratch
+copy with the two dump calls removed.
+[Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
+[Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

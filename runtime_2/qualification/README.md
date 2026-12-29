@@ -127,6 +127,13 @@ python3 -B "$q/record_vector_copy/assignment_check.py" "$stage" "$native_checkou
 python3 -B "$q/record_vector_copy/replacement_check.py" "$stage" "$native_checkout" "$work/record-replacement"
 ```
 
+The installed R01 replay uses the existing carrier and nullable-place
+oracles. Run it against a stage installed with `--boxed-sdk`.
+
+```bash
+python3 -B "$q/r01_fixtures.py" "$stage" "$work/r01-fixtures"
+```
+
 The boxed dispatch qualifier runs the published mixed interface call in
 native C++ and both installed profiles. The heap-backed case checks sender
 isolation, a throwing implementation, and allocation denial through the
