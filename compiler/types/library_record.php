@@ -91,7 +91,7 @@ final class Library_Record
 		return $records;
 	}
 
-	/** The first tagged header profile carries one compact buffer over its Element binder.
+	/** Validate one or two compact buffers over independent Element binders.
 	 * @param array<string,mixed> $row */
 	public static function validate_tagged_record(string $module, string $name, array $row): void
 	{
@@ -100,35 +100,60 @@ final class Library_Record
 			throw new \RuntimeException("Invalid Runtime 2 record interface: $name");
 		}
 		self::declaration($name, $row);
-		if (array_values($row['binders']) !== ['Element'] || array_values($row['fields']) !== [array_key_first($row['binders'])]) {
+		$binders = array_keys($row['binders']);
+		$slots = array_flip($binders);
+		$fields = [];
+		foreach ($row['fields'] as $field => $binder) $fields[$field] = $slots[$binder] ?? null;
+		$width = count($binders);
+		if ($width > 2 || array_values($row['binders']) !== array_fill(0, $width, 'Element')
+			|| count($fields) !== $width || array_diff($slots, $fields) || in_array(null, $fields, true)) {
 			throw new \RuntimeException("Unsupported Runtime 2 record storage: $name");
 		}
-		$binder = array_key_first($row['binders']);
-		$field = array_key_first($row['fields']);
-		$member = ['layout0'=>[0, 'buffer'], 'stride0'=>[0, 'stride']];
-		$element = ['d0'=>[0, 'element']];
 		foreach ($row['methods'] as $method => $api) {
 			$identity = library_function::identity($module, "$name::$method");
 			if (($api['symbol'] ?? null) !== 'fn_g.' . Link_Identity::symbol($identity)) {
 				throw new \RuntimeException("Invalid member identity: $name::$method");
 			}
 			$projection = $api['projection'];
-			$providers = match ([$api['result'], array_values($api['parameters']), $api['uses'], $projection['mutates_receiver']]) {
-				['int', [], [], false] => [],
-				['void', [], [], true] => ['layout0'=>[0, 'buffer']],
-				[$binder, [], [], false] => $element + $member,
-				[$binder, [['int', 'value']], [], false] => $element + ['dword'=>['word', 'element']] + $member,
-				['void', [[$binder, 'value']], ['insert'=>true], true] => $element + $member + ['transfer0'=>[0, 'transfer']],
-				['void', [['int', 'value'], [$binder, 'value']], ['replace'=>true], true]
-					=> $element + ['dword'=>['word', 'element']] + $member + ['transfer0'=>[0, 'transfer']],
+			$vectors = $projection['vectors'];
+			$invalid = new \RuntimeException("Unsupported Runtime 2 member projection: $name::$method");
+			if (!$vectors || $vectors !== array_intersect_key($fields, $vectors)) throw $invalid;
+			$slot = reset($vectors);
+			$params = array_values($api['parameters']);
+			$layout = ["layout$slot"=>[$slot, 'buffer']];
+			$member = $layout + ["stride$slot"=>[$slot, 'stride']];
+			$element = ["d$slot"=>[$slot, 'element']];
+			$word = ['dword'=>['word', 'element']];
+			$binder = $binders[$slot];
+			$field_operands = array_map(static fn(int $index): array => [$binders[$index], 'value'], array_values($vectors));
+			$transfer = ["transfer$slot"=>[$slot, 'transfer']];
+			$providers = match ([count($vectors), $api['result'], $params, $api['uses'], $projection['mutates_receiver']]) {
+				[1, 'int', [], [], false] => [],
+				[1, 'void', [], [], true] => $layout,
+				[1, $binder, [], [], false] => $element + $member,
+				[1, $binder, [['int', 'value']], [], false] => $element + $word + $member,
+				[1, 'void', [[$binder, 'value']], ['insert'=>true], true] => $element + $member + $transfer,
+				[1, 'void', [['int', 'value'], [$binder, 'value']], ['replace'=>true], true]
+					=> $element + $word + $member + $transfer,
+				[2, 'void', $field_operands, ['insert'=>true], true]
+					=> self::tagged_pair_providers(end($vectors)),
 				default => null,
 			};
 			if (($api['collection'] ?? null) !== 'vector' || $api['snapshots'] !== 0
 				|| ($api['writes'] ?? null) !== [] || ($api['equality'] ?? null) !== false
-				|| $projection['vectors'] !== [$field=>0] || $providers === null || $projection['providers'] !== $providers) {
-				throw new \RuntimeException("Unsupported Runtime 2 member projection: $name::$method");
+				|| $providers === null || $projection['providers'] !== $providers) {
+				throw $invalid;
 			}
 		}
+	}
+
+	/** Both storage layouts are used. The tail operand alone can be transferred.
+	 * @return array<string,array{int,string}> */
+	private static function tagged_pair_providers(int $tail): array
+	{
+		return ['d0'=>[0, 'element'], 'd1'=>[1, 'element'],
+			'layout0'=>[0, 'buffer'], 'layout1'=>[1, 'buffer'],
+			'stride0'=>[0, 'stride'], 'stride1'=>[1, 'stride'], "transfer$tail"=>[$tail, 'transfer']];
 	}
 
 	public static function identifier(string $name): string

@@ -1,0 +1,16 @@
+function pending_key(): string {
+    echo "|key|";
+    return "a different heap-backed key";
+}
+function rejected_value(): string {
+    echo "value|";
+    throw Exception::make("later value operand failed");
+}
+$both PairStore<string,string>;
+$both->store("selected\0heap-backed key", "selected\0heap-backed value");
+try {
+    $both->store(pending_key(), rejected_value());
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+}
+echo count($both), "|", $both->key(), "|", $both->first();
