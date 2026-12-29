@@ -38,6 +38,18 @@ IR;
 		return '%r2.task.frame.' . $this->function->signature->name;
 	}
 
+	private function word_frame_storage_type(string $kind): string
+	{
+		return match (true) {
+			$kind === 'text' => $this->buffer_type($this->text_key()),
+			$kind === 'nullable_text' => $this->nullable_type('nullable_string'),
+			$kind === 'result_int64' => '{i64, i64}',
+			$kind === 'result_string' => $this->text_result_type(),
+			isset($this->records[$kind]) => $this->record_type($this->records[$kind]),
+			default => $kind,
+		};
+	}
+
 	/** Begin the producer's make/resume pair from the typed common frame plan. */
 	private function word_frame_begin(): string
 	{
@@ -48,14 +60,7 @@ IR;
 		$name = $this->function_address($s);
 		$type = $this->word_frame_type();
 		$slots = array_column($plan->slots, 'kind');
-		$kinds = implode(', ', array_map(fn(string $kind): string => match (true) {
-			$kind === 'text' => $this->buffer_type($this->text_key()),
-			$kind === 'nullable_text' => $this->nullable_type('nullable_string'),
-			$kind === 'result_int64' => '{i64, i64}',
-			$kind === 'result_string' => $this->text_result_type(),
-			isset($this->records[$kind]) => $this->record_type($this->records[$kind]),
-			default => $kind,
-		}, $slots));
+		$kinds = implode(', ', array_map($this->word_frame_storage_type(...), $slots));
 		$this->globals['task-frame:' . $s->name] = "$type = type { $kinds }\n";
 		$text = 'define hidden ' . $this->signature($s) . <<<IR
  {
@@ -107,8 +112,9 @@ IR;
 				continue;
 			}
 			$slot = $plan->places["capture.$index"];
+			$capture = $this->word_frame_storage_type($plan->slots[$slot]['kind']);
 			$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n";
-			$text .= "  store i64 %p$index, ptr %capture.$index\n";
+			$text .= "  store $capture %p$index, ptr %capture.$index\n";
 		}
 		return $text . "  ret ptr %frame\n}\n"
 			. "define internal void $name.resume(ptr %frame) {\nentry:\n"
@@ -141,8 +147,12 @@ IR;
 			$output = $this->function->signature->record_result ? '%result' : '%out';
 			$text .= "  $output = load ptr, ptr %output.slot\n";
 		}
+		$plan = $this->function->task_frame;
 		foreach ($this->function->signature->inputs as $index => $mode) {
-			if (!isset($this->function->task_frame->owned_inputs[$index])) $text .= "  %p$index = load i64, ptr %capture.$index\n";
+			if (isset($plan->owned_inputs[$index])) continue;
+			$slot = $plan->places["capture.$index"];
+			$capture = $this->word_frame_storage_type($plan->slots[$slot]['kind']);
+			$text .= "  %p$index = load $capture, ptr %capture.$index\n";
 		}
 		return $text;
 	}
