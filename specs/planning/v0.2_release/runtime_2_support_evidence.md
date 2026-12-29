@@ -29,7 +29,7 @@ below keep the pins in their linked reports.
 | E02 | Core `scpp check` on the existing Element driver's `struct Token {public int $id;}` and `buffer<unique<Token>>`, `vector<unique<Token>>`, and `hash<unique<Token>,int>` rejected all three with `Element requires Copyable`. These are preparation denials. | Retain the three source diagnostics in the installed report. |
 | E03 | Core rejects `$n int16=3;` without the numeric import and accepts it with the import. A parameter `const json_document &$handle` or `const json_pull_reader &$handle` is unknown in Core and in Wide without an import. Both are admitted with the Wide JSON import. The probes only check declarations. [Numeric execution control](../../../runtime_2/qualification/numeric_transport/check.py). | Retain the Core and Wide import pairs and their different numeric and JSON diagnostic wording. The Core JSON catalog lacks the Wide document and pull-reader companions. |
 | E04 | Core `$slots buffer<byte,2043>; echo $slots->capacity();` prints `2043`; the same declared capacity at 2044 fails with `Inline buffer exceeds local storage budget`. [Preview budget sources and edits](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py). | Add the adjacent width, nested storage, and edited field footprint cases to the installed report. The byte pair verifies one physical boundary. |
-| E05 | The original grouped [unified records](../../../compiler/tests/compiler_capabilities/unified_records/module.json) replay passed on Wide, and prior [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py) and [synchronous checked sparse traversal](../../../runtime_2/qualification/sparse/check_synchronous.py) qualify ownership, aliasing and bounds. Sparse uses its explicit verified source receipt. | Attach the Core nested Element plus HashKey/access witnesses at the same candidate. The existing sparse proof covers a qualified integer-pair provider and does not establish detached sparse or arbitrary layouts. |
+| E05 | The four dense Core groups, the original source `SparseProbe<string,string>` direct methods and the integer checked traversal passed the [focused E05 replay](#joined-sparse-and-suspended-field-replay). The integer detached archive passed its separate receipt replay. | Qualify the original nested `SparseProbe<string,int>` field and the remaining HashKey and access denials at the same candidate. |
 | E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
 | H01 | [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) covers six exact checked carrier/unwind oracles and 37 nullable-place traces in both installed builds. [Numeric transport](../../../runtime_2/qualification/numeric_transport/check.py) covers the exact narrow/opaque cases. | Attach the remaining operator, peer and checked write cases from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). |
 | H02 | The same [installed carrier and place replay](../../../runtime_2/qualification/r01_fixtures.py), [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py), and [detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) cover cross-unit effects, aliasing, staged assignment and cleanup. | Attach the remaining global/record/owner cases and generated destination/alias states from the [horizontal source oracle](../../../compiler/tests/compiler_capabilities/release/horizontal.php). |
@@ -371,11 +371,11 @@ case exited 1. The builds used verified LLVM artifacts and linked libc.
 [Installed replay](/tmp/scpp-r2-h02-carriers.RL0nNErT/installed.log) ·
 [Assignment checks](/tmp/scpp-r2-h02-carriers.RL0nNErT/assignment.log)
 
-### Current capability blockers on `e22acb03a`
+### Capability blockers recorded before the joined sparse and async fixes
 
 The focused installed Core and Wide replays use 341 verified compiler inputs
-per SDK. Their inventories remained unchanged. The failures below still block
-the corresponding published rows.
+per SDK. Their inventories remained unchanged. The table records the failures
+at those checkpoints. Later fixes are qualified separately below.
 
 | Row | Exact witness | Debug and Release |
 | --- | --- | --- |
@@ -577,8 +577,11 @@ and stores directly in LLVM. The native comparator passed the preceding
 84 vector, hash and nested enum traces, then rejected the replacement
 fixture before code generation with
 `Unsupported scalar lowering: scpp\\compiler\\ast_index_assignment`.
-The replacement traces have installed evidence. The differential still
-needs a native reference that accepts that fixture.
+The unchanged replacement fixture also fails before code generation in
+both frozen previews. The corrected qualifier keeps 84 native comparisons
+for the existing enum reads and 28 separate installed replacement checks.
+Both groups passed on the joined `d038a02ba` compiler.
+[Frozen comparator and replacement coverage](../runtime_2_worker_enum_replacement_reference.md)
 
 [WSL stage and focused work directories](/tmp/scpp-r2-alpha-611.twkfio9g)
 
@@ -600,3 +603,24 @@ excess and omitted arguments, a late Integer constraint and incompatible
 record identity. Warm rejection preserved the prior executable and LLVM
 manifest. Fresh rejection published no executable. Restoring the sources
 reproduced the initial executable and LLVM unit digests.
+
+### Joined sparse and suspended field replay
+
+At `d038a02ba`, the installed Core and Wide stages each matched 342
+compiler inputs. The original managed-field fixture matched all three
+frozen runtime cases through installed Wide Debug and Release. The
+additional focused qualifier verified the emitted LLVM, five lifetime
+controls and four host-wait faults in each mode. The receiver survives
+the child’s registry rebind, and cleanup observes the old field on
+failure or the new field after a successful store.
+
+The same joined compiler passed the original `SparseProbe<string,string>`
+direct-method witness and the Core allocation and lifetime qualification in
+both modes. There were 148 injected allocation denials in Debug and 143 in
+Release, with zero tracked live allocations remaining. The E05 replay on
+`cf400ff22` also passed each dense case and integer sparse traversal. It
+remains partial while the original nested text/integer field and the
+remaining HashKey and access evidence are outstanding.
+
+[Joined field and sparse witnesses](/tmp/scpp-r2-alpha-joined-d038.pRfMPuao)
+· [E05 row replay](/tmp/scpp-r2-alpha-sparse.Ir8Txf1J/e05/report.json)
