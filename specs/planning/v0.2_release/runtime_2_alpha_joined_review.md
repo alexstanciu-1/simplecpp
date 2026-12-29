@@ -2691,6 +2691,38 @@ and detached libraries, the filesystem queue example, missing host tools,
 receipt and registry recovery, and `clean` preserving unrelated user files.
 [Relocated launcher workflow](../../../compiler/tests/compiler_capabilities/release/workflow.py)
 
+
+## Focused R01 and R03 replay on the corrected SDKs
+
+The corrected compiler at `3038b78c232d94bce22050ea78b14adf0e47b0c2`
+passes 32 carrier and unwind outcomes and 37 nullable-place outcomes per
+mode on the relocated Core SDK. All four queue-report CLI cases also pass in
+Debug and Release. The detached generic provider and relay controls reject
+damage to either archive or the detached interface, preserve the warm
+executable and LLVM manifest, and recover after restoring the same bytes.
+[R01 qualifier](../../../runtime_2/qualification/r01_fixtures.py) ·
+[Installed generic qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
+
+The published R03 sharing and split-file owner fixtures run on both corrected
+SDKs in Debug and Release. Each fixture emits eleven application shared
+generic definitions and zero concrete generic definitions. Runtime provider
+bodies and available-externally copies are counted separately from the
+definitions. Both owner builds report the checked bounds failure. An affecting
+edit changes the observed row, then removing the definition unit rejects the
+build and preserves the previous executable and manifest. Restoring the unit
+recovers the same output and application LLVM IR as a fresh build. The
+qualifier verifies that the launched applications have LLVM inputs, no
+bindings or C++ fallback, and only libc as a dynamic dependency.
+[Grouped R03 qualifier](../../../compiler/tests/compiler_capabilities/release/sharing.py)
+
+The managed 4,120-byte descriptor replay on corrected Core takes the checked
+heap path through a detached generic library at publication
+`2ed1aa4ddae790bb9704ef55bce4334fea234ae0a647bf0bb15bfa36620ea186`.
+ASan and UBSan pass 42 allocation denials per mode, with 31 prior-value
+observations and zero counted live allocations. Leak detection is disabled
+in this WSL run.
+[Installed heap staging qualifier](../../../runtime_2/qualification/installed_generic_heap/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
