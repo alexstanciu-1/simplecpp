@@ -1493,3 +1493,9 @@ lifetime and sanitizer requirements.
 
 [G05 publication, linkage and wrong-call report](/tmp/scpp-r2-g05-runner-0c5.0o6ddi46/g05-release-witness/report.json) ·
 [E06 separate control](/tmp/scpp-r2-g05-runner-0c5.0o6ddi46/e06-control/report.json)
+
+At composed `8c83e41a6`, all six G05 observations passed with unchanged
+stage attestations. The E06 control again recorded eight matches and the
+two known `physical` caller-layout failures.
+[Composed G05 report](/tmp/scpp-r2-unique-locals-joined.jd3ukb4l/g05-final/report.json) ·
+[Composed E06 report](/tmp/scpp-r2-unique-locals-joined.jd3ukb4l/e06-control/report.json)
