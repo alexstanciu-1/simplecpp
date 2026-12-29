@@ -86,6 +86,7 @@ data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertabl
 
     public function cache_position(K $key):int {
         $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key), true);
+        if ($i < 0) { return 0; }
         return $i + 1;
     }
 

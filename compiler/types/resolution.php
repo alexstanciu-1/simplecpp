@@ -829,7 +829,10 @@ final class Type_Resolution
 		}
 		if ($family === 'weak_hash' && Generic_Policy::projected_locals() && isset($selection->standard_collections['hash'])) {
 			$record = Resolved_Value::declared_record($element);
-			if ($record === null || $element !== $record->default_type() || $key !== type_string::instance()) {
+			$scalar_key = in_array($key, [type_string::instance(), type_int64::instance(), type_uint32::instance()], true);
+			$interface_key = $key instanceof shared_record_type_definition && $key->required
+				&& $key->payload->declaration->kind === record_kind::interface_type && Element_Provider::range($key);
+			if ($record === null || $element !== $record->default_type() || (!$scalar_key && !$interface_key)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 			}
 			return self::standard_collection('hash', $record->weak, $key, $syntax, $symbols, $watcher, $dependencies, weak_cache: true);
