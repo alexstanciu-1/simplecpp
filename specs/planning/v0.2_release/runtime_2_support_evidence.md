@@ -28,8 +28,8 @@ below keep the pins in their linked reports.
 | E01 | [Standalone boxed Element](../../../runtime_2/qualification/boxed_json/element_check.py) and [detached generic Element](../../../runtime_2/qualification/boxed_json/generic_element_check.py) exercise the packed SDK. [Generic exports](../../../runtime_2/qualification/installed_generic_exports.py) exercises nullable owner copies, vector delivery, and text-keyed hash values. | The complete Core copy, range, list and map family from [Element eligibility](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) still needs a single installed report, including unboxed fixed and managed providers. |
 | E02 | Core `scpp check` on the existing Element driver's `struct Token {public int $id;}` and `buffer<unique<Token>>`, `vector<unique<Token>>`, and `hash<unique<Token>,int>` rejected all three with `Element requires Copyable`. These are preparation denials. | Retain the three source diagnostics in the installed report. |
 | E03 | Core rejects `$n int16=3;` without the numeric import and accepts it with the import. A parameter `const json_document &$handle` or `const json_pull_reader &$handle` is unknown in Core and in Wide without an import. Both are admitted with the Wide JSON import. The probes only check declarations. [Numeric execution control](../../../runtime_2/qualification/numeric_transport/check.py). | Retain the Core and Wide import pairs and their different numeric and JSON diagnostic wording. The Core JSON catalog lacks the Wide document and pull-reader companions. |
-| E04 | Core `$slots buffer<byte,2043>; echo $slots->capacity();` prints `2043`; the same declared capacity at 2044 fails with `Inline buffer exceeds local storage budget`. [Preview budget sources and edits](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py). | Add the adjacent width, nested storage, and edited field footprint cases to the installed report. The byte pair verifies one physical boundary. |
-| E05 | The four dense Core groups, the original source `SparseProbe<string,string>` direct methods and the integer checked traversal passed the [focused E05 replay](#joined-sparse-and-suspended-field-replay). The integer detached archive passed its separate receipt replay. | Qualify the original nested `SparseProbe<string,int>` field and the remaining HashKey and access denials at the same candidate. |
+| E04 | Byte limit and cross-unit layout recovery passed. The original managed budget witness still rejects the inline `Problem` buffer before budget admission, and the oversized `SharedSlots` control hits a range-lifetime gate. [Element boundaries replay](#installed-element-admission-and-budget-boundaries) | Restore the positive managed owners and the expected oversized diagnostics. Compare actual lowering-owned storage. |
+| E05 | The four dense Core groups, the original source `SparseProbe<string,string>` direct methods, the original nested `SparseProbe<string,int>` field and integer checked traversal passed the [focused E05 replay](#joined-nested-sparse-field). The integer detached archive passed its separate receipt replay. | Finish the HashKey and access comparisons for the published row. |
 | E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
 | H01 | [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) covers six exact checked carrier/unwind oracles and 37 nullable-place traces in both installed builds. [Numeric transport](../../../runtime_2/qualification/numeric_transport/check.py) covers the exact narrow/opaque cases. | Attach the remaining operator, peer and checked write cases from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). |
 | H02 | The same [installed carrier and place replay](../../../runtime_2/qualification/r01_fixtures.py), [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py), and [detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) cover cross-unit effects, aliasing, staged assignment and cleanup. | Attach the remaining global/record/owner cases and generated destination/alias states from the [horizontal source oracle](../../../compiler/tests/compiler_capabilities/release/horizontal.php). |
@@ -624,3 +624,53 @@ remaining HashKey and access evidence are outstanding.
 
 [Joined field and sparse witnesses](/tmp/scpp-r2-alpha-joined-d038.pRfMPuao)
 · [E05 row replay](/tmp/scpp-r2-alpha-sparse.Ir8Txf1J/e05/report.json)
+
+### Installed Element admission and budget boundaries
+
+On `cfb3663ea`, the installed E02 and E03 routes passed all six and 16
+observations respectively. Unique owners were denied as non-Copyable in
+the three range families. Positive import controls and missing-module
+denials covered numeric and both opaque JSON roles.
+
+E04 passed 22 of 28 observations. The byte limit, seven other oversized
+controls and the cross-unit layout edit and restoration matched. The
+original budget program and the isolated oversized `buffer<Problem,128>`
+both fail earlier with `Unavailable experimental buffer layout: Problem`
+in Debug and Release. The oversized `SharedSlots` case fails earlier
+with `needs active-case range lifetime`. These failures leave E04 open.
+[Element boundaries report](/tmp/scpp-r2-alpha-joined-d038.pRfMPuao/element-boundaries/report.json)
+
+### Joined nested sparse field
+
+At `849f8c487`, both SDKs matched 342 compiler inputs. The E05 route
+observed all 13 cases and preserved the staged inventories. The original
+nested `SparseProbe<string,int>` case uses the source provider and a
+32-byte descriptor-driven entry under the existing sparse header. The
+three-unit Wide fixture checked whole-record copy and growth under 61
+Debug and 57 Release fault injections, with eight and seven observations
+of retained prior state respectively. Every injection left zero tracked
+live allocations. The same executable passed in a fresh invocation.
+
+The Core detached archive passed nine synchronous and four generator traces
+per mode at the same integer-pair receipt. Rejection, archive damage and
+restoration preserved or recovered both warm products. E05 still has open
+HashKey and access comparisons outside these focused source and receipt
+checks. [Joined E05 report](/tmp/scpp-r2-alpha-nested.Z6LGenbA/e05/report.json)
+· [Managed and detached qualification](/tmp/scpp-r2-alpha-nested.Z6LGenbA)
+
+### Additional H02 original-source results
+
+On the isolated `06ae873a7` SDK, both modes matched every original
+`carrier_value_arguments` observation, `record_references` and
+`required_owner_initialization`. The two `owner_collection_storage`
+and eleven `scalar_field_writes` failure observations matched in each
+mode. Those two fixtures retain partial status for their silent normal
+oracles.
+
+Two native-positive cases remain. The original `owner_capture_lifetime`
+stops at the shared-owner generator. A shared capture with scalar output
+is also denied while its scalar-only control passes. The original
+`value_move` rejects moving a `dynamic` local. Both frozen native previews
+pass the original move witness, including mutation through the preserved
+alias. Installed `mixed` preserves copy-on-write in the matched move
+control. [H02 installed and frozen evidence](/tmp/scpp-r2-h02-source-replay.kINbZ1io)

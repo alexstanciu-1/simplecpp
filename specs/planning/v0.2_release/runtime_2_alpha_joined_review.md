@@ -2986,10 +2986,12 @@ by this change.
   The archive qualifier used the staged Core catalog without the optional
   default worker probe archive. ASan and UBSan passed 12 counted allocation
   denials per mode, with LeakSanitizer disabled.
-  The original managed `SparseProbe<string,string>` direct-method case
-  still fails source-provider admission in both modes. Integer-pair traversal
-  and the approved detached receipt retain their own qualification.
-  [E05 managed sparse gap](runtime_2_e05_sparse_text.md)
+  At `849f8c487`, the original managed text-pair direct methods and the
+  nested text/integer field pass through the installed source provider in
+  Debug and Release. Integer-pair traversal and the approved detached
+  receipt retain their own qualification. The E05 row still has HashKey
+  and access comparisons outstanding.
+  [Joined E05 evidence](runtime_2_support_evidence.md#joined-nested-sparse-field)
   The read-only `vector<string>` worker slice at `1317ca6fc` passed the
   installed focused checker in Debug and Release with active and sleep
   waits. It exercised overlapping borrows, independent worker-local copies,
@@ -3080,6 +3082,38 @@ by this change.
   frontend artifacts, the RT1 native inventory, reliability and sanitizer
   runs, performance dispositions, and switch and rollback rehearsal. The
   production switch and release remain separate approvals.
+
+
+## Performance dispositions for the freeze
+
+The user accepted material regressions that survive optimization, with
+the measured costs retained for review. The earlier opt-in Runtime 2
+comparisons establish the workloads and reference. The frozen Alpha
+package still needs its own matched measurements.
+
+The matched dev002 run for `eb1d3e46a` against R2-15 `0e5033cc9` used
+Clang 18.1.3, `-O1`, five rotated cold and warm pairs and 12 paired
+execution samples per workload. For the heap-text vector, median cold
+build and executable size rose from 544.76 ms and 27,296 bytes to
+1,226.92 ms and 106,608 bytes. The long-text map rose from 596.36 ms
+and 31,672 bytes to 1,269.33 ms and 111,200 bytes. A separately
+published opt-in text archive measured 499.98 ms and 21,048 bytes
+for the vector, and 552.05 ms and 30,064 bytes for the map. All arms
+had the same allocation counts and zero live blocks. The archive is
+a measured separate configuration. Qualify the actual selected Alpha
+configuration at the freeze.
+[Matched dev002 report](/tmp/scpp-r2-eb1d-archive-preflight.CPg7OaLk/matched-dev002.md)
+
+The 16-byte nullable-vector guard pilot `d9ee62887` remained within
+0.04% of candidate plain-vector throughput and 0.34% of checkpoint
+`e16b56047` by paired medians on the quiet dev002 samples. Removing the
+proved append guard reduced the pilot's nullable workload by 6.58%
+against checked `19b2c7948`. The two isolated presence predicates took
+about 1.43 ns each. Null and fresh-empty vectors allocated nothing.
+Each throughput arm made one allocation. The independent timings are
+a baseline for the frozen candidate's ordinary and nullable-vector
+control.
+[Matched guard-elision evidence](https://github.com/alexstanciu-1/simplecpp/blob/44e3184df0c8d50dcb3645712576f273d74dc6b9/specs/planning/runtime_optimizations/r2_nullable_append_guard_results.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
