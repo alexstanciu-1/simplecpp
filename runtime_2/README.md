@@ -140,8 +140,8 @@ See the [wait behavior comparison](../specs/planning/runtime_2_installed_coopera
 
 ## Installed checked sparse cursors
 
-Publish the checked integer-pair sparse provider in a disposable staged
-installation after publishing the compiler catalog.
+The SDK installer publishes the checked integer-pair sparse provider. For a
+source-only stage, publish it after publishing the compiler catalog.
 
 ```bash
 php8.5 publish_sparse_cursor.php

@@ -96,7 +96,7 @@ def qualify(work):
     modules = json.loads((catalog/'module.json').read_text())
     assert modules['modules'] == {'numeric': 'numeric.module.json', 'query': 'query', 'form': 'form',
                                   'json': 'json', 'json-structural': 'json-structural',
-                                  'filesystem': 'filesystem', 'fields': 'fields'}
+                                  'filesystem': 'filesystem', 'fields': 'fields', 'sparse-cursor': 'sparse-cursor'}
     assert modules['defaults'] == ['query', 'form', 'fields']
     trusted = {}
     value_abis = set()

@@ -107,6 +107,7 @@ cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_re
 if [[ -n "$install_root" ]]; then
   php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   php8.5 "$dest/publish_text.php"
+  php8.5 "$dest/publish_sparse_cursor.php" >/dev/null
   php8.5 "$dest/publish_query.php" >/dev/null
   if $activate_boxed; then
     php8.5 "$dest/publish_form.php" >/dev/null

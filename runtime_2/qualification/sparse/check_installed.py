@@ -1,9 +1,9 @@
 """Verify the explicit sparse provider through a fresh installed Runtime 2 launcher."""
+import argparse
 from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import sys
 
 from check import HERE, invoke
 from check_cursor import EXPECTED, verify_ir
@@ -36,6 +36,42 @@ def published(stage, app):
     return path, pin
 
 
+def installed(stage):
+    catalog = stage / 'runtime_2'
+    selection = json.loads((catalog / 'module.json').read_bytes())
+    assert selection['modules']['sparse-cursor'] == 'sparse-cursor', selection
+    assert 'sparse-cursor' not in selection.get('defaults', ()), selection
+    path = catalog / 'sparse-cursor/module.json'
+    receipt = json.loads(path.read_bytes())
+    pin = receipt['publication']
+    assert receipt == {'name': 'runtime-sparse-cursor', 'publication': pin}, receipt
+    generation = path.parent / pin
+    serialized = (generation / 'interface.json').read_bytes()
+    assert hashlib.sha256(serialized).hexdigest() == pin
+    interface = json.loads(serialized)
+    assert interface['service'] == 'sparse-storage', interface
+    assert hashlib.sha256((generation / 'table.phs').read_bytes()).hexdigest() == interface['source']
+    return path, pin
+
+
+def verify_links(stage, data):
+    assert not any(data[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), data
+    assert not any(data['adapters'].values()), data
+    links = set(map(Path, data['link_inputs']))
+    if not links:
+        return
+    # The packed SDK can also select its default fields package. The sparse provider is a source unit.
+    fields = stage / 'runtime_2/fields'
+    pin = json.loads((fields / 'module.json').read_bytes())['publication']
+    generation = fields / pin
+    serialized = (generation / 'interface.json').read_bytes()
+    assert hashlib.sha256(serialized).hexdigest() == pin
+    archives = {generation / (digest + '.a') for digest in json.loads(serialized)['archives']}
+    assert links <= archives, links
+    for archive in links:
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+
+
 def validate(stage, app, pin, release=False):
     build = invoke(stage / 'scpp', 'build', app, *(['--release'] if release else []))
     assert build.returncode == 0, build.stderr
@@ -45,7 +81,7 @@ def validate(stage, app, pin, release=False):
     path = generated / 'llvm-manifest.json'
     data = json.loads(path.read_bytes())
     assert data['private_sparse_cursor_pin'] == pin, data
-    assert not any(data[key] for key in ('support_sources', 'native_sources', 'bindings', 'link_inputs')), data
+    verify_links(stage, data)
     sources = {key: (generated / filename).read_bytes() for key, filename in data['sources'].items()}
     for key, source in sources.items():
         assert hashlib.sha256(source).hexdigest() == data['artifacts'][data['sources'][key]], key
@@ -60,7 +96,7 @@ def validate(stage, app, pin, release=False):
     return path, program
 
 
-def verify(stage, work):
+def verify(stage, work, installed_sdk=False):
     app = work / 'app'
     app.mkdir(parents=True)
     for name in ('cursor_client.phs', 'cursor_producer.phs'):
@@ -72,17 +108,25 @@ def verify(stage, work):
         'dependencies': {'runtime': {'modules': ['sparse-cursor']}},
     }
     manifest.write_text(json.dumps(launch))
-    provider, pin = published(stage, app)
-    path, program = validate(stage, app, pin)
-    validate(stage, app, pin, release=True)
-    publication = path.read_bytes()
+    provider, pin = installed(stage) if installed_sdk else published(stage, app)
+    prior = {}
+    for release in (False, True):
+        path, program = validate(stage, app, pin, release=release)
+        prior[release] = (path, path.read_bytes(), program, program.read_bytes())
 
     def reject(expected):
-        run = invoke(stage / 'scpp', 'build', app)
-        assert run.returncode == 1 and expected in run.stderr, run
-        assert path.read_bytes() == publication
-        previous = invoke(program)
-        assert (previous.returncode, previous.stdout, previous.stderr) == EXPECTED[0], previous
+        for release, (path, publication, program, binary) in prior.items():
+            run = invoke(stage / 'scpp', 'build', app, *(['--release'] if release else []))
+            assert run.returncode == 1 and expected in run.stderr, run
+            assert path.read_bytes() == publication and program.read_bytes() == binary
+            previous = invoke(program)
+            assert (previous.returncode, previous.stdout, previous.stderr) == EXPECTED[0], previous
+
+    def recover():
+        for release, (_, publication, program, binary) in prior.items():
+            path, selected = validate(stage, app, pin, release=release)
+            assert selected == program and selected.read_bytes() == binary
+            assert json.loads(path.read_bytes())['artifacts'] == json.loads(publication)['artifacts']
 
     producer = app / 'cursor_producer.phs'
     with replaced(producer, producer.read_bytes().replace(b'SparseProbe<int,int> $table):', b'SparseProbe<bool,int> $table):')):
@@ -123,8 +167,7 @@ def verify(stage, work):
     with replaced(provider, json.dumps({'name': 'runtime-sparse-cursor', 'publication': invalid_pin}).encode()):
         reject(b'Incompatible Runtime 2 sparse cursor interface')
 
-    path, _ = validate(stage, app, pin)
-    assert json.loads(path.read_bytes())['artifacts'] == json.loads(publication)['artifacts']
+    recover()
     seed = stage / 'sparse-cursor-source.phs'
     with replaced(seed, seed.read_bytes() + b'\n'):
         rotated = invoke('php', stage / 'publish_sparse_cursor.php')
@@ -134,10 +177,14 @@ def verify(stage, work):
         validate(stage, app, generation)
     restored = invoke('php', stage / 'publish_sparse_cursor.php')
     assert restored.returncode == 0 and restored.stdout.decode().strip() == pin, restored
-    path, _ = validate(stage, app, pin)
-    assert json.loads(path.read_bytes())['artifacts'] == json.loads(publication)['artifacts']
+    recover()
     print('Installed sparse cursors passed both profiles and provider publication controls')
 
 
 if __name__ == '__main__':
-    verify(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('--installed', action='store_true', help='Require the SDK installer to have published sparse cursors')
+    args = parser.parse_args()
+    verify(args.stage.resolve(), args.work.resolve(), args.installed)

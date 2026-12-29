@@ -1,13 +1,13 @@
 """Check the sparse provider pin after relocating an ordinary installed SDK."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
 import shutil
-import sys
 
 from check import HERE, invoke
 from check_cursor import verify_ir
-from check_installed import published
+from check_installed import installed, published, verify_links
 
 
 def project(path, manifest, source):
@@ -27,10 +27,10 @@ def verify_output(program, expected):
     assert (run.returncode, run.stdout, run.stderr) == (0, expected, b''), run
 
 
-def verify_pin(path, pin):
+def verify_pin(stage, path, pin):
     manifest = json.loads(path.read_bytes())
     assert manifest['private_sparse_cursor_pin'] == pin, manifest
-    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'link_inputs')), manifest
+    verify_links(stage, manifest)
     units = []
     for key in ('detached_sparse/main.phs', f'runtime-sparse-cursor/{pin}/table.phs'):
         filename = manifest['sources'][key]
@@ -40,7 +40,7 @@ def verify_pin(path, pin):
     verify_ir(*units, kinds=('private_rows',))
 
 
-def verify(stage, work):
+def verify(stage, work, installed_sdk=False):
     work.mkdir(parents=True)
     publishing = work / 'publishing-sdk'
     shutil.copytree(stage, publishing)
@@ -49,7 +49,7 @@ def verify(stage, work):
         'name': 'detached_sparse', 'general_api': True, 'entry': 'main.phs',
         'sources': ['main.phs'], 'dependencies': {'runtime': {'modules': ['sparse-cursor']}},
     }, (HERE / 'detached_client.phs').read_text())
-    _, pin = published(publishing, app)
+    _, pin = installed(publishing) if installed_sdk else published(publishing, app)
     (publishing / 'sparse-cursor-source.phs').unlink()
     (publishing / 'publish_sparse_cursor.php').unlink()
     sdk = work / 'relocated SDK'
@@ -61,7 +61,7 @@ def verify(stage, work):
         program = build(sdk, app, options)
         verify_output(program, b'5:15')
         path = app / '.scpp' / mode / 'compiler/generated/llvm-manifest.json'
-        verify_pin(path, pin)
+        verify_pin(sdk, path, pin)
         prior[mode] = (program, program.read_bytes(), path, path.read_bytes())
 
     author = work / 'archive-author'
@@ -102,4 +102,9 @@ def verify(stage, work):
 
 
 if __name__ == '__main__':
-    verify(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('--installed', action='store_true', help='Require the SDK installer to have published sparse cursors')
+    args = parser.parse_args()
+    verify(args.stage.resolve(), args.work.resolve(), args.installed)
