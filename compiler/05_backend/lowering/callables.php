@@ -31,6 +31,7 @@ final class Lowered_Callables
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		if ($type->matches(callback_type_definition::byte_predicate())) return true;
 		if ($collections && Type_Resolution::borrowed_collection_callback($type)) return true;
+		if ($owned && Type_Resolution::boolean_observer($type)) return true;
 		if ($owned && Type_Resolution::managed_record_callback($type)) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
 		// A vector predicate uses the same readonly slot as a word reader. Boolean delivery uses the tagged word result.
@@ -727,30 +728,37 @@ trait Lowered_Closures
 			&& !$expression->captures[0]->by_reference && $expression->captures[0]->type_def() instanceof weak_record_type_definition;
 	}
 
-	/** An integer callback may own a scalar snapshot or retain a shared owner. */
-	private function owned_integer_capture(ast_lambda_expression $expression): bool
+	/** A checked word or shared-value callback may own one scalar snapshot or shared handle. */
+	private function owned_value_capture(ast_lambda_expression $expression): bool
 	{
 		$type = $expression->type_def();
 		$signature = $type->signature;
 		if ($type->borrows_receiver || $type->has_borrow || $type->has_defaults
-			|| $signature->result !== type_int64::instance()
 			|| $signature->reference_origin !== null || $signature->variadic_slot !== null
 			|| count($expression->captures) !== 1) return false;
 		$capture = $expression->captures[0]->type_def();
-		if ($signature->inputs === []) return $capture === type_int64::instance() || $capture instanceof shared_record_type_definition;
-		return $signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value
-			&& $capture instanceof shared_record_type_definition && Lowered_Declarations::signature_owner($capture) === builtin_drop::shared;
+		if ($signature->inputs === []) {
+			if ($signature->result === type_int64::instance()) return $capture === type_int64::instance() || $capture instanceof shared_record_type_definition;
+			return $capture instanceof shared_record_type_definition && $signature->result === $capture
+				&& Lowered_Declarations::signature_owner($capture) === builtin_drop::shared;
+		}
+		return $signature->result === type_int64::instance() && $signature->inputs === [type_int64::instance()]
+			&& $signature->input_mode(0) === passing_mode::value && $capture instanceof shared_record_type_definition
+			&& Lowered_Declarations::signature_owner($capture) === builtin_drop::shared;
 	}
 
 	/** Place immutable captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize, ?lowered_closure $lexical = null): void
 	{
 		$type = $e->type_def();
+		$observer = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
+			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
+			&& Type_Resolution::boolean_observer($type->signature);
 		$capture_free_owner = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
 			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
 			&& ($this->owned_weak_predicate($type->signature) || $this->owned_unique_transfer($type->signature)
 				|| $this->owned_shared_reader($type->signature) || Lowered_Callables::synchronous_scalar_comparator($type->signature));
-		$capture_free = $capture_free_owner || $this->capture_free_collection_callable($e);
+		$capture_free = ($observer && !$type->has_capture) || $capture_free_owner || $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
 		$word_mapper = $this->owned_word_mapper($e);
 		$pair_editor = $this->owned_scalar_pair_editor($e);
@@ -758,8 +766,10 @@ trait Lowered_Closures
 			&& Lowered_Callables::owned_managed_capture($e);
 		$regex_capture = $e->regex_capture_snapshot && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED);
 		$weak_query = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_weak_query($e);
-		$integer_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_integer_capture($e);
-		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $pair_editor || $managed_capture || $weak_query || $integer_capture;
+		$value_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_value_capture($e);
+		$observer_capture = $observer && count($e->captures) === 1 && !$e->captures[0]->by_reference
+			&& $e->captures[0]->type_def() === type_bool::instance();
+		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $pair_editor || $managed_capture || $weak_query || $value_capture || $observer_capture;
 		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
 		elseif (!$capture_free && !$runtime_body) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
@@ -770,7 +780,7 @@ trait Lowered_Closures
 		$header = $this->callable_header($contract);
 		if ($capture_free) {
 			$this->register_callback_layouts($e->type_def()->signature);
-			$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, false,
+			$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, $contract->void,
 				$contract->parameter_types + [count($contract->inputs) => $header->name], $contract->output,
 				owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload,
 				record_result: $contract->record_result, synchronous_named_callable: true);

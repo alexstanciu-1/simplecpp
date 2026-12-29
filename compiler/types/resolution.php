@@ -650,9 +650,17 @@ final class Type_Resolution
 		return "Type requires exactly $count: $family";
 	}
 
-	/** Ordinary source collections store a nullary or signed unary integer callable under positional or string keys. */
+	/** A completion observer receives one Boolean and has no result payload. */
+	public static function boolean_observer(callback_type_definition $signature): bool
+	{
+		return $signature->result === type_void::instance() && $signature->inputs === [type_bool::instance()]
+			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null && $signature->variadic_slot === null;
+	}
+
+	/** Ordinary source vector observers and word callables use their checked scalar entry. */
 	private static function source_collection_callable(callback_type_definition $signature, ?type_definition $key): bool
 	{
+		if ($key === null && self::boolean_observer($signature)) return true;
 		return ($key === null || $key === type_string::instance()) && $signature->result === type_int64::instance()
 			&& ($signature->inputs === [] || ($signature->inputs === [type_int64::instance()]
 				&& $signature->input_mode(0) === passing_mode::value))
