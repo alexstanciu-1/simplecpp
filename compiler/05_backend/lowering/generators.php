@@ -39,12 +39,14 @@ final class lowered_cursor_contract
 	public private(set) bool $shared_yield;
 	/** An unkeyed weak output borrows either a weak capture or the single strong frame local. */
 	public private(set) bool $weak_yield;
+	/** A controlled owner with a checked field read and an optional signed word. */
+	public private(set) bool $owned_word_capture;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -61,6 +63,7 @@ final class lowered_cursor_contract
 		$this->owned_text_capture = $owned_text_capture;
 		$this->shared_yield = $shared_yield;
 		$this->weak_yield = $weak_yield;
+		$this->owned_word_capture = $owned_word_capture;
 	}
 
 	/** METHODS */
@@ -94,7 +97,7 @@ final class lowered_cursor_contract
 	/** Direct frame storage takes ownership of a staged strong or weak control pointer. */
 	public function direct_owner_capture(): bool
 	{
-		return $this->collection_frame() || $this->shared_yield || ($this->weak_yield && $this->capture_type === 'weak');
+		return $this->collection_frame() || $this->shared_yield || $this->owned_word_capture || ($this->weak_yield && $this->capture_type === 'weak');
 	}
 
 	/** STATIC METHODS */
@@ -154,7 +157,14 @@ final class lowered_cursor_frame_plan
 			$this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => $role];
 		}
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
-		if ($producer->contract->owned_text_capture) {
+		if ($producer->contract->owned_word_capture) {
+			$this->captures[0] = 2;
+			$this->size = 16;
+			if (isset($producer->contract->capture_types[1])) {
+				$this->captures[1] = count($this->slots);
+				$this->size = $this->append_slot('i64', 'capture', $this->size);
+			}
+		} elseif ($producer->contract->owned_text_capture) {
 			$offset = 8;
 			foreach ($producer->contract->capture_types as $index => $kind) {
 				$this->captures[$producer->contract->capture_offsets[$index]] = count($this->slots);
@@ -235,8 +245,8 @@ final class lowered_cursor_frame_plan
 	{
 		return match (true) {
 			$slot === null => 2,
-			$slot instanceof generator_owner_slot => $slot->iteration_pin ? 3 : $this->owners[$slot->index],
 			$slot->parameter => $this->captures[$slot->index],
+			$slot instanceof generator_owner_slot => $slot->iteration_pin ? 3 : $this->owners[$slot->index],
 			$slot instanceof generator_text_slot => $this->text[$slot->index],
 			default => $this->words[$slot->index],
 		};
@@ -267,12 +277,14 @@ final class generator_operation implements generator_word
 	public private(set) scalar_signature $signature;
 	/** @var list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> Null selects the leading capture. */
 	public private(set) array $arguments;
+	public private(set) bool $capture_field_read;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
-	public function __construct(scalar_signature $signature, array $arguments)
+	public function __construct(scalar_signature $signature, array $arguments, bool $capture_field_read = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
+		$this->capture_field_read = $capture_field_read;
 	}
 }
 
@@ -751,7 +763,11 @@ final class lowered_generator
 			$types[$id] = 'i64';
 			$slots[$id] = $position;
 		}
-		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots), array_values($slots));
+		$capture_field_read = $this->contract->owned_word_capture && $source instanceof ast_field_expression
+			&& $source->type_def() === type_int64::instance() && self::owner_field($source)
+			&& $source->receiver instanceof ast_name_expression && $source->receiver->local_binding() === $capture;
+		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
+			array_values($slots), $capture_field_read);
 	}
 
 	public function has_handles(): bool
@@ -1364,6 +1380,7 @@ final class lowered_generator
 		$captures = $this->contract->capture_types;
 		if ($this->contract->shared_yield) return $this->fits_shared_capture_frame();
 		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
+		if ($this->contract->owned_word_capture) return $this->fits_owned_word_capture_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
 		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
@@ -1436,6 +1453,22 @@ final class lowered_generator
 				&& $step->source->slot === null && !$step->source->require) continue;
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
+
+	/** Resume a bounded checked field read with the optional captured word. */
+	private function fits_owned_word_capture_frame(): bool
+	{
+		$captures = $this->contract->capture_types;
+		if (!in_array($captures, [['unique'], ['unique', 'i64'], ['shared']], true) || $this->contract->value_type !== 'i64'
+			|| $this->contract->key_type !== null || $this->locals || $this->word_count() || $this->owner_count()
+			|| $this->text_count() || $this->has_handles() || count($this->states) > 0x7FFFFFFF) return false;
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_operation && $step->capture_field_read && !$step->signature->void
+				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === [$captures[0]]) continue;
+			if ($step instanceof generator_word_slot && $step->parameter && $step->index === 1 && ($captures[1] ?? null) === 'i64') continue;
+			if (!is_int($step) && !$step instanceof lowered_output && $step !== generator_exit::complete) return false;
 		}
 		return true;
 	}
@@ -1653,7 +1686,7 @@ final class lowered_cursor_open implements lowered_operation
 	/** METHODS */
 	public function may_throw(): bool
 	{
-		return $this->arguments !== [] || (isset(type_registry::BOXED_STORAGE[$this->contract->capture_type]) || in_array($this->contract->capture_type, ['vector', 'hash', 'string'], true));
+		return ($this->arguments !== [] && !$this->contract->owned_word_capture) || (isset(type_registry::BOXED_STORAGE[$this->contract->capture_type]) || in_array($this->contract->capture_type, ['vector', 'hash', 'string'], true));
 	}
 }
 

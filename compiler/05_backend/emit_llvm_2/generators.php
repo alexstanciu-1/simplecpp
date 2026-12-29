@@ -93,6 +93,32 @@ trait Llvm2_Generators
 			. $this->transfer($text, "$id.text", true, "$id.move");
 	}
 
+	/** Publish controlled captures after ordinary argument evaluation has succeeded. */
+	private function cursor_open_owned_words(lowered_cursor_open $step): string
+	{
+		$name = $step->frame->cursor_producer;
+		$contract = $step->contract;
+		$operands = $contract->packed_captures() ? $step->arguments : [$step->capture];
+		$owner = $operands[0] ?? null;
+		if ($name !== $contract->name || count($operands) !== count($contract->capture_types)
+			|| !$owner instanceof scalar_place || $owner->type !== $contract->capture_type || $owner->exact_owner?->direct) {
+			throw new \LogicException('Invalid controlled cursor capture');
+		}
+		$type = $this->cursor_frame($name);
+		$fields = $this->cursor_plan($name)->captures;
+		$frame = self::operand($step->frame);
+		$source = self::operand($owner);
+		$id = '%capture.' . $this->next++;
+		$text = "  store $type zeroinitializer, ptr $frame\n"
+			. "  $id.owner = getelementptr $type, ptr $frame, i32 0, i32 $fields[0]\n"
+			. "  $id.value = load ptr, ptr $source\n  store ptr $id.value, ptr $id.owner\n  store ptr null, ptr $source\n";
+		if (isset($fields[1])) {
+			$word = self::operand($operands[1]);
+			$text .= "  $id.word = getelementptr $type, ptr $frame, i32 0, i32 $fields[1]\n  store i64 $word, ptr $id.word\n";
+		}
+		return $text;
+	}
+
 	private function close_cursor(lowered_cursor_contract $contract, string $slot): string
 	{
 		$name = $contract->name;
@@ -512,7 +538,7 @@ IR;
 			}
 			$place = match (true) {
 				$slot === null => '%input',
-				$slot instanceof generator_owner_slot => '%iteration.pin',
+				$slot instanceof generator_owner_slot && $slot->iteration_pin => '%iteration.pin',
 				$slot instanceof generator_word_slot && !$slot->parameter => "%local.word.$slot->index",
 				default => $this->cursor_binding($slot, $name, "helper.$id.$index", $addresses),
 			};
@@ -523,7 +549,7 @@ IR;
 			. $this->cursor_fail($name, $id, $status) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
 	}
 
-	private function cursor_binding(generator_word_slot|generator_text_slot $slot, string $name, string $id, string &$text): string
+	private function cursor_binding(generator_word_slot|generator_text_slot|generator_owner_slot $slot, string $name, string $id, string &$text): string
 	{
 		$frame = $this->cursor_frame($name);
 		$field = $this->cursor_plan($name)->binding_field($slot);

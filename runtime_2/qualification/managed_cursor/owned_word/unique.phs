@@ -1,0 +1,26 @@
+$owner unique<CapturedOwner> = new CapturedOwner();
+if (cli_argc() === 2) {
+    try {
+        $first = unique_capture(move($owner));
+        $empty = unique_capture(move($owner));
+        if ($owner !== null) return 1;
+        echo "opened|";
+        foreach ($empty as $val) { echo "unexpected"; }
+    } finally { echo "|caller finally"; }
+    return 2;
+}
+if (true) {
+    $unopened = unique_capture(move($owner));
+    if ($owner !== null) return 3;
+    echo "unopened|";
+}
+$owner = new CapturedOwner();
+$cursor = unique_capture(move($owner));
+if ($owner !== null) return 4;
+foreach ($cursor as $val) { echo "|yield", $val; break; }
+echo "|break";
+foreach ($cursor as $val) { return 5; }
+foreach ($cursor as $val) { return 6; }
+echo "|done|";
+foreach (unique_capture(new CapturedOwner()) as $val) { echo $val; }
+return 0;

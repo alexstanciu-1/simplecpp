@@ -1,0 +1,20 @@
+if (cli_argc() === 2) {
+    try {
+        $rejected = required_capture(absent_capture());
+        echo "unexpected";
+    } finally { echo "|caller finally"; }
+    return 1;
+}
+$owner ?RequiredYieldCapture = new RequiredYieldCapture();
+$watch = weak($owner);
+$cursor = required_capture($owner);
+$owner = null;
+if (lock($watch) === null) return 2;
+echo "held|";
+foreach ($cursor as $val) { echo $val; break; }
+if (lock($watch) === null) return 3;
+echo "|break|";
+foreach ($cursor as $val) { return 4; }
+if (lock($watch) !== null || $watch->is_empty()) return 5;
+echo "expired";
+return 0;

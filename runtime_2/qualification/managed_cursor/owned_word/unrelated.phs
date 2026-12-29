@@ -1,0 +1,11 @@
+struct PrivateGuard {
+    public int $n=7;
+    public function __destruct(){echo "P";}
+}
+$private unique<PrivateGuard> = new PrivateGuard();
+try {
+    $cursor = unique_capture(new CapturedOwner());
+    foreach ($cursor as $item) { echo $item; }
+} finally { echo "|caller finally|"; }
+echo $private->n;
+return 0;

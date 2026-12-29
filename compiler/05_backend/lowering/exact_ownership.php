@@ -114,6 +114,13 @@ final class Exact_Ownership
 			} elseif ($this->private_unique && $step instanceof lowered_sequence_assignment) {
 				$this->boundary($step->destination);
 				$this->boundary($step->source);
+			} elseif ($step instanceof lowered_cursor_open && $step->contract->owned_word_capture) {
+				// The frame only owns controlled handles. Other local groups remain private.
+				$this->boundary($step->capture);
+				foreach ($step->arguments as $capture) $this->boundary($capture);
+			} elseif ($step instanceof lowered_cursor_move) {
+				// Owner storage inside the frame is already outside the local proof.
+				continue;
 			} elseif ($step instanceof lowered_root_throw) {
 				$this->boundary($step->owner);
 			} elseif ($step instanceof lowered_exit) $this->boundary($step->value);
