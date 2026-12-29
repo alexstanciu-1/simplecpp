@@ -112,7 +112,7 @@ assert next_row['parameters'] == [
 assert exports == old_index['functions']
 assert next_row['result'] == 'int64' and next_row['abi'] == 'ordinary-opaque-record-v1'
 
-project('published unchanged', stream_source(portable=False))
+published = project('published unchanged', stream_source(portable=False))
 app = project('portable stream witness', stream_source(portable=True))
 allocation = project('allocation', (here/'allocation.phs').read_text())
 modes = project('modes', (here/'modes.phs').read_text())
@@ -123,8 +123,10 @@ run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here
 # The unchanged fixture creates its own stored routine names. Give each replay an independent schema.
 for label, executable in (
     ('native', args.native.resolve()),
-    ('debug', build(app, archive)),
-    ('release', build(app, archive, 'release')),
+    ('debug', build(published, archive)),
+    ('release', build(published, archive, 'release')),
+    ('portable debug', build(app, archive)),
+    ('portable release', build(app, archive, 'release')),
 ):
     db = work/label
     db.mkdir()

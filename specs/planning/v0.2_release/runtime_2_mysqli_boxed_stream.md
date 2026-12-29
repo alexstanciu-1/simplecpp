@@ -20,10 +20,10 @@ getters. An active typed cursor reports `wrong cursor advance operation`
 on boxed `next`.
 
 The [qualifier](../../../runtime_2/qualification/mysqli/boxed_stream/check.py)
-compares the unchanged native streaming fixture with relocated installed
-Debug and Release using the same SQL and cursor flow. The installed
-variant uses typed extraction, explicit permitted observations, and
-`is_null`. It covers a reserved connection, EOF, successful early close,
+runs the unchanged streaming fixture in native and relocated installed
+Debug and Release. A second installed witness exercises explicit scalar
+observations and `is_null` with the same SQL and cursor flow. The fixture
+covers a reserved connection, EOF, successful early close,
 last-alias retirement before another statement, all-NULL and counted
 binary rows, saved row lifetime, server-interrupted rows, and draining
 later result sets. Prior-generation typed cursor selection and recovery
@@ -37,10 +37,9 @@ before the denial and its one prepared result metadata handle. Zero
 `mysql_stmt_store_result` calls were observed in each focused stream.
 Native reports `std::bad_alloc` and Runtime 2 reports `allocation_failed`.
 
-The original fixture is preserved for the joined qualification. Joined
-compiler commit `8f0cef764` admits the checked nominal casts. On that
-compiler the unchanged fixture reaches the implicit boxed-to-scalar
-conversion error at the first two typed bindings.
+Joined compiler commits `8f0cef764` and `3827ae6cd` supply the checked
+nominal casts, implicit scalar bindings, and strict literal-null comparisons
+used in the unchanged fixture.
 
 The qualified SDK publication is
 `33873008336a0f11799f4fc23cbfb018b8fb11e3d8ae921cd8096cd8e0f4b4e6`, with

@@ -1197,6 +1197,21 @@ result after a throw. Both publishers deny exporting the callable itself.
 Weak captures and inline General single-pattern captures remain open.
 [Callback qualification](../../../runtime_2/qualification/regex/receiver_layouts/check.py)
 
+On `9784ba83f`, ordinary inline fields of the verified JSON node type
+start as a null owner and zero index in the existing layout. The unchanged
+standard document fixture matches native in detached installed Debug and
+Release. The empty initial node raises the same checked error. The focused
+worker sanitizer run counted all 134 standard-fixture allocation denials
+with zero outstanding allocations. The JSON archive pin remains exact.
+
+On `3827ae6cd`, the packed-history SDK admits checked implicit scalar
+extraction from `dynamic` and strict literal-null tests for both boxed
+families. The joined 12-case replay matches native in Debug and Release,
+including prior destination preservation and once-only null observation.
+The unchanged published MySQLi streaming fixture now passes in native,
+installed Debug and installed Release against the existing streaming pin.
+[Boxed conversion qualification](runtime_2_boxed_implicit_extraction.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
