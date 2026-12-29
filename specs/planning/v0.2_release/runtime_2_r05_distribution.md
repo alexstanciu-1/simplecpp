@@ -144,3 +144,65 @@ same 43-call workflow at `765116f2a`. The archive hashes are recorded in the
 new receipts alongside the exact compiler and package identities.
 [Joined Core receipt](/tmp/scpp-r2-alpha-765.2j9qh5k8/package-core/distribution.json) ·
 [Joined Wide receipt](/tmp/scpp-r2-alpha-765.2j9qh5k8/package-wide/distribution.json)
+
+## Extracted Wide SDK on a runtime dependency view
+
+At `64ac58ede78ee05b35d97f494425ff3a43b3315d`, the installed Wide SDK
+verified 342 compiler inputs at digest
+`6070f874424c9090e12204f8cb46fb16e2060bedbaed04c24b9a1119c09b69d9`.
+The 2,828,478-byte archive had SHA-256
+`731a1af8c869fd44302076181aa21899b4009d2bef7123191a2bc635c5d6d6b8`.
+The extracted SDK passed all 43 ordinary R05 workflow calls. The same
+extraction on plain WSL reached the hosted smoke's first link and reported
+`Missing qualified Runtime 2 Webview webkit library`.
+
+The isolated Ubuntu 24.04 WSL deployment view used 95 previously cached
+runtime and support packages. The 81 development packages were omitted
+from the isolated payload. The base WSL system supplied PHP 8.5.7,
+Clang 18.1.3, the linker and some existing runtime libraries. The qualified
+driver resolved the versioned GTK, WebKitGTK, JavaScriptCoreGTK, JSON-GLib,
+and FastCGI libraries through the normal system search path. The probe
+confirmed that GTK, WebKitGTK, JavaScriptCoreGTK, JSON-GLib and GIO Unix
+`pkg-config` metadata and `fcgiapp.h` were absent. This separates the tested
+SDK consumer prerequisites from the development dependencies of Wide
+publication. The consumer uses the installed archives and host runtime
+libraries. The Ubuntu WebKitGTK runtime in this replay used
+`libwebkit2gtk-4.1-0`, `libjavascriptcoregtk-4.1-0` and
+`libjson-glib-1.0-0` with their dependencies.
+
+Run the Wide smoke against the extraction after the distribution qualifier
+finishes. On an X11 test host, use an authenticated display or supply a
+working local Xvfb with `xauth`. From the checkout containing the qualifier,
+use a new fixture work directory.
+
+```bash
+install -d -m 700 "$DISPLAY_WORK"
+xvfb-run -a -e "$DISPLAY_WORK/xserver.log" \
+  env XDG_RUNTIME_DIR="$DISPLAY_WORK" \
+  python3 -B runtime_2/qualification/wide_selection/check.py \
+    "$PACKAGE_WORK/extracted/simplecpp" "$NEW_SMOKE_WORK"
+```
+
+A display preflight can distinguish desktop startup errors from link
+failures. The first sandboxed Xvfb attempt failed to bind its Unix socket.
+`XOpenDisplay` and `gtk_init_check` both failed, and the launcher reported
+`carrier_no_value` at desktop initialization. A run with permission to
+create the disposable socket in the private namespace confirmed both
+native display calls and passed the original and boxed hosted programs in
+Debug and Release. All four emitted LLVM application inputs and linked the
+expected native provider archives. The extracted payload kept the same
+content and permissions throughout.
+
+This establishes deployment on the isolated WSL dependency view. A fresh
+destination OS and the actual GitHub release attachment remain separate
+qualification. The existing active-source archive workflow still supplies
+the source ZIP. The hosted smoke covers desktop initialization and local
+application behavior. Curl, MySQLi and FastCGI service execution have their
+own witnesses.
+
+[Archive receipt](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/package/distribution.json) ·
+[Plain WSL failure](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/plain-smoke.log) ·
+[Hosted replay](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/runtime-smoke-confirmed.log) ·
+[ELF and manifest evidence](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/hosted-artifacts.json) ·
+[Runtime package list](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/runtime-packages.tsv) ·
+[Excluded development packages](/tmp/scpp-r2-wide-deploy-runtime-only.Z3KJMbwV/excluded-devel.tsv)
