@@ -617,6 +617,8 @@ final class ast_cast_expression extends ast_expression
 	public private(set) array $export_lists = [];
 	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
 	public private(set) ?prepared_text_format $text_format = null;
+	/** Prepared fact: extract an exact checked result into a plain installed inline record. */
+	public private(set) bool $checked_inline_result = false;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 
@@ -634,9 +636,11 @@ final class ast_cast_expression extends ast_expression
 	/** METHODS */
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.
 	 * @param array<string,structural_collection> $lists */
-	public function settle_cast(type_definition $type, int $conversion /** uint16 */, array $lists /** array<string,structural_collection> */ = []): void
+	public function settle_cast(type_definition $type, int $conversion /** uint16 */,
+		array $lists /** array<string,structural_collection> */ = [], bool $checked_inline_result = false): void
 	{
 		$this->export_lists = $lists;
+		$this->checked_inline_result = $checked_inline_result;
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
 		$protocol = $this->operand->checked_result ?? $this->operand->type_def()->result_protocol();
@@ -663,6 +667,7 @@ final class ast_cast_expression extends ast_expression
 		$this->alternative_conversion = null;
 		$this->export_lists = [];
 		$this->text_format = null;
+		$this->checked_inline_result = false;
 	}
 }
 

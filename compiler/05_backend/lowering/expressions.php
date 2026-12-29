@@ -352,7 +352,7 @@ trait Scalar_Expressions
 				&& $value->function_def() === $enum->type_def()->helper_function(dependency_use::enum_value)) return $this->value($enum);
 		}
 		if ($value instanceof ast_cast_expression) {
-			if (self::checked_stamp_cast($value)) return $this->function->load($this->record_source($value));
+			if ($value->checked_inline_result) return $this->function->load($this->record_source($value));
 			if (Lowered_Declarations::scalar_storage($value->type_def()) !== null
 				&& Lowered_Declarations::scalar_storage($value->operand->type_def()) !== null) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());

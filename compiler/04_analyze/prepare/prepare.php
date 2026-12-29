@@ -3137,7 +3137,8 @@ final class Preparation
 				$seen = $path = $lists = [];
 				$this->check_boxed_schema($schema, $type, $syntax, $seen, $path, $lists);
 				$syntax->settle_cast($type, value_conversion::export_record, $lists);
-			} else $syntax->settle_cast($type, $type->prepare_conversion($syntax->operand, conversion_context::explicit_cast));
+			} else $syntax->settle_cast($type, $type->prepare_conversion($syntax->operand, conversion_context::explicit_cast),
+				checked_inline_result: $stamp !== null);
 			return;
 		}
 		if ($syntax instanceof ast_unary_expression) {
