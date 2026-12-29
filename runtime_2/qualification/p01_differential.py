@@ -17,6 +17,7 @@ import runpy
 import subprocess
 import sys
 from unittest.mock import patch
+from urllib.parse import quote
 
 
 HERE = Path(__file__).resolve().parent
@@ -232,7 +233,7 @@ def offline(ctx, profile):
             results.append(ctx.case(name, [profile], None, state='not-selected', reference=relative_driver,
                                     reason='Outside this focused offline selection.'))
             continue
-        app = ctx.current / ('offline-' + name)
+        app = ctx.current / ('offline-' + quote(name, safe=''))
         family.prepare(name, app)
         source = canonical_sources(app)
         modules = requested(app)
