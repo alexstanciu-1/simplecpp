@@ -1,0 +1,54 @@
+if (cli_argc() === 4) {
+    $watch weak<FrameProjection>;
+    $value = 7;
+    try {
+        $cursor = frame_observer_projection($watch);
+        if (!$watch->is_empty()) return 1;
+        echo "opened|";
+        foreach ($cursor as $value) { return 2; }
+    } catch (Exception $failure) { echo "unexpected catch"; }
+    finally { echo "prior", $value; }
+    return 3;
+}
+$source shared<FrameProjection> = new FrameProjection();
+$watch = weak($source);
+if (cli_argc() === 5) {
+    if (true) {
+        $cursor = frame_observer_projection($watch);
+        $source = null;
+        if ($watch->is_empty() || lock($watch) !== null) return 4;
+        echo "|unopened";
+    }
+    return 0;
+}
+$cursor = frame_observer_projection($watch);
+if (cli_argc() === 2) {
+    $source = null;
+    if ($watch->is_empty() || lock($watch) !== null) return 5;
+    echo "|opened|";
+    $value = 7;
+    try { foreach ($cursor as $value) { return 6; } }
+    catch (Exception $failure) { echo "unexpected catch"; }
+    finally { echo "prior", $value; }
+    return 7;
+}
+$source->n = 13;
+$value = 7;
+foreach ($cursor as $value) { echo "first", $value, "|"; break; }
+if ($value !== 13) return 8;
+if (cli_argc() === 3) {
+    $source = null;
+    if ($watch->is_empty() || lock($watch) !== null) return 9;
+    echo "|between|";
+    try { foreach ($cursor as $value) { return 10; } }
+    catch (Exception $failure) { echo "unexpected catch"; }
+    finally { echo "prior", $value; }
+    return 11;
+}
+$source->n = 23;
+foreach ($cursor as $value) { echo "second", $value, "|"; }
+foreach ($cursor as $value) { return 12; }
+$source = null;
+if ($watch->is_empty() || lock($watch) !== null || $value !== 23) return 13;
+echo "|expired";
+return 0;

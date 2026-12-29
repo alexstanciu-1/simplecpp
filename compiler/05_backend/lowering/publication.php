@@ -185,7 +185,9 @@ final class Lowering_Publication
 							&& $capture->mode === passing_mode::value && $unit->requirements->provides('storage:unique')
 							&& ($single_value || (count($decl->parameters) === 2 && $second->mode === passing_mode::value
 								&& $second->type_def() === type_int64::instance()));
-						$owned_word_capture = $direct_frame && ($shared_projection || $unique_projection);
+						$observer_projection = $single_value && $yield_type === type_int64::instance()
+							&& $capture_type instanceof weak_record_type_definition;
+						$owned_word_capture = $direct_frame && ($shared_projection || $unique_projection || $observer_projection);
 						$shared_lock_yield = $unit->requirements->provides('scalar-generator') && $single_value
 							&& $type->iteration_key_type() === null && $capture_type instanceof weak_record_type_definition
 							&& $yield_type instanceof shared_record_type_definition && !$yield_type->required

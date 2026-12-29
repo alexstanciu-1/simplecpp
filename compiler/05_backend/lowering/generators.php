@@ -771,12 +771,22 @@ final class lowered_generator
 		}
 		$capture_field_read = $this->contract->owned_word_capture && $source instanceof ast_field_expression
 			&& $source->type_def() === $this->yield_type && self::owner_field($source)
-			&& $source->receiver instanceof ast_name_expression && $source->receiver->local_binding() === $capture;
+			&& $this->reads_captured_receiver($source->receiver, $capture);
 		$weak_lock_value = $this->contract->shared_lock_yield && $kind === builtin_drop::shared
 			&& $source instanceof ast_ownership_expression && $source->operation === 'lock'
 			&& $source->operand instanceof ast_name_expression && $source->operand->type_def() instanceof weak_record_type_definition;
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
 			array_values($slots), $capture_field_read, $weak_lock_value);
+	}
+
+	/** A checked field borrows either the owner capture or a temporary lock of its observer. */
+	private function reads_captured_receiver(ast_expression $receiver, ?ast_parameter_declaration $capture): bool
+	{
+		if ($this->contract->capture_type === 'weak') {
+			if (!$receiver instanceof ast_ownership_expression || $receiver->operation !== 'lock') return false;
+			$receiver = $receiver->operand;
+		}
+		return $receiver instanceof ast_name_expression && $receiver->local_binding() === $capture;
 	}
 
 	public function has_handles(): bool
@@ -1513,7 +1523,7 @@ final class lowered_generator
 	{
 		$captures = $this->contract->capture_types;
 		$supported = match ($this->contract->value_type) {
-			'i64' => in_array($captures, [['unique'], ['unique', 'i64'], ['shared']], true),
+			'i64' => in_array($captures, [['unique'], ['unique', 'i64'], ['shared'], ['weak']], true),
 			'u8' => $captures === ['shared'],
 			default => false,
 		};
