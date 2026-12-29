@@ -395,20 +395,33 @@ trait Lowered_Optional_Records
 		return $pools;
 	}
 
-	/** Emit a private typed builder per reachable schema. Calls borrow the same checked stage. */
+	/** Emit a private typed builder for each used schema and delivery mode. */
 	private function publish_json_tree_builders(record_decode_function $binding, array $schemas,
 		record_type_definition $stage_type, scalar_place $stage): json_tree_builders
 	{
 		$prefix = 'Q_json_tree_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures) . '_';
-		$entries = [];
+		$root_shared = $binding->target->default_type() instanceof shared_record_type_definition;
+		$modes = [$binding->target->name => [(int)$root_shared => true]];
 		foreach ($binding->schemas as $type) {
-			$shared = $type->default_type() instanceof shared_record_type_definition;
-			$output = $shared ? 'shared' : $this->declarations->layout($type, $this->function, true)->name;
-			$entries[$type->name] = new scalar_signature($prefix . count($entries), ['place', 'place', 'value'], null, true,
-				[$output, $stage->type, 'i64'], internal_helper: true);
+			foreach ($type->declaration->data_constructor->parameters as $parameter) {
+				$input = $parameter->storage_type();
+				$leaf = ($binding->lists[$input->name] ?? null)?->element ?? $input;
+				if ($leaf instanceof shared_record_type_definition) $modes[$leaf->payload->name][1] = true;
+				elseif ($leaf instanceof record_type_definition) $modes[$leaf->name][0] = true;
+			}
 		}
-		foreach ($binding->schemas as $type) {
-			$entry = $entries[$type->name];
+		$entries = $bodies = [];
+		foreach ($modes as $name => $delivery) {
+			$type = $binding->schemas[$name];
+			foreach (array_keys($delivery) as $shared) {
+				$output = $shared ? 'shared' : $this->declarations->layout($type, $this->function, true)->name;
+				$entry = new scalar_signature($prefix . count($bodies), ['place', 'place', 'value'], null, true,
+					[$output, $stage->type, 'i64'], internal_helper: true);
+				$entries[$name][$shared] = $entry;
+				$bodies[] = [$type, $entry];
+			}
+		}
+		foreach ($bodies as [$type, $entry]) {
 			$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
 			$fn = $worker->function = new scalar_function($entry);
 			$fn->layouts = $this->function->layouts;
@@ -548,7 +561,7 @@ trait Lowered_Optional_Records
 	private function call_json_tree_builder(record_type_definition $type, scalar_place $destination,
 		int|string $row, json_tree_builders $builders): void
 	{
-		$this->function->define(scalar_opcode::call, [$destination, $builders->stage, $row], $builders->entries[$type->name]);
+		$this->function->define(scalar_opcode::call, [$destination, $builders->stage, $row], $builders->entries[$type->name][(int)($destination->type === 'shared')]);
 	}
 
 	private function missing_json_tree_field(int|string $first): string

@@ -131,6 +131,7 @@ recursive = project('recursive-decoder', {
     'main.phs': 'recursive_decode/main.phs', 'records.phs': 'recursive_decode/records.phs',
 })
 recursive_vector = project('recursive-vector-decoder', {'main.phs': 'recursive_decode/vector.phs'})
+recursive_delivery = project('recursive-delivery-decoder', {'main.phs': 'recursive_decode/delivery.phs'})
 if args.native_recursive:
     exe = args.native_recursive.resolve()
     assert run(exe) == b'verified'
@@ -175,6 +176,7 @@ try:
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
         assert ir.count('define internal i64 @fn_Q_json_tree_') >= 2
         build(recursive_vector, mode, [archive])
+        build(recursive_delivery, mode, [archive])
     for private in ('json_reader_kind', 'json_reader_decode_fields', 'json_reader_decode_tree',
                     'json_reader_decode_text_tree', 'json_reader_tree_accepts_owners'):
         (reader/'main.phs').write_text(f'$reader = json_pull_reader_create();\n{private}($reader);\n')
@@ -300,7 +302,7 @@ if args.sanitize:
     from rollback import compile_probe, run as inject
 
     providers = sorted((stage/'json-reader-build/library-llvm').glob('*.ll'))
-    for subject in (reader, decoder, tree, owners, owner_vectors, recursive, recursive_vector):
+    for subject in (reader, decoder, tree, owners, owner_vectors, recursive, recursive_vector, recursive_delivery):
         shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
         probe = subject/'probe'
         probe.mkdir()
