@@ -40,6 +40,7 @@ final class Runtime_Requirements
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
 	public const string NULLABLE_HASH_RANGE_DISCARD = 'nullable-hash-range-discard-v1';
 	public const string AUTHORED_HASH_RANGE = 'authored-hash-forward-range-v1';
+	public const string WEAK_IDENTITY = 'authored-weak-object-keys';
 	public const string RESULT_DIAGNOSTICS = 'authored-result-diagnostics';
 	public const string JSON_PUBLICATION_FLOAT = 'r2.format_json_publication_binary64';
 	public const string FORM_WARNING = 'form-stderr-warning-v1';
@@ -155,7 +156,10 @@ final class Runtime_Requirements
 	{
 		$this->layouts($body->layouts);
 		$this->signature($body->signature, $body->layouts);
-		foreach ($body->signatures as $callee) $this->signature($callee, $body->layouts);
+		foreach ($body->signatures as $callee) {
+			if ($callee->weak_identity_helper) $this->need(self::WEAK_IDENTITY);
+			$this->signature($callee, $body->layouts);
+		}
 		foreach ($body->closures as $closure) {
 			if ($closure->signature->lexical_owner_closure) {
 				$this->need('lexical-owner-closures');

@@ -361,6 +361,7 @@ final class scalar_signature
 	/** @var array<int,string> Producer identities for cursor parameters by position. */
 	public private(set) array $cursor_inputs = [];
 	public private(set) ?string $cursor_output = null;
+	public private(set) bool $weak_identity_helper = false;
 	public private(set) string $name;
 	/** @var list<string> Value, writable place, readonly place, caller-owned native snapshot, or pack. */
 	public private(set) array $inputs;
@@ -530,6 +531,11 @@ final class scalar_signature
 		}
 		if ($plan->callbacks || $plan->vector_output) $this->result_slot = $binding->return_type_def() === type_bool::instance() ? 'u8' : 'i64';
 		if ($plan->fixed_result) $this->result_slot = 'i64';
+	}
+
+	public function bind_weak_identity_helper(): void
+	{
+		$this->weak_identity_helper = true;
 	}
 
 	public function bind_cursor_input(int $index /** uint32 */, string $producer): void

@@ -154,6 +154,11 @@ trait Scalar_Expressions
 			$this->function->instructions[] = new collection_leaf(substr($value->op, strlen('__runtime_')), $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
 			return $this->function->load($out);
 		}
+		if ($value instanceof ast_probe_word && $value->op === '__runtime_weak_identity') {
+			$out = $this->function->place();
+			$this->function->instructions[] = new lowered_weak_control_word($this->reference($value->args[0]), $out);
+			return $this->function->load($out);
+		}
 		if ($value instanceof ast_probe_word && $value->op === '__runtime_weak_alive') {
 			[$base, $position] = $value->args;
 			$owner = $this->reference($base);

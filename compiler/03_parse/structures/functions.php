@@ -1163,7 +1163,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		?dependency_watcher $watcher = null): void
 	{
 		if ($this->parent instanceof ast_file_node && ($family = $this->parent->type_availability->source_collection) !== null
-			&& ($this->parent->type_availability->collection_projections[$family]['ordinal'] ?? null) === $this->short_name
+			&& ($family === 'weak_identity' || ($this->parent->type_availability->collection_projections[$family]['ordinal'] ?? null) === $this->short_name)
 			&& $site->lexical_root() !== $this->parent) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Private collection operation');
 		}

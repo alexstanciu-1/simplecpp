@@ -574,7 +574,12 @@ final class Type_Resolution
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
 				self::arity_message($syntax->name, count($record->generic_parameters)));
 		}
-		if ($record instanceof ast_type_declaration) return $record->type_definition();
+		if ($record instanceof ast_type_declaration) {
+			if ($record->lexical_root() !== $file && $record->lexical_root()->type_availability->source_collection === 'weak_identity') {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private collection storage');
+			}
+			return $record->type_definition();
+		}
 		$name = Stringable_Contract::NAME;
 		if ($symbols->stringable !== null && ($key === 'class:' . $name
 			|| ($syntax->name === $name && $file->imported_type_target($name) === null))) {

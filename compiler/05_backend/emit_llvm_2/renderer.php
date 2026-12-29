@@ -119,8 +119,8 @@ final class Llvm2_Renderer
 		foreach ([Runtime_Requirements::IO_STREAM, Runtime_Requirements::IO_STDIO, Runtime_Requirements::IO_UNIX] as $io) {
 			if ($unit->requirements->provides($io)) $services[$io] = true;
 		}
-		if ($unit->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS)) {
-			$services[Runtime_Requirements::COOPERATIVE_WORDS] = true;
+		foreach ([Runtime_Requirements::COOPERATIVE_WORDS, Runtime_Requirements::WEAK_IDENTITY] as $private) {
+			if ($unit->requirements->provides($private)) $services[$private] = true;
 		}
 		if ($this->provider) {
 			unset($services['canonical-string']);
@@ -1125,6 +1125,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_empty_field) return "  store ptr null, ptr %{$step->field->name}\n";
 		if ($step instanceof lowered_callback_invoke) return $this->invoke_shared_callback($step, $id);
 		if ($step instanceof lowered_owner_write) return $this->write_owner($step, $id);
+		if ($step instanceof lowered_weak_control_word) return $this->weak_identity_word($step, $id);
 		if ($step instanceof lowered_interface_lookup) return $this->interface_lookup($step, $id);
 		if ($step instanceof lowered_object_access && $step->target !== null) return $this->typed_owner_access($step, $id);
 		if ($step instanceof lowered_owner_require && $step->owner->exact_owner?->direct) {

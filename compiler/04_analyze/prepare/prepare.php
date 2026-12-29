@@ -3223,7 +3223,12 @@ final class Preparation
 			foreach ($syntax->args as $i => $x) {
 				$this->value($x, $initializing);
 				$type = $x->type_def();
-				if ($syntax->op === '__runtime_weak_alive' && $i === 0) {
+				if ($syntax->op === '__runtime_weak_identity') {
+					if ($syntax->lexical_root()->type_availability->source_collection !== 'weak_identity'
+						|| !$type instanceof weak_record_type_definition || !$x instanceof ast_name_expression) {
+						throw new diagnostic($x->source(), $x->byte_start(), 'Weak identity requires a private weak-key slot');
+					}
+				} elseif ($syntax->op === '__runtime_weak_alive' && $i === 0) {
 					$root = $syntax->lexical_root();
 					if ($root->type_availability->source_collection !== 'hash' || !$type instanceof buffer_type_definition
 						|| $type->inline || $type->wide || !$x instanceof ast_field_expression || $x->field !== 'values'

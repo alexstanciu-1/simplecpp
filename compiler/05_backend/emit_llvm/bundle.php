@@ -115,8 +115,12 @@ final class Llvm_Bundle
 			$links = array_values(array_diff($links, $program->session->modules[Library_Query::MODULE]->artifacts));
 			unset($library_services[Library_Query::MODULE]);
 		}
+		$weak_identity = $program->session?->runtime_weak_identity?->key;
+		$used_weak_identity = $weak_identity !== null && array_any($output->sources, static fn(llvm_source_output $unit): bool =>
+			isset($unit->requirements->all()[Runtime_Requirements::WEAK_IDENTITY]));
 		$files = $sources = $adapters = $calls = [];
 		foreach ($output->sources as $path => $unit) {
+			if ($path === $weak_identity && !$used_weak_identity) continue;
 			$name = self::unit($path);
 			$sources[$path] = $name;
 			$files[$name] = $unit->text;

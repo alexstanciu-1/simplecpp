@@ -127,7 +127,9 @@ final class Lowering_Publication
 		$prepared->require_prepared();
 		$entry = $prepared instanceof prepared_entry ? $prepared : $prepared->entry;
 		if (($main = $entry->file->main()) !== null && !$main->is_implicit_entry) throw new \LogicException('Expected implicit entry');
-		$this->layouts = new Lowered_Declarations($prepared instanceof prepared_program ? $prepared->session?->entry->root : null);
+		$session = $prepared instanceof prepared_program ? $prepared->session : null;
+		$weak_identity = $session?->runtime_weak_identity;
+		$this->layouts = new Lowered_Declarations($session?->entry->root, $weak_identity !== null);
 		foreach ($prepared instanceof prepared_entry ? ['' => $entry->file] : $prepared->files as $path => $file) {
 			foreach ($file->file_calls as $call) {
 				if ($call->once) $this->file_slots[spl_object_id($call->function_def())] ??= count($this->file_slots);
@@ -299,6 +301,12 @@ final class Lowering_Publication
 					};
 					foreach ($implementations as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn, $this->layouts);
+						if ($weak_identity !== null && $file === $weak_identity->ast && !$fn->has_receiver()
+							&& in_array($fn->short_name, ['put', 'has', 'remove', 'get_flag', 'get_owner', 'prune', 'begin', 'next'], true)) {
+							$signature->bind_weak_identity_helper();
+							$this->layouts->weak_identity[$fn->short_name] = $signature;
+							if ($fn->short_name === 'begin') $this->layouts->weak_identity_cursor = $fn->parameters[1]->type_def();
+						}
 						if ($abstract = $fn->shared_body) {
 							$plan = $abstract->shared_plan;
 							$signature->project_fields($plan, $fn);

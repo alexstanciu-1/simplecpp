@@ -63,6 +63,7 @@ final class compilation_session
 	/** Archive verification waits until a lowered unit requests worker dispatch. */
 	public private(set) ?string $worker_archive_pin = null;
 	public private(set) ?string $runtime_collections_generation = null;
+	public private(set) ?source_unit $runtime_weak_identity = null;
 	public private(set) ?string $sparse_cursor_generation = null;
 	public private(set) ?string $sparse_cursor_archive = null;
 	public private(set) bool $independent_llvm = false;
@@ -177,6 +178,17 @@ final class compilation_session
 			$module->sources[$unit->path] = $unit;
 			$this->runtime_buffers[$unit->key] = $unit;
 			$this->source_collections[$unit->key] = $family;
+		}
+		if ($this->type_availability->library === null && is_file($identity = $module->root . '/weak_identity.phs')) {
+			$digest = hash_file('sha256', $identity);
+			if ($digest === false) throw new \RuntimeException('Unreadable Runtime 2 weak key provider');
+			$unit = new source_unit($module, 'weak_identity.phs', flavor::php, true, $digest);
+			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+			$module->sources[$unit->path] = $this->runtime_weak_identity = $unit;
+			$this->runtime_buffers[$unit->key] = $unit;
+			$this->source_collections[$unit->key] = 'weak_identity';
+			$this->sdk_generation = hash('sha256', $this->sdk_generation . ':weak-identity:' . $digest);
+			$this->services[Runtime_Requirements::WEAK_IDENTITY] = 'private-source';
 		}
 		if ($fields) {
 			$unit = new source_unit($module, 'fields.phs', flavor::php, true);

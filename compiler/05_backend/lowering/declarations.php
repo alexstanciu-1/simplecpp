@@ -607,9 +607,13 @@ final class Lowered_Declarations
 	/** @var array<int,scalar_signature> Body-independent borrowed entries keyed by prepared declaration identity. */
 	public array $private_readers = [];
 
+	/** @var array<string,scalar_signature> Private authored weak-key operations. */
+	public array $weak_identity = [];
+	public ?buffer_type_definition $weak_identity_cursor = null;
+
 	/** CONSTRUCTOR */
 	/** Source location constants are relative to the application entry module. */
-	public function __construct(public readonly ?string $source_root = null)
+	public function __construct(public readonly ?string $source_root = null, private bool $authored_weak_identity = false)
 	{
 	}
 
@@ -944,7 +948,7 @@ final class Lowered_Declarations
 			}
 			if (($hash = Scalar_Function_Lowering::application_hash_field($t)) !== null) {
 				if (!self::default_hash_storage($field) || ($parent !== null && $record->kind !== record_kind::class_type)) Scalar_Lowering::unsupported($field);
-				$fields[$field->short_name] = $hash;
+				$fields[$field->short_name] = $this->authored_weak_identity && $t instanceof weak_key_map_type ? 'shared' : $hash;
 				continue;
 			}
 			if (($hash = Scalar_Function_Lowering::word_hash_storage($t)) !== null || Scalar_Function_Lowering::string_hash($t)) {

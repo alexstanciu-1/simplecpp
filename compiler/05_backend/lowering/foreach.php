@@ -111,6 +111,10 @@ trait Lowered_Foreach
 	private function weak_identity_loop(ast_foreach_statement $s, weak_key_map_type $type): void
 	{
 		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if ($this->declarations->weak_identity !== []) {
+			$this->authored_weak_identity_loop($s, $type);
+			return;
+		}
 		$table = $this->collection_place($s->source_value);
 		$cursor = $this->function->place('hash_identity_cursor');
 		$this->function->define(scalar_opcode::hash_begin_live, [$table, $cursor]);

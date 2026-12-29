@@ -27,6 +27,7 @@ require_once __DIR__ . '/collections.php';
 require_once __DIR__ . '/foreach.php';
 require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/hashes.php';
+require_once __DIR__ . '/weak_identity.php';
 require_once __DIR__ . '/sequences.php';
 require_once __DIR__ . '/fixed_arrays.php';
 require_once __DIR__ . '/structured.php';
@@ -49,6 +50,7 @@ final class Scalar_Function_Lowering
 	use Lowered_Runtime_Calls, Scalar_Calls, Lowered_Methods, Lowered_Object_Views, Lowered_Closures;
 	use Structured_Lowering, Lowered_Parallel, Lowered_Foreach;
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
+	use Lowered_Weak_Identity;
 	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
 	use Lowered_Optional_Records;
 	use Lowered_Json_Record_Steps;

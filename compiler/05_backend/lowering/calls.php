@@ -363,6 +363,7 @@ trait Scalar_Calls
 		$method = $site->runtime_binding();
 		if ($method?->receiver_method && ($map = $site->receiver?->type_def()) instanceof weak_key_map_type
 			&& $method === $map->runtime_method($site->name)) {
+			if ($this->declarations->weak_identity !== []) return $this->weak_identity_call($site, $map);
 			$out = $this->function->place();
 			$this->scoped(function () use ($site, $map, $out) {
 				$table = $this->collection_place($site->receiver);

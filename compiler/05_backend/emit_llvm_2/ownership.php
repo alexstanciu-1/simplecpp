@@ -271,6 +271,15 @@ IR;
 			. "  %{$step->result->name} = getelementptr i8, ptr $id.target, i64 0\n";
 	}
 
+	/** Extract the control address losslessly on the qualified 64-bit target. */
+	private function weak_identity_word(lowered_weak_control_word $step, string $id): string
+	{
+		if ($step->slot->type !== 'weak') throw new \LogicException('Expected a weak control slot');
+		$slot = self::operand($step->slot);
+		return "  $id.control = load ptr, ptr $slot\n  $id.word = ptrtoint ptr $id.control to i64\n"
+			. "  store i64 $id.word, ptr %{$step->result->name}\n";
+	}
+
 	/** Publish the existing descriptor-table lookup for all nominal owner tests. */
 	private function owner_membership(): void
 	{

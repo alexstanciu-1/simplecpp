@@ -527,6 +527,10 @@ trait Lowered_Owners
 		if ($e instanceof ast_call_expression && ($map = $e->receiver?->type_def()) instanceof weak_key_map_type
 			&& $e->runtime_binding() === $map->runtime_method('get')) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($this->declarations->weak_identity !== []) {
+				$this->weak_identity_call($e, $map, $slot);
+				return;
+			}
 			$this->scoped(function () use ($e, $slot) {
 				$table = $this->collection_place($e->receiver);
 				$key = $this->owner_snapshot(builtin_drop::shared, $e->arguments[0]);
