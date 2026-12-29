@@ -7,7 +7,8 @@ committed worker code into one checkout before Alpha promotion review. The
 default compiler and runtime selection on the production branch still requires
 its own approval and qualification.
 
-[Freeze candidate and current qualification](#curl-corrected-candidate-at-0ae4d6a1a)
+[Optimized Alpha candidate](#optimized-alpha-candidate)
+· [Prior frozen qualification and rollback evidence](#frozen-alpha-functional-qualification)
 
 | Area | Joined code | Qualification boundary |
 | --- | --- | --- |
