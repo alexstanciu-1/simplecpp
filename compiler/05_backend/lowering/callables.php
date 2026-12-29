@@ -292,7 +292,8 @@ trait Lowered_Closures
 			}
 		}
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
-			&& !$e->type_def()->borrows_receiver && self::lexical_owner_slots($e->type_def(), $contract, $captures);
+			&& !$e->type_def()->borrows_receiver
+			&& ($e->regex_capture_snapshot || self::lexical_owner_slots($e->type_def(), $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
@@ -502,8 +503,26 @@ trait Lowered_Closures
 		return $kinds === ['hash<string,string>', 'vector<string>'];
 	}
 
+	/** Erase an inferred renderer without rereading the locals from which it captured. */
+	private function owned_lexical_regex_operand(ast_expression $operand, string $identity): ?scalar_place
+	{
+		$binding = $operand instanceof ast_name_expression ? $operand->local_binding() : null;
+		if (!$binding instanceof ast_local_declaration || !$binding->type_def() instanceof lambda_type_definition
+			|| !($lambda = $binding->initializer) instanceof ast_lambda_expression) return null;
+		$type = $lambda->type_def();
+		$lexical = $this->locals[spl_object_id($binding)] ?? null;
+		if (!$lexical instanceof lowered_closure || $type->has_borrow || $type->has_defaults
+			|| Library_Regex_Callback::signature_identity($type->signature) !== $identity
+			|| ($type->has_capture && !$lambda->regex_capture_snapshot)) Scalar_Lowering::unsupported($operand);
+		$slot = $this->function->place('shared');
+		$this->owned_closure($slot, $lambda, true, $lexical);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
+		++$this->next_guard;
+		return $slot;
+	}
+
 	/** Place immutable captures and the entry point together in the returned allocation. */
-	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize): void
+	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize, ?lowered_closure $lexical = null): void
 	{
 		$capture_free = $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
@@ -570,7 +589,10 @@ trait Lowered_Closures
 		} else $payload = $this->function->place($env->name);
 		foreach ($e->captures as $i => $capture) {
 			$field = $this->function->field($payload, 'capture_' . $i);
-			if (isset($records[$i])) $this->initialize_record_value($field, $capture->initializer);
+			if ($lexical !== null) {
+				$source = $lexical->captures[$i];
+				$this->copy_lexical_regex_capture($field, $source);
+			} elseif (isset($records[$i])) $this->initialize_record_value($field, $capture->initializer);
 			elseif (Lowered_Declarations::retained_owner($capture->type_def()) !== null) $this->write_owner($field, $capture->initializer, false);
 			elseif ($field->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($capture->initializer));
 			elseif ($field->type === 'vector') $this->function->define(scalar_opcode::collection_assign, [$field, $this->scalar_collection_operand($capture->initializer)]);
@@ -584,6 +606,21 @@ trait Lowered_Closures
 		$this->function->instructions[] = $managed
 			? new lowered_owner_write($slot, owner_opcode::take, $tmp, null, $initialize)
 			: new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
+	}
+
+	/** Copy only the prepared snapshot into the ordinary owned renderer. */
+	private function copy_lexical_regex_capture(scalar_place $field, int|string|scalar_place $source): void
+	{
+		if ($field->type === 'i64') {
+			$this->function->store($field, $source instanceof scalar_place ? $this->function->load($source) : $source);
+			return;
+		}
+		if (!$source instanceof scalar_place || $source->type !== $field->type) throw new \LogicException('Unqualified lexical renderer capture');
+		$this->function->instructions[] = match ($field->type) {
+			'string' => new lowered_string_transfer(string_transfer::replace, $field, $source),
+			'shared', 'weak' => new lowered_owner_write($field, owner_opcode::retain, $source, null, false),
+			default => throw new \LogicException('Unqualified lexical renderer capture'),
+		};
 	}
 
 	/** Keep the originally selected environment live while evaluating arguments and invoking user code. */

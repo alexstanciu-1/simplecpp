@@ -1099,7 +1099,10 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($target instanceof library_function && $parameter_type instanceof owned_callable_type) {
-				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand, $conversion);
+				// The importer only admits the regex callable type for its verified archive slot.
+				$regex = $alias ? Library_Regex_Callback::slot('runtime-regex', $target->name(), $slot, true) : null;
+				$args[$slot] = ($regex !== null ? $this->owned_lexical_regex_operand($operand, $regex) : null)
+					?? $this->owner_snapshot(builtin_drop::shared, $operand, $conversion);
 				continue;
 			}
 			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.

@@ -3774,12 +3774,19 @@ final class Preparation
 		}
 	}
 
+	/** A concrete local already owns the snapshots established by its initializer. */
+	private static function lexical_regex_renderer(ast_expression $argument): ?ast_lambda_expression
+	{
+		$binding = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+		return $binding instanceof ast_local_declaration && $binding->type_def() instanceof lambda_type_definition
+			&& $binding->initializer instanceof ast_lambda_expression ? $binding->initializer : null;
+	}
+
 	/** Mark the exact typed regex row with the qualified by-value capture fields. */
 	private static function prepare_regex_captures(ast_lambda_expression $lambda, bool $requires_shared_capture = false): void
 	{
 		$type = $lambda->type_def();
-		if ($lambda->captures === [] || $type->borrows_receiver
-			|| Library_Regex_Callback::signature_identity($type->signature) === null) return;
+		if ($type->has_borrow || Library_Regex_Callback::signature_identity($type->signature) === null) return;
 		$has_shared_capture = false;
 		foreach ($lambda->captures as $capture) {
 			if ($capture->by_reference) return;
@@ -4255,8 +4262,9 @@ final class Preparation
 			}
 			if ($alias !== null && $runtime->required_module === 'runtime-regex' && $slot === 1
 				&& in_array($runtime->name(), ['preg_replace_callback', 'regex_replace_callback'], true)
-				&& $type instanceof owned_callable_type && $argument instanceof ast_lambda_expression) {
-				self::prepare_regex_captures($argument);
+				&& $type instanceof owned_callable_type) {
+				$lambda = $argument instanceof ast_lambda_expression ? $argument : self::lexical_regex_renderer($argument);
+				if ($lambda !== null) self::prepare_regex_captures($lambda);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);

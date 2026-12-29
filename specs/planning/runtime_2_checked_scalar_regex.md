@@ -411,6 +411,26 @@ and uses plain numbered captures. This route also works with earlier
 verified regex table archives. Contextual and declared PHP callback
 table literals reuse the existing owned by-value capture preparation.
 
+General `regex_replace_callback` accepts an inferred lexical renderer
+when its prepared signature and by-value captures match the installed
+owned callback. It copies the lexical snapshots into the same owned
+header at the argument's evaluated position. Direct calls still use
+the lexical binding. Rebinding the original variables does not change
+captured strings, integers or booleans. A throwing renderer leaves the
+caller's previous destination intact. Borrowed environments remain
+outside the owned argument contract.
+
+The focused `runtime_2/qualification/regex/lexical_callback/check.py`
+uses ordinary installed Debug and Release clients. It matches the preview
+C++ and LLVM traces, including embedded NULs, on the packed regex pin
+`f563e932a0da25817c12352bcad97671a5ca6a4becbf559f38f3a370814bb1d4`
+and the stock regex pin
+`1ad10198d43408a67e368e88b9d46b658022f9bae4989e285a42f875a93ab7f1`.
+The frozen regex module advances past the inferred renderer to a
+separate directly invoked mixed-row closure with an integer reference
+capture. A disposable replay omitting that direct-borrow section
+completes in both installed modes.
+
 A PHP method can return a qualified regex callable whose environment
 captures a shared class or interface handle by value. Capturing a
 nullable handle preserves its state, and a captured polymorphic view
