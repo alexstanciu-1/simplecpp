@@ -1406,6 +1406,16 @@ Both checks verified the selected archive and prior generation controls.
 The full published matrix still needs replay on the eventual frozen pin.
 [Wide coverage inventory](runtime_2_r05_wide_queue.md#remaining-wide-selection)
 
+On `55cabe915`, General single-pattern regex callbacks with numbered rows use
+the existing by-value capture path. The preview and installed checks cover
+Boolean, integer and heap-backed text capture before a later argument mutates
+the original values. A throw during the second match preserves the prior
+result. The joined packed SDK replayed both the General and PHP controls in
+Debug and Release after removing the publisher inputs. Its selected regex
+generation is `40a66d42d05832c887696cc35f3c6e5feee5e636b9c67542dd0d5385dc65a234`.
+Weak capture is still open.
+[General numbered callback witness](../../../runtime_2/qualification/regex/callback_numbered.phs)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
