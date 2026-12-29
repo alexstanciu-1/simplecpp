@@ -49,8 +49,8 @@ observed stops on the selected installation.
 
 | Published surface | Observed stop |
 | --- | --- |
-| Other direct boxed arithmetic and comparisons | The published bitwise and shift fixture passes. Addition, ordering and other direct operator rows still need separate replay. |
-| Computed dynamic write variants | Plain named and computed access passed. Compounds, updates and named static storage still need focused qualification. |
+| Other direct boxed arithmetic and comparisons | Same-family scalar equality and boxed integer operators pass. Addition, ordering and the remaining direct operator rows still need separate replay. |
+| Dynamic member and storage variants | Computed indexed compounds and updates pass through local and instance-field storage. Named member compounds and named static storage still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
 
@@ -219,6 +219,28 @@ checks the unchanged preview fixture and four focused native comparisons.
 Debug and Release also matched a cross-source edit and clean recovery after
 a failed source removal. The tested implementation uses the existing boxed
 handle, table owner and key operations.
+
+## Computed boxed updates
+
+The packed-history SDK uses the prepared boxed path for computed indexed
+compounds and discarded prefix and postfix updates. Lowering saves the
+keys before checking the existing leaf. The compound evaluates its RHS
+once and rechecks the current path before writing. A missing leaf skips
+the RHS on the first read and prevents reinsertion after removal during
+the RHS. A readonly `dynamic` binding permits shared table changes through
+the captured owner and retains the normal prohibition on replacing the
+field. Readonly `mixed` continues to deny container writes through its
+value binding.
+
+The [qualifier](../../runtime_2/qualification/boxed_policy/mutation_check.py)
+matches native in Debug and Release for the unchanged computed mutation
+body, nested key and fallback order, two missing-leaf failures, and
+retention of a rebound field owner. It checks the readonly dynamic alias
+case and denies field replacement and readonly mixed mutation. Warm key
+changes rebuild the consumer. Invalid key types and missing source leave
+the previous program and LLVM manifest intact, and restoration matches a
+fresh build. Numeric updates reuse the existing checked boxed calculation
+and leave slot geometry unchanged.
 
 ## PHP positional lists and canonical vector casts
 

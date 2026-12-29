@@ -1318,6 +1318,36 @@ and Release. Point runs both active and sleep waits. The padding checks
 include binary fill and both checked errors with the prior destination
 preserved. The stock canonical text and worker package pins reproduced.
 
+On `c12f96a92`, the Point and PHP padding comparison has a durable
+[installed qualifier](../../../runtime_2/qualification/workers_threaded/check_record_parity.py).
+It reproduces the unchanged Point harness with both waits and replays the
+binary padding case and both prior-destination error traces in Debug and
+Release. The stock worker pin remains `46f8f524b5bd3c26f601eb4436e52bc22215bdc1156c37c38fdb523bbf9b1937`.
+
+At that same checkpoint, the relocated Core fields qualifier builds a
+nested application that joins and splits text through a detached ordinary
+library. Both profiles select the exact fields interface
+`a2140b29f586a4b938459adf8eabdd81df972122a47db97ddb92fe01193aaed8`
+and archive `41bbde68e7d818ef99f58f7f43e8f9a22c427fb82b95b85e367722413e810664`.
+The detached consumer interface is
+`cb58ede978f15cd54ac1104135a3ba2a4950efd9142df4b2ba95ebdd32b16ecb`
+and own archive `37930a4d7aaa7413f5478de1d75b626bcc7660af4990eae816384851ec756c3a`.
+Cold builds succeed with all publisher inputs removed. The linked binary
+uses libc and the manifest reports no application C++ or fallback.
+[Core fields qualifier](../../../runtime_2/qualification/fields/library.py)
+
+Through `569180ec4`, packed boxed compounds and updates preserve saved-key
+order, validate the original leaf before the RHS, and reject removal at
+write-back. A retained readonly dynamic field remains writable through
+its shared table while readonly field replacement stays denied.
+[Computed boxed checks](../runtime_2_boxed_sdk_installation.md#computed-boxed-updates)
+
+On `7256fd653`, same-family boxed scalar equality matches the unchanged
+144-case preview matrix. The installed checks also cover signed zero,
+NaN, counted text, RHS rebinding and prior destination through failure.
+The worker's focused AddressSanitizer and LeakSanitizer checks pass.
+[Equality qualifier](../../../runtime_2/qualification/boxed_equality/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
