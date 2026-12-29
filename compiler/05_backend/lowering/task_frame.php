@@ -46,7 +46,7 @@ final class lowered_task_frame_plan
 				$this->owned_inputs[$index] = $type;
 				continue;
 			}
-			if (in_array($type, ['ir_nullable_int64', 'ir_nullable_bool_t'], true)) {
+			if (in_array($type, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true)) {
 				$fields = $body->layouts[$type]->fields ?? null;
 				if ($fields !== lowered_layout::scalar_carrier($type)->fields)
 					throw new \LogicException('Unqualified cooperative nullable scalar layout');

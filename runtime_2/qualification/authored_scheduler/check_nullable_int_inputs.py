@@ -13,6 +13,8 @@ CASES = {
             ((b'absent:-1', b'17'), (b'present:0', b'0'), (b'present:-7', b'-7'))),
     'bool': ('bool', 'ir_nullable_bool_t', b':present:true|',
              ((b'absent', b'17'), (b'present:false', b'0'), (b'present:true', b'1'))),
+    'float': ('float', 'ir_nullable_float64', b':present:9.5|',
+              ((b'absent', b'17'), (b'present:-0', b'3'), (b'present:0', b'3'), (b'present:1.25', b'3'))),
 }
 
 
@@ -21,11 +23,12 @@ def value(values, mode):
 
 
 def observe(program, probe, endpoint, values, rebound):
-    for mode in range(14):
+    suspended_modes = len(values) * 4
+    for mode in range(suspended_modes + 2):
         result = run(program, *(['mode'] * mode), env={
             'LD_PRELOAD': str(probe), 'SCPP_WAIT_MODE': 'real',
         })
-        if mode >= 12:
+        if mode >= suspended_modes:
             assert (result.stdout, result.stderr) == (b'arg|operand|delivery:42' + rebound, b''), result
             continue
         printed, delivered = value(values, mode)
@@ -48,7 +51,7 @@ def verify(sdk, work, natives, kind='int'):
     for profile, flags in (('debug', ()), ('release', ('--release',))):
         program = installed_build(sdk / 'scpp', app, *flags)
         observe(program, probe, b'clock_nanosleep', values, rebound)
-        for mode in (0, 2, 4, 6, 8, 10):
+        for mode in range(0, len(values) * 4, 2):
             printed, _ = value(values, mode)
             for delay in (1, 2):
                 result = run(program, *(['mode'] * mode), env={
