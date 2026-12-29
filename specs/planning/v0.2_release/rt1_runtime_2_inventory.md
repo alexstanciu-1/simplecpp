@@ -308,3 +308,62 @@ archive.
 
 [Selected SDK inventory](/tmp/scpp-r2-alpha-fdd8.m1ap26u3/rt1-selected.json) ·
 [Link maps and import results](/tmp/scpp-r2-alpha-fdd8.m1ap26u3/rt1-link)
+
+## Process shell pipe attribution
+
+The fresh Wide installation at
+`021de4ab4603bbe2c01bed042974858e9cce0c98` matched all 341 staged compiler
+inputs. It used the existing isolated WSL development dependency view and
+the boxed, cooperative and threaded installer selections. Its catalog SHA-256
+was `0c5b7e1455282d963bcab7c90b0314bdc2d697e0a5e023a945328a190b2dd0ac`.
+The qualifier relocated the SDK and parked the Process publisher, its authored
+sources and its loose producer objects before application compilation.
+
+The unchanged [PHP shell fixture](../../../runtime_2/qualification/process_shell/main.phs)
+uses ordinary `shell_exec` and fixed local commands. It checks counted binary
+stdout, an empty result, inherited stderr, nonzero child status and a
+16,386-byte output spanning several reads. In Debug and Release it printed
+`arg|literal stdout|A<NUL>B|empty|16386` and wrote one `inherited stderr` line.
+The worker-free control used the identical manifest and printed the same
+counted stdout as a literal, with empty stderr.
+
+| Per build mode | Process archive members extracted | Fields archive members extracted | LLVM compile jobs |
+| --- | ---: | ---: | ---: |
+| Shell fixture | 1 of 9 | 0 of 7 | 9 |
+| Literal control | 0 of 9 | 0 of 7 | 9 |
+
+The application passes the authored Process archive
+`19cc49e283799c34e522e82a99bd120ddeb6979ad62f35f80d4a68d0db978bb6`
+from publication
+`7a23130ae003e7914d28410384ce671b69cad3faebdc8b733d77a6b8e3e12845`
+and the ambient fields archive to the linker in both cases. The map
+attributes the one extraction to the application's reference to
+`process\shell_output`. The extracted member `be9b8e55` comes from
+[authored shell policy](../../../runtime_2/process/shell.phs) with compiler-owned
+bindings to the Linux libc pipe operations. It defines the export and
+five authored owner methods. Its native undefined entries are
+`popen`, `fread`, `ferror`, `pclose`, `malloc`, `free`, `memcpy` and
+`_Exit`. Its three remaining imports are resolved by the generated SDK text
+unit's append, contains and size functions. The application and generated
+support objects have no direct imports of the libc pipe operations.
+
+The prebuilt Process archive also includes the distinct producer-side
+[C child host adapter](../../../runtime_2/process/child.c) member
+`e34039dc`. Neither executable extracts it. Neither application manifest
+links the worker or cooperative archive. Pipe functions appear as dynamic
+imports only in the shell client, and libc is the sole direct dynamic
+dependency in both clients. Application manifests have empty native/support
+source, helper, binding and adapter lists. The recorded Clang compile jobs
+all take LLVM IR. Replaying only the exact application link command
+with a GNU linker map reproduces each launcher executable byte for byte.
+This is a selected-link witness for the shell role.
+
+```bash
+WORK=/tmp/scpp-r2-rt1-process-link.9f3xVfZO
+XDEBUG_MODE=off python3 -B runtime_2/qualification/process_shell/check_link.py \
+  "$WORK/wide" /tmp/scpp-r2-rt1-process-recheck
+```
+
+[Stage attestation](/tmp/scpp-r2-rt1-process-link.9f3xVfZO/attestation.log) ·
+[Link evidence](/tmp/scpp-r2-rt1-process-link.9f3xVfZO/verified.log) ·
+[Maps and compiler traces](/tmp/scpp-r2-rt1-process-link.9f3xVfZO/verified)
