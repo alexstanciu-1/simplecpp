@@ -1970,7 +1970,13 @@ and pull-reader cleanup. Each installed mode passes 116 inline-root and 118
 class-owned allocation denials, with prior destinations preserved and zero
 live allocations. The five unchanged JSON outcomes also pass in both modes.
 Native preview rejects the exact inline vector schema. Recursive authored
-cleanup remains a separate parity gap.
+cleanup remains a separate implementation slice. Alpha keeps the existing
+Runtime 2 JSON-private transfer rule. In both acyclic and recursive native
+JSON comparisons, stock preview calls the destructor once on the moved-from
+decoder-private child. The admitted acyclic Runtime 2 case and the recursive
+prototype retire completed children in the same order and omit that extra
+call. Failure diagnostics and prior destination match. Ordinary source
+constructor temporaries retain their existing cleanup.
 [Inline JSON vector qualifier](../../../runtime_2/qualification/json_reader/inline_vector_check.py)
 
 The focused Webview replay on the relocated `8cb6efa3a` packed Wide SDK
@@ -2014,21 +2020,26 @@ is lowered to LLVM IR. The manifests link mysqli publication
 without application C++ or fallback. Both modes also reject a malformed
 callback signature and recover the previous build. On worker source
 `ae1bda26d`, both injected capture acquisitions preserve the prior statement.
-The optional TCP default-endpoint case remains open.
+The eighth fixture case passes on `abeceed29` in both installed modes and
+both native previews using a disposable server in an isolated loopback
+namespace. Both zero-argument connections use TCP port 3306. With the server
+absent all four programs report the expected connection failure.
 [Installed MySQLi qualifier](../../../runtime_2/qualification/mysqli/frozen_check.py)
 
 The separate installed Numeric module fixture matches all 15 outcomes in
-both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
-still requires the preview-published `result_or_bool<string>` specialization
-at lines 129 and 225. Generalized results also exercises all three alternatives
-across a return. Alpha uses the approved 24-byte, 8-byte-aligned string slot.
-Byte 23 reserves `0xff` for `false` and `0xfe` for `true`. A valid string
-tag denotes the payload, including an empty string. Lowering selects this
-layout from validated storage metadata. Carrier operations must exclude both
-Boolean tags before entering string copy, move or cleanup. Qualification
-covers cross-unit returns for all three states, inline and heap-backed text,
-and prior-destination preservation after a failed copy.
-[Preview publication](../../../runtime/metadata/publication.json)
+both build modes on `8cb6efa3a`. On `7083252b1`, the unchanged numeric
+capability, generalized result and tagged output fixtures all pass in
+installed Debug and Release. The new `result_or_bool<string>` representation
+uses the approved 24-byte, 8-byte-aligned string slot. Byte 23 reserves `0xff`
+for `false` and `0xfe` for `true`. A valid string tag denotes the payload,
+including an empty string. Both modes match native across source-unit returns,
+including empty, counted NUL, maximum inline and heap-backed strings, and
+verify the emitted slot with LLVM. Inline cases and Boolean alternatives
+allocate nothing. Denying either acquisition during heap creation and take
+preserves the prior string with zero counted live allocations. The worker
+also verifies rejection of malformed tag values by publication and emission.
+The same composed SDK passes all ten unchanged Core outcomes in both modes.
+[Compact carrier qualifier](../../../runtime_2/qualification/bool_text/check.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
