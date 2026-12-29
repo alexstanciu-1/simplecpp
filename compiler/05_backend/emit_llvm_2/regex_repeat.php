@@ -11,6 +11,7 @@ trait Llvm2_Regex_Repeat
 		$shape = match ($step->operation) {
 			'regex.pcre2_repeat_open' => [5, 'i64'],
 			'regex.pcre2_repeat_test' => [3, 'i64'],
+			'regex.pcre2_repeat_grapheme_step' => [5, 'i64'],
 			'regex.pcre2_repeat_next' => [6, 'string'],
 			'regex.pcre2_repeat_names' => [3, 'string'],
 			'regex.pcre2_repeat_capture_count' => [1, 'i64'],
@@ -36,6 +37,12 @@ trait Llvm2_Regex_Repeat
 			$match = $this->regex_repeat_match_helper();
 			return "  $id.status = call i32 $match(ptr $subject, i64 $code, i64 $data, i64 0, i64 0)\n"
 				. "  $id = sext i32 $id.status to i64\n"
+				. "  store i64 $id, ptr %{$step->result->name}\n";
+		}
+		if ($step->operation === 'regex.pcre2_repeat_grapheme_step') {
+			[$subject, $code, $data, $offset, $end] = $args;
+			$next = $this->regex_repeat_grapheme_step_helper();
+			return "  $id = call i64 $next(ptr $subject, i64 $code, i64 $data, i64 $offset, ptr $end)\n"
 				. "  store i64 $id, ptr %{$step->result->name}\n";
 		}
 		if ($shape[1] === 'i64') {
@@ -131,6 +138,35 @@ match:
   ret i32 %rc
 invalid:
   ret i32 -2
+}
+
+IR;
+		return $name;
+	}
+
+	/** Read one match endpoint without allocating an offset snapshot. */
+	private function regex_repeat_grapheme_step_helper(): string
+	{
+		$name = '@regex.pcre2.repeat.grapheme.step';
+		if (isset($this->globals[$name])) return $name;
+		$match = $this->regex_repeat_match_helper();
+		$bounds = $this->external('regex_match_bounds');
+		$this->globals[$name] = <<<IR
+define internal i64 $name(ptr %subject, i64 %code, i64 %data.word, i64 %offset, ptr %end) {
+entry:
+  %rc = call i32 $match(ptr %subject, i64 %code, i64 %data.word, i64 %offset, i64 1073741824)
+  %matched = icmp sgt i32 %rc, 0
+  br i1 %matched, label %read, label %done
+read:
+  %data = inttoptr i64 %data.word to ptr
+  %pair = call $bounds(ptr %data)
+  %exclusive = getelementptr i64, ptr %pair, i64 1
+  %next = load i64, ptr %exclusive
+  store i64 %next, ptr %end
+  br label %done
+done:
+  %status = sext i32 %rc to i64
+  ret i64 %status
 }
 
 IR;

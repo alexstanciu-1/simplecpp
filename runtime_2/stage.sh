@@ -67,6 +67,8 @@ cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive
 cp -r runtime_2/form runtime_2/publish_form.php "$dest/"
 cp -r runtime_2/process runtime_2/publish_process_peak_rss.php "$dest/"
 cp -r runtime_2/regex runtime_2/publish_regex.php "$dest/"
+cp runtime/src/regex/grapheme_pattern.inc "$dest/regex/"
+cp tools/unicode/LICENSE.txt "$dest/regex/LICENSE.unicode.txt"
 cp -r runtime_2/query runtime_2/publish_query.php "$dest/"
 cp runtime_next/src/fields/queries.phs "$dest/query/typed.phs"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"

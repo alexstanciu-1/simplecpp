@@ -9,6 +9,38 @@ require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
+
+/** Stage the authored regex module and the checked-in Unicode 14 raw pattern as a source literal. */
+function runtime_regex_source(string $work): string
+{
+	$root = __DIR__ . '/regex';
+	$manifest = $root . '/' . (inline_box_type_definition::has_private_packed_history()
+		? 'module_packed_history.json' : 'module.json');
+	$data = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+	$pattern = '';
+	$rows = file($root . '/grapheme_pattern.inc', FILE_IGNORE_NEW_LINES);
+	if (!$rows || !str_contains($rows[0], 'Unicode 14.0.0')) throw new \RuntimeException('Expected the pinned Unicode 14 grapheme pattern');
+	foreach ($rows as $line) {
+		if (str_starts_with($line, '//')) continue;
+		if (!preg_match('/^R"ucd\((.*)\)ucd"$/D', $line, $match)) {
+			throw new \RuntimeException('Unrecognized pinned Unicode grapheme pattern literal');
+		}
+		$pattern .= $match[1];
+	}
+	if ($pattern === '') throw new \RuntimeException('Empty pinned Unicode grapheme pattern');
+	$source = "$work/source";
+	if (!is_dir($source) && !mkdir($source, 0777, true)) throw new \RuntimeException('Cannot stage the Regex source package');
+	foreach ($data['sources'] as $name) {
+		$contents = $name === 'grapheme_pattern.phs'
+			? "namespace regex;\nfunction grapheme_pattern(): string { return "
+				. json_encode('~' . $pattern, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "; }\n"
+			: file_get_contents("$root/$name");
+		Library_Build::write("$source/$name", $contents);
+	}
+	Library_Build::write("$source/module.json", file_get_contents($manifest));
+	return "$source/module.json";
+}
+
 try {
 	if ($argc !== 1) throw new \RuntimeException('Expected the staged Runtime 2 regex publisher without arguments');
 	$catalog = __DIR__ . '/runtime_2/module.json';
@@ -41,8 +73,7 @@ try {
 	$prepared = "$work/package";
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
-	$manifest = __DIR__ . '/regex/' . (inline_box_type_definition::has_private_packed_history()
-		? 'module_packed_history.json' : 'module.json');
+	$manifest = runtime_regex_source($work);
 	$config->bind_sdk($facts, $prepared);
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $archive, $manifest) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
@@ -61,6 +92,7 @@ try {
 	foreach ([$report['interface'], ...$package->artifacts] as $file) {
 		Library_Build::write("$generation/" . basename($file), file_get_contents($file));
 	}
+	Library_Build::write("$generation/LICENSE.unicode.txt", file_get_contents(__DIR__ . '/regex/LICENSE.unicode.txt'));
 	library_package::load($output, 'runtime-regex', $pin, Llvm2_Target::abi());
 	Library_Build::write("$output/module.json", file_get_contents("$prepared/module.json"));
 	$runtime['modules']['regex'] = 'regex';

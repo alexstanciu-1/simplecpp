@@ -38,6 +38,7 @@ _Static_assert(PCRE2_ANCHORED == 2147483648u && PCRE2_DOLLAR_ENDONLY == 16 && PC
 
 _Static_assert(PCRE2_CONFIG_JIT == 1 && PCRE2_JIT_COMPLETE == 1, "PCRE2 JIT selectors");
 _Static_assert(sizeof(uintptr_t) == 8, "Private PCRE2 handles use pointer-sized words");
+_Static_assert(PCRE2_NO_UTF_CHECK == 1073741824u, "PCRE2 flags after authored UTF-8 validation");
 _Static_assert(PCRE2_INFO_ALLOPTIONS == 0 && PCRE2_INFO_CAPTURECOUNT == 4 && PCRE2_UTF == 524288 && PCRE2_NOTEMPTY_ATSTART == 8, "PCRE2 repeat options");
 
 static int check_repeat(void) {

@@ -1225,7 +1225,13 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$boxed_selection = isset($package->exports['func:regex\\preg_grep_mixed']);
-		$count = count($package->exports) - ($boxed_selection ? 6 : 0);
+		$graphemes = isset($package->exports['func:regex\\grapheme_count']);
+		if ($graphemes !== isset($package->exports['func:regex\\grapheme_slice'])) throw $invalid;
+		if ($graphemes) {
+			$expected['string_grapheme_count'] = [[1=>'grapheme_count'], [$text], $word, ['text']];
+			$expected['string_grapheme_slice'] = [[3=>'grapheme_slice'], [$text, $word, $word], $text, ['text', 'start', 'length']];
+		}
+		$count = count($package->exports) - ($boxed_selection ? 6 : 0) - ($graphemes ? 2 : 0);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
 		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256, 257, 259, 263, 267, 275], true)
