@@ -37,7 +37,7 @@ final class source_generator_state
 final class Source_Generator
 {
 	/** @return array<string,string> Module-relative output paths and verified content digests. */
-	public static function run(string $root, mixed $config, ?string &$published_target, ?\Closure $sdk = null): array /** array<string,string> */
+	public static function run(string $root, mixed $config, ?string &$published_target, ?\Closure $sdk = null, bool $installed_selector = false): array /** array<string,string> */
 	{
 		if (!$config instanceof \stdClass || array_diff(array_keys(get_object_vars($config)), ['executable','inputs','output_dir','outputs'])
 			|| !is_string($config->executable ?? null) || !is_string($config->output_dir ?? null)
@@ -45,8 +45,7 @@ final class Source_Generator
 			|| in_array($config->output_dir, ['.git','.scpp','.scpp-generations'], true)) {
 			throw new \RuntimeException('Invalid source generator declaration');
 		}
-		$installed = json_decode(getenv('SCPP_SOURCE_GENERATORS') ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
-		$exe = $installed[$config->executable] ?? null;
+		$exe = self::installed_executable($config->executable, $installed_selector);
 		if (!is_string($exe) || !str_starts_with($exe,'/') || !is_file($exe) || !is_executable($exe)) {
 			throw new \RuntimeException('Source generator is not installed: ' . $config->executable);
 		}
@@ -99,6 +98,17 @@ final class Source_Generator
 		} finally {
 			fclose($lock);
 		}
+	}
+
+	/** Resolve the reserved SDK generator without widening the host's custom allowlist. */
+	private static function installed_executable(string $name, bool $installed_selector): mixed
+	{
+		if ($name === 'scpp.selector') {
+			$path = dirname(__DIR__, 2) . '/scpp-selector';
+			return $installed_selector && realpath($path) === $path ? $path : null;
+		}
+		$installed = json_decode(getenv('SCPP_SOURCE_GENERATORS') ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
+		return $installed[$name] ?? null;
 	}
 
 	/** Identify the installed preparation code, target facts and verified SDK selection. */

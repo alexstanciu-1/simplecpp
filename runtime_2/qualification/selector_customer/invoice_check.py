@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from check import EXAMPLE, HERE, RUNTIME_JSON, manifest, qualified_archive, run
+from check import EXAMPLE, HERE, RUNTIME_JSON, SELECTOR_SKIP, manifest, qualified_archive, run
 
 
 SUCCESS = (
@@ -77,7 +77,7 @@ def verify(stage, work, native, native_plan):
     provider = work / 'provider'
     manifest(provider, kind='library', name='invoice_nullable_projection', general_api=True,
              sources=['projection.phs'], dependencies={'runtime': RUNTIME_JSON})
-    run(sys.executable, HERE / 'generate.py', plan_file, HERE / 'skip.phs', provider / 'projection.phs', 'project_invoice_nullable')
+    run(sys.executable, HERE / 'generate.py', plan_file, SELECTOR_SKIP, provider / 'projection.phs', 'project_invoice_nullable')
     launcher = stage / 'scpp'
     built = Path(run(launcher, 'build', provider).decode().strip())
     artifact = work / 'detached'

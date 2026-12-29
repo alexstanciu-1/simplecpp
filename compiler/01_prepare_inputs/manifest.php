@@ -162,8 +162,13 @@ final class Module_Loader
 		$published_target = null;
 		if (array_key_exists('generator', $app)) {
 			require_once __DIR__ . '/source_generator.php';
-			$generated = Source_Generator::run($definition->root, $app['generator'], $published_target,
-				$library ? fn(): string => $this->generator_sdk($entry) : null);
+			$config = $app['generator'];
+			$installed_selector = $library && str_starts_with($this->value_abi ?? '', 'runtime_2-');
+			if ($installed_selector && $config instanceof \stdClass && ($config->executable ?? null) === 'scpp.selector') {
+				$this->verify_selector_generator($app, $config);
+			}
+			$generated = Source_Generator::run($definition->root, $config, $published_target,
+				$library ? fn(): string => $this->generator_sdk($entry) : null, $installed_selector);
 		}
 		$definition->sources = array_key_exists('sources', $app)
 			? $this->configured_sources($app['sources'], $definition->type)
@@ -446,6 +451,22 @@ final class Module_Loader
 		}
 		if ($package->providers['collections'] !== $this->runtime_collections_generation) {
 			throw new \RuntimeException("Incompatible Runtime 2 collections generation for $name");
+		}
+	}
+
+	/** Verify the installed selector's source inventory and JSON role selection before generation.
+	 * @param array<string,mixed> $app
+	 */
+	private function verify_selector_generator(array $app, \stdClass $config): void
+	{
+		$outputs = $config->outputs ?? null;
+		if (($app['sources'] ?? null) !== [] || ($app['general_api'] ?? null) !== true || !is_array($outputs) || count($outputs) !== 2
+			|| !in_array('projection.phs', $outputs, true) || !in_array('plan.json', $outputs, true)) {
+			throw new \RuntimeException('scpp.selector requires general_api: true, sources: [] and outputs: [projection.phs, plan.json]');
+		}
+		if (!in_array('json', $this->runtime_requested, true) || $this->runtime_json_package() === null
+			|| $this->runtime_json_document_package() === null || $this->runtime_json_pull_reader_package() === null) {
+			throw new \RuntimeException('scpp.selector requires the installed json module with JSON document and pull-reader packages');
 		}
 	}
 

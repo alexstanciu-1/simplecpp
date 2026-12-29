@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import shutil
 
-from check import HERE, EXAMPLE, RUNTIME_JSON, manifest, run
+from check import HERE, EXAMPLE, RUNTIME_JSON, SELECTOR_SKIP, manifest, run
 from generate_invoice_deep import EXPORT, ITEM, NOTE, ROOT, generate
 from invoice_check import prepare_invoice
 import invoice_typed_check as shallow
@@ -213,7 +213,7 @@ def qualify(sdk, work, native, native_plan, shallow_v2, customer_v1, prior_sdk):
     provider = work / 'provider'
     manifest(provider, kind='library', name='typed_deep_invoice', general_api=True,
              sources=['projection.phs'], dependencies={'runtime': RUNTIME_JSON})
-    (provider / 'projection.phs').write_text(generate(json.loads(plan), (HERE / 'skip.phs').read_text()))
+    (provider / 'projection.phs').write_text(generate(json.loads(plan), SELECTOR_SKIP.read_text()))
     built = customer.publish(launch, provider, None)
     state = archive_state(built)
     assert customer.publish(launch, provider, None) == built and archive_state(built) == state

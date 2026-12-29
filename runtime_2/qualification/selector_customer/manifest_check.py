@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from check import EXAMPLE, HERE, RUNTIME_JSON, manifest, run
+from check import EXAMPLE, HERE, RUNTIME_JSON, SELECTOR_SKIP, manifest, run
 from compare import compare
 
 
@@ -100,7 +100,7 @@ def stock(stage, work, oracle, native_plan):
     assert plan == native_plan.read_bytes()
     plan_file = work / 'plan.json'
     plan_file.write_bytes(plan)
-    run('python3', HERE / 'generate.py', plan_file, HERE / 'skip.phs', provider / 'decode.phs')
+    run('python3', HERE / 'generate.py', plan_file, SELECTOR_SKIP, provider / 'decode.phs')
     encoder = provider / 'encode.phs'
     run('python3', HERE / 'generate_encode.py', plan_file, encoder)
     entry = b'return 0;\n'
@@ -143,8 +143,9 @@ def generator_fixture(work, projection_names=None):
     selector.write_bytes(original)
     tools = provider / 'tools'
     tools.mkdir()
-    for name in ('generate.py', 'generate_encode.py', 'plan.php', 'skip.phs'):
+    for name in ('generate.py', 'generate_encode.py', 'plan.php'):
         shutil.copyfile(HERE / name, tools / name)
+    shutil.copyfile(SELECTOR_SKIP, tools / 'skip.phs')
     executable = work / 'generator'
     shutil.copyfile(HERE / 'generate_library.py', executable)
     executable.chmod(0o755)

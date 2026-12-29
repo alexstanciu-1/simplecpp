@@ -56,10 +56,12 @@ if (( $# )); then
 fi
 mkdir "$dest"
 install -m 755 runtime_2/scpp "$dest/scpp"
+install -m 755 runtime_2/selector/scpp-selector "$dest/scpp-selector"
 rsync -a --include='/05_backend/emit_llvm/program.php' --include='/05_backend/emit_llvm/bundle.php' \
   --include='/05_backend/emit_llvm/structured.php' --exclude='/05_backend/emit_llvm/*' \
   --exclude='/05_backend/emit_cpp/' --exclude=/generated/ --exclude=/tests/ --exclude=/docs/ \
   --include='*/' --include='*.php' --include='*.json' --exclude='*' compiler/ "$dest/compiler/"
+install -m 644 runtime_2/selector/skip.phs "$dest/compiler/host/selector-skip.phs"
 cp compiler/tests/compiler_capabilities/libraries/generics.sh "$dest/legacy_generics.sh"
 cp compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutations/ops.phs "$dest/permutations.phs"
 cp compiler/tests/compiler_capabilities/standard_collections/json_scalars.phs "$dest/json_scalars.phs"

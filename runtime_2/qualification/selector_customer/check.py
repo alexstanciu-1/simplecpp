@@ -14,6 +14,7 @@ from compare import compare
 HERE = Path(__file__).resolve().parent
 EXAMPLE = HERE.parents[2] / 'compiler/examples/json_selector'
 RUNTIME_JSON = {'modules': ['json']}
+SELECTOR_SKIP = HERE.parents[1] / 'selector/skip.phs'
 
 
 def run(*command):
@@ -59,7 +60,7 @@ def verify(stage, work, oracle, native_plan):
     provider = work / 'provider'
     manifest(provider, kind='library', name='customer_projection', general_api=True,
              sources=['projection.phs'], dependencies={'runtime': RUNTIME_JSON})
-    run(sys.executable, HERE / 'generate.py', plan_file, HERE / 'skip.phs', provider / 'projection.phs')
+    run(sys.executable, HERE / 'generate.py', plan_file, SELECTOR_SKIP, provider / 'projection.phs')
     launcher = stage / 'scpp'
     built = Path(run(launcher, 'build', provider).decode().strip())
     artifact = work / 'detached projection'

@@ -246,6 +246,107 @@ digits and reports NaN and infinity as owned checked errors. See the [ordinary J
 Republish the archive when staging this compiler.
 
 
+## Installed typed selector libraries
+
+Use the built-in `scpp.selector` generator on an ordinary Runtime 2 source
+library. It requires the installed `json` module, including scalar encoding,
+the JSON document archive and the pull reader. The staged Wide SDK includes
+these companions. For a disposable packed stage with JSON already installed,
+run `php8.5 publish_json_document.php` and
+`php8.5 publish_json_document.php --pull-reader` in the SDK directory.
+The generator uses the installation's PHP compiler and the selected SDK
+metadata. The producer uses the existing LLVM 2 toolchain.
+
+An Invoice library can use this `module.json`:
+
+```json
+{
+  "name": "installed_invoice",
+  "kind": "library",
+  "general_api": true,
+  "sources": [],
+  "dependencies": {"runtime": {"modules": ["json"]}},
+  "generator": {
+    "executable": "scpp.selector",
+    "inputs": ["selector.json", "selection.phs", "model/module.json", "model/model.phs", "model/schema/children.phs"],
+    "output_dir": "generated",
+    "outputs": ["projection.phs", "plan.json"]
+  }
+}
+```
+
+The declared model manifest supplies `name`, `entry`, a literal PHS
+`sources` list, and an optional `cpp_namespace`. Its files are authoring
+inputs. Keep `sources: []` in the library manifest so the library compiles
+only the generated projection. Use the existing selector syntax in
+`selection.phs`. For example, the
+[explicit Invoice selector](../compiler/examples/json_selector/invoice/selection.phs)
+uses `InvoiceData::{Items.Description, Number, DeliveryNote.Text, CustomerName}`.
+
+Choose the two ordinary export names and every reachable public type name
+in `selector.json`. The empty key names the root. Each field path names its
+readonly presence cell. An object or vector with object elements also
+names its projected record.
+
+```json
+{
+  "model": "model/module.json",
+  "selector": "selection.phs",
+  "decode": "typed_invoice_deep_projection",
+  "encode": "encode_invoice_selected_wire",
+  "names": {
+    "": {"record": "InvoiceDeepProjection"},
+    "Number": {"cell": "InvoiceDeepNumberCell"},
+    "CustomerName": {"cell": "InvoiceDeepCustomerNameCell"},
+    "DeliveryNote": {"record": "InvoiceDeepDeliveryNoteProjection", "cell": "InvoiceDeepDeliveryNoteCell"},
+    "DeliveryNote.Text": {"cell": "InvoiceDeepNoteTextCell"},
+    "Items": {"record": "InvoiceDeepItemProjection", "cell": "InvoiceDeepItemsCell"},
+    "Items.Description": {"cell": "InvoiceDeepDescriptionCell"}
+  }
+}
+```
+
+Run `scpp build path/to/source-library` and use the emitted archive path in
+the consuming application's ordinary dependencies.
+For example, use
+`"installed_invoice":{"path":"../detached-invoice"}` in `dependencies`
+when the verified archive is at that location. The consumer can build
+with only the detached archive and its SDK dependencies. It calls
+`typed_invoice_deep_projection(const string&): result<InvoiceDeepProjection>`.
+A selected field exposes `Seen` and its typed `Value`. Use `Seen` to
+distinguish omission from a present zero, empty string, or empty sequence.
+Use a nullable value test to distinguish null from a present child after
+checking `Seen`. The checked text encoder accepts wire text and returns
+selected JSON in declaration order. It decodes to the same typed
+projection before encoding. The
+[example client](qualification/selector_customer/installed_selector_consumer.phs)
+also encodes and traverses the detached typed values, then appends retained
+rows and cells to an application-owned batch.
+
+The initial supported shapes cover Customer and shallow/deep Invoice:
+canonical integer, Boolean and text leaves, nullable integer and text,
+inline projected children, shallow or scalar/text nullable children,
+and compact vectors of integers or v1 projected records. Required selected
+fields follow model preparation. The generator rejects unqualified
+shapes, such as a vector element whose fields need the new presence
+descriptor. It rejects undeclared inputs, checks the generated declarations
+before publishing the generation and keeps both current outputs pinned.
+Unchanged inputs reuse their generation. A selector edit can change the
+archive pin while retained public names stay stable. Invalid generator
+inputs preserve the previous generated tree and ordinary archive.
+The final archive build runs after successful source generation.
+
+The focused qualifier creates this layout from the repository model,
+publishes and detaches the archive, and runs the example in both modes.
+Use the native deep Invoice oracle and prepared plan described in the
+[selector qualification record](../specs/planning/runtime_2_selector_nominal_publication.md#deep-invoice-selected-closure).
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/installed_selector_check.py \
+  "$relocated_sdk" "$new_work_dir" "$native_deep_oracle" "$native_deep_plan"
+```
+
+
 ## Installed JSON documents and nodes
 
 After publishing scalar JSON in a staged SDK, run

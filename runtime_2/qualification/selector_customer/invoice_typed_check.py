@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import shutil
 
-from check import HERE, RUNTIME_JSON, manifest, run
+from check import HERE, RUNTIME_JSON, SELECTOR_SKIP, manifest, run
 from generate_invoice_typed import EMPTY_CHILD, EXPORT, ROOT, generate, generate_consumer
 from invoice_check import FAILURE, SUCCESS, prepare_invoice
 from manifest_check import archive_state
@@ -199,7 +199,7 @@ def qualify(sdk, work, native, native_plan, customer_v1):
     provider = work / 'provider'
     manifest(provider, kind='library', name='typed_invoice', general_api=True,
              sources=['projection.phs'], dependencies={'runtime': RUNTIME_JSON})
-    (provider / 'projection.phs').write_text(generate(plan, (HERE / 'skip.phs').read_text()))
+    (provider / 'projection.phs').write_text(generate(plan, SELECTOR_SKIP.read_text()))
     built = customer.publish(launch, provider, None)
     state = archive_state(built)
     assert customer.publish(launch, provider, None) == built and archive_state(built) == state
