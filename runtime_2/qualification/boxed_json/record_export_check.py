@@ -35,12 +35,10 @@ def published_cases():
     for leaf in ('casts', 'vectors'):
         folder = FIXTURES/f'boxed_record_{leaf}'
         sources = {path.name: path.read_text() for path in sorted(folder.iterdir()) if path.suffix in ('.phs', '.cpp', '.js')}
-        main = sources['main.phs']
         if leaf == 'vectors':
-            # Keep source mutation and separately qualify the indexed copy and write lifetimes.
-            main = main.replace('echo "["; copyPoint($v); echo "]";\n', '')
-            main = main.replace('$v[0]=$b;', '$v=[];')
-        yield leaf, sources | {'main.phs': main}
+            # Keep source mutation while isolating the indexed replacement lifetime.
+            sources['main.phs'] = sources['main.phs'].replace('$v[0]=$b;', '$v=[];')
+        yield leaf, sources
 
 
 def verify_llvm(sdk, project, mode):

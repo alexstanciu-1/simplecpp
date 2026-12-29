@@ -1385,8 +1385,8 @@ the previous build and restored on a valid edit. Each installed mode passed
 29 allocation denials with zero live blocks under sanitizers. Nine mixed
 and nine dynamic cast failures per mode reached and preserved the prior
 destination. The vector cast witness uses whole-vector clearing to isolate
-structural snapshots from the separately tracked indexed copy and write
-lifetime differences.
+structural snapshots from the separately tracked indexed write lifetime
+difference.
 [Record cast qualifier](../../../runtime_2/qualification/boxed_json/record_export_check.py)
 
 On `3483678e9`, fixed by-value `mixed` PHP interface parameters and overrides
@@ -1396,6 +1396,15 @@ Release. The separate dispatch witness preserves the heap-backed sender on
 return and throw, and 15 injected allocation failures per mode left no live
 blocks. A rejected signature edit leaves the previous executable available.
 [Dispatch qualifier](../../../runtime_2/qualification/boxed_json/dispatch_check.py)
+
+On `2f76897ba`, an indexed vector copy constructs a fresh lexical record
+directly in its destination, with caller cleanup armed after success. The
+published vector fixture now matches native inside the copy scope. The
+worker's packed SDK replay denied all twelve allocation sites in each mode
+under sanitizers, with zero live blocks. Assignment into an existing local
+and replacement of a vector element still have separate destructor trace
+differences. The unchanged vector fixture shows an extra `D2` at replacement.
+[Direct copy qualifier](../../../runtime_2/qualification/record_vector_copy/check.py)
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
