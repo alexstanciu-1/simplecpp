@@ -207,6 +207,9 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared use as a direct lexical callback in a synchronous canonical collection transform. */
 	public private(set) bool $lexical_collection_callback = false;
 
+	/** Prepared direct invocation of a qualified inferred collection reader. */
+	public private(set) bool $direct_collection_call = false;
+
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
 	public private(set) array $borrowed_writes /** list<uint32> */ = [];
 
@@ -273,12 +276,20 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->lexical_collection_callback = true;
 	}
 
+	/** Keep this inferred callable on its existing lexical call path. */
+	public function settle_direct_collection_call(): void
+	{
+		$this->direct_collection_call = true;
+	}
+
+	/** Clear callable-use grants and conversion facts before preparing the body again. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->borrowed_writes = [];
 		$this->regex_capture_snapshot = false;
 		$this->lexical_collection_callback = false;
+		$this->direct_collection_call = false;
 		$this->conversion = value_conversion::identity;
 	}
 }

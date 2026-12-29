@@ -315,7 +315,8 @@ trait Lowered_Closures
 			|| ($capture->by_reference && $capture->type_def() instanceof shared_record_type_definition));
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
 			&& !$e->type_def()->borrows_receiver
-			&& ($collection_callback || $e->regex_capture_snapshot || self::lexical_owner_slots($e, $contract, $captures));
+			&& ($e->direct_collection_call || $collection_callback || $e->regex_capture_snapshot
+				|| self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {

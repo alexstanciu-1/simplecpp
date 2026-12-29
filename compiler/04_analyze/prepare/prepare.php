@@ -5052,8 +5052,18 @@ final class Preparation
 			$this->name_lookups++;
 			$target = $type instanceof lambda_type_definition ? $binding->initializer : $signature;
 			$call->settle_callable_call($binding, $signature, $this->bind_arguments($call, $target, $initializing));
-			if ($target instanceof ast_lambda_expression) $this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
-			elseif (!($type instanceof callback_view_type)) $this->dependencies?->callable_site($this->owner, $call);
+			if ($target instanceof ast_lambda_expression) {
+				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
+				if (Generic_Policy::projected_locals() && $call->source()->flavor === flavor::php
+					&& $call->qualifier === call_qualifier::local && $binding instanceof ast_local_declaration
+					&& $binding->type_reference === null && !$type->has_capture && !$type->has_defaults
+					&& $signature->result === type_int64::instance() && $signature->reference_origin === null
+					&& $signature->variadic_slot === null && count($signature->inputs) === 1
+					&& $signature->input_mode(0) === passing_mode::value
+					&& library_collection::authored($signature->inputs[0])?->name === 'vector<int64>') {
+					$target->settle_direct_collection_call();
+				}
+			} elseif (!($type instanceof callback_view_type)) $this->dependencies?->callable_site($this->owner, $call);
 			if ($target instanceof ast_lambda_expression && $target->borrowed_writes !== []) {
 				$this->invalidate_references($call, $target->borrowed_writes);
 			}
