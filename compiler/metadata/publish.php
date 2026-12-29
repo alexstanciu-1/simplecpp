@@ -175,6 +175,7 @@ try {
 		'result_or_false<vector<string>>' => 'authored-sentinel-vector-string',
 		'result_or_bool<vector<string>>' => 'authored-sentinel-vector-string',
 		'result_or_bool<nullable<int64>>' => 'authored-result-or-bool-nullable-int',
+		'result_or_false<nullable<int64>>' => 'authored-result-or-bool-nullable-int',
 		'result_or_bool<nullable<string>>' => 'authored-result-or-bool-nullable-string',
 	] as $family => $service) {
 		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
