@@ -2994,16 +2994,24 @@ by this change.
   `884c3fa44`. The installed regex closure failure was last reproduced on
   `1fe4aaa5e`. The original G03
   `methods/same/plus/int8` case now passes both modes on that pin. The full
-  G03/G04 evidence remains open. E01 and E06 remain assigned to the
-  capability work. Hosted Wide smoke passes.
+  G03/G04 evidence remains open. The installed Core replay at `246204393`
+  called all five shared physical exports from the pinned detached archive.
+  Four of five original clients matched preview in both modes. The remaining
+  client fails in caller-side composed storage for `keep<?Wide>`. The
+  4,120-byte managed return succeeds in both modes. E01 and the remaining
+  E06 descriptor case stay with the capability work. Hosted Wide smoke passes.
+  [Core shared export evidence](runtime_2_support_evidence.md#core-shared-exports-and-the-nullable-physical-projection-on-246204393)
   Ordinary Wide dependency discovery and focused deployment passed in an
   isolated WSL package view. Release distribution qualification remains open.
   The latest focused installed replay passes H05–H07. H03 still rejects the
-  original mixed-flavor generator and async-delivery fixtures. H04 rejects
+  original mixed-flavor generator and async-delivery fixtures. The owned text
+  capture now passes independently and the original generator fixture reaches
+  its nested producer. H04 rejects
   all 18 original declarations, with five reporting a missing nullable
   false-result specialization before reaching their required placement
-  diagnostic. Preview executes an ordinary return of that type. No row
-  scope changed. [Horizontal replay and reduction](runtime_2_support_evidence.md#horizontal-replay-on-9e416df1c) ·
+  diagnostic. The replay now pairs a valid return of that type with the
+  working `result_or_bool<?int>` return. Both return controls pass preview.
+  [Horizontal replay and reduction](runtime_2_support_evidence.md#horizontal-replay-on-9e416df1c) ·
   [H03 frame and delivery gaps](runtime_2_h03_suspension_gaps.md)
 - The `root_nullable_value_parameter` witness from
   [the result checks](../../../runtime_2/result_checks.py) passed through a
@@ -3012,6 +3020,11 @@ by this change.
   the returned owned exception retains its heap-backed message after the
   caller clears its original binding. Each build emitted five LLVM units
   and linked only libc dynamically.
+  The focused Core replay after the generator change at `221b7843d` also
+  passed six carrier and unwind fixtures and all 37 nullable-place outcomes
+  per mode. Detached generic exports retained the eight-byte nullable
+  Exception owner descriptor and the existing reserved nullable text-hash
+  layout, including checked Integer admission and warm recovery.
 - The [disposable R01/R02 switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md)
   matched preview and Runtime 2 on unchanged cross-unit inputs in each
   build mode. The incomplete candidate rejected without producing an

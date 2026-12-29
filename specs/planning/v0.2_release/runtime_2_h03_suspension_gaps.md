@@ -74,8 +74,25 @@ records, nullable records, checked nullable integer, integer
 sentinels, weak owners, vector and hash results, and one unsupported
 by-value hash parameter.
 
-These are distinct typed-frame and delivery gaps. This replay made no
-compiler, profile, or source-oracle changes. H03 remains open.
+### Cooperative nullable integer delivery
+
+Joined `392a47aaf` uses the existing 16-byte nullable integer layout in a
+fresh typed caller staging slot. A producer writes that slot on its successful
+terminal edge after any `finally` completes. The scheduler continues to
+send the existing status and word fields. The caller only reads the staging
+slot after successful completion. The
+[installed delivery qualifier](../../../runtime_2/qualification/authored_scheduler/check_installed.py)
+checks absent, present zero, negative, and replacement values through `await`
+and `async_wait`, with real suspensions and two suspending `finally` blocks.
+Injected wait failures at each suspension preserve the prior destination.
+The original C++, JavaScript, and Python nullable-return helpers also ran
+unchanged in a mixed-source caller. The full async fixture still requires the
+other result and input families listed above. The joined Wide installation
+verified all 340 compiler and generator inputs and 22 package entries.
+It passed both the installed managed cursor and installed async delivery
+qualifiers. [Joined Wide attestation](/tmp/scpp-r2-alpha-joined-delivery.zXUkfizy/attestation.json)
+
+H03 remains open for the nested generator and remaining async carriers.
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·
