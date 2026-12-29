@@ -1236,3 +1236,30 @@ The staged compiler and catalog attestations cover 342 inputs per SDK.
 [Fresh H01 replay](/tmp/scpp-r2-packed-text-h01.DoctHjem/h01/report.json)
 · [Composed captures and R04 replay](/tmp/scpp-r2-h01-packed-overlay.l1pJqpPJ)
 · [Frozen packed text comparison](/tmp/scpp-r2-h02-packed-text.2PcGfFbq)
+
+### Packed numeric slots and selected weak observers
+
+The packed numeric cursor uses a 72-byte frame with typed slots for
+narrow integer, byte, and floating-point values. The by-reference
+updates use the producer's frame slots. Six focused traces matched
+both frozen Preview backends, including narrow overflow preserving the
+last delivered value, signed zero, subnormal and infinite values, and
+quiet NaN. The numeric qualifier passed installed Core and Wide in
+Debug and Release at `3b5090f92`.
+
+The selected observer uses an existing 32-byte frame and evaluates the
+selected weak arm. Six focused traces matched both frozen Preview
+backends. Instrumented loads verified that the other arm is skipped,
+expired and empty remain distinct, and a failed selected arm preserves
+the prior observer before ordered cleanup. Both isolated qualifiers
+passed LLVM verification, ASan, UBSan and LeakSanitizer. On the
+isolated `c60d6941f` compiler, the unchanged H02 ownership source
+advances to `frame_yielded_owner` at line 1129 in both installed modes.
+
+The composed `c51261377` compiler passed selected-observer replay on
+Core and Wide and repeated numeric replay on Wide, in Debug and Release.
+The stages have 342 verified inputs per SDK and unchanged catalog and
+publication receipts.
+[Composed replay](/tmp/scpp-r2-selected-joined.wiel2328)
+· [Frozen numeric comparison](/tmp/scpp-r2-h02-packed-numeric.G5pVd3qy)
+· [Frozen observer comparison](/tmp/scpp-r2-h02-selected-observer.i9lG00K7)
