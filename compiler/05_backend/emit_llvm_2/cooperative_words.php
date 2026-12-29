@@ -80,6 +80,15 @@ IR;
 			$text .= "  store ptr $output, ptr %output.slot\n";
 		}
 		foreach ($s->inputs as $index => $mode) {
+			if (isset($plan->owned_text_inputs[$index])) {
+				$slot = $plan->places["p$index"];
+				$ops = $this->text_ops();
+				$bytes = compact_buffer::bytes($this->text_key());
+				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
+					. "  call void @llvm.memcpy.p0.p0.i64(ptr %capture.$index, ptr %p$index, i64 $bytes, i1 false)\n"
+					. "  call void $ops.init(ptr %p$index)\n";
+				continue;
+			}
 			$slot = $plan->places["capture.$index"];
 			$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n";
 			$text .= "  store i64 %p$index, ptr %capture.$index\n";
@@ -116,7 +125,7 @@ IR;
 			$text .= "  $output = load ptr, ptr %output.slot\n";
 		}
 		foreach ($this->function->signature->inputs as $index => $mode) {
-			$text .= "  %p$index = load i64, ptr %capture.$index\n";
+			if (!isset($this->function->task_frame->owned_text_inputs[$index])) $text .= "  %p$index = load i64, ptr %capture.$index\n";
 		}
 		return $text;
 	}
@@ -128,7 +137,7 @@ IR;
 			. "  ret void\n";
 	}
 
-	/** Retire only the guards observed at the published suspension point. */
+	/** Retire the owned inputs and the guards observed at the published suspension point. */
 	private function word_frame_destroy(): string
 	{
 		$name = $this->function_address($this->function->signature);
@@ -144,8 +153,13 @@ IR;
 			$text .= "    i32 $resume, label %task.cleanup.$resume\n";
 			$cleanup .= "task.cleanup.$resume:\n" . $this->cleanup_actions($point['cleanup']) . "  br label %task.release\n";
 		}
+		$inputs = '';
+		foreach (array_reverse(array_keys($this->function->task_frame->owned_text_inputs)) as $index) {
+			$ops = $this->text_ops();
+			$inputs .= "  call void $ops.drop(ptr %p$index)\n";
+		}
 		return $text . "  ]\ntask.invalid:\n  unreachable\n" . $cleanup
-			. "task.release:\n  %terminal = getelementptr $type, ptr %frame, i32 0, i32 2\n"
+			. "task.release:\n" . $inputs . "  %terminal = getelementptr $type, ptr %frame, i32 0, i32 2\n"
 			. "  %failure = load i64, ptr %terminal\n"
 			. $this->discard('%failure')
 			. "  call void @scpp_r2_word_free(ptr %frame)\n  ret void\n}\n";

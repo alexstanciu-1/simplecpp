@@ -1,0 +1,12 @@
+async function consume_text(string $text, bool $fail): string {
+    await async_sleep_ms(1);
+    try {
+        $text = $text . "!";
+        return $text;
+    }
+    finally {
+        await async_sleep_ms(1);
+        echo "finally|";
+        if ($fail) throw new Exception("replacement");
+    }
+}

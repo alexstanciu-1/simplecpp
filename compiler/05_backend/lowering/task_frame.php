@@ -10,6 +10,8 @@ final class lowered_task_frame_plan
 	public private(set) array $slots = [];
 	/** @var array<string,int> */
 	public private(set) array $places = [];
+	/** @var array<int,true> */
+	public private(set) array $owned_text_inputs = [];
 	/** @var array<int,array{resume:int,child:?int,cleanup:list<lowered_cleanup_local>}> */
 	public private(set) array $suspensions = [];
 	public private(set) int $size = 56;
@@ -30,7 +32,12 @@ final class lowered_task_frame_plan
 		];
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
 		foreach ($body->signature->inputs as $index => $mode) {
-			if ($mode !== 'value') throw new \RuntimeException('Private direct task requires word value parameters');
+			if ($mode !== 'value') throw new \RuntimeException('Private direct task requires owned value parameters');
+			if (($body->signature->parameter_types[$index] ?? null) === 'string') {
+				$this->places["p$index"] = $this->add_slot('text', 'owned_input', lowered_slot_layout::TEXT_WORDS * 8);
+				$this->owned_text_inputs[$index] = true;
+				continue;
+			}
 			$this->places["capture.$index"] = $this->add_slot('i64', 'capture');
 		}
 		foreach ($body->places as $place) {

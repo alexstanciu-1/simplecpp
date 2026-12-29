@@ -1,0 +1,18 @@
+function later(string &$source, bool $fail): bool {
+    $source = "changed";
+    return $fail;
+}
+
+async function relay_text(string $text, bool $fail): string {
+    return await consume_text($text, $fail);
+}
+
+$original = str_repeat("Header\0", 8);
+$prior = "previous owned destination";
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+try {
+    if ($mode < 2) $prior = async_wait(consume_text($original, later($original, $fail)));
+    else $prior = async_wait(relay_text($original, later($original, $fail)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo $prior, "|", $original;

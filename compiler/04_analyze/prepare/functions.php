@@ -443,9 +443,9 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}
 				if ($declaration->is_async && async_task_binding::cooperative_words()
-					&& (!in_array($parameter_type, [type_int64::instance(), type_bool::instance()], true)
+					&& (!in_array($parameter_type, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)
 						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative word frames require an int or bool value parameter');
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, bool, or string value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
