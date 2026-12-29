@@ -6558,6 +6558,12 @@ final class Preparation
 			$input = $field->storage_type();
 			$list = $lists[$input->name] ?? null;
 			$leaf = $list?->element ?? $input;
+			if ($can_stream && $list !== null && $leaf === type_bool::instance() && $field->initializer === null
+				&& library_collection::authored($input)?->name === 'vector<bool_t>') {
+				// The typed step reader checks each Boolean before appending it to the staged vector.
+				$immediate = true;
+				continue;
+			}
 			if ($owners && $leaf instanceof shared_record_type_definition
 				&& ($list === null || ($leaf->required && $input->application?->origin->standard_family === 'vector'))
 				&& ($field->initializer === null || ($list === null && !$leaf->required && $field->initializer->type_def() === type_null::instance()))) {

@@ -1,0 +1,41 @@
+data struct Reading {
+    public readonly vector<bool> $flags;
+    public readonly int $id;
+}
+
+function decode_reading(const string &$source):result<Reading> {
+    return json_decode_as<Reading>($source);
+}
+
+$source = '{"flags":[true,false,true],"id":9}';
+take($decoded, $error, $ok) = decode_reading($source);
+if (!$ok) return 1;
+if (count($decoded->flags) !== 3 || $decoded->id !== 9) return 1;
+echo $decoded->flags[0], '|', $decoded->flags[1], '|', $decoded->flags[2], '|';
+
+$source = '{"id":2,"flags":[]}';
+take($empty, $error, $ok) = decode_reading($source);
+if (!$ok) return 2;
+if ($empty->id !== 2 || count($empty->flags) !== 0) return 2;
+echo 'empty|';
+
+function preserves_previous(string $invalid):bool {
+    $previous Reading = {flags:[false], id:7};
+    take($previous, $error, $ok) = decode_reading($invalid);
+    return !$ok && $previous->id === 7 && count($previous->flags) === 1 && !$previous->flags[0];
+}
+
+if (!preserves_previous('{"flags":[true,0],"id":9}')) return 3;
+if (!preserves_previous('{"flags":[false,"true"],"id":9}')) return 4;
+if (!preserves_previous('{"flags":[true,null],"id":9}')) return 5;
+if (!preserves_previous('{"id":9}')) return 6;
+if (!preserves_previous('{"flags":[true],"id":9} trailing')) return 7;
+echo 'kept|';
+
+$reader = json_pull_reader_create();
+$source = '{"flags":[false,true],"id":11}';
+$name = 'reading.json';
+if (!$reader->start($source, $name, 128)) return 4;
+$borrowed = Reading::decode($reader);
+if ($borrowed->id !== 11 || count($borrowed->flags) !== 2 || $borrowed->flags[0] || !$borrowed->flags[1]) return 5;
+echo 'cursor|';
