@@ -80,6 +80,8 @@ trait Lowered_Json_Record_Steps
 			$values[$field->name] = match (true) {
 				$field->sequence => $this->record_slot($input),
 				$input instanceof shared_record_type_definition => $this->empty_json_tree_owner(),
+				$input instanceof record_type_definition && ($input->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+					=> $this->optional_record_storage(aggregate_result_type_definition::of('result', $input), $source),
 				$field->reader === null => $this->record_slot($input),
 				$field->reader === 'read_string' => $this->string_literal_slot($field->default ?? ''),
 				default => $this->function->place(),
@@ -116,8 +118,11 @@ trait Lowered_Json_Record_Steps
 		foreach ($seen as $ordinal => $test) {
 			$field = $schema->fields[$ordinal];
 			$this->short_selection($this->function->load($test), null, function () use ($source, $steps, $reader, $field, $inputs, $ordinal, $values, $error, $exit) {
-				if (!$field->required) $this->initialize_fields($values[$field->name], $inputs[$ordinal], []);
-				else {
+				if (!$field->required) {
+					$slot = $values[$field->name];
+					$this->initialize_fields($slot instanceof lowered_optional_record ? $slot->payload : $slot, $inputs[$ordinal], []);
+					if ($slot instanceof lowered_optional_record) $this->function->store($slot->present, 1);
+				} else {
 					$message = $this->string_literal_slot('missing required field: ' . $field->name);
 					$this->json_record_step($source, $steps['reject'], [$reader, $message], $error, $exit);
 				}
@@ -138,7 +143,7 @@ trait Lowered_Json_Record_Steps
 	}
 
 	private function read_json_record_field(ast_call_expression $source, record_decode_function $binding, array $builders,
-		scalar_place $reader, lowered_decode_field $field, type_definition $input, scalar_place $place, scalar_place $error,
+		scalar_place $reader, lowered_decode_field $field, type_definition $input, scalar_place|lowered_optional_record $place, scalar_place $error,
 		lowered_label $exit): void
 	{
 		$steps = $binding->record_steps;
@@ -214,15 +219,17 @@ trait Lowered_Json_Record_Steps
 	}
 
 	private function read_json_child(ast_call_expression $source, array $builders, scalar_place $reader, type_definition $input,
-		scalar_place $place, scalar_place $error, lowered_label $exit): void
+		scalar_place|lowered_optional_record $place, scalar_place $error, lowered_label $exit): void
 	{
 		$payload = $input instanceof shared_record_type_definition ? $input->payload->required : $input;
-		$result = $this->optional_record_storage(aggregate_result_type_definition::of('result', $payload), $source);
+		$result = $place instanceof lowered_optional_record ? $place
+			: $this->optional_record_storage(aggregate_result_type_definition::of('result', $payload), $source);
 		$this->function->define(scalar_opcode::call, [$reader, $result->storage], $builders[$payload->name]);
 		$this->short_selection($this->optional_record_presence($result), null, function () use ($error, $result, $exit) {
 			$this->function->define(scalar_opcode::error_assign, [$error, $result->error]);
 			$this->jump($exit);
 		});
+		if ($place === $result) return;
 		if ($input instanceof shared_record_type_definition) {
 			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $result->payload, null, false);
 		} else $this->copy_record($place, $result->payload, move_strings: true, transfer_members: true);

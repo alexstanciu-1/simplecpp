@@ -1,0 +1,8 @@
+$text = '{"inline":{"label":"from JSON"},"tail":8}';
+$value WithDefaults = read_defaults($text);
+if ($value->inline->child->label !== "default inline child with heap-backed text" || $value->inline->label !== "from JSON") { return 3; }
+$bad = '{"inline":{"label":"from JSON"},"tail":false}';
+take($value, $error, $ok) = read_defaults($bad);
+if ($ok || $value->tail !== 8) { return 4; }
+echo "defaults|";
+return 0;

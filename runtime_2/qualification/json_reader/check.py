@@ -20,6 +20,9 @@ parser.add_argument('--native-tree', type=Path)
 parser.add_argument('--native-owner', type=Path)
 parser.add_argument('--native-recursive', type=Path)
 parser.add_argument('--native-child-cleanup', type=Path)
+parser.add_argument('--native-inline-cleanup', type=Path)
+parser.add_argument('--native-inline-defaults', type=Path)
+parser.add_argument('--native-inline-cursor', type=Path)
 parser.add_argument('--prior-stage', type=Path, help='staged SDK holding prior reader and document selections')
 parser.add_argument('--prior-flat-stage', type=Path, help='staged SDK holding the earlier flat decoder')
 parser.add_argument('--sanitize', action='store_true')
@@ -161,6 +164,36 @@ if args.native_child_cleanup:
     exe = args.native_child_cleanup.resolve()
     assert run(exe) == child_success
     assert run(exe, 'cursor', code=1, diagnostic=child_failure) == child_previous
+inline_cleanup = project('inline-cleanup', {
+    'main.phs': 'inline_cleanup/main.phs', 'records.phs': 'inline_cleanup/records.phs',
+})
+inline_defaults = project('inline-defaults', {
+    'main.phs': 'inline_cleanup/defaults.phs', 'records.phs': 'inline_cleanup/defaults_records.phs',
+})
+inline_cursor = project('inline-cursor', {'main.phs': 'inline_cleanup/cursor.phs'})
+inline_committed = (b'kept:9|drop:incoming second heap-backed|drop:incoming first heap-backed|'
+                    b'drop:prior second|drop:prior first|')
+inline_denied = (b'drop:incoming second heap-backed|drop:incoming first heap-backed|kept:8|'
+                 b'drop:prior second|drop:prior first|')
+inline_default_output = (b'default:default inline child with heap-backed text|defaults|'
+                         b'default:default inline child with heap-backed text|')
+inline_cursor_output = b'live:inline-root|drop:inline-root|'
+
+
+def check_inline_modes(exe):
+    seen = sp.run([exe, 'cursor'], cwd=work, capture_output=True, timeout=15)
+    assert (seen.returncode, seen.stdout, seen.stderr) == (1, child_previous, child_failure), seen
+    assert run(exe, 'commit') == inline_committed
+
+
+if args.native_inline_cleanup:
+    exe = args.native_inline_cleanup.resolve()
+    assert run(exe) == child_success
+    check_inline_modes(exe)
+if args.native_inline_defaults:
+    assert run(args.native_inline_defaults.resolve()) == inline_default_output
+if args.native_inline_cursor:
+    assert run(args.native_inline_cursor.resolve()) == inline_cursor_output
 assert json.loads(catalog.read_bytes())['modules'] == original['modules'] | {'json-reader': 'json-reader'}
 if args.native:
     assert run(args.native.resolve()) == b'verified'
@@ -199,6 +232,12 @@ try:
         assert run(exe, 'cursor', code=1, diagnostic=child_failure) == child_previous
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
         assert all('@' + symbol + '(' in ir for symbol in step_symbols[:3])
+        exe, generated, manifest = build(inline_cleanup, mode, [archive], child_success)
+        check_inline_modes(exe)
+        ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
+        assert all('@' + symbol + '(' in ir for symbol in step_symbols[:3])
+        build(inline_defaults, mode, [archive], inline_default_output)
+        build(inline_cursor, mode, [archive], inline_cursor_output)
         exe, _, _ = build(child_vector, mode, [archive], child_vector_success)
         assert run(exe, 'cursor', code=1, diagnostic=child_vector_failure) == child_vector_previous
     for private in ('json_reader_kind', 'json_reader_decode_fields', 'json_reader_decode_tree',
@@ -208,6 +247,25 @@ try:
     shutil.copyfile(here/'main.phs', reader/'main.phs')
 finally:
     detached.rename(source)
+
+inline_vector_source = child_vector/'main.phs'
+saved = inline_vector_source.read_text()
+try:
+    inline_vector_source.write_text(saved.replace('data class TrackedRow', 'data struct TrackedRow'))
+    run(launcher, 'check', child_vector, code=1, diagnostic=b'JSON decoding cannot stage inline authored cleanup in vector elements')
+finally:
+    inline_vector_source.write_text(saved)
+
+recursive_source = recursive/'records.phs'
+saved = recursive_source.read_text()
+try:
+    recursive_source.write_text(
+        'data struct InlineChild { public string $value; public function __destruct() {} }\n'
+        + saved.replace('public ?Link $next = null;', 'public ?Link $next = null; public readonly InlineChild $child;')
+    )
+    run(launcher, 'check', recursive, code=1, diagnostic=b'recursive JSON decoding does not support inline authored child cleanup')
+finally:
+    recursive_source.write_text(saved)
 
 schema = decoder/'packet.phs'
 saved = schema.read_text()
@@ -340,6 +398,18 @@ if args.sanitize:
             else:
                 assert not output, (nth, output)
         print(f'{subject.name}: {calls} allocation denials, zero live allocations')
+
+    shutil.copytree(inline_cleanup/'.scpp/debug/compiler/generated', inline_cleanup/'gen')
+    probe = inline_cleanup/'probe-commit'
+    probe.mkdir()
+    exe = compile_probe(inline_cleanup, probe, True, providers, subject_argument='commit')
+    calls, output = inject(exe, 0)
+    assert output == inline_committed
+    for nth in range(1, calls + 1):
+        _, output = inject(exe, nth)
+        assert b'unexpected catch' not in output and output.count(b'drop:prior first|') <= 1, (nth, output)
+    assert inject(exe, calls) == (calls, inline_denied)
+    print(f'{inline_cleanup.name}: {calls} allocation denials, previous parent kept, zero live allocations')
 
     for subject, mode, code, stdout, diagnostic in (
         (decoder, 'field', 1, b'previous heap-backed record field|-7',

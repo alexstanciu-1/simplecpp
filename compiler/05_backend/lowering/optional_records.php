@@ -907,13 +907,13 @@ trait Lowered_Optional_Records
 	}
 
 	/** Copy or consume one live field through the ordinary value transfer operations. */
-	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume, bool $fresh = false): void
+	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume, bool $fresh = false, bool $heap = false): void
 	{
 		if ($consume && in_array($target->type, ['shared', 'weak', 'unique'], true)) {
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
-				move_strings: $consume, transfer_members: $consume, fresh: $fresh);
+				move_strings: $consume, transfer_members: $consume, heap: $heap, fresh: $fresh);
 		}
 		if ($consume) {
 			if ($from->payload->type === 'mixed') {

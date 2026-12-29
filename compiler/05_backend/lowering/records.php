@@ -321,7 +321,7 @@ trait Lowered_Records
 		return $values;
 	}
 
-	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string|scalar_place> $values */
+	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string|scalar_place|lowered_optional_record> $values */
 	private function initialize_fields(scalar_place $base, record_type_definition $type, array $values,
 		bool $heap = false, bool $arm_inline_fields = false): void
 	{
@@ -355,7 +355,7 @@ trait Lowered_Records
 			&& ($heap || $arm_inline_fields || !$this->ordered_inline_cleanup($base))) $this->arm_record_destructor($type, $slot);
 	}
 
-	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
+	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place|lowered_optional_record> $values @param array<string,int|string|scalar_place> $parameters */
 	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = [],
 		bool $heap = true, bool $arm_inline_fields = false): void
 	{
@@ -387,6 +387,13 @@ trait Lowered_Records
 			if ($field->initializer === null && !isset($values[$field->short_name]) && ($field->type_def() === type_string::instance()
 				|| $field->type_def() instanceof type_vector_string || $field->type_def() instanceof type_vector_int64)) continue;
 			$place = $this->function->field($base, $field->short_name);
+			$completed = $values[$field->short_name] ?? null;
+			if ($completed instanceof lowered_optional_record) {
+				// A typed reader stage has already completed this field.
+				$this->transfer_success($place, $completed, consume: true, heap: $heap);
+				$this->mark_owned_subobject($base, $field->short_name, $heap);
+				continue;
+			}
 			if ($field->type_def() instanceof nullable_record_type_definition) {
 				if (isset($values[$field->short_name])) {
 					$this->copy_optional_record($this->optional_record_parts($place),
