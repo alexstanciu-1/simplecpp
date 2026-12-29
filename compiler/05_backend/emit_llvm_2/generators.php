@@ -324,6 +324,8 @@ IR;
 						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
 				} elseif ($step instanceof generator_owner_yield) {
 					$text .= $this->cursor_owner_yield($step, $generator->contract, $id, $i + 1);
+				} elseif ($step instanceof generator_string_value) {
+					$text .= $this->cursor_text_yield($step, $name, $id, $i + 1);
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
 					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);
@@ -525,7 +527,7 @@ IR;
 		if ($step->source instanceof generator_operation) {
 			$write = "%deliver.$id";
 			$stage = new scalar_place('owner.stage', $kind);
-			$text = $this->cursor_computed_value($step->source, $contract->name, $id, owner_output: $stage);
+			$text = $this->cursor_computed_value($step->source, $contract->name, $id, output: $stage);
 			$delivery = new lowered_owner_write($out, owner_opcode::take, $stage, null, false);
 		} else {
 			$slot = $step->source->slot;
@@ -538,7 +540,7 @@ IR;
 
 	/** Execute a prepared helper using only the verified addresses of its frame operands. */
 	private function cursor_computed_value(generator_operation $step, string $name, string $id,
-		?int $record_field /** uint32 */ = null, ?scalar_place $owner_output = null): string
+		?int $record_field /** uint32 */ = null, ?scalar_place $output = null, string $rollback = ''): string
 	{
 		$signature = $step->signature;
 		$this->imports[$signature->name] = $signature;
@@ -547,7 +549,7 @@ IR;
 		$call = "%yield.$id";
 		$status = $layout->state($call);
 		$addresses = '';
-		$arguments = $owner_output === null ? [] : ['ptr ' . self::operand($owner_output)];
+		$arguments = $output === null ? [] : ['ptr ' . self::operand($output)];
 		foreach ($step->arguments as $index => $slot) {
 			if ($slot instanceof generator_record_guard) {
 				if ($record_field === null || $index !== 0) throw new \LogicException('Unqualified cursor record operand');
@@ -567,7 +569,7 @@ IR;
 		}
 		return $addresses . "  $call = call {$layout->type()} $target(" . implode(', ', $arguments) . ")\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %computed.fail.$id, label %computed.ok.$id\ncomputed.fail.$id:\n"
-			. $this->cursor_fail($name, $id, $status) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
+			. $rollback . $this->cursor_fail($name, $id, $status) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
 	}
 
 	private function cursor_binding(generator_word_slot|generator_text_slot|generator_owner_slot $slot, string $name, string $id, string &$text): string
@@ -579,14 +581,37 @@ IR;
 		return $place;
 	}
 
+	/** Copy a snapshot or a projected field into the caller's initialized text slot. */
+	private function cursor_text_yield(generator_string_value $value, string $name, string $id, int $next): string
+	{
+		$text = '';
+		if ($value->operation !== null) {
+			$text = $this->cursor_computed_value($value->operation, $name, $id, output: new scalar_place('out', 'string'));
+		} else {
+			$source = $this->cursor_binding($value->slot, $name, "text.$id", $text);
+			$copy = $this->owner_copy($this->text_key(), $this->text_ops());
+			$text .= "  %copied.$id = call i1 $copy(ptr %out, ptr $source)\n"
+				. $this->cursor_guard("%copied.$id", 'allocation_failed', $name, "text.$id");
+		}
+		return $text . "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+	}
+
 	/** A local text lifetime begins only after its ordinary construction succeeds. */
 	private function cursor_text_local(generator_text_write $step, string $name, string $frame, string $id): string
 	{
 		$field = $this->cursor_plan($name)->binding_field($step->target);
 		$place = "%text.local.$id";
 		$ops = $this->text_ops();
+		$address = "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
+		if ($step->value->operation !== null) {
+			$initialize = $step->activate !== null;
+			$text = $address . ($initialize ? "  call void $ops.init(ptr $place)\n" : '');
+			$text .= $this->cursor_computed_value($step->value->operation, $name, "text.$id",
+				output: new scalar_place("text.local.$id", 'string'), rollback: $initialize ? "  call void $ops.drop(ptr $place)\n" : '');
+			return $text . ($initialize ? "  store i32 {$step->activate}, ptr %active\n" : '');
+		}
 		$bytes = $step->value->bytes ?? throw new \LogicException('Unqualified text local source');
-		return "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n  call void $ops.init(ptr $place)\n"
+		return $address . "  call void $ops.init(ptr $place)\n"
 			. ($bytes === '' ? '' : $this->text_call('append_text', [$place, $this->text_input($bytes)],
 				rollback: "  call void $ops.drop(ptr $place)\n", fail: fn(string $status): string => $this->cursor_fail($name, "text.$id", $status)))
 			. "  store i32 {$step->activate}, ptr %active\n";
@@ -652,7 +677,7 @@ IR;
 			$text .= $this->write_owner($write, "%owner.$id");
 		} else {
 			$staged = $initialize ? $slot : new scalar_place('owner.stage', $slot->type);
-			$text .= $this->cursor_computed_value($source, $name, $id, owner_output: $staged);
+			$text .= $this->cursor_computed_value($source, $name, $id, output: $staged);
 			if (!$initialize) {
 				$write = new lowered_owner_write($slot, owner_opcode::take, $staged, null, false);
 				$text .= $this->write_owner($write, "%owner.commit.$id");

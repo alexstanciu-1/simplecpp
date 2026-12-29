@@ -1,0 +1,75 @@
+function relay_frame_text(cursor<frame_text_fields> $cursor):cursor<frame_text_fields> { return move($cursor); }
+
+$expected = "a string large enough to own its storage";
+if (cli_argc() === 2) {
+    $absent shared<FrameTextField>;
+    $previous = "existing caller-owned text";
+    try {
+        foreach (frame_text_fields($absent) as $text) { $previous = $text; return 1; }
+    } finally { echo "|prior ", $previous; }
+    return 2;
+}
+$first shared<FrameTextField> = new FrameTextField();
+$watch = weak($first);
+$saved string;
+if (cli_argc() === 3) {
+    try {
+        foreach (frame_failing_text_fields($first) as $text) { return 3; }
+    } catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo $first->text; }
+    return 0;
+}
+if (cli_argc() === 4) {
+    if (true) {
+        $cursor = frame_text_fields($first);
+        $first = null;
+        if (lock($watch) === null) return 4;
+        echo "unopened|";
+    }
+    if (lock($watch) !== null || $watch->is_empty()) return 5;
+    echo "|expired";
+    return 0;
+}
+if (cli_argc() === 5) {
+    if (true) {
+        $cursor = frame_text_fields($first);
+        foreach ($cursor as $text) {
+            $saved = $text;
+            echo "|break|";
+            $first = null;
+            break;
+        }
+    }
+    if ($saved !== $expected || lock($watch) !== null || $watch->is_empty()) return 6;
+    echo "|saved ", $saved;
+    return 0;
+}
+if (cli_argc() === 7) {
+    $previous = "existing caller-owned text";
+    try {
+        foreach (frame_text_fields($first) as $text) {
+            $previous = $text;
+            echo "|body|";
+        }
+    } finally { echo "|prior ", $previous, "|old ", $first->text, "|"; }
+    return 0;
+}
+if (cli_argc() === 6) $first->text = "binary\0captured source with heap storage";
+$current = $first->text;
+$cursor = frame_text_fields($first);
+echo "opened|";
+foreach ($cursor as $text) {
+    if ($text !== $expected || $first->text !== $current . "!") return 7;
+    $saved = $text;
+    $text .= ":caller";
+    echo "|first ", $text, "|";
+    break;
+}
+$moved = relay_frame_text(move($cursor));
+foreach ($moved as $text) {
+    if ($text !== $expected || $saved !== $expected) return 8;
+    echo "second ", $text, "|";
+}
+foreach ($moved as $text) { return 9; }
+echo "|old ", $first->text, "|";
+return 0;

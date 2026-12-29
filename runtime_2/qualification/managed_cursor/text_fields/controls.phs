@@ -1,0 +1,12 @@
+function frame_failed_text_rhs(shared<FrameTextField> &$slot):string {
+    $slot->text = "RHS changed\0retained bytes";
+    $slot = new FrameTextField();
+    echo "T";
+    throw new Exception("text field RHS");
+}
+
+function frame_failing_text_fields(shared<FrameTextField> $slot):Iterator<string> {
+    $slot->text .= frame_failed_text_rhs($slot);
+    $snapshot = $slot->text;
+    yield $snapshot;
+}
