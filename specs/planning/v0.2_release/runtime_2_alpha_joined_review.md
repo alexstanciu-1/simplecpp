@@ -2791,7 +2791,15 @@ release inventories remain open.
   selected decode and encode witnesses qualify subsets. The approved first
   typed archive returns `result<CustomerProjection>` with explicit exported
   names and `inline-readonly-projection-v1` record descriptors in the
-  existing package schema. Detached typed qualification is in progress.
+  existing package schema. Joined `3b1b997a0` passed the detached installed
+  Debug and Release replay at publication
+  `fc38b9d21d22c7939ea3c27ffd0a484d2a01e19411c695fa1b977a3d167587cb`.
+  Unrelated edits kept the public names and publication. A changed selector
+  shape produced a new pin. Four re-pinned metadata mismatches preserved
+  both warm products and the original selection recovered them. Each mode
+  passed 288 allocation denials with the previous destination intact and
+  zero tracked allocations. Typed traversal, row binding and the remaining
+  codec shapes are open.
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. At `368792a74` the
   detached `SparseProbe<int,int>` archive passed the joined installed
@@ -2810,8 +2818,11 @@ release inventories remain open.
   partial startup retry, worker-copy and after-join allocation rollback,
   and warm recovery matching a fresh build. The worker archive was unchanged.
 - Attach exact installed evidence to all required rows in the
-  [support evidence index](runtime_2_support_evidence.md). Hosted Wide
-  smoke passes. Clean-host dependency discovery and deployment remain open.
+  [support evidence index](runtime_2_support_evidence.md). The installed
+  runner routes all 19 rows and retains missing evidence explicitly. Focused
+  replay found compile failures in the original E01 and E06 witnesses at
+  `a6d05c4b0`. Hosted Wide smoke passes. Clean-host dependency discovery and
+  deployment remain open.
 - Freeze a single candidate for the full release replay, including retained
   frontend artifacts, the RT1 native inventory, reliability and sanitizer
   runs, performance dispositions, and switch and rollback rehearsal. The

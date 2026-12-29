@@ -156,3 +156,12 @@ The WSL [E06 report](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smo
 contains the manifest and archive evidence for the eight successful observations.
 [Debug diagnostic](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/logs/00005.err) ·
 [Release diagnostic](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/logs/00006.err)
+
+### Focused E01 replay on `a6d05c4b0`
+
+The original Core [documents.phs](../../../compiler/tests/compiler_capabilities/standard_collections/documents.phs)
+text-builder fixture failed installed Debug and Release with
+`runtime_2 unsupported instruction collection_assign`. The Wide JSON
+control passed both modes. The original vector-prices control exited
+successfully with empty output and supplies partial evidence.
+[WSL adapter log](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/adapters-smoke.log)
