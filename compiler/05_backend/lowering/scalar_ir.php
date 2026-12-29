@@ -424,7 +424,8 @@ final class scalar_signature
 		public private(set) bool $lexical_owner_closure = false, public private(set) bool $synchronous_named_callable = false,
 		bool $synchronous_named_callback = false, public private(set) array $derived_exception_inputs = [],
 		public private(set) bool $internal_helper = false, public private(set) array $root_exception_inputs = [],
-		public private(set) bool $staged_task_scalar = false, public private(set) bool $staged_task_record = false)
+		public private(set) bool $staged_task_scalar = false, public private(set) bool $staged_task_record = false,
+		public private(set) bool $staged_task_owner = false)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 
@@ -248,6 +249,58 @@ def check_checked_nullable_delivery(launcher, project, wait_probe, profile, flag
         assert (result.stdout, result.stderr) == (expected, waits), (profile, mode, fault, result)
 
 
+
+def check_owner_delivery(launcher, project, wait_probe, allocations, profile, flags, archive, pin):
+    native = installed_build(launcher, project, *flags)
+    check_manifest(project, profile, archive, pin, sdk=launcher.parent)
+    delay = b'clock_nanosleep:0.001000000\n'
+    relay_delay = b'clock_nanosleep:0.002000000\n'
+    report = struct.Struct('@NNN')
+
+    def observe(mode, stdout, stderr, *, fault='real', deny=None):
+        environment = {'LD_PRELOAD': f'{allocations}:{wait_probe}', 'SCPP_WAIT_MODE': fault}
+        if deny is not None:
+            environment['SCPP_VECTOR_ALLOC_AT'] = str(deny)
+        result = run(native, *(['mode'] * mode), expected=int(deny is not None), env=environment)
+        calls, denied, live = report.unpack(result.stderr[-report.size:])
+        assert calls and not live and bool(denied) == (deny is not None), (profile, mode, result)
+        if deny is not None:
+            assert calls == deny, (profile, mode, deny, result)
+        assert (result.stdout, result.stderr[:-report.size]) == (stdout, stderr), (profile, mode, fault, result)
+
+    prior_shared = b'other:90|D90|D3|'
+    prior_weak = b'other:90|D3|other:90|D90|'
+    alias = b'same:3|D90|D3|'
+    moved = b'other:4|D4|D90|D3|'
+    absent = b'absent|D90|D3|'
+    observed = b'same:3|D3|expired|D90|'
+    expired = b'expired|D3|expired|D90|'
+    for modes, after, waits in ((range(8), b'', delay * 2), (range(8, 16), b'C|A|', delay * 2 + relay_delay)):
+        returned = b'F|R|' + after
+        replaced = b'F|R|D4|' + after + b'replacement|'
+        outcomes = (
+            returned + alias, returned + moved, replaced + prior_shared, returned + absent,
+            returned + observed, returned + observed, b'D4|' + returned + b'replacement|' + prior_weak,
+            b'D4|' + returned + expired,
+        )
+        for mode, stdout in zip(modes, outcomes, strict=True):
+            observe(mode, stdout, waits)
+    observe(16, b'3', delay * 2)
+
+    wait_error = b'runtime_2 cooperative wait failed|'
+    for mode in (1, 5, 9, 13):
+        strong = mode % 8 == 1
+        tail = prior_shared if strong else prior_weak
+        retired = b'D4|' if strong else b''
+        observe(mode, wait_error + tail, delay, fault='first')
+        observe(mode, b'F|' + retired + wait_error + tail, delay * 2, fault='late')
+        if mode >= 8:
+            observe(mode, b'F|R|C|' + retired + wait_error + tail, delay * 2 + relay_delay, fault='third')
+        observe(mode, b'D90|D3|', b'allocation_failed\n', deny=3)
+        if mode >= 8:
+            observe(mode, b'C|A|D90|D3|', relay_delay + b'allocation_failed\n', deny=4)
+
+
 def check_delivery(launcher, work, full, archive, pin):
     nullable_integer = work / 'nullable-int-result'
     shutil.copytree(ROOT / 'nullable_int_result', nullable_integer)
@@ -255,9 +308,14 @@ def check_delivery(launcher, work, full, archive, pin):
     shutil.copytree(ROOT / 'scalar_results', scalars)
     checked_nullable = work / 'checked-nullable-result'
     shutil.copytree(ROOT / 'checked_nullable_int_result', checked_nullable)
+    owners = work / 'owner-results'
+    shutil.copytree(ROOT / 'owner_results', owners)
     wait_probe = work / 'scalar-result-waits.so'
+    allocations = work / 'owner-result-allocations.so'
     run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
         ROOT / 'wait_modes' / 'probe.c', '-ldl', '-o', wait_probe)
+    run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
+        ROOT / 'vector_inputs' / 'allocation.c', '-o', allocations)
     for profile, flags in [('debug', ()), ('release', ('--release',))]:
         for mode, output in enumerate(OUTPUTS):
             result = run(launcher, 'run', full, *flags, '--', *(['mode'] * mode))
@@ -271,6 +329,7 @@ def check_delivery(launcher, work, full, archive, pin):
         check_nullable_integer_delivery(launcher, nullable_integer, wait_probe, profile, flags, archive, pin)
         check_scalar_delivery(launcher, scalars, wait_probe, profile, flags, archive, pin)
         check_checked_nullable_delivery(launcher, checked_nullable, wait_probe, profile, flags, archive, pin)
+        check_owner_delivery(launcher, owners, wait_probe, allocations, profile, flags, archive, pin)
         print(f'{profile}: installed scalar and managed delivery and suspending finally passed at {pin.strip()}.')
 
 

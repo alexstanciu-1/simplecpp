@@ -11,7 +11,7 @@ final class async_task_binding
 
 	/** CONSTRUCTOR */
 	public function __construct(string $identity, public private(set) bool $cooperative_split_scalar = false,
-		public private(set) bool $cooperative_checked_nullable_int = false)
+		public private(set) bool $cooperative_checked_nullable_int = false, public private(set) bool $cooperative_shared_or_weak = false)
 	{
 		$this->identity = $identity;
 	}
@@ -73,9 +73,12 @@ trait concrete_async_task
 	public function async_task(): ?async_task_binding
 	{
 		if ($this->task_binding !== null) return $this->task_binding;
-		$direct_unique = async_task_binding::cooperative_words() && $this instanceof unique_record_type_definition;
-		if ((!type_registry::HAS_ASYNC_FRAMES && !$direct_unique) || !$this->supports_async_storage()) return null;
-		return $this->task_binding = new async_task_binding($this->async_task_identity());
+		$cooperative = async_task_binding::cooperative_words();
+		$direct_unique = $cooperative && $this instanceof unique_record_type_definition;
+		$direct_copyable_owner = $cooperative && ($this instanceof shared_record_type_definition || $this instanceof weak_record_type_definition)
+			&& !$this->payload->exception_descendant();
+		if ((!type_registry::HAS_ASYNC_FRAMES && !$direct_unique && !$direct_copyable_owner) || !$this->supports_async_storage()) return null;
+		return $this->task_binding = new async_task_binding($this->async_task_identity(), cooperative_shared_or_weak: $direct_copyable_owner);
 	}
 }
 
@@ -100,7 +103,7 @@ trait composed_async_task
 	{
 		$payload = $this->payload_type->async_task();
 		if ($payload === null) return null;
-		if ($payload->cooperative_checked_nullable_int) return null;
+		if ($payload->cooperative_checked_nullable_int || ($payload->cooperative_shared_or_weak && !type_registry::HAS_ASYNC_FRAMES)) return null;
 		if ($payload->cooperative_split_scalar && !type_registry::HAS_ASYNC_FRAMES) {
 			// Qualify the wrapper's owned error slot separately from its nullable payload.
 			if (!$this instanceof aggregate_result_type_definition || !$this->has_error_alternative()

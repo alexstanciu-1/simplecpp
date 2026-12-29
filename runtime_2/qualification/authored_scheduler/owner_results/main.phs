@@ -1,0 +1,63 @@
+async function relay_shared(shared<Delivered> $input, int $mode):shared<Delivered> {
+    try {
+        return await produce_shared($input, $mode);
+    } finally {
+        echo "C|";
+        await async_sleep_ms(2);
+        echo "A|";
+    }
+}
+
+async function relay_weak(shared<Delivered> $input, int $mode):weak<Delivered> {
+    try {
+        return await produce_weak($input, $mode);
+    } finally {
+        echo "C|";
+        await async_sleep_ms(2);
+        echo "A|";
+    }
+}
+
+function inspect_weak(weak<Delivered> $observer, shared<Delivered> $expected):void {
+    $locked = lock($observer);
+    if ($locked === null) echo "expired|";
+    else echo ($locked === $expected ? "same:" : "other:"), $locked->id, "|";
+}
+
+if (cli_argc() === 17) {
+    $a shared<R> = new R();
+    $w = async_wait(observe($a));
+    $alias = async_wait(identity($a));
+    $alias->n = 3;
+    echo lock($w)->n;
+    return 0;
+}
+
+$scenario = cli_argc() - 1;
+$mode = $scenario % 4;
+$relay = $scenario >= 8;
+$original shared<Delivered> = new Delivered();
+$original->id = 3;
+$prior shared<Delivered> = new Delivered();
+$prior->id = 90;
+
+if ($scenario % 8 < 4) {
+    $destination = $prior;
+    try {
+        $destination = $relay
+            ? async_wait(relay_shared($original, $mode))
+            : async_wait(produce_shared($original, $mode));
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    if ($destination === null) echo "absent|";
+    else echo ($destination === $original ? "same:" : "other:"), $destination->id, "|";
+} else {
+    $destination_weak = weak($prior);
+    try {
+        $destination_weak = $relay
+            ? async_wait(relay_weak($original, $mode))
+            : async_wait(produce_weak($original, $mode));
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    inspect_weak($destination_weak, $original);
+    $original = null;
+    inspect_weak($destination_weak, $original);
+}
