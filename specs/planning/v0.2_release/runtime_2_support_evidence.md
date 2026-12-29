@@ -936,3 +936,30 @@ LeakSanitizer disabled for this counted WSL replay.
 [Composed numeric and sparse replay](/tmp/scpp-r2-pair-fields-composed.IPurHiYv)
 · [Frozen numeric comparator](/tmp/scpp-r2-h02-frame-field-operators.EXNssczx)
 · [JSON counted replay](/tmp/scpp-r2-sparse-fresh.BQ2Un6b3/json-vector-counted)
+
+### Managed text field reads across cursor resumes
+
+The installed Wide text-field qualifier at `ef5dd79c0` passed Debug
+and Release. It verifies the original receiver and RHS ordering, owned
+text delivery across cursor move, counted NUL bytes, missing receiver,
+throwing RHS and abandonment. Warm input rejection and byte-identical
+recovery passed. The pinned sparse replay also passed on this compiler.
+
+The isolated `9dbba0afb` comparison matched seven traces on each
+frozen preview backend and passed ASan, UBSan and LeakSanitizer. Two
+selected text-copy allocation denials preserved the prior caller value
+and committed field and retired each owner once. The unchanged H02
+source now reaches `frame_text_projection` at line 689.
+
+The E04 replay at `ef5dd79c0` passed 34 observations, including a
+two-unit exact-fit inline owner of records with a nullable text field
+and rejection at the next extent. The owner retains existing Runtime 2
+field geometry when it grows and copies live values.
+[Composed installed evidence](/tmp/scpp-r2-dict-text-geometry.lWTYJjOf)
+· [Frozen text comparisons and allocation logs](/tmp/scpp-r2-h02-frame-text-fields.sfYtDw51)
+
+The class-member regrouping at `8750d28c5` passed the 620-file PHP
+style check. Installed Core Dict, installed Wide cursor text and all
+34 E04 observations passed again with the same package catalogs and
+342 attested inputs per SDK.
+[Final E04 report](/tmp/scpp-r2-dict-text-geometry.lWTYJjOf/e04-final/report.json)

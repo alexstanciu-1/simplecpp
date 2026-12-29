@@ -156,3 +156,33 @@ An older SDK rejected the newly admitted archive at import. The
 original full provider now reaches the Dict storage gate.
 [Composed Core and Wide evidence](/tmp/scpp-r2-pair-fields-composed.IPurHiYv)
 · [Frozen comparison and prior SDK replay](/tmp/scpp-r2-tagged-record-pair.84SyNHRQ)
+
+### Dict HashKey projection and composed buffer replay
+
+The tagged v4 Dict interface records the two compact fields, independent
+Element and HashKey binders, and the equality callback for the key.
+Validation checks each method's prepared provider roles and order.
+Installed Core and Wide Debug and Release at `ef5dd79c0` passed keyed
+success from source and detached archives and rejected a re-pinned
+package missing the equality provider. The warm executable and
+manifest recovered after restoration. The selected interface digest was
+`421a61f6be4eba56f26f804e17058afe9e253c23bb32e54cca25bdbebe4b7153`.
+Both frozen preview backends matched the isolated keyed success cases.
+
+The appended original composed record case now compiles. The prepared
+buffer geometry charges the existing 24-byte nullable text member, so
+the emitter and preparation agree on 120 bytes per Package and a
+248-byte inline owner for two slots. The original source and detached
+applications both build in Debug and Release and stop at the confirmed
+checked-bounds discrepancy. Removing the two checked-failure statements
+allows the rest of the original source, including the complete appended
+fixture, to run successfully in all four builds.
+
+The remaining divergence is observable. Preview catches
+`buffer_index_out_of_range` in `catch (Exception)` after the Dict
+restores its prior state. Runtime 2 restores the state and runs
+`finally`, then emits the terminal diagnostic. The same divergence
+occurs in direct buffer access. The [buffer contract](../../buffer_storage.md#dense-storage)
+requires catchable bounds and capacity failures.
+[Composed Core and Wide evidence](/tmp/scpp-r2-dict-text-geometry.lWTYJjOf)
+· [Isolated Dict comparison](/tmp/scpp-r2-tagged-record-dict.JSGe58iA)
