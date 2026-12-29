@@ -3610,6 +3610,36 @@ lowering.
 [Composite baseline](/tmp/scpp-r2-callback-composite-probe.path)
 · [Closure admission audit](/tmp/scpp-r2-lexical-callback-audit.4M49uc2l)
 
+### Combined callback candidate at `9044e2864`
+
+Product `9044e2864f773de94bf00c09680d69dc44071eff` uses the prepared
+callback binding to admit its direct capture-free entry for all six
+shared adapters. It preserves the preexisting admission rules for
+ordinary inline and capturing callbacks. The original complete
+`unified_callbacks` program matched the frozen Preview output with
+the writable and capture-free repairs combined. Both Debug and
+Release passed the six adapter conventions, the by-value owner
+lifetime controls, and the unchanged denied cases. The controls
+verified 64 LLVM modules. The original G03 individual and grouped
+program continue to emit exactly one shared body in each mode.
+[Adapter controls and reproduction](/tmp/scpp-r2-shared-lambda-kinds.ygKchR9f/receipt.md)
+· [Original G03 report](/tmp/scpp-r2-shared-lambda-kinds.ygKchR9f/g03/report.json)
+
+The pinned P01 Regex and Selector originals also matched their
+native references on this compiler. These are focused module
+checks. The unfiltered P01 replay still belongs to the final run.
+[Regex report](/tmp/scpp-r2-shared-lambda-kinds.ygKchR9f/regex/report.json)
+· [Selector report](/tmp/scpp-r2-shared-lambda-kinds.ygKchR9f/selector/report.json)
+
+For this exact dev002 qualification, keep `ctest --preset default
+-j24` and pass `--composition-jobs 24` to the unfiltered installed
+support replay. Each worker owns a complete original program and
+runs Debug and Release in that order. The runner retains all 10,116
+G03 observations and all 116 G04 observations, including the 32
+original denials and their 26 distinct positive controls in both
+modes. Use a fresh replay directory for the new product. Keep the
+prior candidate's completed receipts under its original revision.
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
