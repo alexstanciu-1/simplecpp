@@ -146,3 +146,11 @@ The cross-unit fixture matches ten native traces in detached installed Debug and
 ASan, LSan, and UBSan report zero live blocks on all 23 mixed and 12 dynamic acquisition denials. Late failures across the three mixed detach levels preserve the original field and external mixed copy. Dynamic key-owner and row allocations fail without publishing a partial write through either alias.
 
 Run the exact qualification with `runtime_2/qualification/boxed_json/indexed_field_check.py`.
+
+## Indexed writes through boxed locals
+
+Opt-in materialized v5 also admits plain nested bracket assignments through a prepared local or parameter binding. The same path operation uses the address of the binding. Keys are saved in source order before the RHS, and descent uses the value in that binding after RHS evaluation. An instance-field path instead retains the previously selected holder. Both forms use the existing checked path and mixed or dynamic publication behavior.
+
+The three-source fixture covers PHP reference parameters, C++ mixed and JS dynamic locals, key and RHS rebinding, saving a heap-backed key across RHS mutation, a missing or null intermediate and an RHS failure. Detached Debug and Release match native preview. The failure paths preserve already completed RHS effects while leaving aliased boxes untouched. Warm edit and deletion recovery and the exact prior pins pass. Computed and named writes, append and compound assignment keep their earlier admission.
+
+All 30 mixed and 17 dynamic injected allocation failures leave zero live blocks. A failed late mixed detach preserves the root rebound by the RHS and its independent previous owner. Dynamic leaf growth leaves both old and newly selected aliases unchanged when the store fails. Run the exact local qualification with `runtime_2/qualification/boxed_json/indexed_local_check.py`.

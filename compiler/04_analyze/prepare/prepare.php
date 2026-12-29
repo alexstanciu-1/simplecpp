@@ -454,12 +454,14 @@ final class Preparation
 				$type = $receiver->prepare_collection_borrow();
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 					&& (!$receiver instanceof ast_name_expression || $prepared_root !== null)) {
-					$field = $prepared_root ?? $receiver;
+					$place = $prepared_root ?? $receiver;
+					$local = $place instanceof ast_name_expression && $binding instanceof ast_local_binding;
+					$field = $place instanceof ast_field_expression && !$place->is_dynamic_key()
+						&& ast_index_expression::collection_storage_root($place) === $place
+						&& in_array($place->field_access, [record_access::inline, record_access::checked_inline,
+							record_access::checked_shared, record_access::scoped_shared, record_access::temporary_shared], true);
 					if (!inline_box_type_definition::has_private_materialized() || $statement instanceof ast_computed_member_assignment
-						|| !$field instanceof ast_field_expression || $field->is_dynamic_key()
-						|| ast_index_expression::collection_storage_root($field) !== $field
-						|| !in_array($field->field_access, [record_access::inline, record_access::checked_inline,
-							record_access::checked_shared, record_access::scoped_shared, record_access::temporary_shared], true)) {
+						|| (!$local && !$field)) {
 						throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require a named local, parameter or qualified instance field');
 					}
 				}

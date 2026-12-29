@@ -37,7 +37,7 @@ final class lowered_inline_keyed_box implements lowered_operation
 	}
 }
 
-/** One prepared boxed field path, with stable key snapshots and private child storage. */
+/** One prepared boxed path, with stable key snapshots and private child storage. */
 final class lowered_inline_box_path_store implements lowered_operation
 {
 	/**
@@ -422,7 +422,7 @@ trait Lowered_Boxes
 			else Scalar_Lowering::unsupported($receiver);
 			$receiver = $receiver->receiver;
 		}
-		if ($site::class === ast_index_assignment::class && $root instanceof ast_field_expression && $type instanceof inline_box_type_definition) {
+		if ($site::class === ast_index_assignment::class && $type instanceof inline_box_type_definition) {
 			$saved = [];
 			foreach (array_reverse($keys) as $key) {
 				$saved[] = is_string($key) ? $this->string_literal_slot($key) : $this->hash_key($key);
