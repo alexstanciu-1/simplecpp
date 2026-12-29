@@ -52,7 +52,7 @@ trait Llvm2_Descriptors
 		$record = $this->records[$slot] ?? null;
 		$stem = "@element.forward_$slot";
 		$this->descriptor_types();
-		if ($record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']])) {
+		if ($this->nullable_authored_payload($record)) {
 			$this->requirements->need(Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD);
 			$life = $this->element_ops($slot);
 			$retire = $this->bound_call($life, 'retire');
@@ -199,7 +199,21 @@ define internal i1 $life.replace(ptr %context, ptr %dst, ptr %src) {
 IR;
 		}
 		$trivial = compact_buffer::trivial($slot) || $record?->scalar_union_slot !== null ? 'true' : 'false';
-		$prefix = "%physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial, ptr null, i64 0}";
+		// Guarded leaves reuse the zero-member discard companion for compound rollback.
+		$companion = 'null';
+		if ($this->nullable_authored_payload($record)) {
+			$companion = "$name.companion";
+			$callback = "$life.discard_one";
+			$this->globals[$callback] = <<<IR
+define internal void $callback(ptr %row) {
+  call void $life.discard(ptr null, ptr %row, i64 1)
+  ret void
+}
+
+IR;
+			$this->globals[$companion] = "$companion = private constant {ptr} {ptr $callback}\n";
+		}
+		$prefix = "%physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial, ptr $companion, i64 0}";
 		$value = $integer ? "{%physical, i64, i64} { $prefix, i64 $layout->low, i64 $layout->high }" : $prefix;
 		$this->globals[$name] = "$name = private constant $value\n";
 		return $name;
@@ -302,7 +316,7 @@ IR;
 				return "  call void @element.$range.discard_one(ptr %$action->name)\n";
 			}
 			$record = $this->records[$range] ?? null;
-			return $record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']])
+			return $this->nullable_authored_payload($record)
 				? "  call void {$this->nullable_ops($range)}.discard(ptr %$action->name)\n" : $ordinary;
 		}
 		$label = substr($id, 1);

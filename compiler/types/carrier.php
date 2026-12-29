@@ -640,7 +640,7 @@ final class nullable_record_type_definition extends application_optional_type im
 	/** METHODS */
 	public function storage_facts(): int /** uint32 */
 	{
-		$facts = $this->payload_type->storage_facts();
+		$facts = $this->payload_lifetime();
 		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::OPTIONAL_ELEMENT));
 	}
 
@@ -655,7 +655,7 @@ final class nullable_record_type_definition extends application_optional_type im
 	/** Ordinary assignment must handle both possible states of an existing destination. */
 	public function require_write(ast_node $site, bool $clear): void
 	{
-		$facts = $this->payload_type->storage_facts();
+		$facts = $this->payload_lifetime();
 		if ($clear ? ($facts & Value_Storage::RETIRE) : Value_Storage::can_replace($facts)) return;
 		$operation = $clear ? 'retirement' : 'replacement';
 		throw new diagnostic($site->source(), $site->byte_start(), "Nullable $operation unavailable for " . $this->payload_type->name);
@@ -663,18 +663,18 @@ final class nullable_record_type_definition extends application_optional_type im
 
 	public function supports_copy_assignment(): bool
 	{
-		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_copy_assignment();
+		return Value_Storage::can_replace($this->payload_lifetime()) && parent::supports_copy_assignment();
 	}
 
 	public function supports_move_assignment(): bool
 	{
-		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_move_assignment();
+		return Value_Storage::can_replace($this->payload_lifetime()) && parent::supports_move_assignment();
 	}
 
 	/** The native optional container copies its payload directly and cannot retain raw handles. */
 	public function supports_collection_copy(): bool
 	{
-		$facts = $this->payload_type->storage_facts();
+		$facts = $this->payload_lifetime();
 		return self::reserved_owner($this->payload_type) === null && ($facts & Value_Storage::OPTIONAL_ELEMENT)
 			&& !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
 	}
@@ -682,6 +682,14 @@ final class nullable_record_type_definition extends application_optional_type im
 	public function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return ($negated ? '!' : '') . $this->lower_cpp_presence($value);
+	}
+
+	/** Apply the guarded range proof only to this nullable wrapper. */
+	private function payload_lifetime(): int /** uint32 */
+	{
+		$facts = $this->payload_type->storage_facts();
+		return Element_Provider::nullable_inline_nested_payload($this->payload_type)
+			? $facts | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT : $facts;
 	}
 
 	/** STATIC METHODS */

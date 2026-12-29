@@ -3,19 +3,27 @@
 Doc Status: planning
 
 The qualified nullable inline payload is a struct with a published Element
-lifetime and direct numeric, Boolean or string fields. A presence word guards
-payload operations. Published retirement invokes the authored destructor while
-its fields are live and releases members in reverse declaration order.
-Unpublished range copies release their completed members without invoking
-authored retirement. An absent row owns no payload. A failed replacement
-leaves the live destination unchanged.
+lifetime. Numeric, Boolean, and string members can also appear in
+implicitly constructed nested structs, including children with accessible
+authored destructors. A presence word guards payload operations. Published
+retirement invokes the authored destructor while its fields are live and
+releases members in reverse declaration order. Unpublished range copies
+release their completed members without invoking authored retirement.
+An absent row owns no payload. A failed replacement leaves the live
+destination unchanged.
+
+The prepared stride includes the existing completion words of nested authored
+children. The raw-buffer qualification verifies the same size and alignment
+reported by source layout queries. Compound rollback follows the existing
+zero-member discard companion for a guarded child, including elements owned
+by a completed dense field. Published assignment and retirement continue
+through the ordinary callbacks.
 
 A hash retires published values in insertion order. Reserve and erase move
 surviving values without an additional authored retirement. The forwarded
 layout retains the ordinary width, alignment, acquire and replace operations.
 Its zero-member descriptor carries the one-entry private discard companion
-in the auxiliary table position. Ordinary leaf descriptors have zero members
-and a null table. Compound descriptors have a positive member count and
+in the auxiliary table position. Other leaf descriptors have zero members and a null table. Compound descriptors have a positive member count and
 a member table. The forward descriptor is issued only for a verified guarded
 nullable inline Element with authored cleanup. The existing private-range
 cleanup fact selects the companion for an abstract forwarding snapshot.

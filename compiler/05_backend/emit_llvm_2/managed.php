@@ -40,7 +40,7 @@ IR;
 		if (isset($this->globals[$name])) return $name;
 		if (self::boxed_element_slot($slot)) return $this->boxed_element_ops();
 		$record = $this->records[$slot] ?? null;
-		$discard = $record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']]);
+		$discard = $this->nullable_authored_payload($record);
 		if ($slot === 'nullable_string' || $record?->nullable_element()) {
 			$ops = $this->nullable_ops($slot);
 			$copy = "$ops.assign";

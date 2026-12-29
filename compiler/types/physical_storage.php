@@ -106,8 +106,15 @@ final class Physical_Storage
 		$alignment = 1;
 		// Match the addressable byte used by LLVM 2 for an empty record slot.
 		$bytes = $record->fields === [] ? 1 : 0;
+		$track_subobjects = Generic_Policy::projected_locals() && $type->tracks_struct_subobjects();
+		$completed = 0;
 		foreach ($record->fields as $field) {
-			$child = $this->element($field->type_def(), true);
+			$field_type = $field->type_def();
+			if ($track_subobjects && $field_type instanceof record_type_definition
+				&& ($field_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+				++$completed;
+			}
+			$child = $this->element($field_type, true);
 			if (!$child) return null;
 			[$stride, $align] = $child;
 			$alignment = max($alignment, $align);
@@ -115,6 +122,11 @@ final class Physical_Storage
 			if ($offsets !== null) $offsets[$field->short_name] = $bytes;
 			$bytes += $stride;
 			if ($bytes > Generic_Capabilities::FRAME_BYTES) break;
+		}
+		// Completion words are appended by lowering after the ordinary field layout.
+		if ($completed) {
+			$alignment = max(8, $alignment);
+			$bytes = (($bytes + 7) & -8) + 8 * $completed;
 		}
 		return $this->records[$key] = [($bytes + $alignment - 1) & -$alignment, $alignment];
 	}

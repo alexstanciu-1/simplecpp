@@ -855,7 +855,7 @@ final class Lowered_Declarations
 		$owned_member = false;
 		$has_optional_fields = false;
 		$owned_subobjects = [];
-		$struct_subobjects = $record->kind === record_kind::structure && self::nested_drop_value($type);
+		$struct_subobjects = $type->tracks_struct_subobjects();
 		$ordered_struct = $struct_subobjects && ($type->polymorphic() || ($type->constructor() !== null && !$type->has_deferred_fields()));
 		$inline_subobjects = !$ordered_struct && self::nested_drop_value($type) && $type->supports_inline_layout();
 		$track_subobjects = $record->kind === record_kind::class_type || $struct_subobjects;

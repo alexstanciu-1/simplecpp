@@ -16,12 +16,44 @@ def range_admission(case, build):
         case('nested_managed_nullable_' + name, nested + collection
              + 'if ($value !== null) echo $value->field->text;', out=LONG)
 
-    authored = '''
-        struct Field {public string $text; public function __destruct() {echo $this->text;}}
+    case('nested_authored_nullable_inline_buffer', r'''
+        struct Child {
+            public int $id;
+            public string $text;
+            public function __destruct(){echo "D",$this->id,"|";}
+        }
+        struct Row {public Child $left; public Child $right;}
+        $first Row;
+        $first->left->id = 1;
+        $first->left->text = "first long left heap\0backed text";
+        $first->right->id = 2;
+        $first->right->text = "first long right heap\0backed text";
+        $next Row;
+        $next->left->id = 3;
+        $next->left->text = "second long left heap\0backed text";
+        $next->right->id = 4;
+        $next->right->text = "second long right heap\0backed text";
+        struct Holder {public ?Row $value;}
+        $holder Holder;
+        $holder->value = $first;
+        $buffer buffer<?Row,3>;
+        $none ?Row = null;
+        $buffer->construct_next($none);
+        $buffer->construct_next($holder->value);
+        $buffer->grow_to(6);
+        $buffer->erase(0);
+        $read ?Row = $buffer->read_initialized(0);
+        echo layout_sizeof(Holder),":",layout_alignof(Holder),":",$read->right->id,":",$read->left->text,"|";
+        $holder->value = null;
+        echo "holder|";
+        $buffer->clear();
+        echo "buffer|";
+    ''', out='D2|D1|88:8:2:first long left heap\0backed text|D2|D1|holder|D2|D1|buffer|D2|D1|D4|D3|D2|D1|')
+    build('''
+        struct Field {public string $text; public function __construct() {} public function __destruct() {}}
         struct Row {public Field $field;}
         $value ?Row = null;
-    '''
-    build(authored, reject='Nullable record requires inert backing and active cleanup: Row')
+    ''', reject='Nullable record requires inert backing and active cleanup: Row')
 
     case('nested_managed_without_guarded_range', nested + '''
         $rows vector<Row> = [$row];

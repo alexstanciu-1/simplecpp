@@ -246,6 +246,63 @@ def verify_nested_inline(case, verify_rollback):
     verify_rollback(name, (15, 16, 17, 18, 19), previous, success)
 
 
+    name = 'nullable_authored_children_rollback'
+    success = ('D2|D1|D4|D3|ARM|FIN|2:1D2|D1||end|'
+               'D4|D3|D2|D1|D4|D3|D2|D1|D4|D3|D2|D1|D4|D3|D2|D1|')
+    source = r'''
+        struct Child {
+            public int $id;
+            public string $text;
+            public function __destruct(){echo "D",$this->id,"|";}
+        }
+        struct Row {public Child $left; public Child $right;}
+        $first Row;
+        $first->left->id = 1;
+        $first->left->text = "first long left heap\0backed text";
+        $first->right->id = 2;
+        $first->right->text = "first long right heap\0backed text";
+        $next Row;
+        $next->left->id = 3;
+        $next->left->text = "second long left heap\0backed text";
+        $next->right->id = 4;
+        $next->right->text = "second long right heap\0backed text";
+        struct Holder {public ?Row $value; public string $tail;}
+        $one Holder;
+        $one->value = $first;
+        $one->tail = "often a third allocated string in same row";
+        $two Holder;
+        $two->value = $next;
+        $two->tail = "often a third allocated string in second row";
+        $rows vector<Holder> = [$one,$two];
+        $target vector<Holder>;
+        echo "ARM|";
+        try {
+            $target = $rows;
+        } finally {
+            echo "FIN|", count($target), ":", $rows[0]->value->left->id, "|";
+        }
+        echo "end|";
+    '''
+    case(name, source, out=success)
+    previous = ('D2|D1|D4|D3|ARM|FIN|0:1D2|D1||'
+                'D4|D3|D2|D1|D4|D3|D2|D1|D4|D3|D2|D1|')
+    # One descriptor-managed copy contains a guarded row followed by fallible text.
+    verify_rollback(name, (25, 26, 27, 28, 29, 30, 31), previous, success)
+
+    owner = (source.replace('public ?Row $value', 'public buffer<?Row> $value')
+             .replace('$one->value = $first;', '$one->value->grow_to(1); $one->value->construct_next($first);')
+             .replace('$two->value = $next;', '$two->value->grow_to(1); $two->value->construct_next($next);')
+             .replace('$rows[0]->value->left->id', '$rows[0]->value->read_initialized(0)->left->id'))
+
+    def dense_trace(trace):
+        return trace.replace('ARM|', 'D2|D1|D4|D3|ARM|').replace('1D2|D1||', '1D2|D1|D2|D1||')
+
+    name = 'nullable_authored_children_dense_rollback'
+    case(name, owner, out=dense_trace(success))
+    # A completed dense field still owns a private prefix when its enclosing record fails.
+    verify_rollback(name, tuple(range(35, 44)), dense_trace(previous), dense_trace(success))
+
+
 def verify_reserved_text_range(case, build, verify_rollback):
     source_text = 'prefix\0this value must be copied through heap storage'
     case('nullable_text_vector_range', r'''

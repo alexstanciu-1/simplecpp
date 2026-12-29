@@ -270,7 +270,7 @@ value.copy:
   %value.ok = call i1 @sparse.acquire_member(ptr %layout, ptr %row, ptr %value, i64 1)
   br i1 %value.ok, label %publish.row, label %rollback
 rollback:
-  call void @compound.fields(ptr %layout, ptr %row, i64 1, i1 false)
+  call void @compound.fields(ptr %layout, ptr %row, i64 1, i1 false, i1 false)
   br label %failed
 failed:
   ret i64 $oom

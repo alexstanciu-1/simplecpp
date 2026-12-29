@@ -261,7 +261,7 @@ IR;
 		$type = $this->record_type($record);
 		$descriptor = $this->physical_descriptor("element_$payload");
 		$retire = $this->bound_call($descriptor, 'retire');
-		$authored = isset($this->function->destructors[$payload]);
+		$authored = $this->nullable_authored_payload($record);
 		$release = $authored ? "$name.release" : "$name.drop";
 		$policy = $authored ? ', i1 %published' : '';
 		$drop = !$authored ? '' : <<<IR
@@ -278,7 +278,7 @@ IR;
 		$dispose = !$authored ? '' : <<<IR
   br i1 %published, label %authored, label %discard
 discard:
-  call void @compound.retire(ptr $descriptor, ptr %payload, i64 1)
+  call void @compound.discard(ptr $descriptor, ptr %payload, i64 1)
   br label %done
 authored:
 

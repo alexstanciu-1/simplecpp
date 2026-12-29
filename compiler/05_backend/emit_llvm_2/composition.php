@@ -15,6 +15,14 @@ trait Llvm2_Composition
 	/** @var array<string,string> Constant descriptor to statically known range operation family. */
 	private array $operations_by_descriptor = [];
 
+	/** Qualified guarded leaves can release unpublished backing without authored calls. */
+	private function nullable_authored_payload(?lowered_layout $record): bool
+	{
+		if (!$record?->nullable_inline_element) return false;
+		$payload = $record->fields['payload'];
+		return isset($this->function->destructors[$payload]) || $this->records[$payload]->subobject_drops !== [];
+	}
+
 	private function descriptor_types(): void
 	{
 		$this->globals['descriptor'] = "%physical = type {i64,i64,ptr,ptr,ptr,i1,ptr,i64}\n%member = type {i64,ptr,i1}\n";
@@ -177,7 +185,7 @@ IR;
 		$scratch = $this->scratch_storage();
 		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR
-define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %members_only) {
+define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %members_only, i1 %unpublished) {
 entry:
   %tab = getelementptr %physical, ptr %ctx, i32 0, i32 6
   %fields = load ptr, ptr %tab
@@ -196,12 +204,21 @@ drop:
   %slot = getelementptr i8, ptr %row, i64 %off
   br i1 %dense, label %owner, label %direct
 owner:
+  br i1 %unpublished, label %owner_discard, label %owner_retire
+owner_discard:
+  %owner.view = call {ptr,i64,i64} $dense.view(ptr %child, ptr %slot)
+  %owner.data = extractvalue {ptr,i64,i64} %owner.view, 0
+  %owner.count = extractvalue {ptr,i64,i64} %owner.view, 1
+  call void @compound.discard(ptr %child, ptr %owner.data, i64 %owner.count)
+  call void $dense.publish(ptr %child, ptr %slot, i64 0)
+  br label %owner_retire
+owner_retire:
   call void $dense.drop(ptr %child, ptr %slot)
   br label %next
 direct:
   br i1 %members_only, label %discard, label %retire
 discard:
-  call void @compound.release_members(ptr %child, ptr %slot)
+  call void @compound.release_members(ptr %child, ptr %slot, i1 %unpublished)
   br label %next
 retire:
   %addr = getelementptr %physical, ptr %child, i32 0, i32 3
@@ -213,13 +230,24 @@ next:
 done:
   ret void
 }
-define internal void @compound.release_members(ptr %ctx, ptr %row) {
+define internal void @compound.release_members(ptr %ctx, ptr %row, i1 %unpublished) {
   %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
   %n = load i64, ptr %np
   %leaf = icmp eq i64 %n, 0
-  br i1 %leaf, label %retire, label %fields
+  br i1 %leaf, label %guard, label %fields
 fields:
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 true)
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 true, i1 %unpublished)
+  ret void
+guard:
+  br i1 %unpublished, label %companion, label %retire
+companion:
+  %tab = getelementptr %physical, ptr %ctx, i32 0, i32 6
+  %private = load ptr, ptr %tab
+  %has = icmp ne ptr %private, null
+  br i1 %has, label %discard, label %retire
+discard:
+  %fn = load ptr, ptr %private
+  call void %fn(ptr %row)
   ret void
 retire:
   %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
@@ -242,14 +270,21 @@ entry:
   %n = load i64, ptr %np
   br label %test
 test:
-  %left = phi i64 [%count, %entry], [%i, %drop]
+  %left = phi i64 [%count, %entry], [%i, %next]
   %empty = icmp eq i64 %left, 0
   br i1 %empty, label %done, label %drop
 drop:
   %i = sub nuw i64 %left, 1
   %off = mul nuw i64 %i, %width
   %row = getelementptr i8, ptr %base, i64 %off
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 %members_only)
+  br i1 %members_only, label %discard, label %retire
+discard:
+  call void @compound.release_members(ptr %ctx, ptr %row, i1 true)
+  br label %next
+retire:
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 false, i1 false)
+  br label %next
+next:
   br label %test
 done:
   ret void
@@ -314,7 +349,7 @@ advance:
   %next = add nuw i64 %i, 1
   br label %rows
 fail:
-  call void @compound.fields(ptr %ctx, ptr %row, i64 %j, i1 true)
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %j, i1 true, i1 true)
   call void @compound.discard(ptr %ctx, ptr %dst, i64 %i)
   ret i1 false
 done:
@@ -347,7 +382,7 @@ acquire:
 commit:
   br i1 %assigning, label %assign, label %retire
 assign:
-  call void @compound.release_members(ptr %ctx, ptr %dst)
+  call void @compound.release_members(ptr %ctx, ptr %dst, i1 false)
   br label %publish
 retire:
   %r = getelementptr %physical, ptr %ctx, i32 0, i32 3

@@ -642,6 +642,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->storage;
 	}
 
+	/** A composed struct records completion of each direct authored subobject. */
+	public function tracks_struct_subobjects(): bool
+	{
+		return $this->declaration->kind === record_kind::structure && ($this->storage & Value_Storage::NESTED_DROP) !== 0;
+	}
+
 	/** Abstract bases contribute subobject storage but cannot be standalone values. */
 	public function supports_storage(): bool
 	{
@@ -703,7 +709,8 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	public function require_carrier_storage(ast_node $site): void
 	{
-		if ($this->layout_ready() && !$this->supports_carrier_storage()) {
+		if ($this->layout_ready() && !$this->supports_carrier_storage()
+			&& !Element_Provider::nullable_inline_nested_payload($this)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires inert backing and active cleanup: ' . $this->name);
 		}
 	}
