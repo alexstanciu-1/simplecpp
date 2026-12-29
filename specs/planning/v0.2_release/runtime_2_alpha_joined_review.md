@@ -2753,6 +2753,26 @@ affected release gate replay still need exact-candidate evidence.
 [Form qualifier](../../../runtime_2/qualification/form_query/check.py) ·
 [Query qualifier](../../../runtime_2/qualification/query/check.py)
 
+
+## Focused R02 installed executor replay
+
+On the corrected Core SDK at compiler `3038b78c232d94bce22050ea78b14adf0e47b0c2`,
+process-tree traces cover cold build, no-op, provider edit, rejection, restore,
+and fresh equivalent in Debug and Release. The cold application compiles
+five LLVM IR units and links once. An unchanged build issues only a Clang
+link-plan query. Editing one source recompiles only that unit and relinks.
+Rejected source invokes no native tools and preserves the previous
+executable, manifest, timestamps, and selected build generation. Restoring
+the original source reuses its objects and relinks. The recovered LLVM IR
+and executable match the fresh build byte for byte in each mode.
+
+Every observed compiler job either accepts IR or links objects. There are
+no application C++ translation units, headers, frontend commands, object
+files, adapters, or fallback. Both executables link only libc. The focused
+probe demonstrates the actual compiler invocations for an ordinary installed
+Core application. The broader retained frontend and independent-provider
+release inventories remain open.
+
 ## Remaining Alpha gates
 
 - Complete the agreed Simple C++ selector catalog path, including ordinary
