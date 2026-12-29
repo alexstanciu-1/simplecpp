@@ -161,3 +161,64 @@ a distinct subset. Completing RT1 still needs source and generator
 provenance for the remaining members, selected native and external service
 maps across representative installed applications, and reverse-import
 checks across the remaining migrated core and each retained exception.
+
+## Composed form and query link attribution
+
+The focused Wide replay at `c8b76ce74547231b6ab5f8162f9686779419f6c8`
+used a private SDK copy with 340 verified staged compiler inputs and
+inventory identity
+`0183288770dc744bf35a27d360584dd81ba2197b323ca1e979d433c0aa8ad59d`.
+It ran under the existing isolated `/usr` dependency view with the SDK's
+form and query source directories and the query publication source parked.
+The existing [detached form/query witness](../../../runtime_2/qualification/form_query/check.py)
+publishes a `recode` library that calls `parse_str` and `http_build_query`.
+It builds the installed client with that library's source parked. The
+direct companion uses the same caller and function in two application
+source units with `export` removed for the local function. A literal
+control retains the same profile and output bytes. All variants match
+PHP's `a%5Bx%5D=long+value&b=one+two` with an empty stderr.
+
+| Provider | Publication | Archive |
+| --- | --- | --- |
+| Form | `fc61973c55644192f570b6a06b83a712921551b7b87f03c1cad36180b85ac8f2` | `02f400a42ef3c054a93be5ac5f3745319666a9eafafa54c433ef4d16df769105` |
+| Query | `2d17e334082dd9e00d036804435113b457dfde8c1bfed9858dadc7549f040f31` | `6eefc5a6db089fcae25e9e5ffdf88828eee4fc367e67f4c8dd4e25e98fb34f7e` |
+
+The direct client passes the installed fields, form and query archives to
+the linker. In both build modes the link map extracts two of the three
+form members and five of the six query members, contributing 10 and 50
+strong global text definitions respectively. It extracts zero fields
+members. The control passes only the fields archive and extracts zero
+archive members. In each mode the detached client extracts one `recode`
+member plus the same form and query members from the detached package's
+byte-identical archive copies. Fields appears twice by path in the
+detached link plan and contributes zero members there as well.
+
+The direct application's `recode` object imports the form `parse_form`
+export and the query `fields\query_mixed` export. The detached `recode`
+archive member has the same import edge. Form's parser (`03d4faca`) pulls
+in its vector append specialization. Query's mixed entry (`464ba97b`)
+pulls in URL encoding (`d8f17a41`), float text (`a800b862`), integer keys
+(`8427aa52`) and its own vector append specialization. The selected form
+members import 11 SDK text operations, including `decode_form`. The
+selected query members import seven, including `format_query_binary64`.
+That float formatter is supplied by generated SDK text even though this
+input contains strings only. These are object references and may include
+unexecuted operations.
+
+The generated SDK text and collection objects have only libc imports.
+The generated application entry has a separate weak cleanup reference to
+`root.error.finish`. Both providers define it, and the final link map
+attributes its definition to the form parser in all composed cases. The
+optional `foreign.error.finish` is weak and remains unresolved. There is
+no direct import of a form or query symbol from the generated SDK text or
+collection objects in this witness.
+
+The same GNU ld map method as the fields witness was used. The recorded
+Clang argument vectors show five application IR compilations for direct
+composition and four for the nonusing or detached application in each
+mode. Producer compiles for the detached library also use IR. All six
+application manifests exclude native support sources, helper calls,
+bindings and fallback adapters. The executables list libc as their only
+direct dynamic dependency. This adds one composed service-free witness.
+The remaining migrated core and representative clients of native or
+external services still need selected-link and reverse-import coverage.
