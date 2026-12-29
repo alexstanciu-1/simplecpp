@@ -319,6 +319,54 @@ def verify_reserved_scalar_children(case, build, verify_rollback):
           reject='Unavailable experimental buffer layout')
 
 
+def verify_reserved_nested_hash_value(case, build, verify_rollback):
+    case('nullable_outer_hash_with_nullable_hash_values', r'''
+        $present ?hash<?hash<string,string>,string> = null;
+        echo isset($present), "|";
+        $inner hash<string,string> = ["key"=>"original heap text with counted\0bytes"];
+        $empty_inner hash<string,string>;
+        $outer hash<?hash<string,string>,string> = ["absent"=>null, "empty"=>$empty_inner, "present"=>$inner];
+        $present = $outer;
+        $copy ?hash<?hash<string,string>,string> = $present;
+        echo isset($copy["absent"]), ":", isset($copy["empty"]), ":", count($copy["empty"]), "|";
+
+        $fresh hash<string,string> = ["key"=>"new heap-backed replacement text"];
+        $present["absent"] = $fresh;
+        $present["present"] = null;
+        $outer->clear();
+        $inner->clear();
+        echo $present["absent"]["key"], ":", isset($present["present"]), "|";
+        $present = null;
+        echo isset($present), ":", $copy["present"]["key"], "|";
+        $copy = null;
+        echo isset($copy);
+    ''', out='false|false:true:0|new heap-backed replacement text:false|false:'
+             'original heap text with counted\0bytes|false')
+
+    name = 'nullable_outer_hash_with_nullable_hash_value_rollback'
+    case(name, '''
+        $first hash<string,string> = ["key"=>"original nested heap text"];
+        $later hash<string,string> = ["key"=>"replacement nested heap text"];
+        $old hash<?hash<string,string>,string> = ["keep"=>$first];
+        $new hash<?hash<string,string>,string> = ["keep"=>$later, "absent"=>null];
+        $target ?hash<?hash<string,string>,string> = $old;
+        $source ?hash<?hash<string,string>,string> = $new;
+        echo "armed|";
+        try {
+            $target = $source;
+        } finally {
+            echo count($target), ":", $target["keep"]["key"], "|", $source["keep"]["key"];
+        }
+    ''', out='armed|2:replacement nested heap text|replacement nested heap text')
+    # Deny each acquisition while copying the two nested presence states.
+    verify_rollback(name, range(71, 80), 'armed|1:original nested heap text|replacement nested heap text',
+                    'armed|2:replacement nested heap text|replacement nested heap text')
+
+    for shape in ('hash<?hash<string,string>,int>', 'hash<?hash<string,byte>,string>'):
+        build(f'$source {shape}; $owner ?{shape} = $source;',
+              reject='Nullable hash element lifetime is outside the compact pilot')
+
+
 def verify_reserved_identity_keys(case, build, verify_rollback):
     case('nullable_hash_identity_key_lifetime', '''
 class Key {

@@ -718,8 +718,12 @@ final class nullable_record_type_definition extends application_optional_type im
 		}
 		// In both canonical collections the first argument is the stored value.
 		$value = $arguments[0] ?? null;
+		$nested_hash_value = ($layout['payload'] ?? null) === 'hash' && $key === type_string::instance()
+			&& $value instanceof self
+			&& $value->payload_type->application?->arguments === [type_string::instance(), type_string::instance()]
+			&& Element_Provider::nullable_reserved_element($value);
 		if ((($layout['shared_value'] ?? false) && $value instanceof shared_record_type_definition)
-			|| ($layout !== null && self::qualified_scalar_value($value))) {
+			|| ($layout !== null && self::qualified_scalar_value($value)) || $nested_hash_value) {
 			$arguments = array_slice($arguments, 1);
 		}
 		return array_all($arguments, self::reserved_owner_child(...));

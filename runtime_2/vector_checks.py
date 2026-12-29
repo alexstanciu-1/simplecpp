@@ -93,9 +93,11 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         mixed_authored_rows(case, root)
         from nullable_hash_checks import verify as nullable_hashes, verify_reserved_int_hash_range, verify_reserved_scalar_children
         from nullable_hash_checks import verify_reentrant_hash_replacement, verify_reserved_identity_keys
+        from nullable_hash_checks import verify_reserved_nested_hash_value
         nullable_hashes(case,verify_ir,inject,work,root,module,check,build)
         verify_reserved_int_hash_range(case, build, verify_rollback)
         verify_reserved_scalar_children(case, build, verify_rollback)
+        verify_reserved_nested_hash_value(case, build, verify_rollback)
         verify_reentrant_hash_replacement(case, verify_rollback)
         verify_reserved_identity_keys(case, build, verify_rollback)
         copied_text(case,verify_ir,inject,build)
