@@ -173,3 +173,33 @@ startup retry with each thread joined once.
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·
 [Focused reductions and build results](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/probes.jsonl)
+
+## Joined replay at ca3f76064
+
+The relocated, attested Wide SDK matched all eight original build-mode
+observations and ten executions. Debug and Release ran unchanged
+`integer_control`, `void_never`, `generator_finally`, and `async_delivery`.
+The original generator's bounds-error case retained its stdout and
+diagnostic as specified by the oracle. Both generator executables
+linked the installed Fields archive. Both async executables linked
+Fields and the cooperative archive
+`4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+The standalone programs required only libc at runtime.
+
+The same Wide stage passed the instrumented wait qualifier in both
+modes. The measured real suspension and interrupted wait match the
+Preview outputs and remainder sequence. Permanent host failure uses
+the installed checked wait error, retires the canceled frames, and
+preserves the prior result in the standalone and nested text cases.
+The H03 row still reports `partial` because its source replay omits
+that separate host instrumentation and worker startup/retirement.
+
+```sh
+python3 -B runtime_2/qualification/support_replay.py "$WORK/h03" \
+  --core "$CORE" --wide "$WIDE" --revision "$REVISION" --row H03
+python3 -B runtime_2/qualification/authored_scheduler/check_wait_modes.py \
+  "$PREVIEW" "$WIDE" --work "$WORK/wait"
+```
+
+[Original installed replay](/tmp/scpp-r2-h03-joined-replay.cUP3Hf2g/h03/report.json)
+· [Measured wait cases](/tmp/scpp-r2-h03-joined-replay.cUP3Hf2g/wait.log)
