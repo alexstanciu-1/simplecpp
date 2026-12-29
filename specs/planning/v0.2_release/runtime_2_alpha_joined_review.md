@@ -4531,6 +4531,41 @@ The original PCRE2 engine archive remains pinned.
 [Fresh stage attestation](/tmp/scpp-r2-alpha-inline-review.5TKsqNZ3/receiver/stage-attestation.json)
 · [Archive interface comparison](/tmp/scpp-r2-alpha-inline-review.5TKsqNZ3/archive-interface-delta.json)
 
+### Optimized candidate functional result
+
+Product `555d1f4a6c5a213015e428ca84e16c527238997e` passed the full
+dev002 qualification with qualifier
+`10732fcd9fbb2b1d13fcfbdbb9e4f5e591cfb46d`. The qualifier combines
+the reviewed test checkout and the optimized product so the receiver can
+verify its ancestry. The independent receiver and installed attestations
+agree. The Core archive SHA-256 is
+`fef8d320b21a4c0bf3b4f07f3a7ef510eb6f629be747d2bf774d1e70365a1bf1`
+and the Wide archive SHA-256 is
+`75bdb26b4e0fe5ef9c613be225b268cedad66e61700956bfd8501d512def8256`.
+Both dev002 repacks reproduced the WSL downloads byte for byte.
+
+All 992 default CTests and all 19 support rows passed. The sealed
+support report SHA-256 is
+`2297981e28d1fe382a92993b78559db22945151250387393e8273efbc8c07655`.
+G03 matched 10,116 observations and independently reproduced the reviewed
+ABI fingerprint in both modes. Its application plan inventory contains
+5,740 shared and zero concrete plans per mode. G04 passed 116 checks and
+G05 passed all six installed export checks. P01 passed 353 observations,
+including 290 independent Preview comparisons. E01 passed 1,800 counted
+and 20 targeted allocation denials. E06 passed five instrumented clients
+in each build mode.
+
+Strict RT1, both relocated distributions and switch rehearsals, both
+retained Wide and weak-identity modes, R04 workers and frontend isolation
+passed. The R04 receipts confirm both wait policies, retry after a denied
+second startup, submission-order failure, single retirement, and prior
+destination preservation when result allocation fails after join.
+[Sealed functional report](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/vector-inlinehint-prototype/qualification-final/evidence/terminal/installed-evidence/full-support/report.json)
+· [Independent functional audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-555d-functional-audit.json)
+· [Independent ABI audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-555d-composition-audit.json)
+· [Independent rollback audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-555d-switch-audit.json)
+· [Independent R04 lifecycle audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-555d-r04-terminal-audit.json)
+
 ### Earlier optimization controls
 
 The user accepted material regressions that survive optimization, with
