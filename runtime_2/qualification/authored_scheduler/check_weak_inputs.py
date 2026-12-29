@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
-from check_installed import ROOT, installed_build, run
+from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 OPERAND_FAILED = b'arg|D3|operand|delivery:42:7|D7|'
@@ -78,7 +78,7 @@ def verify(sdk, work, natives):
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
         assert not any(manifest[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls'))
         assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
-        archive, = map(Path, manifest['link_inputs'])
+        archive = check_cooperative_links(manifest, sdk)
         archives.add(archive)
         verify_plan(generated, manifest)
         print(f'{profile}: direct and relayed weak input preserves expiry and releases its control.', flush=True)

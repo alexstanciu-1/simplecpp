@@ -2382,6 +2382,32 @@ operand, so the readonly call is an installed control. ASan and UBSan passed
 and 28 complete prior-destination traces. Leak detection was disabled.
 [Installed generic export qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
 
+
+`1b0cbba81` enables ordinary checked sparse `foreach` over the installed
+source provider. At joined `59e92c8fe`, the fresh relocated boxed SDK selects
+sparse publication `c4a7b86df57326c13761f15fcc096fb577f42d2fb01d16d116d13ec234ac0b7e`.
+Both installed build modes match six cross-unit native cases for by-value
+snapshot, aliased removal and slot reuse, growth, reset, loop control and
+checked delivery. LLVM uses the prepared frame-independent loop, current
+extent and progress checks, and checked key/value projection. ASan and UBSan
+passed seven snapshot and five aliased-mutation allocation denials per mode
+with zero counted live allocations. Leak detection was disabled. A damaged
+provider preserves both warm products. Exact const-reference method
+admission and detached sparse publication remain separate gaps.
+[Synchronous sparse qualifier](../../../runtime_2/qualification/sparse/check_synchronous.py)
+
+At `59e92c8fe`, private cooperative producers can take by-value weak
+observers through the caller's existing guarded staging slot. Frame creation
+moves the existing weak count after allocation and frame cleanup clears the
+slot before releasing it. Both installed modes match native C++ and LLVM 1
+in ten direct and relayed cases, including expiry before resume, sibling
+reassignment or throw and replacement through `finally`. Eight permanent
+wait failures and three targeted frame allocation denials per build leave
+zero tracked live allocations. The scheduler archive and ordinary argument
+ABI remain unchanged.
+[Weak input qualifier](../../../runtime_2/qualification/authored_scheduler/check_weak_inputs.py) ·
+[Remaining cooperative inputs](../runtime_2_cooperative_input_audit.md)
+
 ## Alpha selector compatibility decision
 
 Alpha supports selector catalog consumers written in Simple C++ and built
@@ -2410,7 +2436,7 @@ archive rejection and restoration passed at the same pin.
 | Simple C++ selector capability | Alpha evidence and remaining work |
 | --- | --- |
 | Catalog publication | The Customer witness uses ordinary installed archive publication and an internal qualification generator. Qualify the normal manifest generator lifecycle and artifact recovery with an unchanged selector source. |
-| Selected decode | Customer strings, integers, Boolean, objects and ordered arrays are covered. Qualify other schema shapes, nullable selected fields and typed projection access. |
+| Selected decode | Customer strings, integers, Boolean, objects and ordered arrays are covered. The shallow invoice witness adds omitted versus null scalar and singular owner fields. Other schema shapes and typed projection access remain open. |
 | Selected encode | Detached Customer encode matched three preview cases, including empty sequences, nested records, record order and embedded NUL. The typed encoder works inside the library. Nominal archive signatures and remaining shapes still need coverage. |
 | Typed traversal | Match selector order and occurrence identity for repeated owners. Qualify the Simple C++ callback and lifetime contract. |
 | Row binding | Match parent and element indices, retained scalar values and rollback of rows, cells and sequences on failure. |
@@ -2429,6 +2455,20 @@ primary archive `894591210f1610db8bd7de87ed4a6d4a950cd06891cdf2ff5e5077677fde90a
 The existing manifest hook still rejects library roots. A separate scratch
 admission experiment passed reuse, selector edits, rollback and restoration.
 [Selected-encode qualification](../../../runtime_2/qualification/selector_customer/README.md)
+
+
+The shallow invoice qualifier at `2b2b5a7de` builds an ordinary detached
+Simple C++ archive from the unchanged `InvoiceData::{*}` selection. Joined
+Debug and Release match ten selected outputs and twelve checked failures
+against native preview. The witness distinguishes omitted keys, explicit
+null, integer zero, empty and counted NUL text, and a present owner yielding
+an empty projected object. Both modes use publication
+`27359ffb35d93707578512d759d3f57a9619b2e740abe43125a3edc423e382bf`, main archive
+`76f49409b4643fa2698527a371cdeca53543c9558d6d7657f92dcbb0615a38a5`.
+The ordinary publisher still rejects the tested typed `result<CustomerSelection0>`
+export. The qualification generator and stock ordinary publication continue
+serving the boxed projection witness.
+[Nullable invoice qualifier](../../../runtime_2/qualification/selector_customer/invoice_check.py)
 
 ## Filesystem and MySQLi consolidation
 
@@ -2505,7 +2545,9 @@ The frozen `55ebbb744` SDK rejects a `db_execute` observation on a statement
 that later binds retained slots. The compiler reports `Bound owner must stay
 confined without aliases of unproven lifetime` before linking the application.
 The requested one-statement immediate, retained, immediate sequence therefore
-has a frozen acceptance failure. The underlying Connector/C archive remains
+has a frozen acceptance failure in Debug and Release. The immediate-only
+and retained-only controls each pass on the same frozen SDK in both modes
+using a private MariaDB socket. The underlying Connector/C archive remains
 `27d488928d7bad53cbc815de07339073752cf804668627af27a6a154422e3b59` at publication
 `3c5c61781635720b0aa9db48940aafb917b74ca52175df6ebe283d77eaf9a288`. The frozen
 catalog digest is `b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
