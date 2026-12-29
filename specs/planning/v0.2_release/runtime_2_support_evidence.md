@@ -804,3 +804,16 @@ instrumented LLVM. A forced capture allocation failure cleaned up without
 opening the frame. The unchanged H02 ownership corpus reaches
 `checked_frame_replacement` at line 286 in each mode.
 [Installed and frozen comparator evidence](/tmp/scpp-r2-h02-controlled-owner-cursor.cMOEs60G)
+
+### Checked cursor frame replacement
+
+The installed Wide stage at joined `347456667` matched all 342 compiler
+inputs. Both modes passed present replacement after caller rebind, absent
+required replacement, optional null, construction failure, and warm and
+fresh recovery. The persistent frame keeps the prior owner live until the
+staged replacement succeeds. On failure the producer finalizer runs
+before retiring that owner once. The existing public owner and cursor
+layouts apply. The unchanged ownership corpus now reaches
+`frame_lock_value` at line 452.
+[Joined replay](/tmp/scpp-r2-alpha-347.re6NFvck)
+· [Frozen comparisons and sanitizer logs](/tmp/scpp-r2-h02-checked-frame-replace.14LUYZK6)
