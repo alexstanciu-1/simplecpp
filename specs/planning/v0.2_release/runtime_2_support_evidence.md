@@ -29,7 +29,7 @@ below keep the pins in their linked reports.
 | E02 | Core `scpp check` on the existing Element driver's `struct Token {public int $id;}` and `buffer<unique<Token>>`, `vector<unique<Token>>`, and `hash<unique<Token>,int>` rejected all three with `Element requires Copyable`. These are preparation denials. | Retain the three source diagnostics in the installed report. |
 | E03 | Core rejects `$n int16=3;` without the numeric import and accepts it with the import. A parameter `const json_document &$handle` or `const json_pull_reader &$handle` is unknown in Core and in Wide without an import. Both are admitted with the Wide JSON import. The probes only check declarations. [Numeric execution control](../../../runtime_2/qualification/numeric_transport/check.py). | Retain the Core and Wide import pairs and their different numeric and JSON diagnostic wording. The Core JSON catalog lacks the Wide document and pull-reader companions. |
 | E04 | Byte limit and cross-unit layout recovery passed. The original managed budget witness still rejects the inline `Problem` buffer before budget admission, and the oversized `SharedSlots` control hits a range-lifetime gate. [Element boundaries replay](#installed-element-admission-and-budget-boundaries) | Restore the positive managed owners and the expected oversized diagnostics. Compare actual lowering-owned storage. |
-| E05 | The four dense Core groups, the original source `SparseProbe<string,string>` direct methods, the original nested `SparseProbe<string,int>` field and integer checked traversal passed the [focused E05 replay](#joined-nested-sparse-field). The integer detached archive passed its separate receipt replay. | Finish the HashKey and access comparisons for the published row. |
+| E05 | The [focused installed replay](#published-e05-key-and-access-replay) passed the nested Element, HashKey and access witnesses, including the original managed sparse source cases. The separate detached receipt replay covers `SparseProbe<int,int>`. | Replay the row on the frozen promotion candidate. |
 | E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
 | H01 | [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) covers six exact checked carrier/unwind oracles and 37 nullable-place traces in both installed builds. [Numeric transport](../../../runtime_2/qualification/numeric_transport/check.py) covers the exact narrow/opaque cases. | Attach the remaining operator, peer and checked write cases from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). |
 | H02 | The same [installed carrier and place replay](../../../runtime_2/qualification/r01_fixtures.py), [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py), and [detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) cover cross-unit effects, aliasing, staged assignment and cleanup. | Attach the remaining global/record/owner cases and generated destination/alias states from the [horizontal source oracle](../../../compiler/tests/compiler_capabilities/release/horizontal.php). |
@@ -674,3 +674,48 @@ is also denied while its scalar-only control passes. The original
 pass the original move witness, including mutation through the preserved
 alias. Installed `mixed` preserves copy-on-write in the matched move
 control. [H02 installed and frozen evidence](/tmp/scpp-r2-h02-source-replay.kINbZ1io)
+
+### Published E05 key and access replay
+
+The E05 table requires nested record and collection traversal on Core, with
+Element, HashKey and access grants. Against compiler revision `114778aca`,
+the [Core row report](/tmp/scpp-r2-e05-published-core/report.json) passed
+42 observations in the installed Debug and Release modes. Replaying the same
+route as a supplemental [Wide control](/tmp/scpp-r2-e05-published-wide/report.json)
+also passed all 42. Each stage matched 342 compiler inputs at digest
+`b878c4245ff007a0c242da99439ab503493b92a4287ee8a68a4877a9805c7046`,
+and the input attestations were unchanged after the runs.
+
+- The original dense Element groups and the unchanged behavior of
+  [sharing.phs](../../../compiler/tests/compiler_capabilities/release/sharing.phs)
+  and split-unit [owned.phs](../../../compiler/tests/compiler_capabilities/release/owned.phs)
+  cover managed nested copies, forwarded and repeated key binders,
+  embedded NULs, readonly observation and writable traversal. The
+  owned fixture also preserves the original checked bounds outcome.
+  A nested vector keyed by a shared object retains its independent
+  element copy and finds the original key by allocation identity
+  after the object's payload changes.
+- Eleven compile denials per mode cover the missing concrete and symbolic
+  key policies, incorrectly typed keyed read, write, presence and
+  coalescing, writes through readonly vector, hash and nested borrows,
+  and direct access to private vector or sparse storage. Each requires a
+  source-located primary diagnostic and leaves no fresh executable.
+- The [whole original sparse client](/tmp/scpp-r2-e05-full-original/report.json)
+  also passed in Core Debug and Release through the ordinary source provider,
+  with `rt2/exercise.inc` in its own unit. The E05 route separately keeps
+  the original managed string/string direct-method and nested string/int
+  field controls at source receipt
+  `c4a7b86df57326c13761f15fcc096fb577f42d2fb01d16d116d13ec234ac0b7e`.
+- The approved detached archive receipt
+  `6b9ff41f528d50faa4027d9d9c0224b1f2965ae613eb45504e257dde3f2c1035`
+  covers the integer pair. Nine synchronous and four generator traces per
+  mode pass with publisher and provider source removed. Mismatched
+  receipts and archive damage preserve the warm executable and manifest,
+  and restoring the receipt recovers the same program. The receipt denies
+  managed specializations. The managed sparse cases above use source
+  publication. The preview [archive driver](../../../compiler/tests/compiler_capabilities/rt2/installed.py)
+  also contains managed-shape archive cases. Extending the Runtime 2
+  detached receipt to those shapes would require a separately agreed ABI.
+
+These focused passes are local WSL evidence. Promotion still requires
+replay at the frozen joined pin.
