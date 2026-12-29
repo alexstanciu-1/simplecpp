@@ -6050,8 +6050,12 @@ final class Preparation
 			$nullable_int_filter = $standard === 'vector' && $element === type_nullable_int64::instance()
 				&& $callback instanceof ast_callable_reference
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
+			$identity_filter = $key instanceof shared_record_type_definition && $key->required
+				&& $key->payload->declaration->kind === record_kind::class_type && $element === type_int64::instance()
+				&& $callback instanceof ast_callable_reference
+				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::keyed_filter], true);
 			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
-				|| ($key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
+				|| (!$identity_filter && $key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
 				|| (!$nullable_int_filter && !self::runtime_scalar_transform_element($element))) {
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}

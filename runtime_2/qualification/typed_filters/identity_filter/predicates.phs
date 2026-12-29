@@ -1,0 +1,25 @@
+class Key { public int $field = 8; }
+
+function add_key(hash<int,Key> &$items, int $value):weak<Key> {
+    $key = new Key();
+    $items[$key] = $value;
+    return weak($key);
+}
+
+function keep_positive(int $value):bool {
+    echo "visit:", $value, "|";
+    $keep = $value > 0;
+    $value = -1;
+    return $keep;
+}
+
+function stop_on_zero(int $value):bool {
+    echo "visit:", $value, "|";
+    if ($value === 0) throw new Exception("stop");
+    return true;
+}
+
+function keep_for_growth(int $value):bool {
+    echo "keep|";
+    return true;
+}

@@ -1,0 +1,59 @@
+function verify_identity(const hash<int,Key> &$items, weak<Key> $first, weak<Key> $last):bool {
+    $a = lock($first);
+    $b = lock($last);
+    if ($a === null || $b === null || count($items) !== 2) return false;
+    $seen = 0;
+    foreach ($items as $key => $value) {
+        if ($value !== 9 || $items[$key] !== 9 || $key->field !== 8 || $key !== ($seen === 0 ? $a : $b)) return false;
+        $seen += 1;
+    }
+    return $seen === 2;
+}
+
+function observe_replacement():void {
+    $prior hash<int,Key>;
+    $old = add_key($prior, 7);
+    $input hash<int,Key>;
+    for ($i = 0; $i < 9; $i++) { add_key($input, $i); }
+    echo "arm|";
+    try {
+        $prior = keyed_filter($input, keep_for_growth(...));
+        echo "commit|";
+    } finally {
+        $existing = lock($old);
+        $saved = -1;
+        foreach ($prior as $key => $value) {
+            if ($key === $existing) { $saved = $value; break; }
+        }
+        echo "state:", count($prior), ":", $existing !== null, ":", $saved, "|";
+    }
+}
+
+if (cli_argc() > 1) { observe_replacement(); return 0; }
+
+$input hash<int,Key>;
+$first = add_key($input, 9);
+$middle = add_key($input, 0);
+$last = add_key($input, 9);
+$output = keyed_filter($input, keep_positive(...));
+if (!verify_identity($output, $first, $last)) return 1;
+echo "keyed|";
+$other = collection_filter($input, keep_positive(...));
+if (!verify_identity($other, $first, $last)) return 2;
+$other->clear();
+echo "collection|";
+$empty hash<int,Key>;
+if (count(keyed_filter($empty, keep_positive(...))) !== 0) return 3;
+try {
+    $output = keyed_filter($input, stop_on_zero(...));
+    return 4;
+} catch (Exception $error) {
+    if ($error->get_message() !== "stop" || !verify_identity($output, $first, $last)) return 5;
+    echo "preserved|";
+}
+$input->clear();
+if (lock($middle) !== null || !verify_identity($output, $first, $last)) return 6;
+echo "retained|";
+$output->clear();
+if (lock($first) !== null || lock($last) !== null) return 7;
+echo "expired|";
