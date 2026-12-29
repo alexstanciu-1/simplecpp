@@ -12,8 +12,8 @@ function reject_at(string $marked, string $message, type_availability $availabil
 {
 	[$before, $after] = explode('@', $marked);
 	$source = new source_file('client.phs', $before . $after, flavor::php);
-	$file = (new Source_Frontend())->collect($source, availability: $availability);
 	try {
+		$file = (new Source_Frontend())->collect($source, availability: $availability);
 		Program_Preparation::prepare('main', ['main' => $file], new entry_target(31));
 	}
 	catch (diagnostic|diagnostic_group $failure) {
@@ -27,6 +27,16 @@ function reject_at(string $marked, string $message, type_availability $availabil
 	}
 	throw new RuntimeException("Expected $message in $marked");
 }
+
+$library = (new type_availability())->with_library('records', []);
+$exports = (new Source_Frontend())->collect(new source_file('exports.phs',
+	'export data struct Box<T> {public T $value;} export data struct Point {public int $value;}', flavor::php), availability: $library);
+foreach (['class:Box', 'class:Point'] as $name) {
+	if (!$exports->declarations[$name]->exported) throw new RuntimeException('Library must export ' . $name);
+}
+reject_at('export @data class Point {}', 'Expected data struct export', $library);
+reject_at('export @struct Point {}', 'Expected individual function export', $library);
+reject_at('@export data struct Box<T> {public T $value;}', 'Expected a library module for export');
 
 foreach (['json_document', 'json_pull_reader'] as $name) {
 	$reason = "Type $name requires module runtime-json";
