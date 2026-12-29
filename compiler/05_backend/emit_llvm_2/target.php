@@ -27,6 +27,7 @@ final class Llvm2_Target
 	public static function services(): array
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
+		$services['buffer-element:u64'] = 'llvm';
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
 		$services[Runtime_Requirements::FILE_LOCK] = 'llvm';

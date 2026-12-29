@@ -410,8 +410,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     validateCompilerLoweringSafety($compiler, $binary, $unary);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
     $numericPromotion = compilerNumericPromotions($promotions, $definitions, $types, $binary, $conversions);
-    // Transport types participate in declarations and identity passing only. In particular
-    // the PHP host never needs to represent UINT64_MAX or fold a uint64 operation.
+    // The transport domain preserves all bits without exposing arithmetic or literal conversion.
+    // A selected key policy can still observe the original bits in opaque storage.
     $optionalRequires = '';
     foreach (object($compiler->published_transport_types ?? new \stdClass()) as $identity => $module) {
         requireThat(is_string($module) && isset($types[$identity], $compiler->modules->$module) && !isset($definitions[$identity]),
@@ -444,7 +444,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
         $keyContract = $runtime['hashes']['key_contracts'][$identity] ?? null;
         $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n";
-        if ($keyContract === null && ($intrinsics['key_policies'][$identity] ?? null) === 'bytes') $typeTraits .= "\tuse hash_key_policy;\n";
+        if ($keyContract === null && in_array($intrinsics['key_policies'][$identity] ?? null, ['bytes', 'word'], true)) {
+            $typeTraits .= "\tuse hash_key_policy;\n";
+        }
         if ($keyContract === null && $definition['strategy'] === 'integer') {
             // Semantic key eligibility is independent of native collection publication.
             $policy = isset($runtime['hashes']['key_contracts']['int64']) ? 'integer_hash_policy' : 'hash_key_policy';

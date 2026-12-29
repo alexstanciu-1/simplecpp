@@ -46,7 +46,9 @@ final class lowered_element_layout extends lowered_slot_layout
 		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
 		parent::__construct($bytes, $word === 'string' ? self::TEXT_ALIGNMENT : min(8, $bytes));
 		$this->copy = $this->native ? $word : self::physical_copy($bytes);
-		[$this->low, $this->high] = $this->native || $word === 'f64' ? [0, 0] : Lowered_Declarations::integer_bounds($word);
+		// Full unsigned words are opaque Element slots outside the shared Integer domain.
+		[$this->low, $this->high] = $this->native || in_array($word, ['f64', 'u64'], true)
+			? [0, 0] : Lowered_Declarations::integer_bounds($word);
 	}
 
 	/** STATIC METHODS */

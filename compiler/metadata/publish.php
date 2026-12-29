@@ -194,6 +194,8 @@ try {
 		'private_boxed_packed_history' => $boxed_packed_history,
 		'private_boxed_tables' => $boxed_tables, 'private_boxed_string_keys' => $boxed_string_keys, 'private_boxed_text' => $boxed_text, 'private_boxed_json_probe' => $boxed_json_probe,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
+		'key_policies' => ($facts['fixed_integers']['uint64']['digits'] ?? null) === 64
+			&& ($facts['fixed_integers']['uint64']['signed'] ?? null) === false ? ['uint64' => 'word'] : [],
 		'text_builders' => [
 			'text_builder' => ['header' => '', 'operations' => $builder['operations']],
 			'string_parts_builder' => ['header' => '', 'operations' => $parts_builder['operations']],
