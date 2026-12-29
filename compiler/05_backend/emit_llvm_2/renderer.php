@@ -418,8 +418,17 @@ final class Llvm2_Renderer
 			$hidden || $fn->signature->async => 'hidden ',
 			default => '',
 		};
+		$plan = $fn->signature->shared;
+		// Expose checked compact append to LLVM's existing inline cost model.
+		$hint = $linkage === 'available_externally ' && $plan?->record && !$plan->edges
+			&& array_keys($plan->uses) === ['insert']
+			&& $plan->visibility_cost(true) <= generic_visibility::FIELD_COST
+			&& array_any($fn->instructions, static fn($step): bool => $step instanceof collection_leaf
+				&& $step->op === 'append' && $step->buffer !== null
+				&& !$step->receiver->wide_header && $step->receiver->inline_slots === 0)
+			? ' inlinehint' : '';
 		$direct_task = $fn->task_frame !== null;
-		$text = $direct_task ? $this->word_frame_begin() : "define $linkage" . $this->signature($fn->signature) . " {\nentry:\n";
+		$text = $direct_task ? $this->word_frame_begin() : "define $linkage" . $this->signature($fn->signature) . "$hint {\nentry:\n";
 		if ($this->entry) {
 			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
 			$this->globals['argv'] = "@r2.argv = hidden global ptr null, align 8\n";
@@ -438,7 +447,6 @@ final class Llvm2_Renderer
 			// Bind the global once so ordinary reads and writes share the same place.
 			$text .= "  %$name = getelementptr $type, ptr @r2.$name, i64 0\n";
 		}
-		$plan = $fn->signature->shared;
 		$record = $plan?->record;
 		[$scratch, $reused, $reserved] = $this->reusable_scratch($fn);
 		if ($reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
