@@ -415,6 +415,52 @@ try {
 } catch (Exception $failure) { echo "C",$failure->get_message(); }
   finally { echo "K",$original["k"],"/",$answer; }
 ''', out='OBChash callback refusedK3/19')
+        case('inline_owned_hash_result_transport', setup + r'''function keep_table(hash<int,string> $copy):hash<int,string> {
+    $copy["k"]=14;
+    return move($copy);
+}
+$named function<hash<int,string>(hash<int,string>)>=keep_table(...);
+$lambda function<hash<int,string>(hash<int,string>)>=function(hash<int,string> $copy):hash<int,string> {
+    $copy["k"]=23;
+    return move($copy);
+};
+$named_result=$named($original);
+$result=$lambda($original);
+$result["added"]=9;
+echo $named_result["k"],"|",$result["k"],"|",$result["a binary \0 key beyond inline capacity"],"|";
+echo $original["k"],":",count($original);
+''', out='14|23|7|3:2')
+        case('inline_owned_hash_text_transport', setup + r'''function render_table(hash<int,string> $copy):string {
+    $copy["k"]=14;
+    return "heap-backed named text abcdefghijklmnop\0".(string)$copy["k"];
+}
+$named function<string(hash<int,string>)>=render_table(...);
+$lambda function<string(hash<int,string>)>=function(hash<int,string> $copy):string {
+    $copy["k"]=23;
+    return "heap-backed lambda text abcdefghijklmnop\0".(string)$copy["k"];
+};
+echo $named($original),"|",$lambda($original),"|",$original["k"],":",count($original);
+''', out='heap-backed named text abcdefghijklmnop\0' '14|heap-backed lambda text abcdefghijklmnop\0' '23|3:2')
+        case('inline_owned_hash_result_and_text_failure', setup + '''
+$record function<hash<int,string>(hash<int,string>)>=function(hash<int,string> $copy):hash<int,string> {
+    $copy["k"]=14;
+    try {return move($copy);}
+    finally {throw new Exception("hash result cancelled");}
+};
+$text function<string(hash<int,string>)>=function(hash<int,string> $copy):string {
+    $copy["k"]=23;
+    try {return "discarded heap-backed result abcdefghijklmnop".(string)$copy["k"];}
+    finally {throw new Exception("text result cancelled");}
+};
+$prior hash<int,string>=["k"=>42];
+$answer_text="prior heap-backed destination abcdefghijklmnop";
+try {$prior=$record($original);}
+catch (Exception $failure) {echo $failure->get_message(),":",$prior["k"],"|";}
+try {$answer_text=$text($original);}
+catch (Exception $failure) {echo $failure->get_message(),":",$answer_text,"|",$original["k"],":",count($original);}
+''', out='hash result cancelled:42|text result cancelled:prior heap-backed destination abcdefghijklmnop|3:2')
+        build('$f function<string(const hash<int,string>&)>=function(const hash<int,string> &$copy):string '
+              '{return (string)$copy["k"];};', reject='Unavailable runtime service: closures')
         build('$suffix=1; $read function<int(hash<int,string>)>=fn($copy)=>$copy["k"]+$suffix;',
               reject='Unavailable runtime service: closures')
         build('$bias=1; $read function<int(const hash<int,string>&)>=fn(const &$copy)=>$copy["k"]+$bias;',

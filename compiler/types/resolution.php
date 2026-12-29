@@ -293,11 +293,11 @@ final class Type_Resolution
 	}
 
 	/** Runtime 2 named transport reuses verified canonical collection applications. */
-	public static function authored_callback_collection(?type_definition $type, bool $vectors_only = false): bool
+	public static function authored_callback_collection(?type_definition $type): bool
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
 		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
-		return !$vectors_only && self::authored_callback_hash($type);
+		return self::authored_callback_hash($type);
 	}
 
 	/** The qualified word hash keeps its compiler-selected source origin. */

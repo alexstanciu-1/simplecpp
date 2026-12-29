@@ -42,7 +42,7 @@ final class Lowered_Callables
 		}
 		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
 			|| ($owned && $type->result === type_string::instance() && count($type->inputs) === 1
-				&& Type_Resolution::authored_callback_collection($type->inputs[0], vectors_only: true));
+				&& $type->input_mode(0) === passing_mode::value && Type_Resolution::authored_callback_collection($type->inputs[0]));
 	}
 
 	/** Borrow a single writable unique slot and return the same prepared origin. */
@@ -512,11 +512,11 @@ trait Lowered_Closures
 		}
 		if ($signature->result === type_string::instance()) {
 			return count($signature->inputs) === 1 && $signature->input_mode(0) === passing_mode::value
-				&& in_array(library_collection::authored($signature->inputs[0])?->name, ['vector<int64>', 'vector<string>'], true);
+				&& Type_Resolution::authored_callback_collection($signature->inputs[0]);
 		}
 		$result = library_collection::authored($signature->result)?->name;
 		if ($signature->inputs === [$signature->result] && $signature->input_mode(0) === passing_mode::value) {
-			return in_array($result, ['vector<int64>', 'vector<string>'], true);
+			return Type_Resolution::authored_callback_collection($signature->result);
 		}
 		return $result === 'vector<int64>' && $signature->inputs === [type_int64::instance()];
 	}
