@@ -11,6 +11,9 @@ import subprocess
 
 
 HERE = Path(__file__).resolve().parent
+MODULE_NAME = json.loads((HERE / 'module.json').read_text())['name']
+CALLER_UNIT = f'{MODULE_NAME}/main.phs'
+SOURCE_UNIT = f'{MODULE_NAME}/source.phs'
 PROFILES = (('debug', ()), ('release', ('--release',)))
 REPORT = struct.Struct('@NNN')
 EXPECTED = (b'first:read:2|-3|empty:read:0|9|temporary:source|read:2|1|'
@@ -52,7 +55,7 @@ def snapshot(app, mode):
 
 
 def verify_ir(app, mode, units):
-    caller = units['main.phs']
+    caller = units[CALLER_UNIT]
     reader, = re.findall(rb'define internal \{ i64, i64 \} (@fn_Q_lambda_\w+)\(ptr %p0\)', caller)
     assert caller.count(b'call { i64, i64 } ' + reader + b'(ptr ') == 5
     assert b'%Q_callable_' not in caller
@@ -70,8 +73,8 @@ def verify_recovery(stage, work, mode, flags, app, program, original_units, prob
     source.write_text(edited)
     observe(build(stage, app, flags), changed_output, probe)
     edited_receipt, edited_units = snapshot(app, mode)
-    assert edited_units['source.phs'] == original_units['source.phs']
-    assert edited_units['main.phs'] != original_units['main.phs']
+    assert edited_units[SOURCE_UNIT] == original_units[SOURCE_UNIT]
+    assert edited_units[CALLER_UNIT] != original_units[CALLER_UNIT]
     product = program.read_bytes()
 
     source.write_text(edited + '\n$alias = $reader; echo $alias($input);\n')

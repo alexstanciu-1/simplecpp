@@ -11,6 +11,9 @@ from check_nullable_int import PROFILES, REPORT, app_ir, build, observe, reject,
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / 'identity_filter'
+MODULE_NAME = json.loads((FIXTURE / 'module.json').read_text())['name']
+CALLER_UNIT = f'{MODULE_NAME}/main.phs'
+PREDICATES_UNIT = f'{MODULE_NAME}/predicates.phs'
 VISITS = b'visit:9|visit:0|visit:9|'
 EXPECTED = VISITS + b'keyed|' + VISITS + b'collection|visit:9|visit:0|preserved|retained|expired|'
 COMMITTED = b'arm|' + b'keep|' * 9 + b'commit|state:9:false:-1|'
@@ -57,8 +60,8 @@ def verify_recovery(stage, work, mode, flags, app, program, original_units):
     source.write_text(edited)
     observe(build(stage, app, flags), changed_output)
     edited_receipt, edited_units = snapshot(app, mode)
-    assert edited_units['main.phs'] == original_units['main.phs']
-    assert edited_units['predicates.phs'] != original_units['predicates.phs']
+    assert edited_units[CALLER_UNIT] == original_units[CALLER_UNIT]
+    assert edited_units[PREDICATES_UNIT] != original_units[PREDICATES_UNIT]
     product = program.read_bytes()
 
     source.write_text(edited.replace('function keep_positive(', 'function renamed_predicate('))

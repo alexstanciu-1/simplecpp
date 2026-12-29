@@ -10,6 +10,9 @@ import subprocess
 
 
 HERE = Path(__file__).resolve().parent
+MODULE_NAME = json.loads((HERE / 'module.json').read_text())['name']
+CALLER_UNIT = f'{MODULE_NAME}/main.phs'
+CALLEE_UNIT = f'{MODULE_NAME}/callee.phs'
 PROFILES = (('debug', ()), ('release', ('--release',)))
 REPORT = struct.Struct('@NNN')
 EXPECTED = (b'enter:7:0|7|one-prefix|one|enter:10:1|13|many-prefix|first|second|enter:1:2|6|'
@@ -72,8 +75,8 @@ def snapshot(app, mode):
 
 
 def verify_ir(app, mode, units):
-    caller = units['main.phs']
-    callee = units['callee.phs']
+    caller = units[CALLER_UNIT]
+    callee = units[CALLEE_UNIT]
     assert b'define { i64, i64 } @fn_total(i64 %p0, ptr %p1)' in callee
     assert b'call { i64, i64 } @fn_total(i64 7, ptr ' in caller
     assert b'call i1 @bytes.i64.copy(ptr ' in caller
@@ -91,8 +94,8 @@ def verify_recovery(stage, work, mode, flags, app, program, original_units):
     source.write_text(edited)
     observe(build(stage, app, flags), changed_output)
     edited_receipt, edited_units = snapshot(app, mode)
-    assert edited_units['main.phs'] == original_units['main.phs']
-    assert edited_units['callee.phs'] != original_units['callee.phs']
+    assert edited_units[CALLER_UNIT] == original_units[CALLER_UNIT]
+    assert edited_units[CALLEE_UNIT] != original_units[CALLEE_UNIT]
     product = program.read_bytes()
 
     source.write_text(edited.replace('int ...$values', 'vector<int> $values').replace('int $base = 7', 'int $base'))
