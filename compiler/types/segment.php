@@ -41,7 +41,9 @@ final class segment_type extends type_definition implements python_index_read_ty
 	/** The installed pool lends qualified hash and vector layouts for words and plain inline records. */
 	public function is_caller_grant(bool $worker_pool = false): bool
 	{
-		if ($this->key === null) return self::caller_vector_element($this->element, $worker_pool);
+		if ($this->key === null) {
+			return self::caller_vector_element($this->element, $worker_pool) || ($worker_pool && thread_access::transferable($this->element));
+		}
 		if (!$worker_pool || !in_array($this->key, [type_int64::instance(), type_string::instance()], true)) return false;
 		return thread_access::transferable($this->element) || self::caller_vector_element($this->element, true);
 	}

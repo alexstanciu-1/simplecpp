@@ -30,12 +30,17 @@ trait Scalar_Expressions
 		if (($moved = self::moved_source($argument)) !== null)
 			return $this->reference($moved);
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($argument)] ?? null) !== null) return $selected;
-		if ($argument instanceof ast_index_expression && ($segment = $argument->receiver->type_def()) instanceof segment_type && ($segment->element instanceof record_type_definition || in_array($segment->element, [type_float64::instance(), type_bool::instance()], true)) && $segment->key === null) {
-			$slot = $this->function->temporary_place(match ($segment->element) {
-				type_bool::instance() => 'bool',
-				type_float64::instance() => 'f64',
-				default => $this->declarations->layout($segment->element, $this->function)->name,
-			});
+		if ($argument instanceof ast_index_expression && ($segment = $argument->receiver->type_def()) instanceof segment_type
+			&& $segment->key === null && ($this->function->signature->caller_vector_segment
+				|| $segment->element instanceof record_type_definition || in_array($segment->element, [type_float64::instance(), type_bool::instance()], true))) {
+			$element = $segment->element;
+			$kind = match (true) {
+				$element instanceof record_type_definition => $this->declarations->layout($element, $this->function)->name,
+				$this->function->signature->caller_vector_segment => compact_buffer::slot($element),
+				$element === type_bool::instance() => 'bool',
+				default => 'f64',
+			};
+			$slot = $this->function->temporary_place($kind);
 			$this->function->instructions[] = new lowered_segment_slot($this->reference($argument->receiver), $this->value($argument->index), $segment->read_only, $slot);
 			return $slot;
 		}
@@ -389,7 +394,9 @@ trait Scalar_Expressions
 		if (!Lowered_Declarations::word_value($value->type_def()) && !$value->type_def() instanceof type_uint64
 			&& $value->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($value);
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof segment_type) {
-			if ($value->type_def() === type_bool::instance()) return $this->function->load($this->reference($value));
+			if ($this->function->signature->caller_vector_segment || $value->type_def() === type_bool::instance()) {
+				return $this->function->load($this->reference($value));
+			}
 			return $this->function->define(scalar_opcode::segment_read, [$this->reference($value->receiver), $this->value($value->index)]);
 		}
 		if ($value::class === ast_index_expression::class || $value instanceof ast_destructure_read) {

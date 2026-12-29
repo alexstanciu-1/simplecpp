@@ -958,8 +958,19 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				$this->function->store($place, $this->value($statement->value));
-			} elseif ($statement instanceof ast_index_assignment && $statement->receiver->type_def() instanceof segment_type && $statement->conversion() === value_conversion::identity) {
-				$element = $statement->receiver->type_def()->element;
+			} elseif ($statement instanceof ast_index_assignment && $statement->receiver->type_def() instanceof segment_type) {
+				$segment = $statement->receiver->type_def();
+				$element = $segment->element;
+				if ($this->function->signature->caller_vector_segment && thread_access::transferable($element)) {
+					$receiver = $this->reference($statement->receiver);
+					$index = $this->value($statement->index);
+					$value = $this->word_operand($element, $statement->value, $statement->conversion());
+					$slot = $this->function->temporary_place(compact_buffer::slot($element));
+					$this->function->instructions[] = new lowered_segment_slot($receiver, $index, false, $slot);
+					$this->function->store($slot, $value);
+					continue;
+				}
+				if ($statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
 				if ($element === type_float64::instance() || $element === type_bool::instance()) {
 					$receiver = $this->reference($statement->receiver);
 					$index = $this->value($statement->index);

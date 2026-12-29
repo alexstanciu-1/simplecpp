@@ -121,7 +121,7 @@ trait Lowered_Parallel
 	/** Check that the selected segment element has a worker ABI. */
 	public static function supports_segment(segment_type $segment, bool $installed = false): bool
 	{
-		if ($installed && $segment->key !== null) return $segment->is_caller_grant(true);
+		if ($installed) return $segment->is_caller_grant(true);
 		$element = $segment->element;
 		if ($segment->key === null) return $element instanceof record_type_definition
 			|| in_array($element, [type_int64::instance(), type_float64::instance(), type_bool::instance()], true);

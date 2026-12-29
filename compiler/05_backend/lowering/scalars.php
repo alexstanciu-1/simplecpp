@@ -331,9 +331,12 @@ final class Scalar_Lowering
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);
-		$segment = ($fn->parameters[0] ?? null)?->type_def();
-		$caller_segment = $fn->root()->type_availability->caller_vector_segment && $parameter_types === ['segment']
-			&& $segment instanceof segment_type && $segment->is_caller_grant($fn->root()->type_availability->runtime_worker_batch);
+		$worker_pool = $fn->root()->type_availability->runtime_worker_batch;
+		$segments = array_filter(array_map(static fn($param) => $param->type_def(), $fn->parameters),
+			static fn($type): bool => $type instanceof segment_type);
+		$caller_segment = $fn->root()->type_availability->caller_vector_segment && $segments !== []
+			&& ($worker_pool || $parameter_types === ['segment'])
+			&& array_all($segments, static fn(segment_type $segment): bool => $segment->is_caller_grant($worker_pool));
 		$root_exception_result = Generic_Policy::projected_locals() && $result instanceof type_exception && !$fn->is_async
 			&& !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
 		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,

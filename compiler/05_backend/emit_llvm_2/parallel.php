@@ -69,11 +69,20 @@ trait Llvm2_Parallel
 		$view = self::CALLER_SEGMENT;
 		$segment = self::operand($step->segment);
 		$index = self::operand($step->index);
-		$element = $this->caller_segment_record($step->slot->type);
+		$element = $this->caller_segment_element($step->slot->type);
 		return "  $id.length.addr = getelementptr $view, ptr $segment, i32 0, i32 1\n"
 			. "  $id.length = load i64, ptr $id.length.addr\n  $id.valid = icmp ult i64 $index, $id.length\n"
 			. $this->checked("$id.valid", 'Segment index')
 			. "  $id.data = load ptr, ptr $segment\n  $id = getelementptr $element, ptr $id.data, i64 $index\n";
+	}
+
+	private function caller_segment_element(string $name): string
+	{
+		if (in_array($name, lowered_layout::DIRECT_WORDS, true)) {
+			$stride = $this->geometry($name)->stride;
+			return "[$stride x i8]";
+		}
+		return $this->caller_segment_record($name);
 	}
 
 	private function caller_segment_record(string $name): string
@@ -90,7 +99,9 @@ trait Llvm2_Parallel
 		if ($stride instanceof lowered_hash_grant) return $stride;
 		if ($kind !== 0 || $owner->buffer === null) throw new \LogicException('Expected canonical vector storage');
 		$element = compact_buffer::child($owner->buffer);
-		if ($stride === 8 && $element === 'i64') return 'i64';
+		if (is_int($stride) && in_array($element, lowered_layout::DIRECT_WORDS, true) && $stride === $this->geometry($element)->stride) {
+			return $this->caller_segment_element($element);
+		}
 		if ($stride !== $element) throw new \LogicException('Mismatched vector segment layout');
 		return $this->caller_segment_record($element);
 	}
@@ -154,7 +165,8 @@ IR;
 			throw new \LogicException('Expected one caller-executed segment job');
 		}
 		[[$worker, $grants, $values]] = $step->jobs;
-		if (!$worker->caller_vector_segment || count($grants) !== 1) throw new \LogicException('Expected a prepared caller segment grant');
+		if (!$worker->caller_vector_segment || !$grants) throw new \LogicException('Expected prepared caller segment grants');
+		if (count($grants) !== 1 || !$grants[0][3]) return $this->caller_fixed_batch($step);
 		[[$vector, $offset, $length, $read, $stride, $kind]] = $grants;
 		$out = $step->output;
 		if (!$read || $out->buffer !== 'i64') throw new \LogicException('Expected a read-only vector segment and integer result');

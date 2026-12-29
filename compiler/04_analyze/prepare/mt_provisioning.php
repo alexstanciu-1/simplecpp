@@ -20,8 +20,8 @@ final class Mt_Provisioning
 		$repeated = array_any($batch->arguments, static fn(ast_expression $entry): bool => $entry instanceof ast_inline_job && $entry->iteration !== null);
 		$published_pool = $caller_segment && $batch->root()->type_availability->runtime_worker_batch;
 		$threaded_batch = $published_pool
-			&& ($repeated || (!$fixed_caller_batch && count($batch->arguments) > 1));
-		if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
+			&& ($repeated || (!$fixed_caller_batch && ($batch->receiver !== null || count($batch->arguments) > 1)));
+		if ($caller_segment && !$published_pool && !$fixed_caller_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
 			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
 		}
 		foreach ($batch->arguments as $launch) {
@@ -29,7 +29,7 @@ final class Mt_Provisioning
 				if ($fixed_caller_batch && !$threaded_batch && $launch->iteration !== null) {
 					self::reject($launch, 'Caller-executed batches require fixed jobs');
 				}
-				if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($launch->iteration !== null
+				if ($caller_segment && !$published_pool && !$fixed_caller_batch && ($launch->iteration !== null
 					|| count(array_keys($launch->binding_kinds, 'read', true)) !== 1 || array_diff($launch->binding_kinds, ['read', 'value']))) {
 					self::reject($launch, 'This runtime requires one job with one read-only vector segment');
 				}
@@ -79,13 +79,13 @@ final class Mt_Provisioning
 				|| $worker->return_type_def() !== type_int64::instance() || $launch->arguments === [] || count($worker->parameters) !== count($launch->arguments))
 				self::reject($launch, 'Segment worker requires one or more matching segment arguments and an int result');
 			if ($caller_segment) {
-				$segment = $worker->parameters[0]->type_def();
-				$record_grants = $batch->root()->type_availability->runtime_worker_batch;
-				if (count($worker->parameters) !== 1 || !$segment instanceof segment_type || !$segment->is_caller_grant($record_grants)) {
-					self::reject($launch, $record_grants ? 'Named caller job requires one supported vector or hash segment'
+				$segments = array_map(static fn($param) => $param->type_def(), $worker->parameters);
+				if ((!$published_pool && count($segments) !== 1) || !array_all($segments,
+					static fn(type_definition $type): bool => $type instanceof segment_type && $type->is_caller_grant($published_pool))) {
+					self::reject($launch, $published_pool ? 'Named caller job requires supported vector or hash segments'
 						: 'Named caller job requires one vector segment of int');
 				}
-				if (!$fixed_caller_batch && !$threaded_batch && !$segment->read_only) {
+				if (!$published_pool && !$fixed_caller_batch && !$segments[0]->read_only) {
 					self::reject($launch, 'Writable vector segments require explicit workers: 1');
 				}
 			}
@@ -127,9 +127,10 @@ final class Mt_Provisioning
 			$element = in_array($family, ['vector', 'hash'], true) ? $container->application->arguments[0] : null;
 			$key = $family === 'hash' ? $container->application->arguments[1] : null;
 			$type = $element ? new segment_type($element, $read_only, $key) : null;
-			$projection = $key !== null ? Preparation::structural_collection($container, $owner) : null;
+			$projection = $element !== null ? Preparation::structural_collection($container, $owner) : null;
 			if ($type === null || !$type->is_caller_grant($record_grants)
-				|| ($key !== null && ($projection?->keys === null || $projection->element !== $element || $projection->text_key !== ($key === type_string::instance())))
+				|| ($record_grants && $projection?->element !== $element)
+				|| ($key !== null && ($projection?->keys === null || $projection->text_key !== ($key === type_string::instance())))
 				|| $owner::class !== ast_name_expression::class || $owner->local_binding() === null
 				|| ast_writable_element::origin($owner->local_binding()) !== null) {
 				self::reject($owner, $record_grants ? 'Caller job requires a local vector or hash with a verified segment layout'
@@ -146,7 +147,7 @@ final class Mt_Provisioning
 			if ($has_coordinates) self::coordinates($range, $prepare);
 			else self::bounds($range, $prepare);
 			$type = $expected ?? $type;
-			$range->settle_mt('segment', $type, projection: $projection);
+			$range->settle_mt('segment', $type, projection: $key === null ? null : $projection);
 			return $type;
 		}
 		$installed = $container instanceof record_type_definition && $range->root()->type_availability->segment_storage;
