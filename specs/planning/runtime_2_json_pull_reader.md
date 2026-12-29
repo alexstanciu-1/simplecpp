@@ -166,11 +166,27 @@ cover a recursive vector of owners and one struct used inline and as an
 explicit shared owner. All 322 acquisition denials across the three
 recursive fixtures leave zero live allocations.
 
-Roots may have authored cleanup. Child types with authored cleanup remain
-gated. In the native late-failure trace, JSON writes the second field before
-the first. Both completed children are destroyed in reverse field order
-before the checked error becomes visible. When only the first child
-completed, the cursor trace destroys that child before the caller's
-`finally` observes the previous destination. Construction must occur when
-each child completes so the parent can retain it until commit or unwind.
-Further supported leaf types and the frozen consumer matrix remain open.
+The typed cursor also handles authored cleanup on shared child classes.
+It completes and stores each child before advancing the reader. Each
+parent owns its partial inputs in declaration order. The common cleanup
+planner releases those inputs in reverse order when a later value fails
+and transfers them to the parent only on success. A normally checked
+text failure keeps the reader's error, and direct cursor failure runs
+the caller's `finally` with the previous destination.
+
+The native two-field failure fixture writes the second field before the
+first and verifies reverse declaration order before checked error delivery.
+The cursor fixture completes only one child and verifies its destruction
+before the caller's `finally`. The installed vector fixture qualifies
+retirement of multiple completed elements after a later malformed one. All
+127 injected acquisition denials across the two fixtures leave zero live
+allocations.
+The available native plans could not build that vector fixture. The previous
+owner-aware reader still decodes recursive records and denies the new child
+cleanup case. Restoring the current pin enables the case again. Inline types
+with authored cleanup and the frozen consumer matrix remain open.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Reader publication with typed record steps | `71fdcec5593a9362e06a4a032cd2a88d02cdaa24de1a7855fe0113e9e4fc787e` |
+| Reader archive with typed record steps | `0de041cfc952721b4e263c35887773ac1a849e2f5d62824ff6e3e4f02ecdc201` |
