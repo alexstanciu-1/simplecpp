@@ -1814,6 +1814,15 @@ vector signature through its compiler-selected collection identity.
 check alongside the newer managed value call path. The text-keyed text hash
 keeps its scoped Regex admission.
 
+The capability branch published equivalent admission in `7cb67632d`.
+The joined branch uses that published repair. The local `33780ab44`
+revision supplies independent installer and focused callback evidence.
+The rebased `fec473e57` also passed fresh ordinary Core and Wide
+installation with all 342 compiler inputs attested. Its Wide stage
+repeated the four original lexical Regex modes and all 29 direct callback
+allocation denials.
+[Fresh rebased SDKs](/tmp/scpp-r2-weak-closure-current.dQEGZY8R)
+
 Fresh Core and Wide installs at `33780ab44` passed and verified all 342
 compiler inputs with cooperative async and threaded workers selected.
 The new inline-filter qualifier passed Core Debug and Release, with 126
@@ -1844,3 +1853,21 @@ now reaches the separate stored callable with a by-value weak argument
 at line 90 in both installed modes.
 [Composed replay](/tmp/scpp-r2-weak-closure-joined.5wmj1f4l)
 · [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-watch-later.aCvh9MpE)
+
+### Stored callable with a by-value weak argument
+
+The composed `10d9fd87b14610c458ad838b9289530f0c8f0c83` compiler
+qualifies a capture-free Boolean callable with a by-value weak owner
+argument. The caller stages a weak snapshot in the existing owner slot
+and the indirect entry receives that slot by address. Clearing the
+callee's copy preserves the original weak observer. The isolated
+`7d6220755` comparison matched seven normal and throwing traces against
+both Preview backends and installed Debug and Release. LLVM verification,
+ASan, UBSan and LeakSanitizer passed. Replacement allocation denial
+preserved the previous callable and left zero live blocks in both modes.
+
+The composed qualifier passed on both Core and Wide in Debug and Release.
+The unchanged H02 ownership application now reaches the capture-free
+consuming unique callable at line 98 in both installed modes.
+[Composed replay](/tmp/scpp-r2-weak-predicate-current.z9rubznm)
+· [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-stored-weak-predicate.zJAoO3PH)
