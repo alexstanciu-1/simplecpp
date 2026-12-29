@@ -607,3 +607,53 @@ XDEBUG_MODE=off python3 -B "$NEW_WORK/link-json.py" "$PWD"
 [Link driver](/tmp/scpp-r2-rt1-core-json.p01vSdg4/link-json.py) ·
 [Stage and symbol report](/tmp/scpp-r2-rt1-core-json.p01vSdg4/report.json) ·
 [Link maps and compiler traces](/tmp/scpp-r2-rt1-core-json.p01vSdg4/inspection)
+
+## Date and Strtotime link attribution at `0de41e4d1`
+
+A private copy of the notice-qualified Wide extraction verified 342
+compiler inputs at `0de41e4d1162db2248e1e8b5f6e975d86b0ae034`, with
+compiler input digest
+`9a2256a99850b76c6ba1e4d38c5c0e0c36dea0d969665c84e456f29b5dad745c`.
+The ordinary launcher built both PHP datetime fixtures and their literal
+controls in Debug and Release. Each control used its matching fixture's
+unchanged `runtime::datetime` manifest. The extraction lacked the datetime
+producer sources, loose objects and publisher scripts.
+
+| Application | Archive members extracted in each mode | Direct ELF libraries |
+| --- | --- | --- |
+| `date` token and counted-byte corpus | 4 of 4 from Date | `libc.so.6` |
+| `strtotime` parse and clock corpus | 10 of 10 from Strtotime | `libc.so.6`, `libm.so.6` |
+| Both same-module literal controls | 0 | `libc.so.6` |
+
+Date selected its authored `date.phs` entry, `date_calendar.c`, and the
+bundled UTC and weekday units `timelib/utc.cpp` and `timelib/dow.cpp`.
+The publisher compiles both of those `.cpp` files as C. Strtotime selected
+its authored `strtotime.phs` entry, the C bridge, and the eight bundled
+units `utc.cpp`, `dow.cpp`, `parse_date.c`, `parse_posix.c`, `parse_tz.c`,
+`timelib.c`, `tm2unixtime.c` and `unixtime2tm.c`. `parse_date.c` imports
+`pow` and `timelib.c` imports `floor`. The launcher passed the same base,
+clock, Date, Strtotime and fields archives in all eight link commands,
+with the qualified system math library scoped by `--as-needed`. No other
+archive members were extracted. The controls and Date did not retain
+libm. Each application archive's authored entry imports generated SDK
+text functions and `clock_gettime`.
+
+The generated nonapplication objects imported only libc functions, with
+no references to any definitions in either retained archive. Those objects
+linked and ran with a minimal LLVM entry and `--no-undefined`, without
+SDK archive inputs. Each ordinary build recorded four LLVM compile jobs,
+zero application C++ inputs and no fallback adapters. Adding a GNU link
+map to the captured link command reproduced all eight executables byte
+for byte.
+
+The Date token and counted-byte fixture matched PHP in UTC and New York.
+Strtotime matched the existing 15 installed cases and the injected clock
+failure in both modes. Both selected generations carried a timelib notice
+with the exact pinned repository SHA-256
+`2120d029e7c67b9d08c1f665f1c3ed581206f00970b664cccdebe1419bf566e9`.
+This covers retained Date and Strtotime attribution for these installed
+clients. The final receiving-OS replay is separate.
+
+[Link driver](/tmp/scpp-r2-rt1-timelib-0de.zw2ACpE2/link-timelib.py) ·
+[Artifact, symbol and behavior report](/tmp/scpp-r2-rt1-timelib-0de.zw2ACpE2/report.json) ·
+[Link maps and compiler traces](/tmp/scpp-r2-rt1-timelib-0de.zw2ACpE2/inspection)
