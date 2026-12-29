@@ -47,16 +47,17 @@ def git(*args):
 def compiler_inputs(revision):
     """Match the tracked input selection in runtime_2/stage.sh."""
     inputs = {'scpp': git('rev-parse', revision + ':runtime_2/scpp')}
-    selector_install_paths = {
+    installed_paths = {
+        'runtime_2/frontend-profile': 'compiler/host/frontend-profile',
         'runtime_2/selector/scpp-selector': 'scpp-selector',
         'runtime_2/selector/skip.phs': 'compiler/host/selector-skip.phs',
     }
     common = {'program.php', 'bundle.php', 'structured.php'}
-    for line in git('ls-tree', '-r', revision, '--', 'compiler', *selector_install_paths).splitlines():
+    for line in git('ls-tree', '-r', revision, '--', 'compiler', *installed_paths).splitlines():
         identity, name = line.split('\t', 1)
         blob = identity.rsplit(' ', 1)[1]
-        if name in selector_install_paths:
-            inputs[selector_install_paths[name]] = blob
+        if name in installed_paths:
+            inputs[installed_paths[name]] = blob
             continue
         path = Path(name)
         if path.parts[1] in ('generated', 'tests', 'docs') or path.suffix not in ('.php', '.json'):

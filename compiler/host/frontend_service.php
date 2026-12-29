@@ -117,8 +117,9 @@ final class frontend_unix_stream
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
 final class Frontend_Service
 {
-	private const SOCKET = '.scpp/compiler.sock';
-	private const LOCK = '.scpp/compiler.lock';
+	private const SOCKET = 'compiler.sock';
+	private const LOCK = 'compiler.lock';
+	private const LOG = 'compiler.log';
 	/** One hour after the last completed request. */
 	public const IDLE_SECONDS /** uint32 */ = 3600;
 
@@ -142,24 +143,25 @@ final class Frontend_Service
 			throw new \RuntimeException('Expected frontend, status or stop');
 		}
 		$root = self::root($application);
+		$directory = self::service_directory(self::installed_runtime_2());
+		$socket_path = $directory . '/' . self::SOCKET;
+		$log = $directory . '/' . self::LOG;
 		$cwd = getcwd();
 		chdir($root); // Relative Unix-socket spelling avoids sockaddr_un's short absolute-path limit.
 		try
 		{
-			if (file_exists('.scpp') || is_link('.scpp')) {
-				self::directory();
-			}
-			$socket = self::connect();
+			self::directory($directory, false);
+			$socket = frontend_unix_stream::connect($socket_path);
 			if (($socket === null) && ($command !== 'frontend')) {
 				return new frontend_service_reply((new frontend_service_status(false))->fields());
 			}
 			if ($socket === null)
 			{
-				self::directory();
+				self::directory($directory, true);
 				$process = proc_open(['/usr/bin/setsid', '-f', \PHP_BINARY, __DIR__ . '/frontend_daemon.php',
 						$root],
-					[0 => ['file', '/dev/null', 'r'], 1 => ['file', '.scpp/compiler.log', 'a'],
-						2 => ['file', '.scpp/compiler.log', 'a']], $pipes, $root,
+					[0 => ['file', '/dev/null', 'r'], 1 => ['file', $log, 'a'],
+						2 => ['file', $log, 'a']], $pipes, $root,
 					array_merge(getenv(), ['XDEBUG_MODE' => 'off']));
 				if ((!is_resource($process)) || (proc_close($process) !== 0)) {
 					throw new \RuntimeException('Cannot launch frontend service');
@@ -167,11 +169,11 @@ final class Frontend_Service
 				$deadline = microtime(true) + 5;
 				do {
 					usleep(50000);
-					$socket = self::connect();
+					$socket = frontend_unix_stream::connect($socket_path);
 				}
 				while (($socket === null) && (microtime(true) < $deadline));
 				if ($socket === null) {
-					throw new \RuntimeException('Frontend service did not start; see .scpp/compiler.log');
+					throw new \RuntimeException("Frontend service did not start; see $log");
 				}
 			}
 			try
@@ -205,9 +207,12 @@ final class Frontend_Service
 			throw new \InvalidArgumentException('Idle interval must be positive');
 		}
 		$root = self::root($application);
+		$runtime_2 = self::installed_runtime_2();
+		$directory = self::service_directory($runtime_2);
+		$socket_path = $directory . '/' . self::SOCKET;
 		chdir($root);
-		self::directory();
-		$lock = fopen(self::LOCK, 'c');
+		self::directory($directory, true);
+		$lock = fopen($directory . '/' . self::LOCK, 'c');
 		if ($lock === false) {
 			throw new \RuntimeException('Cannot open frontend service lock');
 		}
@@ -219,14 +224,14 @@ final class Frontend_Service
 		$server = null;
 		try
 		{
-			if (file_exists(self::SOCKET) || is_link(self::SOCKET)) {
-				if (is_link(self::SOCKET) || (filetype(self::SOCKET) !== 'socket')) {
+			if (file_exists($socket_path) || is_link($socket_path)) {
+				if (is_link($socket_path) || (filetype($socket_path) !== 'socket')) {
 					throw new \RuntimeException('Frontend socket path is occupied by a non-socket');
 				}
-				unlink(self::SOCKET);
+				unlink($socket_path);
 			}
-			$server = frontend_unix_listener::bind(self::SOCKET);
-			chmod(self::SOCKET, 0600);
+			$server = frontend_unix_listener::bind($socket_path);
+			chmod($socket_path, 0600);
 			$compiler = new Project_Compiler();
 			$current = null;
 			$generation = 0;
@@ -255,8 +260,9 @@ final class Frontend_Service
 					{
 						$start = hrtime(true);
 						require_once __DIR__ . '/library.php';
-						$candidate = Library_Build::with_project($root, $root . '/.scpp', null, true,
-							static fn(compilation_session $session) => $compiler->frontend($root, $current, candidate: $session));
+						$candidate = Library_Build::with_project($root, "$root/$directory", null, true,
+							static fn(compilation_session $session) => $compiler->frontend($root, $current, candidate: $session),
+							runtime_2: $runtime_2);
 						$elapsed = (hrtime(true) - $start) / 1e6;
 						$counts = new frontend_change_counts(0, 0, count($candidate->removed_sources), 0);
 						foreach ($candidate->entry->sources as $path => $unit)
@@ -312,11 +318,22 @@ final class Frontend_Service
 		{
 			if ($server !== null) {
 				$server->close();
-				unlink(self::SOCKET);
+				unlink($socket_path);
 			}
 			flock($lock, \LOCK_UN);
 			fclose($lock); // Keep the lock inode: unlinking it would permit split ownership.
 		}
+	}
+
+	/** Select the same host profile as the adjacent installed developer launcher. */
+	private static function installed_runtime_2(): bool
+	{
+		$profile = __DIR__ . '/frontend-profile';
+		if (!file_exists($profile) && !is_link($profile)) return false;
+		if (is_link($profile) || !is_file($profile) || @file_get_contents($profile) !== "runtime_2\n") {
+			throw new \RuntimeException('Invalid installed PHP frontend profile');
+		}
+		return true;
 	}
 
 	private static function root(string $application): string
@@ -328,25 +345,28 @@ final class Frontend_Service
 		return $root;
 	}
 
-	/** Create and validate the app-local private service directory. */
-	private static function directory(): void
+	/** Keep the preview endpoint and isolate each installed Runtime 2 compiler path. */
+	private static function service_directory(bool $runtime_2): string
 	{
-		if (is_link('.scpp')) {
-			throw new \RuntimeException('Service directory must not be a symlink');
-		}
-		if ((!is_dir('.scpp')) && (!@mkdir('.scpp', 0700)) && (!is_dir('.scpp'))) {
-			throw new \RuntimeException('Cannot create .scpp service directory');
-		}
-		foreach ([self::LOCK, self::SOCKET, '.scpp/compiler.log'] as $path) {
-			if (is_link($path)) {
-				throw new \RuntimeException('Service paths must not be symlinks');
-			}
-		}
+		// __DIR__ is canonical even when the installed entry was reached through a symlink.
+		return $runtime_2 ? '.scpp/frontend-' . hash('sha256', dirname(__DIR__, 2)) : '.scpp';
 	}
 
-	private static function connect(): ?frontend_unix_stream
+	/** Validate app-local service paths. Status and stop must not create an absent service directory. */
+	private static function directory(string $directory, bool $create): void
 	{
-		return frontend_unix_stream::connect(self::SOCKET);
+		$directories = $directory === '.scpp' ? ['.scpp'] : ['.scpp', $directory];
+		foreach ($directories as $path) {
+			if (is_link($path)) throw new \RuntimeException('Service directory must not be a symlink');
+			if (is_dir($path)) continue;
+			if (!$create && !file_exists($path)) return;
+			if ((!$create || !@mkdir($path, 0700)) && !is_dir($path)) {
+				throw new \RuntimeException("Cannot create service directory $path");
+			}
+		}
+		foreach ([self::LOCK, self::SOCKET, self::LOG] as $entry) {
+			if (is_link("$directory/$entry")) throw new \RuntimeException('Service paths must not be symlinks');
+		}
 	}
 
 	/** Write a newline-framed reply. The caller retains the connection. */

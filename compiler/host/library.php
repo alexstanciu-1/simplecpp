@@ -533,16 +533,22 @@ final class Library_Build
 
 	/** STATIC METHODS */
 	/** Source-only commands use the same verified dependency walk as executable builds. */
-	public static function with_project(string $path, string $output, ?string $facts, bool $llvm, \Closure $visit, bool $reference = false): mixed
+	public static function with_project(string $path, string $output, ?string $facts, bool $llvm, \Closure $visit,
+		bool $reference = false, bool $runtime_2 = false): mixed
 	{
 		require_once __DIR__ . '/native_build.php';
-		$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
-		if ($reference) $fields['runtime_provider'] = 'native-reference';
-		$config = Native_Build::consumer($fields, $llvm);
-		$facts ??= $config->sdk . '/native-layout/facts.json';
+		if ($runtime_2) {
+			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O0','-g']], default_collections: true);
+			$facts ??= dirname(__DIR__) . '/metadata/linux-x86_64.json';
+		} else {
+			$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
+			if ($reference) $fields['runtime_provider'] = 'native-reference';
+			$config = Native_Build::consumer($fields, $llvm);
+			$facts ??= $config->sdk . '/native-layout/facts.json';
+		}
 		$config->bind_sdk($facts, $output . '/dependencies');
 		return $config->with_storage(static function () use ($config, $path, $output, $facts, $llvm, $visit): mixed {
-			$loader = new self($config, $facts, $output . '/dependencies', $llvm);
+			$loader = new self($config, $facts, $output . '/dependencies', $llvm, installed_library_fields: $config->runtime_2);
 			return $visit($loader->session($path, $output));
 		});
 	}
