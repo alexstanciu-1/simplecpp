@@ -2716,10 +2716,12 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_ternary_expression) {
-			$vector_context = $destination instanceof nullable_type_definition && $syntax->when_true !== null
+			$collection_context = $destination instanceof nullable_type_definition && $syntax->when_true !== null
 				&& ($destination->payload_type instanceof vector_type_definition
+					|| ($destination instanceof nullable_record_type_definition
+						&& nullable_record_type_definition::reserved_owner($destination->payload_type) !== null)
 					|| Type_Resolution::published_collection($destination->payload_type) instanceof vector_type_definition);
-			$this->ternary($syntax, $initializing, $vector_context ? $destination : null);
+			$this->ternary($syntax, $initializing, $collection_context ? $destination : null);
 			return;
 		}
 		if ($syntax instanceof ast_match_expression) {

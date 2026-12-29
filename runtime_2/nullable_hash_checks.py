@@ -29,6 +29,24 @@ def metadata(root,work):
 
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root,work)
+    case('nullable_hash_ternary_context', '''
+        function choose(bool $flag):bool {echo "C"; return $flag;}
+        function key_name():string {echo "K"; return "key";}
+        function item():string {echo "V"; return "new";}
+        function alternatives(bool $flag):void {
+            $typed hash<string,string> = ["key" => "old"];
+            $slot ?hash<string,string> = choose($flag) ? $typed : null;
+            echo isset($slot) ? $slot["key"] : "null", "|";
+            $slot = choose(!$flag) ? null : $typed;
+            echo isset($slot) ? $slot["key"] : "null", "|";
+            $slot = choose($flag) ? [key_name() => item()] : null;
+            echo isset($slot) ? $slot["key"] : "null", "|";
+            $slot = choose(!$flag) ? null : [key_name() => item()];
+            echo isset($slot) ? $slot["key"] : "null", "|";
+        }
+        alternatives(false);
+        alternatives(true);
+    ''', out='Cnull|Cnull|Cnull|Cnull|Cold|Cold|CKVnew|CKVnew|')
 
     case('hash_nullable_inline_authored_order', '''
         struct Point {

@@ -183,6 +183,35 @@ def verify_authored_inline(case, verify_rollback):
 
 def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_rollback):
     metadata(root, work)
+    case('nullable_vector_ternary_context', '''
+        function choose(bool $flag):bool {echo "C"; return $flag;}
+        function item():int {echo "V"; return 2;}
+        function fail_vector():vector<int> {echo "F"; throw new Exception("selected failure");}
+        function alternatives(bool $flag):void {
+            $typed vector<int> = [4];
+            $slot ?vector<int> = choose($flag) ? $typed : null;
+            echo isset($slot) ? $slot[0] : 0, "|";
+            $slot = choose(!$flag) ? null : $typed;
+            echo isset($slot) ? $slot[0] : 0, "|";
+            $slot = choose($flag) ? [item()] : null;
+            echo isset($slot) ? $slot[0] : 0, "|";
+            $slot = choose(!$flag) ? null : [item()];
+            echo isset($slot) ? $slot[0] : 0, "|";
+        }
+        alternatives(false);
+        alternatives(true);
+        $prior vector<int> = [7];
+        $slot ?vector<int> = $prior;
+        $slot = choose(false) ? fail_vector() : null;
+        echo isset($slot), "|";
+        $slot = $prior;
+        try {
+            $slot = choose(true) ? fail_vector() : null;
+            return 1;
+        } catch (Exception $error) {
+            echo $error->get_message(), "|", $slot[0];
+        }
+    ''', out='C0|C0|C0|C0|C4|C4|CV2|CV2|Cfalse|CFselected failure|7')
     verify_append_presence(case, verify_ir, inject, work, check, build)
     verify_authored_inline(case, verify_rollback)
     case('nullable_vector_zero', '''
