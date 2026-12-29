@@ -807,6 +807,36 @@ traversal match the native two-unit witness. All 310 allocation denials
 retired their owners. Common lowering fills the existing layouts. Class owners and recursive schemas remain open.
 [Reader evidence](../runtime_2_json_pull_reader.md)
 
+On `868ba86f9`, opt-in v5 records with boxed fields can supply implicit
+Element lifetime operations. The unchanged record fixture and a second
+cross-unit witness matched both installed preview SDKs. The joined
+sanitizer replay denied 44 acquisitions. Failed vector, buffer and hash
+replacement retained the prior committed state.
+[Boxed evidence](../runtime_2_boxed_materialized_proof.md)
+
+PHP single `preg_match` adds numbered and named offset capture rows on
+`5affec7f6` and nullable-offset rows on `4825ce08d`. Native and detached
+installed modes agree on byte offsets, empty matches, trailing unmatched
+groups, duplicate-name order and modifier rejection before mutation. The
+offset failure sweeps cover 18 numbered and 33 named allocations. Nullable
+offsets cover 24 numbered and 44 named allocations per build mode.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+On `ba886cd31`, explicitly activated curl supplies general and PHP
+information APIs on an already-selected materialized v5 SDK. Its
+24-export generation preserves typed headers and reset. Stock publishes
+21 exports. Earlier exact pins replay in their matching profiles.
+[Curl information evidence](runtime_2_curl_v5_information.md)
+
+On `9117d9fc1`, checked text and direct cursor decoding support acyclic
+data classes, inherited inputs, and required or nullable shared owners.
+Native and installed class witnesses agree on defaults, explicit null,
+prior destinations and destructor order. Vectors of required shared
+owners also pass installed checks. The sanitizer replay covered 373
+acquisition denials across the two owner fixtures. Child types with
+authored cleanup and recursive schemas remain open.
+[Reader evidence](../runtime_2_json_pull_reader.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

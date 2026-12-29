@@ -130,5 +130,31 @@ unwinding.
 | Reader publication with the tree exports | `0bebd4edb7365ab524a193bfbc09052b4bfedcd78890880912432ae4df6c77a1` |
 | Reader archive with the tree exports | `06e8be4eaf31c84cd58a2062b4c33e46f221f62108e9b0cd1372ba4ede12ca64` |
 
-Shared and nullable class owners, recursive schemas, additional scalar
-kinds and the frozen consumer matrix remain open.
+## Data class owners
+
+The installed reader also accepts acyclic data classes, inherited inputs,
+required and nullable shared fields, and vectors of required shared class
+owners. A required nullable field accepts explicit null and must still
+appear. The private archive advertises this schema extension. Common
+lowering reconstructs the validated inputs using the existing shared
+allocation and tagged result, including initialization of base fields
+before derived fields.
+
+The native and installed witness agrees on initialized defaults, nullable
+fields, a missed required input, and prior destination and destructor
+order after a failed direct cursor decode. The separate installed vector
+witness covers multiple owned list elements and an invalid later element.
+The vector witness has no runnable native comparator in the available
+preview configurations. Sanitizer probes denied all 159 acquisitions in
+the direct owner fixture and all 214 in the vector fixture. Both failure
+probes verify that the diagnostic and staged values are released.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Reader publication with owner schemas | `7338eb2ac6335812a8af7ec349f80905d20d99c5be1538a98d59209b29841c41` |
+| Reader archive with owner schemas | `2d0efe35ece1be27bcd354959110df95862830febb0230236347a97c04e635db` |
+
+The parent class may have authored cleanup. Child types using authored
+cleanup need an earlier construction boundary to match preview's
+destruction after late grammar failure. Recursive schemas, further
+scalar kinds and the frozen consumer matrix remain open.
