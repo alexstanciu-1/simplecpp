@@ -1,0 +1,25 @@
+function renderer(int $tag): function<string(mixed)> {
+    return function(mixed $row) use ($tag): string {
+        $pair mixed = $row["token"];
+        if ((int)$pair[1] !== 2 || $tag !== 7) { return ""; }
+        return str_repeat((string)$pair[0], 70);
+    };
+}
+$entries mixed=["year"=>2026, "token"=>["c",2]];
+$renderBox = fn(mixed $row): string => (string)$row["year"];
+echo $renderBox($entries),"|";
+$mutateBox = function(mixed $row): string {
+    $row["year"] = 7;
+    return (string)$row["year"];
+};
+echo $mutateBox($entries),"|",(int)$entries["year"],"|";
+$stored function<string(mixed)> = renderer(7);
+echo $stored($entries);
+$previous string = "prior";
+$throwing = function(mixed $row): string {
+    $local mixed = $row["token"];
+    throw new Exception((string)$local[0]);
+};
+try { $previous = $throwing($entries); }
+catch (Exception $failure) { echo "|caught"; }
+echo "|",$previous;

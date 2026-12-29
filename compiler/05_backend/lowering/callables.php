@@ -323,6 +323,7 @@ trait Lowered_Closures
 	 */
 	private static function lexical_owner_slots(lambda_type_definition $type, scalar_signature $contract, array $captures): bool
 	{
+		if (!$type->has_borrow && Library_Regex_Callback::signature_identity($type->signature) === Library_Regex_Callback::BOXED) return true;
 		if (!$type->has_capture && $contract->return_origin === 0 && $contract->inputs === ['place']
 			&& isset($contract->owner_payloads[0])) return true;
 		if (!$type->has_capture && !$contract->void && $contract->owner_payloads !== []

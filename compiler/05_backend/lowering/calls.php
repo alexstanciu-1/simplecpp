@@ -1059,7 +1059,11 @@ trait Scalar_Calls
 		$callable = $site instanceof ast_call_expression
 			? ($site->callable_binding()?->type_def() ?? ($site->qualifier === call_qualifier::stored_value ? $site->receiver?->type_def() : null))
 			: null;
-		$callback = $callable instanceof owned_callable_type ? $callable->signature : ($callable instanceof callback_type_definition ? $callable : null);
+		$callback = match (true) {
+			$callable instanceof owned_callable_type, $callable instanceof lambda_type_definition => $callable->signature,
+			$callable instanceof callback_type_definition => $callable,
+			default => null,
+		};
 		$args = [];
 		$elements = [];
 		$staged_records = [];

@@ -64,6 +64,8 @@ final class Preparation
 	private array $position_indexes /** list<ast_call_expression> */ = [];
 	private bool $unknown_initializers = false;
 	private ?ast_lambda_expression $enclosing_lambda = null;
+	/** A verified packed regex lambda can own ordinary local mixed slots. */
+	private bool $regex_box_locals = false;
 	private bool $borrows_receiver = false;
 	/** Conservative sum across lexical scopes; reset at every body preparation. */
 	private int $array_bytes /** uint32 */ = 0;
@@ -4934,6 +4936,10 @@ final class Preparation
 		$scope->dependencies = $this->dependencies;
 		$scope->local_frames = [$locals];
 		$scope->enclosing_lambda = $lambda;
+		$scope->regex_box_locals = $result === type_string::instance() && count($inputs) === 1
+			&& $modes === [] && !$lambda->returns_reference && $variadic === null
+			&& Library_Regex_Callback::row_identity($inputs[0]) === Library_Regex_Callback::BOXED
+			&& $lambda->root()->type_availability->allows_scoped_regex_callback($inputs[0]);
 		$scope->borrows_receiver = $lambda->explicit_receiver;
 		$origin = $lambda->returns_reference ? Function_Preparation::reference_return_origin($lambda, $result) : null;
 		$this->dependencies?->begin_lambda($this->owner, $lambda);
@@ -5891,7 +5897,9 @@ final class Preparation
 	{
 		if (!$type instanceof inline_box_type_definition) return;
 		$function = $this->owner->parent;
-		if ($function->is_async || generator_type_definition::produces($function) || $this->enclosing_lambda !== null) {
+		$boxed_lambda = $this->regex_box_locals && $type === type_registry::resolve('mixed');
+		if ($function->is_async || generator_type_definition::produces($function)
+			|| ($this->enclosing_lambda !== null && !$boxed_lambda)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Inline boxed scalar storage requires a synchronous body without yields or callbacks');
 		}
 	}
