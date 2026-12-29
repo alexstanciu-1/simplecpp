@@ -54,7 +54,7 @@ final class library_collection extends type_definition
 		return $instances[$identity] ??= new self($identity, $family, $value, $key === null ? null : $key::instance());
 	}
 
-	/** These placeholders belong only to the exact nullable regex callback signatures. */
+	/** Exact nullable text collections for qualified regex capture slots. */
 	public static function nullable_regex_row(string $kind): ?self
 	{
 		static $rows = [];
@@ -65,6 +65,22 @@ final class library_collection extends type_definition
 			'hash<nullable<string>,string>' => $rows[$kind] ??= new self($kind, 'hash', $text, type_string::instance()),
 			default => null,
 		};
+	}
+
+	/** Resolve a nullable capture row only through the selected canonical collection origin. */
+	public static function authored_nullable_regex_row(type_definition $type): ?self
+	{
+		$application = $type instanceof record_type_definition ? $type->application : null;
+		$origin = $application?->origin;
+		$family = $origin?->standard_family;
+		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
+		$text = type_nullable_string::instance();
+		$identity = match (true) {
+			$family === 'vector' && $application->arguments === [$text] => 'vector<nullable<string>>',
+			$family === 'hash' && $application->arguments === [$text, type_string::instance()] => 'hash<nullable<string>,string>',
+			default => null,
+		};
+		return $identity === null ? null : self::nullable_regex_row($identity);
 	}
 
 	/** Keep the nominal argument from the selected declaration in this exact placeholder. */
@@ -250,17 +266,11 @@ final class Library_Regex_Callback
 		if ($plain === self::ROWS[self::OFFSET_NAMED]) return self::OFFSET_NAMED;
 		if ($plain === self::ROWS[self::NULLABLE_OFFSET_NUMBERED]) return self::NULLABLE_OFFSET_NUMBERED;
 		if ($plain === self::ROWS[self::NULLABLE_OFFSET_NAMED]) return self::NULLABLE_OFFSET_NAMED;
-		$application = $type instanceof record_type_definition ? $type->application : null;
-		$origin = $application?->origin;
-		$family = $origin?->standard_family;
-		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
-		$text = type_nullable_string::instance();
-		$identity = match (true) {
-			$family === 'vector' && $application->arguments === [$text] => self::NULLABLE_NUMBERED,
-			$family === 'hash' && $application->arguments === [$text, type_string::instance()] => self::NULLABLE_NAMED,
+		return match (library_collection::authored_nullable_regex_row($type)?->name) {
+			self::ROWS[self::NULLABLE_NUMBERED] => self::NULLABLE_NUMBERED,
+			self::ROWS[self::NULLABLE_NAMED] => self::NULLABLE_NAMED,
 			default => null,
 		};
-		return $identity !== null && self::placeholder($identity) !== null ? $identity : null;
 	}
 
 	public static function signature_identity(callback_type_definition $signature): ?string
@@ -447,8 +457,9 @@ enum library_value: string
 				$collection = library_collection::authored($type);
 				if ($collection !== null && ($collection->element instanceof owned_callable_type || Library_Regex_Offset::admits($collection->element)
 					|| ($collection->name === 'vector<float64>' && !$batch_float))) return null;
-				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
-					return $writable_collection;
+				if ($writable_collection !== null && $mode === passing_mode::reference) {
+					$output = $collection ?? library_collection::authored_nullable_regex_row($type);
+					return $output?->name === $writable_collection ? $writable_collection : null;
 				}
 				return $mode === passing_mode::readonly_reference && !($collection?->element instanceof library_collection) ? $collection?->name : null;
 			}
@@ -464,7 +475,7 @@ enum library_value: string
 		bool $batch_float = false): ?type_definition
 	{
 		if ($runtime_2 && $identity === $writable_collection && $mode === passing_mode::reference) {
-			return library_collection::for_identity($identity);
+			return library_collection::for_identity($identity) ?? library_collection::nullable_regex_row($identity);
 		}
 		$value = self::tryFrom($identity);
 		if ($value) {
@@ -598,7 +609,7 @@ final class library_function extends runtime_function
 			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition && !$type instanceof library_collection) return $type;
 			$record = $resolve($type);
 			$matches = $type instanceof library_collection
-				? library_collection::authored($record) === $type
+				? (library_collection::authored($record) ?? library_collection::authored_nullable_regex_row($record)) === $type
 				: Type_Resolution::published_collection($record) === $type;
 			if (!$matches) throw new \LogicException('Mismatched standard collection application');
 			return $record;
@@ -890,6 +901,8 @@ final class library_function extends runtime_function
 			'regex\\preg_named', 'regex\\preg_named_flags', 'regex\\preg_named_from' => 'hash<string,string>',
 			'regex\\preg_all_named_rows', 'regex\\preg_all_named_rows_flags', 'regex\\preg_all_named_rows_from' => 'vector<hash<string,string>>',
 			'regex\\preg_all_named_columns', 'regex\\preg_all_named_columns_flags', 'regex\\preg_all_named_columns_from' => 'hash<vector<string>,string>',
+			'regex\\preg_nullable_numbered', 'regex\\preg_nullable_numbered_flags', 'regex\\preg_nullable_numbered_from' => 'vector<nullable<string>>',
+			'regex\\preg_nullable_named', 'regex\\preg_nullable_named_flags', 'regex\\preg_nullable_named_from' => 'hash<nullable<string>,string>',
 			default => null,
 		};
 	}

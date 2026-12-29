@@ -866,6 +866,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call
 			&& in_array($step->operation, [
 				'regex.require_plain_match_flags', 'regex.require_named_rows_order', 'regex.require_named_columns_order',
+				'regex.require_capture_output_flags',
 				'regex.require_limit', 'regex.require_split_flags',
 				'regex.require_filter_pattern', 'regex.require_filter_match', 'regex.require_callback_flags',
 			], true)) {

@@ -16,6 +16,7 @@ trait Llvm2_Regex
 		$valid = self::operand($step->arguments[0]->value);
 		$message = match ($step->operation) {
 			'regex.require_plain_match_flags' => 'unsupported match flags',
+			'regex.require_capture_output_flags' => 'capture flags do not match the output type',
 			'regex.require_named_rows_order' => 'preg_match_all named rows require PREG_SET_ORDER',
 			'regex.require_named_columns_order' => 'preg_match_all named columns require PREG_PATTERN_ORDER',
 			'regex.require_limit' => 'regex limit must be -1 or nonnegative',

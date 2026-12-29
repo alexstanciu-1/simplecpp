@@ -37,26 +37,6 @@ function callback_capture_metadata(int $code, const CallbackRenderers &$renderer
     return true;
 }
 
-function callback_nullable_cell(const string &$pairs, const string &$subject, int $at, int $bytes): ?string {
-    if ($at >= $bytes || capture_offset($pairs, $at) < 0) {return null;}
-    return capture_text($pairs, $subject, $at);
-}
-
-function callback_nullable_named_row(const string &$pairs, const string &$subject, int $bytes, int $declared,
-                                     const hash<string,int> &$aliases): hash<?string,string> {
-    $row hash<?string,string> = [];
-    for ($group = 0; $group < $declared; ++$group) {
-        $at = $group << 4;
-        $value = callback_nullable_cell($pairs, $subject, $at, $bytes);
-        if ($aliases->has($group)) {
-            $name = $aliases[$group];
-            if (!$row->has($name) || isset($value)) {$row[$name] = $value;}
-        }
-        $row[(string)$group] = $value;
-    }
-    return move($row);
-}
-
 function callback_offset_cell(const string &$pairs, const string &$subject, int $at): \regex_offset_capture {
     return [
         "text" => capture_text($pairs, $subject, $at),
@@ -136,11 +116,9 @@ function callback_row(const string &$subject, const CallbackRenderers &$renderer
             }
         } else if ($renderers->capture_flags === 512) {
             if ($renderers->uses_names) {
-                $nullable_named_row = callback_nullable_named_row($pairs, $subject, $bytes, $declared, $aliases);
+                $nullable_named_row = make_php_nullable_named_row($pairs, $subject, $bytes, $declared, $aliases);
             } else {
-                for ($group = 0; $group < $declared; ++$group) {
-                    $nullable_numbered_row[] = callback_nullable_cell($pairs, $subject, $group << 4, $bytes);
-                }
+                $nullable_numbered_row = make_php_nullable_numbered_row($pairs, $subject, $bytes, $declared);
             }
         } else if ($renderers->capture_flags === 256) {
             if ($renderers->uses_names) {

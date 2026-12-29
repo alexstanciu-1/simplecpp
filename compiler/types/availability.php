@@ -98,6 +98,8 @@ final class type_availability
 	];
 	private const array REGEX_PREG_VARIANTS = [
 		'hash<string,string>' => 'preg_match_named',
+		'vector<nullable<string>>' => 'preg_match_nullable_numbered',
+		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
 		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
 		'hash<vector<string>,string>' => 'preg_match_all_named_columns',
 	];
@@ -637,6 +639,8 @@ final class type_availability
 		$this->runtime_regex_engine = [
 			'func:regex_require_plain_match_flags' => new runtime_function('regex_require_plain_match_flags', [type_bool::instance()],
 				type_void::instance(), 'regex.require_plain_match_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_capture_output_flags' => new runtime_function('regex_require_capture_output_flags', [type_bool::instance()],
+				type_void::instance(), 'regex.require_capture_output_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_named_rows_order' => new runtime_function('regex_require_named_rows_order', [type_bool::instance()],
 				type_void::instance(), 'regex.require_named_rows_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_named_columns_order' => new runtime_function('regex_require_named_columns_order', [type_bool::instance()],
@@ -1902,6 +1906,7 @@ final class type_availability
 			$visible = !str_starts_with($name, 'preg_replace_callback_array_') && match ($name) {
 				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback', 'preg_replace_callback_array' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
+				'preg_match_nullable_numbered', 'preg_match_nullable_named',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',
 				'preg_replace_callback_vector', 'preg_replace_callback_int_keys', 'preg_replace_callback_string_keys',

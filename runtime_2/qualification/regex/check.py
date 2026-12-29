@@ -240,6 +240,23 @@ def verify(stage, work):
     prior_preg_named = preg_named_debug.read_bytes()
     build(stage, preg_named, 'release', pin, preg_named_exports)
 
+    preg_nullable = work / 'preg_nullable'
+    preg_nullable.mkdir()
+    (preg_nullable / 'module.json').write_text(json.dumps(preg_config))
+    (preg_nullable / 'main.phs').write_bytes((HERE / 'preg_nullable.phs').read_bytes())
+    nullable_match_exports = []
+    for family, shape in (('numbered', 'vector<nullable<string>>'), ('named', 'hash<nullable<string>,string>')):
+        for suffix in ('', '_flags', '_from'):
+            row = metadata['functions']['regex\\preg_nullable_' + family + suffix]
+            assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+            assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':shape}, row
+            if suffix:
+                nullable_match_exports.append(row['symbol'])
+    with replaced(stage / 'regex/preg_nullable.phs', b'# Detached archive build'):
+        for profile in ('debug', 'release'):
+            nullable_match_manifest, nullable_match_program = build(stage, preg_nullable, profile, pin, nullable_match_exports)
+    nullable_match_prior = nullable_match_manifest.read_bytes()
+
     preg_rows = work / 'preg_rows'
     preg_rows.mkdir()
     (preg_rows / 'module.json').write_text(json.dumps(preg_config))
@@ -779,6 +796,30 @@ def verify(stage, work):
                 ir = '\n'.join((generated / path).read_text() for path in data['sources'].values())
                 assert '@' + preg_rows_exports[0] + '(' in ir, preg_rows_exports[0]
 
+    nullable_flags_failure = (HERE / 'preg_nullable_flags_failure.phs').read_bytes()
+    for fixture, source, output, error, role in (
+        ('preg_nullable_modifier_failure', nullable_flags_failure, b'held:77:1',
+         b'capture flags do not match the output type\n', 'preg_nullable_named_from'),
+        ('preg_nullable_order_failure', nullable_flags_failure.replace(b'PREG_OFFSET_CAPTURE',
+         b'PREG_UNMATCHED_AS_NULL | PREG_SET_ORDER'), b'held:77:1', plain_flags_error, 'preg_nullable_named_from'),
+        ('preg_nullable_default_failure', nullable_flags_failure.replace(b', invalid_capture_flags($trace), 7', b''),
+         b'held:77:0', b'capture flags do not match the output type\n', 'preg_nullable_named'),
+    ):
+        failure_app = work / fixture
+        failure_app.mkdir()
+        (failure_app / 'module.json').write_text(json.dumps(preg_config))
+        (failure_app / 'main.phs').write_bytes(source)
+        for profile in ('debug', 'release'):
+            flags = ['--release'] if profile == 'release' else []
+            result = invoke(stage / 'scpp', 'build', failure_app, *flags)
+            assert result.returncode == 0, result.stderr
+            failure = invoke(Path(result.stdout.decode().strip()))
+            assert (failure.returncode, failure.stdout, failure.stderr) == (1, output, error), failure
+            generated = failure_app / '.scpp' / profile / 'compiler/generated'
+            manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+            ir = '\n'.join((generated / path).read_text() for path in manifest['sources'].values())
+            assert '@' + metadata['functions']['regex\\' + role]['symbol'] + '(' in ir
+
     lookalike = work / 'writable_lookalike'
     lookalike.mkdir()
     (lookalike / 'module.json').write_text(json.dumps({
@@ -790,6 +831,8 @@ def verify(stage, work):
         ('preg_named', 'hash<string,string>'),
         ('preg_all_named_rows', 'vector<hash<string,string>>'),
         ('preg_all_named_columns', 'hash<vector<string>,string>'),
+        ('preg_nullable_numbered', 'vector<?string>'),
+        ('preg_nullable_named', 'hash<?string,string>'),
     ):
         (lookalike / 'provider.phs').write_text(
             f'namespace regex;\nexport function {name}(const string &$pattern, const string &$subject, '
@@ -1024,6 +1067,26 @@ def verify(stage, work):
         rejected = invoke(stage / 'scpp', 'build', table_app)
         assert rejected.returncode == 1 and b'Invalid parameter in regex\\callback_table_scalar' in rejected.stderr, rejected
         assert table_debug.read_bytes() == table_prior
+
+    functions = dict(metadata['functions'])
+    operation = 'regex\\preg_nullable_named_from'
+    nullable_slot = functions[operation]
+    parameters = list(nullable_slot['parameters'])
+    parameters[2] = dict(parameters[2], type='hash<string,string>')
+    functions[operation] = dict(nullable_slot, parameters=parameters)
+    wrong_slot = json.dumps(dict(metadata, functions=functions)).encode()
+    wrong_slot_pin = hashlib.sha256(wrong_slot).hexdigest()
+    candidate = package / wrong_slot_pin
+    candidate.mkdir()
+    (candidate / 'interface.json').write_bytes(wrong_slot)
+    for artifact in (implementation, engine):
+        os.link(artifact, candidate / artifact.name)
+    with replaced(package / 'module.json', json.dumps(dict(json.loads(package_stamp), publication=wrong_slot_pin)).encode()):
+        rejected = invoke(stage / 'scpp', 'build', preg_nullable, '--release')
+        assert rejected.returncode == 1 and b'Invalid parameter in regex\\preg_nullable_named_from' in rejected.stderr, rejected
+        assert nullable_match_manifest.read_bytes() == nullable_match_prior
+        previous = invoke(nullable_match_program)
+        assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b''), previous
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
     wrong_interface = json.dumps(wrong).encode()

@@ -1143,7 +1143,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1248,12 +1248,21 @@ final class Authored_Roles
 					[$text, $text, $subject, $word, $word], $result->canonical(true), $names];
 			}
 		}
+		if ($count >= 184) {
+			foreach (['numbered'=>'vector<nullable<string>>', 'named'=>'hash<nullable<string>,string>'] as $family => $identity) {
+				$operation = 'preg_nullable_' . $family;
+				$expected['preg_match_nullable_' . $family] = [[3=>$operation, 4=>$operation . '_flags', 5=>$operation . '_from'],
+					[$text, $text, library_collection::nullable_regex_row($identity) ?? throw $invalid, $word, $word],
+					library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
+			}
+		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
 			$writable = match ($name) {
 				'regex_find_span' => 8,
-				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => 4,
+				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
+				'preg_match_nullable_numbered', 'preg_match_nullable_named' => 4,
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => 16,
 				default => 0,
@@ -1274,7 +1283,7 @@ final class Authored_Roles
 				$targets[$arity] = $export;
 			}
 			$public_name = match ($name) {
-				'preg_match_named' => 'preg_match',
+				'preg_match_named', 'preg_match_nullable_numbered', 'preg_match_nullable_named' => 'preg_match',
 				'preg_match_all_named_rows', 'preg_match_all_named_columns' => 'preg_match_all',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar' => 'preg_filter',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => 'preg_replace',

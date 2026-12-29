@@ -77,6 +77,15 @@ an empty participating capture. Aliases beyond the reported capture extent
 are omitted. The same miss, clearing, and pre-mutation flag rules hold. The
 ordinary archive pins the selected hash provider.
 
+PHP single match also accepts writable `vector<?string>` and
+`hash<?string,string>` with `PREG_UNMATCHED_AS_NULL`. These rows share the
+qualified nullable text cell and its collection provider with typed callbacks.
+The checked capture count includes trailing groups, and the short match
+snapshot distinguishes an absent capture from a participating empty string.
+Named rows keep the same insertion order and last-participating alias rule.
+A miss or failure clears the destination. A flag mismatch raises before
+regex evaluation or destination mutation.
+
 The numbered PHP `preg_match_all` forms take an exact writable
 `vector<vector<string>>` and return a falseable hit count. Flags zero and
 `PREG_PATTERN_ORDER` include all declared columns, including empty columns on
@@ -283,7 +292,7 @@ between a miss and an empty match.
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument, offset, combined nullable-offset and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |

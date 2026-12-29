@@ -3907,8 +3907,10 @@ final class Preparation
 			$output = $index === false ? null : ($operands[$index] ?? null);
 			// Select from the declared storage. Prepare the operand later in written order.
 			$local = $output instanceof ast_name_expression && !$output->constant_only ? $this->find_local($output->name) : null;
-			if ($local !== null && ($collection = library_collection::authored($local->type_def())) !== null) {
-				$runtime = $availability->preg_output_variant($runtime, $collection) ?? $runtime;
+			if ($local !== null) {
+				$type = $local->type_def();
+				$collection = library_collection::authored($type) ?? library_collection::authored_nullable_regex_row($type);
+				if ($collection !== null) $runtime = $availability->preg_output_variant($runtime, $collection) ?? $runtime;
 			}
 		}
 		$prepared_php_callback = null;
