@@ -147,7 +147,7 @@ final class lowered_task_frame_plan
 			};
 			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);
 		}
-		foreach ($body->instructions as $step) {
+		foreach (self::operation_steps($body->instructions) as $step) {
 			if ($step instanceof lowered_projection) {
 				if (isset($frame_records[$step->base->name])) {
 					// Resume and cancellation both address the saved result and its nested fields.
@@ -193,6 +193,25 @@ final class lowered_task_frame_plan
 	}
 
 	/** STATIC METHODS */
+	/** Visit the existing operations of each lazy branch and lexical scope.
+	 * @param list<object> $steps
+	 * @return \Generator<int,object>
+	 */
+	private static function operation_steps(array $steps): \Generator
+	{
+		foreach ($steps as $step) {
+			$children = match (true) {
+				$step instanceof structured_logical => [...$step->left, ...$step->right],
+				$step instanceof structured_if => [$step->test, ...$step->body],
+				$step instanceof structured_region => $step->steps,
+				$step instanceof structured_for => $step->body,
+				default => null,
+			};
+			if ($children === null) yield $step;
+			else yield from self::operation_steps($children);
+		}
+	}
+
 	/** The installed vector and hash layouts use only complete compact buffer owners.
 	 * @return array<int,string> Buffer provider by physical field index.
 	 */

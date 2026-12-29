@@ -447,6 +447,46 @@ remains open.
 [Boolean qualifier](../../../runtime_2/qualification/authored_scheduler/check_bool_result.py) ·
 [Managed field replay and reductions](/tmp/scpp-r2-h02-global-writes.HRrzPtZx/bool-candidate.log)
 
+### H02 short-circuit awaits and suspended field stores
+
+The branch slice on `d4d9312ab45978196ea9ff0c8c33efa29261432a`
+admits a direct integer await on the left of `===` or `!==` with an
+integer literal in an if/elseif predicate. Existing branch lowering
+finishes each comparison on its resume edge before choosing a logical
+successor. Only the reached operand starts a child. The common frame
+plan now visits the existing ops inside structured branches and lexical
+regions, so each real suspension records its own active cleanup.
+The comparison literal needs no saved value across suspension.
+
+Installed Wide Debug and Release pass the original async owner-input
+excerpt of [managed field writes](../../../compiler/tests/compiler_capabilities/managed_field_writes.phs)
+with the stock suffix `DDDCDFGDDDFGDDX`. Six separate AND and OR traces
+match the native previews, including skipped RHS work and unchanged
+destination when either reached child fails. The qualifier verifies both
+application LLVM units and the ordinary cooperative archive.
+
+The two original field writes remain gated. Native previews select the
+original field owner before starting the RHS child. The child can rebind
+the registry without redirecting the final store. The text case keeps
+counted heap text through successful delivery. The owner case completes
+its awaited Boolean before evaluating the single selected constructor
+or owner arm. On failure each case preserves both original field values
+and keeps the registry rebind performed by the RHS child.
+
+Removing only the field gate in a disposable compiler emits an address
+before suspension which the post-resume store uses directly. LLVM
+verification rejects both reduced producers for a field GEP that does
+not dominate its store. The field fix needs the retained owner in a
+typed frame slot and a post-resume field projection from that same
+owner. This keeps the original early receiver check and ownership
+cleanup while preventing re-evaluation of the registry expression.
+The original installed fixture still reports the two field write
+denials at lines 21 and 70 in both modes.
+
+[Branch qualifier](../../../runtime_2/qualification/authored_scheduler/check_word_branch.py) ·
+[Installed replay](/tmp/scpp-r2-h02-suspension.kpXh19kq/qualification.log) ·
+[Native and field verification evidence](/tmp/scpp-r2-h02-suspension.kpXh19kq)
+
 ### H04 source-only false sentinel publication on `9d5eb7312`
 
 The Runtime 2 compiler catalog now admits the exact authored

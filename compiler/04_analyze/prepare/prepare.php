@@ -3447,11 +3447,14 @@ final class Preparation
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Callable reference requires a typed callback argument');
 		}
 		if ($syntax instanceof ast_await_expression) {
-			$this->prepare_await_context($syntax);
+			$word_predicate = $this->prepare_await_context($syntax);
 			$suspends = $this->owner->parent->is_async;
 			if ($suspends) ++$this->suspension_count;
 			$target = $this->async_producer($syntax->operand, $initializing,
 				$suspends ? dependency_use::async_task : dependency_use::async_wait, $syntax);
+			if ($word_predicate && $target->return_type_def() !== type_int64::instance()) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
+			}
 			if ($target->return_type_def() === type_void::instance() && $destination !== type_void::instance() && !($syntax->parent instanceof ast_discard_statement)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
 			}
@@ -4880,15 +4883,17 @@ final class Preparation
 	}
 
 	/** Only a suspension examines its parent path. Eligibility uses the facts from the ordinary binder. */
-	private function prepare_await_context(ast_await_expression $syntax): void
+	private function prepare_await_context(ast_await_expression $syntax): bool
 	{
 		if ($this->enclosing_lambda !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Await requires a function body outside a lambda');
-		if (!$this->owner->parent->is_async) return;
+		if (!$this->owner->parent->is_async) return false;
 		$parent = $syntax->parent;
+		$word_predicate = false;
 		if (async_task_binding::cooperative_words() && !($parent instanceof ast_local_declaration
 			|| $parent instanceof ast_return_statement || $parent instanceof ast_discard_statement
 			|| $parent instanceof ast_assignment_statement && $parent::class === ast_assignment_statement::class)) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
+			$word_predicate = self::await_word_predicate($syntax);
+			if (!$word_predicate) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
 		}
 		for ($context = $syntax->parent; $context instanceof ast_expression || $context instanceof ast_match_arm
 			|| $context instanceof ast_keyed_entry; $context = $context->parent) {
@@ -4898,6 +4903,22 @@ final class Preparation
 				$context->suspending_operands = true;
 			}
 		}
+		return $word_predicate;
+	}
+
+	/** A branch compares the delivered word and a literal before entering another lazy operand. */
+	private static function await_word_predicate(ast_await_expression $await): bool
+	{
+		$comparison = $await->parent;
+		if (!$comparison instanceof ast_binary_expression || $comparison->left !== $await
+			|| !($comparison->right instanceof ast_integer_expression)
+			|| !in_array($comparison->operator, [binary_operator::identical, binary_operator::not_identical], true)) return false;
+		$test = $comparison;
+		while ($test->parent instanceof ast_binary_expression
+			&& in_array($test->parent->operator, [binary_operator::logical_or, binary_operator::logical_and], true)) {
+			$test = $test->parent;
+		}
+		return $test->parent instanceof ast_if_arm && $test->parent->condition === $test;
 	}
 
 	/** Bind a consumed producer and request the native entry selected by its consumer. */
