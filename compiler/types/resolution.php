@@ -227,8 +227,12 @@ final class Type_Resolution
 					&& $syntax->root()->type_availability->allows_scoped_regex_callback($type);
 				$boxed_row = $syntax->name === 'function' && $type instanceof inline_box_type_definition
 					&& inline_box_type_definition::has_private_packed_history();
+				$statement_result = $syntax->name === 'function' && $types === [] && $part->next_sibling === null
+					&& !$part instanceof ast_callable_reference_component && self::mysqli_statement_callback_result($type);
 				if ($boxed_row && !$regex_row) $boxed_part = $part;
-				if (!$regex_row && !$boxed_row) throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
+				if (!$regex_row && !$boxed_row && !$statement_result) {
+					throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
+				}
 			}
 			if ($part instanceof ast_callable_reference_component) {
 				if ($part->mode === passing_mode::readonly_reference && ($types === [] || $type === type_void::instance())) {
@@ -289,6 +293,13 @@ final class Type_Resolution
 		return $origin?->standard_family === 'hash'
 			&& $origin->root()->type_availability->source_collection === 'hash'
 			&& $application->arguments === [type_int64::instance(), type_string::instance()];
+	}
+
+	/** A verified installed statement carries the ordinary managed record result. */
+	public static function mysqli_statement_callback_result(?type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && $type->declaration->archive_opaque
+			&& $type->declaration->archive_owner === 'runtime-mysqli' && $type->name === 'mysqli_stmt';
 	}
 
 	/** Standard provider applications retain the published collection signature permissions. */

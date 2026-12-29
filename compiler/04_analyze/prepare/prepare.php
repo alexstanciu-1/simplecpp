@@ -4887,7 +4887,10 @@ final class Preparation
 		$boxed_transform = $boxed_element instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
 			&& count($lambda->parameters) === 1 && !$lambda->returns_reference && $variadic === null
 			&& ($result === $boxed_element || $result === type_bool::instance());
-		if (!$boxed_transform && !Type_Resolution::callback_component($result) && !($transform_element !== null && $result instanceof record_type_definition)) {
+		$statement_callback = $expected !== null && $expected->inputs === [] && $expected->reference_origin === null
+			&& $expected->result === $result && !$lambda->returns_reference && Type_Resolution::mysqli_statement_callback_result($result);
+		if (!$boxed_transform && !$statement_callback && !Type_Resolution::callback_component($result)
+			&& !($transform_element !== null && $result instanceof record_type_definition)) {
 			throw new diagnostic($lambda->result->source(), $lambda->result->byte_start(), 'Lambda requires a supported result type');
 		}
 		$locals = [];
