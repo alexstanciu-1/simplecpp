@@ -1,0 +1,10 @@
+data class Leaf {
+    public int $id;
+    public string $text;
+    public function __destruct() {echo "D", $this->id, "|";}
+}
+
+function inspect_leaves(vector<Leaf> &$list, hash<Leaf,string> &$map):void {
+    var_dump($list);
+    var_dump($map);
+}

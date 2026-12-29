@@ -1,0 +1,13 @@
+$leaf Leaf = {id: 7, text:"a\0b: owner with heap text"};
+$list vector<Leaf> = [$leaf, $leaf];
+$map hash<Leaf,string> = ["two" => $leaf, "one\0key" => $leaf];
+try {
+    if (cli_argc() > 1) throw new Exception("producer failed");
+    inspect_leaves($list, $map);
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "F|";
+}
+echo "done|";
+return 0;

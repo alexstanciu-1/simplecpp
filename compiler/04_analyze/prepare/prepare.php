@@ -4646,13 +4646,14 @@ final class Preparation
 			if ($active !== null) {
 				$element = $projection->element;
 				$encoding = $element->structural_encoding();
-				$record = $element instanceof record_type_definition && $encoding === encoding_shape::record;
+				$record = ($element instanceof record_type_definition && $encoding === encoding_shape::record)
+					|| ($element instanceof shared_record_type_definition && $encoding === encoding_shape::owner);
 				$scalar = $element->scalar_kind() !== null
 					&& in_array($encoding, [encoding_shape::leaf, encoding_shape::signed_integer, encoding_shape::unsigned_integer], true);
 				if ((!$record && !$scalar)
 					|| !in_array($projection->key_type, [null, type_int64::instance(), type_string::instance()], true)) {
 					throw new diagnostic($site->source(), $site->byte_start(),
-						'Runtime 2 var_dump requires scalar or inline data record collection values and integer or text keys');
+						'Runtime 2 var_dump requires scalar or data record collection values and integer or text keys');
 				}
 			}
 			$collections[$type->name] = $projection;

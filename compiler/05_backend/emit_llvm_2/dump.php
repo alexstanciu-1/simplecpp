@@ -315,6 +315,7 @@ IR;
 		$record = $element->shape === encoding_shape::record;
 		$matches = match (true) {
 			$record => $element->record === $member && isset($this->records[$member]),
+			$element->shape === encoding_shape::owner => $member === 'shared' && isset($this->records[$element->record]),
 			$element->storage === 'string' => $member === 'string',
 			default => in_array($member, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true),
 		};

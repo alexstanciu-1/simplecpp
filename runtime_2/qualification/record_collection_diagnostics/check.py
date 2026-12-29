@@ -35,16 +35,30 @@ MANAGED = (
 )
 
 
+def shared_leaves(first, second):
+    value = (
+        b'    ["id"]=>\n    int(7)\n'
+        b'    ["text"]=>\n    string(25) "a\x00b: owner with heap text"\n  }\n'
+    )
+    header = b']=>\n  object(Leaf)(2) {\n'
+    return b'array(2) {\n  [' + first + header + value + b'  [' + second + header + value + b'}\n'
+
+
+OWNERS = shared_leaves(b'0', b'1') + shared_leaves(b'"two"', b'"one\x00key"') + b'F|done|D7|'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--records', type=Path, action='append', default=[])
     parser.add_argument('--managed', type=Path, action='append', default=[])
+    parser.add_argument('--owners', type=Path, action='append', default=[])
     args = parser.parse_args()
-    if not (args.records or args.managed):
-        parser.error('pass at least one --records or --managed executable')
+    if not (args.records or args.managed or args.owners):
+        parser.error('pass at least one --records, --managed, or --owners executable')
     for paths, regular, failure in (
         (args.records, RECORDS, b'start|V|producer failed|end'),
         (args.managed, MANAGED, b'D7|D7|D7|producer failed|end|3'),
+        (args.owners, OWNERS, b'producer failed|F|done|D7|'),
     ):
         for path in paths:
             for argv, expected in (([], regular), (['fail'], failure)):
