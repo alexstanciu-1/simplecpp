@@ -1499,3 +1499,38 @@ stage attestations. The E06 control again recorded eight matches and the
 two known `physical` caller-layout failures.
 [Composed G05 report](/tmp/scpp-r2-unique-locals-joined.jd3ukb4l/g05-final/report.json) ·
 [Composed E06 report](/tmp/scpp-r2-unique-locals-joined.jd3ukb4l/e06-control/report.json)
+
+### Fallible calls replacing a unique cursor local
+
+The composed `6de2b4b5703d1890933b31b1d1078a191c9aaa6d` compiler
+qualifies the existing packed 40-byte frame with unique and word captures
+and one local of each kind. The ordinary helper consumes the staged owner
+at its written argument position. A later argument failure runs the
+helper's cleanup before the cursor drains its live local. Reversed named
+arguments keep the still-captured owner live through that earlier failure
+point. On success the replacement uses the existing tagged owner delivery.
+
+On isolated `e2ec46f55` the targeted traces matched both frozen Preview
+backends and installed Debug and Release. LLVM verification and ASan,
+UBSan and LeakSanitizer passed. The composed `51e6fa32e` replay also
+passed the existing unique-local and keyed-argument controls in Wide.
+The unchanged H02 ownership source reaches `frame_projection_values`
+at line 537 in both composed installed builds. The earlier line 542
+diagnostic came from generator declaration checking. The exact line 537
+reduction also fails at `4d979722b`, which isolates the existing missing
+word and Boolean projection path.
+[Composed replay](/tmp/scpp-r2-frame-call-joined.1cl848ne)
+· [Style-checked stages](/tmp/scpp-r2-frame-call-styled.m4vdbauz)
+· [Frozen comparisons and sanitizer results](/tmp/scpp-r2-h02-frame-call-values.nNw51Cng)
+
+### Current G03/G04 preflight
+
+The attested SDKs at `2c0e9cd28` matched seven original G03 cases, one
+complete original group, four original G04 denials and their positive
+neighbors in Debug and Release. The grouped program reported ten shared
+definitions and zero concrete plans. The guarded receiver and ordinary
+generic record qualifiers also passed, including source and detached
+`Box::replace`, checked bounds, bad-metadata rollback and recovery. The
+full 4,486-case G03, 32-case G04, and 572 grouped-program inventories
+remain part of the frozen replay.
+[Focused report](/tmp/scpp-r2-g03-g04-ready.am1Hpgav/replay/report.json)
