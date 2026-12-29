@@ -242,3 +242,26 @@ transfer. `regex_tables` rejects the closure role, and its preview regex
 comparison remains unavailable. The SDK fingerprints stayed unchanged.
 No hosted or dev002 tests ran.
 [Focused WSL report](/tmp/scpp-r2-readiness.XgDGmEjB/replay/report.json)
+
+### Fresh installed Core generic replay on `1e6095413`
+
+Ordinary staging produced Core catalog
+`ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`
+with the packed and cooperative profiles. The installed verifier matched
+all 340 candidate compiler and generator inputs. The source and detached
+generic witness passed Debug and Release. It checked the Integer constraint,
+conflicting generations and warm recovery. The detached leaf and relay
+publications were `dd7779121f5d581746b1983a7fde957fc6a7e626d4e29a5815c9157eae087256`
+and `abb915edfc536506c84165abaa1ffeae3256d5592a28a9d889a7294b90b5ce6d`.
+Nullable Exception and reserved nullable text hash cases verified their
+prepared ownership descriptors in the imported call path.
+
+The detached 4,120-byte managed scratch witness exercised the heap path.
+In both modes, ASan/UBSan with LeakSanitizer enabled passed 42 injected
+allocation failures, including 31 prior-value observations, with zero
+tracked live allocations. LeakSanitizer required a scoped local host run
+because it could not attach inside the command sandbox. This is focused
+G05 and physical-lifetime evidence. E06 and the broader physical replay
+remain open.
+[Generic export log](/tmp/scpp-r2-alpha-generic-refresh.6Vy5nlLi/generics.log) ·
+[Allocation and sanitizer log](/tmp/scpp-r2-alpha-generic-refresh.6Vy5nlLi/heap-leak-sanitized.log)
