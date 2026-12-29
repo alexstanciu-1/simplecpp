@@ -4339,10 +4339,10 @@ new archives after the outstanding projection review.
 · [Retained Wide Debug](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/retained-wide-debug.json)
 · [Retained Wide Release](/tmp/scpp-r2-alpha-pruned-review.rNJTAWbK/retained-wide-release.json)
 
-The full installed replay for `9044e2864` is terminal. The matched performance gate is held
-until a functional pin is ready for dev002. Production defaults,
-production integration, and release publication require the user's
-approval.
+The terminal replay for `9044e2864` remains historical evidence.
+The passing functional pin below supplies the inputs to the matched
+dev002 benchmark. Production defaults, production integration, and
+release publication require the user's approval.
 
 Run the benchmark preflight from the same qualification checkout used
 for the installed replay. Supply the reviewed full candidate commit
@@ -4361,7 +4361,7 @@ the retained frontend gate, and the unchanged extracted stages. The
 earlier benchmark queue used a fixed product label and checked for the
 existence of status files. Neither establishes the next candidate pin.
 
-### Frozen Alpha run and completed preliminary gates
+### Frozen Alpha functional qualification
 
 The candidate product is `acdc6fcee4dbb24af59fe94534dbe3c8f6b9fb2d`,
 with qualification checkout `31f32c7d1b10c0bb7c1c3b4820e60ba210a1e52d`.
@@ -4400,6 +4400,27 @@ The WSL extraction control reproduced both frozen archives exactly at
 hashes above identify the Alpha artifacts used by qualification.
 [Tar comparison](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/archive-comparison/tar-byte-diff.json)
 · [Independent umask control](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/repack-umask.sggmusvu/report.json)
+
+The terminal functional replay reports **19 of 19 support rows passed**
+and an unchanged staged SDK pair. The sealed support report SHA-256 is
+`c487917cf75cc4bcb5682e87e3d23b650475bff9009e7fb6d421b0fc1a2b3049`.
+G01 and G02 passed all 44 application ownership and sharing checks. G03
+matched all 10,116 executions, with 5,740 planned and emitted shared
+bodies per mode and zero concrete fallback. The per-case inventory
+independently reproduced the reviewed Runtime 2 projection pin in both
+modes. G04 passed 64 expected rejections and 52 positive controls. G05
+passed all six detached export observations.
+
+P01 passed all 353 observations, including 290 comparisons with the
+145 independently captured Preview fixtures in Debug and Release.
+E01 passed 26 original mode observations, 1,800 counted allocation
+denials and 20 targeted copy denials. E06 passed five instrumented
+client fixtures in both modes. H03 passed the original cases and
+cooperative wait and worker lifecycle qualifications. Frontend
+isolation passed after the installed replay.
+[Sealed functional report](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/terminal/installed-evidence/full-support/report.json)
+· [Independent functional audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-functional-audit.json)
+· [Independent G03/G04 audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-composition-audit.json)
 
 ## Performance dispositions for the freeze
 
