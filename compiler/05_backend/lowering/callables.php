@@ -234,7 +234,7 @@ trait Lowered_Closures
 	}
 
 	/** Snapshot value captures and select the original slot for each lexical borrow. */
-	private function closure(ast_lambda_expression $e): lowered_closure
+	private function closure(ast_lambda_expression $e, bool $scoped_filter = false): lowered_closure
 	{
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);
 		$inputs = $contract->inputs;
@@ -291,9 +291,12 @@ trait Lowered_Closures
 				$captures[] = $this->value($capture->initializer);
 			}
 		}
+		// The scalar filter loop invokes an inline predicate synchronously with its original lexical slots.
+		$scalar_filter = $scoped_filter && array_all($e->captures, static fn(ast_closure_capture $capture): bool =>
+			Lowered_Declarations::word_value($capture->type_def()) || $capture->type_def() === type_string::instance());
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
 			&& !$e->type_def()->borrows_receiver
-			&& ($e->regex_capture_snapshot || self::lexical_owner_slots($e, $contract, $captures));
+			&& ($scalar_filter || $e->regex_capture_snapshot || self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {

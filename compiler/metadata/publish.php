@@ -206,7 +206,8 @@ try {
 		'authored_false_inline_records' => in_array('authored-false-inline-record', $facts['services'], true),
 		'authored_scalar_vector_reset' => in_array('default-reset-scalar-vector', $facts['services'], true),
 		'authored_scalar_hash_reset' => in_array('default-reset-scalar-hash', $facts['services'], true),
-		'collection_transforms' => in_array('typed-collection-membership', $facts['services'], true) ? ['in_array'] : [],
+		'collection_transforms' => in_array('typed-collection-membership', $facts['services'], true)
+			? ['in_array', 'array_filter', 'collection_filter', 'sequence_filter', 'keyed_filter'] : [],
 		'authored_owner_results' => in_array('authored-result-owner', $facts['services'], true),
 		'authored_unique_results' => in_array('authored-unique-results', $facts['services'], true),
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,

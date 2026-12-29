@@ -6130,6 +6130,16 @@ final class Preparation
 		};
 		if (!$admitted) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
 		$element = $family ? $input->application->arguments[0] : $input->iteration_value_type();
+		if ($filter && Generic_Policy::projected_locals()) {
+			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
+			$standard = $origin?->standard_family;
+			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
+			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
+				|| ($key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
+				|| (!type_registry::is_numeric_scalar($element) && !in_array($element, [type_bool::instance(), type_string::instance()], true))) {
+				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
+			}
+		}
 		if ($operation === runtime_factory::array_filter && !$family) {
 			$output = $input->subset_result_type();
 			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');

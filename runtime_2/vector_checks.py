@@ -218,8 +218,16 @@ echo "ok";
           reject='in_array strict flag requires bool')
     build('$values fixed_array<byte,1>=[2]; echo in_array((byte)2,$values);',
           reject='in_array requires a canonical vector or hash in Runtime 2')
-    build('$values vector<bool>=[true]; echo count(array_filter($values));',
-          reject='Unknown function: array_filter')
+    case('authored_typed_filter_scalars', '''
+        $values vector<bool>=[false,true,false,true];
+        $found = array_filter($values);
+        foreach ($found as $key => $value) {echo $key, ":", $value, "|";}
+        $floats vector<float>=[-0.0,1.25,0.0,-2.5];
+        $dense = sequence_filter($floats,fn(float $v):bool => $v > 0.0);
+        echo count($dense), ":", $dense[0];
+    ''',out='1:true|3:true|1:1.25')
+    build('$values fixed_array<byte,1>=[2]; echo count(array_filter($values));',
+          reject='array_filter requires a canonical scalar vector or hash in Runtime 2')
 
 
 def synchronous_vector_callbacks(case, work, module, build):
