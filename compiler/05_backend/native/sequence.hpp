@@ -73,12 +73,13 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
 inline constexpr auto& shared_elements = handle_elements<exact::scpp_owner_retain_shared, exact::scpp_owner_drop_shared>;
 inline constexpr auto& weak_elements = handle_elements<exact::scpp_owner_retain_weak, exact::scpp_owner_drop_weak>;
 #else
-inline constexpr auto& shared_elements = handle_elements<
-    [](sequence_owner p) noexcept { p->retain_strong(); },
-    [](sequence_owner* slot) noexcept { (*slot)->release_strong(); }>;
-inline constexpr auto& weak_elements = handle_elements<
-    [](sequence_owner p) noexcept { p->retain_weak(); },
-    [](sequence_owner* slot) noexcept { (*slot)->release_weak(); }>;
+// Named inline operations give each descriptor one identity across translation units.
+inline void retain_strong_element(sequence_owner owner) noexcept { owner->retain_strong(); }
+inline void release_strong_element(sequence_owner* slot) noexcept { (*slot)->release_strong(); }
+inline void retain_weak_element(sequence_owner owner) noexcept { owner->retain_weak(); }
+inline void release_weak_element(sequence_owner* slot) noexcept { (*slot)->release_weak(); }
+inline constexpr auto& shared_elements = handle_elements<retain_strong_element, release_strong_element>;
+inline constexpr auto& weak_elements = handle_elements<retain_weak_element, release_weak_element>;
 #endif
 
 #endif
