@@ -1678,3 +1678,31 @@ were unchanged after replay.
 · [Frozen unique-update comparisons](/tmp/scpp-r2-h02-frame-unique-update.CIxXkEWq)
 · [E06 sanitizer preflight](runtime_2_e06_sanitizer_audit.md)
 · [Disposable switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md)
+
+### Lazy owner conditions with a retained cursor alias
+
+At `f89bda63c31e11b38223a57aa40e71cf26c543e5` the composed Core
+and Wide stages passed the owner-condition qualifier in Debug and Release.
+The existing 32-byte typed frame retains a shared alias and one condition
+word across resumes. The ordinary condition helper short-circuits the
+unselected callable. A failure from the selected callable leaves the
+last delivered value in place and releases the active alias. The isolated
+`9744d4bb4` traces matched both Preview backends, with LLVM verification
+and ASan, UBSan and LeakSanitizer passing. The composed Wide stage also
+passed the existing captured field-operator qualifier. The unchanged
+ownership source reaches `frame_method_values` at line 869 in both modes.
+[Composed replay](/tmp/scpp-r2-owner-conditions-joined.gs_rv625)
+· [Frozen comparisons and sanitizer results](/tmp/scpp-r2-h02-frame-owner-conditions.mJlUNrHA)
+
+Focused P01 replay on the same attested stages matched all four
+`flow_guard.phs` traces per mode. `selector_model` still requires
+memberwise transfer and `regex_tables` still rejects the owned callback
+in both installed modes. Both cases use pinned Preview captures.
+[Selector and flow report](/tmp/scpp-r2-owner-conditions-joined.gs_rv625/p01-selector-flow/report.json)
+· [Regex report](/tmp/scpp-r2-owner-conditions-joined.gs_rv625/p01-regex/report.json)
+
+H03 repeated all eight source observations and both lifecycle qualifiers
+on the composed stage. The report verifies the linked cooperative and
+worker archives from the newly published provider stage. Both SDK
+attestations remained unchanged after replay.
+[H03 report](/tmp/scpp-r2-owner-conditions-joined.gs_rv625/h03/report.json)
