@@ -2999,6 +2999,12 @@ by this change.
   The worker-free application and its ordinary source library dependency
   continue to run even when the selected worker archive is damaged.
   [Worker SDK behavior](runtime_2_worker_sdk_activation.md)
+  The joined Core worker stage at `25b45ad34` also matched 84 native enum
+  grant cases. The new record-field slice uses the existing scalar payload
+  enum proof for a nested field. The positive cases preserve tag and payload
+  through committed writes. Overlap, bounds, and worker failures preserve
+  the prior result, while eligible disjoint writes remain visible after join.
+  [Enum grant qualifier](../../../runtime_2/qualification/workers_threaded/check_read_enum.py)
 - Attach exact installed evidence to all required rows in the
   [support evidence index](runtime_2_support_evidence.md). The installed
   runner routes all 19 rows and retains missing evidence explicitly. Focused
@@ -3027,6 +3033,14 @@ by this change.
   nullable sentinel return controls in both installed modes.
   [H04 evidence](runtime_2_support_evidence.md#h04-source-only-false-sentinel-publication-on-9d5eb7312) ·
   [H03 frame and delivery gaps](runtime_2_h03_suspension_gaps.md)
+- The joined Core replay at `7b84bf03a`, including `a862588b2`, ran the
+  exact nullable vector and hash ternary controls in Debug and Release.
+  The traces verify lazy evaluation and retention of the prior vector when
+  a selected arm throws. Ten unsupported erased dispatch signatures per
+  mode reported their preparation diagnostic before producing an executable.
+  Direct collection borrows, scalar interface dispatch, and a static
+  interface call matched the positive control in both modes.
+  [Core replay work](/tmp/scpp-r2-alpha-7b84.ps2cggxj)
 - The `root_nullable_value_parameter` witness from
   [the result checks](../../../runtime_2/result_checks.py) passed through a
   freshly installed boxed and cooperative Core SDK at `a104ba23a` in both

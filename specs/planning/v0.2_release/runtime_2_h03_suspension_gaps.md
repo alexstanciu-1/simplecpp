@@ -128,11 +128,24 @@ destination survives and the allocation observer finishes with no live
 blocks. Composed owner results and checked unique still need separate
 qualification.
 
-The exact H03 replay at `30efc68ac` matches the original generator fixture
-in both modes. The async fixture now reports 15 diagnostics per mode,
-down from 17 at `765116f2a`. Inline and class-backed value records, vectors,
-hashes, one by-value hash input, and checked unique results remain open.
-[Joined H03 replay](/tmp/scpp-r2-alpha-30ef.y5f60gun/h03/report.json)
+Joined `f85317a31` and `c5c3a410d` deliver the original inline record,
+class-backed value, authored-destructor record, and nullable record shapes
+through existing typed storage. Present nullable values use guarded cleanup.
+Joined `ce2071836` gives empty destructor-bearing records the existing
+one-byte addressable storage across await and preserves standalone destructor
+behavior. The cross-unit checks cover both waits, suspended replacement and
+wait failure, prior managed output, and exactly-once retirement.
+
+Joined `905bb0a4f` delivers compact `vector<int>` and `vector<string>`.
+The original producers run through both waits, and the fixture checks
+independent mutation, discarded results, staged ownership and prior output
+on failure. [Collection delivery evidence](runtime_2_h03_collection_delivery.md)
+
+The joined H03 replay matches the original generator fixture in both
+modes. The untouched async fixture reports seven diagnostics per mode,
+down from 15 before these slices. Checked unique, five hash results and
+one owned by-value hash input remain open.
+[Joined H03 replay](/tmp/scpp-r2-alpha-ce20.shxq4ny6/h03/report.json)
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·
