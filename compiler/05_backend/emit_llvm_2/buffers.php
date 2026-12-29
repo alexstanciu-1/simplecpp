@@ -228,8 +228,9 @@ IR;
 	{
 		if ($source->sparse) {
 			$this->sparse_storage();
-			if ($move) return "  call void @sparse.move(ptr $dst, ptr %$source->name)\n";
-			return $this->sparse_status($id, "call i64 @sparse.copy(ptr $dst, ptr %$source->name)");
+			$ctx = $this->sparse_context($source->buffer);
+			if ($move) return "  call void @sparse.move({$ctx}ptr $dst, ptr %$source->name)\n";
+			return $this->sparse_status($id, "call i64 @sparse.copy({$ctx}ptr $dst, ptr %$source->name)");
 		}
 		$key = match ($source->type) {
 			'string' => $this->text_key(), 'text_builder' => $this->builder_key(),

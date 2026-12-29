@@ -370,7 +370,8 @@ IR;
 			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n";
 			if ($layout->sparse_field($field)) {
 				$this->sparse_storage();
-				$text .= "  call void @sparse.drop(ptr %slot.$i)\n";
+				$ctx = $this->sparse_context($layout->buffer_slot($field));
+				$text .= "  call void @sparse.drop({$ctx}ptr %slot.$i)\n";
 			} elseif ($kind === 'sequence' || $kind === 'string') {
 				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
 				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
@@ -581,7 +582,8 @@ IR;
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
 			if ($action->receiver->sparse) {
 				$this->sparse_storage();
-				$text .= "  call void @sparse.drop(ptr %$action->name)\n";
+				$ctx = $this->sparse_context($action->receiver->buffer);
+				$text .= "  call void @sparse.drop({$ctx}ptr %$action->name)\n";
 			} elseif ($action->destructor instanceof lowered_cursor_contract) {
 				$text .= $this->close_cursor($action->destructor, $action->name);
 			} elseif ($action->destructor instanceof lowered_descriptor_drop) {
