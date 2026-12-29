@@ -52,13 +52,14 @@ def qualify(launcher, work, native_opaque):
     shutil.copytree(ROOT / 'compiler/tests/fixtures/lowered_ir/numeric_module', numeric)
     widths = make_project(work, 'widths', arithmetic(), ['numeric'])
     opaque = make_project(work, 'opaque', OPAQUE, ['numeric'])
+    text_keys = make_project(work, 'text_keys', '$m hash<int,string> = ["named" => 17]; echo $m["named"];', [])
     expected = f'{B}:{B};{A}:{B};{A}'.encode()
     if native_opaque is not None:
         control = run(native_opaque)
         assert (control.returncode, control.stdout, control.stderr) == (0, expected, b''), control
     for mode in ('debug', 'release'):
         verify_numeric(build(launcher, numeric, mode), numeric, mode)
-        for app, stdout in ((widths, b'widths'), (opaque, expected)):
+        for app, stdout in ((widths, b'widths'), (opaque, expected), (text_keys, b'17')):
             result = run(build(launcher, app, mode))
             assert (result.returncode, result.stdout, result.stderr) == (0, stdout, b''), result
     for app, diagnostic in (

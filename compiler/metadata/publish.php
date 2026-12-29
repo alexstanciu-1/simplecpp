@@ -175,6 +175,9 @@ try {
 	if (isset($authored_results['result_or_false<vector<vector<string>>>'], $authored_results['result_or_false<hash<string,string>>'])) {
 		$authored_results['result_or_false<vector<hash<string,string>>>'] = true;
 	}
+	$key_policies = $facts['text']['binding']['key_policies'];
+	$unsigned_word = $facts['fixed_integers']['uint64'];
+	if ($unsigned_word['digits'] === 64 && !$unsigned_word['signed']) $key_policies['uint64'] = 'word';
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cooperative_word_frames' => $cooperative_words,
 		'authored_string_cardinality' => in_array('canonical-string', $facts['services'], true),
@@ -194,8 +197,7 @@ try {
 		'private_boxed_packed_history' => $boxed_packed_history,
 		'private_boxed_tables' => $boxed_tables, 'private_boxed_string_keys' => $boxed_string_keys, 'private_boxed_text' => $boxed_text, 'private_boxed_json_probe' => $boxed_json_probe,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
-		'key_policies' => ($facts['fixed_integers']['uint64']['digits'] ?? null) === 64
-			&& ($facts['fixed_integers']['uint64']['signed'] ?? null) === false ? ['uint64' => 'word'] : [],
+		'key_policies' => $key_policies,
 		'text_builders' => [
 			'text_builder' => ['header' => '', 'operations' => $builder['operations']],
 			'string_parts_builder' => ['header' => '', 'operations' => $parts_builder['operations']],
