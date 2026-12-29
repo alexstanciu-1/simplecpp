@@ -90,6 +90,18 @@ final class lowered_task_frame_plan
 			$buffer_records[$signature->output] = ['fields' => $fields,
 				'bytes' => array_sum(array_map(compact_buffer::bytes(...), $fields))];
 		}
+		$construction_slots = [];
+		foreach (self::operation_steps($body->instructions) as $step) {
+			$operation = $step instanceof lowered_cleanup_edge ? $step->step : $step;
+			if (!$operation instanceof lowered_owner_write || $operation->op !== owner_opcode::allocate
+				|| $operation->slot->type !== 'shared' || $operation->drop !== null || $operation->initial_value === null) continue;
+			$initial = $operation->initial_value;
+			$record = $body->layouts[$initial->type] ?? null;
+			if (isset($record?->fields[lowered_layout::BASE])
+				&& ($fields = self::construction_fields($record, $body->layouts)) !== null) {
+				$construction_slots[$initial->name] = lowered_slot_layout::cooperative_record($fields);
+			}
+		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
 			if ($record?->checked_result_service === 'authored-result-nullable-int') {
@@ -106,6 +118,18 @@ final class lowered_task_frame_plan
 				$slot = $record->cooperative_record_slot;
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', $slot->stride, $slot->alignment);
 				$frame_records[$place->name] = true;
+				continue;
+			}
+			if ($record?->managed_value && $record->fields && !$record->subobject_drops
+				&& !$record->active_cases && !$record->has_heap_only_subobjects()
+				&& !array_diff($record->fields, ['shared', 'weak'])) {
+				// The lexical member guards already own these two handle kinds separately.
+				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', count($record->fields) * 8);
+				$frame_records[$place->name] = true;
+				continue;
+			}
+			if (($slot = $construction_slots[$place->name] ?? null) !== null) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'construction', $slot->stride, $slot->alignment);
 				continue;
 			}
 			if (isset($buffer_records[$place->type])) {
@@ -193,6 +217,26 @@ final class lowered_task_frame_plan
 	}
 
 	/** STATIC METHODS */
+	/** A shared allocation may take a completed scratch value with only word fields and an inline base.
+	 * @param array<string,lowered_layout> $layouts
+	 * @return ?list<string>
+	 */
+	private static function construction_fields(lowered_layout $record, array $layouts): ?array
+	{
+		if ($record->managed_value || $record->subobject_drops || $record->optional_payload !== null
+			|| $record->union_words !== 0 || $record->active_cases || !$record->fields) return null;
+		$fields = [];
+		foreach ($record->fields as $name => $type) {
+			if ($name === lowered_layout::BASE && isset($layouts[$type])) {
+				$base = self::construction_fields($layouts[$type], $layouts);
+				if ($base === null) return null;
+				array_push($fields, ...$base);
+			} elseif ($type === 'i64' || $type === 'f64') $fields[] = $type;
+			else return null;
+		}
+		return $fields;
+	}
+
 	/** Visit the existing operations of each lazy branch and lexical scope.
 	 * @param list<object> $steps
 	 * @return \Generator<int,object>

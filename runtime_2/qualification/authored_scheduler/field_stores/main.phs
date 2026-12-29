@@ -1,0 +1,25 @@
+$mode = count(cli_arguments()) - 1;
+if ($mode < 2) {
+    $replacement = new TextFieldOwner("B", "replacement");
+    $registry = new TextFieldRegistry(new TextFieldOwner("A", "heap-backed original field"));
+    $old = weak($registry->current);
+    try {
+        async_wait(write_text_field($registry, $replacement, $mode === 1));
+    } catch (Exception $error) {
+        echo $error->get_message(), "|";
+    } finally {
+        echo $registry->current === $replacement, "|", $replacement->label ?? "", "|", lock($old) === null, "|";
+    }
+    return 0;
+}
+$replacement = new FieldOwner(2, new Payload(2));
+$incoming = new Payload(3);
+$registry = new Registry(new FieldOwner(1, new Payload(1)));
+$old = weak($registry->current);
+try {
+    async_wait(write_owner_field($registry, $replacement, $incoming, $mode === 2, $mode === 4));
+} catch (Exception $error) {
+    echo $error->get_message(), "|";
+} finally {
+    echo $registry->current === $replacement, "|", $replacement->field->n, "|", lock($old) === null, "|";
+}

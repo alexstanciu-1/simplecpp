@@ -275,6 +275,15 @@ trait Lowered_Owners
 	private function with_field_write_destination(ast_storage_root $target, field_write_selection $selection, \Closure $write, bool $scoped = true): void
 	{
 		$assign = function () use ($target, $selection, $write) {
+			if ($selection === field_write_selection::reproject_after_suspend) {
+				if (!$target instanceof ast_field_expression) throw new \LogicException('Expected a retained instance-field write');
+				$owner = $this->owner_snapshot(builtin_drop::shared, $target->receiver);
+				// Check the selected receiver before the RHS, then use its retained slot after resumption.
+				$this->function->instructions[] = new lowered_owner_require($owner);
+				$layout = $this->declarations->layout($target->field_record, $this->function, true);
+				$write(fn() => $this->function->field($this->function->require_owner($owner, $layout), $target->field));
+				return;
+			}
 			$selected = match ($selection) {
 				field_write_selection::before_rhs => $this->reference($target),
 				field_write_selection::retain_before_rhs => $this->collection_place($target),

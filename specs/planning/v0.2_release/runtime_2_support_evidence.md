@@ -465,7 +465,7 @@ match the native previews, including skipped RHS work and unchanged
 destination when either reached child fails. The qualifier verifies both
 application LLVM units and the ordinary cooperative archive.
 
-The two original field writes remain gated. Native previews select the
+On the branch-only candidate, both field writes remained gated. Native previews select the
 original field owner before starting the RHS child. The child can rebind
 the registry without redirecting the final store. The text case keeps
 counted heap text through successful delivery. The owner case completes
@@ -486,6 +486,36 @@ denials at lines 21 and 70 in both modes.
 [Branch qualifier](../../../runtime_2/qualification/authored_scheduler/check_word_branch.py) ·
 [Installed replay](/tmp/scpp-r2-h02-suspension.kpXh19kq/qualification.log) ·
 [Native and field verification evidence](/tmp/scpp-r2-h02-suspension.kpXh19kq)
+
+### H02 retained field stores across suspension
+
+The field-store candidate starts at joined `269d7c2a648a355d44627b80ca72e9cfea6fc153`.
+It captures and checks the original shared receiver before the RHS starts.
+After that child and the selected arm succeed, lowering projects the fixed
+field from the retained owner slot without evaluating the registry path
+again. A ready-to-use field pointer is no longer carried through the
+suspension. The existing typed frame and lexical cleanup hold and retire
+the receiver. The original owner-field fixture also uses private frame
+slots for an inline shared/weak record and the selected branch's inherited
+word-only allocation scratch. These reuse their ordinary record layouts
+and cleanup rules.
+
+The complete unchanged [managed field writes fixture](../../../compiler/tests/compiler_capabilities/managed_field_writes.phs)
+matches the default and both failure traces in installed Wide Debug and
+Release. Five additional controls match both native previews and exercise
+a rebound receiver whose last strong reference is in the suspended frame.
+Its destructor observes the committed field after successful delivery.
+On a child exception or permanent late host wait failure, the destructor
+observes the old field exactly once and the caller sees the registry
+rebind performed by the RHS child. A first-wait failure leaves the
+registry and its original live receiver intact. Both installed modes
+verify the complete fixture's LLVM with `opt-18` and preserve the
+diagnostic gate on numeric and unique-owner field awaits.
+
+[Installed qualifier](../../../runtime_2/qualification/authored_scheduler/check_field_stores.py) ·
+[Installed replay](/tmp/scpp-r2-h02-field-store.bNFScll7/final.log) ·
+[Native C++ comparison](/tmp/scpp-r2-h02-field-store.bNFScll7/native-cpp.log) ·
+[Native LLVM comparison](/tmp/scpp-r2-h02-field-store.bNFScll7/native-llvm.log)
 
 ### H04 source-only false sentinel publication on `9d5eb7312`
 

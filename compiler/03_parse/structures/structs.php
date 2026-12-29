@@ -643,6 +643,7 @@ enum field_write_selection
 	case before_rhs;
 	case after_rhs;
 	case retain_before_rhs;
+	case reproject_after_suspend;
 }
 
 /** Whole-value field access, e.g. $p->x or p.x. */

@@ -3447,12 +3447,12 @@ final class Preparation
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Callable reference requires a typed callback argument');
 		}
 		if ($syntax instanceof ast_await_expression) {
-			$word_predicate = $this->prepare_await_context($syntax);
+			$expected = $this->prepare_await_context($syntax);
 			$suspends = $this->owner->parent->is_async;
 			if ($suspends) ++$this->suspension_count;
 			$target = $this->async_producer($syntax->operand, $initializing,
 				$suspends ? dependency_use::async_task : dependency_use::async_wait, $syntax);
-			if ($word_predicate && $target->return_type_def() !== type_int64::instance()) {
+			if ($expected !== null && $target->return_type_def() !== $expected) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
 			}
 			if ($target->return_type_def() === type_void::instance() && $destination !== type_void::instance() && !($syntax->parent instanceof ast_discard_statement)) {
@@ -4883,17 +4883,17 @@ final class Preparation
 	}
 
 	/** Only a suspension examines its parent path. Eligibility uses the facts from the ordinary binder. */
-	private function prepare_await_context(ast_await_expression $syntax): bool
+	private function prepare_await_context(ast_await_expression $syntax): ?type_definition
 	{
 		if ($this->enclosing_lambda !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Await requires a function body outside a lambda');
-		if (!$this->owner->parent->is_async) return false;
+		if (!$this->owner->parent->is_async) return null;
 		$parent = $syntax->parent;
-		$word_predicate = false;
+		$expected = null;
 		if (async_task_binding::cooperative_words() && !($parent instanceof ast_local_declaration
 			|| $parent instanceof ast_return_statement || $parent instanceof ast_discard_statement
 			|| $parent instanceof ast_assignment_statement && $parent::class === ast_assignment_statement::class)) {
-			$word_predicate = self::await_word_predicate($syntax);
-			if (!$word_predicate) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
+			$expected = self::await_word_predicate($syntax) ? type_int64::instance() : self::prepare_await_field_store($syntax);
+			if ($expected === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
 		}
 		for ($context = $syntax->parent; $context instanceof ast_expression || $context instanceof ast_match_arm
 			|| $context instanceof ast_keyed_entry; $context = $context->parent) {
@@ -4903,7 +4903,35 @@ final class Preparation
 				$context->suspending_operands = true;
 			}
 		}
-		return $word_predicate;
+		return $expected;
+	}
+
+	/** Qualify a simple shared receiver whose fixed field can be projected from the held owner. */
+	private static function prepare_await_field_store(ast_await_expression $await): ?type_definition
+	{
+		$expression = $await->parent;
+		$conditional = $expression instanceof ast_ternary_expression
+			&& $expression->condition === $await && $expression->when_true !== null;
+		$statement = $conditional ? $expression->parent : $expression;
+		if (!$statement instanceof ast_field_assignment || $statement->value !== ($conditional ? $expression : $await)) return null;
+		$field = $statement->target;
+		if (!$field instanceof ast_field_expression || $field->field_access !== record_access::checked_shared
+			|| $field->key_write_root !== null || !$field->receiver->type_def() instanceof shared_record_type_definition) return null;
+		$receiver = $field->receiver;
+		while ($receiver instanceof ast_field_expression && $receiver->field_access === record_access::checked_shared) {
+			$receiver = $receiver->receiver;
+		}
+		if (!$receiver instanceof ast_name_expression || $receiver->local_binding() === null) return null;
+		$type = $field->type_def();
+		if ($conditional) {
+			if (!$type instanceof shared_record_type_definition) return null;
+			$expected = type_bool::instance();
+		} else {
+			if ($type !== type_nullable_string::instance()) return null;
+			$expected = type_string::instance();
+		}
+		$statement->select_write_destination(field_write_selection::reproject_after_suspend);
+		return $expected;
 	}
 
 	/** A branch compares the delivered word and a literal before entering another lazy operand. */
