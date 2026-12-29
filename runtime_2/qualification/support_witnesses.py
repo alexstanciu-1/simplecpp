@@ -313,8 +313,11 @@ echo is_success(age(-1)), "|", is_success(age(0)), "|", is_success(age(1)),
         cases['stage_fixture'](name, app)
         observations = one_output(cases['SUCCESS_OUTPUT'].get(name, b''))
         observations.extend((['arg'] * i, 1, out, error) for i, out, error in cases['RUNTIME_FAILURES'].get(name, []))
+        # These fixtures report semantic assertion failures as distinct entry return values.
+        exit_status_oracle = name in ('integer_control', 'void_never')
         for mode in MODES:
-            results.append(ctx.execute(name, profile, mode, app, observations, reference=reference(RELEASE / 'horizontal.py')))
+            results.append(ctx.execute(name, profile, mode, app, observations, reference=reference(RELEASE / 'horizontal.py'),
+                                       exit_status_oracle=exit_status_oracle))
     extra = []
     if row == 'H03':
         extra.append('Independent hosted wait instrumentation and worker startup/retirement require their staged provider '

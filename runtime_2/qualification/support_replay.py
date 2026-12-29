@@ -265,7 +265,7 @@ class Context:
         executable = Path(os.fsdecode(result.stdout.strip()))
         return executable, artifact_record(app, executable, variant)
 
-    def execute(self, label, profile, variant, app, expectations, *, reference):
+    def execute(self, label, profile, variant, app, expectations, *, reference, exit_status_oracle=False):
         try:
             executable, artifacts = self.build(label, profile, variant, app)
         except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
@@ -276,13 +276,18 @@ class Context:
             actual, log = self.command(label, [executable, *args], cwd=app)
             wanted = (code, stdout, stderr)
             correct = (actual.returncode, actual.stdout, actual.stderr) == wanted
-            state = 'observed' if correct and (stdout or code and stderr) else 'empty-oracle' if correct else 'failed'
+            state = 'failed'
+            if correct:
+                state = 'observed' if exit_status_oracle or stdout or (code and stderr) else 'empty-oracle'
             observations.append(dict(args=args, state=state, status=actual.returncode, log=log,
                                      expected=dict(status=code, stdout_hex=stdout.hex(), stderr_hex=stderr.hex())))
         states = {row['state'] for row in observations}
         state = 'failed' if 'failed' in states else 'partial' if states != {'observed'} else 'observed'
-        return self.case(label, [profile], variant, state=state, artifacts=artifacts, reference=reference,
+        case = self.case(label, [profile], variant, state=state, artifacts=artifacts, reference=reference,
                          observations=observations)
+        if exit_status_oracle:
+            case['exit_status_oracle'] = True
+        return case
 
     def reject(self, label, profile, variant, app, pattern, *, reference, action='build', warm=None, regex=False):
         result, log = self.compile(label, profile, variant, app, action=action)

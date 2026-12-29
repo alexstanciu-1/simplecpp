@@ -141,11 +141,18 @@ The original producers run through both waits, and the fixture checks
 independent mutation, discarded results, staged ownership and prior output
 on failure. [Collection delivery evidence](runtime_2_h03_collection_delivery.md)
 
-The joined H03 replay matches the original generator fixture in both
-modes. The untouched async fixture reports seven diagnostics per mode,
-down from 15 before these slices. Checked unique, five hash results and
-one owned by-value hash input remain open.
-[Joined H03 replay](/tmp/scpp-r2-alpha-ce20.shxq4ny6/h03/report.json)
+Joined `a2888372e` delivers all five frozen hash result shapes and admits
+the frozen by-value `hash<int,int>` input. The existing compact providers
+retain the caller copy and drop a canceled staged value. The focused run
+checks insertion order, counted NUL bytes, and prior output preservation
+with both waits and a suspending finalizer.
+[Collection delivery evidence](runtime_2_h03_collection_delivery.md)
+
+The H03 replay recognizes the unchanged `integer_control` and `void_never`
+programs as exit-status oracles. Each source returns a distinct nonzero code
+if an internal semantic assertion fails. The generator fixture continues
+to match in both modes. The async build still rejects checked unique.
+[Joined H03 replay](/tmp/scpp-r2-alpha-a288.3ur6yaka/h03/report.json)
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
 [Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·
