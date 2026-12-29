@@ -61,6 +61,24 @@ would also need an archive pin in its build manifest and validated physical
 facts for its frame. The current ordinary archive metadata supplies no such
 binding.
 
+On `0e3f38f0e`, the relocated source control passed with exact provider pin
+`1c76473dc1e3a92b70be4c235448c0ca0ca4d84d8e3d419064f56b575205864b`.
+The checked provider can produce the existing legacy `physical32` projection
+metadata with all four ordered traversal entries. The Runtime 2 tagged
+publisher and ordinary package verifier both reject this layout at
+`Invalid Runtime 2 record interface: SparseProbe`. The current typed cursor
+authority still requires the installed source declaration. Separately
+linking the extracted provider methods into consumers prepared with that
+source reproduced `5:15` in Debug and Release. This verifies physical linkage
+and leaves installed archive type admission open.
+
+The proposed first archive contract would cover the verified integer-pair
+`SparseProbe<int,int>` specialization. The selected generation would bind the
+physical shape and the four checked traversal entries before lowering
+accepts them as cursor facts. The archive would remain an ordinary pinned
+link input with a validated provider receipt. This contract is awaiting
+Alpha review.
+
 This evidence is limited to the explicitly selected PHS source provider,
 plain integer pair and existing scalar producer profile. Exported generic
 sparse archives, managed or arbitrary element descriptors,

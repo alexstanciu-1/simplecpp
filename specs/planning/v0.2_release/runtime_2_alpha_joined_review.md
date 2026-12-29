@@ -1384,9 +1384,8 @@ focused cast paths in Debug and Release. Cross-unit schema errors preserved
 the previous build and restored on a valid edit. Each installed mode passed
 29 allocation denials with zero live blocks under sanitizers. Nine mixed
 and nine dynamic cast failures per mode reached and preserved the prior
-destination. The vector cast witness uses whole-vector clearing to isolate
-structural snapshots from the separately tracked indexed write lifetime
-difference.
+destination. The unchanged record and vector export fixtures now match
+native after the separate dispatch and indexed replacement fixes below.
 [Record cast qualifier](../../../runtime_2/qualification/boxed_json/record_export_check.py)
 
 On `3483678e9`, fixed by-value `mixed` PHP interface parameters and overrides
@@ -1401,10 +1400,28 @@ On `2f76897ba`, an indexed vector copy constructs a fresh lexical record
 directly in its destination, with caller cleanup armed after success. The
 published vector fixture now matches native inside the copy scope. The
 worker's packed SDK replay denied all twelve allocation sites in each mode
-under sanitizers, with zero live blocks. Assignment into an existing local
-and replacement of a vector element still have separate destructor trace
-differences. The unchanged vector fixture shows an extra `D2` at replacement.
+under sanitizers, with zero live blocks.
 [Direct copy qualifier](../../../runtime_2/qualification/record_vector_copy/check.py)
+
+On `2c0e6b281`, assignment into an existing local or writable record
+reference copies directly into member-guarded scratch. Bounds or allocation
+failure preserves the destination. Success transfers the members without an
+authored destructor on scratch. Native and the joined installed modes agree
+on the trace, overlapping references and self-assignment. The worker's
+sanitized replay denied twelve acquisitions per mode with zero live blocks.
+[Record assignment qualifier](../../../runtime_2/qualification/record_vector_copy/assignment_check.py)
+
+On `66d1335fd`, indexed replacement stages the entire input before releasing
+the old members. A live inline record keeps its lifetime during assignment.
+Owned collection members retire the old elements they contain. The full
+vector export fixture now matches native on successful replacement and
+producer failure. The separate indexed qualifier passes bounds failure and
+15 sanitized allocation denials per mode, with four reached failures
+preserving the old row and no live allocations. The installed nullable
+managed record control also matches the previous stage. Both stages still
+deny the published optional record collection fixture with an authored
+destructor at `ir_optional_record_Point`.
+[Indexed replacement qualifier](../../../runtime_2/qualification/record_vector_copy/replacement_check.py)
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
@@ -1422,8 +1439,19 @@ the original values. A throw during the second match preserves the prior
 result. The joined packed SDK replayed both the General and PHP controls in
 Debug and Release after removing the publisher inputs. Its selected regex
 generation is `40a66d42d05832c887696cc35f3c6e5feee5e636b9c67542dd0d5385dc65a234`.
-Weak capture is still open.
 [General numbered callback witness](../../../runtime_2/qualification/regex/callback_numbered.phs)
+
+On `0e3f38f0e`, synchronous PHP and General regex callbacks admit by-value weak
+class and interface snapshots. Qualified environments release weak handles
+and explicit locks acquire strong ownership. The worker verified 22
+allocation denials with zero live blocks, and native and installed stock
+and packed suites agree on live and expired owners and prior output through
+a callback throw. After the composed replacement change, a fresh joined
+replay selected stock regex generation
+`122bf237c3fdd4ffb237e095b28ff268c278a3aba1c27002d3fa53b9ae67d0f4`
+and packed generation
+`324a4a002c55ebbe780e0a13454cfe891f1f80125ab280cfad5ae63999977cff`.
+[Regex receiver qualifier](../../../runtime_2/qualification/regex/receiver_layouts/check.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

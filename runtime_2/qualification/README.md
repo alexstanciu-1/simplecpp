@@ -116,6 +116,17 @@ and UndefinedBehaviorSanitizer with leak detection.
 python3 -B "$q/boxed_json/record_export_check.py" "$stage" "$native_checkout" "$work/record-export"
 ```
 
+The indexed record qualifiers compare lexical copies, assignment into an
+existing record, and replacement of a live vector element against native
+preview. The replacement check always counts allocation denials. Use
+`--sanitize` to run it with sanitizers as well.
+
+```bash
+python3 -B "$q/record_vector_copy/check.py" "$stage" "$native_checkout" "$work/record-copy"
+python3 -B "$q/record_vector_copy/assignment_check.py" "$stage" "$native_checkout" "$work/record-assignment"
+python3 -B "$q/record_vector_copy/replacement_check.py" "$stage" "$native_checkout" "$work/record-replacement"
+```
+
 The boxed dispatch qualifier runs the published mixed interface call in
 native C++ and both installed profiles. The heap-backed case checks sender
 isolation, a throwing implementation, and allocation denial through the
