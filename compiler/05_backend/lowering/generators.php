@@ -319,11 +319,13 @@ final class generator_operation implements generator_word
 	public private(set) bool $selects_weak_owner;
 	public private(set) bool $temporary_word_projection;
 	public private(set) bool $owner_condition;
+	public private(set) bool $captured_owner_cast;
+	public private(set) bool $captured_method;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments,
 		bool $owner_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false, bool $selects_weak_owner = false,
-		bool $temporary_word_projection = false, bool $owner_condition = false)
+		bool $temporary_word_projection = false, bool $owner_condition = false, bool $captured_owner_cast = false, bool $captured_method = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
@@ -334,6 +336,8 @@ final class generator_operation implements generator_word
 		$this->selects_weak_owner = $selects_weak_owner;
 		$this->temporary_word_projection = $temporary_word_projection;
 		$this->owner_condition = $owner_condition;
+		$this->captured_owner_cast = $captured_owner_cast;
+		$this->captured_method = $captured_method;
 	}
 }
 
@@ -856,9 +860,27 @@ final class lowered_generator
 			&& $source->type_def() === $this->yield_type;
 		$owner_condition = $this->contract->shared_field_effects && $source instanceof ast_expression
 			&& $source->type_def() === type_bool::instance() && self::owner_condition($source);
+		$captured_owner_cast = $this->contract->shared_field_effects && $source instanceof ast_object_access_expression
+			&& !$source->test && $kind === builtin_drop::shared && $this->reads_captured_receiver($source->operand, $capture);
+		$captured_method = $this->contract->shared_field_effects && $this->captured_method($source, $capture);
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
 			array_values($slots), $owner_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner,
-			$temporary_word_projection, $owner_condition);
+			$temporary_word_projection, $owner_condition, $captured_owner_cast, $captured_method);
+	}
+
+	/** Recognize a synchronous operation on the selected shared capture. */
+	private function captured_method(ast_expression|ast_statement $source, ?ast_parameter_declaration $capture): bool
+	{
+		$discard = $source instanceof ast_discard_statement;
+		$member = $discard ? $source->value : $source;
+		if ($member::class === ast_binary_expression::class && $member->operator === binary_operator::coalesce
+			&& $member->type_def() === type_int64::instance()) $member = $member->left;
+		if ($member instanceof ast_nullsafe_member && !$member->has_suffix()) $member = $member->operand;
+		return $member instanceof ast_call_expression && $member->receiver !== null
+			&& $this->reads_captured_receiver($member->receiver, $capture)
+			&& $member->has_direct_signature() && ($target = $member->implementation()) instanceof ast_function_declaration
+			&& $target->has_receiver() && !$target->is_async && !$target->returns_reference && $target->variadic_slot() === null
+			&& $target->return_type_def() === ($discard ? type_void::instance() : type_int64::instance());
 	}
 
 	/** Check the prepared move against the target's by-value parameter and written operand order. */
@@ -1762,7 +1784,7 @@ final class lowered_generator
 		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'i64'
 			|| $this->contract->key_type !== null || $this->text_count() || $this->has_handles()
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		if ($this->owner_count()) return $this->fits_shared_owner_conditions_frame();
+		if ($this->owner_count()) return $this->fits_shared_owner_local_frame();
 		foreach ($this->locals as $local) {
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
@@ -1771,6 +1793,8 @@ final class lowered_generator
 			if ($step instanceof generator_test && $this->shared_field_word($step->left) && $this->shared_field_word($step->right)) continue;
 			if ($step instanceof generator_operation && $step->signature->void && $step->capture_field_write
 				&& $this->borrows_shared_capture($step)) continue;
+			if ($step instanceof generator_operation && $step->captured_method && !$step->signature->void
+				&& $step->signature->output === 'i64' && $this->borrows_shared_capture($step)) continue;
 			if ($this->shared_field_word($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
 				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
 			return false;
@@ -1778,17 +1802,24 @@ final class lowered_generator
 		return true;
 	}
 
-	/** Preserve one shared alias and one condition word while testing the capture lazily. */
-	private function fits_shared_owner_conditions_frame(): bool
+	/** Preserve one shared alias or checked view while using the captured owner. */
+	private function fits_shared_owner_local_frame(): bool
 	{
-		if ($this->owner_count() !== 1 || $this->word_count() !== 1 || count($this->locals) !== 1
+		if ($this->owner_count() !== 1 || $this->word_count() > 1 || count($this->locals) !== 1
 			|| !self::shared_frame_local($this->locals[0])) return false;
+		$method_frame = $this->word_count() === 0;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_owner_write) {
 				if ($step->target === null && $step->source === null && $step->activate === null) continue;
-				if ($step->target === $this->locals[0] && $step->activate === 1 && $step->source instanceof generator_owner_value
-					&& $step->source->slot === null && !$step->source->require) continue;
+				if ($step->target !== $this->locals[0] || $step->activate !== 1) return false;
+				$source = $step->source;
+				if (!$method_frame && $source instanceof generator_owner_value && $source->slot === null && !$source->require) continue;
+				if ($method_frame && $source instanceof generator_operation && $source->captured_owner_cast
+					&& $source->signature->owner_result() && $source->signature->output === 'shared'
+					&& $this->borrows_shared_capture($source)) continue;
 			}
+			if ($method_frame && $step instanceof generator_operation && $step->captured_method
+				&& $step->signature->output === 'i64' && $this->borrows_shared_capture($step)) continue;
 			if ($step instanceof generator_word_write && self::scalar_local_slot($step->slot)
 				&& $this->shared_owner_condition($step->value)) continue;
 			if ($step instanceof generator_test && $step->predicate === 'ne' && $step->right === 0
