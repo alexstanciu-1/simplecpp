@@ -1376,6 +1376,12 @@ final class Lowered_Declarations
 	public static function dispatch_result(type_definition $type): bool
 	{
 		if (Type_Resolution::authored_value_call_collection($type)) return true;
+		if ($type instanceof aggregate_result_type_definition && $type->family === 'result_or_false') {
+			$payload = $type->payload_type;
+			if ($payload instanceof record_type_definition && $payload->name === 'file_stream'
+				&& $payload->declaration->archive_owner === 'runtime-io'
+				&& Library_Opaque_Record::has_single_owner_layout($payload) && self::managed_record($payload)) return true;
+		}
 		$type = Type_Resolution::published_collection($type) ?? $type;
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance()], true)
 			|| $type instanceof type_vector_int64 || $type instanceof type_vector_string
