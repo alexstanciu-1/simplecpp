@@ -1,0 +1,19 @@
+$prior_text = '{"first":{"label":"prior first"},"second":{"label":"prior second"},"tail":8}';
+$previous Envelope = read_envelope($prior_text);
+$args = cli_arguments();
+if (count($args) < 2) {
+    $text = '{"second":{"label":"written first"},"first":{"label":"written second"},"tail":false}';
+    take($previous, $error, $ok) = read_envelope($text);
+    if ($ok || $previous->tail !== 8) { return 1; }
+    echo "prior:", $previous->tail, "|", $error->get_message(), "|";
+    return 0;
+}
+$reader = json_pull_reader_create();
+$bad = '{"first":{"label":"one completed child"},"second":{"label":false},"tail":8}';
+$file = "late.json";
+$started bool = $reader->start($bad, $file, 128);
+try {
+    try { $previous = cursor_envelope($reader); }
+    finally { echo "prior:", $previous->tail, "|"; }
+} catch (Exception $error) { echo "unexpected catch|"; }
+return 2;

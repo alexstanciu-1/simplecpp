@@ -19,6 +19,7 @@ parser.add_argument('--native-record', type=Path)
 parser.add_argument('--native-tree', type=Path)
 parser.add_argument('--native-owner', type=Path)
 parser.add_argument('--native-recursive', type=Path)
+parser.add_argument('--native-child-cleanup', type=Path)
 parser.add_argument('--prior-stage', type=Path, help='staged SDK holding prior reader and document selections')
 parser.add_argument('--prior-flat-stage', type=Path, help='staged SDK holding the earlier flat decoder')
 parser.add_argument('--sanitize', action='store_true')
@@ -207,14 +208,18 @@ finally:
     schema.write_text(saved)
 build(tree, 'debug', [archive])
 
-schema = owners/'records.phs'
-saved = schema.read_text()
-try:
-    schema.write_text(saved.replace('    public int $weight = 7;', '    public int $weight = 7;\n'
-                                    '    public function __destruct() { echo "drop child"; }'))
-    run(launcher, 'check', owners, code=1, diagnostic=b'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup')
-finally:
-    schema.write_text(saved)
+child_cleanup = project('child-cleanup', {
+    'main.phs': 'child_cleanup/main.phs', 'records.phs': 'child_cleanup/records.phs',
+})
+run(launcher, 'check', child_cleanup, code=1,
+    diagnostic=b'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup')
+if args.native_child_cleanup:
+    exe = args.native_child_cleanup.resolve()
+    assert run(exe) == (b'drop:written first|drop:written second|prior:8|'
+                        b': byte 78 at $["tail"]: expected number|drop:prior second|drop:prior first|')
+    assert run(exe, 'cursor', code=1, diagnostic=b'late.json: byte 59 at $["second"]["label"]: expected string\n') == (
+        b'drop:one completed child|prior:8|drop:prior second|drop:prior first|')
+
 build(owners, 'debug', [archive], owner_success)
 
 schema = recursive/'records.phs'
