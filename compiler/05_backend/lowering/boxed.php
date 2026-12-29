@@ -919,6 +919,9 @@ trait Lowered_Boxes
 				return $out;
 			}
 			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($operand, $kind);
+			if ($operand->conversion() === value_conversion::export_list && $operand->type_def() instanceof inline_box_type_definition) {
+				return $this->inline_vector_box($kind, $source, $operand->export_lists[$type->name]);
+			}
 			if ($operand->conversion() === value_conversion::export_list && $type instanceof vector_type_definition) {
 				$out = $this->empty_box($kind);
 				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
@@ -947,7 +950,7 @@ trait Lowered_Boxes
 		}
 		if ($operand::class === ast_collection_expression::class && $operand->elements
 			&& $operand->type_def() instanceof inline_box_type_definition
-			&& inline_box_type_definition::has_cpp_js_tables($operand->source()->flavor)) {
+			&& inline_box_type_definition::supports_positional_table($operand->source()->flavor)) {
 			return $this->positional_box_literal($kind, $operand);
 		}
 		if ($operand instanceof ast_keyed_collection_expression && $operand->entries && $operand->source()->flavor !== flavor::python) {
@@ -978,6 +981,50 @@ trait Lowered_Boxes
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $value);
 		++$this->next_guard;
 		return $value;
+	}
+
+	/** Read the settled vector once and retain each reached element into a fresh table. */
+	private function inline_vector_box(builtin_drop $kind, ast_expression $source, structural_collection $list): scalar_place
+	{
+		$this->begin_flow();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($out, $source, $list) {
+			$type = $source->type_def()->declaration->fields[$list->values]->type_def();
+			$input = $this->function->field($this->record_source($source), $list->values);
+			$count = $this->function->place();
+			$this->function->instructions[] = new collection_leaf('count', $input, output: $count, buffer: $this->buffer_layout($list->element));
+			$limit = $this->function->load($count);
+			$this->function->define(scalar_opcode::box_container, [$out, $limit]);
+			$position = $this->function->place();
+			$this->function->store($position, 0);
+			$test = $this->label('box_list_next');
+			$body = $this->label('box_list_item');
+			$done = $this->label('box_list_done');
+			$this->function->instructions[] = $test;
+			$index = $this->function->load($position);
+			$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $body, $done);
+			$this->function->instructions[] = $body;
+			$this->scoped(function () use ($out, $type, $input, $index) {
+				$element = $this->function->temporary_place($this->sequence_type($type));
+				$this->sequence_op(sequence_action::select, $type, $input, $element, $index);
+				$item = $this->function->place($out->type);
+				$op = match ($type->element_type->scalar_kind()) {
+					value_kind::string => scalar_opcode::box_string,
+					value_kind::boolean => scalar_opcode::box_boolean,
+					value_kind::floating => scalar_opcode::box_floating,
+					value_kind::integer => scalar_opcode::box_integer,
+				};
+				$this->function->define($op, [$item, $op === scalar_opcode::box_string ? $element : $this->function->load($element)]);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
+				++$this->next_guard;
+				// Consecutive indices on the private table prove that each insertion is fresh.
+				$this->function->define(scalar_opcode::box_set_index, [$out, $index, $item, 1]);
+			});
+			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			$this->jump($test);
+			$this->function->instructions[] = $done;
+		});
+		return $out;
 	}
 
 	/** Finish the element snapshots before constructing the fresh positional table. */

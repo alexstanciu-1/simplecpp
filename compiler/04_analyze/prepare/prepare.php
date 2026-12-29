@@ -2310,7 +2310,7 @@ final class Preparation
 		$php_keyed = false;
 		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
 			$positional = $syntax::class === ast_collection_expression::class;
-			$cpp_js = inline_box_type_definition::has_cpp_js_tables($flavor);
+			$list_allowed = inline_box_type_definition::supports_positional_table($flavor);
 			$php_keyed = $flavor === flavor::php && inline_box_type_definition::has_private_materialized()
 				&& $syntax instanceof ast_keyed_collection_expression && $syntax->entries !== [];
 			if ($php_keyed) {
@@ -2319,8 +2319,8 @@ final class Preparation
 						throw new diagnostic($entry->key->source(), $entry->key->byte_start(), 'Boxed literal key requires an integer or string literal');
 					}
 				}
-			} elseif (!$positional || (!$cpp_js && ($flavor !== flavor::php || $syntax->elements))) {
-				$message = $cpp_js ? 'Private boxed table literals require a positional collection'
+			} elseif (!$positional || (!$list_allowed && ($flavor !== flavor::php || $syntax->elements))) {
+				$message = $list_allowed ? 'Private boxed table literals require a positional collection'
 					: 'Private boxed table literals require an empty PHP-flavor collection';
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), $message);
 			}
@@ -3081,7 +3081,13 @@ final class Preparation
 				return;
 			}
 			$schema = $source instanceof native_sequence_type ? $source->write_type() : $source;
-			if ($type instanceof boxed_type_definition && $schema instanceof record_type_definition) {
+			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
+				&& $source instanceof record_type_definition && $source->application?->origin->standard_family === 'vector'
+				&& ($list = self::structural_collection($source, $syntax)) !== null && $list->keys === null
+				&& $type->exports_scalar($list->element)) {
+				$this->watch_encode_schema($source);
+				$syntax->settle_cast($type, value_conversion::export_list, [$source->name => $list]);
+			} elseif ($type instanceof boxed_type_definition && $schema instanceof record_type_definition) {
 				$seen = $path = $lists = [];
 				$this->check_boxed_schema($schema, $type, $syntax, $seen, $path, $lists);
 				$syntax->settle_cast($type, value_conversion::export_record, $lists);
@@ -6281,7 +6287,7 @@ final class Preparation
 			return;
 		}
 		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)
-			&& !($type instanceof inline_box_type_definition && inline_box_type_definition::has_cpp_js_tables($syntax->source()->flavor))) {
+			&& !($type instanceof inline_box_type_definition && inline_box_type_definition::supports_positional_table($syntax->source()->flavor))) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Populated literal requires a sequence-initializable destination');
 		}
 		$destination = $type->write_type();

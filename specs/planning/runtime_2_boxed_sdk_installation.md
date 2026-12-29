@@ -55,8 +55,28 @@ observed stops on the selected installation.
 | `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
 | `boxed_float_extraction` and checked `int16` with `runtime::numeric` | Checked float64 and int16 extraction unavailable |
 | `boxed_policies.phs` | Computed dynamic member at line 11 |
-| PHP nonempty positional literal and ordinary vector-to-box cast | Both refused. The existing PHP keyed and C++/JS positional rows remain available. |
+| Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
 
 Full frozen semantic, performance, and failure qualification remain promotion
 gates.
+
+## PHP positional lists and canonical vector casts
+
+The packed-history SDK admits PHP nonempty ordered literals in both families.
+It evaluates element expressions once in written order and keeps their owned
+snapshots through construction. Explicit casts from standard vectors take
+bool, int64, float64, and owned strings through the verified dense projection.
+The producer is evaluated once. Construction reserves the private table and
+inserts consecutive indices. The table owns each inserted value before the
+source or a temporary can retire. Failure unwinds the partial table before any
+replacement of the caller's prior destination. Ordinary list history stays on
+the existing packed-history owner. Implicit vector boxing remains unsupported.
+
+`runtime_2/qualification/boxed_json/vector_lists_check.py` compares the unchanged
+PHP, C++, and JS consumer source against a prepared native C++ preview, including
+cross-unit calls, binary text, packed order, alias mutation, and a throwing
+literal operand. It replays producer edit, deletion, recovery, and a fresh build.
+The optional `--sanitize` runs counted allocation denials on the installed
+lowered path. Historical explicit v4 and v5 installations keep their prior
+admission and reproduce their original JSON pins.

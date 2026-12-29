@@ -552,6 +552,19 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_materialized() && in_array($flavor, [flavor::cpp, flavor::js], true);
 	}
 
+	/** The packed-history catalog also publishes PHP positional table literals. */
+	public static function supports_positional_table(flavor $flavor): bool
+	{
+		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
+	}
+
+	/** Match the published structural list's scalar factories and the selected box domain. */
+	public function exports_scalar(type_definition $element): bool
+	{
+		return in_array($element, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
+			&& $this->accepts_scalar($element);
+	}
+
 	public static function has_private_json_probe(): bool
 	{
 		return type_registry::INLINE_BOXED_SCALARS['private_json_probe'] ?? false;

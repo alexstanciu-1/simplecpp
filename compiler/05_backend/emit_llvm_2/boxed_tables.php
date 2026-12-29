@@ -91,10 +91,11 @@ IR;
 				$value = $step->arguments[2];
 				$mixed = (int)($step->arguments[0]->type === 'mixed');
 				$text_key = (int)($step->arguments[1] instanceof scalar_place);
+				$fresh_append = $step->arguments[3] ?? 0;
 				$operand = self::operand($value);
 				$input = $value instanceof scalar_place ? "  $id.value = load %boxed.value, ptr $operand\n"
 					: "  $id.value = insertvalue %boxed.value {i64 {$tags['int64']}, i64 0, i64 0}, i64 $operand, 1\n";
-				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 false, i1 false, $key_args, %boxed.value $id.value)\n"
+				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 false, i1 $fresh_append, $key_args, %boxed.value $id.value)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case scalar_opcode::box_size:
 				$this->private_boxed_tables();
@@ -126,10 +127,10 @@ IR;
 	}
 
 	/** Allocate an ordinary empty table into a fresh cleanup-armed slot. */
-	private function private_boxed_container(string $slot, int $capacity /** uint32 */, string $id): string
+	private function private_boxed_container(string $slot, int|string $capacity, string $id): string
 	{
 		$this->private_boxed_tables();
-		return "  $id = call ptr @boxed.new(i64 $capacity)\n  $id.ok = icmp ne ptr $id, null\n"
+		return "  $id = call ptr @boxed.new(i64 " . self::operand($capacity) . ")\n  $id.ok = icmp ne ptr $id, null\n"
 			. $this->guard("$id.ok", 'allocation_failed')
 			. "  call void @boxed.publish(ptr $slot, ptr $id, i64 0)\n";
 	}
