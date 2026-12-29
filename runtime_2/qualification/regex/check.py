@@ -1207,8 +1207,8 @@ def verify(stage, work):
         reject(b'preg_match_all_named_columns')
     with replaced(main, b'$captures vector<string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
-    with replaced(main, b'preg_match_all("/a/", "a"); return 0;\n'):
-        reject(b'Argument count mismatch')
+    with replaced(main, b'preg_match_all("/a/"); return 0;\n'):
+        reject(b'Argument count mismatch for function: preg_match_all')
     for source, expected in (
         (b'$input hash<string,int>; preg_grep("/a/", $input); return 0;', b'preg_grep'),
         (b'preg_grep("/a/", ["a"]); return 0;', b'preg_grep'),
