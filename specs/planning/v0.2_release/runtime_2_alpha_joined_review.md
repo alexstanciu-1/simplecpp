@@ -1937,6 +1937,20 @@ datetime, clock, date, strtotime and fields archives with no application
 C++ or fallback.
 [Published datetime fixture](../../../compiler/tests/fixtures/lowered_ir/datetime_module/main.phs)
 
+On `8eec5ff2e`, the verified `process_result` role admits explicit checked
+casts to its canonical `process_output` payload. The verified
+`fragment_session` field uses its existing empty-owner default. On the
+matching worker source `358dc5ed8`, all three unchanged process outcomes
+and the unchanged I/O fixture match native preview in installed Debug
+and Release. A failed explicit cast preserves the prior heap-backed output
+in the caller's `finally`. Focused channel tests cover duplex delivery,
+timeout, failed replacement with a live alias and last-owner retirement.
+The retirement and timeout observers each record one fork, signal and
+reap and closure of all four tracked descriptors. I/O checks preserve
+the prior destination on hard read and allocation failure and close the
+owner once.
+[Published process qualifier](../../../runtime_2/qualification/process_child/check_frozen.py)
+
 The separate installed Numeric module fixture matches all 15 outcomes in
 both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
 still requires the preview-published `result_or_bool<string>` specialization
