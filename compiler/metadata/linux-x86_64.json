@@ -277,6 +277,7 @@
     "typed-collection-membership",
     "default-reset-scalar-vector",
     "default-reset-scalar-hash",
+    "default-reset-authored-text-record",
     "storage:i8",
     "storage:u8",
     "storage:i16",

@@ -624,6 +624,18 @@ dense storage and retain shared identity. Generic relays use the settled
 owner projections and bounded scratch described in the
 [R2-13 measurements](../specs/planning/v0.2_release/runtime_2_r213_results.md).
 
+### Whole-owner reset
+
+The Linux x86-64 Runtime 2 catalog separately qualifies `clean()` on authored
+vectors and string-keyed hashes of composed text-bearing structs whose fields
+are canonical strings or supported scalar values. Reset retires the old owner
+and its live elements before installing the default empty owner. A writable
+alias observes the reset and any refill. Independent snapshots preserve their
+values and order. The vector's `clear()` method retains capacity and `clean()`
+restores the default capacity of zero. Scalar reset retains its existing
+catalog grants. Symbolic elements, nullable or nested owners, and non-string
+hash keys do not gain reset permission from this record grant.
+
 ### Ordered maps
 
 ```php

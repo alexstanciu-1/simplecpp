@@ -136,6 +136,19 @@ final class Element_Provider
 			&& Generic_Capabilities::supports_element($type) && self::record_lifetime($type);
 	}
 
+	/** A text-bearing record uses the existing composed range lifetime during owner reset. */
+	public static function text_record_reset(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || !$type->layout_ready()
+			|| $type->declaration->kind !== record_kind::structure || !self::composed_record($type)) return false;
+		$fields = $type->declaration->fields;
+		return array_any($fields, static fn(ast_instance_field $field): bool => $field->storage_type() === type_string::instance())
+			&& array_all($fields, static function (ast_instance_field $field): bool {
+				$type = $field->storage_type();
+				return $type instanceof default_reset_type && $type->scalar_kind() !== null;
+			});
+	}
+
 	/** Called while publishing the record's Element bit. Query settled children only.
 	 * The range provider moves into inactive storage and can shift by the same
 	 * nonthrowing field transfers after releasing the old physical slot.

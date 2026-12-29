@@ -53,6 +53,8 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         standard(case,verify_ir,inject,work,build)
         cursor_extents(case, work)
         clean_scalar_vectors(case,work,module,build)
+        from collection_reset_checks import verify as clean_text_record_owners
+        clean_text_record_owners(case, build)
         typed_membership(case,work,module,build)
         synchronous_vector_callbacks(case,work,module,build)
         capture_free_vector_callables(case,build)

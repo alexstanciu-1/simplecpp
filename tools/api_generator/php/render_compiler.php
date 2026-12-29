@@ -1130,6 +1130,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@authored_false_inline_records@' => var_export($intrinsics['authored_false_inline_records'] ?? false, true),
         '@authored_scalar_vector_reset@' => var_export($intrinsics['authored_scalar_vector_reset'] ?? false, true),
         '@authored_scalar_hash_reset@' => var_export($intrinsics['authored_scalar_hash_reset'] ?? false, true),
+        '@authored_text_record_reset@' => var_export($intrinsics['authored_text_record_reset'] ?? false, true),
         '@authored_owner_results@' => var_export($intrinsics['authored_owner_results'] ?? false, true),
         '@authored_unique_results@' => var_export($intrinsics['authored_unique_results'] ?? false, true),
         '@record_result_header@' => isset($runtime['structural_decoder'])
