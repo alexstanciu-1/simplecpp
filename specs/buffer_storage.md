@@ -297,6 +297,15 @@ reset and final cleanup. Preserve the source and capacity rules for whole
 owner moves. The initial static qualification excluded erase, compact, repeated construction,
 sparse storage and general descriptor forwarding.
 
+In Runtime 2 an exact-root `Exception` or `?Exception` slot uses the
+8-byte retained strong control reference. A record containing only one such
+field has the same stride. Range copies retain the original object, including
+a derived object stored through the root type. Relocation transfers the
+reference, and retirement releases it. The largest inline capacity for
+these 8-byte elements is 255 with compact counters and 254 with wide
+counters. The original compact capacity-127 case still fits. Capacity 128
+also fits with the Runtime 2 layout.
+
 ### Runtime 2 shared dense storage
 
 Qualify the published basic scalar representations and canonical string for

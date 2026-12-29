@@ -208,6 +208,7 @@ final class lowered_layout
 		$children = [];
 		foreach ($this->fields as $field => $kind) {
 			$slot = $this->buffer_slot($field);
+			if (isset($this->root_exception_fields[$field])) $kind = 'shared';
 			$guard = Physical_Storage::guard_offset($kind);
 			if (($guard && $slot !== null) || ($this->active_cases && ($guard || $slot !== null))) {
 				throw new \LogicException('Incompatible record field lifetime modes');

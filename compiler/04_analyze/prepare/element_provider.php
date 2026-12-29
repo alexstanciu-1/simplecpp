@@ -11,6 +11,9 @@ final class Element_Provider
 	/** A complete external managed slot. Payload kind never participates in layout selection. */
 	public static function managed_slot(type_definition $type): ?string
 	{
+		if ($type instanceof type_exception && Generic_Policy::projected_locals()) {
+			return Generic_Capabilities::supports_element($type) ? 'shared' : null;
+		}
 		$slot = Physical_Storage::managed_kind($type);
 		if ($slot === null) return null;
 		$layout = type_registry::NATIVE_STORAGE[$slot] ?? type_registry::BOXED_STORAGE[$slot] ?? null;

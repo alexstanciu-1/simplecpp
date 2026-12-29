@@ -40,6 +40,7 @@ final class Physical_Storage
 	{
 		if ($type instanceof generic_parameter_type) return null;
 		if ($type instanceof sparse_buffer_type_definition) return [24, 8];
+		if ($type instanceof type_exception && Generic_Policy::projected_locals()) return [8, 8];
 		if ($type instanceof buffer_type_definition) {
 			$size = $this->owner_bytes($type);
 			return $size ? [$size, 8] : null;
