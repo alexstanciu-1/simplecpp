@@ -2913,6 +2913,9 @@ by this change.
   cases preserve the warm executable and manifest in both modes. The
   repeatable local Wide tar covers ordinary unpacked execution. Release
   distribution tooling and clean-host deployment still need qualification.
+  The copied PHP analysis service in the installed SDK still tries to select
+  a preview SDK. The ordinary launcher and private retained compiler use
+  the verified Runtime 2 path. [R05 frontend service gap](runtime_2_r05_retained_frontend.md)
 - Complete the agreed Simple C++ selector catalog path, including ordinary
   publication, typed projection access, encode, traversal, and row binding.
   Alpha approved enabling the existing manifest generator on library roots
@@ -2983,6 +2986,10 @@ by this change.
   The archive qualifier used the staged Core catalog without the optional
   default worker probe archive. ASan and UBSan passed 12 counted allocation
   denials per mode, with LeakSanitizer disabled.
+  The original managed `SparseProbe<string,string>` direct-method case
+  still fails source-provider admission in both modes. Integer-pair traversal
+  and the approved detached receipt retain their own qualification.
+  [E05 managed sparse gap](runtime_2_e05_sparse_text.md)
   The read-only `vector<string>` worker slice at `1317ca6fc` passed the
   installed focused checker in Debug and Release with active and sleep
   waits. It exercised overlapping borrows, independent worker-local copies,

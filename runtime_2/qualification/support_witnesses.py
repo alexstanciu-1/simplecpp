@@ -180,6 +180,15 @@ def element_copy(ctx, row, profile):
                               'before calling the whole storage/copy family qualified.']
     sparse = ctx.stage_reports[profile]['packages'].get('sparse-cursor', {})
     if sparse.get('source'):
+        client = CAPS / 'rt2/client.inc'
+        _, start, rest = client.read_text().partition('$strings SparseProbe<string,string>;')
+        body, end, _ = rest.partition('$permuted SparseProbe<int,int>;')
+        if not start or not end:
+            raise ValueError('The original managed sparse direct-method fixture changed')
+        manifest = dict(name='sparse-text', entry='main.phs', general_api=True, sources=['main.phs'],
+                        dependencies={'runtime': {'modules': ['numeric', 'sparse-cursor']}})
+        observations.extend(success(ctx, profile, 'sparse-text-direct', {'main.phs': start + body + 'echo "verified";\n'},
+                                    'verified', reference(client), manifest=manifest))
         sanitizer = ('--sanitize',) if ctx.args.sanitize else ()
         observations.append(ctx.driver('checked-sparse-traversal', profile, 'sparse/check_synchronous.py', sanitizer,
                                        coverage=['selected checked sparse integer-pair traversal',

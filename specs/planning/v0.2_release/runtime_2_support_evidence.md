@@ -380,6 +380,7 @@ the corresponding published rows.
 | Row | Exact witness | Debug and Release |
 | --- | --- | --- |
 | E01 | `documents.phs` | LLVM 2 rejects `collection_assign`. [Replay](/tmp/scpp-r2-alpha-e01-status.0a_41d5e/result.json) |
+| E05 | Original `SparseProbe<string,string>` direct methods | At `d4d9312ab`, the source provider requires integer keys and values. The four dense controls and the integer-pair sparse check pass. [Replay](/tmp/scpp-r2-alpha-d4d.dl1wbzcu/e05/report.json) |
 | E06 | `physical` | Caller-side composed storage rejects `keep<?Wide>`. The other four original clients still pass, including the 4,120-byte managed return. [Replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/e06-status/report.json) |
 | P01 | `flow_guard.phs`, `selector_model` | The paired native builds pass. Installed builds reject the variadic Element and memberwise transfer respectively. [Replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/p01-status/report.json) |
 | P01 | `regex_tables` | Installed lowering rejects the closure role. The pinned preview reference lacks the Regex module for this witness, leaving its comparison open. [Replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/p01-status/report.json) |
