@@ -1,0 +1,1 @@
+echo read_checked(0), "|", read_checked(1);

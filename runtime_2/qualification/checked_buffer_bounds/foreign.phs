@@ -1,0 +1,8 @@
+$prior = "old";
+try {
+    $prior = htmlspecialchars("&test", ENT_QUOTES, "latin-1");
+} catch (Exception $failure) {
+    echo "unexpected|";
+} finally {
+    echo "finally|", $prior, "|";
+}

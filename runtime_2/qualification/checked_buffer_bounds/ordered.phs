@@ -1,0 +1,29 @@
+data class Holder {
+    public buffer<int,1> $rows;
+}
+function receiver(Holder $holder): Holder {
+    echo "receiver|";
+    return $holder;
+}
+function index():int {
+    echo "index|";
+    return 1;
+}
+function value():int {
+    echo "value|";
+    return 22;
+}
+$holder = new Holder();
+$holder->rows->construct_next(9);
+$prior = 7;
+try {
+    if (cli_argc() > 1) {
+        receiver($holder)->rows->replace_initialized(index(), value());
+    } else {
+        $prior = receiver($holder)->rows->read_initialized(index());
+    }
+} catch (Exception $failure) {
+    echo "caught|", $failure->get_message(), "|", $failure->get_file(), "|", $failure->get_line(), "|";
+} finally {
+    echo "finally|", $prior, "|", $holder->rows->read_initialized(0), "|";
+}

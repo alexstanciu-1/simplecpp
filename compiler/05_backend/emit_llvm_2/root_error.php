@@ -322,6 +322,52 @@ IR;
 			. ($step->destination === null ? '' : $this->replace_root_error(self::operand($step->destination), "$id.owner", "$id.old", true));
 	}
 
+	/** Materialize an existing checked buffer diagnostic only at a base language catch. */
+	private function catch_buffer_diagnostic(): void
+	{
+		if (isset($this->globals['root.error.buffer_diagnostic'])) return;
+		$this->builtin_identity();
+		$this->root_error_ops();
+		$diagnostics = Llvm2_Target::facts()['diagnostics'];
+		$switch = $blocks = '';
+		$messages = [];
+		foreach (['buffer_index_out_of_range', 'buffer_full', 'buffer_capacity_out_of_range', 'buffer_truncate_out_of_range'] as $message) {
+			$code = $diagnostics[$message];
+			$text = $this->text_input($message);
+			$switch .= "    i64 $code, label %diagnostic.$code\n";
+			$blocks .= "diagnostic.$code:\n  br label %convert\n";
+			$messages[] = "[ $text, %diagnostic.$code ]";
+		}
+		$arguments = implode(', ', $messages);
+		$file = $this->text_input('');
+		$state = self::pack_owner('%state', '%language', true);
+		$this->globals['root.error.buffer_diagnostic'] = <<<IR
+define internal ptr @root.error.buffer_diagnostic(ptr %pending, ptr %owner) {
+entry:
+  %finish = call ptr @owner.finish(ptr %owner)
+  %builtin = icmp eq ptr %finish, @builtin.finish
+  br i1 %builtin, label %inspect, label %unchanged
+inspect:
+  %payload = getelementptr %control, ptr %owner, i32 1
+  %code = load i64, ptr %payload
+  switch i64 %code, label %unchanged [
+{$switch}  ]
+{$blocks}convert:
+  %message = phi ptr $arguments
+  %language = call ptr @root.error.make(ptr %message, ptr $file, i64 0)
+  %ready = icmp ne ptr %language, null
+  br i1 %ready, label %publish, label %unchanged
+publish:
+{$state}  store i64 %state, ptr %pending
+  call void @release(ptr %owner)
+  ret ptr %language
+unchanged:
+  ret ptr %owner
+}
+
+IR;
+	}
+
 	/** The catch binding keeps a separate strong hold while the pending value can still be rethrown. */
 	private function match_language_error(scalar_place $pending, scalar_place $binding, ?string $type, string $id): string
 	{
@@ -336,7 +382,15 @@ IR;
 				. "  $id.matches = call i1 @owner.includes(ptr $id.owner, ptr $key)\n"
 				. "  br i1 $id.matches, label %$label.bind, label %$label.miss\n";
 		}
-		$assign = $this->replace_root_error($destination, "$id.owner", "$id.old", true);
+		$owner = "$id.owner";
+		$original = $owner;
+		$prepare = '';
+		if ($type === null && !$this->provider && $this->requirements->provides('canonical-string')) {
+			$this->catch_buffer_diagnostic();
+			$original = "$id.original";
+			$prepare = "  $owner = call ptr @root.error.buffer_diagnostic(ptr $state, ptr $original)\n";
+		}
+		$assign = $this->replace_root_error($destination, $owner, "$id.old", true);
 		return <<<IR
   $id.state = load i64, ptr $state
   $id.tag = and i64 $id.state, 3
@@ -344,8 +398,8 @@ IR;
   br i1 $id.owned, label %$label.inspect, label %$label.miss
 $label.inspect:
   $id.raw = and i64 $id.state, -4
-  $id.owner = inttoptr i64 $id.raw to ptr
-  $id.language = call i1 @root.error.is_language(ptr $id.owner)
+  $original = inttoptr i64 $id.raw to ptr
+{$prepare}  $id.language = call i1 @root.error.is_language(ptr $owner)
 {$test}$label.bind:
 {$assign}  br label %$label.join
 $label.miss:

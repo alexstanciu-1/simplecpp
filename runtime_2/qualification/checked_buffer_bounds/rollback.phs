@@ -1,0 +1,14 @@
+$rows buffer<int,1>;
+$rows->construct_next(9);
+$prior = 7;
+try {
+    try {
+        $prior = $rows->read_initialized(1);
+    } finally {
+        echo "inner|", $prior, "|";
+    }
+} catch (Exception $failure) {
+    echo "caught|";
+} finally {
+    echo "outer|", $prior, "|", $rows->read_initialized(0), "|";
+}

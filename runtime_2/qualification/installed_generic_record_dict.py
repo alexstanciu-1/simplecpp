@@ -13,7 +13,7 @@ from installed_generic_record_replace import snapshot
 
 
 LOCAL = Path(__file__).with_suffix('')
-SUCCESS = b'0changed1alphaabc8xy6alpha9changedchanged86'
+SUCCESS = b'0changed1alphaabc8xy6alphacaughtrollback9changedchanged86'
 
 
 def execute(executable, checked):
@@ -23,7 +23,7 @@ def execute(executable, checked):
     for args in ([], ['missing']):
         failure = subprocess.run([executable, *args], capture_output=True, timeout=15)
         assert (failure.returncode, failure.stdout, failure.stderr) == (
-            1, b'finally|1|false|7|', b'buffer_index_out_of_range\n'), failure
+            0, b'caught|1|false|finally|1|false|7|', b''), failure
 
 
 def missing_key_provider(detached, pin):
@@ -54,10 +54,8 @@ def verify(sdk, work):
     shutil.copyfile(PREVIEW / 'records.inc', provider / 'ops.phs')
     write_manifest(provider, 'boxes', 'ops.phs', {}, library=True)
     entry = extract_source((PREVIEW / 'records.sh').read_text(), 'app/main.phs')
-    # The source matrix's two checked failures have their own trace below.
-    success = '\n'.join(line for line in entry.splitlines() if not line.startswith(
-        ('try {echo $m["missing"];', 'try {$m->fail_after_key('))) + '\n'
-    apps = [(work / 'app', success, False),
+    entry += (PREVIEW / 'composed.inc').read_text()
+    apps = [(work / 'app', entry, False),
             (work / 'checked', (LOCAL / 'checked.phs').read_text(), True)]
     modes = [('debug', []), ('release', ['--release'])]
     for app, source, checked in apps:
