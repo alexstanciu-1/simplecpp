@@ -18,7 +18,7 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | All twelve published module aliases available for selection | The selection witness and installed composites passed. Remaining API coverage and frozen-matrix replay are tracked in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and status-only single matching are installed. The boxed forms and status-only match-all remain open. |
+| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and both status-only calls are installed. Packed-history boxed matching passed. Boxed callbacks, grep and filter remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Linux Unix endpoint I/O also passed the installed gate. |
 | Wide curl | Typed options, transfer, reset, and checked shared diagnostics | Materialized v5 adds both information APIs. The packed-history profile adds the mixed option and rejects older incompatible producers. Default boxed activation and frozen replay remain open. |
@@ -1003,6 +1003,23 @@ exceptions remain catchable. A combined stock application counts matches,
 then observes the FastCGI failure and runs `finally`. Its Debug and Release
 manifests link only the chosen regex and FastCGI archives. Syscall-specific
 listener diagnostics are still open.
+[FastCGI evidence](runtime_2_fcgi.md)
+
+On `14e0fae89`, the packed-history SDK publishes `result_or_false<mixed>`
+with the existing tagged exit and 40-byte aggregate. Detached Debug and
+Release distinguish a false sentinel, a present empty value, and present
+boxed false or null. Copy-on-write extraction, malformed archive recovery,
+and v4 and v5 compatibility passed. All 16 allocation denials preserve
+prior output with zero live allocations. The detached provider pin is
+`a3ae97307875f9285ed1175d6c1f5a3282d5012c35eb8b5c66e7481d37818b13`.
+[Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
+
+On `f8503e3d9`, FastCGI syscall-specific diagnostics use authored formatting
+and the existing noncatchable error transport. Native and detached installed
+Debug and Release agree on a preserved occupied path, socket retirement
+at failed listen, poll failure and retry, and interrupted poll. Archive
+`d17520177c507f754dc20bbba45767d4c2ec31bc15e292bbae4ceb78fc5c252b`
+publishes at `05c9ba4c536f298858f0cce7c249fe298e88d066b411e6bb6efac0aa79275702`.
 [FastCGI evidence](runtime_2_fcgi.md)
 
 Full dev002 qualification stays paused during functionality work. Once the

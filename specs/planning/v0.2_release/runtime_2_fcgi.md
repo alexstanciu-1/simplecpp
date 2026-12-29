@@ -78,7 +78,14 @@ The detached Debug and Release replay matches native for a relative socket
 path, a retired exchange through an alias, a busy listener, an invalid
 response status, and an injected write failure. The captured replies and
 listener path removal also match. The previous publication still links.
-The occupied-path case preserves the file and runs `finally` in both
-implementations. Native reports `FastCGI bind: Address already in use`.
-The installed provider currently reports `FastCGI listen failed`. The
-syscall-specific listener diagnostics remain open.
+The follow-up carries the syscall stage and errno out of the private Linux
+adapter and formats the diagnostic in Simple C++. It uses the existing
+noncatchable owned error transport and retains the public layout and signature.
+
+Publication `05c9ba4c536f298858f0cce7c249fe298e88d066b411e6bb6efac0aa79275702`
+uses archive `d17520177c507f754dc20bbba45767d4c2ec31bc15e292bbae4ceb78fc5c252b`.
+Native and detached installed Debug and Release match for occupied bind,
+an injected listen denial and socket cleanup, a poll failure followed by
+successful use of the listener in `finally`, and interrupted poll with
+ordinary absence and retry. The occupied file keeps its original bytes.
+The exact fixed-message predecessor still links under the new launcher.
