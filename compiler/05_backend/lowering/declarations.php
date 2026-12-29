@@ -710,6 +710,7 @@ final class Lowered_Declarations
 			$fields = ['present' => 'i64', 'payload' => $kind];
 			if ($optional->has_error_alternative()) $fields['error'] = 'exception';
 			else $fields['alternate'] = 'i64';
+			$local_transport = $type instanceof record_type_definition ? $type->source_result_transport($optional->family) : null;
 			$checked_result_service = null;
 			if (Generic_Policy::projected_locals() && isset($fields['error']) && $type instanceof nullable_type_definition) {
 				$checked_result_service = match ($type->resolved_payload()) {
@@ -726,7 +727,7 @@ final class Lowered_Declarations
 			$record_payload = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;
 			if (Generic_Policy::projected_locals() && isset($fields['error']) && $record_payload instanceof record_type_definition
 				&& (!self::collection_record($record_payload)
-					|| ($type === $record_payload && $record_payload->source_result_transport() === source_result_transport::compact_record))
+					|| $local_transport === source_result_transport::compact_record)
 				&& defined(type_registry::class . '::AUTHORED_RECORD_RESULTS')
 				&& type_registry::AUTHORED_RECORD_RESULTS) {
 				$checked_result_service = 'authored-result-record';
@@ -738,6 +739,9 @@ final class Lowered_Declarations
 				$checked_result_service = 'authored-result-owner';
 			}
 			$sentinel_result_service = $boxed_sentinel ? library_value::MIXED_SENTINEL_SERVICE : null;
+			if (!$optional->has_error_alternative() && $local_transport === source_result_transport::compact_record) {
+				$sentinel_result_service = 'authored-sentinel-compact-record';
+			}
 			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
 				if ($optional->has_error_alternative()) $checked_result_service = 'authored-result-vector-string';
 				else $sentinel_result_service = match (library_collection::authored($type)->name) {

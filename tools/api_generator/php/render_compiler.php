@@ -1126,6 +1126,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@authored_aggregate_results@' => var_export($intrinsics['authored_aggregate_results'] ?? [], true),
         '@authored_enum_results@' => var_export($intrinsics['authored_enum_results'] ?? false, true),
         '@authored_record_results@' => var_export($intrinsics['authored_record_results'] ?? false, true),
+        '@authored_compact_record_sentinels@' => var_export($intrinsics['authored_compact_record_sentinels'] ?? false, true),
         '@authored_nullable_record_sentinels@' => var_export($intrinsics['authored_nullable_record_sentinels'] ?? false, true),
         '@authored_false_inline_records@' => var_export($intrinsics['authored_false_inline_records'] ?? false, true),
         '@authored_scalar_vector_reset@' => var_export($intrinsics['authored_scalar_vector_reset'] ?? false, true),

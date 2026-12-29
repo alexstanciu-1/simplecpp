@@ -46,6 +46,7 @@ final class type_registry
 	public const array AUTHORED_AGGREGATE_RESULTS = @authored_aggregate_results@;
 	public const bool AUTHORED_ENUM_RESULTS = @authored_enum_results@;
 	public const bool AUTHORED_RECORD_RESULTS = @authored_record_results@;
+	public const bool AUTHORED_COMPACT_RECORD_SENTINELS = @authored_compact_record_sentinels@;
 	public const bool AUTHORED_NULLABLE_RECORD_SENTINELS = @authored_nullable_record_sentinels@;
 	public const bool AUTHORED_FALSE_INLINE_RECORDS = @authored_false_inline_records@;
 	public const bool AUTHORED_SCALAR_VECTOR_RESET = @authored_scalar_vector_reset@;

@@ -198,6 +198,7 @@
     "authored-result-nullable-float",
     "authored-result-nullable-string",
     "authored-result-record",
+    "authored-sentinel-compact-record",
     "authored-sentinel-nullable-record",
     "authored-false-inline-record",
     "authored-result-vector-string",

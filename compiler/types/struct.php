@@ -610,7 +610,6 @@ final class record_type_definition extends inheritable_type_definition implement
 		$origin = $this->application?->origin;
 		if ($origin?->standard_family !== 'vector' || $origin->root()->type_availability->source_collection !== 'vector'
 			|| !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
-			|| !defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') || !type_registry::AUTHORED_RECORD_RESULTS
 			|| !$this->supports_carrier_storage() || !$this->supports_value_copy() || !Value_Storage::can_replace($this->storage)) return null;
 		$element = type_registry::integer();
 		$fields = $this->declaration->fields;
@@ -621,9 +620,15 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Read the completed physical selection without qualifying an archive or task boundary. */
-	public function source_result_transport(): ?source_result_transport
+	public function source_result_transport(string $family): ?source_result_transport
 	{
-		return $this->result_transport;
+		$enabled = match ($family) {
+			'result' => defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS,
+			'result_or_false', 'result_or_bool' => defined(type_registry::class . '::AUTHORED_COMPACT_RECORD_SENTINELS')
+				&& type_registry::AUTHORED_COMPACT_RECORD_SENTINELS,
+			default => false,
+		};
+		return $enabled ? $this->result_transport : null;
 	}
 
 	public function layout_capabilities(): int /** uint32 */

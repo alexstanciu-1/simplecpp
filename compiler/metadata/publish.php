@@ -211,6 +211,7 @@ try {
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_result_diagnostics' => true,
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
+		'authored_compact_record_sentinels' => in_array('authored-sentinel-compact-record', $facts['services'], true),
 		'authored_nullable_record_sentinels' => in_array('authored-sentinel-nullable-record', $facts['services'], true),
 		'authored_false_inline_records' => in_array('authored-false-inline-record', $facts['services'], true),
 		'authored_scalar_vector_reset' => in_array('default-reset-scalar-vector', $facts['services'], true),

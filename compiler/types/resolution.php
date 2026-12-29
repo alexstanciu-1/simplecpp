@@ -699,9 +699,9 @@ final class Type_Resolution
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
 		}
 		$authored_collection = aggregate_result_type_definition::authored_collection($family, $element)
-			|| ($family === 'result' && $element instanceof record_type_definition
-				&& $element->source_result_transport() === source_result_transport::compact_record
-				&& self::source_checked_result_site($syntax));
+			|| ($element instanceof record_type_definition
+				&& $element->source_result_transport($family) === source_result_transport::compact_record
+				&& self::source_collection_result_site($syntax));
 		$authored_boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($family, $element);
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
 			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner || $authored_checked_class || $authored_unique || $authored_collection || $authored_boxed_sentinel
@@ -727,8 +727,8 @@ final class Type_Resolution
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
 	}
 
-	/** A source-only checked result can name a local or a private synchronous producer's return. */
-	private static function source_checked_result_site(ast_type_reference $syntax): bool
+	/** A source-only collection result can name a local or a private synchronous producer's return. */
+	private static function source_collection_result_site(ast_type_reference $syntax): bool
 	{
 		$owner = $syntax->parent;
 		return $owner instanceof ast_local_declaration

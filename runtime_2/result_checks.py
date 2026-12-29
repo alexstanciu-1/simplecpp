@@ -801,9 +801,8 @@ try { take($existing)=$stored; }
 finally { echo "K",count($existing),"|",$existing[0]; }
 ''', out='SF4K3|0')
         verify_ir('authored_vector_int_acquire', 1, 'SF4K1|42', 'allocation_failed\n', lambda ir: inject(ir, 1))
-        for signature in ('result_or_false<vector<int>>', 'result_or_bool<vector<int>>', 'result<vector<byte>>'):
-            build(f'function unsupported():{signature} {{return false;}}',
-                  reject=f'Unavailable runtime specialization: {signature}')
+        build('function unsupported():result<vector<byte>> {return false;}',
+              reject='Unavailable runtime specialization: result<vector<byte>>')
         for declaration in (
             'async function unsupported():result<vector<int>> {}',
             'function unsupported(result<vector<int>> $value):void {}',
@@ -820,6 +819,78 @@ finally { echo "K",count($existing),"|",$existing[0]; }
         config.write_bytes(original_config)
         source.unlink()
 
+
+
+def sentinel_vector_int_results(case, verify_ir, inject, work, module, build):
+    import json
+    config = work/'config.json'
+    original_config = config.read_bytes()
+    source = work/'app/sentinel_vector_int_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
+    setup = '$existing vector<int> = [42];'
+    try:
+        for sentinel, other in [('false', 'false_sentinel'), ('bool', 'true_sentinel')]:
+            signature = f'result_or_{sentinel}<vector<int>>'
+            source.write_text(f'''function select_vector(int $state):{signature} {{
+    if ($state < -1) return false_sentinel;
+    if ($state < 0) return {other};
+    $values vector<int>;
+    if ($state > 0) $values=[0,-19,9223372036854775807];
+    return move($values);
+}}
+function relay_vector(int $state,int $divisor):{signature} {{
+    try {{return select_vector($state);}}
+    finally {{echo "F",8/$divisor;}}
+}}
+''')
+            alternate = 'false' if sentinel == 'false' else 'true'
+            case(f'authored_sentinel_vector_int_{sentinel}', setup + f'''
+$absent {signature}=select_vector(-1);
+if ($absent !== {alternate} || is_success($absent)) return 1;
+if (select_vector(-2) !== false || is_success(select_vector(-2))) return 2;
+if (take($existing)=$absent) return 3;
+if ($existing[0]!==42) return 3;
+$empty {signature}=select_vector(0);
+if (!is_success($empty)) return 4;
+if (!(take($existing)=$empty)) return 4;
+if (count($existing)!==0) return 4;
+$stored {signature}=relay_vector(1,2);
+if (!(take($first)=$stored)) return 5;
+if (!(take($second)=$stored)) return 5;
+$first[0]=42;
+if ($second[0]!==0 || $second[1]!==-19 || $second[2]!==9223372036854775807) return 6;
+echo "ok";
+''', out='F4ok')
+            case(f'authored_sentinel_vector_int_cancel_{sentinel}', setup + '''
+try {take($existing)=relay_vector(1,0);}
+finally {echo "K",$existing[0];}
+''', 1, 'FK42', 'division_by_zero\n')
+            acquire = f'authored_sentinel_vector_int_acquire_{sentinel}'
+            case(acquire, setup + '''
+$stored=relay_vector(1,2);
+try {take($existing)=$stored;}
+finally {echo "K",$existing[0];}
+''', out='F4K0')
+            verify_ir(acquire, 1, 'F4K42', 'allocation_failed\n', lambda ir: inject(ir, 1))
+            for declaration in (
+                f'async function unsupported():{signature} {{}}',
+                f'function unsupported({signature} $value):void {{}}',
+                f'struct Wrapper {{public function unsupported():{signature} {{}}}}',
+            ):
+                build(declaration, reject=f'Unavailable runtime specialization: {signature}')
+        module.pop('entry')
+        module.update(kind='library', sources=['main.phs'])
+        for sentinel in ('false', 'bool'):
+            signature = f'result_or_{sentinel}<vector<int>>'
+            build(f'export function unsupported():{signature} {{}}',
+                  reject=f'Unavailable runtime specialization: {signature}')
+    finally:
+        module.clear()
+        module.update(original_module)
+        config.write_bytes(original_config)
+        source.unlink()
 
 def sentinel_vector_string_results(case, work, module):
     import json
