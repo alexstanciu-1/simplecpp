@@ -1,0 +1,22 @@
+$word ?string = "long nullable text with an embedded\0and retained tail";
+$short ?string = "x\0z";
+$source buffer<?string,128>;
+add_rows($source, $word);
+$source->construct_next($short);
+echo "initial|";
+show_rows($source);
+
+$snapshot = $source;
+$source->copy_from(1, $source, 0, 3);
+$source->replace_initialized(1, $source->read_initialized(2));
+$source->erase(0);
+$source->grow_to(130);
+echo "|edited|";
+show_rows($source);
+
+$source->reset();
+echo "|reset|";
+show_rows($source);
+
+echo "|kept|";
+show_rows($snapshot);

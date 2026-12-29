@@ -1,0 +1,11 @@
+function generic_capacity<T>(const buffer<T,128> &$source):int {
+    return $source->capacity();
+}
+
+function generic_read<T>(const buffer<T,128> &$source, int $index):T {
+    return $source->read_initialized($index);
+}
+
+function generic_write<T>(buffer<T,128> &$target, T $value):void {
+    $target->replace_initialized(0, $value);
+}

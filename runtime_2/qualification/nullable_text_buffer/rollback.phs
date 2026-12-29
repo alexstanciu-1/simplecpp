@@ -1,0 +1,21 @@
+$incoming ?string = "long nullable text with an embedded\0and retained tail";
+$source buffer<?string,128>;
+add_rows($source, $incoming);
+$target buffer<?string,128>;
+$target->construct_next("old");
+$target->construct_next("");
+$output ?string = "prior";
+$published = false;
+try {
+    echo "armed|";
+    STEP
+    $published = true;
+}
+finally {
+    if (!$published) {
+        show_rows($target);
+        echo "|output|";
+        show_text($output);
+    }
+}
+echo "committed";

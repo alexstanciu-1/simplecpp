@@ -1,0 +1,2 @@
+$rows buffer<?string,128>;
+echo generic_capacity<?string>($rows);
