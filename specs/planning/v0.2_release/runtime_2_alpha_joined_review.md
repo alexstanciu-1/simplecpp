@@ -2988,8 +2988,11 @@ by this change.
   runner routes all 19 rows and retains missing evidence explicitly. Focused
   replay found compile failures in the original E01 and E06 witnesses at
   `a6d05c4b0`. Joined P01 and G03/G04 adapters now run focused subsets.
-  P01 has two native-positive build gaps and one installed-only regex
-  failure, all reproduced on `1fe4aaa5e`. The original G03
+  P01 has two native-positive build gaps. The unchanged `flow_guard`
+  variadic Element and `selector_model` memberwise transfer cases still
+  fail in both installed Wide modes with staged compiler inputs matching
+  `884c3fa44`. The installed regex closure failure was last reproduced on
+  `1fe4aaa5e`. The original G03
   `methods/same/plus/int8` case now passes both modes on that pin. The full
   G03/G04 evidence remains open. E01 and E06 remain assigned to the
   capability work. Hosted Wide smoke passes.
@@ -3000,7 +3003,15 @@ by this change.
   all 18 original declarations, with five reporting a missing nullable
   false-result specialization before reaching their required placement
   diagnostic. Preview executes an ordinary return of that type. No row
-  scope changed. [Horizontal replay and reduction](runtime_2_support_evidence.md#horizontal-replay-on-9e416df1c)
+  scope changed. [Horizontal replay and reduction](runtime_2_support_evidence.md#horizontal-replay-on-9e416df1c) ·
+  [H03 frame and delivery gaps](runtime_2_h03_suspension_gaps.md)
+- The `root_nullable_value_parameter` witness from
+  [the result checks](../../../runtime_2/result_checks.py) passed through a
+  freshly installed boxed and cooperative Core SDK at `a104ba23a` in both
+  modes. Across separate source units, a null parameter returns null and
+  the returned owned exception retains its heap-backed message after the
+  caller clears its original binding. Each build emitted five LLVM units
+  and linked only libc dynamically.
 - The [disposable R01/R02 switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md)
   matched preview and Runtime 2 on unchanged cross-unit inputs in each
   build mode. The incomplete candidate rejected without producing an
