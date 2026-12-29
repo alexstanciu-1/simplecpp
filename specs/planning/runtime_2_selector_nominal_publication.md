@@ -267,3 +267,35 @@ and primary archive
 `b0b92cba7eac42277e7fc633ba96cdeb791aa1cb5938a67984e67ddbab2c4515`.
 The detached LLVM manifests require the verified archives without
 application C++ sources or adapters. The executables link only libc.
+
+### Ordinary SDK generator replay on `884c3fa44`
+
+The [ordinary installed qualifier](../../runtime_2/qualification/selector_customer/installed_selector_check.py)
+passed with a private copy of the retained Wide SDK. All 340 staged
+compiler and generator inputs matched `884c3fa4453b842890d93c33d797afdd7c5a634a`
+and the 22 selected catalog entries passed package verification. The
+compiler input identity was
+`0183288770dc744bf35a27d360584dd81ba2197b323ca1e979d433c0aa8ad59d`.
+The SDK packages were reused from the prior stage. The intervening staging
+change adds a qualification helper and leaves the installed compiler and
+selector inputs unchanged.
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/installed_selector_check.py \
+  "$wide_sdk" "$new_work_dir" "$native_deep_oracle" "$native_deep_plan"
+```
+
+Debug and Release each matched nine selected outputs and thirteen native
+checked messages and verified typed traversal, prior aggregate
+preservation, and retry after failure against the detached archive.
+Both reproduced publication
+`a13bba69d97dafe32c0241a31c84b2a68499131d0cbf43dda7f73a6fb1f79230`
+and primary archive
+`c6d8947a1bc698b33254837bc7ee081d7d83973e73e8093a366cb43519e1119c`.
+The native plan retained the digest recorded above. The qualifier also
+passed warm generation reuse, a selected shape change, five preflight
+denials, rejection of the reserved generator on an application root, and
+restoration of the exact prior publication. The qualifier covers the
+documented Deep Invoice shape and ordinary installed generator path.
+The allocator-denial totals in the earlier detached qualification and
+the unsupported selector shapes remain separately tracked.
