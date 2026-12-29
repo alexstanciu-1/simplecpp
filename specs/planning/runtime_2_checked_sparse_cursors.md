@@ -180,3 +180,68 @@ mutation allocation denials per profile with zero tracked live allocations.
 LeakSanitizer was disabled in WSL.
 
 [Detached archive qualifier](../../runtime_2/qualification/sparse/check_archive.py)
+
+## Stock source and detached archive replay on `db230d59a`
+
+A fresh stock Core installation from
+`db230d59a40ffa81a08092093037b2ca601eb8fc` with
+`--boxed-sdk --cooperative-async` matched all 341 compiler inputs. It
+registered `runtime::sparse-cursor` for explicit application selection,
+with source receipt
+`c4a7b86df57326c13761f15fcc096fb577f42d2fb01d16d116d13ec234ac0b7e`
+and source hash
+`b9e8dbdc2b2b00d6395338a3635ed7e69695f6b9b0c484983b733b975e1ce51a`.
+The ordinary installed source qualifier passed both build modes. Omitting
+the module, supplying an unsupported specialization, damaging source
+or receipt, and attempting to select the provider from a library all
+preserved the previous products.
+
+Running the shipped publisher with `--archive` selected
+`6b9ff41f528d50faa4027d9d9c0224b1f2965ae613eb45504e257dde3f2c1035`
+with archive
+`a282246967e90a41bfb82490816ccc5cc5ce4246462b95749a6acf1e08e122c4.a`.
+The stock catalog stayed
+`ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`.
+The nine synchronous and four generator traces passed per build mode after
+relocation and removal of the seed, publisher, and source generations.
+Re-pinned layout, ownership, archive and entry mismatches, archive damage,
+and untrusted selection preserved both warm products. This run used the
+existing descriptor and mismatch controls and did not rerun allocation
+instrumentation.
+
+The additional two-unit witness returns an owned `SparseProbe<int,int>`
+from a producer. Both installed provider forms and both pinned native
+previews matched these outcomes. The native comparison uses the same
+source operations with traversal expressed as explicit checked provider
+calls. The direct temporary is named once before those calls.
+
+| Case | Exit | Stdout | Diagnostic |
+| --- | --- | --- | --- |
+| Replace the caller's prior value and walk the returned rows | 0 | `\|0:10\|5:15` | |
+| Producer throws while preparing the replacement | 1 | `\|0:90` | `producer denied` |
+| Walk a returned temporary and observe the original value in `finally` | 0 | `[0:10][5:15]\|0:90` | |
+
+Switching source → archive → source → archive via the ordinary publisher
+in the same SDK and application directories preserved those three
+outcomes in Debug and Release. Each restored provider matched its earlier
+executable bytes, source map, LLVM artifact hashes and link inputs.
+The separate detached run established that the archived client needs
+no provider source. A neighboring `result<SparseProbe<int,int>>`
+return was denied at specialization by both native emitters and both
+installed provider forms. No native-positive transfer gap was observed
+in these cases. No installer default, descriptor or application selection
+changes accompany the replay.
+
+```bash
+WORK=/tmp/scpp-r2-sparse-stock-replay.IzG3879X
+XDEBUG_MODE=off python3 -B runtime_2/qualification/sparse/check_installed.py \
+  "$WORK/source" /tmp/scpp-r2-stock-sparse-recheck --installed
+XDEBUG_MODE=off python3 -B runtime_2/qualification/sparse/check_archive.py \
+  "$WORK/core" /tmp/scpp-r2-detached-sparse-recheck
+```
+
+[Source replay](/tmp/scpp-r2-sparse-stock-replay.IzG3879X/source.log) ·
+[Detached replay](/tmp/scpp-r2-sparse-stock-replay.IzG3879X/archive.log) ·
+[Native and installed return comparison](/tmp/scpp-r2-sparse-stock-replay.IzG3879X/return-probe.log) ·
+[Retained provider switching](/tmp/scpp-r2-sparse-stock-replay.IzG3879X/switch.log) ·
+[Stage attestation](/tmp/scpp-r2-sparse-stock-replay.IzG3879X/attestation.log)
