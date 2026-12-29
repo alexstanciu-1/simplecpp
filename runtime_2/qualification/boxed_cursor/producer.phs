@@ -8,3 +8,19 @@ function walk_dynamic(dynamic $items): Iterator<int> {
 		foreach ($items as $item) { yield (int)$item; }
 	} finally { echo "d"; }
 }
+
+function numbered(mixed $items): Iterator<int,int> {
+	$key = -7;
+	try {
+		foreach ($items as $item) {
+			yield $key => (int)$item;
+			$key = $key - 1;
+		}
+	} finally { echo "m"; }
+}
+
+function repeated_key(dynamic $items): Iterator<int,int> {
+	try {
+		foreach ($items as $item) { yield 11 => (int)$item; }
+	} finally { echo "d"; }
+}

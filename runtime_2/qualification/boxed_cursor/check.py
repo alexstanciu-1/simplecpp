@@ -18,6 +18,8 @@ CASES = (
     ('lifetime', (0, b'1813dm', b'')),
     ('bad_row', (1, b'12m:2', b'boxed_scalar_kind\n')),
     ('bad_root', (1, b'mcaller', b'boxed_expected_container\n')),
+    ('keyed', (0, b'-7:1;-8:2;-9:3;m11:9;16d', b'')),
+    ('keyed_failure', (1, b'11:1;d:1', b'boxed_scalar_kind\n')),
 )
 MODES = (('debug', ()), ('release', ('--release',)))
 
@@ -68,8 +70,8 @@ def qualify(stage, work, sanitize):
         for mode, flags in MODES:
             executable, generated = build(stage, project, mode, flags)
             observe(executable, expected)
-            if name == 'lifetime' and mode == 'debug':
-                audit = work / 'allocations'
+            if name in ('lifetime', 'keyed') and mode == 'debug':
+                audit = work / f'{name}_allocations'
                 audit.mkdir()
                 (audit / 'gen').symlink_to(generated)
                 probe = rollback.compile_probe(audit, audit, sanitize)
@@ -77,7 +79,7 @@ def qualify(stage, work, sanitize):
                 assert count > 0 and output == expected[1]
                 for ordinal in range(1, count + 1):
                     rollback.run(probe, ordinal)
-                print(f'{count} allocation denials retired all owned values.', flush=True)
+                print(f'{name}: {count} allocation denials retired all owned values.', flush=True)
             if name == 'lifetime':
                 original = producer.read_text()
                 producer.write_text(original.replace('echo "m";', 'echo "M";'))

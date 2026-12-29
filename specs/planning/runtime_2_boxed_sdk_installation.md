@@ -59,10 +59,12 @@ gates.
 
 ## Boxed integer cursor captures
 
-The packed-history SDK admits a PHP-flavor integer iterator producer with one
-required by-value `mixed` or `dynamic` parameter and value-only traversal of
-that parameter. A private shared snapshot owns the capture and the reached
-boxed row using the ordinary boxed field lifetime. Mixed copies preserve
+The packed-history SDK admits PHP-flavor `Iterator<int>` and
+`Iterator<int,int>` producers with one required by-value `mixed` or
+`dynamic` parameter and value-only traversal of that parameter. An explicit
+integer yield key uses the existing checked cursor outputs and may be
+discarded by the consumer. A private shared snapshot owns the capture and
+the reached boxed row using the ordinary boxed field lifetime. Mixed copies preserve
 their value across caller mutation. Dynamic aliases continue sharing live
 rows, bounded by the initial extent. Row conversion completes before the
 caller's destination changes. Early close, exhaustion and failed advance
@@ -74,7 +76,13 @@ for both installed modes, cross-source lifetime and diagnostic traces,
 compiler edit and recovery, exact archive checks and counted failure
 cleanup. The focused traces agree with both preview backends, including
 the caller's previous value and both `finally` effects after failure.
-The qualified signature is limited to this value-only integer producer.
+The producer can yield repeated or signed integer keys independently of
+the source table's keys. Both native preview backends accept counted string
+keys obtained by `(string)$key` inside keyed boxed traversal. The installed
+path still needs a reached boxed key slot and an owned string key stage.
+The stage must be discarded on failed value conversion and committed
+only after both outputs are ready. Both preview
+backends deny directly casting the traversed boxed key to an integer.
 The relocated stage used compiler inventory
 `f99f1e0b11b98e8658bea0cfe85e4ce70f818551a4f4b0a7e19713c7c2d7a2ec`
 and its ambient fields interface

@@ -1,0 +1,20 @@
+$m mixed=["first"=>1,2=>2,"third"=>3];
+$c = numbered($m);
+$m["first"] = 8;
+foreach ($c as $key => $value) {
+	echo $key, ":", $value, ";";
+	break;
+}
+foreach ($c as $key => $value) {
+	echo $key, ":", $value, ";";
+}
+$d dynamic=["first"=>4,"second"=>5,"third"=>6];
+$c2 = repeated_key($d);
+$d["first"] = 9;
+foreach ($c2 as $key => $value) {
+	echo $key, ":", $value, ";";
+	$d["second"] = true;
+	$d[] = 8;
+	break;
+}
+foreach ($c2 as $value) { echo $value; }

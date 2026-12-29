@@ -112,7 +112,7 @@ final class generator_type_definition extends type_definition implements iterabl
 			&& !$function->parent instanceof ast_method_owner && $function->parameters === [$parameter]
 			&& $parameter->mode === passing_mode::value && $parameter->default_value === null
 			&& !$parameter->type_reference instanceof ast_variadic_type_reference
-			&& $this->key === null && $this->element === type_int64::instance();
+			&& in_array($this->key, [null, type_int64::instance()], true) && $this->element === type_int64::instance();
 	}
 
 	/** Only an Iterator annotation defines a producer. A cursor return uses an ordinary function body. */

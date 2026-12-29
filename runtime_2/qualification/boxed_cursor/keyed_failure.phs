@@ -1,0 +1,6 @@
+$d dynamic=[true,"owned text in the reached non-numeric row"];
+$value int = 0;
+try {
+	foreach (repeated_key($d) as $key => $value) { echo $key, ":", $value, ";"; }
+} catch (Exception $err) { echo "catch"; }
+finally { echo ":", $value; }
