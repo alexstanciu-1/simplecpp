@@ -126,6 +126,9 @@ trait composed_async_task
 	/** The payload layout can be invalidated independently of this canonical wrapper. */
 	public function async_task(): ?async_task_binding
 	{
+		// A direct Boolean word does not qualify a separate carrier transport.
+		if ($this->payload_type === type_bool::instance()
+			&& async_task_binding::cooperative_words() && !type_registry::HAS_ASYNC_FRAMES) return null;
 		$payload = $this->payload_type->async_task();
 		if ($payload === null) return null;
 		if ($payload->cooperative_inline_record && !type_registry::HAS_ASYNC_FRAMES) {

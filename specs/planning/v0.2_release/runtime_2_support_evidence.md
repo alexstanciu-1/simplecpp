@@ -415,6 +415,37 @@ used libc and libm. The full H01 row remains open.
 [Native C++ comparison](/tmp/scpp-r2-h01-peers.jfxRIxRJ/cpp.log) ·
 [Native LLVM comparison](/tmp/scpp-r2-h01-peers.jfxRIxRJ/llvm.log)
 
+### Focused H02 globals and managed field writes on `e22acb03a`
+
+The original [global writes fixture](../../../compiler/tests/compiler_capabilities/global_writes.phs)
+matched the default counted-text output and all three checked failures in
+installed Wide Debug and Release and both frozen native previews. The
+failures preserved `changed` after the text RHS updates the global and
+throws, preserved byte value `7` on range failure, and emitted no
+stdout on absent numeric payload extraction. The installed app used LLVM
+units for all source flavors and linked the verified fields archive and libc.
+
+The original [managed field writes fixture](../../../compiler/tests/compiler_capabilities/managed_field_writes.phs)
+matched the default trace and both protected failures in the previews.
+Installed Wide initially rejected the Boolean task result at line 61.
+Direct `bool` delivery now uses the existing scheduler word and separate
+status. Both installed builds pass six focused cases matching the two
+previews, including successful false through `await` and `async_wait`
+and a replacing finalizer exception that leaves a prior true destination.
+Two injected host failures in each build preserve the prior value.
+The focused qualifier verifies the existing wrapper denials and checks
+the installed scheduler archive and LLVM manifests.
+
+The unchanged fixture now reaches three preparation denials for suspension
+inside an expression. The blocked contexts are the text field assignment
+at line 21, the owner field assignment with a conditional RHS at line 70,
+and the short-circuit owner comparison at line 322. The full H02 row
+remains open.
+
+[Global writes replay](/tmp/scpp-r2-h02-global-writes.HRrzPtZx/installed.log) ·
+[Boolean qualifier](../../../runtime_2/qualification/authored_scheduler/check_bool_result.py) ·
+[Managed field replay and reductions](/tmp/scpp-r2-h02-global-writes.HRrzPtZx/bool-candidate.log)
+
 ### H04 source-only false sentinel publication on `9d5eb7312`
 
 The Runtime 2 compiler catalog now admits the exact authored

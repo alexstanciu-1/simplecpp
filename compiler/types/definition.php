@@ -1389,7 +1389,7 @@ abstract class type_definition
 		$cooperative = async_task_binding::cooperative_words();
 		$split_scalar = $cooperative && ($this instanceof type_nullable_int64
 			|| $this instanceof type_result_or_false_int64 || $this instanceof type_result_or_bool_int64);
-		$direct = $cooperative && ($split_scalar || $this === type_int64::instance() || $this === type_float64::instance()
+		$direct = $cooperative && ($split_scalar || $this === type_int64::instance() || $this === type_bool::instance() || $this === type_float64::instance()
 			|| $this === type_void::instance() || $this === type_string::instance()
 			|| $this instanceof type_nullable_string || $this instanceof type_result_int64 || $this instanceof type_result_string);
 		$available = type_registry::HAS_ASYNC_FRAMES || $direct;

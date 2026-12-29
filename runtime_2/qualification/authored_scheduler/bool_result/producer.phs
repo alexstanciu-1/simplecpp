@@ -1,0 +1,11 @@
+async function choose_bool(bool $value, bool $replace):bool {
+    await async_sleep_ms(1);
+    try {
+        return $value;
+    } finally {
+        echo "F|";
+        await async_sleep_ms(2);
+        echo "R|";
+        if ($replace) throw new Exception("replacement");
+    }
+}
