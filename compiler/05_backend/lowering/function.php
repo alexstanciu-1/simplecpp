@@ -240,7 +240,7 @@ final class Scalar_Function_Lowering
 			if (carrier_storage::of($type) !== null || self::native_value($type) || $type instanceof dense_storage_type
 				|| $type instanceof hash_type_definition
 				|| self::box_kind($type) !== null || Lowered_Declarations::owned_text_storage($type) !== null
-				|| Lowered_Declarations::handle($type) || $type instanceof fixed_array_type
+				|| Lowered_Declarations::handle($type) || $type instanceof fixed_array_type || $type instanceof type_segment_range
 				|| self::owner_optional($type) !== null) continue;
 			if ($type instanceof record_type_definition
 				&& self::record_carrier($statement->value->type_def())
