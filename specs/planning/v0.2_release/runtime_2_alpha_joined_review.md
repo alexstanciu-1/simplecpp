@@ -4232,6 +4232,37 @@ and exact replay.
 · [RT1 inventory](/tmp/scpp-r2-joined-switch.SvDg8sWr/rt1-runtime.json)
 · [Fresh Wide attestation](/tmp/scpp-r2-fresh-wide.eUgqxoes/stage-attestation.json)
 
+### Current dev002 qualification at `b6ebe7b62`
+
+The fresh dev002 run uses product `b6ebe7b62` and starting qualifier
+`64cd3a040`. Both installed SDKs attest 343 compiler inputs. The default
+suite passed 992 of 992 in 96.92 seconds. Strict RT1, both relocated
+distributions, both switch rehearsals, and both installed R04 witnesses
+passed. The full support replay continues with 24 G03/G04 workers.
+[Receiver and command receipts](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/start/stage-attestation.json)
+
+The original retained Wide gate reported a no-op reuse failure. Its
+cold report prepared 68 items and reused five dependency preparations.
+The no-op reused all 73, emitted zero units and preserved every AST
+and artifact. The corrected test passed the edit, rejection and
+restoration sequence in both build modes against the exact same
+extracted Wide SDK.
+[Debug retained check](/tmp/scpp-r2-retained-wide-misfit.8lp4e66a/verified-debug.json)
+· [Release retained check](/tmp/scpp-r2-retained-wide-misfit.8lp4e66a/verified-release.json)
+
+G01 and G02 initially counted twelve private RuntimeHash bodies
+alongside the six owned application definitions. The revised tests
+identify the owning LLVM units and passed all 14 G01 and 30 G02
+observations on the unchanged archive pair. A focused relink omitting
+the unused RuntimeHash object preserved the original output and
+reduced the Debug ELF from 187,128 to 161,008 bytes and Release from
+121,752 to 112,616 bytes. These size observations are separate from
+the matched performance gate. The original controller receipts keep
+their starting test revision and outcomes.
+[Original attribution](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/initial-failures/arity-attribution.json)
+· [Focused qualifier replay](/tmp/scpp-r2-alpha-g01-g02-joined.icVFiGcj/replay/report.json)
+· [Focused link comparison](/tmp/scpp-r2-g01-provider-audit.1hDh527R/prune-control.json)
+
 The full installed replay for `9044e2864` is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
