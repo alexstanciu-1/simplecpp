@@ -199,11 +199,7 @@ trait Lowered_Parallel
 				continue;
 			}
 			if ($call instanceof ast_inline_job && $call->binding_kinds[$i] === 'value') {
-				$type = $grant->type_def();
-				if ($type === type_float64::instance()) $values[] = $this->float_operand($grant);
-				elseif (Lowered_Declarations::signed_word_integer($type) || $type === type_bool::instance())
-					$values[] = $this->value($grant);
-				else Scalar_Lowering::unsupported($grant);
+				$values[] = $this->word_operand($grant->type_def(), $grant, value_conversion::identity);
 				continue;
 			}
 			if (!$grant instanceof ast_call_expression || $grant->mt_operation !== 'segment' || !in_array(count($grant->arguments), [2, 3], true)) Scalar_Lowering::unsupported($grant);
@@ -245,7 +241,7 @@ trait Lowered_Parallel
 		$types = [];
 		foreach ($job->binding_kinds as $i => $kind) if ($kind === 'read' || $kind === 'write') $types[$i] = 'segment';
 		$entry = new scalar_signature($name, array_fill(0, $count, 'value'), null, false, $types, caller_vector_segment: $caller_segment);
-		$worker = new self($this->signatures, $this->declarations);
+		$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
 		$this->function->closures[] = $worker->closure_body($lambda, $entry);
 		return $entry;
 	}

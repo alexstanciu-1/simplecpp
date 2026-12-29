@@ -1,0 +1,5 @@
+function large_input(): uint32 {echo "U"; return 4000000000;}
+function small_input(): int8 {echo "S"; return (int8)-3;}
+function byte_input(): byte {echo "B"; return (byte)255;}
+function real_input(): float {echo "F"; return 1.5;}
+function bool_input(): bool {echo "T"; return true;}

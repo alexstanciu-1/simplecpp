@@ -18,7 +18,8 @@ final class Mt_Provisioning
 		$fixed_caller_batch = $caller_segment && $batch instanceof ast_parallel_expression
 			&& $batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 1;
 		$repeated = array_any($batch->arguments, static fn(ast_expression $entry): bool => $entry instanceof ast_inline_job && $entry->iteration !== null);
-		$threaded_batch = $caller_segment && $batch->root()->type_availability->runtime_worker_batch
+		$published_pool = $caller_segment && $batch->root()->type_availability->runtime_worker_batch;
+		$threaded_batch = $published_pool
 			&& ($repeated || (!$fixed_caller_batch && count($batch->arguments) > 1));
 		if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
 			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
@@ -35,16 +36,16 @@ final class Mt_Provisioning
 				$inputs = [];
 				if (!in_array('write', $launch->binding_kinds, true) && !in_array('read', $launch->binding_kinds, true))
 					self::reject($launch, 'Inline job requires at least one segment binding');
-				$bind = function () use ($launch, $prepare, $caller_segment, &$inputs): void {
+				$bind = function () use ($launch, $prepare, $caller_segment, $published_pool, &$inputs): void {
 					foreach ($launch->arguments as $slot => $input) {
 						if ($launch->binding_kinds[$slot] === 'each') continue;
 						if ($launch->binding_kinds[$slot] === 'value') {
 							$prepare($input);
 							if ($launch->suspending_operands) self::reject($input, 'Await a scalar before binding it to an inline job');
 							$type = $input->type_def();
-						if ($caller_segment && $type !== type_int64::instance()) {
-							self::reject($input, 'Caller job value binding requires int');
-						}
+							if ($caller_segment && !$published_pool && $type !== type_int64::instance()) {
+								self::reject($input, 'Caller job value binding requires int');
+							}
 							if (!thread_access::transferable($type))
 								self::reject($input, 'Inline job value binding requires a numeric or boolean scalar');
 							$inputs[] = $type;
