@@ -2091,6 +2091,23 @@ cooperative scheduler remain present in the same installation. A staging
 attempt with an incomplete Webview include path left the destination absent.
 [Wide selection qualifier](../../../runtime_2/qualification/wide_selection/check.py)
 
+At `f46764a51`, the focused RT1 Core replay passes through the relocated
+launcher from both a source library and its detached archive. The launcher
+rejects a damaged client archive and a valid but mismatched fields generation.
+Restoring the original pins recovers the application. This also verifies
+that the source-only staging path still leaves Wide selection unavailable.
+[Core fields and archive qualifier](../../../runtime_2/qualification/fields/library.py)
+
+On `37f263ba4`, packed JavaScript literal-key `mixed` rows and `dynamic`
+brace objects use the existing staged keyed initializer. The joined Wide
+SDK matches native C++ and native LLVM for evaluation order, numeric-string
+and counted NUL keys, copy-on-write, aliases, duplicates, and range errors.
+Seven denied allocations per build mode preserve the prior value with zero
+outstanding allocations. A malformed computed-key edit preserves the warm
+binary and restoring the source recovers both modes. The computed-key
+reducer also fails on both native preview backends.
+[JavaScript boxed literal qualifier](../../../runtime_2/qualification/boxed_json/js_keyed_check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
