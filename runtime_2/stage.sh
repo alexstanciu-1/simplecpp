@@ -7,6 +7,7 @@ shift
 install_root=
 sdk_profile=()
 activate_boxed=false
+activate_wide=false
 activate_async=false
 selection=${1:-}
 if (( $# )); then
@@ -22,6 +23,10 @@ if (( $# )); then
       fi
       ;;
     --boxed-sdk)
+      if [[ ${1:-} == --wide ]]; then
+        activate_wide=true
+        shift
+      fi
       if (( $# == 0 )); then
         activate_boxed=true
       elif [[ $# -eq 1 && "$1" == --cooperative-async ]]; then
@@ -31,7 +36,7 @@ if (( $# )); then
       ;;
   esac
   if ! $activate_boxed && ! $activate_async; then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--cooperative-async] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]]' >&2
+    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--wide] [--cooperative-async] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]]' >&2
     exit 1
   fi
   if $activate_boxed; then
@@ -109,6 +114,22 @@ if [[ -n "$install_root" ]]; then
     php8.5 "$dest/publish_json_structural.php"
     php8.5 "$dest/publish_filesystem.php"
     php8.5 "$dest/publish_fields.php"
+  fi
+  if $activate_wide; then
+    php8.5 "$dest/publish_json_document.php"
+    php8.5 "$dest/publish_json_document.php" --pull-reader
+    php8.5 "$dest/publish_datetime_utc.php" --activate
+    php8.5 "$dest/publish_datetime_clock.php" --activate
+    php8.5 "$dest/publish_datetime_date.php" --activate
+    php8.5 "$dest/publish_datetime_strtotime.php" --activate
+    php8.5 "$dest/publish_regex.php"
+    php8.5 "$dest/publish_io.php"
+    php8.5 "$dest/publish_process_peak_rss.php" --activate
+    php8.5 "$dest/publish_curl.php" --activate
+    php8.5 "$dest/publish_mysqli.php" --activate
+    php8.5 "$dest/publish_ui.php" --activate
+    php8.5 "$dest/publish_ui.php" --activate-webview
+    php8.5 "$dest/publish_fcgi.php" --activate
   fi
   if $activate_async; then
     php8.5 "$dest/publish_cooperative.php" --activate >/dev/null

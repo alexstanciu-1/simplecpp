@@ -856,6 +856,20 @@ the existing installed default grant. For ordinary archives, use the same
 installation to build the provider and consume its detached package. Earlier
 explicit boxed profiles retain their own ABI and publication commands.
 
+Use `--boxed-sdk --wide` to stage the twelve-module Wide catalog with the
+same boxed value ABI. The command also installs the document, pull reader and
+datetime companions. Wide uses the host and development dependencies described
+for the individual publishers. If any publisher fails, the new installation
+directory is left absent. Applications keep their ordinary module grants and
+select the installation by invoking its launcher. The optional
+`--cooperative-async` installer argument can follow `--wide`. Given the
+installed Wide SDK and a new work directory, the focused qualifier runs the
+original module selection and its boxed consumer on a local display.
+
+```bash
+xvfb-run -a python3 -B runtime_2/qualification/wide_selection/check.py "$sdk" "$work"
+```
+
 See the [qualification and remaining preview rows](../specs/planning/runtime_2_boxed_sdk_installation.md).
 
 ## Opt-in boxed scalar profile
