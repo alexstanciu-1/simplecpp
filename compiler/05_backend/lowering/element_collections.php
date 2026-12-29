@@ -187,6 +187,15 @@ trait Element_Collections
 		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
 	}
 
+	/** Observe a weak slot without acquiring a strong owner. */
+	private function weak_buffer_alive(scalar_place $buffer, int|string $index, type_definition $element): string
+	{
+		$out = $this->function->place();
+		$this->function->instructions[] = new collection_leaf('weak_alive', $buffer, $index, output: $out,
+			buffer: $this->buffer_layout($element));
+		return $this->function->load($out);
+	}
+
 	/** A reduced provider publishes independent permissions for physical element slots. */
 	private function require_buffer_element(buffer_type_definition $type, ast_node $site): void
 	{

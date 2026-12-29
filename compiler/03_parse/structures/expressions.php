@@ -477,6 +477,7 @@ final class ast_probe_word extends ast_expression
 	public const array ARITY = [
 		'__runtime_bits'=>3, '__runtime_set_byte'=>3, '__runtime_group_masks'=>3,
 		'__runtime_first64'=>1, '__runtime_rest64'=>1, '__runtime_first32'=>1, '__runtime_rest32'=>1,
+		'__runtime_weak_alive'=>2,
 	];
 
 	/** @var array<string,string> Owner, word, plan, literal field, value and declaration-order pack. */

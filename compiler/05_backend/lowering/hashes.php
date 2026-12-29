@@ -308,6 +308,10 @@ trait Lowered_Hashes
 			$this->scoped(function () use ($lookup, $position, $owner, $out, $presence) {
 				$read = $lookup->read;
 				$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+				if ($lookup->erase_expired !== null) {
+					$this->lock_cache_entry($lookup, $owner, $index, $out);
+					return;
+				}
 				if ($presence) {
 					// The provider returned a live ordinal. No user operation intervenes before this observation.
 					$type = $lookup->values->type_def();
@@ -350,6 +354,31 @@ trait Lowered_Hashes
 			$this->jump($done);
 			$this->function->instructions[] = $done;
 		});
+	}
+
+	/** Consume one prepared position. Expiry removes that slot without searching or copying its key again. */
+	private function lock_cache_entry(prepared_map_lookup $lookup, scalar_place $owner, int|string $index, scalar_place $out): void
+	{
+		$type = $lookup->values->type_def();
+		$values = $this->function->field($owner, $lookup->values->short_name);
+		$weak = $this->function->temporary_place($this->sequence_type($type));
+		$this->sequence_op(sequence_action::select, $type, $values, $weak, $index);
+		$selected = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::lock, $weak, null, true);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+		++$this->next_guard;
+		$expired = $this->label('expired');
+		$deliver = $this->label('deliver_lock');
+		$this->function->instructions[] = new lowered_branch('eq', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $expired, $deliver);
+		$this->function->instructions[] = $expired;
+		$remove = $lookup->erase_expired;
+		$id = spl_object_id($remove->arguments[0]);
+		$this->locals[$id] = $index;
+		$this->bound_call($remove, $this->published_direct_signature($remove), null, $owner);
+		unset($this->locals[$id]);
+		$this->jump($deliver);
+		$this->function->instructions[] = $deliver;
+		$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::take, $selected, null, false);
 	}
 
 	/** Deliver one scalar word from the selected entry or its lazy fallback. */

@@ -457,7 +457,8 @@ final class Type_Resolution
 	/** Inspect a published contract without leaking its native storage into a provider application. */
 	public static function published_collection(type_definition $type): ?type_definition
 	{
-		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)) return null;
+		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)
+			|| $type->application->weak_cache) return null;
 		$arguments = $type->application->arguments;
 		$element = self::published_collection($arguments[0]) ?? $arguments[0];
 		return self::collection($kind, $element, $arguments[1] ?? null);
@@ -826,6 +827,13 @@ final class Type_Resolution
 			Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Collection element', $syntax->source()->flavor);
 			if ($key !== null) Generic_Capabilities::require_argument($key, $second, Generic_Capabilities::HASH_KEY, 'Hash key', $syntax->source()->flavor);
 		}
+		if ($family === 'weak_hash' && Generic_Policy::projected_locals() && isset($selection->standard_collections['hash'])) {
+			$record = Resolved_Value::declared_record($element);
+			if ($record === null || $element !== $record->default_type() || $key !== type_string::instance()) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
+			}
+			return self::standard_collection('hash', $record->weak, $key, $syntax, $symbols, $watcher, $dependencies, weak_cache: true);
+		}
 		$published = self::collection($family, $element, $key);
 		if ($published instanceof application_collection_type && $selection !== null && !$selection->supplies_storage($published)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
@@ -892,7 +900,7 @@ final class Type_Resolution
 
 	/** A native binding can request the same application as an explicit source type. */
 	public static function standard_collection(string $family, type_definition $element, ?type_definition $key, ast_node $site,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): ?record_type_definition
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $weak_cache = false): ?record_type_definition
 	{
 		$selection = $site->root()->type_availability;
 		if (!isset($selection->standard_collections[$family])) return null;
@@ -903,14 +911,14 @@ final class Type_Resolution
 		foreach (array_values($origin->generic_parameters) as $position => $flags) {
 			Generic_Capabilities::require_argument($arguments[$position], $site, $flags, 'Generic record argument', $origin->source()->flavor);
 		}
-		return self::apply_record($origin, $arguments, $entry, $symbols, $watcher, $dependencies);
+		return self::apply_record($origin, $arguments, $entry, $symbols, $watcher, $dependencies, $weak_cache);
 	}
 
 	/** @param list<type_definition> $arguments */
 	private static function apply_record(ast_generic_record_declaration $record_family, array $arguments, symbol_entry $family_symbol,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): record_type_definition
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $weak_cache = false): record_type_definition
 	{
-		$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
+		$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches(), $weak_cache);
 		if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
 			$active = $failed = [];
 			$type->prepare_layout($symbols, $active, null, $failed);

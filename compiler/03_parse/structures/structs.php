@@ -291,7 +291,7 @@ final class application_index
 	}
 
 	/** @param list<type_definition> $arguments */
-	public function resolve(ast_generic_record_declaration $family, array $arguments): record_type_definition
+	public function resolve(ast_generic_record_declaration $family, array $arguments, bool $weak_cache = false): record_type_definition
 	{
 		$node = $this;
 		$last = array_pop($arguments);
@@ -299,7 +299,7 @@ final class application_index
 		$type = ($node->children[$last] ?? null)?->get();
 		if (!$type) {
 			$arguments[] = $last;
-			$type = new record_type_definition(new applied_type($family, $arguments));
+			$type = new record_type_definition(new applied_type($family, $arguments, $weak_cache));
 			$node->children[$last] = \WeakReference::create($type);
 		}
 		return $type;
@@ -320,6 +320,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 {
 	/** PROPERTIES */
 	private application_index $specializations;
+	private ?application_index $weak_caches = null;
 	/** @var array<string,list<string>> */
 	public private(set) array $roles = [];
 	public private(set) int $role_mask /** uint32 */ = 0;
@@ -395,7 +396,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 
 	/** Intern the ordered arguments without publishing the internal name as source syntax. @param type_definition[] $arguments */
 	public function specialize(array $arguments /** list<type_definition> */, symbol_entry $family,
-		Dependency_Watches $dependencies): record_type_definition
+		Dependency_Watches $dependencies, bool $weak_cache = false): record_type_definition
 	{
 		if (Collection_Roles::is_sparse_cursor_provider($this) && $arguments !== [type_int64::instance(), type_int64::instance()]
 			&& !array_any($arguments, static fn(type_definition $type): bool => $type instanceof generic_parameter_type)) {
@@ -406,7 +407,8 @@ final class ast_generic_record_declaration extends ast_record_declaration
 					: 'Sparse source provider does not publish this key and value layout');
 			}
 		}
-		$type = $this->specializations->resolve($this, $arguments);
+		$index = $weak_cache ? ($this->weak_caches ??= new application_index()) : $this->specializations;
+		$type = $index->resolve($this, $arguments, $weak_cache);
 		$type->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
 		return $type;
 	}
@@ -426,6 +428,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 			|| $this->contract_syntax() !== $previous->contract_syntax()) return false;
 		$this->abstract_arguments = $previous->abstract_arguments;
 		$this->specializations = $previous->specializations;
+		$this->weak_caches = $previous->weak_caches;
 		foreach ($this->specialized_layouts() as $layout) {
 			$layout->rebind_application($this);
 		}
@@ -449,6 +452,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public function specialized_layouts(): iterable
 	{
 		yield from $this->specializations->layouts();
+		if ($this->weak_caches !== null) yield from $this->weak_caches->layouts();
 	}
 }
 

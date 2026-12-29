@@ -168,7 +168,7 @@ hold:
 done:
   ret void
 }
-define internal ptr @lock.weak(ptr %owner) {
+define internal i1 @observe.weak(ptr %owner) {
   %empty = icmp eq ptr %owner, null
   br i1 %empty, label %expired, label %inspect
 inspect:
@@ -178,6 +178,12 @@ inspect:
   %state = load i32, ptr %flag
   %complete = icmp ne i32 %state, 0
   %eligible = and i1 %live, %complete
+  ret i1 %eligible
+expired:
+  ret i1 false
+}
+define internal ptr @lock.weak(ptr %owner) {
+  %eligible = call i1 @observe.weak(ptr %owner)
   br i1 %eligible, label %hold, label %expired
 hold:
   call void @owner.count.retain(ptr %owner)

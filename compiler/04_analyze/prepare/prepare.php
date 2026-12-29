@@ -1303,6 +1303,10 @@ final class Preparation
 			}
 		}
 		$statement->traversal(null, null, null);
+		$weak_cache = $source_type instanceof record_type_definition && $source_type->application?->weak_cache;
+		if ($weak_cache && ($suspended || $statement->value instanceof ast_writable_element)) {
+			throw new diagnostic($source, $statement->byte_start(), 'Live weak-hash traversal requires synchronous by-value delivery');
+		}
 		if ($source_type instanceof record_type_definition && Collection_Roles::sparse_cursor($source_type)) {
 			$input = $statement->source_value;
 			if ($suspended) {
@@ -1397,6 +1401,7 @@ final class Preparation
 		if ($statement->item_call && !$projected && $destination) throw new diagnostic($source, $statement->value->byte_start(), 'Static traversal requires a fresh value binding');
 		$output = ($statement->keys_only ? $statement->key_call : $statement->item_call)?->type_def() ?? ($segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
 			: ($statement->keys_only ? $type->iteration_key_type() : $type->iteration_value_type()));
+		if ($weak_cache && !$statement->keys_only) $output = $output->payload->required;
 		if ($output instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($output->declaration->symbol_key()), $this->owner);
 			$this->reserve_array_bytes($output->array_bytes(), $statement->value);
@@ -1431,7 +1436,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
-				if ($projected && !$suspended && $statement->item_call && !$statement->sparse_next
+				if ($projected && !$weak_cache && !$suspended && $statement->item_call && !$statement->sparse_next
 					&& Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
 			finally {
@@ -3021,6 +3026,9 @@ final class Preparation
 			if ($syntax instanceof ast_computed_member_read) {
 				if (!($type instanceof named_key_access_type)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
+			if ($type instanceof record_type_definition && $type->application?->weak_cache) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use lock(key) to read a weak_hash');
+			}
 			$roles = Collection_Roles::mask($type);
 			if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
 				&& ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
@@ -3203,7 +3211,14 @@ final class Preparation
 			foreach ($syntax->args as $i => $x) {
 				$this->value($x, $initializing);
 				$type = $x->type_def();
-				if ($syntax->op === '__runtime_group_masks' && $i === 0) {
+				if ($syntax->op === '__runtime_weak_alive' && $i === 0) {
+					$root = $syntax->lexical_root();
+					if ($root->type_availability->source_collection !== 'hash' || !$type instanceof buffer_type_definition
+						|| $type->inline || $type->wide || !$x instanceof ast_field_expression || $x->field !== 'values'
+						|| !$x->receiver instanceof ast_this_expression) {
+						throw new diagnostic($x->source(), $x->byte_start(), 'Weak liveness requires the compact hash value field');
+					}
+				} elseif ($syntax->op === '__runtime_group_masks' && $i === 0) {
 					if (!$type instanceof buffer_type_definition || $type->inline || $type->wide
 						|| !($x instanceof ast_name_expression || ($x instanceof ast_field_expression && $x->receiver instanceof ast_this_expression))) {
 						throw new diagnostic($x->source(), $x->byte_start(), 'Expected a stable compact runtime buffer');
@@ -4955,8 +4970,10 @@ final class Preparation
 	/** One search, followed by an owned read only on the hit edge. */
 	private function map_lookup(ast_node $site, ast_expression $receiver, ast_expression $key, ?string $initializing, bool $immediate = false): prepared_map_lookup
 	{
-		$value = $receiver->member_type()->application->arguments[0];
+		$application = $receiver->member_type()->application;
+		$value = $application->arguments[0];
 		$result = match (true) {
+			$application->weak_cache => $value->payload->shared,
 			$immediate => $value,
 			$value instanceof shared_record_type_definition => $value->payload->shared,
 			$value instanceof nullable_type_definition => $value,
@@ -4972,7 +4989,15 @@ final class Preparation
 		$read->attach($site);
 		$this->call($read, $initializing);
 		$values = $site->root()->type_availability->collection_projections['hash']['values'];
-		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values], $immediate);
+		$erase = null;
+		if ($application->weak_cache) {
+			$erase_position = new ast_collection_position($site->start, $site->end);
+			$erase_position->attach($site);
+			$erase = new ast_collection_call($site->start, $site->end, 'remove_position', token_kind::member, [$erase_position], $receiver);
+			$erase->attach($site);
+			$this->call($erase, $initializing);
+		}
+		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values], $immediate, $erase);
 	}
 
 	/** Reuse the prepared receiver and bind the original operands in written order.
@@ -4984,6 +5009,14 @@ final class Preparation
 		$this->call($call, $initializing);
 		if (!$site instanceof ast_foreach_statement) $site->select_collection_call($call);
 		return $call;
+	}
+
+	/** Lock and prune can remove an expired hit. */
+	private function require_weak_cache_write(ast_call_expression $call, ast_expression $receiver): void
+	{
+		Readonly_Access::write($receiver, true);
+		$this->retain_member_place($receiver);
+		if ($receiver instanceof ast_name_expression) $this->require_collection_available($call, $receiver->local_binding());
 	}
 
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
@@ -5141,6 +5174,30 @@ final class Preparation
 					$inferred = $family = null;
 					if ($record instanceof record_type_definition) {
 						$family = $record->declaration->generic_origin;
+						if ($family?->standard_family === 'hash' && !$call instanceof ast_collection_call) {
+							if ($record->application?->weak_cache && !$static && !$call instanceof ast_named_call && $call->generic_arguments === []) {
+								if ($name === 'lock' && count($call->arguments) === 1) {
+									$this->require_weak_cache_write($call, $receiver);
+									$call->settle_runtime($this->map_lookup($call, $receiver, $call->arguments[0], $initializing));
+									return;
+								}
+								if ($name === 'has' && count($call->arguments) === 1) {
+									$inner = $this->collection_call($call, $receiver, 'live_has', $call->arguments, $initializing);
+									$call->settle_runtime(new runtime_function($name, [$inner->arguments[0]->type_def()], type_bool::instance(), '', ''));
+									return;
+								}
+								if ($name === 'prune_expired' && !$call->arguments) {
+									$this->require_weak_cache_write($call, $receiver);
+									$this->collection_call($call, $receiver, 'live_prune', [], $initializing);
+									$call->settle_runtime(new runtime_function($name, [], type_int64::instance(), '', ''));
+									return;
+								}
+							}
+							$provider = $receiver instanceof ast_this_expression && $call->lexical_root()->type_availability->source_collection === 'hash';
+							if (!$provider && ($record->application?->weak_cache || in_array($name, ['live_has', 'live_count', 'live_prune', 'remove_position'], true))) {
+								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
+							}
+						}
 						if ($family?->standard_family !== null && !$call instanceof ast_collection_call) {
 							$profile = $call->root()->type_availability;
 							if (!$profile->explicit_collections && $profile->source_collection === null && $family->method($name)
@@ -5420,7 +5477,8 @@ final class Preparation
 				if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash') {
 					$value = $type->application->arguments[0];
 					if ($lookup === 'key_presence') {
-						$has = $this->collection_call($call, $receiver, 'has', [$call->arguments[1]], $initializing);
+						$method = $type->application?->weak_cache ? 'live_has' : 'has';
+						$has = $this->collection_call($call, $receiver, $method, [$call->arguments[1]], $initializing);
 						$call->settle_runtime(new runtime_function($builtin, [$type, $has->arguments[0]->type_def()], type_bool::instance(), '', ''));
 						return;
 					}
@@ -5519,6 +5577,11 @@ final class Preparation
 			if ($payload instanceof counted_collection_type || ($payload && (Collection_Roles::mask($payload) & Generic_Capabilities::COLLECTION))) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
+			}
+			if ($type instanceof record_type_definition && $type->application?->weak_cache) {
+				$this->collection_call($call, $receiver, 'live_count', [], $initializing);
+				$call->settle_cardinality($operation, $operation === collection_cardinality::empty ? type_bool::instance() : type_registry::integer());
+				return;
 			}
 			$roles = Collection_Roles::mask($type);
 			if ($operation === collection_cardinality::empty && $type === type_string::instance()

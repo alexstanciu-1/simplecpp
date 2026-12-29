@@ -456,7 +456,7 @@ final class prepared_map_lookup extends runtime_function
 {
 	public function __construct(type_definition $result, public private(set) ast_collection_call $probe,
 		public private(set) ast_collection_call $read, public private(set) ast_instance_field $values,
-		public private(set) bool $immediate = false)
+		public private(set) bool $immediate = false, public private(set) ?ast_collection_call $erase_expired = null)
 	{
 		parent::__construct('map_lookup', [$probe->receiver->type_def(), $probe->arguments[0]->type_def()], $result, '', '');
 	}

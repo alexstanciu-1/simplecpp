@@ -154,6 +154,11 @@ trait Scalar_Expressions
 			$this->function->instructions[] = new collection_leaf(substr($value->op, strlen('__runtime_')), $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
 			return $this->function->load($out);
 		}
+		if ($value instanceof ast_probe_word && $value->op === '__runtime_weak_alive') {
+			[$base, $position] = $value->args;
+			$owner = $this->reference($base);
+			return $this->weak_buffer_alive($owner, $this->value($position), $base->type_def()->element_type);
+		}
 		if (($value instanceof ast_probe_word) && isset(ast_probe_word::SPARSE[$value->op])) {
 			return $this->sparse_operation($value);
 		}

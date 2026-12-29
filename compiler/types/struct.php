@@ -29,7 +29,7 @@ final class applied_type
 {
 	/** @param list<type_definition> $arguments */
 	public function __construct(public private(set) ast_generic_record_declaration $origin,
-		public private(set) array $arguments /** list<type_definition> */)
+		public private(set) array $arguments /** list<type_definition> */, public private(set) bool $weak_cache = false)
 	{
 	}
 
@@ -42,6 +42,7 @@ final class applied_type
 			$identity .= $argument->concrete_identity();
 		}
 		$name = $this->origin->standard_family === null ? $this->origin->short_name : ':sdk:' . $this->origin->standard_family;
+		if ($this->weak_cache) $name = ':sdk:weak_hash';
 		return ':generic_record:' . $name . ':' . hash('sha256', $identity);
 	}
 
@@ -141,13 +142,17 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Only a contract-equivalent generation may inherit a live application. */
 	public function rebind_application(ast_generic_record_declaration $origin): void
 	{
-		$this->application = new applied_type($origin, $this->application->arguments);
+		$this->application = new applied_type($origin, $this->application->arguments, $this->application->weak_cache);
 		if (isset($this->declaration)) $this->declaration->bind_generic_record($origin, $this->declaration->generic_arguments);
 	}
 
 	public function diagnostic_name(): string
 	{
 		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
+		if ($this->application?->weak_cache) {
+			[$observer, $key] = $this->application->arguments;
+			return 'weak_hash<' . $observer->payload->name . ', ' . $key->diagnostic_name() . '>';
+		}
 		$origin = $this->declaration->generic_origin;
 		return $origin === null ? $this->name
 			: ($origin->standard_family ?? $origin->name()) . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
@@ -1158,7 +1163,8 @@ final class record_type_definition extends inheritable_type_definition implement
 		$origin = $this->application?->origin;
 		$family = $origin?->standard_family;
 		return Generic_Policy::projected_locals() && Generic_Policy::compact_buffers()
-			&& in_array($family, ['vector', 'hash'], true) && $origin->root()->type_availability->source_collection === $family;
+			&& in_array($family, ['vector', 'hash'], true) && !$this->application->weak_cache
+			&& $origin->root()->type_availability->source_collection === $family;
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */

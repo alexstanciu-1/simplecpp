@@ -496,6 +496,13 @@ IR;
 		switch ($step->op) {
 			case 'group_masks':
 				return $v . $this->group_masks($step, substr($id, 1), $i);
+			case 'weak_alive':
+				$this->weak_ownership();
+				return $v . "  $id.valid = icmp ult i64 $i, $id.size\n"
+					. $this->checked("$id.valid", 'buffer_index_out_of_range')
+					. self::address("$id.slot", "$id.data", $i, $d, $stride)
+					. "  $id.owner = load ptr, ptr $id.slot\n  $id.live = call i1 @observe.weak(ptr $id.owner)\n"
+					. "  $id.word = zext i1 $id.live to i64\n  store i64 $id.word, ptr %{$step->output->name}\n";
 			case 'slot':
 				return $v . self::address('%' . $step->slot->name, "$id.data", $i, $d, $stride);
 			case 'buffer_capacity':

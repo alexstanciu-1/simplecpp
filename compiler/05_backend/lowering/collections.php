@@ -1452,12 +1452,36 @@ trait Lowered_Collections
 			$this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, ?scalar_place $owner) use ($s, &$output) {
 				$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
 				if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
+				$type = $s->source_value->member_type();
+				$cache = $type instanceof record_type_definition && $type->application?->weak_cache;
+				if ($cache) $this->cache_iteration_value($s, $owner, $index);
 				if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
 				elseif ($s->key) $this->initialize($s->key, $index);
-				$this->collection_iteration_value($s, $owner, $index, $output);
+				if (!$cache || $s->keys_only) $this->collection_iteration_value($s, $owner, $index, $output);
 				$this->block_statements($s->body);
 			}, $prepare);
 		});
+	}
+
+	/** Key-only traversal observes liveness. Value delivery holds the target through this visit. */
+	private function cache_iteration_value(ast_foreach_statement $s, scalar_place $owner, string $index): void
+	{
+		$next = $this->continues[spl_object_id($s)];
+		if ($s->keys_only) {
+			$source = $s->source_value;
+			$values = $source->root()->type_availability->collection_projections['hash']['values'];
+			$type = $source->member_type()->declaration->fields[$values]->type_def();
+			$this->branch_absent($this->weak_buffer_alive($this->function->field($owner, $values), $index, $type->element_type), $next);
+			return;
+		}
+		$weak = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
+		$value = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($value, owner_opcode::lock, $weak, null, true);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $value);
+		++$this->next_guard;
+		$this->branch_absent($this->function->define(scalar_opcode::owner_present, [$value]), $next);
+		$this->locals[spl_object_id($s->value)] = $value;
+		if ($s->delivery) $this->statements([$s->delivery]);
 	}
 
 	/** A provider returns a one-based next position. Recheck both bounds before selecting its live slot. */

@@ -79,6 +79,21 @@ data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertabl
         return $i >= 0;
     }
 
+    public function live_has(K $key):bool {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        return $i >= 0 && __runtime_weak_alive($this->values, $i) !== 0;
+    }
+
+    public function live_count():int {
+        $live = 0;
+        $i = 0;
+        while ($i < $this->values->initialized_count()) {
+            $live = $live + __runtime_weak_alive($this->values, $i);
+            $i = $i + 1;
+        }
+        return $live;
+    }
+
     public function at(K $key):V {
         $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
         if ($i < 0) { throw new Exception("hash_missing_key"); }
@@ -156,6 +171,25 @@ data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertabl
     public function remove(K $key):bool {
         $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
         if ($i < 0) { return false; }
+        return $this->remove_position($i);
+    }
+
+    public function live_prune():int {
+        $removed = 0;
+        $i = 0;
+        while ($i < $this->values->initialized_count()) {
+            if (__runtime_weak_alive($this->values, $i) !== 0) {
+                $i = $i + 1;
+            } else {
+                $this->remove_position($i);
+                $removed = $removed + 1;
+            }
+        }
+        return $removed;
+    }
+
+    // The verified provider consumes a selected position before it can escape.
+    public function remove_position(int $i):bool {
         $cached = $this->hashes->read_initialized($i);
         $this->keys->erase($i);
         $this->values->erase($i);

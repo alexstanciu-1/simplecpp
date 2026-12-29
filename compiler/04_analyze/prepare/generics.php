@@ -848,7 +848,9 @@ final class Generic_Capabilities
 	/** Semantic role observations of existing native providers and explicitly adopted contracts. */
 	public static function observations(type_definition $type): int /** uint32 */
 	{
-		$flags = Collection_Roles::mask($type);
+		$flags = $type instanceof record_type_definition && $type->application?->weak_cache
+			? self::COUNTABLE | self::ITERABLE | self::KEY_ITERABLE | self::INSERT | self::REPLACE
+			: Collection_Roles::mask($type);
 		if ($type instanceof counted_collection_type && $type->cardinality_result(collection_cardinality::count)) $flags |= self::COUNTABLE;
 		if ($iterator = $type->iteration()) {
 			$flags |= self::ITERABLE;

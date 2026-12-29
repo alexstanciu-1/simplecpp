@@ -606,8 +606,10 @@ final class Element_Contract
 					'__runtime_sparse_clear', '__runtime_sparse_reset', '__runtime_sparse_relocate'], true)) $this->record->write_receiver();
 				return $value->op !== '__runtime_sparse_read' || $this->record->require_type($value->type_def(), $this->binders);
 			}
-			if ($value->op === '__runtime_group_masks' && $value->args[0] instanceof ast_field_expression
+			if (in_array($value->op, ['__runtime_group_masks', '__runtime_weak_alive'], true) && $value->args[0] instanceof ast_field_expression
 				&& !$this->projected_collection($value->args[0])) return false;
+			if ($value->op === '__runtime_weak_alive'
+				&& !$this->record->require_buffer($value->args[0]->type_def()->element_type, $this->binders)) return false;
 			foreach ($value->args as $x) if (!$this->expression($x)) return false;
 			return true;
 		}
