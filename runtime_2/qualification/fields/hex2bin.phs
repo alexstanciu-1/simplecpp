@@ -1,0 +1,25 @@
+function decode(string $input): void {
+    $value = "prior";
+    take($value, $ok) = hex2bin($input);
+    echo $ok ? "S:" : "F:", strlen($value), ":", $value, "|";
+}
+
+decode("00fF41aB6d");
+decode("");
+decode("A");
+decode("1aF");
+decode("0G");
+decode("g0");
+decode(" 0");
+decode("0\0");
+decode(chr(255) . "0");
+decode(str_repeat("41", 72) . "zz");
+
+$raw = "";
+for ($i = 0; $i < 256; ++$i) { $raw .= chr($i); }
+decode(bin2hex($raw));
+
+$checked = hex2bin("410042");
+if (!is_success($checked)) { return 1; }
+$bytes string = $checked;
+echo $bytes;

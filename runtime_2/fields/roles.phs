@@ -63,3 +63,26 @@ export function implode_integer_keys(const string &$separator, const hash<string
 export function implode_string_keys(const string &$separator, const hash<string,string> &$array): string {
     return implode_hash<string>($separator, $array);
 }
+
+function hex_digit(int $byte): int {
+    if ($byte >= 48 && $byte <= 57) { return $byte - 48; }
+    $folded = $byte | 32;
+    if ($folded >= 97 && $folded <= 102) { return $folded - 87; }
+    return -1;
+}
+
+export function decode_hex(const string &$input): result_or_false<string> {
+    $length = strlen($input);
+    if (($length & 1) !== 0) { return false_sentinel; }
+
+    $count = $length / 2;
+    $output = str_repeat("\0", $count);
+    for ($i = 0; $i < $count; ++$i) {
+        $offset = $i * 2;
+        $high = hex_digit((int)$input[$offset]);
+        $low = hex_digit((int)$input[$offset + 1]);
+        if ($high < 0 || $low < 0) { return false_sentinel; }
+        $output[$i] = (byte)($high * 16 + $low);
+    }
+    return move($output);
+}

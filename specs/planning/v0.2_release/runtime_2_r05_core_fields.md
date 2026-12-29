@@ -51,3 +51,23 @@ requires the explicit filesystem package as well as the implicit fields
 roles it uses for parsing. The Core installation rejects that module
 request. The full Core, Wide, and language-flavor qualification matrices
 remain separate from this WSL slice.
+
+## PHP hex decoding
+
+The fields publisher can supply PHP `hex2bin(string)` through its
+ordinary `decode_hex` export. The authored decoder handles both ASCII
+hex cases and delivers the existing falseable string carrier. A
+successful empty input produces an empty string. An odd count or
+invalid byte produces ordinary false, even after a valid prefix.
+A fields generation without this optional export still binds its
+previous Core roles.
+
+The [focused hex qualifier](../../../runtime_2/qualification/fields/hex2bin_check.py)
+replays all 256 byte values, mixed-case input with embedded NUL in the
+decoded result, and false cases that preserve the destination. Installed
+Debug and Release match the native C++ and LLVM preview output, with
+no native application sources or adapters. The Core fields interface
+pin is `3b3692903ba720463f0c857789acc558c477b69f3052d1c76d5976eea13276a5`
+and the packed-history pin is
+`c6f153f945dbd10737754450a00160f852f9cb3345b976ad9eef6436ba335ad9`.
+Both profiles use the existing target facts and ordinary result ABI.
