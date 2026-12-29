@@ -334,6 +334,96 @@ python3 -B "$QUALIFIER" capture "$WORK/regex-capture" --preview "$WORK/preview" 
 [Prior SDK prerequisite control](/tmp/scpp-r2-p01-regex-reference.xFRcgFPi/known-preview-control/reference.json) ·
 [Producer dependency versions](/tmp/scpp-r2-p01-regex-reference.xFRcgFPi/producer-dependencies.tsv)
 
+### Complete P01 native capture readiness
+
+The joined runner at `2c0e9cd28` enumerates 145 offline cases: 75 original
+oracles and 70 controls. A focused WSL inventory prepared each unchanged
+source and manifest. The only explicit module requirements are Numeric for
+seven cases, JSON for `record_result_fields`, and Regex for `regex_tables`.
+The offline capture uses local process, file, and thread support. P01 hosted
+service witnesses have separate dependencies and evidence.
+[Prepared fixture inventory](/tmp/scpp-r2-p01-ready.LgX37blg/readiness.json)
+
+| Native reference | Reusable evidence |
+| --- | --- |
+| `2d01f6b2…` on Preview interface `ce2bb599…` | Eight native cases have matching original source and manifest hashes. Six matched installed `e30b65e55`, and `flow_guard.phs` matched installed `b79e7a0e0`. The documented paired failure for `selector_model` occurred in the installed build. [Reference](/tmp/scpp-r2-p01-differential.e2v0qCEE/native-exact/reference.json) |
+| `3f8c5799…` on `7fa09a8a…` | `regex_tables` has an unchanged verified native trace. The paired installed `5b8e081b8` run rejected the callback in both modes. [Reference](/tmp/scpp-r2-p01-regex-reference.xFRcgFPi/regex-capture/reference.json) |
+| `753e247e…` on `7fa09a8a…` | `sequence_assignment/batch.phs` and `structured/loops.phs` matched the installed candidate in both modes. [Reference](/tmp/scpp-r2-preflight-299.qCjtjkw5/slash-preview/reference.json) · [Installed report](/tmp/scpp-r2-startup-snapshot-joined.86__mjhz/p01-nested/report.json) |
+| `da0803e82707d3849c3869a9215819cd902704a941eb04520a402b355124efe1` on `927239c8ddea7e3fa5a04c12ff0286a8ce7dbd992f44c90fe4fcf509a29fad92` | Five native cases verified with 35 traces on a single SDK advertising Numeric, JSON and Regex. The Regex, `flow_guard.phs`, and `sequence_assignment/batch.phs` cases retained their exact source and trace records. The additional `record_result_fields` and `parallel_numeric` cases have native evidence from this run. [Reference](/tmp/scpp-r2-p01-ready.LgX37blg/three-module-smoke/reference.json) |
+
+These receipts cover 13 distinct native-verified cases. Nine of those have
+matching installed evidence across earlier candidate pins. Use the existing
+receipts for focused replay. The full reference requires one capture with a
+single verified Preview SDK and runner inventory from the frozen candidate.
+
+The producer smoke below used Ubuntu 24.04, PHP 8.5.7, CMake 3.28.3,
+Ninja 1.11.1, Clang and libc++ 18.1.3, the preset's mold linker, Python
+3.12, Git and tar, and the normal C/C++ toolchain headers and libraries.
+Regex requires the PCRE2-8 development header and link input. The verified
+host used `libpcre2-dev:amd64 10.42-4ubuntu2.2`. Numeric and JSON build from
+the Preview tree. The capture invokes `clang++-18` with libc++ and uses
+`LC_ALL=C` and `TZ=UTC`. Preserve the exact compiler and package provenance
+reported by the capture and the external toolchain versions.
+[Toolchain versions](/tmp/scpp-r2-p01-ready.LgX37blg/toolchain.txt)
+
+Run from the frozen qualification checkout after freeze with an empty
+absolute `WORK` directory and the certified Preview git object available.
+The producer and five-case probe ran in WSL. The 145-case command awaits
+full qualification on the agreed host.
+
+```bash
+set -euo pipefail
+QUALIFICATION_DIR="$PWD/runtime_2/qualification"
+PREVIEW=e826418d3cca00c49e01da3d9712c06af550a586
+mkdir "$WORK/preview"
+git archive "$PREVIEW" | tar -xf - -C "$WORK/preview"
+(
+  cd "$WORK/preview"
+  cmake --preset default -DSCPP_ENABLE_NUMERIC=ON -DSCPP_ENABLE_JSON=ON -DSCPP_ENABLE_REGEX=ON
+  cmake --build --preset default -j4 --target \
+    scpp_compiler_publication scpp_runtime scpp_llvm_support scpp_json scpp_regex
+  XDEBUG_MODE=off php8.5 runtime_next/string/package.php publish-collections \
+    "$WORK/sdk-cpp" cpp "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
+)
+PIN=$(cat "$WORK/sdk-cpp/current")
+printf '%s  %s\n' "$PIN" "$WORK/sdk-cpp/$PIN/interface.json" | sha256sum --check
+PYTHONPATH="$QUALIFICATION_DIR" python3 -B - > "$WORK/cases.txt" <<'PY'
+from p01_differential import corpus
+runtime, controls = corpus()
+names = (*runtime.CASES, *controls.CASES)
+if len(names) != 145 or len(set(names)) != 145:
+    raise SystemExit('Unexpected P01 corpus inventory')
+print(*names, sep='\n')
+PY
+case_args=()
+while IFS= read -r name; do
+  case_args+=(--case "$name")
+done < "$WORK/cases.txt"
+LC_ALL=C TZ=UTC XDEBUG_MODE=off python3 -B "$QUALIFICATION_DIR/p01_differential.py" \
+  capture "$WORK/native-reference" --preview "$WORK/preview" --sdk "$WORK/sdk-cpp/$PIN" \
+  --pin "$PIN" --target cpp --php php8.5 "${case_args[@]}"
+python3 -B - "$WORK/cases.txt" "$WORK/native-reference/reference.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+expected = set(Path(sys.argv[1]).read_text().splitlines())
+records = json.loads(Path(sys.argv[2]).read_text())['records']
+missing, extra = expected - records.keys(), records.keys() - expected
+incomplete = [name for name, row in records.items()
+              if row['state'] != 'verified' or not row.get('traces')]
+if missing or extra or incomplete:
+    raise SystemExit(f'Missing: {sorted(missing)}\nExtra: {sorted(extra)}\nIncomplete: {sorted(incomplete)}')
+PY
+sha256sum "$WORK/native-reference/reference.json"
+```
+
+A successful capture command can report unavailable cases. Complete the
+record check before pinning the reference. Supply that single file and digest
+to the frozen installed `support_replay.py` P01 run using `--p01-reference`
+and `--p01-reference-sha256`, with Core and Wide stages attested to the
+candidate and no `--p01-case` filter. Hosted services retain their separate
+qualification requirements.
+
 ### Known-blocker replay on `1fe4aaa5e`
 
 The focused replay used fresh installed Core and Wide SDKs. The original
