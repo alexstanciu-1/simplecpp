@@ -62,25 +62,38 @@ was made, so a numerical speedup cannot be inferred.
 
 ## Runtime 2 form query follow-up
 
-The packed SDK at `10c8cca8c` still rejects ordinary PHP calls to
-`parse_str` and `http_build_query`. Its existing URL primitives produced the
-native binary result for a form round trip with a space, tilde, plus and
-NUL. The unchanged native typed query builder fixture also passed.
+The packed SDK at `10c8cca8c` rejected ordinary PHP calls to
+`parse_str` and `http_build_query`. Its URL primitives already matched
+native for a form round trip with spaces, tilde, plus and NUL.
 
-The [authored form parser](../../../runtime_2/form/parser.phs) builds with
-that installed SDK as an ordinary library. Its client calls the exported
-parser from another source unit through a relocated archive. In Debug and
-Release, it matches all 21 cases from the existing PHP comparison for key
-kind, order, nesting and counted values. The three invalid integer key or
-append cases leave the prior mixed table intact. Both input-limit witnesses
-set the warning flag and publish the expected prefix. No application C++
-sources, support sources, binding module or adapters were used in the
-detached runs.
+`229b103dc` publishes [the authored form parser](../../../runtime_2/form/parser.phs)
+with the existing ordinary archive ABI. In the packed installed SDK, the
+PHP alias accepts a writable mixed destination across source units. Debug
+and Release match all 21 cases from the existing PHP comparison for key
+kind, order, nesting and counted values. Both input-limit witnesses emit
+the exact warning and publish the expected prefix. Three invalid integer
+key or append cases leave the prior table intact. ASan/UBSan and allocator
+counting each covered 67 injected failures per mode with zero outstanding
+allocations. The prior table was observed in the caller's `finally` on
+63 of those paths per mode. LeakSanitizer was disabled in the sandbox.
 
-The ordinary `parse_str` binding and its stderr warning still need
-publication. Replay exact writable-place admission and allocation rollback
-through that binding. `http_build_query` has a separate authored provider
-lane.
+`aec090467` publishes the separately pinned query builder. The detached
+stock installation passes all 36 typed overload cases. Packed Debug and
+Release pass the unchanged 40-case fixture and the additional native
+comparison for traversal, argument snapshots, exact precision-14 floats,
+warning bytes and failure behavior. The worker's exact-pin warm transition
+and missing formatter test retained the prior runnable generation and
+recovered after restoring the formatter. The application's manifest
+includes each form archive when a prepared call uses it. No C++ source,
+native support input, adapter or fallback is needed.
+
+`75d3d83fd` carries both providers through a relocated ordinary library.
+The Debug and Release clients reproduce the PHP form round trip after the
+authoring source is moved away. Unused providers add no dependency
+archives or generation requirements, including transitive pins.
+
+[Form parser qualifier](../../../runtime_2/qualification/form_query/check.py) ·
+[Query builder qualifier](../../../runtime_2/qualification/query/check.py)
 
 ## Native inventory
 

@@ -40,8 +40,23 @@ prepared shape and rendering path. The unchanged two-unit witness in the
 joined Core SDK passes in Debug and Release without JSON. It covers absent
 and present records, inherited field order, shared sibling observations,
 counted NUL bytes, single evaluation, and producer cleanup. The worker's
-22 allocation denials left zero live blocks. Direct scalar and boxed roots,
-typed collections and recursive nominal schemas still require installed
-coverage.
+22 allocation denials left zero live blocks.
+
+On `3e562f0b8`, direct scalar and nullable scalar operands work in Core,
+including null-only evaluation, integer widths, negative zero and counted
+text. Packed boxed roots use the existing visitor, including active
+recursive edges and shared sibling observations. The joined Core and packed
+SDKs replayed their respective fixtures in Debug and Release. The worker's
+68 allocator denials also reported zero outstanding blocks.
+
+On `5ff833e07`, canonical vectors and hashes with scalar values can be
+observed directly or through acyclic record fields. The two-unit replay
+covers counted text, insertion order after update and reinsertion, nullable
+vectors and a producer failure before observation. The worker's separate
+ASan/UBSan counted sweep denied 74 allocations with zero outstanding blocks.
+`hash<string,int>`, `vector<uint16>` and nullable hashes have installed-only
+evidence because the legacy preview LLVM backend rejects those roots during
+lowering. Record-valued collections and recursive nominal schemas remain
+outside the joined implementation.
 
 [Direct record witness](../../runtime_2/qualification/direct_record_diagnostics/check.py)

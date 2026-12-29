@@ -1561,8 +1561,12 @@ The four manifests have no native or support sources, adapters, binding
 module or helper calls. On `074cdde44`, the same visitor accepts direct
 acyclic data structs and classes. The joined Core SDK passes the two-unit
 record diagnostic witness without JSON in Debug and Release. The worker's
-22 allocation denials left zero live blocks. Direct scalar and boxed roots,
-typed collections and recursive nominal shapes remain open.
+22 allocation denials left zero live blocks. `3e562f0b8` adds direct
+scalar, nullable scalar, null-only and packed boxed roots. Joined Core
+and packed installed replays pass in their applicable modes. `5ff833e07`
+adds canonical typed vectors and hashes of scalar values, including fields
+of acyclic records. Record-valued collections and recursive nominal shapes
+remain open.
 [Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
 [Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
 
@@ -1581,6 +1585,21 @@ and pin. The unchanged R01 unwind fixture now agrees in all five modes.
 Direct read and rebind-during-write checks agree with native, including
 skipped language catches, ordered finally effects and preserved bytes.
 [Installed R01 qualifier](../../../runtime_2/qualification/r01_fixtures.py)
+
+On `bb84e36ae`, checked scalar casts from nullable integers and floats use
+the same direct conversion as unwrapped values after the presence check.
+The joined installed qualifier passes eight cases per mode, including
+absence, NaN and infinity, single evaluation and prior destination.
+[Nullable numeric cast qualifier](../../../runtime_2/qualification/numeric_transport/nullable_cast_check.py)
+
+`229b103dc` and `aec090467` publish the PHP form parser and query builder
+through verified ordinary archives. The joined stock and packed
+installations pass their applicable typed or boxed query witnesses,
+and the packed form parser passes the PHP table, warning and rollback
+comparisons. On `75d3d83fd`, an application can use both functions through a
+relocated ordinary library. Unrelated applications and libraries omit both
+query archives.
+[RT1 evidence](rt1_results.md#runtime-2-form-query-follow-up)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
