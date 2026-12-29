@@ -1,4 +1,4 @@
-"""Qualify nullable and polymorphic regex captures and a detached ordinary wrapper."""
+"""Qualify nullable, polymorphic, and weak regex captures and a detached ordinary wrapper."""
 
 import importlib.util
 import json
@@ -92,10 +92,12 @@ def native_archive(preview, project, generation, package, toolchain):
 def verify(preview, stock, boxed, work):
     work.mkdir(parents=True)
     regex = general.preview_regex(preview, work)
-    for name in ('nullable', 'polymorphic'):
+    for name in ('nullable', 'polymorphic', 'weak'):
         project = application(work, name, name + '.phs')
         reference = general.native_program(preview, project, work, regex)
         assert reference.returncode == 0 and reference.stdout and not reference.stderr, reference
+        if name == 'weak':
+            assert reference.stdout == b'live:a|drop|expired:b|drop|expired:ab|prior|drop|', reference
         for stage in (stock, boxed):
             _, pin, metadata = single.package(stage)
             export = metadata['functions']['regex\\callback_scalar']['symbol']
@@ -129,4 +131,4 @@ def verify(preview, stock, boxed, work):
 
 if __name__ == '__main__':
     verify(*(Path(argument).resolve() for argument in sys.argv[1:]))
-    print('Nullable and polymorphic regex owners and detached ordinary wrapper match native')
+    print('Nullable, polymorphic, and weak regex captures and the detached ordinary wrapper match native')
