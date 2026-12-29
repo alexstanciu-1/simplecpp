@@ -383,9 +383,16 @@ trait Lowered_Numeric
 	{
 		$left_type ??= $execution;
 		$right_type ??= $execution;
-		// Integral exponents already arrive as normalized words, irrespective of source width.
-		if ($op === binary_operator::power && $execution->scalar_kind() === value_kind::floating
-			&& $right_type->integer_fits_int64()) $right_type = type_registry::integer();
+		if ($op === binary_operator::power && $execution->scalar_kind() === value_kind::floating) {
+			$integer_exponent = $right_type->integer_fits_int64();
+			if ($this->requirements?->provides(Runtime_Requirements::BINARY64_POWER)) {
+				$this->requirements->need(Runtime_Requirements::BINARY64_POWER);
+				return $this->function->define(scalar_opcode::float_power,
+					[$left->value, $integer_exponent ? $right : $right->value, (int)$integer_exponent]);
+			}
+			// Integral exponents already arrive as normalized words, irrespective of source width.
+			if ($integer_exponent) $right_type = type_registry::integer();
+		}
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
 		if ($op === binary_operator::power && $this->requirements?->provides('checked-power')
 			&& $execution->integer_fits_int64() && $result->integer_fits_int64()

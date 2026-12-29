@@ -26,6 +26,20 @@ allow power and ordinary arithmetic to be enabled independently. Existing compou
 snapshots and write-back perform calculation before storage; reference RHS effects
 survive failures. No new writable locations or value-producing assignments exist.
 
+## Installed Runtime 2
+
+Binary64 power uses the qualified Linux x86-64 system math library. The
+compiler preserves integer exponents as words. For values outside the exact
+consecutive binary64 integer range, the native split into two exact parts
+preserves parity. Both signed zero bases use the existing
+`division_by_zero` failure when the exponent is negative.
+
+The [focused installed qualifier](../../runtime_2/qualification/numeric_transport/power_check.py)
+checks Debug and Release, an ordinary detached archive, and a numeric client
+that only uses integer power. It exercises parity beyond 2^53, signed zeros,
+NaN, overflow to infinity, and preservation of the assignment destination
+after a failed calculation.
+
 ## Structured runtime-error debt
 
 The user approved the current runtime convention for this slice: std::runtime_error

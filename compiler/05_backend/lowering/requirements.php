@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class Runtime_Requirements
 {
 	public const string COOPERATIVE_WORDS = 'cooperative-word-frames';
+	public const string BINARY64_POWER = 'binary64-power';
 	public const string IO_STREAM = 'io-stream-owner-v1';
 	public const string FILE_PIN = 'filesystem-pin-v1';
 	public const string FILE_LOCK = 'filesystem-lock-v1';

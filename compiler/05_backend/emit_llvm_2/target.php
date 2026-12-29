@@ -27,6 +27,7 @@ final class Llvm2_Target
 	public static function services(): array
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
+		$services[Runtime_Requirements::BINARY64_POWER] = 'llvm';
 		$services['buffer-element:u64'] = 'llvm';
 		if (inline_box_type_definition::has_private_packed_history()) $services['boxed-integer-complement-v1'] = 'llvm';
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
@@ -302,8 +303,12 @@ final class Llvm2_Target
 		return $facts;
 	}
 
+	/** The optional math companion uses the target's binary64 C ABI. */
+	public const array NUMERIC_POWER_EXTERNAL = ['float_power'=>['pow', 'double', ['double', 'double']]];
+
 	/** Installer-owned system DSO plans indexed by private emitted bundle markers. */
 	public const array SYSTEM_COMPANIONS = [
+		'runtime_numeric_power_math' => [Runtime_Requirements::BINARY64_POWER, null, 'numeric_power_math', 'libm.so.6', 'numeric power system math'],
 		'runtime_strtotime_math' => ['datetime-strtotime-companion', 'runtime-datetime-strtotime', 'datetime_strtotime_math', 'libm.so.6', 'strtotime system math'],
 		'runtime_ui_gtk' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gtk3_library', 'libgtk-3.so.0', 'GTK 3'],
 		'runtime_ui_gobject' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gobject_library', 'libgobject-2.0.so.0', 'GObject'],

@@ -730,6 +730,8 @@ final class Llvm2_Renderer
 				return $this->quotient($id, $a, $b, $step->op === scalar_opcode::integer_floor_remainder, true);
 			case scalar_opcode::integer_power:
 				return $this->integer_power($id, $a, $b);
+			case scalar_opcode::float_power:
+				return $this->float_power($id, $a, $b, $args[2] === 1);
 			case scalar_opcode::float_remainder:
 			case scalar_opcode::float_floor_remainder:
 				return $this->float_remainder($id, $a, $b, $step->op === scalar_opcode::float_floor_remainder);

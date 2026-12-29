@@ -1,0 +1,29 @@
+function real_power(float $base, float $exponent): float { return $base ** $exponent; }
+function integral_exponent(float $base, int $exponent): float { return $base ** $exponent; }
+function promoted_base(int32 $base, float $exponent): float { return $base ** $exponent; }
+function read_base(float $n): float { echo "L"; return $n; }
+function read_real(float $n): float { echo "R"; return $n; }
+function read_exponent(int $n): int { echo "I"; return $n; }
+function replace_base(float &$slot): float { echo "W"; $slot = 99.0; return 2.0; }
+
+if (cli_argc() === 2) {
+    $previous = 7.0;
+    try { $previous = read_base(-0.0) ** read_real(-0.5); }
+    finally { echo "|retained:", $previous; }
+    return 99;
+}
+if (cli_argc() === 3) {
+    $previous = 0.0;
+    try { $previous **= read_exponent(-9007199254740993); }
+    finally { echo "|retained:", $previous; }
+    return 99;
+}
+
+echo real_power(4.0, 0.5), "|", integral_exponent(4.0, -2), "|", promoted_base((int32)9, 0.5), "|";
+echo read_base(-1.0) ** read_exponent(9007199254740993), "|";
+echo integral_exponent(-1.0, -9223372036854775808), "|";
+echo integral_exponent(-1.0, -9223372036854775807), "|";
+echo integral_exponent(-0.0, 3), "|", real_power(-2.0, 0.5), "|", integral_exponent(-2.0, 1025), "|";
+$input = 3.0;
+$input **= replace_base($input);
+echo $input;

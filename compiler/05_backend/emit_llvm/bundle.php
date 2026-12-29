@@ -168,9 +168,12 @@ final class Llvm_Bundle
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
 			if ($program->session?->runtime_2) {
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service, $package]) {
-					if (!array_any($program->session->library_services,
-						static fn(?array $roles): bool => in_array($service, $roles ?? [], true))) continue;
-					if (!isset($program->session->library_providers[$package])) {
+					$from_library = array_any($program->session->library_services,
+						static fn(?array $roles): bool => in_array($service, $roles ?? [], true));
+					$from_source = $package === null && array_any($output->sources,
+						static fn(llvm_source_output $unit): bool => isset($unit->requirements->all()[$service]));
+					if (!$from_library && !$from_source) continue;
+					if ($package !== null && !isset($program->session->library_providers[$package])) {
 						throw new \RuntimeException("Expected a pinned Runtime 2 provider for $service");
 					}
 					$data[$marker] = true;

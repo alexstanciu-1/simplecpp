@@ -110,6 +110,56 @@ IR;
 	}
 
 
+	/** Reject a negative exponent on either signed zero, then use binary64 pow. */
+	private function float_power(string $id, string $a, string $b, bool $integer): string
+	{
+		$pow = $this->external('float_power', Llvm2_Target::NUMERIC_POWER_EXTERNAL);
+		$text = "  $id.base = bitcast i64 $a to double\n";
+		if ($integer) {
+			$this->integer_exponent_power($pow);
+			$text .= "  $id.negative = icmp slt i64 $b, 0\n";
+		} else {
+			$text .= "  $id.exponent = bitcast i64 $b to double\n  $id.negative = fcmp olt double $id.exponent, 0.0\n";
+		}
+		$text .= "  $id.nonzero = fcmp une double $id.base, 0.0\n"
+			. "  $id.nonnegative = xor i1 $id.negative, true\n  $id.valid = or i1 $id.nonzero, $id.nonnegative\n"
+			. $this->guard("$id.valid", 'division_by_zero');
+		$text .= $integer
+			? "  $id.power = call double @binary64.integer_power(double $id.base, i64 $b)\n"
+			: "  $id.power = call $pow(double $id.base, double $id.exponent)\n";
+		return $text . "  $id = bitcast double $id.power to i64\n";
+	}
+
+	/** Match the native split for large integral exponents. Both parts convert
+	 * exactly and have the same sign, so parity is retained without undoing underflow.
+	 */
+	private function integer_exponent_power(string $pow): void
+	{
+		$this->globals['binary64.integer_power'] ??= <<<IR
+define internal double @binary64.integer_power(double %base, i64 %exponent) {
+entry:
+  %high = icmp sgt i64 %exponent, 9007199254740992
+  %low = icmp slt i64 %exponent, -9007199254740992
+  %split = or i1 %high, %low
+  br i1 %split, label %large, label %ordinary
+ordinary:
+  %exact = sitofp i64 %exponent to double
+  %power = call $pow(double %base, double %exact)
+  ret double %power
+large:
+  %tail = srem i64 %exponent, 1024
+  %head = sub i64 %exponent, %tail
+  %first = sitofp i64 %head to double
+  %last = sitofp i64 %tail to double
+  %main = call $pow(double %base, double %first)
+  %rest = call $pow(double %base, double %last)
+  %result = fmul double %main, %rest
+  ret double %result
+}
+
+IR;
+	}
+
 	/** Scale by exact powers of two. At each subtraction the operands are within
 	 * a factor of two, so no rounding error enters the remainder. LLVM frem can
 	 * lower to an external fmod, which the standalone target does not import.
