@@ -238,8 +238,8 @@ selected SDK, ordinary `scpp build` and `scpp run` admit the qualified
 multi-job and repeated batches without an application module selection.
 The compiler verifies the worker archive and its collection generation when
 lowered output demands the worker service. A missing or damaged archive
-fails that build before replacing its artifacts. Worker-free builds
-link no worker archive.
+fails that build before replacing its artifacts. The installer selection
+adds no archive input to a worker-free build.
 
 The installed worker requires the qualified Linux x86-64 glibc ABI.
 The linked pthread create and join symbols require GLIBC_2.34. Sleep is
