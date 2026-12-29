@@ -11,6 +11,9 @@ from check_nullable_int import PROFILES, REPORT, build, observe, reject, run
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / 'nullable_map'
+MODULE_NAME = json.loads((FIXTURE / 'module.json').read_text())['name']
+CALLER_UNIT = f'{MODULE_NAME}/main.phs'
+MAPPER_UNIT = f'{MODULE_NAME}/mappers.phs'
 VISITS = b'map:0|map:42|'
 EXPECTED = b'source|' + VISITS + b'map:-5|dense|' + VISITS + b'preserved|' + VISITS + b'map:-5|selected|'
 COMMITTED = b'arm|' + b'map|' * 11 + b'commit|state:11:0:-99:1|'
@@ -53,8 +56,8 @@ def snapshot(app, mode):
 
 
 def verify_ir(app, mode, units):
-    caller = units['main.phs']
-    mapper = units['mappers.phs']
+    caller = units[CALLER_UNIT]
+    mapper = units[MAPPER_UNIT]
     assert b'%ir_nullable_int64 = type { i64, i64 }' in caller
     assert b'call { %ir_nullable_int64, i64 } @fn_project_nullable(i64 ' in caller
     assert b'define { %ir_nullable_int64, i64 } @fn_project_nullable(i64 ' in mapper
@@ -74,8 +77,8 @@ def verify_recovery(stage, work, mode, flags, app, program, original_units):
     assert build(stage, app, flags) == program
     observe(program, changed_output)
     edited_receipt, edited_units = snapshot(app, mode)
-    assert edited_units['main.phs'] == original_units['main.phs']
-    assert edited_units['mappers.phs'] != original_units['mappers.phs']
+    assert edited_units[CALLER_UNIT] == original_units[CALLER_UNIT]
+    assert edited_units[MAPPER_UNIT] != original_units[MAPPER_UNIT]
     product = program.read_bytes()
 
     source.write_text(edited.replace('function project_nullable(', 'function renamed_nullable('))
