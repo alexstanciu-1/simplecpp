@@ -1,0 +1,6 @@
+{
+    "name": "curl_boxed_information",
+    "general_api": true,
+    "sources": ["main.phs", "query.phs"],
+    "dependencies": {"runtime": {"modules": ["curl"]}}
+}

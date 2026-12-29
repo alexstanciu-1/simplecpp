@@ -1,0 +1,63 @@
+$argv = cli_arguments();
+$file = $argv[1];
+$missing_file = $argv[2];
+$redirect = $argv[3];
+$status = $argv[4];
+$handle curl_handle = curl_request_init($file);
+$alias = $handle;
+$before = all_info($alias);
+if (!is_bool($before) || (int)$before !== 0 || curl_errno($handle) !== 43 || curl_error($handle) !== "no curl response available") { return 61; }
+
+$local curl_response = curl_request_exec($handle);
+$zero = selected_info($alias, CURLINFO_HTTP_CODE);
+$empty = selected_info($alias, CURLINFO_CONTENT_TYPE);
+if (!is_int($zero) || (int)$zero !== 0 || !is_string($empty) || (string)$empty !== "" || curl_errno($handle) !== 0
+    || $local->body !== "capture\0body") { return 62; }
+
+$headers vector<string> = ["X-Curl-Proof: original"];
+if (!curl_setopt($alias, CURLOPT_URL, $redirect) || !curl_setopt($alias, CURLOPT_FOLLOWLOCATION, true)
+    || !is_success(curl_request_setopt($handle, CURLOPT_HTTPHEADER, $headers))) { return 63; }
+$last mixed = checked_info($handle, CURLINFO_EFFECTIVE_URL);
+if (!is_string($last) || (string)$last !== $file) { return 64; }
+
+$http curl_response = curl_request_exec($alias);
+$map = all_info($handle);
+if ($http->status_code !== 418 || $http->body !== "http\0error|original" || !is_array($map)
+    || !is_int($map["http_code"]) || (int)$map["http_code"] !== 418
+    || !is_int($map["response_code"]) || (int)$map["response_code"] !== $http->status_code
+    || !is_string($map["effective_url"]) || (string)$map["effective_url"] !== $http->effective_url
+    || !is_string($map["content_type"]) || (string)$map["content_type"] !== "application/octet-stream"
+    || !is_int($map["total_time_ms"]) || (int)$map["total_time_ms"] !== $http->total_time_ms
+    || !is_int($map["header_size"]) || (int)$map["header_size"] !== $http->header_size
+    || !is_int($map["request_size"]) || (int)$map["request_size"] !== $http->request_size
+    || !is_int($map["redirect_count"]) || (int)$map["redirect_count"] !== 1) { return 65; }
+foreach ($map as $key => $value) { echo (string)$key, "|"; }
+
+$current mixed = checked_info($alias, CURLINFO_REDIRECT_COUNT);
+if (!is_int($current) || (int)$current !== 1 || CURLINFO_RESPONSE_CODE !== CURLINFO_HTTP_CODE) { return 66; }
+$bad = selected_info($alias, 999);
+if (!is_bool($bad) || (int)$bad !== 0 || curl_errno($handle) !== 43 || curl_error($handle) !== "unknown curl info selector") { return 67; }
+$target mixed = $map["effective_url"];
+$missing = checked_info($handle, CURLINFO_EFFECTIVE_URL);
+if (is_success($missing) || $missing->error()->get_message() !== "no curl response available" || curl_error($alias) !== "no curl response available") { return 68; }
+if (take($target) = $missing) { return 69; }
+if ((string)$target !== $http->effective_url || (string)$map["effective_url"] !== $http->effective_url) { return 70; }
+$map["effective_url"] = "caller mutation";
+if ((string)$target !== $http->effective_url || $http->body !== "http\0error|original") { return 71; }
+
+if (!curl_setopt($handle, CURLOPT_URL, $missing_file) || is_success(curl_request_exec($alias)) || curl_errno($handle) !== 37) { return 72; }
+$failed = selected_info($handle, CURLINFO_REQUEST_SIZE);
+if (!is_bool($failed) || (int)$failed !== 0 || curl_errno($alias) !== 43 || curl_error($alias) !== "no curl response available") { return 73; }
+
+if (!curl_setopt($alias, CURLOPT_URL, $status) || !is_success(curl_request_exec($handle))) { return 74; }
+$reset bool = curl_request_reset($alias);
+if (!$reset || curl_errno($handle) !== 0 || curl_error($alias) !== "") { return 75; }
+$cleared = all_info($handle);
+if (!is_bool($cleared) || (int)$cleared !== 0 || curl_errno($alias) !== 43) { return 76; }
+if (!curl_setopt($handle, CURLOPT_URL, $status)) { return 77; }
+$clean string = curl_exec($alias);
+if ($clean !== "http\0error|none" || !curl_close($alias)) { return 78; }
+$closed = checked_info($handle, CURLINFO_HEADER_SIZE);
+if (is_success($closed) || $closed->error()->get_message() !== "no curl response available" || curl_errno($alias) !== 43
+    || $http->body !== "http\0error|original" || $local->body !== "capture\0body") { return 79; }
+echo "typed|false|alias|owned|rollback|headers|reset|closed";

@@ -96,6 +96,8 @@ if 'lifecycle_php_reset' in meta['functions']:
 general_reset = 'lifecycle_reset' in meta['functions']
 if general_reset:
     results['lifecycle_reset'] = 'result<bool_t>'
+if 'information_checked' in meta['functions']:
+    results |= dict(information_checked='result<mixed>', information_php_select='mixed', information_php_all='mixed')
 assert {key:row['result'] for key,row in meta['functions'].items()} == results, meta['functions']
 for key, row in meta['functions'].items():
     expected = 'managed-v1' if key == 'lifecycle_php_strerror' else 'ordinary-opaque-record-v1'

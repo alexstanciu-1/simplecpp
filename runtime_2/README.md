@@ -968,8 +968,14 @@ their bytes. PHP `curl_strerror(code)` reads the qualified libcurl message
 and returns `Unknown error` outside the installed header's code range.
 
 The verified archive selects the system `libcurl.so.4` through the same
-fixed linker policy as the strtotime math library. Boxed options and info
-queries are separate publication slices.
+fixed linker policy as the strtotime math library. When the SDK already uses
+`private-boxed-materialized-proof-v1`, the same explicit curl publisher adds
+`curl_request_getinfo(handle, selector)` and both `curl_getinfo` arities.
+The general query returns `result<mixed>`. PHP returns a boxed integer or
+string, the ordered table when the selector is omitted, or false on error.
+The queries read the shared cached response. An invalid query clears the
+cache and records its diagnostic for all aliases. Stock curl packages keep
+their typed surface. Boxed option dispatch remains a separate slice.
 
 Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
 a fresh staged SDK and a new work directory. Its optional native executable
@@ -985,3 +991,5 @@ The focused `runtime_2/qualification/curl/headers/check.py` compares header
 order, replacement, clearing and allocation rollback with the native preview.
 `runtime_2/qualification/curl/reset/check.py` compares checked reset, cache
 invalidation and prior archive selection.
+`runtime_2/qualification/curl/boxed_information/check.py` compares the v5
+roles through the installed launcher and a detached ordinary archive.

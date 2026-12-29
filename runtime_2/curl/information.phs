@@ -1,0 +1,35 @@
+export function information_checked(const curl_handle &$handle, int $selector): result<mixed> {
+    $owner = curl_handle::owner($handle);
+    if ($owner === null) { return curl_lifecycle_failure("no curl response available"); }
+    if ($selector === 102 || $selector === 103) {
+        take($text, $failure, $ok) = $owner->information_text($selector);
+        if (!$ok) { return $failure; }
+        $value mixed = $text;
+        return move($value);
+    }
+    take($word, $failure, $ok) = $owner->information_word($selector);
+    if (!$ok) { return $failure; }
+    $value mixed = $word;
+    return move($value);
+}
+
+export function information_php_select(const curl_handle &$handle, int $selector): mixed {
+    take($value, $failure, $ok) = information_checked($handle, $selector);
+    if (!$ok) { return false; }
+    return $value;
+}
+
+export function information_php_all(const curl_handle &$handle): mixed {
+    take($code, $failure, $ok) = information_checked($handle, 101);
+    if (!$ok) { return false; }
+    $values mixed = [];
+    $values["http_code"] = $code;
+    $values["response_code"] = $code;
+    $values["effective_url"] = information_php_select($handle, 102);
+    $values["content_type"] = information_php_select($handle, 103);
+    $values["total_time_ms"] = information_php_select($handle, 104);
+    $values["header_size"] = information_php_select($handle, 105);
+    $values["request_size"] = information_php_select($handle, 106);
+    $values["redirect_count"] = information_php_select($handle, 107);
+    return move($values);
+}

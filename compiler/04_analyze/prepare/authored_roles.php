@@ -747,6 +747,7 @@ final class Authored_Roles
 		$handle = Library_Opaque_Record::installed_type('curl_handle', $package->nominal_headers);
 		$services = ['canonical-string', 'authored-result-record', 'authored-false-inline-record', 'curl-lifecycle-companion'];
 		$exports = count($package->exports);
+		$information = $exports === 24 && inline_box_type_definition::has_private_materialized();
 		$records = ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]];
 		if ($exports >= 15) {
 			$records['curl_response'] = ['storage'=>Library_Inline_Record::MANAGED_STORAGE, 'fields'=>[
@@ -755,7 +756,7 @@ final class Authored_Roles
 				['request_size', 'int64'], ['redirect_count', 'int64'],
 			]];
 		}
-		if ($handle === null || !in_array($exports, [6, 14, 15, 16, 18, 20, 21], true)
+		if ($handle === null || (!$information && !in_array($exports, [6, 14, 15, 16, 18, 20, 21], true))
 			|| $package->records !== $records || array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
 		$bool = type_bool::instance();
@@ -767,7 +768,7 @@ final class Authored_Roles
 			'curl_request_close'=>[['lifecycle_close'], [$handle], ['handle'], $checked, false],
 			'curl_close'=>[['lifecycle_php_close'], [$handle], ['handle'], $bool, true],
 		];
-		if ($exports === 21) $roles['curl_request_reset'] = [['lifecycle_reset'], [$handle], ['handle'], $checked, false];
+		if ($exports >= 21) $roles['curl_request_reset'] = [['lifecycle_reset'], [$handle], ['handle'], $checked, false];
 		$bindings = [];
 		foreach ($roles as $name => [$operations, $inputs, $labels, $result, $php]) {
 			$required = count($operations) === 2 ? 0 : 1;
@@ -837,6 +838,19 @@ final class Authored_Roles
 					required_module: 'runtime-curl', synchronous_reader: true, fresh_owner: $result === $text);
 				$bindings[$name] = [$source, [1=>$export], true];
 			}
+		}
+		if ($information) {
+			$inputs = [$handle, $integer];
+			$labels = ['handle', 'selector'];
+			$mixed = library_value::mixed_box->canonical(true);
+			$checked_mixed = library_value::mixed_result->canonical(true);
+			$general = self::verified_export($package, 'information_checked', $inputs, $labels, $checked_mixed, 1, $invalid);
+			$selected = self::verified_export($package, 'information_php_select', $inputs, $labels, $mixed, 1, $invalid);
+			$all = self::verified_export($package, 'information_php_all', [$handle], ['handle'], $mixed, 1, $invalid);
+			$bindings['curl_request_getinfo'] = [new runtime_function('curl_request_getinfo', $inputs, $checked_mixed, $general->symbol, '',
+				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true), [2=>$general], false];
+			$bindings['curl_getinfo'] = [new runtime_function('curl_getinfo', $inputs, $mixed, $selected->symbol, '',
+				required_parameters: 1, const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true), [1=>$all, 2=>$selected], true];
 		}
 		return $bindings;
 	}

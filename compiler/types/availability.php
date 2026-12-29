@@ -2027,6 +2027,19 @@ final class type_availability
 			};
 			if ($value !== null) return new runtime_integer_constant($key, $value, 'runtime-curl');
 		}
+		if (isset($this->runtime_curl['curl_getinfo']) && ($flavor === flavor::php || $this->general_api || $flavor === flavor::cpp)) {
+			$value = match ($key) {
+				'const:CURLINFO_RESPONSE_CODE', 'const:CURLINFO_HTTP_CODE' => 101,
+				'const:CURLINFO_EFFECTIVE_URL' => 102,
+				'const:CURLINFO_CONTENT_TYPE' => 103,
+				'const:CURLINFO_TOTAL_TIME_MS' => 104,
+				'const:CURLINFO_HEADER_SIZE' => 105,
+				'const:CURLINFO_REQUEST_SIZE' => 106,
+				'const:CURLINFO_REDIRECT_COUNT' => 107,
+				default => null,
+			};
+			if ($value !== null) return new runtime_integer_constant($key, $value, 'runtime-curl');
+		}
 		if ($flavor === flavor::php && isset($this->runtime_regex['regex_split'])) {
 			$flag = match ($key) {
 				'const:PREG_SPLIT_NO_EMPTY' => 1,
