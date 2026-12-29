@@ -31,6 +31,13 @@ $decoded mixed = json_decode_mixed('["first"]');
 $copy=$decoded;
 $copy[]="second";
 echo json_encode($decoded),"|",json_encode($copy),"|";
+$query mixed=["word"=>"x y"];
+$edited=$query;
+$edited["word"]="q+r";
+echo http_build_query($query),"|",http_build_query($edited),"|";
+$parsed mixed=[];
+parse_str("word=x+y&tail=%2B", $parsed);
+echo (string)$parsed["word"],"|",(string)$parsed["tail"],"|";
 $input string='{"label":"decoded nominal value"}';
 $row Row=read_row($input);
 echo $row->label,"|",$row->note;
@@ -55,7 +62,8 @@ if ($ok) return 7;
 echo json_encode($first),"|",json_encode($copy),"|",json_encode($second),"|",$error->get_message();
 '''
 
-EXPECTED = (b'item.txt|a/b|["first"]|["first","second"]|decoded nominal value|default note',
+EXPECTED = (b'item.txt|a/b|["first"]|["first","second"]|word=x+y|word=q%2Br|x y|+|'
+            b'decoded nominal value|default note',
             b'["a heap-backed library value"]|["a heap-backed library value","more"]|'
             b'["a heap-backed library value","shared"]|ordinary failure')
 
@@ -86,12 +94,13 @@ def qualify(work):
     stage.rename(sdk)
     catalog = sdk/'runtime_2'
     modules = json.loads((catalog/'module.json').read_text())
-    assert modules['modules'] == dict(numeric='numeric.module.json', json='json', filesystem='filesystem',
-                                      fields='fields', **{'json-structural': 'json-structural'})
-    assert modules['defaults'] == ['fields']
+    assert modules['modules'] == {'numeric': 'numeric.module.json', 'query': 'query', 'form': 'form',
+                                  'json': 'json', 'json-structural': 'json-structural',
+                                  'filesystem': 'filesystem', 'fields': 'fields'}
+    assert modules['defaults'] == ['query', 'form', 'fields']
     trusted = {}
     value_abis = set()
-    for name in ('json', 'json-structural', 'filesystem', 'fields'):
+    for name in ('query', 'form', 'json', 'json-structural', 'filesystem', 'fields'):
         manifest, info, archive = package_at(catalog/name)
         assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
         assert hashlib.sha256((archive.parent/'interface.json').read_bytes()).hexdigest() == manifest['publication']
@@ -100,8 +109,8 @@ def qualify(work):
         print(f'{name} {manifest["publication"]}', flush=True)
     assert len(value_abis) == 1, value_abis
 
-    for name in ('string', 'json', 'json-build', 'json-structural-build', 'filesystem', 'filesystem-build',
-                 'fields', 'fields-build'):
+    for name in ('string', 'query', 'query-build', 'form', 'form-build', 'json', 'json-build',
+                 'json-structural-build', 'filesystem', 'filesystem-build', 'fields', 'fields-build'):
         shutil.rmtree(sdk/name)
     for publisher in sdk.glob('publish_*.php'):
         publisher.unlink()
