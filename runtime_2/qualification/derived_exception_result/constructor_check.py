@@ -42,7 +42,7 @@ def verify(stage, work, native):
         generated = project / '.scpp' / mode / 'compiler' / 'generated'
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
         assert not any(manifest.get(key) for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls'))
-        main = (generated / manifest['sources'][ENTRY]).read_text()
+        main = (generated / manifest['sources'][manifest['entry']]).read_text()
         assert '%r_ParseFailure = type { %r_LocatedFailure, %ir_nullable_int64 }' in main
         assert 'ptr @owner.exception.prefix, ptr @owner.type.ParseFailure, ptr @owner.type.LocatedFailure' in main
 
