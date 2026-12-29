@@ -1,0 +1,18 @@
+$subject mixed = ["short"=>"AA", 4=>"a long heap-backed text item with AA", "tail"=>"last AA"];
+$output mixed = "prior";
+$done = false;
+$ok = false;
+try {
+    if (cli_argc() === 1) {
+        take($output, $ok) = preg_grep("/A/", $subject);
+    } elseif (cli_argc() === 2) {
+        take($output, $ok) = preg_filter("/A/", "X", $subject);
+    } else {
+        $patterns vector<string> = ["/A/", "/X/"];
+        $replacements vector<string> = ["X", "Z"];
+        take($output, $ok) = preg_filter($patterns, $replacements, $subject, 1);
+    }
+    if (!$ok) return 6;
+    $done = true;
+} finally { if (!$done) echo (string)$output; }
+echo count($output);

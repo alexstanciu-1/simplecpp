@@ -23,6 +23,7 @@ static unsigned code_drops;
 static unsigned data_drops;
 static unsigned allocation_index;
 static unsigned fail_at;
+static unsigned selection_drops;
 static int inside_archive;
 static int inside_match;
 static int repeated;
@@ -36,6 +37,8 @@ __attribute__((constructor)) static void configure(void) {
     const char *value = getenv("SCPP_REGEX_FAIL_ALLOCATION");
     if (value) fail_at = (unsigned)strtoul(value, NULL, 10);
     repeated = getenv("SCPP_REGEX_REPEAT_ALLOCATION") != NULL;
+    const char *selected = getenv("SCPP_REGEX_SELECTION_DROPS");
+    if (selected) selection_drops = (unsigned)strtoul(selected, NULL, 10);
 }
 
 int __wrap_pcre2_match_8(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE size, PCRE2_SIZE offset,
@@ -78,8 +81,13 @@ void __wrap_free(void *address) {
 }
 
 __attribute__((destructor)) static void verify_cleanup(void) {
-    assert(matches == 2 || (repeated && matches == 3));
-    assert(code_drops == 2 && data_drops == 2);
+    if (selection_drops) {
+        assert(matches >= 2);
+        assert(code_drops == selection_drops && data_drops == selection_drops);
+    } else {
+        assert(matches == 2 || (repeated && matches == 3));
+        assert(code_drops == 2 && data_drops == 2);
+    }
     assert(count > 0);
     for (unsigned i = 0; i < count; ++i) assert(!owners[i].live);
 }

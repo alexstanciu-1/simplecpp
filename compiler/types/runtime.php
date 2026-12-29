@@ -268,7 +268,7 @@ final class runtime_archive_collection_overloads extends runtime_overloads
 	{
 		$collection = library_collection::authored($source);
 		if ($collection !== null) return $variants[$collection->name] ?? null;
-		return $source === type_string::instance() ? ($variants['string'] ?? null) : null;
+		return $source === type_string::instance() || $source instanceof inline_box_type_definition ? ($variants[$source->name] ?? null) : null;
 	}
 
 	protected function payload_selector(type_definition $payload): type_definition

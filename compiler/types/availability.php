@@ -92,6 +92,7 @@ final class type_availability
 	];
 	private const array REGEX_PREG_FILTER_VARIANTS = [
 		'string' => 'preg_filter_scalar',
+		'mixed' => 'preg_filter_mixed',
 		'vector<string>' => 'preg_filter_indexed',
 		'hash<string,int64>' => 'preg_filter_int_keys',
 		'hash<string,string>' => 'preg_filter_string_keys',
@@ -1076,18 +1077,21 @@ final class type_availability
 		$this->bind_nominal_headers('runtime-regex', $package);
 		$this->runtime_regex = $bindings;
 		$this->runtime_regex_rules = $rules;
+		$mixed = isset($bindings['preg_grep_mixed']) ? library_value::mixed_box->canonical(true) : null;
 		$grep = $bindings['preg_grep'][0] ?? null;
 		if ($grep !== null) {
-			$this->runtime_preg_grep = new runtime_archive_collection_overloads([2=>['vector<string>'=>$grep]], 1, named_binding: $grep);
+			$variants = ['vector<string>'=>$grep];
+			if ($mixed !== null) $variants['mixed'] = $bindings['preg_grep_mixed'][0];
+			$this->runtime_preg_grep = new runtime_archive_collection_overloads([2=>$variants], 1, list_context: $mixed, named_binding: $grep);
 		}
-		$this->runtime_preg_filter = self::regex_subject_overloads($bindings, self::REGEX_PREG_FILTER_VARIANTS);
+		$this->runtime_preg_filter = self::regex_subject_overloads($bindings, self::REGEX_PREG_FILTER_VARIANTS, $mixed);
 		$replace_list = $this->runtime_regex_rules === [] ? null : library_collection::for_identity('vector<string>');
 		$this->runtime_preg_replace = self::regex_subject_overloads($bindings, self::REGEX_PREG_REPLACE_VARIANTS, $replace_list);
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Bind the admitted exact subjects at each published arity. */
-	private static function regex_subject_overloads(array $bindings, array $roles, ?library_collection $list_context = null): ?runtime_archive_collection_overloads
+	private static function regex_subject_overloads(array $bindings, array $roles, ?type_definition $list_context = null): ?runtime_archive_collection_overloads
 	{
 		$variants = [];
 		foreach ($roles as $subject => $role) {
@@ -1865,6 +1869,8 @@ final class type_availability
 		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
+		$grep_mixed = $this->runtime_regex['preg_grep_mixed'] ?? null;
+		if ($grep_mixed !== null && $source === $grep_mixed[0]) return $grep_mixed[1][$arity] ?? null;
 		$subject = $source->parameters[2] ?? null;
 		$variants = match ($source->name()) {
 			'preg_filter' => self::REGEX_PREG_FILTER_VARIANTS,
@@ -2031,7 +2037,7 @@ final class type_availability
 				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
 				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',
 				'preg_match_all_nullable_offset_named_columns', 'preg_match_all_boxed',
-				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar', 'preg_filter_mixed', 'preg_grep_mixed',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',
 				'preg_replace_callback_vector', 'preg_replace_callback_int_keys', 'preg_replace_callback_string_keys',
 				'preg_replace_callback_boxed_scalar', 'preg_replace_callback_boxed_vector',

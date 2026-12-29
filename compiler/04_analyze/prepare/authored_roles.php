@@ -1184,7 +1184,8 @@ final class Authored_Roles
 		];
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
-		$count = count($package->exports);
+		$boxed_selection = isset($package->exports['func:regex\\preg_grep_mixed']);
+		$count = count($package->exports) - ($boxed_selection ? 6 : 0);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
 		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256, 257, 259, 263, 267], true)
@@ -1368,6 +1369,15 @@ final class Authored_Roles
 				[$text, $text, library_value::mixed_box->canonical(true), $word, $word],
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
 		}
+		if ($boxed_selection) {
+			if ($count < 263 || !inline_box_type_definition::has_private_packed_history()) throw $invalid;
+			$mixed = library_value::mixed_box->canonical(true);
+			$result = library_value::sentinel_mixed->canonical(true);
+			$expected['preg_grep_mixed'] = [[2=>'preg_grep_mixed'], [$text, $mixed], $result, ['pattern', 'input']];
+			$expected['preg_filter_mixed'] = [[3=>'filter_mixed', 4=>'filter_mixed_limit', 5=>'filter_mixed_count'],
+				[$text, $text, $mixed, $word, $word], $result, ['pattern', 'replacement', 'subject', 'limit', 'count']];
+			$services[] = library_value::MIXED_SENTINEL_SERVICE;
+		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
@@ -1380,7 +1390,7 @@ final class Authored_Roles
 				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
 				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',
 				'preg_match_all_nullable_offset_named_columns', 'preg_match_boxed', 'preg_match_all_boxed' => 4,
-				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar', 'preg_filter_mixed',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => 16,
 				default => 0,
 			};
@@ -1408,7 +1418,8 @@ final class Authored_Roles
 				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
 				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',
 				'preg_match_all_nullable_offset_named_columns', 'preg_match_all_boxed' => 'preg_match_all',
-				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar' => 'preg_filter',
+				'preg_grep_mixed' => 'preg_grep',
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar', 'preg_filter_mixed' => 'preg_filter',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => 'preg_replace',
 				default => $name,
 			};
@@ -1418,7 +1429,7 @@ final class Authored_Roles
 				parameter_names: $names, synchronous_reader: true);
 			$bindings[$name] = [$source, $targets];
 		}
-		$rules = $count >= 82 ? self::runtime_regex_rules($package) : [];
+		$rules = $count >= 82 ? self::runtime_regex_rules($package, $boxed_selection) : [];
 		if ($count >= 86) {
 			[$callbacks, $ordered_callbacks] = self::runtime_regex_callbacks($package, $count);
 			$bindings += $callbacks;
@@ -1503,7 +1514,7 @@ final class Authored_Roles
 	}
 
 	/** Verify the ordered rule entry points and the two canonical hash readers. */
-	private static function runtime_regex_rules(library_package $package): array
+	private static function runtime_regex_rules(library_package $package, bool $boxed_selection): array
 	{
 		$text = type_string::instance();
 		$word = type_int64::instance();
@@ -1538,6 +1549,14 @@ final class Authored_Roles
 					$operations['preg_' . $mode][$subject->name][$kind] = $find($name, [$list, $replacement, $subject, $word, $word],
 						$result->canonical(true), ['pattern', 'replacement', 'subject', 'limit', 'count'], 7, 16);
 				}
+			}
+		}
+		if ($boxed_selection) {
+			$mixed = library_value::mixed_box->canonical(true);
+			$result = library_value::sentinel_mixed->canonical(true);
+			foreach (['literal'=>$text, 'list'=>$list] as $kind => $replacement) {
+				$operations['preg_filter']['mixed'][$kind] = $find('filter_mixed_rule_' . $kind,
+					[$list, $replacement, $mixed, $word, $word], $result, ['pattern', 'replacement', 'subject', 'limit', 'count'], 3, 16);
 			}
 		}
 		return [$operations, $readers];

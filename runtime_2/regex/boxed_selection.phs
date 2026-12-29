@@ -1,0 +1,104 @@
+namespace regex;
+
+// The iterator has already selected the source key's kind and byte content.
+function selected_box_row(mixed &$out, mixed $key, const string &$value): void {
+    if (is_int($key)) {$out[(int)$key] = $value;}
+    else {$out[(string)$key] = $value;}
+}
+
+export function preg_grep_mixed(const string &$pattern, mixed $input): result_or_false<mixed> {
+    $offset = 0;
+    $code = 0;
+    $data = 0;
+    if (open_repeated($pattern, 0, $offset, $code, $data) < 0) {return false_sentinel;}
+    try {
+        $output mixed = [];
+        if (is_array($input)) {
+            foreach ($input as $key => $entry) {
+                $value = (string)$entry;
+                $status = \regex_pcre2_repeat_test($value, $code, $data);
+                if ($status === -1) {continue;}
+                if ($status < 0) {return false_sentinel;}
+                selected_box_row($output, $key, $value);
+            }
+        }
+        return move($output);
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function filter_mixed_count(const string &$pattern, const string &$replacement, mixed $subject,
+                                   int $limit, int &$count): result_or_false<mixed> {
+    $code = 0;
+    $data = 0;
+    $options = open_rewrite($pattern, $limit, $count, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    try {
+        $output mixed = [];
+        if (is_array($subject)) {
+            foreach ($subject as $key => $entry) {
+                $value = (string)$entry;
+                $builder = text_builder_create();
+                $changed = 0;
+                $ok = rewrite_row($value, $replacement, $code, $data, $options, $limit, $changed, $builder);
+                $count += $changed;
+                if (!$ok) {return false_sentinel;}
+                if ($changed !== 0) {
+                    $row = text_builder_take_string($builder);
+                    selected_box_row($output, $key, $row);
+                }
+            }
+        }
+        return move($output);
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function filter_mixed_limit(const string &$pattern, const string &$replacement, mixed $subject,
+                                   int $limit): result_or_false<mixed> {
+    $count = 0;
+    return filter_mixed_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function filter_mixed(const string &$pattern, const string &$replacement, mixed $subject): result_or_false<mixed> {
+    return filter_mixed_limit($pattern, $replacement, $subject, -1);
+}
+
+function filter_mixed_rules(const vector<string> &$patterns, const vector<string> &$replacements, const string &$literal,
+                            bool $repeat_literal, mixed $subject, int $limit, int &$total): result_or_false<mixed> {
+    $slots vector<RewriteSlot> = [];
+    $rules = count($patterns);
+    prepare_rule_slots($slots, $rules, $limit, $total);
+    try {
+        $output mixed = [];
+        if ($rules === 0) {return move($output);}
+        if (!is_array($subject) || count($subject) === 0) {
+            if (!validate_empty_subject($patterns, $slots)) {return false_sentinel;}
+            return move($output);
+        }
+        foreach ($subject as $key => $entry) {
+            $before = $total;
+            $value = (string)$entry;
+            if (apply_rule_row($patterns, $replacements, $literal, $repeat_literal, $slots, $value, $limit,
+                               $total) !== RewriteStatus::Success) {return false_sentinel;}
+            if ($total !== $before) {selected_box_row($output, $key, $value);}
+        }
+        return move($output);
+    } finally {
+        close_rule_slots($slots);
+    }
+}
+
+export function filter_mixed_rule_literal(const vector<string> &$pattern, const string &$replacement, mixed $subject,
+                                          int $limit, int &$count): result_or_false<mixed> {
+    $replacements vector<string> = [];
+    return filter_mixed_rules($pattern, $replacements, $replacement, true, $subject, $limit, $count);
+}
+
+export function filter_mixed_rule_list(const vector<string> &$pattern, const vector<string> &$replacement, mixed $subject,
+                                       int $limit, int &$count): result_or_false<mixed> {
+    $literal = "";
+    return filter_mixed_rules($pattern, $replacement, $literal, false, $subject, $limit, $count);
+}

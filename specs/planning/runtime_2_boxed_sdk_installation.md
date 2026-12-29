@@ -122,3 +122,29 @@ boundaries. Public regex overloads have their own publication checks.
 `falseable_mixed` fixture and the managed producer/consumer against native,
 validates the detached archive contract, checks producer edit/delete recovery,
 and counts allocation rollback in ordinary and cancelling returns.
+
+## Boxed PHP regex selection
+
+With the packed-history SDK and explicit `runtime::regex`, the authored archive
+publishes mixed-input `preg_grep` and the three scalar-pattern `preg_filter`
+arities. Ordered `preg_filter` uses the established pattern/replacement
+collection projections and the same mixed subject selection. The regex verifier
+checks all six added archive rows independently of the catalog's callback group.
+
+The provider traverses the mixed input in encounter order and uses the existing
+boxed scalar string conversion. Selected keys retain their kind and bytes.
+Ordinary no-match cases produce a successful empty table. Invalid patterns and
+match failures return the false alternative, leaving a failed `take`
+destination available. The filter keeps identity replacements, produces the
+partial count through a failed rule or row, and handles empty pattern lists
+without attempting to convert entries. All PCRE2 handles and temporary boxed
+values retire on failure.
+
+`runtime_2/qualification/boxed_json/regex_selection_check.py` compares the same
+positional sources with native, exercises ordered collection rules and late
+regex errors, and checks actual archive links after relocation and source
+removal. It verifies the existing installed named-argument ordering separately.
+The current native preview frontend denies named calls through its preg_filter
+overload group. The measured preview also requires an explicit payload cast
+when a mixed result carrier is used as the grep subject. This preserves current
+source admission while the broader wording in the grep contract is reviewed.

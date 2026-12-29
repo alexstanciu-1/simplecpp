@@ -1,0 +1,65 @@
+function report(const mixed &$value): string {
+    $text = "";
+    foreach ($value as $key => $entry) {
+        $kind = is_int($key) ? "i" : "s";
+        $text .= $kind . (string)$key . "=[" . (string)$entry . "];";
+    }
+    return $text;
+}
+$input mixed = ["first"=>2026, 4=>"2626", "04"=>"fail", 2=>true, "zero"=>null, "bin\0key"=>"a\0b"];
+$out mixed = "prior";
+$ok = false;
+take($out,$ok) = preg_grep("/26$/", $input);
+echo $ok, "|", report($out), "|";
+take($out,$ok) = preg_grep("/true|null|a.b/s", $input);
+echo $ok, "|", report($out), "|";
+take($out,$ok) = preg_grep("/a/", ["a", "b", "aa"]);
+echo $ok, "|", report($out), "|";
+take($out,$ok) = preg_grep("/none/", $input);
+echo $ok, "|", count($out), "|";
+$out = "prior";
+take($out,$ok) = preg_grep("/[/", []);
+echo $ok, "|", (string)$out, "|";
+
+$count = 77;
+take($out,$ok) = preg_filter("/26/", "X", $input, 1, $count);
+echo $ok,"|",$count,"|",report($out),"|";
+take($out,$ok) = preg_filter("/a/", "x", ["foo"=>"aa", 2=>"b"]);
+echo $ok,"|",report($out),"|";
+take($out,$ok) = preg_filter("/a/", '$0', ["a","b"], 1);
+echo $ok,"|",report($out),"|";
+$scalar mixed = 7;
+take($out,$ok) = preg_filter("/a/", "x", $scalar, 0, $count);
+echo $ok,"|",$count,"|",count($out),"|";
+
+$encoded string='{"4":"a","04":"aa","1":"b"}';
+$decoded mixed=json_decode_mixed($encoded);
+take($out,$ok)=preg_grep("/a/", $decoded);
+echo $ok,"|",report($out),"|";
+$invalid="a";
+$invalid[0]=(byte)255;
+$late mixed=["passed"=>"a",4=>$invalid];
+$out="prior";
+take($out,$ok)=preg_grep("/a/u",$late);
+echo $ok,"|",(string)$out,"|";
+take($out,$ok)=preg_filter("/a/u","z",$late,-1,$count);
+echo $ok,"|",$count,"|",(string)$out,"|";
+
+$subject mixed = ["first"=>"ab", 4=>"ba", "miss"=>"zzz"];
+$patterns hash<string,int> = [-3=>"/a/", 6=>"/x/"];
+$replacements hash<string,string> = ["one"=>"x", "two"=>"z", "ignored"=>"wide"];
+take($out,$ok) = preg_filter($patterns,$replacements,$subject,1,$count);
+echo $ok,"|",$count,"|",report($out),"|";
+take($out,$ok) = preg_filter(["/a/","/x/"],"x",$subject,-1,$count);
+echo $ok,"|",$count,"|",report($out),"|";
+take($out,$ok) = preg_filter($patterns,["x"],$subject,-1,$count);
+echo $ok,"|",$count,"|",report($out),"|";
+$no_rules vector<string> = [];
+$nested mixed=[["not stringable"]];
+take($out,$ok) = preg_filter($no_rules,"x",$nested,-1,$count);
+echo $ok,"|",$count,"|",count($out),"|";
+$out="prior";
+take($out,$ok)=preg_filter(["/a/","/[/"],"x",$subject,-1,$count);
+echo $ok,"|",$count,"|",(string)$out,"|";
+take($out,$ok)=preg_filter(["/a/","/[/"],"x",[],-1,$count);
+echo $ok,"|",$count,"|",(string)$out;
