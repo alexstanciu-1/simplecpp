@@ -1,0 +1,17 @@
+enum StaticTag: int { case word = 19; }
+const int STATIC_SEED = 7;
+
+class StaticTables {
+    public static vector<int> $numbers = [STATIC_SEED];
+    public vector<int> $items = [STATIC_SEED];
+    public static hash<string,string> $patterns = [];
+    public static hash<hash<StaticTag,string>,string> $tags = [];
+    public static hash<string,string> $seeded = [
+        "first" => "heap-backed first startup text\0",
+        "second" => "heap-backed second startup text"
+    ];
+
+    public static function change_pattern(string $value): void {
+        self::$patterns["a"] = $value;
+    }
+}
