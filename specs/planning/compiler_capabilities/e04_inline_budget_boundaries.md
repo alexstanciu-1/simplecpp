@@ -184,3 +184,36 @@ nullable state. Calls and range operations use explicit physical projections
 when the same source type has both standalone and compact forms.
 [Installed feasibility](/tmp/scpp-r2-e04-compact-authored.RCnMWDuP)
 · [Authored provider prototype](/tmp/scpp-r2-e04-compact-provider.USKCWwjo)
+
+### Installed compact buffer and E04 replay
+
+Fresh Core and isolated Wide SDKs on `f4815ff43` each matched 342
+compiler inputs and selected sealed text publication
+`4013957e77adf441b62f39e37b830686651790841b731bb78e46c1dda4daa482`.
+Each SDK passed 20 observations in Debug and Release combined. The direct
+and shared generic witnesses distinguish absent and empty text and retain
+counted NUL bytes. A generic record carries distinct physical projections
+for its inline and heap buffers while keeping one shared body. Copy, growth,
+overlapping replacement, erase, reset and the 255/256 boundary matched.
+For each SDK and mode the copy, pack and unpack programs exercised 10,
+12 and 10 allocation-denial positions respectively. The guarded denial
+positions preserved prior values. All runs left zero tracked allocations.
+ASan and UBSan were enabled. The counted heap probe supplied leak evidence
+with LeakSanitizer disabled on this host.
+
+The rebased `64ac58ede` stage passed the Core E04 route's 30 observations.
+The unchanged budget source printed `budget` in both modes. The observed
+inline owners include 1,032 bytes for 128 nullable-text slots and 1,024
+bytes for 127 exact-root Exception records. The oversized diagnostics
+include the new Exception extent 256. The null extraction control exits
+with `carrier_no_value`. Packing a present value owns an allocated cell.
+A range copy retains the cell, and reading may allocate the independent
+canonical text payload. Collect final cold-build and lifetime allocation
+measurements on the frozen Alpha candidate.
+
+A detached concrete archive using the compact buffer calls new private text
+roles. Its installation must require the compact text service so an older
+SDK rejects the receipt before linking. Existing shared generic export
+restrictions remain part of the compatibility qualification.
+[Fresh stage and compact checks](/tmp/scpp-r2-e04-compact-exact.nndmmocC)
+· [Rebased E04 report](/tmp/scpp-r2-e04-rebased.oXGMYRNJ/e04/report.json)
