@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
-from check_installed import ROOT, installed_build, run
+from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 SUCCESS = b'arg|start|seen:3|finally:13|D13|delivery:13:empty|'
@@ -72,7 +72,7 @@ def verify(sdk, work, natives):
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
         assert not any(manifest[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls'))
         assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
-        archive, = map(Path, manifest['link_inputs'])
+        archive = check_cooperative_links(manifest, sdk)
         archives.add(archive)
         verify_plan(generated, manifest)
         print(f'{profile}: guarded unique staging, direct and relayed move, and exactly-once retirement.', flush=True)

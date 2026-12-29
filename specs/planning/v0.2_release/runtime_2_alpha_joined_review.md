@@ -2338,6 +2338,27 @@ Nullable float still passes in both modes. The scheduler archive remains
 [Enum input qualifier](../../../runtime_2/qualification/authored_scheduler/check_enum_inputs.py)
 
 
+
+On `9db692652`, private cooperative producers accept an existing controlled
+`unique<T>` move through the guarded caller slot. Frame creation transfers
+that pointer only after allocation succeeds and clears the caller slot.
+Destroying the frame clears and releases its input after the active
+suspension guards. The existing direct payload optimization stays active
+for closed synchronous owners. The cooperative lowering requires the
+controlled slot for both root and relayed task calls.
+
+A fresh relocated boxed and cooperative SDK with provider source removed
+matched native C++ and native LLVM 1 across seven modes per installed build.
+The checks cover direct and relayed suspension, sibling argument failure,
+a throwing finalizer and first or late permanent wait failure. Three
+separately targeted frame allocation denials per build release the moved
+owner exactly once and leave zero tracked live blocks. A closed owner
+control still emits direct payload retirement. Task IR has one input
+reset and release for each producer and no task-side retain for this input.
+The concurrent shared-owner and enum qualifiers still pass. The scheduler
+archive remains `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+[Unique input qualifier](../../../runtime_2/qualification/authored_scheduler/check_unique_inputs.py)
+
 ## Alpha selector compatibility decision
 
 Alpha supports selector catalog consumers written in Simple C++ and built
