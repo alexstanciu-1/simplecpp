@@ -1,0 +1,65 @@
+# Installed H03 suspension gaps
+
+Doc Status: planning
+
+Replayed the unchanged `generator_finally` and `async_delivery` sources
+and verified their source and manifest digests against the H03 report
+at `9e416df1ccaa953da9ae6f5bf868ed858bb80329`. Its compiler inputs match
+`c8b76ce74`. Both fixtures fail before publishing an executable in
+installed Wide Debug and Release. The Wide catalog is
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+
+## Generator frames
+
+The first frozen denial is `generator_finally_cpp.cpp:1:1: Unavailable
+runtime service: generator`. The C++ producer captures a string and
+reads it in `finally`. PHP with the same shape fails too. PHP with
+two word captures also fails. With a single integer capture, a
+capture-dependent finalizer fails in both PHP and C++; moving the read
+to the yielded expression and using a literal finalizer passes in both
+flavors, printing `8C` on early exit. The original JS zero-capture
+producer prints `9J`. The C++ zero-capture control also prints `8C`.
+
+The target already publishes `scalar-generator`. The prepared
+signature must fit the published family, and lowering checks the
+concrete frame and finalizer operations next. The broader
+`generator` requirement denotes an unqualified shape. The first
+required capability is a frame that owns the managed capture and
+provides its typed location to the finalizer across resume and early
+retirement. A broader capability would also need explicit approval
+for its admitted capture and cleanup shapes.
+
+## Cooperative async delivery
+
+The installation selects cooperative publication
+`3646a83014d09add3bb0ef2ac51f0320f22f3f52cb20b6655f1b373a9dc125b2`
+with archive
+`4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+Withholding only the receipt in a private copy rejected a supported
+word task with `Unavailable in runtime_2: cooperative-word-frames`.
+Restoring the receipt recovered `8` in both modes. The stock Wide SDK
+passed the C++ integer output, a PHP word and checked-text control
+with by-value nullable integer input, and direct `unique<Ticket>` from
+the original producer. Their outputs were `1`, `42:3:text`, and
+`6D6` respectively.
+
+The frozen `Unpublished async result: nullable<int64>` diagnostic
+is a signature eligibility failure. Both C++ and PHP reductions fail
+despite the active scheduler. The frozen manifest's JS and Python
+producers report the same diagnostic. Reduced float, shared-owner,
+and vector results also fail at signature preparation. The original
+`result<unique<Ticket>>` additionally fails the synchronous-result
+gate. Its wrapper needs delivery of the active alternative and
+exactly-once retirement through a replacement exit before signature
+admission can widen. Plain unique delivery already works. The full
+fixture additionally reports unpublished inline and value-class
+records, nullable records, checked nullable integer, integer
+sentinels, weak owners, vector and hash results, and one unsupported
+by-value hash parameter.
+
+These are distinct typed-frame and delivery gaps. This replay made no
+compiler, profile, or source-oracle changes. H03 remains open.
+
+[Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
+[Exact source replay and receipt controls](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/controls.jsonl) ·
+[Focused reductions and build results](/tmp/scpp-r2-h03-reductions.Zwtuhkvh/probes.jsonl)
