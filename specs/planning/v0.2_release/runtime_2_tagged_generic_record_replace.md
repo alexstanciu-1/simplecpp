@@ -107,3 +107,16 @@ published replacement archive also ran unchanged under the new compiler.
 The new interface and its authored archive pins are
 `936bc8bc8462d6f83970d7d2047703e5d16d9235f2f0963f7ac5ce1da75bb465`
 and `c555e7f62161202dcf34637286be73dd38dc9e7d94b0d5d8acb77aad113f5d20`.
+
+### Composed Core and Wide replay
+
+At `f6b4d16f3b87a938437c5369dc8ea3168942e1ce`, the installed Core and
+Wide SDKs each passed the same source and detached getter and
+replacement qualifier in Debug and Release. Both profiles selected
+archive generation
+`936bc8bc8462d6f83970d7d2047703e5d16d9235f2f0963f7ac5ce1da75bb465`.
+The previous generic export and weak observer cursor qualifiers passed.
+Both SDKs matched their original catalogs and all 342 compiler inputs
+after replay. The full original generic record corpus still needs
+`Box::clear` and the subsequent multi-field operations.
+[Composed SDK and replay evidence](/tmp/scpp-r2-getter-composed.szVfytoR)
