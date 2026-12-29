@@ -3121,6 +3121,28 @@ The stage attestation matched before and after the replay.
 | E06 | The installed replay passes 8 of 10 observations. `keep<?Wide>` fails through both detached and source-local shared generics while a concrete `?Wide` call passes. All four passing original clients passed ASan and LeakSanitizer in both modes. Verify the remaining original caller after the composed presence-aware lifetime fix. [Reduction](runtime_2_support_evidence.md#e06-nullable-shared-call-on-de880156d) · [Sanitizer evidence](runtime_2_e06_sanitizer_audit.md) |
 | P01 | The original Regex case still rejects its escaping shared struct capture. The original selector case rejects initialization of a derived class with shared fields and no explicit constructor. Re-run those sources with pinned Preview references. The full qualification uses a single verified reference for 145 offline cases, with independent hosted observations for Curl, MySQLi, FastCGI, GTK and WebKit. [Regex reduction](runtime_2_support_evidence.md#first-owned-callback-failure-in-the-original-p01-regex-fixture) · [Selector reduction](runtime_2_p01_selector_transfer.md) · [Native reference procedure](runtime_2_support_evidence.md#complete-p01-native-capture-readiness) |
 
+### Focused installed evidence at `7e9e72293`
+
+The P01 runner compared 62 installed traces across `parallel_numeric`,
+`record_result_fields`, `flow_guard.phs`, and `sequence_assignment/batch.phs`
+with the verified three-module Preview capture. Both build modes matched
+all expected traces. The report attests the same 342 compiler inputs and
+unchanged Core and Wide stage receipts after replay. P01 remains partial
+pending the full offline inventory and hosted runs.
+[P01 focused report](/tmp/scpp-r2-alpha-prereplay.AWAHHuAT/p01/report.json)
+
+The installed FastCGI qualifier passed Debug and Release with the provider
+source detached and `cgi-fcgi` connected over disposable Unix sockets. It
+verified binary body and header handling, oversized and abandoned requests,
+listener cleanup, and the nine failure and retry cases. Both manifests
+selected the published FastCGI and Fields archives with empty native-source,
+support-source, and adapter inventories. The qualifier rejected mismatched
+metadata and rebuilt with the original selection. The intentionally bad
+publication remains in the disposable SDK copy.
+[FastCGI replay](/tmp/scpp-r2-alpha-prereplay.AWAHHuAT/fcgi)
+
+### Evidence required after choosing the freeze candidate
+
 Once those source cases pass, choose one exact candidate and retain the
 following release evidence against its published Core and Wide stages.
 
