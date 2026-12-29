@@ -223,8 +223,31 @@ a writer. Every admitted job finishes before caller cleanup. The caller
 propagates the first failure in submission order or publishes all integer
 results in that order. Completed writes remain visible through failure.
 
-Uncapped multi-job batches, repeated jobs and worker-pool transport remain
-outside this profile. See the [joined segment contract](../specs/compiler_entry_v0_2.md#parallel-block-expressions).
+### Installed threaded workers
+
+Select the authored worker archive when staging a Core or Wide SDK.
+
+```bash
+bash runtime_2/stage.sh "$CORE_SDK" --boxed-sdk --cooperative-async --threaded-workers
+bash runtime_2/stage.sh "$WIDE_SDK" --boxed-sdk --wide --cooperative-async --threaded-workers
+```
+
+The worker flag is independent of the boxed, Wide and cooperative selections.
+It publishes the archive before making the SDK directory available. With a
+selected SDK, ordinary `scpp build` and `scpp run` admit the qualified
+multi-job and repeated batches without an application module selection.
+The compiler verifies the worker archive and its collection generation when
+lowered output demands the worker service. A missing or damaged archive
+fails that build before replacing its artifacts. Worker-free builds
+link no worker archive.
+
+The installed worker requires the qualified Linux x86-64 glibc ABI.
+The linked pthread create and join symbols require GLIBC_2.34. Sleep is
+the default wait policy, and `SCPP_MT_WAIT=active` selects active wait.
+An existing disposable installation can also be activated with
+`php8.5 "$SDK/publish_worker_probe.php" --activate`. Builds from SDKs
+without worker activation keep the caller-only behavior above.
+[Joined segment contract](../specs/compiler_entry_v0_2.md#parallel-block-expressions)
 
 ## Installed JSON scalar encoding
 

@@ -1643,22 +1643,17 @@ final class type_availability
 	}
 
 	/** An ordinary project dependency cannot enable compiler-private dispatch. */
-	public function bind_runtime_worker_batch(library_package $package): void
+	public function bind_runtime_worker_batch(): void
 	{
-		$probe = $package->exports['func:runtime_workers\\worker_word_probe'] ?? null;
-		if ($this->runtime_worker_batch || !$this->caller_vector_segment || count($package->exports) !== 1 || $package->records
-			|| !in_array('worker-batch-dispatch', $package->services ?? [], true)
-			|| !$probe instanceof library_function || $probe->parameters !== [type_int64::instance(), type_bool::instance()]
-			|| $probe->return_type_def() !== type_int64::instance() || $probe->is_reference(0) || $probe->is_const_reference(0)
-			|| $probe->is_reference(1) || $probe->is_const_reference(1)) {
-			throw new \RuntimeException('Incompatible Runtime 2 worker archive');
+		if ($this->runtime_worker_batch || !$this->caller_vector_segment || $this->library !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 worker application');
 		}
 		$this->runtime_worker_batch = true;
 		$word = type_int64::instance();
 		$this->runtime_balanced_range = new runtime_function('balanced_range', [$word, $word, $word],
 			type_segment_range::instance(), 'worker.balanced_range', '', parameter_names: ['length', 'parts', 'part'],
-			service_name: 'worker-batch-dispatch');
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+			service_name: Runtime_Requirements::WORKER_BATCH);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-worker-batch');
 	}
 
 	/** Generated managed-field declarations resolve vector<string> through the verified consumer. */

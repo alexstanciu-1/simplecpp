@@ -60,6 +60,8 @@ final class compilation_session
 	public private(set) bool $runtime_2 = false;
 	/** The installation-selected scheduler is only a dependency when a lowered unit requests it. */
 	public private(set) ?string $cooperative_archive_pin = null;
+	/** Archive verification waits until a lowered unit requests worker dispatch. */
+	public private(set) ?string $worker_archive_pin = null;
 	public private(set) ?string $runtime_collections_generation = null;
 	public private(set) ?string $sparse_cursor_generation = null;
 	public private(set) ?string $sparse_cursor_archive = null;
@@ -227,6 +229,14 @@ final class compilation_session
 		$this->services[Runtime_Requirements::COOPERATIVE_WORDS] = 'private-archive';
 		$this->cooperative_archive_pin = $pin;
 		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':cooperative-archive:' . $pin);
+	}
+
+	/** Bind the installed worker capability before preparing worker declarations. */
+	public function bind_installed_workers(string $pin): void
+	{
+		$this->type_availability->bind_runtime_worker_batch();
+		$this->worker_archive_pin = $pin;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':worker-archive:' . $pin);
 	}
 
 	/** Enable the separately linked word-frame runner without publishing an application service. */

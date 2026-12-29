@@ -143,6 +143,14 @@ final class Llvm_Bundle
 			[$cooperative_archive] = Llvm2_Cooperative_Archive::archive($cooperative_pin);
 			$links[] = $cooperative_archive;
 		} else $cooperative_pin = null;
+		$worker_pin = $program->session?->worker_archive_pin;
+		if ($worker_pin !== null && array_any($output->sources, static fn(llvm_source_output $unit): bool =>
+			isset($unit->requirements->all()[Runtime_Requirements::WORKER_BATCH]))) {
+			[$worker_archive] = Llvm2_Worker_Archive::archive($worker_pin);
+			$explicit = $program->session->library_providers[Llvm2_Worker_Archive::MODULE] ?? $worker_pin;
+			if ($explicit !== $worker_pin) throw new \RuntimeException('Conflicting Runtime 2 worker generation');
+			if (!in_array($worker_archive, $links, true)) array_unshift($links, $worker_archive);
+		} else $worker_pin = null;
 		$structural = $program->session?->implicit_json_structural;
 		if ($structural !== null && array_any($output->sources, static fn(llvm_source_output $unit): bool =>
 			$unit->requirements->uses_json_structural)) {
@@ -177,6 +185,7 @@ final class Llvm_Bundle
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
 			if ($text_pin !== null) $data['runtime_text_archive'] = $text_pin;
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
+			if ($worker_pin !== null) $data['private_worker_pin'] = $worker_pin;
 			if ($program->session?->runtime_2) {
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service, $package]) {
 					$from_library = array_any($library_services,
@@ -233,6 +242,14 @@ final class Llvm_Bundle
 			[$archive] = Llvm2_Cooperative_Archive::archive($pin);
 			if (!in_array($archive, $data['link_inputs'], true)) {
 				throw new \RuntimeException('Missing private Runtime 2 cooperative link input');
+			}
+		}
+		if (array_key_exists('private_worker_pin', $data)) {
+			$pin = $data['private_worker_pin'];
+			if (!is_string($pin)) throw new \RuntimeException('Invalid private Runtime 2 worker link pin');
+			[$archive] = Llvm2_Worker_Archive::archive($pin);
+			if (!in_array($archive, $data['link_inputs'], true)) {
+				throw new \RuntimeException('Missing private Runtime 2 worker link input');
 			}
 		}
 		foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => $_) {

@@ -9,6 +9,11 @@ sdk_profile=()
 activate_boxed=false
 activate_wide=false
 activate_async=false
+activate_workers=false
+if (( $# )) && [[ ${!#} == --threaded-workers ]]; then
+  activate_workers=true
+  set -- "${@:1:$#-1}"
+fi
 selection=${1:-}
 if (( $# )); then
   shift
@@ -36,7 +41,7 @@ if (( $# )); then
       ;;
   esac
   if ! $activate_boxed && ! $activate_async; then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--wide] [--cooperative-async] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]]' >&2
+    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--wide] [--cooperative-async] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
     exit 1
   fi
   if $activate_boxed; then
@@ -45,6 +50,8 @@ if (( $# )); then
   if $activate_async; then
     sdk_profile+=(--cooperative-async)
   fi
+fi
+if $activate_boxed || $activate_async || $activate_workers; then
   if [[ -e "$dest" || -L "$dest" ]]; then
     echo "Expected a new SDK directory: $dest" >&2
     exit 1
@@ -138,6 +145,10 @@ if [[ -n "$install_root" ]]; then
   fi
   if $activate_async; then
     php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
+  fi
+  if $activate_workers; then
+    php8.5 "$dest/publish_worker_probe.php" --activate >/dev/null
+    rm -rf "$dest/worker-probe-build"
   fi
   mv -Tn -- "$dest" "$install_dest"
   if [[ -e "$dest" ]]; then

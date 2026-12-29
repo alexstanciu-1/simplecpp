@@ -82,6 +82,10 @@ final class Llvm_Build
 					Llvm2_Cooperative_Archive::archive($manifest['private_cooperative_pin']), $inputs['inputs'], true)) {
 					throw new \RuntimeException('Private Runtime 2 cooperative archive changed before link, retry');
 				}
+				if (isset($manifest['private_worker_pin']) && !in_array(
+					Llvm2_Worker_Archive::archive($manifest['private_worker_pin']), $inputs['inputs'], true)) {
+					throw new \RuntimeException('Private Runtime 2 worker archive changed before link, retry');
+				}
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
 				$planned = hrtime(true);

@@ -485,7 +485,12 @@ final class Module_Loader
 			$document = $this->documents[$path];
 			if ($document->pending_dependencies !== null)
 			{
-				$requested = array_merge($requested, $document->defaults);
+				$defaults = $document->defaults;
+				if ($this->runtime_workers_selected && $path === $runtime) {
+					// The installed compiler binds this default as a service rather than an application dependency.
+					$defaults = array_diff($defaults, [Llvm2_Worker_Archive::ALIAS]);
+				}
+				$requested = array_merge($requested, $defaults);
 				$dependencies = $document->pending_dependencies;
 				$document->pending_dependencies = null;
 				foreach ($dependencies as $dependency => $options)
@@ -695,9 +700,9 @@ final class Module_Loader
 		return $this->runtime_query_selected ? $this->installed_runtime_package('query', 'query') : null;
 	}
 
-	public function runtime_workers_package(): ?library_package
+	public function runtime_worker_selection(): ?string
 	{
-		return $this->runtime_workers_selected ? $this->installed_runtime_package('worker-probe', 'worker') : null;
+		return $this->runtime_workers_selected ? Llvm2_Worker_Archive::selection() ?? '' : null;
 	}
 
 	/** Resolve a direct provider request against the installation's catalog and generation.

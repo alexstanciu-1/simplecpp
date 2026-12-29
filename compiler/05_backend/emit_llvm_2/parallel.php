@@ -17,7 +17,7 @@ trait Llvm2_Parallel
 		if ($step->result?->type !== 'ir_segment_range' || count($step->arguments) !== 3) {
 			throw new \LogicException('Expected an owned segment_range value');
 		}
-		$this->requirements->need('worker-batch-dispatch');
+		$this->requirements->need(Runtime_Requirements::WORKER_BATCH);
 		$partition = $this->worker_partition();
 		$pair = '{ i64, i64 }';
 		[$length, $parts, $part] = array_map(static fn(lowered_runtime_argument $arg): string => self::operand($arg->value), $step->arguments);
@@ -293,7 +293,7 @@ IR;
 	 */
 	private function threaded_batch_call(string $id, string $workers, array $calls, array $jobs): string
 	{
-		$this->requirements->need('worker-batch-dispatch');
+		$this->requirements->need(Runtime_Requirements::WORKER_BATCH);
 		$shape = Llvm2_Worker_Binding::JOB;
 		$count = count($jobs);
 		$pair = '{ i64, i64 }';

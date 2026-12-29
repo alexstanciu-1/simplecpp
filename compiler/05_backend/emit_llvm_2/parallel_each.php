@@ -38,7 +38,7 @@ IR;
 
 	private function each_batch_create(lowered_batch_create $step): string
 	{
-		$this->requirements->need('worker-batch-dispatch');
+		$this->requirements->need(Runtime_Requirements::WORKER_BATCH);
 		$this->each_batch_storage();
 		return "  store %r2.each zeroinitializer, ptr %{$step->batch->name}, align 8\n";
 	}

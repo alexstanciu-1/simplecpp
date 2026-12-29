@@ -135,8 +135,8 @@ final class Library_Build
 				if ($session->runtime_collections_generation !== $collections) {
 					throw new \RuntimeException('Runtime 2 collections provider changed during input selection');
 				}
-				if (($workers = $loader->runtime_workers_package()) !== null) {
-					$session->type_availability->bind_runtime_worker_batch($workers);
+				if (($workers = $loader->runtime_worker_selection()) !== null) {
+					$session->bind_installed_workers($workers);
 				}
 				if (($query = $loader->runtime_query_package()) !== null) {
 					$session->type_availability->bind_runtime_query($query);
@@ -395,7 +395,7 @@ final class Library_Build
 				$stubs = file_get_contents($host_path);
 				$source = Llvm2_Worker_Binding::ir(file_get_contents($loop_path), $stubs, module: $session->entry->name);
 				self::write($host_path, $source);
-				$requirements['worker-batch-dispatch'] = true;
+				$requirements[Runtime_Requirements::WORKER_BATCH] = true;
 				$bytes_emitted += strlen($source) - strlen($stubs);
 			}
 			if ($this->llvm && !$session->runtime_2) {
