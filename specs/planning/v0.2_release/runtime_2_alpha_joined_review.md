@@ -3688,6 +3688,68 @@ concrete inline and Boolean variants are distinct parity items
 outside the frozen `unified_callbacks` and G03 cases.
 [Concrete vector controls](/tmp/scpp-r2-shared-lambda-kinds.ygKchR9f/receipt.md)
 
+### Exact 9044 release-gate reconciliation
+
+At the sealed checkpoint of the full 24-worker replay, all 2,484 G03
+mode observations matched. Debug and Release each recorded 1,242
+cases, 1,384 shared plans and zero concrete plans. The formerly
+failing original `basic/callback/three` matches in this run. The
+grouped callback and later inventory were still pending at this
+checkpoint.
+[Sealed checkpoint](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/evidence/g03-checkpoint-1242)
+
+The two older MySQLi packs in the R01 checklist now work on this exact
+extracted Wide SDK for the published forms. Both Debug and Release
+exercise confined named typed or mixed retained slots, including
+allocation rollback and use of their current values at execute.
+The synchronous ID-slice route accepts the named integer vector and
+typed or literal-null tail, including empty ranges, bounds retry and
+cursor use after clearing the vector. Twenty rejection observations
+cover invalid arguments, escaped storage and private bridge access.
+The verified tar, installed SDK and selected MySQLi archive were
+preserved.
+[Exact MySQLi receipt](/tmp/scpp-r2-9044-packs.H2smhDcl/report.json)
+
+Both extracted SDKs also passed the retained frontend with a source
+library on the same project. Each reused all three sources on its
+second check. Stopping Core left Wide running at its existing
+generation, and both installations retained their original hashes.
+[Retained frontend isolation](/tmp/scpp-fe9044.EVrlNvdU/verified-receipt.json)
+
+E01's original fixed, identity and retirement edit sequences ran in
+both modes on the official Core SDK. All 18 expected denials held in
+84 builds. The 24 warm/fresh pairs matched executable bytes, emitted
+LLVM and active object content. The private-destructor denials
+preserved the previous manifest and executable while restoration
+reproduced the initial executable bytes. The rejection of
+`unique<Token>` in vector and hash reports
+`must satisfy implicit Element` in Runtime 2.
+[Original E01 edit-state replay](/tmp/scpp-r2-9044-e01-edits.i9bXKERS/verified/report.json)
+
+The original cross-unit budget edit denied the enlarged child in
+both build modes, kept the prior executable and its manifest, and
+recovered to identical LLVM and executable bytes in the warm and
+fresh builds. After restoration, the prior manifest's input key and
+its derived inventory seal change. All other manifest fields match.
+The compact nullable-string buffer still reports `carrier_no_value`
+on the original checked absent read.
+[Budget edit and checked read](/tmp/scpp-r2-9044-e01-budget-reconciled.ckpSVCQt/report.json)
+
+The extracted-archive E05 replay found one qualifier input missing
+from the release payload: the detached probe opens a producer-side
+sparse publisher. All 41 other observations, including the shipped
+sparse source provider, passed. Qualifier `61279f788` uses the pinned
+checkout publisher and the SDK's independently verified source only
+inside its private preparation copy. Its supplemental replay passed
+all 42 E05 observations on the same extracted SDKs. The detached
+archive matched nine synchronous and four generator traces in each
+mode. Twelve injected allocation denials per mode left no live
+allocations. Damaged archive, mismatched receipt and source
+rejections preserved both warm products. The original full dev002
+runner and diagnostic remain tied to their starting checkout.
+[Original E05 package report](/tmp/scpp-r2-9044-e05.Sxe2pCYq/replay/report.json)
+· [Corrected E05 supplement](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/final-adapter-e05-supplement/report.json)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
