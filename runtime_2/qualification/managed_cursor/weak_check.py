@@ -72,9 +72,12 @@ def check(sdk, work):
         edited_units = inspect(project, mode)
         edited_product = edited.read_bytes()
         assert edited_units['weak_cursor/producer.phs'] != original_units['weak_cursor/producer.phs']
-        # A second suspended strong owner requires a wider verified frame path.
+        # A third suspended strong owner falls outside the qualified two-slot frame.
         producer.write_text(edited_source.replace(
-            '    yield weak($source);', '    $extra shared<Observed> = new Observed();\n    yield weak($source);', 1))
+            '    yield weak($source);',
+            '    $extra shared<Observed> = new Observed();\n'
+            '    $third shared<Observed> = new Observed();\n'
+            '    yield weak($source);', 1))
         rejected = subprocess.run([*command, project], capture_output=True, timeout=30)
         assert rejected.returncode == 1 and not rejected.stdout, rejected
         assert b'Unavailable runtime service: generator' in rejected.stderr, rejected
