@@ -430,6 +430,7 @@ final class ast_local_alias extends ast_local_declaration
 enum reset_intent
 {
 	case restore_default;
+	case restore_collection_before_release;
 	case absence;
 	case release;
 }
@@ -466,13 +467,19 @@ final class ast_clean_statement extends ast_reset_statement
 		$application = $type instanceof record_type_definition ? $type->application : null;
 		$origin = $application?->origin;
 		$family = $origin?->standard_family;
+		$authored_collection = $family !== null && $origin->root()->type_availability->source_collection === $family;
+		if ($authored_collection && defined(type_registry::class . '::AUTHORED_SHARED_COLLECTION_RESET')
+			&& type_registry::AUTHORED_SHARED_COLLECTION_RESET && Element_Provider::shared_collection_reset($type)) {
+			$this->settle_reset($local, reset_intent::restore_collection_before_release);
+			return;
+		}
 		$scalar_reset = match ($family) {
 			'vector' => defined(type_registry::class . '::AUTHORED_SCALAR_VECTOR_RESET') && type_registry::AUTHORED_SCALAR_VECTOR_RESET,
 			'hash' => defined(type_registry::class . '::AUTHORED_SCALAR_HASH_RESET') && type_registry::AUTHORED_SCALAR_HASH_RESET,
 			default => false,
 		};
 		// The whole hash retires unsigned word keys through their qualified buffer.
-		$authored = $family !== null && $origin->root()->type_availability->source_collection === $family
+		$authored = $authored_collection
 			&& (($scalar_reset && array_all($application->arguments,
 				static fn(type_definition $part, int $position /** uint32 */): bool => $part->scalar_kind() !== null
 					&& ($part instanceof default_reset_type || ($family === 'hash' && $position === 1 && $part === type_uint64::instance()))))

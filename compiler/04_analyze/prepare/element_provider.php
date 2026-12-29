@@ -168,6 +168,32 @@ final class Element_Provider
 			});
 	}
 
+	/** Reset a qualified collection by moving its complete set of compact owners into empty storage. */
+	public static function shared_collection_reset(record_type_definition $type): bool
+	{
+		$family = $type->application?->origin->standard_family;
+		$arguments = $type->application?->arguments;
+		$value = $arguments[0] ?? null;
+		$key = $arguments[1] ?? null;
+		$shared_value = $value instanceof shared_record_type_definition && $value->required;
+		$qualified = match ($family) {
+			'vector' => $shared_value,
+			'hash' => ($shared_value && $key === type_string::instance())
+				|| ($value === type_string::instance() && $key instanceof shared_record_type_definition
+					&& $key->required && $key->has_hash_policy()),
+			default => false,
+		};
+		if (!$qualified || !$type->layout_ready() || $type->declaration->method('__destruct') !== null
+			|| !self::composed_record($type)) return false;
+		$fields = $type->declaration->fields;
+		return count($fields) === ($family === 'vector' ? 1 : 4)
+			&& array_all($fields, static function (ast_instance_field $field): bool {
+				$owner = $field->storage_type();
+				return $field->initializer === null && $owner instanceof buffer_type_definition
+					&& !$owner->wide && $owner->inline === 0;
+			});
+	}
+
 	/** Called while publishing the record's Element bit. Query settled children only.
 	 * The range provider moves into inactive storage and can shift by the same
 	 * nonthrowing field transfers after releasing the old physical slot.

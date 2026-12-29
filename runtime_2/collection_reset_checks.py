@@ -1,4 +1,4 @@
-"""Whole-owner reset for qualified text-bearing records."""
+"""Whole-owner reset for qualified text-bearing records and shared elements."""
 ROW = '''
 struct Row {
     public int $id;
@@ -78,3 +78,58 @@ def verify(case, build):
           reject='Cannot clean storage of type vector<MaybeText>')
     build(ROW + '$values hash<Row,int>; clean($values);',
           reject='Cannot clean storage of type hash<Row, int64>')
+    verify_shared(case)
+
+
+def verify_shared(case):
+    shapes = (
+        ('vector_shared_value', 'vector<Item>', '$owner->items[] = initial($owner);',
+         '$owner->items[] = new Item(2);', 'return $items[0]->id;'),
+        ('hash_shared_value', 'hash<Item,string>', '$owner->items["prior"] = initial($owner);',
+         '$owner->items["next"] = new Item(2);', 'return $items["next"]->id;'),
+        ('hash_shared_key', 'hash<string,Item>', '$owner->items[initial($owner)] = "prior";',
+         '$owner->items[new Item(2)] = "next";',
+         'foreach ($items as $key=>$value) { if ($value === "next") return $key->id; } return -1;'),
+    )
+    for name, shape, insert, refill, observe in shapes:
+        program = '''
+class Item {
+    public int $id;
+    public weak<Slot> $owner;
+    public function __construct(int $id) {$this->id = $id;}
+    public function __destruct() {
+        echo "D", $this->id, "|";
+        $owner = lock($this->owner);
+        if ($owner === null) return;
+        echo "empty:", count($owner->items), "|";
+        @refill@
+    }
+}
+class Slot {public @shape@ $items;}
+function initial(Slot $owner):Item {
+    $value = new Item(1);
+    $value->owner = weak($owner);
+    return $value;
+}
+function reset_items(@shape@ &$items):void {
+    $alias = &$items;
+    clean($alias);
+    echo "alias:", count($items), "|";
+}
+function observe(const @shape@ &$items):int {
+    @observe@
+}
+$owner = new Slot();
+@insert@
+echo "reset|";
+reset_items($owner->items);
+echo "new:", observe($owner->items), "|";
+$copy = $owner->items;
+reset_items($owner->items);
+echo "kept:", count($copy), ":", observe($copy), "|";
+$copy->clear();
+echo "done";
+'''
+        for marker, replacement in (('shape', shape), ('insert', insert), ('refill', refill), ('observe', observe)):
+            program = program.replace(f'@{marker}@', replacement)
+        case(f'{name}_reset_publication', program, out='reset|D1|empty:0|alias:1|new:2|alias:0|kept:1:2|D2|done')

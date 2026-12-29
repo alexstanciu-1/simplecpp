@@ -59,7 +59,13 @@ trait Lowered_Storage
 		}
 		$this->scoped(function () use ($statement, $type, $place) {
 			if ($type instanceof record_type_definition) {
-				$this->copy_record($place, $this->empty_collection_record($type), move_strings: true, transfer_members: true);
+				$empty = $this->empty_collection_record($type);
+				if ($statement->intent === reset_intent::restore_collection_before_release) {
+					// Moving into empty fields resets every source header before scope cleanup retires the old owner.
+					$this->copy_record($empty, $place, move_strings: true, transfer_members: true);
+				} else {
+					$this->copy_record($place, $empty, move_strings: true, transfer_members: true);
+				}
 				return;
 			}
 			if (lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {

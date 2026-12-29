@@ -235,8 +235,8 @@ echo $alias[$second];
               reject='Cannot clean storage of type uint64')
         build('$items hash<?string,uint64>; clean($items);',
               reject='Cannot clean storage of type hash<nullable<string>, uint64>')
-        build('class Key {} $items hash<string,Key>; clean($items);',
-              reject='Cannot clean storage of type hash<string, Key>')
+        build('class Key {} $items hash<int,Key>; clean($items);',
+              reject='Cannot clean storage of type hash<int64, Key>')
     finally:
         module.clear()
         module.update(original_module)

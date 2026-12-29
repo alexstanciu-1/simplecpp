@@ -328,6 +328,13 @@ to the owner policy. Apply the same range, aliasing, rollback, cleanup and
 capacity rules as for statically bound operations. Retain the local frame
 bound and require proof of sufficient space for any shared scratch.
 
+For a whole authored collection with a shared-element reset grant,
+`clean($collection)` publishes the fresh empty owner in the existing binding
+before retiring its previous buffers. A destructor invoked by retirement sees
+the empty collection on its first observation. Writes it makes to that
+binding remain in effect. Reference aliases observe the same binding and
+value copies retain their independent contents.
+
 ### Runtime 2 dense mutation
 
 Static and projected dense owners share checked erase and compaction. Retire

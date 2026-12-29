@@ -279,6 +279,7 @@
     "default-reset-scalar-vector",
     "default-reset-scalar-hash",
     "default-reset-authored-text-record",
+    "default-reset-authored-shared-collection",
     "storage:i8",
     "storage:u8",
     "storage:i16",

@@ -218,6 +218,7 @@ try {
 		'authored_scalar_vector_reset' => in_array('default-reset-scalar-vector', $facts['services'], true),
 		'authored_scalar_hash_reset' => in_array('default-reset-scalar-hash', $facts['services'], true),
 		'authored_text_record_reset' => in_array('default-reset-authored-text-record', $facts['services'], true),
+		'authored_shared_collection_reset' => in_array('default-reset-authored-shared-collection', $facts['services'], true),
 		'collection_transforms' => in_array('typed-collection-membership', $facts['services'], true)
 			? ['in_array', 'array_filter', 'collection_filter', 'sequence_filter', 'keyed_filter',
 				'array_map', 'collection_map', 'sequence_map', 'keyed_map'] : [],
