@@ -2184,11 +2184,33 @@ element and match the retry trace with zero tracked live allocations.
 At `9337f976a`, 56 additional installed/native comparisons pass on unchanged
 parallel segment, numeric, release-worker and shared generic sources under
 both wait policies. Managed-element grant denials agree for the tested
-shapes. The next verified R04 gap is ordinary storage of scalar restricted
-unions in vectors and hashes, before granting a worker a segment. The proposed
-provider reuses the existing 16-byte, 8-byte-aligned tag and overlay. Worker
-grant and ordinary collection qualification are in progress.
+shapes. The scalar union change at `5b211f85e` adds ordinary vector and
+integer-keyed hash storage, vector read/write grants and hash read grants
+for the verified `int`/`bool` overlay. The installed qualifier passed 36
+native comparisons with both wait policies. Wider overlays and general
+segment providers still need coverage.
 [Scalar union collection review](../runtime_2_scalar_union_collection_review.md)
+
+At `1039972a7`, private cooperative producers can take by-value shared
+record owners. The caller evaluates and retains each input before later
+arguments can rebind the source. Lowering moves that retained pointer into
+the producer's typed frame once allocation succeeds. The frame cleanup
+retires it after the active suspension guards. The scheduler ABI and
+archive remain the same. A relocated SDK with provider source removed
+uses receipt `a9284b02ca1e3c4054e743e7243c456f14a887d5e2280a056e3e753ba270aa13`
+and archive `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+
+The cross-unit direct and relayed cases match native C++ and native LLVM 1
+in both installed modes through two real suspensions. A source throw from
+`finally` and a host-wait failure at either timer preserve the previous
+result and release both owners once. A local allocation probe denied the
+direct root, relay root and awaited child frame in each mode. Each denial
+exits with the existing `allocation_failed` diagnostic and releases both
+owners once. The existing owned-text and wait-policy qualifiers also pass.
+The application manifests use LLVM for application code without C++ or
+fallback. Exported, borrowed and generic task inputs still need independent
+qualification.
+[Shared input qualifier](../../../runtime_2/qualification/authored_scheduler/check_shared_inputs.py)
 
 The generated selector catalog remains open. Alpha retains the published
 native selected decode, encode, visitor, and row-binding interfaces. The
