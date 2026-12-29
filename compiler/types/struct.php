@@ -1139,6 +1139,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->diagnostic_name());
 	}
 
+	/** Qualify source static collections whose compact owners can start in empty storage. */
 	public function supports_default_static_property(): bool
 	{
 		if ($this->static_collection_provider()) {
