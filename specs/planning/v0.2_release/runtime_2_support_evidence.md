@@ -28,7 +28,7 @@ below keep the pins in their linked reports.
 | E01 | [Standalone boxed Element](../../../runtime_2/qualification/boxed_json/element_check.py) and [detached generic Element](../../../runtime_2/qualification/boxed_json/generic_element_check.py) exercise the packed SDK. [Generic exports](../../../runtime_2/qualification/installed_generic_exports.py) exercises nullable owner copies, vector delivery, and text-keyed hash values. | The complete Core copy, range, list and map family from [Element eligibility](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) still needs a single installed report, including unboxed fixed and managed providers. |
 | E02 | Core `scpp check` on the existing Element driver's `struct Token {public int $id;}` and `buffer<unique<Token>>`, `vector<unique<Token>>`, and `hash<unique<Token>,int>` rejected all three with `Element requires Copyable`. These are preparation denials. | Retain the three source diagnostics in the installed report. |
 | E03 | Core rejects `$n int16=3;` without the numeric import and accepts it with the import. A parameter `const json_document &$handle` or `const json_pull_reader &$handle` is unknown in Core and in Wide without an import. Both are admitted with the Wide JSON import. The probes only check declarations. [Numeric execution control](../../../runtime_2/qualification/numeric_transport/check.py). | Retain the Core and Wide import pairs and their different numeric and JSON diagnostic wording. The Core JSON catalog lacks the Wide document and pull-reader companions. |
-| E04 | Byte limit and cross-unit layout recovery passed. The original managed budget witness still rejects the inline `Problem` buffer before budget admission, and the oversized `SharedSlots` control hits a range-lifetime gate. [Element boundaries replay](#installed-element-admission-and-budget-boundaries) | Restore the positive managed owners and the expected oversized diagnostics. Compare actual lowering-owned storage. |
+| E04 | Byte limit and cross-unit layout recovery passed. The joined SharedSlots and exact-root Exception qualifications cover their active cases and physical boundaries. | Qualify the approved compact nullable-text buffer and rerun the unchanged budget success fixture. |
 | E05 | The [focused installed replay](#published-e05-key-and-access-replay) passed the nested Element, HashKey and access witnesses, including the original managed sparse source cases. The separate detached receipt replay covers `SparseProbe<int,int>`. | Replay the row on the frozen promotion candidate. |
 | E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
 | H01 | [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) covers six exact checked carrier/unwind oracles and 37 nullable-place traces in both installed builds. [Numeric transport](../../../runtime_2/qualification/numeric_transport/check.py) covers the exact narrow/opaque cases. | Attach the remaining operator, peer and checked write cases from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). |
@@ -770,3 +770,21 @@ mode on Core. The independently attested rebased Core and Wide tests
 matched both frozen previews on the same live cases. The original E04
 row still requires the approved Exception and compact nullable-text
 paths. [E04 decisions and range proof](../compiler_capabilities/e04_inline_budget_boundaries.md)
+
+### Joined Exception buffer and nullable-integer filter replay
+
+At `7d50d6a7b`, the installed Core and Wide stages each matched 342
+compiler inputs. The Core Exception range qualifier passed Debug and
+Release at compact extents 127, 128 and 255, rejected 256, and checked
+the existing wide-counter boundary at 254/255. Eight injected failures in
+each mode preserved the prior live values and left zero tracked allocations.
+The cross-unit witness retained the original derived root object across
+buffer copy, erase, growth, replacement, rethrow and reset.
+
+The named nullable-integer filter from `a7f75e5f2` also passed on that
+installed Core stage once its qualifier selected the qualified source keys
+from the actual LLVM manifest. Both modes observed 11 allocation denials
+with zero tracked allocations. The prior destination survived failures at
+each of the checked predicate-visit boundaries. Neighboring keyed,
+closure and nullable-Boolean cases kept their expected diagnostics.
+[Exact joined rehearsal](/tmp/scpp-r2-alpha-7d50.f14Q0B4m)

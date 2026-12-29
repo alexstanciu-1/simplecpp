@@ -72,7 +72,9 @@ def app_ir(app, mode):
     for filename in manifest['sources'].values():
         verified = run('opt-18', '-passes=verify', '-disable-output', generated / filename)
         assert verified.returncode == 0, verified
-    return units['main.phs'], units['predicates.phs']
+    entry = manifest['entry']
+    predicate = Path(entry).with_name('predicates.phs').as_posix()
+    return units[entry], units[predicate]
 
 
 def reject(stage, project, source, expected):

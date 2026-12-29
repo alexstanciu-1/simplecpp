@@ -340,7 +340,8 @@ def budget(ctx, row, profile):
     result = success(ctx, profile, 'byte-at-limit', {'main.phs': '$slots buffer<byte,2043>; echo $slots->capacity();'},
                      '2043', reference(ELEMENT / 'run.py'))
     result.extend(success(ctx, profile, 'original-budget-controls', {'main.phs': checked}, 'budget', reference(original)))
-    for i, element in enumerate(('mixed,86', 'dynamic,86,64', 'BoxedRow,86', 'Problem,128', 'Padded,86',
+    # Runtime 2's exact-root Exception field uses an eight-byte control slot.
+    for i, element in enumerate(('mixed,86', 'dynamic,86,64', 'BoxedRow,86', 'Problem,256', 'Padded,86',
                                  'SharedSlots,64', 'buffer<byte,23,64>,86', 'byte,2044', 'byte,2040,64')):
         source = checked.split('$m buffer<')[0] + '$bad buffer<' + element + '>;'
         result.extend(declarative(ctx, profile, f'oversized-{i}', source, 'exceeds local storage budget', reference(ELEMENT / 'run.py')))
