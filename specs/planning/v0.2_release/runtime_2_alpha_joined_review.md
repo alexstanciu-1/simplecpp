@@ -1908,6 +1908,32 @@ matches all ten native cases in Debug and Release, with the approved
 coverage still requires the boxed transform block.
 [Membership witness](../../../runtime_2/vector_checks.py) · [Checked text witness](../../../runtime_2/result_checks.py)
 
+On `8cb6efa3a`, the packed SDK admits boxed `mixed` and `dynamic` maps and
+filters through the existing cursor and staged destinations. It preserves
+original keys, mixed copy-on-write and dynamic shared child identity. The
+worker's 20 allocation denials keep the prior result and leave zero counted
+live allocations. The unchanged Core/filesystem fixture now builds and
+matches all ten native cases in installed Debug and Release, including the
+approved `empty_owner` diagnostic. It links the exact fields, filesystem,
+form and query generations and only libc dynamically.
+[Unchanged Core qualifier](../../../runtime_2/qualification/core_frozen/check.py)
+
+A relocated packed Wide SDK staged from the same commit also passes the
+unchanged Core, original and boxed Wide, and frozen JSON fixtures in
+Debug and Release. The installed regex qualifier passes all four unchanged
+modes, direct rollback, and 29 allocation denials. The curl information
+replay passes against native preview in both modes with the installed
+25-export package, including ordered typed keys, alias lifetime, reset,
+close, and failed-result rollback. Warm builds reject malformed metadata
+and a stale archive and recover after restoring the exact inputs.
+
+The separate installed Numeric module fixture matches all 15 outcomes in
+both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
+still requires the preview-published `result_or_bool<string>` specialization
+at lines 129 and 225. Generalized results also exercises all three alternatives
+across a return. The type and its internal layout remain under review for
+Alpha. [Preview publication](../../../runtime/metadata/publication.json)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
