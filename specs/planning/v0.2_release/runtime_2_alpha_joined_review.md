@@ -4077,10 +4077,11 @@ trace per mode.
 [Combined callable replay](/tmp/scpp-r2-p01-combined-callables.jjQrLUOt/paired/report.json)
 · [Completion rollback and recovery](/tmp/scpp-r2-p01-completion-callbacks.Bb52f4Ch/lifetime-and-recovery.json)
 
-Focused installed replays have closed 29 of the 31 original P01 failures
-from `9044e2864`. `hash_nested_fields` and `weak_hash` still lack paired
-passing evidence. The published full-run count remains 228 of 290 until
-the next dev002 replay.
+Focused installed replays have closed 30 of the 31 original P01 fixture
+failures from `9044e2864`. The remaining known fixture,
+`hash_nested_fields`, fails in both Debug and Release at weak object key
+storage. The full dev002 count remains 228 of 290 checks for the old
+product until the next complete replay.
 
 Combined `14f65fda21c6c06096e49ffdb07c7bf71710ecb9` includes five
 managed hash `clean()` admissions and the independent capture-free
@@ -4124,10 +4125,8 @@ traversal. The original `weak_hash` and ordinary hash neighbor fixtures
 pass on that prototype. A reentrant key destructor exposed a separate
 counting difference. Preview unlinks an index before destruction and
 leaves the live bit visible until destruction returns, so a recursive
-prune can count the row already being removed. The proposed Runtime 2
-policy unlinks the row completely before retirement and counts each
-actual removal once. The weak-cache change remains isolated pending
-review of that policy and its complete ownership evidence.
+prune can count the row already being removed. The approved Runtime 2 policy unlinks the row completely before
+retirement and counts each actual removal once.
 [Isolated weak hash replay](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/complete-paired/report.json)
 · [Recursive native prune](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/reenter-two/preview.txt)
 
@@ -4141,6 +4140,30 @@ strong and weak value reset calls and the live weak-value cache. Keep
 the weak-key map's separate contract for weak key snapshots, owner
 identity, and strong values.
 [Combined isolated hash replay](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/combined-paired/report.json)
+
+On joined product `5177c87b2fc617eed8bc5265b54e47f38fc35294`,
+the original `weak_hash` matches pinned Preview in Debug and Release.
+Fresh installed Core separately passed the recursive erase counts,
+alias mutation, numeric keys, growth and copy, allocation denial and
+retry, and ordinal exhaustion in both modes. The P01 replay used a
+private copy of the previous Wide installation refreshed with the
+joined compiler and authored collections. Its recorded SDK inputs
+stayed unchanged during replay. Full clean-host Wide publication remains
+a final gate. The fresh WSL attempt reached the host GTK development
+metadata dependency.
+[Joined weak hash replay](/tmp/scpp-r2-joined-weak-cache.mV411DkS/paired/report.json)
+· [Joined nested hash replay](/tmp/scpp-r2-joined-weak-cache.mV411DkS/paired-nested/report.json)
+
+The standalone E01 companion qualifier binds to a SHA-sealed ordinary
+support replay. On the prior exact `0ae4d6a1a` Core stage, its focused
+Debug and Release run passed 52 managed allocation denials and 12 vector
+copy denials per mode with ASan, UBSan and LeakSanitizer. Both late copy
+denials preserved the prior destination. Warm fixed-layout and
+cross-unit retirement edits passed with unchanged original artifacts and
+SDK inputs. Run the complete installed companion inventory on the
+frozen candidate and reconcile the separately retained provider checks
+before closing E01.
+[E01 focused receipt](/tmp/scpp-r2-e01-runner-audit.6dZwvIq4/qual-final-reviewed/report.json)
 
 H03 now checks exact executable, fixture and provider identities in
 its worker and cooperative lifecycle receipts. On exact Core and Wide
