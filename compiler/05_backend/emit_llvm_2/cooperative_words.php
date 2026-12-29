@@ -87,7 +87,7 @@ IR;
 		// Owned staging is consumed only after frame allocation succeeds.
 		foreach ($s->inputs as $index => $mode) {
 			$kind = $plan->owned_inputs[$index] ?? null;
-			if ($kind === 'shared' || $kind === 'unique') {
+			if (in_array($kind, ['shared', 'unique', 'weak'], true)) {
 				$slot = $plan->places["p$index"];
 				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
 					. "  %owner.$index = load ptr, ptr %p$index\n"
@@ -182,8 +182,8 @@ IR;
 		}
 		$inputs = '';
 		foreach (array_reverse($this->function->task_frame->owned_inputs, true) as $index => $kind) {
-			if ($kind === 'shared' || $kind === 'unique') {
-				$inputs .= $this->reset_owner("%p$index", "%release.input.$index");
+			if (in_array($kind, ['shared', 'unique', 'weak'], true)) {
+				$inputs .= $this->reset_owner("%p$index", "%release.input.$index", weak: $kind === 'weak');
 			} else {
 				$ops = $kind === 'nullable_string' ? $this->nullable_ops($kind) : $this->text_ops();
 				$inputs .= "  call void $ops.drop(ptr %p$index)\n";

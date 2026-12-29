@@ -36,11 +36,11 @@ final class lowered_task_frame_plan
 			if ($mode !== ($type === 'nullable_string' ? 'snapshot' : 'value'))
 				throw new \RuntimeException('Private direct task requires owned value parameters');
 			if (in_array($type, ['string', 'nullable_string'], true)
-				|| (in_array($type, ['shared', 'unique'], true) && isset($body->signature->owner_payloads[$index]))) {
+				|| (in_array($type, ['shared', 'unique', 'weak'], true) && isset($body->signature->owner_payloads[$index]))) {
 				[$kind, $bytes] = match ($type) {
 					'string' => ['text', lowered_slot_layout::TEXT_WORDS * 8],
 					'nullable_string' => ['nullable_text', type_registry::NULLABLE_STORAGE[$type]['size']],
-					'shared', 'unique' => ['ptr', 8],
+					'shared', 'unique', 'weak' => ['ptr', 8],
 				};
 				$this->places["p$index"] = $this->add_slot($kind, 'owned_input', $bytes);
 				$this->owned_inputs[$index] = $type;
@@ -61,7 +61,7 @@ final class lowered_task_frame_plan
 			}
 			$kind = match ($place->type) {
 				'i64', 'u64', 'f64', 'pending' => 'i64',
-				'shared', 'unique', 'exception' => 'ptr',
+				'shared', 'unique', 'weak', 'exception' => 'ptr',
 				'string' => 'text',
 				'nullable_string' => 'nullable_text',
 				'ir_bool_text', 'result_int64', 'result_string' => $place->type,
@@ -69,7 +69,7 @@ final class lowered_task_frame_plan
 			};
 			$role = match ($place->type) {
 				'pending' => 'pending_failure',
-				'shared', 'unique', 'exception', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string' => 'owned_local',
+				'shared', 'unique', 'weak', 'exception', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string' => 'owned_local',
 				default => 'local',
 			};
 			$bytes = match ($kind) {

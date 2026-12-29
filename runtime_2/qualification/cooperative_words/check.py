@@ -109,7 +109,7 @@ def qualifier(stage, default_stage, work):
         reject(default_stage, work / 'protected', b'Unpublished async result: int64')
     for name, source, expected in [
         ('managed-result', 'async function reject():string {return "text";}', b'Unpublished async result: string'),
-        ('weak-capture', 'struct Item {public int $id;} async function reject(weak<Item> $value):int {return 1;}', b'Cooperative frames require an int, bool, float, string, nullable int, nullable bool, nullable float, nullable string, int-backed enum, shared record, or unique record value parameter'),
+        ('byte-capture', 'async function reject(byte $value):int {return 1;}', b'Cooperative frames require an int, bool, float, string, nullable int, nullable bool, nullable float, nullable string, int-backed enum, shared record, unique record, or weak record value parameter'),
         ('export', 'export async function reject():int {return 1;}', b'Expected individual function export'),
     ]:
         app = work / name
