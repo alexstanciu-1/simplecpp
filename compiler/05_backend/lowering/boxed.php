@@ -461,6 +461,7 @@ trait Lowered_Boxes
 		}
 		$append = $site instanceof ast_append_statement;
 		if ($type instanceof inline_box_type_definition && ($site instanceof ast_index_assignment || $site instanceof ast_field_assignment || $append
+			|| $site instanceof ast_update_statement
 			|| ($site instanceof ast_index_compound && ($site->box_calculation !== null || $site->operator === binary_operator::coalesce)))) {
 			$saved = [];
 			foreach (array_reverse($keys) as $key) {
@@ -470,23 +471,27 @@ trait Lowered_Boxes
 				$this->inline_box_conditional_store($site, $type, $kind, $place, $saved);
 				return;
 			}
-			$compound = $site instanceof ast_index_compound;
-			if ($compound) {
+			$requires_leaf = $site instanceof ast_index_compound || $site instanceof ast_update_statement;
+			if ($requires_leaf) {
 				$previous = $this->empty_box($kind);
 				$this->scoped(function () use ($place, $saved, $kind, $previous) {
 					$path = $this->inline_box_path($place, $saved, $kind);
 					$this->function->instructions[] = new lowered_inline_box_path_read($path, $previous);
 				});
-				$right = $this->boxed_input($type, $site->value, $site->conversion());
-				$value = $this->empty_box($kind);
-				$text = $site->box_calculation->text ? $this->string_literal_slot('') : null;
-				$this->function->instructions[] = new lowered_inline_box_calculation($site->box_calculation, $previous, $right, $value, $text);
+				if ($site instanceof ast_update_statement) {
+					$value = $this->inline_box_update($site, $kind, $previous);
+				} else {
+					$right = $this->boxed_input($type, $site->value, $site->conversion());
+					$value = $this->empty_box($kind);
+					$text = $site->box_calculation->text ? $this->string_literal_slot('') : null;
+					$this->function->instructions[] = new lowered_inline_box_calculation($site->box_calculation, $previous, $right, $value, $text);
+				}
 			} else {
 				$conversion = $site instanceof ast_field_assignment ? $site->conversion : $site->conversion();
 				$value = $this->boxed_input($type, $site->value, $conversion);
 			}
 			$path = $this->inline_box_path($place, $saved, $kind, $append);
-			$this->function->instructions[] = new lowered_inline_box_path_store($path, $value, $compound, append: $append);
+			$this->function->instructions[] = new lowered_inline_box_path_store($path, $value, $requires_leaf, append: $append);
 			return;
 		}
 		$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
@@ -586,9 +591,26 @@ trait Lowered_Boxes
 		$this->function->define(scalar_opcode::box_assign, [$slot, $result]);
 	}
 
+	/** An update is a same-kind scalar calculation with an exact increment operand. */
+	private function inline_box_update(ast_update_statement $site, builtin_drop $kind, scalar_place $previous): scalar_place
+	{
+		$operator = $site->operator === update_operator::increment ? binary_operator::add : binary_operator::subtract;
+		$one = $this->empty_box($kind);
+		$this->function->define(scalar_opcode::box_integer, [$one, 1]);
+		$result = $this->empty_box($kind);
+		$this->function->instructions[] = new lowered_inline_box_calculation(
+			new inline_box_compound_plan($operator, true, true, false), $previous, $one, $result, null);
+		return $result;
+	}
+
 	/** Compute before replacing one selected binding or an owned collection snapshot. */
 	private function box_step(ast_update_statement $site, boxed_type_definition $type, scalar_place $slot): void
 	{
+		if ($type instanceof inline_box_type_definition) {
+			$result = $this->inline_box_update($site, self::box_kind($type), $slot);
+			$this->function->define(scalar_opcode::box_assign, [$slot, $result]);
+			return;
+		}
 		$body = $type->lower_cpp_update($site->operator, 'target', $site->postfix) . ';';
 		$recipe = new cpp_inline_adapter('box_step_' . $site->operator->name,
 			[new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)], type_void::instance(),

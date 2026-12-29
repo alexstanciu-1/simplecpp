@@ -1,0 +1,38 @@
+
+function group_key():string { echo "G"; return "group"; }
+function leaf_key():string { echo "K"; return "leaf"; }
+function change(dynamic $d, dynamic $fresh):int { $d["group"] = $fresh; echo "R"; return 3; }
+function drop_key(dynamic $row):int { $row->remove("leaf"); echo "D"; return 2; }
+$d dynamic = [];
+$old dynamic = ["leaf" => 4];
+$fresh dynamic = ["leaf" => 99];
+$d["group"] = $old;
+$d->{group_key()}->{leaf_key()} += change($d, $fresh);
+echo (int)$old["leaf"], ":", (int)$fresh["leaf"], "|";
+if (cli_argc() === 2) { try { $d->{group_key()}->{leaf_key()} += drop_key($fresh); } finally { echo count($fresh); } }
+if (cli_argc() === 3) { $fresh->remove("leaf"); try { $d->{group_key()}->{leaf_key()} += drop_key($fresh); } finally { echo count($fresh); } }
+$d->{group_key()}[leaf_key()] ??= change($d, $fresh);
+$d->{group_key()}->{"next"} ??= 17;
+echo (int)$fresh["leaf"], ":", (int)$fresh["next"], "|";
+++$d[group_key()]->{leaf_key()};
+$d->{group_key()}->{leaf_key()}--;
+$fresh["float"] = 1.5;
+++$d->{group_key()}->{"float"};
+$local mixed = 8;
+++$local;
+echo (int)$fresh["leaf"], ":", (float)$fresh["float"], ":", (int)$local;
+class Holder { public dynamic $value; }
+function replace_holder(Holder &$owner, Holder $fresh): int {
+    echo "H";
+    $owner = $fresh;
+    return 2;
+}
+echo "|";
+$owner Holder = new Holder();
+$replacement Holder = new Holder();
+$prior = $owner;
+$owner->value = ["leaf" => 3];
+$replacement->value = ["leaf" => 81];
+$owner->value->{leaf_key()} += replace_holder($owner, $replacement);
+++$prior->value->{"leaf"};
+echo (int)$prior->value["leaf"], ":", (int)$owner->value["leaf"];

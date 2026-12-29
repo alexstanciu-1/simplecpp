@@ -383,9 +383,8 @@ final class Preparation
 				if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 					&& (!inline_box_type_definition::has_private_materialized()
 						|| ($statement->operator === binary_operator::coalesce && $source->flavor !== flavor::php)
-						|| $statement->target instanceof ast_computed_member_read
 						|| !$this->inline_box_write_place($prepared_root ?? $receiver))) {
-					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table compounds require an ordinary writable bracket path');
+					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table compounds require qualified local or instance-field storage');
 				}
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
 					&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
@@ -2212,7 +2211,12 @@ final class Preparation
 	{
 		if ($statement instanceof ast_index_update) {
 			$root = $this->prepare_index_mutation($statement);
-			$this->retain_member_place($statement->target->receiver);
+			$receiver = $statement->target->receiver;
+			if ($receiver->member_type() instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
+				&& !$this->inline_box_write_place($root ?? $receiver)) {
+				throw new diagnostic($statement->source(), $statement->byte_start(), 'Private boxed table updates require qualified local or instance-field storage');
+			}
+			$this->retain_member_place($receiver);
 			if (!$statement->store_call && !($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Indexed updates require a mutable collection');
 			}

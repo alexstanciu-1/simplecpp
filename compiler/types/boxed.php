@@ -705,6 +705,12 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return false;
 	}
 
+	public function supports_update(update_operator $operator): bool
+	{
+		return self::has_private_packed_history() && (type_registry::integer()->supports_update($operator)
+			|| type_float64::instance()->supports_update($operator));
+	}
+
 	public function unary_result(unary_operator $operator): ?type_definition
 	{
 		return self::has_private_packed_history() ? parent::unary_result($operator) : null;
