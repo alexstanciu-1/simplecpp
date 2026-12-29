@@ -1727,13 +1727,22 @@ final class Authored_Roles
 				const_reference_mask: 7, synchronous_reader: true);
 			$operations['php:func:str_replace_first'] = [$source, $replace_first];
 		}
-		$search_folded = $roles['php:func:stristr'];
-		if (array_any($search_folded, static fn($name) => isset($package->exports['func:fields\\' . $name]))) {
-			$sentinel = library_value::sentinel_text->canonical(runtime_2: true);
-			$source = new runtime_function('stristr', [$text, $text, type_bool::instance()], $sentinel, 'fields.stristr', '',
+		$sentinel = library_value::sentinel_text->canonical(runtime_2: true);
+		foreach (['stristr', 'strstr', 'strchr', 'strrchr'] as $name) {
+			$key = 'php:func:' . $name;
+			$search = $roles[$key];
+			if (!array_any($search, static fn($export) => isset($package->exports['func:fields\\' . $export]))) continue;
+			$source = new runtime_function($name, [$text, $text, type_bool::instance()], $sentinel, 'fields.' . $name, '',
 				required_parameters: 2, const_reference_mask: 3, parameter_names: ['haystack', 'needle', 'before_needle'],
 				synchronous_reader: true);
-			$operations['php:func:stristr'] = [$source, $search_folded];
+			$operations[$key] = [$source, $search];
+		}
+		$byte_set = $roles['php:func:strpbrk'];
+		$has_byte_set = isset($package->exports['func:fields\\' . $byte_set[0]]);
+		if ($has_byte_set) {
+			$source = new runtime_function('strpbrk', [$text, $text], $sentinel, 'fields.strpbrk', '',
+				const_reference_mask: 3, parameter_names: ['string', 'characters'], synchronous_reader: true);
+			$operations['php:func:strpbrk'] = [$source, $byte_set];
 		}
 		$invalid = new \RuntimeException('Incompatible Runtime 2 fields exports');
 		$services = $package->services ?? [];
@@ -1741,7 +1750,7 @@ final class Authored_Roles
 		if ($package->records || array_any($package->exports, static fn($export) => !$export instanceof library_function)
 			|| !isset($package->providers['collections'])
 			|| !in_array('canonical-string', $services, true)
-			|| in_array('authored-root-throw', $services, true) !== ($decrement_export instanceof library_function || $has_html || $has_byte_search)
+			|| in_array('authored-root-throw', $services, true) !== ($decrement_export instanceof library_function || $has_html || $has_byte_search || $has_byte_set)
 			|| ($decrement_export instanceof library_function && $decrement_export->parameter_names !== ['string'])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $key => [$source, $names]) {

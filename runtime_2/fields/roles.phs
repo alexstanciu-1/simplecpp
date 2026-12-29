@@ -239,10 +239,14 @@ export function replace_one_php(const string &$pattern, const string &$replaceme
     return substr_replace($input, $replacement, $position, $width);
 }
 
+function match_slice(const string &$haystack, int $position, bool $before_needle): string {
+    return $before_needle ? substr($haystack, 0, $position) : substr($haystack, $position);
+}
+
 export function substring_part_folded(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
     $position = 0;
     if (!(take($position) = stripos($haystack, $needle))) { return false_sentinel; }
-    return $before_needle ? substr($haystack, 0, $position) : substr($haystack, $position);
+    return match_slice($haystack, $position, $before_needle);
 }
 
 export function substring_tail_folded(const string &$haystack, const string &$needle): result_or_false<string> {
@@ -270,4 +274,34 @@ export function fingerprint_hex(const string &$input): string {
         $hex[$index] = $digits[($word >> $shift) & 15];
     }
     return move($hex);
+}
+
+export function substring_part(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
+    $position = 0;
+    if (!(take($position) = strpos($haystack, $needle))) { return false_sentinel; }
+    return match_slice($haystack, $position, $before_needle);
+}
+
+export function substring_tail(const string &$haystack, const string &$needle): result_or_false<string> {
+    return substring_part($haystack, $needle, false);
+}
+
+export function last_byte_part(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
+    $first = strlen($needle) === 0 ? "\0" : substr($needle, 0, 1);
+    $position = 0;
+    if (!(take($position) = strrpos($haystack, $first))) { return false_sentinel; }
+    return match_slice($haystack, $position, $before_needle);
+}
+
+export function last_byte_tail(const string &$haystack, const string &$needle): result_or_false<string> {
+    return last_byte_part($haystack, $needle, false);
+}
+
+export function byte_set_tail(const string &$string, const string &$characters): result_or_false<string> {
+    if (strlen($characters) === 0) {
+        throw \runtime_fields_value_error("strpbrk(): characters must be non-empty");
+    }
+    $position = strcspn($string, $characters);
+    if ($position === strlen($string)) { return false_sentinel; }
+    return substr($string, $position);
 }
