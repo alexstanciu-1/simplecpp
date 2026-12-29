@@ -822,7 +822,7 @@ final class lowered_generator
 			&& ($source->type_def() === $this->yield_type || ($text_projection && $source->type_def() === type_string::instance()))
 			&& self::owner_field($source)
 			&& ($this->reads_captured_receiver($source->receiver, $capture)
-				|| ($this->contract->capture_types === ['unique'] && $source->receiver instanceof ast_name_expression
+				|| ($this->contract->capture_type === 'unique' && $source->receiver instanceof ast_name_expression
 					&& ($binding = $source->receiver->local_binding()) !== null
 					&& self::unique_frame_local($this->owner_slots[spl_object_id($binding)] ?? null)));
 		$weak_lock_value = $this->contract->shared_lock_yield && $kind === builtin_drop::shared
@@ -834,9 +834,12 @@ final class lowered_generator
 				|| ($this->contract->shared_text_fields && Scalar_Function_Lowering::string_field_mutation($write)))
 			&& $write->target instanceof ast_field_expression && self::owner_field($write->target)
 			&& $this->reads_captured_receiver($write->target->receiver, $capture);
-		$moves_unique_capture = $this->contract->owned_word_capture && $this->contract->key_type === 'string'
-			&& $capture?->type_def() instanceof unique_record_type_definition && $source instanceof ast_call_expression
-			&& $source->type_def() === type_int64::instance() && $this->moves_unique_capture($source, $capture);
+		$moves_unique_capture = $this->contract->owned_word_capture && $capture?->type_def() instanceof unique_record_type_definition
+			&& $source instanceof ast_call_expression && (
+				($this->contract->key_type === 'string' && $source->type_def() === type_int64::instance())
+				|| ($this->contract->capture_types === ['unique', 'i64'] && $kind === builtin_drop::unique
+					&& $source->type_def() === $capture->type_def())
+			) && $this->moves_unique_capture($source, $capture);
 		$selects_weak_owner = $kind === builtin_drop::weak && $source instanceof ast_match_expression
 			&& $source->type_def() === $this->yield_type;
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
@@ -1663,17 +1666,21 @@ final class lowered_generator
 		return true;
 	}
 
-	/** A unique capture moves between at most two controlled local owner slots. */
+	/** Qualify controlled unique locals and the packed fallible replacement call. */
 	private function fits_unique_locals_frame(): bool
 	{
-		if ($this->contract->value_type !== 'i64' || $this->owner_count() > 2 || $this->word_count()
-			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		$computed_replacement = $this->contract->capture_types === ['unique', 'i64'];
+		if ($this->contract->value_type !== 'i64' || $this->owner_count() > ($computed_replacement ? 1 : 2)
+			|| $this->word_count() !== (int)$computed_replacement || $this->text_count() || $this->has_handles()
+			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if (self::unique_frame_local($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
-			if ($step instanceof generator_owner_write && $this->fits_unique_frame_write($step)) continue;
+			if ($step instanceof generator_owner_write && $this->fits_unique_frame_write($step, $computed_replacement)) continue;
+			if ($computed_replacement && $step instanceof generator_word_write
+				&& self::scalar_local_slot($step->slot) && self::scalar_local_word($step->value)) continue;
 			if ($step instanceof generator_operation && $step->owner_field_read && !$step->signature->void
 				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === ['unique']
 				&& $step->signature->output === 'i64'
@@ -1686,7 +1693,7 @@ final class lowered_generator
 	}
 
 	/** A move consumes an existing slot; construction commits only on success. */
-	private function fits_unique_frame_write(generator_owner_write $step): bool
+	private function fits_unique_frame_write(generator_owner_write $step, bool $computed_replacement): bool
 	{
 		$target = $step->target;
 		$active = $step->activate;
@@ -1694,9 +1701,26 @@ final class lowered_generator
 		if ($active !== null && ($target === null || ($this->locals[$active - 1] ?? null) !== $target)) return false;
 		$source = $step->source;
 		if ($source === null) return true;
-		if ($source instanceof generator_operation) return !$source->arguments && $source->signature->owner_result()
-			&& $source->signature->output === 'unique';
+		if ($source instanceof generator_operation) {
+			if (!$source->signature->owner_result() || $source->signature->output !== 'unique') return false;
+			return !$source->arguments || ($computed_replacement && $target !== null && $active === null
+				&& self::fits_unique_frame_call($source));
+		}
 		return !$source->require && ($source->slot === null || self::unique_frame_local($source->slot));
+	}
+
+	/** A fallible move call binds the packed capture and its signed operands by address. */
+	private static function fits_unique_frame_call(generator_operation $operation): bool
+	{
+		if (!$operation->moves_unique_capture || $operation->signature->inputs !== ['place', 'place', 'place']) return false;
+		$owner = $captured_word = $local_word = false;
+		foreach ($operation->arguments as $argument) {
+			if ($argument instanceof generator_owner_slot && $argument->parameter && $argument->kind === builtin_drop::unique) $owner = true;
+			elseif ($argument instanceof generator_word_slot && $argument->parameter && $argument->storage === 'i64') $captured_word = true;
+			elseif (self::scalar_local_slot($argument)) $local_word = true;
+			else return false;
+		}
+		return $owner && $captured_word && $local_word;
 	}
 
 	/** Resume a bounded checked field read with the optional captured word. */
@@ -1704,7 +1728,7 @@ final class lowered_generator
 	{
 		if ($this->contract->key_type !== null) return $this->fits_keyed_unique_capture_frame();
 		$captures = $this->contract->capture_types;
-		if ($captures === ['unique'] && $this->owner_count()) return $this->fits_unique_locals_frame();
+		if ($this->contract->capture_type === 'unique' && $this->owner_count()) return $this->fits_unique_locals_frame();
 		$supported = match ($this->contract->value_type) {
 			'i64' => in_array($captures, [['unique'], ['unique', 'i64'], ['shared'], ['weak']], true),
 			'u8' => $captures === ['shared'],

@@ -1,0 +1,7 @@
+if (cli_argc() === 1) { return check_frame_computed_call(); }
+$source = computed_frame_owner();
+$cursor = frame_call_values(move($source), 3);
+if (cli_argc() === 2) { echo "unopened|"; return 0; }
+foreach ($cursor as $id) { echo "first ", $id, "|"; break; }
+echo "abandon|";
+return 0;
