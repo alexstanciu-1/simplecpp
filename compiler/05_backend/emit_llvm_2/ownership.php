@@ -30,6 +30,7 @@ trait Llvm2_Ownership
 		$kind = $layout->fields[$field];
 		if (isset($layout->root_exception_fields[$field]) || ($layout->checked_result_service !== null && $field === 'error')) return 'ptr';
 		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
+		if (isset(type_registry::BOXED_STORAGE[$kind])) return $this->inline_box_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
 			'shared', 'weak', 'unique', 'method' => 'ptr',
@@ -371,6 +372,9 @@ IR;
 			} elseif (isset(type_registry::NULLABLE_STORAGE[$kind])) {
 				$ops = $this->nullable_ops($kind);
 				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
+			} elseif (isset(type_registry::BOXED_STORAGE[$kind])) {
+				$this->private_boxed_tables();
+				$text .= "  call void @boxed.reset(ptr %slot.$i)\n";
 			} elseif ($kind === 'shared' || isset($layout->root_exception_fields[$field])) {
 				$text .= $this->reset_owner("%slot.$i", "%child.$i");
 			} elseif ($kind === 'weak') {

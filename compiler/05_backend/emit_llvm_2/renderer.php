@@ -958,6 +958,10 @@ final class Llvm2_Renderer
 			return $this->text_operation($step, $id);
 		if ($step instanceof lowered_record_begin) return '';
 		if ($step instanceof lowered_record_reset) return $this->cleanup_actions([$step->cleanup]);
+		if ($step instanceof lowered_member_init && isset(type_registry::BOXED_STORAGE[$step->slot->type])) {
+			$type = $this->inline_box_type($step->slot->type);
+			return "  store $type zeroinitializer, ptr %{$step->slot->name}\n";
+		}
 		if ($step instanceof lowered_member_init && $step->element !== null) {
 			if ($step->slot->sparse) return "  store " . self::SPARSE . " zeroinitializer, ptr %{$step->slot->name}\n";
 			$ops = $this->buffer_ops($step->element);

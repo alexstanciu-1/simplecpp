@@ -106,3 +106,13 @@ The detached installed Debug and Release witness compares seven traces with nati
 Run the installed and counted allocation witness with `runtime_2/qualification/boxed_json/clear_check.py`.
 
 ASan, LSan, and UBSan found zero live blocks after all 36 acquisition denials across the C++ and JS witnesses. In each flavor, the last of ten mixed allocation sites is the detach attempted by clear. Its failure leaves both prior values visible in finally. The dynamic clear adds zero acquisitions to its eight-allocation setup.
+
+## Boxed instance fields
+
+The opt-in materialized profile admits `mixed` and `dynamic` instance fields in ordinary records and classes. Both use the existing 24-byte, 8-aligned boxed slot. Preparation marks their enclosing value records managed without granting boxed Element or carrier evidence. LLVM 2 emits the same type as local boxes, initializes inactive fields to canonical null and uses the existing boxed reset for heap member cleanup. Prepared whole-field assignment and record copy use the common box assignment and ownership operations.
+
+The installed PHP-flavor witness covers null-defaulted classes, explicit data-record inputs and constructor assignment, a boxed field returned after its object dies, mixed detachment, dynamic alias mutation and rebinding. It checks cross-unit record replacement, a checked RHS failure preserving the prior field, and a field-layout edit, source deletion and recovery against a fresh build. Debug and Release match native preview. Prior v4 and materialized archive pins retain their exact values. The native lowered comparison rejects declaration initializers on boxed instance fields, including `= null`. Indexed mutation on a boxed field still needs the prepared holder/key path and remains separately gated. Static properties and globals keep their existing admission.
+
+Run the installed and counted allocation witness with `runtime_2/qualification/boxed_json/instance_field_check.py`.
+
+ASan, LSan, and UBSan report zero live blocks after 13 record and 9 constructor acquisition denials. Two record-copy failures preserve the old mixed field, dynamic field and label. Failure to allocate a replacement object and failure to initialize its later text member both preserve the prior owner. The prior authored destructor runs once and an incomplete replacement has no authored destructor call. The unchanged larger boxed-records preview witness now reaches record Element admission at its first vector declaration and the existing PHP keyed literal restriction.

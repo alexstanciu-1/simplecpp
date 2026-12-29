@@ -1,0 +1,37 @@
+data struct BoxRow {
+    public mixed $value;
+    public dynamic $shared;
+    public string $label;
+}
+
+class EmptyBoxes {
+    public mixed $value;
+    public dynamic $shared;
+}
+
+class OwnedBoxes {
+    public mixed $value;
+    public dynamic $shared;
+    public int $id;
+    public function __construct(mixed $value, dynamic $shared, int $id) {
+        $this->value=$value;
+        $this->shared=$shared;
+        $this->id=$id;
+    }
+    public function __destruct() { echo "drop:",$this->id,"|"; }
+}
+
+function make_row(mixed $value, dynamic $shared, string $label): BoxRow {
+    return {value:$value,shared:$shared,label:$label};
+}
+
+function replace_row(BoxRow &$target, BoxRow $source): void { $target=$source; }
+
+function replace_box(BoxRow &$target, mixed $next): void { $target->value=$next; }
+
+function heap_snapshot():mixed {
+    $value mixed="a heap text that outlives its enclosing class";
+    $shared dynamic=null;
+    $owner=new OwnedBoxes($value,$shared,7);
+    return $owner->value;
+}

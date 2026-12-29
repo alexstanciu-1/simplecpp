@@ -548,10 +548,10 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return 0;
 	}
 
-	/** A complete local binding supplies neither Element lifecycle evidence nor carrier storage. */
+	/** A qualified field needs managed record lifetime without supplying Element or carrier evidence. */
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE;
+		return Value_Storage::STORABLE | ($this->supports_instance_field() ? Value_Storage::MANAGED : 0);
 	}
 
 	public function supports_generic_binding(): bool
@@ -640,7 +640,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function supports_instance_field(): bool
 	{
-		return false;
+		return self::has_private_materialized();
 	}
 
 	public function supports_static_property(): bool
