@@ -1669,10 +1669,23 @@ On `c22b7e716`, inline JSON documents and parse diagnostics use their
 existing inert defaults. Each default reader gets fresh state from the
 verified factory. Copies retain the reader's shared state. The focused
 installed Debug and Release outputs matched native preview, and twelve
-worker allocation denials preserved the prior destination with zero live
-blocks. The unchanged composite prepares through the field declarations and
-reports `Unknown function: hex2bin` at `document.phs:307:76`.
+allocation denials preserved the prior destination with zero live blocks.
 [Inline field qualifier](../../../runtime_2/qualification/json_document/inline_fields/check.py)
+
+On `7ce08b587`, PHP `hex2bin` uses the ordinary fields archive and the existing
+falseable text result. Installed Core and packed modes match native for all
+256 byte values, mixed case, empty input and invalid text. Existing fields
+archives keep their earlier roles. The focused run passes 478 allocation
+denials with zero live blocks.
+[Hex decoder qualifier](../../../runtime_2/qualification/fields/hex2bin_check.py)
+
+On `db37a3417`, common lowering copies a staged plain record into its
+parent field through the existing field actions. The unchanged composite
+now matches native's default and failed-document traces, and all three
+publication cases match PHP. Both installed builds link the verified JSON,
+document, reader and fields generations with no application C++ or fallback.
+The legacy class-marker syntax still reports the migration diagnostic.
+[Frozen JSON qualifier](../../../runtime_2/qualification/json_document/check_frozen.py)
 
 On `219bbefdd`, a qualified by-value lexical regex renderer supplies its
 already evaluated captures to the existing owned archive binding.
@@ -1699,6 +1712,34 @@ and admits vector and hash segment grants. LLVM 2 emits a zero-sized
 aggregate and rejects both parameter families. The one-byte record control
 passes with the canonical descriptor and typed worker projection.
 [Empty record stride evidence](../runtime_2_worker_inline_record_parity.md#empty-record-stride-evidence-on-f22a668dd)
+
+On `cb258d2b5`, writable vector segments accept whole-slot replacement for
+plain inline records. The test copies a nested record in one checked load and
+store, confirms self-copy, and preserves the prior result and row on bounds
+and alias rejection. Both wait policies match the field-copy oracle.
+[Record replacement qualifier](../../../runtime_2/qualification/workers_threaded/check_record_replacement.py)
+
+On `b53f3d1c9`, the boxed installation qualifier includes the ambient query
+and form archives in its catalog and link checks. Installed source and
+detached ordinary library consumers exercise mixed copy-on-write, form
+decoding and query encoding after the producer sources are removed.
+[Boxed SDK qualifier](../../../runtime_2/qualification/boxed_json/sdk_check.py)
+
+On `eb6eab715`, `stage.sh SDK --boxed-sdk --wide` publishes the twelve
+selected modules before installing the SDK directory. The explicit option
+uses the existing packed ABI and also accepts `--cooperative-async`. In the
+worker's relocated installation the unchanged Wide witness and the boxed
+copy-on-write and alias checks pass in Debug and Release. A late host
+dependency failure leaves the requested destination absent.
+[Wide SDK qualifier](../../../runtime_2/qualification/wide_selection/check.py)
+
+On `79b081ad7`, the installed compiler extracts the exact verified
+`result<file_stamp>` in an explicit cast. The caller evaluates the path once
+and observes its prior stamp in `finally` on a failed lookup. The focused
+success and failure traces match both native previews and installed Debug
+and Release. The unchanged Core/filesystem composite now reports missing
+collection filter and scalar text operations after preparing the stamp cast.
+[Stamp cast qualifier](../../../runtime_2/qualification/filesystem_stamp_cast/check.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
