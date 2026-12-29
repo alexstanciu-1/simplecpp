@@ -347,12 +347,19 @@ IR;
 
 	private function output_guard(string $valid): string
 	{
-		if (Llvm2_Target::buffered_stdout()) return $this->guard($valid, 'echo: stdout write failed');
+		[$message, $diagnostic] = $this->output_failure();
+		return $this->guard($valid, $message, $diagnostic);
+	}
+
+	/** @return array{string,?int} Diagnostic for the selected stdout sink. */
+	private function output_failure(): array
+	{
+		$message = 'echo: stdout write failed';
+		if (Llvm2_Target::buffered_stdout()) return [$message, null];
 		if ($this->requirements->provides(Runtime_Requirements::IO_STDIO)) {
-			$message = 'echo: stdout write failed';
-			return $this->guard($valid, $message, Llvm2_Target::io_stdio_output_diagnostic()[$message]);
+			return [$message, Llvm2_Target::io_stdio_output_diagnostic()[$message]];
 		}
-		return $this->guard($valid, 'output_failed');
+		return ['output_failed', null];
 	}
 
 	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string

@@ -113,9 +113,10 @@ trait Llvm2_Failures
 	/** @var list<string> */
 	private array $unhandled = [];
 
-	private static function diagnostic(string $message): string
+	private static function diagnostic(string $message, ?int $extension_code = null): string
 	{
-		$code = Llvm2_Target::facts()['diagnostics'][$message] ?? Llvm2_Target::boxed_json_diagnostics()[$message] ?? throw new \LogicException($message);
+		$code = $extension_code ?? Llvm2_Target::facts()['diagnostics'][$message]
+			?? Llvm2_Target::boxed_json_diagnostics()[$message] ?? throw new \LogicException($message);
 		return (string)(($code << 2) | 3);
 	}
 
@@ -165,7 +166,7 @@ IR;
 	private function guard(string $valid, string $message, ?int $extension_code = null): string
 	{
 		$id = 'check.' . $this->next++;
-		$state = $extension_code === null ? self::diagnostic($message) : (string)(($extension_code << 2) | 3);
+		$state = self::diagnostic($message, $extension_code);
 		return "  br i1 $valid, label %$id.ok, label %$id.fail\n$id.fail:\n"
 			. $this->propagate($state) . "$id.ok:\n";
 	}

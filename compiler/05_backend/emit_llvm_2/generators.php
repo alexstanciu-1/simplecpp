@@ -393,7 +393,8 @@ IR;
 		$this->output_helper();
 		$bytes = $this->literal($step->bytes);
 		$length = strlen($step->bytes);
-		$error = self::diagnostic($this->output_error());
+		[$message, $diagnostic] = $this->output_failure();
+		$error = self::diagnostic($message, $diagnostic);
 		return "  %written.$id = call i1 @output(ptr $bytes, i64 $length)\n"
 			. "  br i1 %written.$id, label %output.ok.$id, label %output.fail.$id\noutput.fail.$id:\n"
 			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
