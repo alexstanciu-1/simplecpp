@@ -74,9 +74,19 @@ def qualification(preview, work, sanitize):
     implicit = '$items vector<int>=[1]; $box mixed=$items;'
     denies(sdk, app(work, 'implicit-vector', implicit, {}), b'Unsupported boxing into mixed')
     bad = '$items vector<int16>=[]; $box mixed=(mixed)$items;'
-    denies(sdk, app(work, 'narrow-vector', bad, {'runtime': {'modules': ['numeric']}}), b'Unsupported boxing into mixed')
-    bad = 'data struct Item {public int $id;} $items vector<Item>=[]; $box mixed=(mixed)$items;'
-    denies(sdk, app(work, 'record-vector', bad, {}), b'Unsupported boxing into mixed')
+    denies(sdk, app(work, 'narrow-vector', bad, {'runtime': {'modules': ['numeric']}}),
+           b'Cannot export element type int16 to mixed')
+    record_vector = app(work, 'record-vector', '''
+data struct Item { public int $id; }
+$item Item = {id: 17};
+$items vector<Item> = [$item];
+$box mixed = (mixed)$items;
+$items->clear();
+echo count($box), ":", (int)$box[0]["id"];
+''', {})
+    for options in ([], ['--release']):
+        result = check.run([sdk/'scpp', 'run', record_vector, *options])
+        assert (result.stdout, result.stderr) == (b'1:17', b''), result
     for name, profile in [('v4', 'private-boxed-json-proof-v1'), ('v5', 'private-boxed-materialized-proof-v1')]:
         prior = work/name
         check.run([*stage, prior])
