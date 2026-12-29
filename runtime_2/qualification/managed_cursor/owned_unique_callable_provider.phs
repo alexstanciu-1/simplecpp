@@ -1,0 +1,22 @@
+function unique_failure(): function<unique<CapturedOwner>(unique<CapturedOwner>)> {
+    $take function<unique<CapturedOwner>(unique<CapturedOwner>)> = function($owner): unique<CapturedOwner> {
+        $held = move($owner);
+        echo "fail ", $held->n, "|";
+        throw new Exception("unique call failed");
+    };
+    return $take;
+}
+
+function unique_failure_before(): function<unique<CapturedOwner>(unique<CapturedOwner>)> {
+    $take function<unique<CapturedOwner>(unique<CapturedOwner>)> = function($owner): unique<CapturedOwner> {
+        echo "fail ", $owner->n, "|";
+        throw new Exception("unique call failed");
+    };
+    return $take;
+}
+
+function unique_private_control(): int {
+    $local unique<CapturedOwner> = new CapturedOwner();
+    $local->n = 77;
+    return $local->n;
+}

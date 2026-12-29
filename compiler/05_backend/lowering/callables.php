@@ -616,6 +616,13 @@ trait Lowered_Closures
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
+	/** A consuming unique callable uses the same controlled payload at input and result. */
+	private function owned_unique_transfer(callback_type_definition $signature): bool
+	{
+		return $signature->result instanceof unique_record_type_definition && $signature->inputs === [$signature->result]
+			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null && $signature->variadic_slot === null;
+	}
+
 	/** Copy one weak observer into an escaping query without retaining its strong owner. */
 	private function owned_weak_query(ast_lambda_expression $expression): bool
 	{
@@ -629,9 +636,10 @@ trait Lowered_Closures
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize, ?lowered_closure $lexical = null): void
 	{
 		$type = $e->type_def();
-		$capture_free_weak = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
-			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults && $this->owned_weak_predicate($type->signature);
-		$capture_free = $capture_free_weak || $this->capture_free_collection_callable($e);
+		$capture_free_owner = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
+			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
+			&& ($this->owned_weak_predicate($type->signature) || $this->owned_unique_transfer($type->signature));
+		$capture_free = $capture_free_owner || $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
 		$word_mapper = $this->owned_word_mapper($e);
 		$managed_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
@@ -651,7 +659,8 @@ trait Lowered_Closures
 			$this->register_callback_layouts($e->type_def()->signature);
 			$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, false,
 				$contract->parameter_types + [count($contract->inputs) => $header->name], $contract->output,
-				owner_payloads: $contract->owner_payloads, record_result: $contract->record_result, synchronous_named_callable: true);
+				owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload,
+				record_result: $contract->record_result, synchronous_named_callable: true);
 			$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
 			$this->bind_capture_free_callable($slot, $worker->closure_body($e, $entry, $header, $header), $header, $initialize);
 			return;
