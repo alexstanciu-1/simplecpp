@@ -404,3 +404,41 @@ The current native preview frontend denies named calls through its preg_filter
 overload group. The measured preview also requires an explicit payload cast
 when a mixed result carrier is used as the grep subject. This preserves current
 source admission while the broader wording in the grep contract is reviewed.
+
+## Application activation on the composed Core and Wide SDKs
+
+The focused WSL replay at `a104ba23a` used the installed Core and
+compiler-equivalent Wide SDKs. Core is staged with
+`--boxed-sdk --cooperative-async`. Wide adds `--wide`. Both installs
+select the same generated compiler fundamentals and cooperative archive.
+The applications use the ordinary `scpp run` with a clean host environment.
+The pure and combined manifests specify the application name, entry and
+source list. They omit runtime grants and `general_api`.
+
+| Control | Core and Wide, Debug and Release |
+| --- | --- |
+| PHP `mixed` copy-on-write and `dynamic` alias mutation | Output `7:19:23:23`. No scheduler dependency. |
+| Same boxed operations with cross-unit `await` and `async_wait` | Output `7:19:23:23:42`. The built program executes one observed `clock_nanosleep`. |
+| PHP `json_encode` of a boxed value | The ordinary `runtime::json` grant enables the call. |
+| General `json_decode_mixed` | The ordinary `runtime::json` grant and `general_api: true` enable the call. |
+| Request either `runtime::boxed` or `runtime::async` | The manifest loader rejects the unknown submodule. |
+
+The combined fixture's LLVM manifest names scheduler publication
+`3646a83014d09add3bb0ef2ac51f0320f22f3f52cb20b6655f1b373a9dc125b2`
+and archive `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+The other controls link no scheduler archive. The application receipts
+contain LLVM units and selected SDK archives without C++ application
+units or adapters. The selected Core catalog is
+`ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`.
+The selected Wide catalog is
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+
+These controls locate boxed and cooperative activation in the installed
+SDK profile. Source API selection and ordinary module dependencies
+continue to follow the application manifest. The
+[open H03 frame and delivery gaps](v0.2_release/runtime_2_h03_suspension_gaps.md)
+remain capability work. This check leaves installer and release defaults
+alone.
+
+[Replay log](/tmp/scpp-r2-app-private-activation.WDbomJUR/replay-final.log) ·
+[Command receipts](/tmp/scpp-r2-app-private-activation.WDbomJUR/replay-final/commands.json)

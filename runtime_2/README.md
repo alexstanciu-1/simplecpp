@@ -125,8 +125,10 @@ bash runtime_2/stage.sh "$stage" --cooperative-async
 ```
 
 The installer publishes the compiler catalog, canonical text, and the verified
-authored scheduler before publishing the directory. Existing source and manifests
-use the SDK's async capability without a runtime submodule. Add
+authored scheduler before publishing the directory. A normal app manifest
+with an entry and its source list can use supported `async`, `await`,
+`async_wait`, and `async_sleep_ms` through that launcher. The installer
+selects the scheduler for the SDK. There is no `runtime::async` submodule. Add
 `--profile=private-boxed-string-keys-v2` after `--cooperative-async` to compose that
 catalog in the same SDK. Use `--boxed-sdk --cooperative-async` to install the
 packed-history catalog and its boxed modules with the scheduler. Builds link
@@ -960,10 +962,15 @@ bash runtime_2/stage.sh "$sdk" --boxed-sdk
 "$sdk/scpp" run /path/to/project
 ```
 
-This selects the existing packed-history value ABI. The installation includes
-canonical text, JSON, the demand-loaded nominal JSON companion, filesystem, and
-fields. Projects use their existing `runtime::json` and `runtime::filesystem`
-manifest entries. Nominal decoding needs only the `json` grant. Fields follow
+This selects the existing packed-history value ABI for ordinary `mixed` and
+`dynamic` source operations. A plain PHP application uses those types through
+the selected launcher. There is no `runtime::boxed` submodule. The installation
+includes canonical text, JSON, the demand-loaded nominal JSON companion,
+filesystem, and fields. Projects use their existing `runtime::json` and
+`runtime::filesystem` manifest entries. The PHP `json_encode` operation uses
+the `json` grant. General API names such as `json_decode_mixed` also use the
+ordinary `general_api: true` manifest setting. Nominal decoding needs only the
+`json` grant. Fields follow
 the existing installed default grant. For ordinary archives, use the same
 installation to build the provider and consume its detached package. Earlier
 explicit boxed profiles retain their own ABI and publication commands.
