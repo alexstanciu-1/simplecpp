@@ -513,7 +513,8 @@ final class record_type_definition extends inheritable_type_definition implement
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
 					if ($field->initializer === null && !$this->declaration->is_restricted_union) {
-						$inert_default = Library_Inline_Record::installed_json_parse_diagnostic($type, $availability);
+						$inert_default = Library_Inline_Record::installed_json_parse_diagnostic($type, $availability)
+							|| Library_Inline_Record::installed_fcgi_request_default($type, $availability);
 						$default_factory = $availability->json_pull_reader_default($type);
 					}
 					if (!isset($field_inputs[$field->short_name]) && !$type->requires_constructor_inputs()) $constructor?->require_access($this->declaration, $field->type_reference);

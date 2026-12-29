@@ -183,10 +183,22 @@ final class Library_Inline_Record
 	/** Match the consumer's declaration to the exact installed diagnostic carrier. */
 	public static function installed_json_parse_diagnostic(record_type_definition $type, type_availability $availability): bool
 	{
-		if ($type->name !== self::JSON_PARSE_ERROR || ($availability->records[self::JSON_PARSE_ERROR] ?? null)
-			!== ['runtime-json-document', self::JSON_PARSE_ERROR_HEADER]) return false;
-		$record = $availability->nominal_headers[self::JSON_PARSE_ERROR]->declaration_nodes[0] ?? null;
-		return $record === $type->declaration;
+		return $type->name === self::JSON_PARSE_ERROR
+			&& self::matches_installed($type, $availability, 'runtime-json-document', self::JSON_PARSE_ERROR_HEADER);
+	}
+
+	/** The inert FastCGI snapshot has four empty texts and two empty header vectors. */
+	public static function installed_fcgi_request_default(record_type_definition $type, type_availability $availability): bool
+	{
+		return $type->name === self::FCGI_REQUEST
+			&& self::matches_installed($type, $availability, 'runtime-fcgi', self::FCGI_REQUEST_HEADER);
+	}
+
+	/** @param array<string,mixed> $header */
+	private static function matches_installed(record_type_definition $type, type_availability $availability, string $owner, array $header): bool
+	{
+		return ($availability->records[$type->name] ?? null) === [$owner, $header]
+			&& ($availability->nominal_headers[$type->name]->declaration_nodes[0] ?? null) === $type->declaration;
 	}
 
 	private static function json_sequence_stage(?string $module, string $name): bool

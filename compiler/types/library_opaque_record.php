@@ -75,6 +75,7 @@ final class Library_Opaque_Record
 		return match ($type->declaration->archive_owner) {
 			'runtime-json-document' => in_array($type->name, ['json_document', 'json_node'], true),
 			'runtime-process' => $type->name === 'fragment_session',
+			'runtime-fcgi' => in_array($type->name, ['fcgi_listener', 'fcgi_exchange'], true),
 			default => false,
 		};
 	}
