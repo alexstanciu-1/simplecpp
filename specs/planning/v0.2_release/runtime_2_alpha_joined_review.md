@@ -3787,6 +3787,34 @@ Both passes preserved the supplied SDK inputs.
 · [E04 artifact and boundary evidence](/tmp/scpp-r2-9044-e04.eL9boRVc/artifact-check.json)
 · [H02 row](/tmp/scpp-r2-h02-9044.nlmC1RSa/replay/report.json)
 
+### Terminal G03 and G04 results at `9044e2864`
+
+The 24-worker dev002 run completed all 10,116 G03 observations.
+In each mode, 4,474 of 4,486 individuals and 569 of 572 grouped
+programs matched. The remaining three groups contain the same 12
+failing receiver-comparison cases. The failures share the scratch
+budget diagnostic. The matched subset emitted 5,728 planned shared
+bodies in each mode with zero concrete plans. Its shared projection
+digest covers the 4,474 matching source cases per mode.
+[G03 terminal receipts](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/evidence/g03-complete)
+
+G04 passed all 116 observations, including 64 expected rejections
+and 52 positive neighbor executions across Debug and Release. The
+original G05 receipt retained the missing test-only fixture failure.
+The supplemental exact packaged replay already passed all six
+observations.
+[G04 and original G05 receipts](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/evidence/g04-g05-complete)
+· [Packaged G05 supplement](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/final-adapter-g05-supplement/report.json)
+
+A focused receiver-return control also established the previous wide
+value boundary. On the exact installed Wide SDK, an independent
+992-byte Element field alongside an integer comparison field uses
+the shared body and returns the expected value in both modes. A
+1,008-byte field uses an existing concrete LLVM 2 route and returns
+the same value. Use these controls to distinguish shared capacity
+from ordinary source compatibility while correcting receiver scratch.
+[Exact wide-value control](/tmp/scpp-r2-receiver-wide-boundary.5Xp6FSAt/report.json)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
