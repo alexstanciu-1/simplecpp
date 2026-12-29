@@ -451,6 +451,12 @@ final class lowered_global
 		return "global.$this->type $this->name = $value\n";
 	}
 
+	/** Only source static collections carry a transitive compact buffer layout. */
+	public function collection_layout(): ?lowered_layout
+	{
+		return $this->layouts[$this->type] ?? null;
+	}
+
 	/** Internal app entry and the defining unit spell this helper from the same storage identity. */
 	public function text_startup(): ?scalar_signature
 	{

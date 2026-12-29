@@ -198,6 +198,11 @@ final class Llvm2_Renderer
 	/** Emit prepared startup values without a runtime constructor. */
 	private function global_definition(lowered_global $global, bool $entry_owned): string
 	{
+		if ($layout = $global->collection_layout()) {
+			if (!$entry_owned || $this->archive) throw new \RuntimeException('Static collections require application entry storage');
+			$type = $this->record_type($layout);
+			return "@r2.$global->name = hidden global $type zeroinitializer\n";
+		}
 		if ($global->owner_global_service !== null) return "@r2.$global->name = hidden global ptr null, align 8\n";
 		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global, $entry_owned);
 		if (lowered_layout::owned_dynamic_global_name($global->type)) {
@@ -426,6 +431,7 @@ final class Llvm2_Renderer
 				lowered_layout::owned_text_global_name($place->type) => $this->global_text_type($place->type),
 				lowered_layout::owned_dynamic_global_name($place->type) => $this->inline_box_type($place->type),
 				$place->owner_global_service !== null => 'ptr',
+				$place->collection_global => $this->record_type($fn->layouts[$place->type]),
 				default => 'i64',
 			};
 			$this->globals[$name] ??= "@r2.$name = external hidden global $type\n";

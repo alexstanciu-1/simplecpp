@@ -339,7 +339,11 @@ final class Lowering_Publication
 				} elseif ($decl instanceof ast_global_declaration) {
 					$key = $decl->symbol_key();
 					$global = $unit->symbols[$key] = Lowered_Declarations::storage($decl, $this->layouts);
-					$unit->requirements->global_storage($global->type, $global->owner_global_service);
+					$unit->requirements->global_storage($global->type, $global->owner_global_service, $global->collection_layout() !== null);
+					if ($global->collection_layout() !== null) {
+						$unit->requirements->layouts($global->layouts);
+						$unit->provider_layouts += $global->layouts;
+					}
 					if ($global->initializer !== null) $this->initializers[$path][$key] = $decl->initializer->record_call;
 				} elseif ($decl instanceof ast_member_table_constant) {
 					$unit->requirements->need('constant-table');
@@ -378,11 +382,11 @@ final class Lowering_Publication
 	{
 		foreach ($this->units as $unit) {
 			if (!array_any($unit->symbols, static fn($symbol) => $symbol instanceof lowered_global
-				&& lowered_layout::owned_text_global_name($symbol->type))) continue;
+				&& (lowered_layout::owned_text_global_name($symbol->type) || $symbol->collection_layout() !== null))) continue;
 			foreach ($unit->symbols as $symbol) {
 				if (!$symbol instanceof lowered_global) continue;
 				if ($symbol->owner_global_service === null && !lowered_layout::owned_text_global_name($symbol->type)
-					&& !lowered_layout::owned_dynamic_global_name($symbol->type)) continue;
+					&& !lowered_layout::owned_dynamic_global_name($symbol->type) && $symbol->collection_layout() === null) continue;
 				$unit->entry_globals[$symbol->name] = true;
 				$this->startup_globals[] = $symbol;
 			}
@@ -390,10 +394,11 @@ final class Lowering_Publication
 	}
 
 	/** Stable entry inputs exclude literal payloads held in the defining unit.
-	 * @return list<array{string,string,?string}> */
+	 * @return list<array{string,string,?string,?string}> */
 	public function startup_shape(): array
 	{
-		return array_map(static fn(lowered_global $global) => [$global->name, $global->type, $global->owner_global_service],
+		return array_map(static fn(lowered_global $global) => [$global->name, $global->type, $global->owner_global_service,
+			$global->initializer?->name],
 			$this->startup_globals);
 	}
 

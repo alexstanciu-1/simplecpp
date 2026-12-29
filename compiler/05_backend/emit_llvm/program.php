@@ -80,7 +80,7 @@ final class llvm_program_output
 	private ?string $sparse_generation;
 	private bool $archive_stdout;
 	private bool $buffered_stdout;
-	/** @var list<array{string,string,?string}> Ordered app entry storage outside the source body. */
+	/** @var list<array{string,string,?string,?string}> Ordered app entry storage outside the source body. */
 	private array $startup_shape;
 	public private(set) bool $source_path = false;
 	public private(set) ?string $bindings = null;

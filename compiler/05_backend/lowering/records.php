@@ -252,7 +252,7 @@ trait Lowered_Records
 	{
 		$this->function = new scalar_function($global->initializer);
 		$this->declarations->use_layout($global->type, $this->function);
-		$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true);
+		$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true, collection_global: true);
 		$this->begin_flow();
 		$this->populate_record($place, $construction);
 		$this->function->return_kind = scalar_return::absent;

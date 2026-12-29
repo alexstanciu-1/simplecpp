@@ -171,9 +171,16 @@ final class Scalar_Function_Lowering
 		$body->require_prepared();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		foreach ($startup_globals as $global) {
-			$this->requirements->global_storage($global->type, $global->owner_global_service);
+			$layout = $global->collection_layout();
+			$this->requirements->global_storage($global->type, $global->owner_global_service, $layout !== null);
 			$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true,
-				owner_global_service: $global->owner_global_service);
+				owner_global_service: $global->owner_global_service, collection_global: $layout !== null);
+			if ($layout !== null) {
+				$this->declarations->use_layout($layout->name, $this->function);
+				$this->begin_record_members($place, $layout, initialize: false);
+				if ($global->initializer !== null) $this->function->define(scalar_opcode::call, [], $global->initializer);
+				continue;
+			}
 			if ($init = $global->text_startup()) $this->function->define(scalar_opcode::call, [], $init);
 			$drop = $global->owner_global_service !== null ? inline_member_reset::shared : builtin_drop::from($global->type);
 			$this->function->instructions[] = new lowered_cleanup_local($drop, $place);

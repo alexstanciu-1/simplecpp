@@ -124,7 +124,7 @@ final class Runtime_Requirements
 	}
 
 	/** Program-lifetime storage uses the capability for the prepared value family. */
-	public function global_storage(string $slot, ?string $owner_service = null): void
+	public function global_storage(string $slot, ?string $owner_service = null, bool $collection = false): void
 	{
 		if ($owner_service !== null && $this->provides($owner_service)) {
 			$this->need($owner_service);
@@ -140,6 +140,10 @@ final class Runtime_Requirements
 			$this->need('inline-boxed-scalars');
 			$this->need('storage:dynamic');
 			$this->need('canonical-string');
+			return;
+		}
+		if ($collection && $this->provides('compact-buffers')) {
+			$this->need('compact-buffers', 'type-owned collection storage');
 			return;
 		}
 		$constant = in_array($slot, ['i64', 'f64'], true) || lowered_layout::nullable_word_name($slot);
@@ -162,7 +166,9 @@ final class Runtime_Requirements
 			} elseif ($closure->signature->caller_vector_segment || $closure->signature->internal_helper) $this->body($closure);
 			else $this->need('closures');
 		}
-		foreach ($body->globals as $global) $this->global_storage($global->type, $global->owner_global_service);
+		foreach ($body->globals as $global) {
+			$this->global_storage($global->type, $global->owner_global_service, $global->collection_global);
+		}
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');

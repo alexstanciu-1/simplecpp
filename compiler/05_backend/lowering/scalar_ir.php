@@ -260,7 +260,8 @@ final class scalar_place
 
 	/** CONSTRUCTOR */
 	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
-		public private(set) ?lowered_union_selection $union_selection = null, public private(set) ?string $owner_global_service = null)
+		public private(set) ?lowered_union_selection $union_selection = null, public private(set) ?string $owner_global_service = null,
+		public private(set) bool $collection_global = false)
 	{
 		$this->name = $name;
 	}

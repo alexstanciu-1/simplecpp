@@ -440,6 +440,9 @@ final class record_type_definition extends inheritable_type_definition implement
 					$property->settle_type($type, $type->prepare_declaration_conversion($initializer, conversion_context::typed_destination));
 					continue;
 				}
+				if ($type instanceof self && $type->static_collection_provider()) {
+					$type->prepare_layout($symbols, $active, $work, $failed);
+				}
 				if (!$type?->supports_default_static_property()) throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type');
 				if ($type instanceof self) $type->prepare_layout($symbols, $active, $work, $failed);
 				if ($collection) Preparation::field_collection($initializer, $type, $this, $symbols, $this->dependencies);
@@ -1138,7 +1141,23 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	public function supports_default_static_property(): bool
 	{
+		if ($this->static_collection_provider()) {
+			if (!$this->layout_ready() || !$this->supports_value_copy() || !$this->supports_carrier_storage()) return false;
+			return array_all($this->declaration->fields, static function (ast_instance_field $field): bool {
+				$slot = $field->storage_type();
+				return $slot instanceof buffer_type_definition && $slot->inline === 0 && !$slot->wide;
+			});
+		}
 		return Type_Resolution::published_collection($this)?->supports_default_static_property() ?? false;
+	}
+
+	/** Only the installed source providers publish the compact collection fields. */
+	private function static_collection_provider(): bool
+	{
+		$origin = $this->application?->origin;
+		$family = $origin?->standard_family;
+		return Generic_Policy::projected_locals() && Generic_Policy::compact_buffers()
+			&& in_array($family, ['vector', 'hash'], true) && $origin->root()->type_availability->source_collection === $family;
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */
