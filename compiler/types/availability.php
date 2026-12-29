@@ -1819,6 +1819,8 @@ final class type_availability
 	public function installed_checked_inline_payload(string $name): ?record_type_definition
 	{
 		$selection = match ($name) {
+			Library_Inline_Record::CURL_RESPONSE => ['runtime-curl', Library_Inline_Record::CURL_RESPONSE_HEADER,
+				$this->runtime_curl['curl_request_exec'][0] ?? null],
 			Library_Inline_Record::FILE_STAMP => ['runtime-filesystem', Library_Inline_Record::FILE_STAMP_HEADER,
 				$this->runtime_filesystem['fs_file_stamp'][0] ?? null],
 			Library_Inline_Record::PROCESS_OUTPUT => ['runtime-process', Library_Inline_Record::PROCESS_OUTPUT_HEADER,

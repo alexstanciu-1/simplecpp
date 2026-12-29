@@ -11,6 +11,12 @@ final class Library_Inline_Record
 	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
 	public const string FILE_STAMP = 'file_stamp';
 	public const array FILE_STAMP_HEADER = ['storage'=>self::STORAGE, 'fields'=>['mtime', 'size']];
+	public const string CURL_RESPONSE = 'curl_response';
+	public const array CURL_RESPONSE_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
+		['status_code', 'int64'], ['headers', 'vector<string>'], ['body', 'string'], ['effective_url', 'string'],
+		['content_type', 'string'], ['total_time_ms', 'int64'], ['header_size', 'int64'],
+		['request_size', 'int64'], ['redirect_count', 'int64'],
+	]];
 	public const string PROCESS_OUTPUT = 'process_output';
 	public const array PROCESS_OUTPUT_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
 		['stdout_text', 'string'], ['stderr_text', 'string'], ['exit_code', 'int64'],

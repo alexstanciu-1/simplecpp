@@ -817,13 +817,7 @@ final class Authored_Roles
 		$mixed_option = $exports === 25 && inline_box_type_definition::has_private_packed_history();
 		$information = $mixed_option || ($exports === 24 && inline_box_type_definition::has_private_materialized());
 		$records = ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]];
-		if ($exports >= 15) {
-			$records['curl_response'] = ['storage'=>Library_Inline_Record::MANAGED_STORAGE, 'fields'=>[
-				['status_code', 'int64'], ['headers', 'vector<string>'], ['body', 'string'], ['effective_url', 'string'],
-				['content_type', 'string'], ['total_time_ms', 'int64'], ['header_size', 'int64'],
-				['request_size', 'int64'], ['redirect_count', 'int64'],
-			]];
-		}
+		if ($exports >= 15) $records[Library_Inline_Record::CURL_RESPONSE] = Library_Inline_Record::CURL_RESPONSE_HEADER;
 		if ($handle === null || (!$information && !in_array($exports, [6, 14, 15, 16, 18, 20, 21], true))
 			|| $package->records !== $records || array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
@@ -884,7 +878,7 @@ final class Authored_Roles
 			}
 		}
 		if ($exports >= 15) {
-			$response = $package->nominal_headers['curl_response']->declaration_nodes[0]->definition->record_result();
+			$response = $package->nominal_headers[Library_Inline_Record::CURL_RESPONSE]->declaration_nodes[0]->definition->record_result();
 			$export = self::verified_export($package, 'lifecycle_execute', [$handle], ['handle'], $response, 1, $invalid);
 			$source = new runtime_function('curl_request_exec', [$handle], $response, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
