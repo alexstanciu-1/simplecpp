@@ -46,6 +46,7 @@ final class compilation_session
 	private array $source_collections = [];
 	/** Optional ordinary algorithms need catalogued failures alone. */
 	private ?source_unit $field_functions = null;
+	private ?source_unit $field_decrement = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,library_package> Verified direct and default archive packages by name. */
@@ -295,6 +296,7 @@ final class compilation_session
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
+			. ($this->field_decrement ? "\0runtime-field-decrement:" . $this->field_decrement->key : '')
 			. ($this->runtime_worker_lifetime ? "\0runtime-worker-lifetime:" . $this->runtime_worker_lifetime->key : '')
 			. ($this->runtime_sparse_cursor ? "\0runtime-sparse-cursor:" . $this->runtime_sparse_cursor->key : '')
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-buffer:" . $unit->key, $this->runtime_buffers))
@@ -323,6 +325,16 @@ final class compilation_session
 			throw new \LogicException('Expected an unbound Runtime 2 fields algorithm unit');
 		}
 		$this->field_functions = $unit;
+	}
+
+	/** Grant the native decrement diagnostic only to the installed fields role source. */
+	public function authorize_field_decrement(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->type_availability->library !== 'runtime-fields' || $this->field_decrement !== null
+			|| ($this->entry->sources['roles.phs'] ?? null) !== $unit) {
+			throw new \LogicException('Expected an unbound Runtime 2 fields role unit');
+		}
+		$this->field_decrement = $unit;
 	}
 
 	/** Host-only authorization, with no source or module manifest switch. */
@@ -383,6 +395,7 @@ final class compilation_session
 	{
 		$types = $this->type_availability;
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
+		if ($unit === $this->field_decrement) $types = $types->with_field_decrement();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);
 		if ($unit === $this->runtime_sparse_cursor) $types = $types->with_sparse_cursor();
 		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();

@@ -86,3 +86,43 @@ export function decode_hex(const string &$input): result_or_false<string> {
     }
     return move($output);
 }
+
+function decrement_alphabet_start(int $byte): int {
+    if ($byte >= 48 && $byte <= 57) { return 48; }
+    if ($byte >= 65 && $byte <= 90) { return 65; }
+    if ($byte >= 97 && $byte <= 122) { return 97; }
+    return 0;
+}
+
+export function decrement_ascii(const string &$string): string {
+    $length = strlen($string);
+    if ($length === 0) {
+        throw \runtime_fields_decrement_error('str_decrement(): Argument #1 ($string) must not be empty');
+    }
+    for ($i = 0; $i < $length; ++$i) {
+        if (decrement_alphabet_start((int)$string[$i]) === 0) {
+            throw \runtime_fields_decrement_error('str_decrement(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters');
+        }
+    }
+
+    $leading = (int)$string[0];
+    if ($leading === 48 || ($length === 1 && ($leading === 65 || $leading === 97))) {
+        throw \runtime_fields_decrement_error('str_decrement(): Argument #1 ($string) "' . $string . '" is out of decrement range');
+    }
+
+    $output = $string;
+    for ($i = $length - 1; $i >= 0; --$i) {
+        $current = (int)$string[$i];
+        $first = decrement_alphabet_start($current);
+        // A borrow reaching leading 1, A or a removes it from a multi-byte input.
+        if ($i === 0 && $length > 1 && ($current === 49 || $current === $first)) {
+            return substr($output, 1);
+        }
+        if ($current !== $first) {
+            $output[$i] = (byte)($current - 1);
+            break;
+        }
+        $output[$i] = (byte)($first + ($first === 48 ? 9 : 25));
+    }
+    return move($output);
+}

@@ -140,6 +140,7 @@ final class type_availability
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
+	private ?runtime_function $runtime_field_decrement = null;
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
 	private array $runtime_field_exports = [];
 	private ?runtime_archive_collection_overloads $runtime_query = null;
@@ -1706,6 +1707,17 @@ final class type_availability
 		return $copy;
 	}
 
+	/** Supply the originless decrement diagnostic constructor to the authorized publisher unit. */
+	public function with_field_decrement(): self
+	{
+		$copy = clone $this;
+		$copy->runtime_field_decrement = new runtime_function('runtime_fields_decrement_error',
+			[type_string::instance()], type_registry::exception(), 'exception.foreign', '',
+			const_reference_mask: 1, synchronous_reader: true);
+		$copy->interface_digest = hash('sha256', $this->interface_digest . '|runtime-field-decrement-error');
+		return $copy;
+	}
+
 	/** Authorize checked suffix construction only in the selected runtime unit. */
 	public function with_buffer_operations(bool $catalog_failures = false, ?string $family = null): self
 	{
@@ -2096,6 +2108,9 @@ final class type_availability
 		if ($this->runtime_fcgi && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
 			$fcgi = $this->runtime_fcgi[substr($key, 5)] ?? null;
 			if ($fcgi !== null) return $fcgi[0];
+		}
+		if ($this->runtime_field_decrement !== null && $flavor === flavor::php && $key === 'func:runtime_fields_decrement_error') {
+			return $this->runtime_field_decrement;
 		}
 		if ($flavor === flavor::php && isset($this->runtime_fcgi_host[$key])) return $this->runtime_fcgi_host[$key];
 		if ($flavor === flavor::php && isset($this->runtime_ui_host[$key])) return $this->runtime_ui_host[$key];

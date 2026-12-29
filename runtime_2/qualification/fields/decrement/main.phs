@@ -1,0 +1,27 @@
+function step(string $input): void {
+    $output = str_decrement(string: $input);
+    echo $input, "=", $output, "|";
+}
+$argv = cli_arguments();
+if ($argv[1] === "ok") {
+    step("1"); step("b"); step("B"); step("9"); step("z"); step("Z");
+    step("10"); step("100"); step("aa"); step("AA"); step("aA"); step("Aa");
+    step("a0"); step("A0"); step("1a"); step("2a"); step("9z"); step("Zz");
+    step("z9"); step("9Z9"); step("10a"); step("aA0"); step("1b"); step("a1");
+    step("AA99zz"); step(str_repeat("z", 40)); step(str_repeat("a", 40)); step("1" . str_repeat("0", 40));
+    echo str_increment("0"), "|", str_increment("9"), "|", str_increment("Z"), "|", str_increment("z");
+} else {
+    $input = $argv[1];
+    if ($input === "NUL") { $input = "A\0Z"; }
+    if ($input === "HIGH") { $input = "A" . chr(255) . "Z"; }
+    $calls = 0;
+    $kept = "managed previous destination beyond inline storage";
+    try {
+        $kept = str_decrement(string: observe_step($input, $calls));
+        echo "unexpected";
+    } catch (Exception $error) {
+        echo "caught";
+    } finally {
+        echo $calls, "|", $kept;
+    }
+}

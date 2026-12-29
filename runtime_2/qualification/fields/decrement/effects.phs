@@ -1,0 +1,4 @@
+function observe_step(string $input, int &$calls): string {
+    ++$calls;
+    return $input;
+}
