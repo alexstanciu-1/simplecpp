@@ -1183,3 +1183,25 @@ nested collection access observations on the published profile. The
 SDK inventories stayed unchanged.
 [Arity and edit replay](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/freeze-arity/report.json)
 · [E05 collection access replay](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/freeze-e05/report.json)
+
+### Packed word and owner cursor captures
+
+The composed `9971df5bccca8b4cc1da2903751e91a93d231d5f` compiler
+passed installed Core and Wide Debug and Release for the packed owner
+cursor qualifier. Named arguments follow written order and omitted
+defaults enter the existing typed frame plan. The frame retains shared,
+weak and unique identity, retires captures in reverse declaration order,
+and leaves an unrelated private unique on its direct-payload path.
+An earlier or later capture failure leaves the frame uninitialized.
+The Wide keyed labels, sparse cursor and shared scratch regressions
+also passed. Both SDK catalogs and 342 verified inputs were unchanged.
+
+The independent `75d81d53b` run matched six traces on both frozen
+preview backends and passed LLVM verification, ASan, UBSan and
+LeakSanitizer. Counted instrumentation observed one frame initialization
+on success and zero for either staging failure. An injected in-frame
+replacement failure preserved the prior yielded word and retired the
+old unique before the old shared owner. The unchanged ownership source
+reaches `packed_frame_text` at line 1012 in both composed installed builds.
+[Composed Core and Wide replay](/tmp/scpp-r2-packed-owner-joined.n3krCXhv)
+· [Frozen comparisons and counted faults](/tmp/scpp-r2-h02-packed-owner.JKu6hS0A)
