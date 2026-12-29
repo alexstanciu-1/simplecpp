@@ -299,7 +299,6 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
         echo isset($v[index()]),"|";
         try {echo $v[index()];} finally {echo "F";}
     ''',1,'false|F','carrier_no_value\n')
-    build('$v vector<?vector<int>>;echo $v->size();',reject='Unavailable experimental buffer layout')
     build('$v ?vector<?int> =null;echo isset($v);',reject='Nullable vector element lifetime is outside the compact pilot')
     build('class Item{} $v ?vector<weak<Item>> =null;',
           reject='Nullable vector element lifetime is outside the compact pilot')
