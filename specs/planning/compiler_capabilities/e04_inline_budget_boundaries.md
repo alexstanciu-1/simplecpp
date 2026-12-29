@@ -277,3 +277,39 @@ LeakSanitizer evidence remains a separate host prerequisite.
 [Nested record and capacity pair](/tmp/scpp-r2-e04-current.fU1PmLtS/nested/report.json) ·
 [Compact ordinary paths and LeakSanitizer diagnostic](/tmp/scpp-r2-e04-current.fU1PmLtS/compact/report.json) ·
 [Counted allocation recheck](/tmp/scpp-r2-e04-current.fU1PmLtS/compact-guard-recheck.json)
+
+### Tagged-text range after the nullable hash owner batch
+
+The freshly installed Core SDK at
+`896e85933fb9b68f7c0ae3dbeba04b091b57a771`, which includes `892829cd3`,
+attested all 342 compiler inputs at digest
+`253466d631ef6fa19de5ea950541dab0cf476a45b9ddb743447add39b183bafe`
+before and after the replay.
+
+The existing tagged-text qualifier passed in Debug and Release for both
+one and two required string alternatives with exactly one empty case.
+The unchanged two-alternative fixture also matched both frozen Preview
+executables. Both layouts use a 32-byte slot aligned to eight and a
+2,024-byte inline owner at capacity 63. Capacity 64 rejects on budget.
+The four cases in each build cover copy, replacement, growth, erase,
+reset and retained snapshots. The positive paths preserve present empty
+text and counted NUL bytes. The 28 allocation denials preserve the prior
+contents, retry in the same process, and leave zero live tracked blocks.
+Each ordinary build uses LLVM 2 without application C++ or fallback.
+The qualifier still rejects no-empty, multiple-empty, scalar-and-string,
+and multi-payload managed case layouts.
+
+The unchanged E01 `enums.phs` still fails in both modes at line 13, where
+`buffer<Reading,2>` requires active-case range lifetime for its empty,
+integer, string, and `(string, Probe)` cases. A reduction containing the
+original trailing `hash<Reading,int>` path gives the same denial in the
+installed collection's backing buffer. The original scalar-only
+`Measure` tuple operations pass when replayed separately in both modes.
+The remaining E01 gap is active-case acquisition, replacement and
+retirement for mixed managed tuple payloads, including retention of the
+`Probe` owner when its active case moves through a range.
+
+[Attested Core stage](/tmp/scpp-r2-tagged-text-current.tWouFmJV/core-attestation.json) ·
+[Tagged-text results](/tmp/scpp-r2-tagged-text-current.tWouFmJV/tagged.log) ·
+[Original E01 enums](/tmp/scpp-r2-tagged-text-current.tWouFmJV/e01-enums-report.json) ·
+[Isolated tuple and hash paths](/tmp/scpp-r2-tagged-text-current.tWouFmJV/parts/report.json)
