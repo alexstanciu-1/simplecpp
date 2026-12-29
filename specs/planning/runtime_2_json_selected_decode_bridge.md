@@ -34,10 +34,17 @@ These declarations show the proposed signatures before prefixing. The C boundary
 | --- | --- |
 | 0 | A nonnull completed projection. Construct the existing C++ result value. |
 | 1 | A nonnull completed exact-root diagnostic. Copy message, file and line into `std::unexpected(scpp::exception)`. |
-| 2 | Null result after allocation rollback. The proposed native mapping is `std::bad_alloc`, subject to confirming the existing native behavior with injected faults. |
+| 2 | Null result after allocation rollback. The native façade throws `std::bad_alloc`, matching stock native allocation failures. |
 | 3 | Null result on an invalid plan or unverifiable bridge state. The generated façade treats this as an integration error. |
 
 Source-language failures and cleanup finish inside the LLVM 2 caller. The flat scanner uses status 1 only for its checked parse and schema errors. Any escaping language exception or additional host failure channel requires an explicit mapping before admitting that operation.
+
+The stock catalog was qualified separately with 94 injected allocation
+denials per optimization level. Failures during projection or while constructing
+a diagnostic throw `std::bad_alloc` and preserve the caller's prior result.
+Ordinary checked failures return a completed diagnostic. The bridge still
+needs its own denial sweep for both sides of the boundary.
+[Native failure channel evidence](runtime_2_json_selected_decode_native_failures.md)
 
 On successful access, `projection_field` returns state 0 for absent, 1 for explicit null, or 2 for present. Present scalars have count 1. Present vectors report their element count, including zero. The first flat reader emits states 0 and 2. `projection_int64` covers signed integers and booleans, with false and true represented by 0 and 1. `projection_text` returns exact bytes including embedded NUL. Each scalar uses index 0. Accessor status is 0 for a valid observation and 3 for a wrong field kind, state, or index. Outputs are initialized on both paths. The selected schema tells the façade which accessor to call.
 

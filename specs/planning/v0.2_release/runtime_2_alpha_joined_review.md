@@ -2153,12 +2153,30 @@ under ASan, UBSan and LeakSanitizer with zero counted live allocations.
 The late denials preserve values and key order, and retry preserves the
 retirement trace. The inline and recursive JSON controls also still pass.
 
+After the nested hash change, the focused record-vector replacement and
+assignment controls match native for existing-slot replacement, checked
+bounds, and same-slot references. In each installed mode, 15 replacement
+denials and 12 assignment denials leave zero live allocations. The assignment
+fixture also recovers from a rejected edit and matches a fresh build.
+[Replacement qualifier](../../../runtime_2/qualification/record_vector_copy/replacement_check.py) ·
+[Assignment qualifier](../../../runtime_2/qualification/record_vector_copy/assignment_check.py)
+
+At `9337f976a`, 56 additional installed/native comparisons pass on unchanged
+parallel segment, numeric, release-worker and shared generic sources under
+both wait policies. Managed-element grant denials agree for the tested
+shapes. The next verified R04 gap is ordinary storage of scalar restricted
+unions in vectors and hashes, before granting a worker a segment. The proposed
+provider reuses the existing 16-byte, 8-byte-aligned tag and overlay. Worker
+grant and ordinary collection qualification are in progress.
+[Scalar union collection review](../runtime_2_scalar_union_collection_review.md)
+
 The generated selector catalog remains open. Alpha retains the published
 native selected decode, encode, visitor, and row-binding interfaces. The
 proposed LLVM 2 bridge will be reviewed before implementation. Ordinary
 `json_decode_as` takes a concrete data record. Both targets reject a vector
 as the root type and accept the supported vector fields within records.
-[Published native selector catalog](../../selector_writers.md)
+[Published native selector catalog](../../selector_writers.md) ·
+[Native selected-decode failure evidence](../runtime_2_json_selected_decode_native_failures.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
