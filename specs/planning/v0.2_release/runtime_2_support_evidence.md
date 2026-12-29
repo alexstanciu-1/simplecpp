@@ -284,6 +284,56 @@ focused run. The native reference capture digest is
 `2d01f6b2bf72d875b284761a2fbc79a856770271cd8ddf562c105e4d2874f325`.
 [Joined WSL report](/tmp/scpp-r2-p01-joined.YIjhONgR/run/report.json)
 
+### Frozen Preview reference for P01 `regex_tables`
+
+The original Preview SDK `ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127`
+confirmed `Missing preview modules: regex`. A clean source archive of the
+certified Preview revision `e826418d3cca00c49e01da3d9712c06af550a586`
+produced a C++ SDK advertising Numeric and Regex. The existing differential
+runner verified the unchanged `regex_tables` source and recorded all four
+native invocations with their exit statuses, stdout and stderr. The module
+and source hashes match the earlier prerequisite report. The native exits
+were 0, 1, 1 and 1. The three failure diagnostics were `carrier_no_value`,
+`hash_missing_key` and `hash_missing_key`. The capture represents this one
+Preview reference case.
+
+The resulting SDK interface pin was
+`7fa09a8a088c73b0d49fdebbc4b852cf9aa3f684f1426c949e74aceccdc674a6`.
+It supplied Regex provider archive
+`058a78e69bf2facf7789f055e3ca4190f1b8999cdb1efb5d3580b596a64ec412`
+and the PCRE2 shared library
+`6075a70c30fd7216b9214ae50f2def0ce835092b034088ed9bd64c6a376c740f`.
+The single-case reference JSON had SHA-256
+`3f8c579964fea3816648a5604d420c4f02b20a7391825c2d87c7f3f9442f055f`.
+
+The producer used Ubuntu 24.04, PHP 8.5.7, Clang and libc++ 18.1.3,
+CMake 3.28.3, Ninja 1.11.1 and the preset's mold linker. CMake resolved
+`pcre2.h` and the `libpcre2-8.so` link input from
+`libpcre2-dev:amd64 10.42-4ubuntu2.2`. Other optional modules and hosted
+services were unnecessary. From the qualification checkout, use an empty
+absolute work directory and a matching toolchain.
+
+```bash
+QUALIFIER="$PWD/runtime_2/qualification/p01_differential.py"
+PREVIEW=e826418d3cca00c49e01da3d9712c06af550a586
+mkdir "$WORK/preview"
+git archive "$PREVIEW" | tar -xf - -C "$WORK/preview"
+cd "$WORK/preview"
+cmake --preset default -DSCPP_ENABLE_NUMERIC=ON -DSCPP_ENABLE_REGEX=ON
+cmake --build --preset default -j4 --target \
+  scpp_compiler_publication scpp_runtime scpp_llvm_support scpp_regex
+XDEBUG_MODE=off php8.5 runtime_next/string/package.php publish-collections \
+  "$WORK/sdk-cpp" cpp "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
+PIN=$(cat "$WORK/sdk-cpp/current")
+sha256sum "$WORK/sdk-cpp/$PIN/interface.json"
+python3 -B "$QUALIFIER" capture "$WORK/regex-capture" --preview "$WORK/preview" \
+  --sdk "$WORK/sdk-cpp/$PIN" --pin "$PIN" --target cpp --php php8.5 --case regex_tables
+```
+
+[Verified native reference](/tmp/scpp-r2-p01-regex-reference.xFRcgFPi/regex-capture/reference.json) ·
+[Prior SDK prerequisite control](/tmp/scpp-r2-p01-regex-reference.xFRcgFPi/known-preview-control/reference.json) ·
+[Producer dependency versions](/tmp/scpp-r2-p01-regex-reference.xFRcgFPi/producer-dependencies.tsv)
+
 ### Known-blocker replay on `1fe4aaa5e`
 
 The focused replay used fresh installed Core and Wide SDKs. The original
