@@ -23,7 +23,7 @@ its own approval and qualification.
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Linux Unix endpoint I/O also passed the installed gate. |
 | Wide curl | Typed options, transfer, reset, and checked shared diagnostics | Materialized v5 adds both information APIs. The packed-history profile adds the mixed option and rejects older incompatible producers. Default boxed activation and frozen replay remain open. |
 | Wide process | Installed RSS observations, shell, managed children, channels and fragments | Binary capture, launch and wait outcomes, descriptor cleanup and snapshot rollback passed focused checks. Replay the published operation matrix on the frozen candidate. |
-| Wide JSON | Scalar and boxed codecs, documents, nodes, pull readers and generated data-record decoding | The installed reader handles recursive schemas and authored cleanup for shared children. Structural encode uses typed visitors and verified scalar encoders. Inline child fields with authored cleanup pass focused checks. Inline cleanup in recursive schemas and vector elements, remaining boxed coverage and default activation stay open. |
+| Wide JSON | Scalar and boxed codecs, documents, nodes, pull readers and generated data-record decoding | The installed reader handles recursive schemas and qualified inline and shared children with authored cleanup, including inline and class-owned vectors of staged rows. Structural encode uses typed visitors and verified scalar encoders. Remaining boxed and structural rows and default activation stay open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -1979,6 +1979,16 @@ call. Failure diagnostics and prior destination match. Ordinary source
 constructor temporaries retain their existing cleanup.
 [Inline JSON vector qualifier](../../../runtime_2/qualification/json_reader/inline_vector_check.py)
 
+On `9e5c8427b`, recursive JSON accepts inline authored children through the
+existing typed immediate reader path. Diagnostic ordering, prior destination
+and reverse retirement agree on both installed build modes. The relocated
+composed SDK at `04cd18da5` passes 71 acquisition denials per mode, retires
+each completed child once, and leaves zero counted live allocations. Stock preview's
+extra moved-from destructor call is preserved in the comparison. The worker's
+separate controls also confirm actual completed empty-label drops and matching
+ordinary constructor temporary cleanup.
+[Recursive cleanup evidence](../runtime_2_json_recursive_authored_cleanup.md)
+
 The focused Webview replay on the relocated `8cb6efa3a` packed Wide SDK
 passes Webview-only and combined UI/Webview selection in Debug and Release
 on a private display. The installed qualifier verifies the Webview and
@@ -2040,6 +2050,25 @@ preserves the prior string with zero counted live allocations. The worker
 also verifies rejection of malformed tag values by publication and emission.
 The same composed SDK passes all ten unchanged Core outcomes in both modes.
 [Compact carrier qualifier](../../../runtime_2/qualification/bool_text/check.py)
+
+On `d8278cbba`, a cooperative producer and relay deliver the compact carrier
+through the existing typed frame and caller staging. A real suspended
+`finally` covers normal Boolean and heap string outcomes, plus a replacement
+throw that preserves the prior destination. Debug and Release match native
+preview with no application C++ or fallback. On `04cd18da5`, all four
+outcomes pass application sanitization and leak detection in both modes.
+The focused wait replay still
+makes permanent wait failure catchable, runs caller `finally`, and releases
+staged checked text on canceled delivery.
+[Compact async qualifier](../../../runtime_2/qualification/bool_text/check_async.py)
+
+On `04cd18da5`, ordinary atomic SDK installation publishes the validated
+sparse cursor source. Applications select it through `runtime::sparse-cursor`.
+The relocated packed and stock/cooperative profiles verify private and
+borrowed cursors, exact provider selection, denial of missing or changed
+provider input before replacing the warm build, and recovery after restoring
+the source. General managed and detached sparse layouts remain open.
+[Installed sparse qualifier](../../../runtime_2/qualification/sparse/check_installed.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
