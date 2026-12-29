@@ -1,0 +1,22 @@
+function relay_unique_locals(cursor<frame_unique_locals> $cursor): cursor<frame_unique_locals> {
+    return move($cursor);
+}
+
+function private_unique_local(): int {
+    $target unique<LocalCursorOwner> = new LocalCursorOwner();
+    return $target->id;
+}
+
+function guarded_unique_locals(unique<LocalCursorOwner> $incoming): Iterator<int> {
+    $owner = move($incoming);
+    try {
+        yield $owner->id;
+        {
+            $other = move($owner);
+            $owner = new LocalCursorOwner();
+            yield $owner->id;
+            $owner = move($other);
+        }
+        yield $owner->id;
+    } finally { echo "P|"; }
+}

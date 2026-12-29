@@ -271,7 +271,8 @@ IR;
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 		}
 		$plan = $this->cursor_plan($name);
-		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_typed_capture;
+		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_typed_capture
+			|| ($generator->contract->owned_word_capture && $generator->contract->capture_type === 'unique');
 		if (array_any($generator->states, static fn(array $state): bool =>
 			array_any($state, static fn(mixed $step): bool => (($owner_writes && $step instanceof generator_owner_write
 				&& $step->activate === null) || $step instanceof generator_owner_yield) && $step->source instanceof generator_operation))) {
@@ -326,7 +327,7 @@ IR;
 					continue;
 				}
 				if ($step instanceof generator_owner_write) {
-					$text .= $owner_writes ? $this->cursor_local_owner_write($step, $name, $id)
+					$text .= $owner_writes ? $this->cursor_local_owner_write($step, $generator->contract, $id)
 						: $this->cursor_pin_receiver($name, $id, $step->activate);
 					continue;
 				}
@@ -712,11 +713,12 @@ IR;
 	}
 
 	/** Activate or replace a frame owner only after acquiring the selected source. */
-	private function cursor_local_owner_write(generator_owner_write $step, string $name, string $id): string
+	private function cursor_local_owner_write(generator_owner_write $step, lowered_cursor_contract $contract, string $id): string
 	{
+		$name = $contract->name;
 		$text = '';
 		$target = $step->target;
-		$slot = $this->cursor_owner_place($target, $target?->kind->value ?? 'weak', $name, "owner.target.$id", $text);
+		$slot = $this->cursor_owner_place($target, $target?->kind->value ?? $contract->capture_type, $name, "owner.target.$id", $text);
 		$source = $step->source;
 		$initialize = $step->activate !== null;
 		if ($source === null) {
@@ -728,7 +730,8 @@ IR;
 				$text .= "  %required.$id = load ptr, ptr %$input->name\n  %present.$id = icmp ne ptr %required.$id, null\n"
 					. $this->cursor_guard("%present.$id", 'ownership_empty_access', $name, $id);
 			}
-			$write = new lowered_owner_write($slot, owner_opcode::retain, $input, null, $initialize);
+			$op = $slot->type === 'unique' ? owner_opcode::take : owner_opcode::retain;
+			$write = new lowered_owner_write($slot, $op, $input, null, $initialize);
 			$text .= $this->write_owner($write, "%owner.$id");
 		} else {
 			$staged = $initialize ? $slot : new scalar_place('owner.stage', $slot->type);
