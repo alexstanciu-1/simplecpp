@@ -133,3 +133,26 @@ rejection with warm recovery. Both profiles selected detached package
 with the refreshed target metadata. The unchanged generic record corpus
 still needs the following multi-field operations.
 [Composed Core and Wide replay](/tmp/scpp-r2-sparse-fresh.BQ2Un6b3)
+
+### Two-field PairStore publication
+
+Tagged v4 represents field declaration order and binder position
+independently. The verifier checks the two distinct Element providers
+and their layouts and strides. The optional prepared transfer belongs
+to the second append.
+
+The composed `7c7d94a48058e947d93c5afcf23ac5109b2e01af` Core and Wide
+installed paths passed PairStore from source and detached archives in
+Debug and Release. The qualifier includes the original nested Box and
+PairStore prefix and two heap-text fields with counted NUL bytes. A
+later operand throws after the key operand runs, preserving both prior
+fields before the method begins. A re-pinned package with the wrong
+transfer binder rejects before linking, preserves warm artifacts and
+recovers after restoration. Both profiles selected detached generation
+`ed1e37d0c4e7e4d6e3c63e51507f81db3d57ea87c22fb32c82e66be0fcd0be94`.
+
+The isolated `3a10bb2a7` candidate matched frozen C++ and LLVM.
+An older SDK rejected the newly admitted archive at import. The
+original full provider now reaches the Dict storage gate.
+[Composed Core and Wide evidence](/tmp/scpp-r2-pair-fields-composed.IPurHiYv)
+· [Frozen comparison and prior SDK replay](/tmp/scpp-r2-tagged-record-pair.84SyNHRQ)

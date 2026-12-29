@@ -915,3 +915,24 @@ view. The preceding published pin `271b3ab02` also passed focused E04 and
 H04 replay.
 [Sparse and cursor evidence](/tmp/scpp-r2-sparse-fresh.BQ2Un6b3)
 · [E04 and H04 report](/tmp/scpp-r2-getter-composed.szVfytoR/core-regressions/report.json)
+
+### Numeric field effects across cursor resumes
+
+At `7c7d94a48058e947d93c5afcf23ac5109b2e01af`, installed Wide ran
+numeric field operators in Debug and Release. The qualifier covers
+updates and yielded values, RHS evaluation order, receiver rebinding,
+throwing RHS, missing receiver, and early abandonment. Warm rejection
+and recovery preserved the expected artifacts. The pinned sparse
+replay passed on the same compiler.
+
+The independent `e094e13bb` comparison matched six traces on both
+frozen preview backends and passed ASan, UBSan and LeakSanitizer. The
+unchanged H02 source now reaches `frame_text_fields` on line 677.
+
+Installed Wide JSON vector fields also passed both modes on
+`258da50ee`, with 94 injected allocation denials per mode and zero
+tracked live blocks. ASan and UBSan remained enabled with
+LeakSanitizer disabled for this counted WSL replay.
+[Composed numeric and sparse replay](/tmp/scpp-r2-pair-fields-composed.IPurHiYv)
+· [Frozen numeric comparator](/tmp/scpp-r2-h02-frame-field-operators.EXNssczx)
+· [JSON counted replay](/tmp/scpp-r2-sparse-fresh.BQ2Un6b3/json-vector-counted)
