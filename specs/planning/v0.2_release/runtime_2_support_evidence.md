@@ -265,3 +265,32 @@ G05 and physical-lifetime evidence. E06 and the broader physical replay
 remain open.
 [Generic export log](/tmp/scpp-r2-alpha-generic-refresh.6Vy5nlLi/generics.log) ·
 [Allocation and sanitizer log](/tmp/scpp-r2-alpha-generic-refresh.6Vy5nlLi/heap-leak-sanitized.log)
+
+### Horizontal replay on `9e416df1c`
+
+The focused H03–H07 replay used both attested profiles with identical
+compiler inputs. The Wide cross-flavor program passed H05, H06 and H07
+in Debug and Release. It printed `11:1:0` in every run. The `.cpp`, `.js`
+and `.py` inputs have separate verified application LLVM units. The SDK
+catalog and input fingerprints stayed unchanged.
+
+In H03, the original integer control and void/never programs exited
+successfully with empty output. This supplies partial evidence. The
+original `generator_finally` stopped at `Unavailable runtime service:
+generator` on the C++-flavor producer. The original `async_delivery`
+reported unsupported async results across the four flavors, including
+nullable integers, and rejected the async unique result. Both installed
+modes reproduced these failures with the cooperative selection active.
+The focused PHS cooperative replay still passes its separate witness.
+
+In H04 all 18 declarations rejected in each mode. Thirteen matched the
+required diagnostics per mode. Five cases using
+`result_or_false<?int>` rejected during specialization, before reaching
+their expected field, parameter or global-storage diagnostic. A separate
+valid function returning `result_or_false<?int>` exercised false, null,
+and present zero. The ordinary preview envelope at `e826418d3` printed
+`false|true|true` in both modes. Installed Runtime 2 rejected the same
+function in both modes with `Unavailable runtime specialization:
+result_or_false<nullable<int>>`. The release row remains failed.
+[H03 and flavor replay](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
+[H04 replay and positive reduction](/tmp/scpp-r2-alpha-h04.28rPt4X5)
