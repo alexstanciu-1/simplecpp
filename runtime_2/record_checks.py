@@ -546,11 +546,6 @@ def virtual_units(case, module, app, verify_ir, inject):
 
 def erased_slot_admission(case, build):
     update = 'function update(int &$value):void {$value=2;}'
-    scalar_reject = 'Writable scalar reference parameters are unavailable in Runtime 2 virtual and interface methods'
-    for scalar in ('float', 'string'):
-        build(f'class Item {{public virtual function update({scalar} &$value):void {{}}}}', reject=scalar_reject)
-        build(f'interface Item {{public function update({scalar} &$value):void;}}', reject=scalar_reject)
-
     build('class Parent {public virtual ' + update + '''}
         class Child extends Parent {public override function update(int $value):void {}}
     ''', reject='Override signature must match exactly')
@@ -638,6 +633,46 @@ def erased_slot_admission(case, build):
         try {through_interface(new Concrete(),$number);}
         catch (Exception $failure) {echo $failure->get_message(),":",$number;}
     ''', out='Gvirtual:1|Ginterface:2')
+
+    reference_values = {
+        'float': ('1.5', '2.25', '3.75'),
+        'bool': ('false', 'true', 'false'),
+        'string': ('"original"',
+                   '"virtual heap-backed text \\0tail abcdefghijklmnop"',
+                   '"interface heap-backed text \\0tail abcdefghijklmnop"'),
+        'byte': ('(byte)1', '(byte)17', '(byte)252'),
+    }
+    for scalar, (initial, virtual, interface) in reference_values.items():
+        case(f'erased_writable_{scalar}_reference', f'''
+            struct Guard {{public function __destruct(){{echo "G";}}}}
+            class Base {{public virtual function update({scalar} &$value):void {{$value={initial};}}}}
+            class Derived extends Base {{
+                public override function update({scalar} &$alias):void {{
+                    $guard Guard;
+                    $alias={virtual};
+                }}
+            }}
+            interface Slot {{public function update({scalar} &$value):void;}}
+            class Concrete implements Slot {{
+                public override function update({scalar} &$alias):void {{
+                    $guard Guard;
+                    $alias={interface};
+                    throw new Exception("interface");
+                }}
+            }}
+            function virtual_write(Base $target,{scalar} &$value):void {{
+                $alias =& $value;
+                $target->update(value:$alias);
+            }}
+            function interface_write(Slot $target,{scalar} &$value):void {{
+                $alias =& $value;
+                $target->update(value:$alias);
+            }}
+            $value {scalar}={initial};
+            virtual_write(new Derived(),$value);echo $value==={virtual},"|";
+            try {{interface_write(new Concrete(),$value);}}
+            catch (Exception $failure) {{echo $failure->get_message(),":",$value==={interface};}}
+        ''', out='Gtrue|Ginterface:true')
 
     snapshot_slots = '''
         struct Guard {public function __destruct(){echo "G";}}

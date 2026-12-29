@@ -421,6 +421,16 @@ final class Type_Resolution
 			&& in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
 	}
 
+	/** These synchronous writable parameters already use ordinary caller-owned scalar places. */
+	public static function authored_dispatch_reference(ast_parameter_declaration $parameter): bool
+	{
+		$method = $parameter->parent;
+		return Generic_Policy::projected_locals() && $method instanceof ast_function_declaration
+			&& !$method->is_async && !$method->returns_reference && $parameter->mode === passing_mode::reference
+			&& in_array($parameter->type_def(),
+				[type_int64::instance(), type_float64::instance(), type_bool::instance(), type_string::instance(), type_uint8::instance()], true);
+	}
+
 	/** The erased input slot receives the caller's independent managed snapshot. */
 	public static function authored_dispatch_snapshot(ast_parameter_declaration $parameter): bool
 	{

@@ -70,8 +70,7 @@ final class Method_Preparation
 		}
 		foreach ($method->parameters as $parameter) {
 			$type = $parameter->type_def();
-			if ($parameter->mode === passing_mode::reference && $type === type_int64::instance()
-				&& !$method->is_async && !$method->returns_reference) continue;
+			if (Type_Resolution::authored_dispatch_reference($parameter)) continue;
 			if ($parameter->mode === passing_mode::reference && (type_registry::is_numeric_scalar($type)
 				|| $type === type_bool::instance() || $type === type_string::instance())) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(),
