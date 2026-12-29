@@ -6133,7 +6133,7 @@ final class Preparation
 		// The PHP helpers on fixed bytes use the existing bounded scan and its installed result provider.
 		$fixed = $input instanceof fixed_array_type
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
-		$fixed_bytes = $fixed && $element === type_uint8::instance()
+		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
 		if (Generic_Policy::projected_locals() && !$fixed_bytes) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;

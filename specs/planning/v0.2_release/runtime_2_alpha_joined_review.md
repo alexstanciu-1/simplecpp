@@ -1829,6 +1829,54 @@ It also matches all five frozen JSON cases with fields generation
 The unchanged Core fixture reaches fixed-row `array_map`, `strrchr`, reordered
 named `strstr` and `hash_string` as its first remaining preparation diagnostics.
 
+On `ac3a83e0a`, General `content_sha256` uses an authored implementation of
+the existing SHA-256 content identity through the ordinary fields archive.
+All 34 counted cases match native preview and the standard digest library,
+including empty input, NUL, all byte values, single- and multi-block messages,
+and the padding boundaries. The target contract and fields defaults are
+unchanged. Runtime and build cost still need the frozen candidate comparison.
+The stock SDK also passes both builds with fields explicitly published at
+`d8ee801f2fa4870218475702b16442ce8c98cff79302d24b034b3ddc52eed270`.
+[Content digest qualifier](../../../runtime_2/qualification/fields/content_digest_check.py)
+
+On `716ff95bd`, Core `hash_string` returns the complete counted FNV-1a word
+as 16 lowercase hex digits. The existing numeric `stable_hash_string_u64`
+continues to deliver the complete word through the numeric profile. The
+native comparisons include leading zero digits, unsigned high bits, NUL,
+malformed UTF-8, and inputs beyond inline storage.
+[Stable fingerprint qualifier](../../../runtime_2/qualification/fields/stable_hash_check.py)
+
+On `4dde81d9c`, PHP `strrchr`, `strstr`, `strchr` and `strpbrk` preserve
+counted input, present empty values and PHP names in reordered calls. The
+worker's 159 outputs match native and stock PHP, and the empty byte-set
+error retains the prior destination. The same source pin executes the
+unchanged Core formatting and text helpers, including the original PHP,
+C++ and JS units, with the same 721 output bytes and no diagnostics in
+installed Debug, installed Release, native C++ and native LLVM preview.
+[Counted tail search qualifier](../../../runtime_2/qualification/fields/tail_search_check.py)
+
+On `4b9dc13ed`, fixed byte-row `array_map` and `array_filter` use the
+existing bounded traversal. The selected row is evaluated once and its
+holder survives callback reassignment. The native and installed checks
+match both bounds failures with zero callback visits and prior result
+preserved. The worker's 42 injected denials preserve the prior output with
+zero live allocations. The composed packed SDK's selected fields generation
+`991bf6b75ea28c6955e552b028993988051cbfe79dc2f0f0f69669519c0a4227`
+passes both digest forms and the counted tail search. The unchanged Core
+fixture's only reported preparation denial is `collection_filter` on
+`mixed` at `collection_helpers.phs:127:38`.
+[Fixed-byte regression witness](../../../runtime_2/vector_checks.py)
+
+At `4dde81d9c`, the focused R05 replay uses a relocated packed SDK,
+detached generic producer, nested working directory and paths with spaces.
+Ordinary version, check, build and run succeed. A missing provider pin and
+a corrupt detached archive each reject the tested commands before app
+output. Restoring the original bytes recovers both build modes without
+cleaning and reuses the previous generated and native products. A separate
+cold driver trace records eight application units compiled as LLVM IR and
+zero C++ frontend calls or inputs across both builds.
+[Core relocation fixture](../../../runtime_2/qualification/fields/library.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
