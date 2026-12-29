@@ -182,10 +182,30 @@ final class Element_Provider
 			'vector' => $shared_value,
 			'hash' => ($shared_value && $key === type_string::instance())
 				|| ($value === type_string::instance() && $key instanceof shared_record_type_definition
-					&& $key->required && $key->has_hash_policy()),
+					&& $key->required && $key->has_hash_policy())
+				|| self::managed_hash_reset($value, $key),
 			default => false,
 		};
 		return $qualified && self::compact_reset_owner($type, $family);
+	}
+
+	/** Retire the verified weak slot or a complete nested hash of strong slots. */
+	private static function managed_hash_reset(type_definition $value, type_definition $key): bool
+	{
+		if ($value instanceof weak_record_type_definition) {
+			return $key === type_uint32::instance() && self::range($value);
+		}
+		if (!$value instanceof record_type_definition || ($application = $value->application) === null
+			|| $application->origin->standard_family !== 'hash'
+			|| $application->origin->root()->type_availability->source_collection !== 'hash') return false;
+		[$inner_value, $inner_key] = $application->arguments;
+		if (!$inner_value instanceof shared_record_type_definition || !$inner_value->required || !self::range($inner_value)) return false;
+		$keys = match ($key) {
+			type_string::instance() => in_array($inner_key, [type_string::instance(), type_uint64::instance()], true),
+			type_uint32::instance() => $inner_key === type_string::instance(),
+			default => false,
+		};
+		return $keys && self::compact_reset_owner($value, 'hash');
 	}
 
 	/** Qualify compact vector and text-keyed hash elements with callback-free retirement. */
