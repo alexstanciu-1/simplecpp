@@ -1737,3 +1737,36 @@ LeakSanitizer could not attach. The helper also rejected the unmatched
 [ASan results](/tmp/scpp-r2-frame-method-joined.io3rqvii/e06-asan/report.json)
 · [Leak-phase result](/tmp/scpp-r2-frame-method-joined.io3rqvii/e06-leak-default/report.json)
 · [Replay instructions](runtime_2_e06_sanitizer_audit.md)
+
+### Interface dispatch from a retained cursor capture
+
+The composed `3f62229032792592fe53bfbf77a67b04e1c3ad8d` compiler
+passed the required-interface qualifier in installed Core and Wide Debug
+and Release. The 16-byte frame retains the required shared capture and
+the ordinary helper dispatches via the existing interface slot lookup.
+Releasing the caller's owner before resume leaves the cursor's receiver
+live. A throwing method after argument evaluation preserves the last
+result and retires the captured owner once. The isolated `0a4f84283`
+comparison matched both Preview backends, passed LLVM verification,
+ASan, UBSan and LeakSanitizer, and checked abandonment, unopened cursors
+and recovery after a rejected edit.
+
+The composed Wide stage repeated the virtual and nullsafe method and
+weak-lock qualifiers in both modes. Stage manifests verify all 342
+compiler inputs with the prior runtime catalogs and archive receipts.
+The unchanged H02 ownership source reaches `frame_observer_states`
+at line 894 in both installed modes.
+[Composed replay](/tmp/scpp-r2-frame-interface-joined._dwsx793)
+· [Frozen comparisons and sanitizer results](/tmp/scpp-r2-h02-frame-interface-values.ZGdlnbcb)
+
+On public `2badd2dd0`, the separate original H02 applications
+`owner_collection_storage`, `required_owner_initialization` and
+`record_references` matched seven ordinary launcher observations in each
+mode, including four expected ownership failures. All six application
+bundles use LLVM 2 and require only libc dynamically.
+[H02 neighbor report](/tmp/scpp-r2-h02-neighbors.VHjBCEvX/report.json)
+
+The composed `3f6222903` stages passed the six E02 `Copyable` denials and
+all sixteen E03 module and capability visibility observations. Stage
+attestations remained unchanged after the replay.
+[E02 and E03 report](/tmp/scpp-r2-frame-interface-joined._dwsx793/constraint-imports/report.json)
