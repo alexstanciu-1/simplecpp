@@ -2299,6 +2299,32 @@ direct and relayed real suspension, and prelaunch and finalizer failures.
 Both earlier nullable carrier qualifiers pass on the same relocated SDK.
 [Nullable float qualifier](../../../runtime_2/qualification/authored_scheduler/check_nullable_float_inputs.py)
 
+
+The installed generic provider and relay in the published `generics.sh`
+fixture also pass unchanged in Debug and Release on the relocated packed
+SDK with compiler source identical to `88047bcfd`. The ordinary installed
+launcher passes both the source chain and the detached chain. That covers
+readonly and by-value generic inputs, three-binder forwarding through two
+libraries, the Integer export at the byte boundary, and owned strings,
+records, builders, vectors, maps and nullable values in the same client.
+The base publication is
+`dd7779121f5d581746b1983a7fde957fc6a7e626d4e29a5815c9157eae087256`.
+The relay publication is
+`abb915edfc536506c84165abaa1ffeae3256d5592a28a9d889a7294b90b5ce6d`.
+A failed Integer capability bind and a valid but incompatible base
+publication each preserve the warm executable. Restoring the original
+inputs recovers it. Both detached application link receipts select the
+expected archives and use LLVM without application C++ or fallback.
+[Installed generic export qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
+
+A separate six-case slice of the preview Element compile matrix accepts
+`json_document`, `json_pull_reader`, callable values and two managed hash
+shapes. The `?Exception` case still fails storage admission even without a
+generic call. A scratch private parameter admission probe reaches the
+separate missing `element_exception` descriptor for the generic call. The
+ordinary required `Exception` control still compiles. This is a parity gap
+and the full Element and dev002 replays remain pending.
+
 ## Alpha selector compatibility decision
 
 Alpha supports selector catalog consumers written in Simple C++ and built
