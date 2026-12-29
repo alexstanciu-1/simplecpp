@@ -1,0 +1,43 @@
+function inspect_parse_failure(ParseFailure $issue, int $expected, bool $present): void {
+    $origin = $issue->get_line();
+    try {
+        try {
+            throw $issue;
+        } catch (LocatedFailure $base) {
+            if ($base->get_line() !== $origin) { throw new Exception("base lost construction origin"); }
+            throw $base;
+        }
+    } catch (ParseFailure $caught) {
+        if ($caught !== $issue || isset($caught->start) !== $present || ($caught->start ?? -1) !== $expected) {
+            throw new Exception("rethrow lost identity or nullable field");
+        }
+        if ($present) { echo $caught->start ?? -1, "|"; }
+        else { echo "absent|"; }
+    }
+}
+
+function inspect_constructor_cleanup(bool $fail): void {
+    try {
+        $issue = new DetailedFailure("a long owned field for derived exception cleanup", 7, $fail);
+        $alias = $issue;
+        echo $alias->offset, "|";
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|";
+    }
+}
+
+function inspect_default(weak<ParseFailure> &$observed): void {
+    $default = new ParseFailure();
+    $observed = weak($default);
+    inspect_parse_failure($default, -1, false);
+}
+
+$observed weak<ParseFailure>;
+inspect_default($observed);
+if (lock($observed) !== null) { return 11; }
+echo "expired|";
+inspect_parse_failure(new ParseFailure(0), 0, true);
+inspect_parse_failure(new ParseFailure(11), 11, true);
+inspect_constructor_cleanup(false);
+inspect_constructor_cleanup(true);
+echo "done";

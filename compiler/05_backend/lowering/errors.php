@@ -327,7 +327,9 @@ trait Lowered_Errors
 		$layout = $this->declarations->layout($record, $this->function, true);
 		$fields = $layout->fields;
 		unset($fields[lowered_layout::BASE]);
-		if (array_diff($fields, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'])
+		$scalar_fields = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'];
+		if (array_any($fields, static fn(string $field): bool =>
+			!in_array($field, $scalar_fields, true) && !lowered_layout::nullable_word_name($field))
 			|| $layout->owned_subobjects || $record->interface_requirements()) Scalar_Lowering::unsupported($source);
 		$ctor = $record->constructor();
 		if ($ctor === null && $source->arguments) Scalar_Lowering::unsupported($source);
