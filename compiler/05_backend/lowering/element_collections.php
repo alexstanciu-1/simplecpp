@@ -238,6 +238,8 @@ trait Element_Collections
 			}
 			$peer = $call->arguments[$i];
 			$source = $shared ? $this->reference($peer) : $this->sequence_source($peer);
+			// The prepared range signature requires both operands to have the same buffer policy.
+			if ($shared) $source->bind_policy($type->wide, $type->inline);
 			$start = $this->word_operand(type_int64::instance(), $call->arguments[$i + 1], $call->conversion($i + 2));
 			$count = $this->word_operand(type_int64::instance(), $call->arguments[$i + 2], $call->conversion($i + 3));
 			$result = $compare ? $this->function->fresh_word() : null;

@@ -122,6 +122,20 @@ echo $a->compare_range(0,$b,3,1); echo $a->compare_range(2,$b,1,1);
 $b->copy_from(0,$b,1,3); echo $b->compare_range(0,$a,0,3);echo $b->initialized_count();
 $b->grow_and_copy_from(16,4,$b,4,0);echo $b->capacity();
 ''',out='001-10416')
+    case('shared_inline_range_peer','''
+function copy_inline<T>(buffer<T,3> &$target, const buffer<T,3> &$source, int $at, int $count):void {
+    $target->copy_from($at,$source,0,$count);
+}
+$source buffer<string,3>;
+$source->construct_next("first heap-backed text");
+$source->construct_next("second heap-backed text");
+$source->construct_next("third heap-backed text");
+$target buffer<string,3>;
+copy_inline<string>($target,$source,0,3);
+copy_inline<string>($target,$target,1,2);
+$source->reset();
+echo $target->read_initialized(0),"|",$target->read_initialized(1),"|",$target->read_initialized(2);
+''',out='first heap-backed text|first heap-backed text|second heap-backed text')
     case('byte_args','''
 function change(buffer<byte,2> &$b):int {$b->grow_to(32);echo 4;return 0;}
 $b buffer<byte,2>;$b->construct_next((byte)99);$b->copy_from(1,$b,change($b),1);echo (int)$b->read_initialized(1);
