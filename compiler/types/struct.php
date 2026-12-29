@@ -1030,6 +1030,20 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
+	/** Cooperative frames can copy flat word records with no active cleanup. */
+	public function supports_cooperative_word_parameter(): bool
+	{
+		if (!$this->supports_storage() || !$this->supports_inline_layout() || !$this->supports_value_copy()
+			|| $this->base() !== null || $this->application !== null || $this->declaration->kind !== record_kind::structure
+			|| $this->declaration instanceof ast_payload_enum_declaration || $this->declaration->is_restricted_union
+			|| !$this->declaration->fields
+			|| ($this->storage & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
+		foreach ($this->declaration->fields as $field) {
+			if (!in_array($field->storage_type(), [type_int64::instance(), type_bool::instance(), type_float64::instance()], true)) return false;
+		}
+		return true;
+	}
+
 	/** Ordinary inline records are present. Standard collections retain their source condition contract. */
 	public function prepare_condition(ast_expression $value): void
 	{

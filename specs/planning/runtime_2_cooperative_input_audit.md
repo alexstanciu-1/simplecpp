@@ -131,3 +131,29 @@ in both installed modes. Other narrow nullable input admissions remain open.
 python3 -B runtime_2/qualification/authored_scheduler/check_nullable_int16_inputs.py \
   "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
 ```
+
+## Flat scalar record input
+
+Joined baseline `f5198a51b` rejects a by-value `Item` with one `int` field
+at the general async parameter gate. The corrected preparation admits
+ordinary flat inline structs whose fields have word storage and whose values
+are copyable without active cleanup. Lowering uses the ordinary by-value
+record argument and reserves the same typed layout for the capture and
+its local storage. The scheduler sees the existing frame prefix and ABI.
+
+The cross-unit witness combines integer, floating-point, and Boolean fields.
+Both native previews and installed LLVM 2 Debug and Release match fourteen
+ordinary cases through direct and relayed calls, including a sibling operand
+mutating the original record before launch. The producer waits in the body
+and `finally`. Twelve injected wait failures per installed mode preserve the
+prior result. LLVM verification covers the typed record capture and the
+absence of application native inputs. A managed-field edit fails preparation
+while both warm executables continue to work. A valid scalar-field addition
+changes the emitted layout and runs successfully. Restoring the original
+source restores working Debug and Release applications. Managed and nested
+records, unions, and payload enums have separate admission gates.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_record_inputs.py \
+  "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
+```

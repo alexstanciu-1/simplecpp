@@ -56,9 +56,12 @@ final class lowered_task_frame_plan
 				$this->owned_inputs[$index] = $type;
 				continue;
 			}
-			$this->places["capture.$index"] = $type !== null && lowered_layout::nullable_word_name($type)
-				? $this->add_nullable_slot($type, 'capture', $record)
-				: $this->add_slot('i64', 'capture');
+			if ($type !== null && lowered_layout::nullable_word_name($type)) {
+				$this->places["capture.$index"] = $this->add_nullable_slot($type, 'capture', $record);
+			} elseif ($record !== null && !$record->managed_value && $record->fields
+				&& !array_diff($record->fields, ['i64', 'f64'])) {
+				$this->places["capture.$index"] = $this->add_slot($type, 'capture', count($record->fields) * 8);
+			} else $this->places["capture.$index"] = $this->add_slot('i64', 'capture');
 		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;

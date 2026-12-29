@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import shutil
 
-from check_installed import ROOT, check_cooperative_links, installed_build, run
+from check_installed import ROOT, check_cooperative_links, installed_build, rejected, run
 
 
 CASES = {
+    'record': (b':19:9.5:no|', ((b'0:0:no', b'0'), (b'-7:-1.25:yes', b'-7'), (b'31:3.25:yes', b'31'))),
     'byte': (b':19|', ((b'0', b'0'), (b'128', b'128'), (b'255', b'255'))),
     'float': (b':9.5|', ((b'-0', b'17'), (b'0', b'17'), (b'-1.25', b'17'))),
     'enum': (b':4294967297|', ((b'-7', b'-7'), (b'0', b'0'), (b'4294967297', b'4294967297'))),
@@ -44,9 +45,11 @@ def verify(sdk, work, natives, kind='float'):
     for native in natives:
         observe(native, probe, b'nanosleep', values, rebound)
     archives = set()
+    programs = []
     for profile, flags in (('debug', ()), ('release', ('--release',))):
         program = installed_build(sdk / 'scpp', app, *flags)
         observe(program, probe, b'clock_nanosleep', values, rebound)
+        programs.append(program)
         for mode in (0, 2, 4, 6, 8, 10):
             for delay in (1, 2):
                 result = run(program, *(['mode'] * mode), env={
@@ -68,12 +71,34 @@ def verify(sdk, work, natives, kind='float'):
         producer = generated / manifest['sources'][f'async-{kind}-input/producer.phs']
         ir = producer.read_text()
         assert 'llvm.coro.' not in ir
-        assert 'store i64 %p0, ptr %capture.0' in ir and '%p0 = load i64, ptr %capture.0' in ir
+        capture = '%r_Input' if kind == 'record' else 'i64'
+        assert f'store {capture} %p0, ptr %capture.0' in ir
+        assert f'%p0 = load {capture}, ptr %capture.0' in ir
+        if kind == 'record':
+            assert '%r_Input = type { i64, i64, i64 }' in ir
         if kind == 'byte':
             assert 'load i8' in ir and 'store i8' in ir and 'zext i8' in ir
         run('opt-18', '-passes=verify', '-disable-output', producer)
         print(f'{profile}: direct and relayed {kind} inputs preserve their value, order and failure cleanup.', flush=True)
     assert len(archives) == 1, archives
+    if kind == 'record':
+        producer = app / 'producer.phs'
+        original = producer.read_text()
+        producer.write_text(original.replace('public int $id;', 'public int $id;\n    public string $owned;'))
+        rejected(sdk / 'scpp', app, b'Async parameters require a supported owned by-value type: Input')
+        for program in programs:
+            observe(program, probe, b'clock_nanosleep', values, rebound)
+        producer.write_text(original.replace('public int $id;', 'public int $id;\n    public int $extra = 6;'))
+        edited = installed_build(sdk / 'scpp', app)
+        observe(edited, probe, b'clock_nanosleep', values, rebound)
+        generated = app / '.scpp/debug/compiler/generated'
+        manifest = json.loads((generated / 'llvm-manifest.json').read_text())
+        ir = (generated / manifest['sources']['async-record-input/producer.phs']).read_text()
+        assert '%r_Input = type { i64, i64, i64, i64 }' in ir
+        producer.write_text(original)
+        for flags in ((), ('--release',)):
+            recovered = installed_build(sdk / 'scpp', app, *flags)
+            observe(recovered, probe, b'clock_nanosleep', values, rebound)
 
 
 def main(kind):
