@@ -556,15 +556,17 @@ def erased_slot_admission(case, build):
     build('class Item {public virtual function &update(int &$value):int {return $value;}}',
           reject='Method reference return requires a final non-overriding instance method')
     parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
-    for collection in ('vector<byte>', 'hash<int,string>'):
+    for collection in ('vector<byte>', 'hash<string,string>'):
         build(f'class Item {{public virtual function read({collection} $items):int {{return count($items);}}}}',
               reject=parameter_reject)
         build(f'interface Item {{public function read({collection} $items):int;}}', reject=parameter_reject)
     borrow_reject = 'Writable inline record parameters require a direct synchronous call with an eligible borrow origin'
-    build('class Item {public virtual function read(vector<int> &$items):int {return count($items);}}', reject=borrow_reject)
-    build('interface Item {public function read(vector<int> &$items):int;}', reject=borrow_reject)
+    for collection in ('vector<int>', 'hash<int,string>'):
+        build(f'class Item {{public virtual function read({collection} &$items):int {{return count($items);}}}}',
+              reject=borrow_reject)
+        build(f'interface Item {{public function read({collection} &$items):int;}}', reject=borrow_reject)
     result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
-    for collection in ('vector<byte>', 'hash<int,string>'):
+    for collection in ('vector<byte>', 'hash<string,string>'):
         build(f'class Item {{public virtual function list_items():{collection} {{$items {collection}; return $items;}}}}',
               reject=result_reject)
         build(f'interface Item {{public function list_items():{collection};}}', reject=result_reject)
@@ -812,6 +814,37 @@ def erased_slot_admission(case, build):
         catch (Exception $failure) {echo $failure->get_message(),":",$found[0],":",$original[0];}
     ''', out='Vvirtual result:preserved heap-backed destination abcdefghijklmnop|'
                  'Iinterface result:preserved heap-backed destination abcdefghijklmnop:abcdefghijklmnopqrstuvwxyz\0tail')
+
+
+    hash_snapshot_slots = snapshot_slots.replace('vector<int>', 'hash<int,string>').replace('[0]', '["key"]')
+    case('erased_integer_hash_snapshot', hash_snapshot_slots + '''
+        $original hash<int,string>=["key"=>5,"tail"=>8];
+        $found=virtual_read(new Derived(),$original,7);
+        echo $found,":",$original["key"],":",count($original),"|";
+        $original["key"]=6;
+        $found=interface_read(new Concrete(),$original,7);
+        echo $found,":",$original["key"],":",count($original);
+    ''', out='G12:91:2|G13:91:2')
+    hash_result_slots = (result_slots.replace('vector<int>', 'hash<int,string>')
+                         .replace('return [100];', 'return ["key"=>100];')
+                         .replace('[0]', '["key"]'))
+    hash_setup = '''$original hash<int,string>=["key"=>5,"tail"=>8];'''
+    case('erased_integer_hash_result', hash_result_slots + hash_setup + '''
+        $found=virtual_read(new Derived(),$original,1);
+        $found["key"]=42;
+        echo $found["key"],":",$original["key"],"|";
+        $found=interface_read(new Concrete(),$original,1);
+        echo $found["key"],":",$original["key"],"|";
+        $found=virtual_read(new Derived(),$original,0);
+        echo count($found),":",count($original);
+    ''', out='V42:5|I7:5|V0:2')
+    case('erased_integer_hash_result_failure', hash_result_slots + hash_setup + '''
+        $found hash<int,string>=["key"=>42];
+        try {$found=virtual_read(new Derived(),$original,-1);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$found["key"],"|";}
+        try {$found=interface_read(new Concrete(),$original,-1);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$found["key"],":",$original["key"];}
+    ''', out='Vvirtual result:42|Iinterface result:42:5')
 
 
 def private_unique(case, build, module, app):

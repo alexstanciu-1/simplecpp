@@ -412,13 +412,13 @@ final class Type_Resolution
 		return self::collection($kind, $element, $arguments[1] ?? null);
 	}
 
-	/** Qualified compact vectors use the ordinary managed record slots through erased dispatch. */
+	/** Qualified compact collections use ordinary managed record slots through erased dispatch. */
 	public static function authored_dispatch_record(type_definition $type): bool
 	{
 		return Generic_Policy::projected_locals() && Generic_Policy::compact_buffers()
 			&& $type instanceof record_type_definition && $type->supports_value_copy()
 			&& ($type->storage_facts() & Value_Storage::MANAGED) !== 0
-			&& in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
+			&& in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>', 'hash<int64,string>'], true);
 	}
 
 	/** These synchronous writable parameters already use ordinary caller-owned scalar places. */
