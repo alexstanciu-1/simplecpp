@@ -1,0 +1,13 @@
+function observed_value(weak<FrameKeyFields> $watch): int {
+    echo "V|";
+    return 17;
+}
+
+function expiry_after_yield(weak<FrameKeyFields> $watch): Iterator<int,string> {
+    try {
+        try {
+            yield lock($watch)->label => 20;
+            yield lock($watch)->label => observed_value($watch);
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}

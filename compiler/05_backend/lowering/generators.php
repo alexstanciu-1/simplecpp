@@ -49,12 +49,14 @@ final class lowered_cursor_contract
 	public private(set) bool $shared_text_fields;
 	/** A unique temporary can supply a copied text field without becoming frame-owned. */
 	public private(set) bool $temporary_text_field;
+	/** Lock the weak capture in a synchronous key helper. */
+	public private(set) bool $weak_text_key;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -76,6 +78,7 @@ final class lowered_cursor_contract
 		$this->shared_field_effects = $shared_field_effects;
 		$this->shared_text_fields = $shared_text_fields;
 		$this->temporary_text_field = $temporary_text_field;
+		$this->weak_text_key = $weak_text_key;
 	}
 
 	/** METHODS */
@@ -110,7 +113,7 @@ final class lowered_cursor_contract
 	public function direct_owner_capture(): bool
 	{
 		return $this->collection_frame() || $this->shared_yield || $this->owned_word_capture || $this->shared_lock_yield || $this->shared_text_fields
-			|| ($this->weak_yield && $this->capture_type !== null);
+			|| $this->weak_text_key || ($this->weak_yield && $this->capture_type !== null);
 	}
 
 	/** STATIC METHODS */
@@ -794,9 +797,9 @@ final class lowered_generator
 			$types[$id] = 'i64';
 			$slots[$id] = $position;
 		}
-		$capture_field_read = ($this->contract->owned_word_capture || $this->contract->shared_text_fields)
+		$capture_field_read = ($this->contract->owned_word_capture || $this->contract->shared_text_fields || $this->contract->weak_text_key)
 			&& $source instanceof ast_field_expression
-			&& ($source->type_def() === $this->yield_type || ($this->contract->shared_text_fields
+			&& ($source->type_def() === $this->yield_type || (($this->contract->shared_text_fields || $this->contract->weak_text_key)
 				&& $source->type_def() === type_string::instance()))
 			&& self::owner_field($source)
 			&& $this->reads_captured_receiver($source->receiver, $capture);
@@ -1443,6 +1446,7 @@ final class lowered_generator
 		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
 		if ($this->contract->shared_field_effects) return $this->fits_shared_field_frame();
 		if ($this->contract->shared_text_fields) return $this->fits_shared_text_field_frame();
+		if ($this->contract->weak_text_key) return $this->fits_weak_text_key_frame();
 		if ($this->contract->temporary_text_field) return $this->fits_temporary_text_projection();
 		if ($this->contract->owned_word_capture) return $this->fits_owned_word_capture_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
@@ -1635,7 +1639,7 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_text_write && !$step->target->parameter && $step->target->index === 0
-				&& self::shared_text_read($step->value->operation)) continue;
+				&& self::captured_text_read($step->value->operation)) continue;
 			if (!$keyed && $step instanceof generator_string_value && self::shared_text_field_value($step)) continue;
 			if ($keyed && $step instanceof generator_key && $step->value instanceof generator_string_value
 				&& (self::shared_text_field_value($step->value) || self::temporary_text_field_value($step->value))) continue;
@@ -1646,6 +1650,29 @@ final class lowered_generator
 					: $step->signature->void && $step->capture_field_write)) continue;
 			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
 				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
+	/** An ephemeral lock copies the key before a value helper can observe the weak capture. */
+	private function fits_weak_text_key_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['weak'] || $this->contract->key_type !== 'string'
+			|| $this->contract->value_type !== 'i64' || $this->word_count() || $this->text_count() || $this->owner_count()
+			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_key && $step->value instanceof generator_string_value
+				&& self::captured_text_read($step->value->operation, 'weak')) continue;
+			if ($step instanceof generator_operation && !$step->signature->void && $step->arguments === [null]
+				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === ['weak']
+				&& $step->signature->output === 'i64' && $step->signature->return_origin === null
+				&& !$step->signature->indirect_result() && !$step->signature->shared) continue;
+			if (is_int($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
+				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
 			return false;
 		}
 		return true;
@@ -1849,11 +1876,11 @@ final class lowered_generator
 			&& $source->signature->parameter_types === ['weak'] && ($source->arguments === [null] || $source->arguments === [$saved]);
 	}
 
-	private static function shared_text_read(?generator_operation $operation): bool
+	private static function captured_text_read(?generator_operation $operation, string $owner_kind = 'shared'): bool
 	{
 		return $operation !== null && $operation->capture_field_read && $operation->signature->void
 			&& $operation->arguments === [null] && $operation->signature->inputs === ['place', 'place']
-			&& $operation->signature->parameter_types === ['string', 'shared'];
+			&& $operation->signature->parameter_types === ['string', $owner_kind];
 	}
 
 	private static function weak_yield_local(mixed $slot): bool
@@ -1864,7 +1891,7 @@ final class lowered_generator
 
 	private static function shared_text_field_value(generator_string_value $value): bool
 	{
-		return self::shared_text_read($value->operation)
+		return self::captured_text_read($value->operation)
 			|| ($value->slot !== null && !$value->slot->parameter && $value->slot->index === 0);
 	}
 
