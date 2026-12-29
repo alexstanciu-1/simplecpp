@@ -328,7 +328,7 @@ IR;
 				} elseif ($step instanceof generator_owner_yield) {
 					$text .= $this->cursor_owner_yield($step, $generator->contract, $id, $i + 1, $key);
 				} elseif ($step instanceof generator_string_value) {
-					$text .= $this->cursor_text_yield($step, $name, $id, $i + 1);
+					$text .= $this->cursor_text_yield($step, $generator->contract, $id, $i + 1, $key);
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
 					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);
@@ -613,9 +613,9 @@ IR;
 			. $this->cursor_guard("%copied.$id", 'allocation_failed', $name, "text.$id");
 	}
 
-	private function cursor_text_yield(generator_string_value $value, string $name, string $id, int $next): string
+	private function cursor_text_yield(generator_string_value $value, lowered_cursor_contract $contract, string $id, int $next, ?string $key): string
 	{
-		return $this->cursor_text_copy($value, $name, $id, 'out')
+		return $this->cursor_text_copy($value, $contract->name, $id, 'out') . $this->cursor_commit_key($contract, $id, $key)
 			. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
 	}
 

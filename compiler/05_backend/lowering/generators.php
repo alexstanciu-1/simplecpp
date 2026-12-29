@@ -493,15 +493,17 @@ final class generator_string_value
 	public private(set) ?generator_text_slot $slot;
 	public private(set) ?generator_operation $operation;
 	public private(set) bool $temporary_unique_field;
+	public private(set) bool $captured_text_method;
 
 	/** CONSTRUCTOR */
 	public function __construct(?string $bytes, ?generator_text_slot $slot = null, ?generator_operation $operation = null,
-		bool $temporary_unique_field = false)
+		bool $temporary_unique_field = false, bool $captured_text_method = false)
 	{
 		$this->bytes = $bytes;
 		$this->slot = $slot;
 		$this->operation = $operation;
 		$this->temporary_unique_field = $temporary_unique_field;
+		$this->captured_text_method = $captured_text_method;
 	}
 
 	/** METHODS */
@@ -871,8 +873,13 @@ final class lowered_generator
 				&& ($receiver = $e->receiver) instanceof ast_call_expression && !$receiver->arguments && $receiver->has_direct_signature()
 				&& ($factory = $receiver->implementation()) instanceof ast_function_declaration && !$factory->parameters
 				&& !$factory->is_async && !$factory->has_receiver() && !$factory->returns_reference;
+			$method = $this->contract->shared_text_fields && $e instanceof ast_call_expression
+				&& $e->receiver !== null && $this->reads_captured_receiver($e->receiver, $capture)
+				&& !$e->arguments && $e->has_direct_signature()
+				&& ($target = $e->implementation()) instanceof ast_function_declaration && $target->has_receiver()
+				&& !$target->parameters && !$target->is_async && !$target->returns_reference && $e->type_def() === type_string::instance();
 			return new generator_string_value(null, operation: $this->computed_operation($e, value_conversion::identity, $capture),
-				temporary_unique_field: $temporary);
+				temporary_unique_field: $temporary, captured_text_method: $method);
 		}
 		if ($e instanceof ast_name_expression && ($local = $e->local_binding()) !== null) {
 			$id = spl_object_id($local);
@@ -1671,10 +1678,30 @@ final class lowered_generator
 		return true;
 	}
 
+	/** Each method call reads the same shared capture through ordinary prepared dispatch. */
+	private function fits_keyed_method_text_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['shared'] || $this->word_count() || $this->text_count() || $this->owner_count()
+			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_key && $step->value instanceof generator_string_value
+				&& self::captured_text_method_value($step->value)) continue;
+			if ($step instanceof generator_string_value && self::captured_text_method_value($step)) continue;
+			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
+				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
 	/** Qualify owned text delivery or paired text keys and word values from one shared capture. */
 	private function fits_shared_text_field_frame(): bool
 	{
 		$keyed = $this->contract->key_type === 'string';
+		if ($keyed && $this->contract->value_type === 'string') return $this->fits_keyed_method_text_frame();
 		if ($this->contract->capture_types !== ['shared'] || ($keyed ? $this->contract->value_type !== 'i64'
 			: $this->contract->key_type !== null || $this->contract->value_type !== 'string')
 			|| $this->word_count() || ($keyed ? $this->text_count() > 1 : $this->text_count() !== 1) || $this->owner_count()
@@ -1959,6 +1986,13 @@ final class lowered_generator
 		return $operation !== null && $operation->capture_field_read && $operation->signature->void
 			&& $operation->arguments === [null] && $operation->signature->inputs === ['place', 'place']
 			&& $operation->signature->parameter_types === ['string', $owner_kind];
+	}
+
+	private static function captured_text_method_value(generator_string_value $value): bool
+	{
+		$operation = $value->operation;
+		return $value->captured_text_method && $operation->signature->void && $operation->arguments === [null]
+			&& $operation->signature->inputs === ['place', 'place'] && $operation->signature->parameter_types === ['string', 'shared'];
 	}
 
 	private static function weak_yield_local(mixed $slot): bool

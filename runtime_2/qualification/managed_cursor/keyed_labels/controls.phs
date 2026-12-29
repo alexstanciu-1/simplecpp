@@ -1,0 +1,27 @@
+class ProbeLabelBase {
+    public int $calls = 0;
+    public int $fail_at = 0;
+    public virtual function label(): string { echo "base|"; return ""; }
+    public function __destruct() { echo "D", $this->calls, "|"; }
+}
+
+class ProbeLabelDerived extends ProbeLabelBase {
+    public override function label(): string {
+        ++$this->calls;
+        echo "M", $this->calls, "|";
+        if ($this->calls === $this->fail_at) { throw new Exception("label failed"); }
+        if ($this->calls === 1) { return "one heap key\0with live bytes"; }
+        if ($this->calls === 2) { return "one heap value\0with live bytes"; }
+        if ($this->calls === 3) { return "two heap key\0with live bytes"; }
+        return "two heap value\0with live bytes";
+    }
+}
+
+function observed_labels(ProbeLabelBase $owner): Iterator<string,string> {
+    try {
+        try {
+            yield $owner->label() => $owner->label();
+            yield $owner->label() => $owner->label();
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}

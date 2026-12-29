@@ -205,10 +205,11 @@ final class Lowering_Publication
 							&& $yield_type instanceof shared_record_type_definition && !$yield_type->required
 							&& Scalar_Function_Lowering::error_type($yield_type) === null && $yield_type->payload === $capture_type->payload;
 						$shared_text_fields = $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
-							&& $single_value && (($yield_type === type_string::instance() && $type->iteration_key_type() === null)
-								|| ($yield_type === type_int64::instance() && $type->iteration_key_type() === type_string::instance()))
-							&& $capture_type instanceof shared_record_type_definition && !$capture_type->required
-							&& Scalar_Function_Lowering::error_type($capture_type) === null;
+							&& $single_value && $capture_type instanceof shared_record_type_definition
+							&& Scalar_Function_Lowering::error_type($capture_type) === null
+							&& (($yield_type === type_string::instance() && $type->iteration_key_type() === type_string::instance())
+								|| (!$capture_type->required && (($yield_type === type_string::instance() && $type->iteration_key_type() === null)
+									|| ($yield_type === type_int64::instance() && $type->iteration_key_type() === type_string::instance()))));
 						$weak_text_key = $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $single_value && $yield_type === type_int64::instance() && $type->iteration_key_type() === type_string::instance()
 							&& $capture_type instanceof weak_record_type_definition;
