@@ -1927,6 +1927,16 @@ replay passes against native preview in both modes with the installed
 close, and failed-result rollback. Warm builds reject malformed metadata
 and a stale archive and recover after restoring the exact inputs.
 
+The unchanged two-unit datetime fixture also passes on that relocated
+SDK in both build modes. With `TZ=UTC0`, it matches the native preview
+output `86400:x:0:1:86400` and exits successfully. The fixture checks
+monotonic clocks and unsigned cross-unit argument transport, checked UTC
+and local parse, PHP `date` and `strtotime`, and preservation of the prior
+destination after a failed parse. Both installed manifests link the
+datetime, clock, date, strtotime and fields archives with no application
+C++ or fallback.
+[Published datetime fixture](../../../compiler/tests/fixtures/lowered_ir/datetime_module/main.phs)
+
 The separate installed Numeric module fixture matches all 15 outcomes in
 both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
 still requires the preview-published `result_or_bool<string>` specialization
