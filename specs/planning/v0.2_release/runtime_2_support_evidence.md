@@ -971,6 +971,47 @@ each of the checked predicate-visit boundaries. Neighboring keyed,
 closure and nullable-Boolean cases kept their expected diagnostics.
 [Exact joined rehearsal](/tmp/scpp-r2-alpha-7d50.f14Q0B4m)
 
+### E01 derived exception buffer admission on `48ccf3c48`
+
+The installed Core SDK at `48ccf3c489b279e5936241cfec5e9b180c25b47c`
+attested all 342 compiler inputs at digest
+`836e56ab18a5194c4fe7583d261db74297b5afd25411920e583af64ad6b8ba91`
+before and after this focused replay. The unchanged E01 `exceptions.phs`
+rejects at `26:19` in Debug and Release with
+`Unavailable experimental buffer layout: Detail`.
+
+| Installed reduction | Debug and Release |
+| --- | --- |
+| Empty `final class Detail extends Exception {}` used in `buffer<Detail,1>` | Same admission diagnostic. |
+| That type used in `buffer<?Detail,1>` | Corresponding `?Detail` layout diagnostic. |
+| That type used in a `buffer<Detail>` without inline storage | Same `Detail` diagnostic. |
+| Ordinary shared class `Plain` in `buffer<Plain,1>` | Construct, grow, read and reset preserve object identity. |
+| Existing exact-root `Exception` and `?Exception` lifetime witness storing `Detail` objects | Passes through LLVM 2, including derived rethrow, finally, identity-bearing data and exactly-once retirement. |
+
+Prepared `Detail` and `?Detail` are copyable shared owners with semantic
+Element support. Range admission returns false for both. The fixed-slot
+owner check explicitly excludes descendants of `Exception`. Both native
+root forms take the earlier `type_exception` route and select
+`element_shared`. The emitted root descriptor has stride and alignment
+eight and uses the existing strong acquire and retire operations. The
+ordinary owner also passes fixed-slot admission. The first rejection is
+in `Element_Provider::require_range`, before either inline budget
+calculation or LLVM emission.
+[Fixed-slot and range checks](../../../compiler/04_analyze/prepare/element_provider.php:93)
+
+Physical sizing has a separate root-only eight-byte branch. The derived
+owner reports the general physical kind `exception`, which has no native
+storage inventory entry. A diagnostic-only probe that directly asked for
+the rejected owner's inline geometry reached that missing entry after
+bypassing range admission. Ordinary client builds stop earlier at the
+range check. Required and nullable derived collection admission still
+needs qualification alongside preservation of the derived identity.
+[Physical sizing](../../../compiler/types/physical_storage.php:39)
+
+[Attested Core stage](/tmp/scpp-r2-e01-detail.K2W9Ylf1/attestation.json) ·
+[Ordinary launcher comparisons](/tmp/scpp-r2-e01-detail.K2W9Ylf1/reduction.json) ·
+[Prepared type and provider facts](/tmp/scpp-r2-e01-detail.K2W9Ylf1/prepared.json)
+
 ### Joined controlled cursor captures
 
 The installed Wide stage attested all 342 compiler inputs at joined
