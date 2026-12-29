@@ -218,9 +218,8 @@ Clang 18 with libc++.
 Use the same installed Wide profile for the source and lifecycle
 routes. Stage it with the existing Wide, cooperative async and
 threaded-worker installer options. The replay verifies the active
-cooperative receipt and the default worker package receipt. It never
-publishes either provider. The worker qualifier copies the already
-activated installation before removing sources, damaging its archive,
+cooperative and default worker package receipts. The worker qualifier
+copies the installation before removing sources, damaging its archive,
 or restoring it. The wait qualifier uses the original SDK with
 separate build output. The report retains the SDK attestation before
 and after and verifies the actual linked archives for all five

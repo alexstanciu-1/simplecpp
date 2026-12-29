@@ -33,7 +33,7 @@ below keep the pins in their linked reports.
 | E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
 | H01 | All 22 original observations passed on the [joined startup and carrier build](#owned-text-startup-and-yielded-field-snapshots), including checked write states and silent successful runs. The [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) cover additional nullable places and carrier unwind. | Repeat at the frozen release candidate. |
 | H02 | The same [installed carrier and place replay](../../../runtime_2/qualification/r01_fixtures.py), [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py), and [detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) cover cross-unit effects, aliasing, staged assignment and cleanup. | Attach the remaining global/record/owner cases and generated destination/alias states from the [horizontal source oracle](../../../compiler/tests/compiler_capabilities/release/horizontal.php). |
-| H03 | All eight [original source observations](runtime_2_h03_suspension_gaps.md) pass on joined Wide. The independent installed [wait cancellation](../../../runtime_2/qualification/authored_scheduler/check_wait_modes.py) and [worker lifecycle](../../../runtime_2/qualification/workers_threaded/check_batch.py) qualifiers check suspension, checked wait failure, partial startup and retirement. | Attach both hosted lifecycle qualifications to the same frozen Wide pin as the original source observations. |
+| H03 | The [exact-pin replay](#h03-with-pinned-lifecycle-qualifiers) combines all eight original source observations with installed wait cancellation and worker lifecycle checks. | Repeat with the optional lifecycle inputs on the frozen release candidate. |
 | H04 | All 18 original declaration denials matched their source-located diagnostics and published no executable. Both legal nullable-integer return controls passed in each mode. [Joined observations](#two-owner-locals-behind-cursor-weak-views). | Repeat at the frozen release candidate. |
 | H05 | The [original cross-flavor program](#two-owner-locals-behind-cursor-weak-views) produces `11:1:0` in both modes. Its C++-flavor `library.cpp` unit uses a vector value and default and has a verified LLVM digest. | Repeat at the frozen release candidate. |
 | H06 | The same program exercises the JS-flavor `table.js` hash parameter and default and records its separate LLVM digest. | Repeat at the frozen release candidate. |
@@ -1380,6 +1380,7 @@ cases remain in the capability workstream.
 | E01 | 18 of 26 observations passed. The document collection assignment, callable Element declaration, active-case enum buffer read, and `Detail` exception buffer element still reject in both modes. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e01-refresh/report.json) |
 | E06 | 8 of 10 observations passed, including the 4,120-byte managed return. The original detached client calling `keep<?Wide>` fails in caller-side composed storage in both modes. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e06-refresh/report.json) |
 | P01 | The pinned Regex-enabled Preview reference includes the owned-callback fixture. Both installed modes still reject its callback at line 158. This replay selects `regex_tables` alone. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/p01-regex-refresh/report.json) |
+
 ### G05 independent shared export boundary at `5b8e081b8`
 
 [G05](support_v02.tsv) qualifies ordinary synchronous, separately published
@@ -1428,12 +1429,44 @@ case. The original `physical` fails before execution at caller-side
 `keep<?Wide>` with `Unsupported composed storage ir_optional_record_Wide`.
 This is a product gap in a semantically admitted Element layout. E06 owns
 its unchanged forwarding, temporary, scratch and lifetime witness and its
-separate sanitizer evidence. The failure does not invalidate the independent
-publisher, receipt or symbol evidence for G05. Any G05 status change should
-retain an explicit exact-pin publication and linkage witness. Full release
-support still depends on closing the E06 product gap.
+separate sanitizer evidence. G05 has independent exact-pin publication,
+receipt and symbol evidence. Full release support still depends on closing
+the E06 product gap.
 
 [Current G05 row](/tmp/scpp-r2-g05-audit-5b8.2ekro2vx/g05-runner/report.json) ·
 [Exact producer and five-export caller](/tmp/scpp-r2-g05-audit-5b8.2ekro2vx/physical-g05-report.json) ·
 [Focused publication driver](/tmp/scpp-r2-g05-audit-5b8.2ekro2vx/publish-audit.py) ·
 [Same-pin original E06 report](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e06-refresh/report.json)
+
+### H03 with pinned lifecycle qualifiers
+
+The composed `241f623a1062c2c76b865effdc1c9861c785d831` replay passed
+all eight original source observations and both lifecycle qualifiers.
+The wait qualifier used Debug and Release. The worker lifecycle driver
+used Debug with both active and sleep waits, including denied startup,
+reuse, restoration and exactly-once joins. The report verifies the
+worker and cooperative archives linked by those binaries and unchanged
+Core and Wide stage attestations. An invalid Preview pin and an absent
+worker receipt leave the source results available and mark the extra
+inputs unavailable. The standalone worker qualifier still supports the
+stock installer path.
+[Composed report](/tmp/scpp-r2-active-combined-joined.qw1_wjxn/h03/report.json)
+· [Qualification command and Preview identity](runtime_2_h03_suspension_gaps.md#optional-exact-pin-lifecycle-evidence)
+
+### Unique moves within a cursor frame
+
+The composed `f685405186e1021a70da979ba9d2091ca39fa2db` compiler uses
+the existing typed 32-byte frame for the unique capture and two unique
+locals. A move clears the source slot before handing over the pointer.
+Only a successful acquisition replaces a live destination. The isolated
+`0af841c5a` comparison matched six traces on both Preview backends, and
+LLVM verification and ASan, UBSan and LeakSanitizer passed. Counted
+allocation checks attributed zero allocations to the moves. Denying a
+replacement acquisition preserved the caller's prior result and retired
+the remaining live unique exactly once. An unrelated private unique
+still used its direct payload. The composed Core and Wide stages passed
+the movement qualifier in Debug and Release. Wide also repeated weak
+locals and all ten H03 observations. The unchanged ownership source reaches
+`frame_call_values` at line 491 in both installed modes.
+[Composed replay](/tmp/scpp-r2-unique-locals-joined.jd3ukb4l)
+· [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-unique-locals.KgIGNYwm)
