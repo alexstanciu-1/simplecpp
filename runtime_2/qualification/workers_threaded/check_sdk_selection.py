@@ -50,6 +50,18 @@ def stock_proof(sdk, work):
 def selected_proof(sdk, work):
     frozen = consumer(work, 'frozen', SOURCE.read_bytes())
     plain = consumer(work, 'plain', b'echo 42;')
+    client = consumer(work, 'library-client', b'echo answer();')
+    (client / 'module.json').write_text(json.dumps({
+        'name': 'client', 'entry': 'main.phs', 'sources': ['main.phs'],
+        'dependencies': {'provider': {'path': '../source provider'}},
+    }))
+    provider = work / 'source provider'
+    provider.mkdir()
+    (provider / 'module.json').write_text(json.dumps({
+        'name': 'provider', 'kind': 'library', 'sources': ['ops.phs'],
+        'dependencies': {'runtime': {'modules': ['numeric']}},
+    }))
+    (provider / 'ops.phs').write_text('export function answer():int {$value int16=42; return $value;}')
     package = sdk / 'runtime_2/worker-probe'
     pin = json.loads((package / 'module.json').read_bytes())['publication']
     interface_path = package / pin / 'interface.json'
@@ -89,6 +101,9 @@ def selected_proof(sdk, work):
                     assert b'Missing or stale archive for runtime-worker-probe' in denied.stderr, denied
                 assert not (cold / 'build' / mode).exists()
                 assert run(ordinary).stdout == b'42'
+                assert run([sdk / 'scpp', 'run', client, *flags]).stdout == b'42'
+                _, client_inventory = inventory(client, mode)
+                assert 'private_worker_pin' not in client_inventory and str(archive) not in client_inventory['link_inputs']
                 assert [(p.read_bytes(), p.stat().st_mtime_ns) for p in (path, executable)] == original
         finally:
             saved.rename(archive)

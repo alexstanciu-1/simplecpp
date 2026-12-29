@@ -474,6 +474,8 @@ final class Module_Loader
 	/** Expand activation independently of dependency edges; the common graph loader checks actual cycles. */
 	private function activate(string $entry, ?string $runtime): void
 	{
+		$worker_catalog = str_starts_with($this->value_abi ?? '', 'runtime_2-') && $this->runtime !== null
+			? realpath($this->runtime . '/module.json') : false;
 		$queue = [new module_activation_request($entry, [])];
 		if ($runtime !== null) $queue[] = new module_activation_request($runtime, []);
 		$activated = [];
@@ -486,7 +488,7 @@ final class Module_Loader
 			if ($document->pending_dependencies !== null)
 			{
 				$defaults = $document->defaults;
-				if ($this->runtime_workers_selected && $path === $runtime) {
+				if ($path === $worker_catalog) {
 					// The installed compiler binds this default as a service rather than an application dependency.
 					$defaults = array_diff($defaults, [Llvm2_Worker_Archive::ALIAS]);
 				}
