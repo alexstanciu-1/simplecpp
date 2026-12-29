@@ -32,9 +32,9 @@ was `0a73d4b367bba1bbd3639595f38a6ea2e9a6eeff50931e1b921fb589325120c0`
 and its archive was
 `c2d36d1bc4f7b8838155097fd84f9f42efdf34e04419aae7425b21e56c1866a3`.
 
-## PHP analysis service boundary
+## Baseline PHP analysis service failure
 
-The relocated Runtime 2 `scpp frontend` exits 2 with
+At `e22acb03a`, the relocated Runtime 2 `scpp frontend` exits 2 with
 `Invalid arguments. See scpp --help.` The stage also copies
 `compiler/main.php` and the PHP analysis daemon. A direct invocation through
 that entry point starts the Unix socket, but two requests return exit 1 and
@@ -50,16 +50,12 @@ As a positive control, the matched preview SDK from source
 accepted the same three-source application. The same daemon reported
 generation 1 with three added roots and generation 2 with all three roots reused.
 
-[The service](../../../compiler/host/frontend_service.php) calls
-`Library_Build::with_project`, which resolves the preview consumer and
+[The service](../../../compiler/host/frontend_service.php) called
+`Library_Build::with_project`, which resolved the preview consumer and
 its `native-layout/facts.json`. [The Runtime 2 launcher](../../../runtime_2/scpp)
 selects the installed scalar target independently through
-`Developer_Command`. The unresolved item is a packaged analysis-service
-entry bound to the same trusted Runtime 2 SDK as application builds, or
-an explicit release scope decision for the PHP service. A retained in-process
-build with an explicitly bound target does not supply that entry. The
-translated native frontend has a separate development-only disposition
-in R01.
+`Developer_Command`. The translated native frontend has a separate
+development-only disposition in R01.
 
 ## Approved daemon ownership
 
@@ -71,13 +67,32 @@ socket and protocol. The existing `frontend`, `status`, and `stop` actions
 operate on the service for the requesting SDK. Replacing an SDK at the same
 path retains the existing stop and restart workflow.
 
+## Installed service qualification
+
+The installer-owned profile selects the ordinary Runtime 2 target facts
+and provider graph. The three-daemon replay passed on joined
+`7a10ab60b8d9e4676790325c7228c4623eafad71` with 342 attested compiler
+and launcher inputs, using the matched unmodified preview installation.
+Two relocated Runtime 2 SDKs and preview used separate PIDs and published
+an ordinary source library to three isolated dependency workspaces. A
+symlink alias of SDK A reused its PID. A stale Fields archive left A at
+generation 2 while B advanced. Mismatched target facts left A at
+generation 3. Restoring each input reused all three application roots in
+A's existing process. Stopping A through its alias left B and preview
+running. Restarting A at the same path started a new PID at generation 1.
+
+The worker's fresh stage at `c8784184e47604b8e70330708758f2f598923d58`
+also passed the ordinary JSON launcher and retained build checks in Debug
+and Release. [Joined replay](/tmp/scpp-r2-joined-frontend.ko00ddyd/socket-proof)
+· [Fresh install replay](/tmp/scpp-r2-r05-installed-frontend-final.ycPK0s2i)
+
 ## Focused replay
 
 Use the stage's usual Wide host prerequisites, PHP 8.5 and a local Unix
 socket. Set `ROOT` to a new disposable directory outside the checkout.
-Set `PREVIEW` to the matched preview installation. The existing switch
-rehearsal supplies its unchanged three-source application and manifest;
-copy its application inputs twice to compare the two socket services.
+Set `PREVIEW` to the matched preview installation. The socket replay
+uses the unchanged three-source switch rehearsal app and gives all three
+daemons the same application and ordinary source library dependency.
 
 ```sh
 export XDEBUG_MODE=off
@@ -90,11 +105,8 @@ for mode in debug release; do
 done
 "$SDK/scpp" check "$ROOT/debug/app"
 "$SDK/scpp" run "$ROOT/debug/app" --release
-"$SDK/scpp" frontend "$ROOT/debug/app"
-for action in frontend frontend status stop; do
-  php8.5 "$SDK/compiler/main.php" frontend "$ROOT/debug/app" "$action"
-  php8.5 "$PREVIEW/compiler/main.php" frontend "$PREVIEW_APP" "$action"
-done
+python3 -B runtime_2/qualification/installed_frontend_service.py \
+  --preview "$PREVIEW" --runtime2 "$SDK" --work "$ROOT/socket-replay"
 ```
 
 [WSL capture](/tmp/scpp-r2-r05-live-retained.39pRrOTG) includes SDK
