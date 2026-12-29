@@ -25,6 +25,31 @@ def replaced(path, contents):
         path.write_bytes(saved)
 
 
+def check_archives(stage, pin, link_inputs):
+    runtime = stage / 'runtime_2'
+    expected = verified_archives(runtime / 'regex', pin)
+    assert len(expected) == 2, expected
+    catalog = json.loads((runtime / 'module.json').read_bytes())
+    ambient = set()
+    for name in catalog.get('defaults', []):
+        assert name == 'fields', name
+        root = runtime / catalog['modules'][name]
+        selection = json.loads((root / 'module.json').read_bytes())
+        ambient.update(verified_archives(root, selection['publication']))
+    linked = set(map(Path, link_inputs))
+    assert expected <= linked <= expected | ambient, linked
+
+
+def verified_archives(root, pin):
+    generation = root / pin
+    interface = (generation / 'interface.json').read_bytes()
+    assert hashlib.sha256(interface).hexdigest() == pin
+    archives = {generation / (digest + '.a') for digest in json.loads(interface)['archives']}
+    for archive in archives:
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+    return archives
+
+
 def build(stage, app, profile, pin, exports):
     flags = ['--release'] if profile == 'release' else []
     result = invoke(stage / 'scpp', 'build', app, *flags)
@@ -35,9 +60,7 @@ def build(stage, app, profile, pin, exports):
     data = json.loads(manifest.read_bytes())
     assert data['format'] == 'scpp-llvm-text-v1', data
     assert not any(data[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), data
-    expected = stage / f'runtime_2/regex/{pin}'
-    archives = [Path(path) for path in data['link_inputs']]
-    assert len(archives) == 2 and all(path.parent == expected for path in archives), archives
+    check_archives(stage, pin, data['link_inputs'])
     ir = '\n'.join((generated / path).read_text() for path in data['sources'].values())
     for symbol in exports:
         assert '@' + symbol + '(' in ir, symbol

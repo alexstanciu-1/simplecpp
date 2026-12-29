@@ -68,7 +68,7 @@ def verify(stage, prior, stock, work, oracle):
         exports.append(row['symbol'])
     with check.replaced(stage / 'regex/preg_boxed.phs', b'# Detached archive'):
         for profile in ('debug', 'release'):
-            build_boxed(stage, program, profile, package_root, pin, exports, expected.stdout)
+            build_boxed(stage, program, profile, pin, exports, expected.stdout)
             flags = ['--release'] if profile == 'release' else []
             built = check.invoke(stage / 'scpp', 'build', failure, *flags)
             assert built.returncode == 0, built.stderr
@@ -101,7 +101,7 @@ def verify(stage, prior, stock, work, oracle):
         (corrupt_directory / 'interface.json').write_bytes(corrupt)
         for archive in (package_root / pin).glob('*.a'):
             os.link(archive, corrupt_directory / archive.name)
-        executable = build_boxed(stage, program, 'debug', package_root, pin, exports, expected.stdout)
+        executable = build_boxed(stage, program, 'debug', pin, exports, expected.stdout)
         prior_executable = executable.read_bytes()
         manifest_path = program / '.scpp/debug/compiler/generated/llvm-manifest.json'
         prior_manifest = manifest_path.read_bytes()
@@ -112,7 +112,7 @@ def verify(stage, prior, stock, work, oracle):
             assert manifest_path.read_bytes() == prior_manifest and executable.read_bytes() == prior_executable
     finally:
         shutil.rmtree(corrupt_directory)
-    build_boxed(stage, program, 'debug', package_root, pin, exports, expected.stdout)
+    build_boxed(stage, program, 'debug', pin, exports, expected.stdout)
 
     # A packed-history archive cannot supply the boxed ABI in a stock SDK.
     stock_root = stock / 'runtime_2/regex'
@@ -128,7 +128,7 @@ def verify(stage, prior, stock, work, oracle):
     check.build(stock, fixed, 'debug', stock_pin, [])
 
 
-def build_boxed(stage, app, profile, root, pin, exports, expected):
+def build_boxed(stage, app, profile, pin, exports, expected):
     flags = ['--release'] if profile == 'release' else []
     result = check.invoke(stage / 'scpp', 'build', app, *flags)
     assert result.returncode == 0, result.stderr
@@ -137,8 +137,7 @@ def build_boxed(stage, app, profile, root, pin, exports, expected):
     manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
     assert manifest['format'] == 'scpp-llvm-text-v1', manifest
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
-    archives = [Path(path) for path in manifest['link_inputs']]
-    assert len(archives) == 2 and all(path.parent == root / pin for path in archives), archives
+    check.check_archives(stage, pin, manifest['link_inputs'])
     ir = '\n'.join((generated / path).read_text() for path in manifest['sources'].values())
     assert all('@' + symbol + '(' in ir for symbol in exports)
     link = check.invoke('readelf', '-d', program)

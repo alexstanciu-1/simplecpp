@@ -939,6 +939,33 @@ replay under their matching profile before restoring the joined pin
 `3ffbf802095887610913b78e2a012058ca61819f88dc54f58da8c4926bfe0a38`.
 [Associative MySQLi evidence](runtime_2_mysqli_boxed_assoc.md)
 
+On `022d41cd0`, the normal boxed SDK accepts nonempty PHP positional
+literals and explicit boxing of vectors with `int64`, `bool`, `float64`,
+or owned string elements. The joined Debug and Release runs matched the
+native preview. A mixed-flavor program rebuilt after each peer edit, and
+denial and recovery passed after each peer removal. The ASan, LSan and
+UBSan run covered 34 allocation denials with the prior destination intact.
+Nested and record-valued vector casts remain gated.
+[Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
+
+On `8fdb99d4d`, boxed PHP `preg_match` supports all three arities and
+four capture modes through the existing writable `mixed` parameter.
+Detached Debug and Release matched the native transcript. The normal
+SDK package keeps the exact pin
+`9ee540ea36a6cda2337d956248cbb66a2701ee2a7c6a241cc093a8133e6fea9f`.
+The focused replay rejects malformed writable-reference metadata while
+retaining the previous binary and manifest. Recovery, flags rollback,
+typed predecessor, and stock ABI rejection passed.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+On `863c62742`, managed process close retains an accepted termination
+signal when the subsequent reap fails. The installed detached Debug and
+Release traces matched native for the close error, alias stop, final
+snapshot and descriptor cleanup. The process publication is
+`9bce68fb410bd58fa83795d0397a36274dafb64f20c5da5409f87e52763d8ddd`
+with archive
+`3cfe8697251bb8fc6e89686f2795f7244b4160fc315606e5881307b5b74d69d5`.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
