@@ -41,6 +41,24 @@ if ($kind === "retire") {
     echo "retired";
     return 0;
 }
+if ($kind === "close-wait") {
+    $sleep vector<string> = ["10"];
+    $process process_handle = process_start("/bin/sleep", $sleep, "", 0);
+    $alias = $process;
+    $closed = true;
+    take($closed, $error, $ok) = process_close($alias);
+    if ($ok || !$closed || $error->get_file() !== "" || $error->get_line() !== 0) { return 21; }
+    echo $error->get_message(), "|";
+    $stopped bool = process_stop($process);
+    $done bool = process_wait($alias);
+    $output process_output = process_result($process);
+    if (!$stopped || !$done || $output->exit_code !== -1 || $output->signal !== 9
+        || $output->timed_out || $output->stopped) { return 22; }
+    if (!is_success(process_close($process)) || !is_success(process_close($alias))
+        || is_success(process_result($alias))) { return 23; }
+    echo "signal|closed";
+    return 0;
+}
 $literal vector<string> = ["", 'literal ;$ argv', $cwd];
 $first process_handle = process_start($exe, $literal, "first", 0, $cwd);
 $next process_handle = process_start($exe, $literal, "second", 0, $cwd);

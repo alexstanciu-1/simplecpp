@@ -488,7 +488,7 @@ final class type_availability
 			'owned'=>[[$word], $truth, 0],
 			'observe'=>[[$word, $word], $word, 0],
 			'signal'=>[[$word], $word, 0],
-			'reap'=>[[$word, $word, $word], $word, 6],
+			'reap'=>[[$word, $word, $word, $word], $word, 12],
 			'elapsed'=>[[$word], $word, 0],
 			'delay'=>[[], type_void::instance(), 0],
 			'close_token'=>[[$word], $word, 0],

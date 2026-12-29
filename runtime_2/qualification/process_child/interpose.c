@@ -14,6 +14,7 @@ static unsigned files, pipes, forks, waits, signals, reads;
 static int tracked[11];
 static unsigned acquired, released;
 static pid_t owned_child;
+static int close_wait_denied, pending_reported;
 
 static int mode(const char *test) {
     return selected && !strcmp(selected, test);
@@ -82,6 +83,11 @@ int kill(pid_t pid, int signal) {
 
 pid_t waitpid(pid_t pid, int *status, int options) {
     pid_t (*next)(pid_t, int *, int) = dlsym(RTLD_NEXT, "waitpid");
+    if (mode("close-wait") && pid == owned_child && signals == 1 && options == 0 && !close_wait_denied) {
+        close_wait_denied = 1;
+        errno = EIO;
+        return -1;
+    }
     const pid_t waited = next(pid, status, options);
     if (selected && waited > 0) ++waits;
     return waited;
@@ -94,6 +100,12 @@ int waitid(idtype_t type, id_t pid, siginfo_t *info, int flags) {
         owned_child = 0;
         errno = ECHILD;
         return -1;
+    }
+    if (mode("close-wait") && close_wait_denied && !pending_reported && pid == (id_t)owned_child) {
+        if (!(flags & WNOHANG)) _exit(85);
+        pending_reported = 1;
+        memset(info, 0, sizeof(*info));
+        return 0;
     }
     return next(type, pid, info, flags);
 }
@@ -108,6 +120,7 @@ ssize_t pread(int fd, void *target, size_t count, off_t offset) {
 __attribute__((destructor)) static void end_probe(void) {
     if (!selected) return;
     if (acquired != released) _exit(82);
+    if (mode("close-wait") && (!close_wait_denied || !pending_reported)) _exit(86);
     fprintf(stderr, "%u files %u pipes %u forks %u reaped %u signals %u preads %u/%u descriptors\n",
             files, pipes, forks, waits, signals, reads, released, acquired);
 }

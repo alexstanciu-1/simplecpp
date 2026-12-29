@@ -47,7 +47,7 @@ class ManagedChildState {
             $this->signalled = true;
             $exit_code = 0;
             $signal = 0;
-            $reaped = process_child_reap($this->token, $exit_code, $signal);
+            $reaped = process_child_reap($this->token, 0, $exit_code, $signal);
             if ($reaped < 0) {
                 $this->lost_wait = $reaped === -10;
                 return process_child_failure("process_poll/cleanup: " . process_child_error_text(-$reaped));
@@ -124,11 +124,26 @@ class ManagedChildState {
     public function close(): result<bool> {
         if ($this->token === 0) { return true; }
         if (!$this->locally_owned()) { return process_child_failure("process_close: inherited handle is not owned by this process"); }
-        $error = process_child_close_token($this->token);
+        $error = $this->retire();
         if ($error !== 0) { return process_child_failure("process_close: " . process_child_error_text($error)); }
+        process_child_drop($this->token);
         $this->token = 0;
         $this->snapshot = null;
         return true;
+    }
+
+    private function retire(): int {
+        if ($this->complete || $this->lost_wait) { return 0; }
+        $status = process_child_observe($this->token, 0);
+        if ($status < 0) { return $status === -10 ? 0 : -$status; }
+        $error = process_child_signal($this->token);
+        if ($error !== 0) { return $error; }
+        // Keep the accepted signal even if reaping fails and an alias retries.
+        $this->signalled = true;
+        $exit_code = 0;
+        $signal = 0;
+        $reaped = process_child_reap($this->token, 1, $exit_code, $signal);
+        return $reaped < 0 && $reaped !== -10 ? -$reaped : 0;
     }
 
     public function __destruct() {

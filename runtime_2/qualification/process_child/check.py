@@ -104,6 +104,8 @@ cases = [
      '0 files 0 pipes 0 forks 0 reaped 0 signals 0 preads 0/0 descriptors'),
     ('lost', b'process_poll/waitid: No child processes|lost|closed', '3 files 1 pipes 1 forks 1 reaped 0 signals 0 preads 5/5 descriptors'),
     ('retire', b'retired', '3 files 1 pipes 1 forks 1 reaped 1 signals 0 preads 5/5 descriptors'),
+    ('close-wait', b'process_close: Input/output error|signal|closed',
+     '3 files 1 pipes 1 forks 1 reaped 2 signals 0 preads 5/5 descriptors'),
     ('read', b'process_result/read: Input/output error|prior', '6 files 2 pipes 2 forks 2 reaped 2 signals 4 preads 10/10 descriptors'),
 ]
 with tempfile.TemporaryDirectory(prefix='scpp-child-hook-') as interposer:

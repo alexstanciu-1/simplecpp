@@ -13,7 +13,7 @@ trait Llvm2_Process_Child
 			'process.child_owned' => ['scpp_child_owned', ['token'], 'i64'],
 			'process.child_observe' => ['scpp_child_observe', ['token', 'int'], 'i64'],
 			'process.child_signal' => ['scpp_child_signal', ['token'], 'i64'],
-			'process.child_reap' => ['scpp_child_reap', ['token', 'int_ref', 'int_ref'], 'i64'],
+			'process.child_reap' => ['scpp_child_reap', ['token', 'int', 'int_ref', 'int_ref'], 'i64'],
 			'process.child_elapsed' => ['scpp_child_elapsed', ['token'], 'i64'],
 			'process.child_delay' => ['scpp_child_delay', [], null],
 			'process.child_close' => ['scpp_child_close', ['token'], 'i64'],
@@ -90,10 +90,6 @@ trait Llvm2_Process_Child
 			return "  $id.errno = trunc i64 $errno to i32\n  $id.bytes = call ptr @strerror(i32 $id.errno)\n"
 				. "  $id.count = call $length(ptr $id.bytes)\n" . $this->foreign_byte_range($id, "$id.bytes", "$id.count")
 				. $this->fresh_text($out, 'append_text', ["$id.view"]);
-		}
-		if ($host === 'scpp_child_reap') {
-			array_splice($input, 1, 0, ['i64 0']);
-			array_splice($types, 1, 0, ['i64']);
 		}
 		$type = $output ?? 'void';
 		$call = "$type @$host(" . implode(', ', $input) . ')';
