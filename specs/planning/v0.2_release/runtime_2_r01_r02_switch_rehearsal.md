@@ -176,3 +176,15 @@ through a rebuild with new mtimes.
 [Rollback artifact snapshots](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/preservation.json) ·
 [Warm rejection control](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/warm-rejection.json) ·
 [Shared output control](/tmp/scpp-r2-exact-switch-b447.OgtrGYnd/rehearsal/shared-output.json)
+
+## Composed Core rehearsal after keyed expiry
+
+At `e2c283ae704060a567af8113fa127b49881cb760`, the installed Core
+SDK passed 56 ordinary launcher calls alongside the matched relocated
+Preview SDK. Both build modes selected the expected targets with
+their respective private checkpoints. The incomplete Runtime 2
+checkpoint rejected, valid SDKs produced LLVM application inputs,
+and switching back reproduced the prior Preview output. The
+shared-directory control passed and the two supplied SDK inventories
+stayed unchanged.
+[Switch events and preservation receipts](/tmp/scpp-r2-keyed-expired-joined.fsFzbsrq/switch-rehearsal)
