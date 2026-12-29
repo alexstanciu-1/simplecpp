@@ -2772,6 +2772,7 @@ final class Preparation
 			$seen = $conditional ? null : new seen_case_labels();
 			$default = null;
 			$result = null;
+			$storage_join = [];
 			foreach ($syntax->arms as $arm) {
 				if ($arm->labels === []) {
 					if ($default !== null) throw new diagnostic($arm->source(), $arm->byte_start(), 'Duplicate match default');
@@ -2786,17 +2787,23 @@ final class Preparation
 					if ($seen !== null) $this->case_label($label, $type, $dispatch, $seen, 'Match');
 					elseif ($label->type_def() !== $type) throw new diagnostic($label->source(), $label->byte_start(), 'Match label type must equal subject type');
 				}
+				// Carry condition effects to the next arm and join selected results separately.
+				$remaining_storage = $this->unavailable;
 				$this->selection_result($arm->result, $result, $initializing, 'Match');
+				$storage_join = self::join_storage($storage_join, $this->unavailable);
+				$this->unavailable = $remaining_storage;
 			}
 			if ($default === null) {
 				$this->require_exhaustive_enum_match($syntax, $seen);
 			} else {
 				// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
 				$this->selection_result($default->result, $result, $initializing, 'Match');
+				if (!$default->result instanceof ast_throw_expression) $storage_join = self::join_storage($storage_join, $this->unavailable);
 				if ($result === null) {
 					throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
 				}
 			}
+			$this->unavailable = $storage_join;
 			$syntax->settle_result($result);
 			return;
 		}
