@@ -120,3 +120,16 @@ Both SDKs matched their original catalogs and all 342 compiler inputs
 after replay. The full original generic record corpus still needs
 `Box::clear` and the subsequent multi-field operations.
 [Composed SDK and replay evidence](/tmp/scpp-r2-getter-composed.szVfytoR)
+
+### One-field clear through the same tagged projection
+
+The installed source and detached Debug and Release replay at
+`258da50ee3108690508394a1521041dfae2fa882` passed on fresh Core and Wide.
+The compiler uses the existing checked range cleanup projection. The
+witness covers reverse retirement, a retained alias, clearing an empty
+record again, reusing the emptied collection, and re-pinned metadata
+rejection with warm recovery. Both profiles selected detached package
+`81c7115a43256b199a4db9e736e2e850ca7d6738198b49042e571f115fc98fbe`
+with the refreshed target metadata. The unchanged generic record corpus
+still needs the following multi-field operations.
+[Composed Core and Wide replay](/tmp/scpp-r2-sparse-fresh.BQ2Un6b3)

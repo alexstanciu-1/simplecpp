@@ -890,3 +890,28 @@ decode, failed replacement and cursor delivery in both modes.
 [Composed Core and Wide replay](/tmp/scpp-r2-observer-composed.OjIz1GXs)
 · [Frozen observer comparison](/tmp/scpp-r2-h02-observer-field.raYuUDmJ)
 · [Rebased nullable and JSON replay](/tmp/scpp-r2-byte-replace-rebase.98tX0au8)
+
+### Pinned sparse cursor planning repair
+
+Published `271b3ab02` reproduced a compiler failure in the private
+sparse cursor qualifier. A pinned shared-field traversal had already
+selected its collection frame. Direct scalar projection then selected
+the same producer a second time and discarded one of its typed local
+word slots. The missing slot raised an internal error before the
+expected storage denial.
+
+At `258da50ee3108690508394a1521041dfae2fa882`, pinned traversals retain
+their existing qualified frame plan. The original sparse regression
+passes four output and cleanup traces, source diagnostics for missing
+capability or storage and invalid captures or key/value layouts, and
+byte-identical recovery after a producer edit. The negative layout
+assertion uses the source-located diagnostic also confirmed on the
+pre-projection compiler `27c8f7528`. The direct-byte and weak-observer
+qualifiers pass in installed Wide Debug and Release.
+
+Both freshly published SDKs matched 342 compiler inputs per profile.
+Wide publication used the existing isolated WSL development dependency
+view. The preceding published pin `271b3ab02` also passed focused E04 and
+H04 replay.
+[Sparse and cursor evidence](/tmp/scpp-r2-sparse-fresh.BQ2Un6b3)
+· [E04 and H04 report](/tmp/scpp-r2-getter-composed.szVfytoR/core-regressions/report.json)
