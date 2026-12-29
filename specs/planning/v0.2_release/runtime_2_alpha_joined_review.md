@@ -1251,6 +1251,33 @@ allocation denials. Both launchers require a concrete record at the root of
 the published path supplies no lifetime oracle for transferring or copying a
 completed inline element into its vector.
 
+Through `44d45bd81`, the packed-history SDK matches native for the
+unchanged PHP boxed policy and public float extraction. Nine narrow scalar
+cases match signed endpoints, wrong-kind errors, range failures and prior
+destination preservation. Plain named and computed `dynamic` keys and
+literal-key `mixed` interpolation reuse the existing boxed operations.
+The member check matched native for a retained holder rebind, mixed key
+paths, a throwing RHS, and a missing interpolation key. The warm check
+preserved the previous generated build after failed source removal and
+matched a fresh recovery in both build modes. Packed SDK archive pins
+reproduced. [Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
+
+On `2dc9e8f53`, materialized v5 and packed-history SDKs admit standalone
+boxed Element storage using the existing 24-byte slot and copy, move and
+retire callbacks. Unchanged buffer and collection fixtures match the
+published C++ and LLVM preview. Packed history also executes the unchanged
+shared generics fixture. The worker's focused allocation probe counted
+20 standalone denials and 44 composed denials, all with zero live blocks.
+Earlier profiles and boxed HashKey keep their existing admission.
+
+At `525b97ea2`, 264 native-to-installed comparisons cover unchanged
+`parallel_segments` and `parallel_numeric` plus the extracted Point relay
+with both build modes and wait policies. A separate empty inline record
+uses size and alignment `1:1` in native C++ and `0:1` in Runtime 2. The
+installed vector rejects that element before worker admission. The current
+ordinary inline-record archive profile requires nonempty fields. Keep this
+gap open pending a positive stride and archive contract for empty elements.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

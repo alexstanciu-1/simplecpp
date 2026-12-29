@@ -51,7 +51,7 @@ observed stops on the selected installation.
 | --- | --- |
 | `boxed_integer_operators` | Direct boxed arithmetic is unavailable |
 | `boxed_conversions.py` | The full workload next reaches explicit conversion between boxed families. The float and narrow-integer extraction paths are qualified below. |
-| `boxed_policies.phs` | Computed dynamic member at line 11 |
+| Computed dynamic write variants | Plain named and computed access passed. Compounds, updates and named static storage still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
 | Initialized boxed static property and dynamic namespace global | Unsupported storage types |
 
@@ -99,6 +99,24 @@ both catalogs and match the native C++ and LLVM preview runs. The
 packed-history catalog. Materialized v5 reaches the strict null comparison
 at line 39. The focused `element_check.py` exercises both collection growth
 rollback paths, exact earlier catalog pins, and the composed-record control.
+
+## PHP boxed member and output policy
+
+In the packed-history SDK, named and computed `dynamic` keys use ordinary
+boxed lookup. Plain writes use the prepared storage place and save the keys
+once before the RHS. Nested writes resolve the path after the RHS. The
+installed witness verifies that a computed key may rebind a holder and the
+write still reaches the original selected field. A throwing RHS preserves
+the value visible through an alias.
+
+PHP echo uses `Array` and `Object` for the table case. Checked scalar-to-string
+conversion still rejects a table. Literal-key interpolation of a `mixed`
+row requires an existing entry and continues to format a stored null.
+The [qualifier](../../runtime_2/qualification/boxed_policy/check.py)
+checks the unchanged preview fixture and four focused native comparisons.
+Debug and Release also matched a cross-source edit and clean recovery after
+a failed source removal. The tested implementation uses the existing boxed
+handle, table owner and key operations.
 
 ## PHP positional lists and canonical vector casts
 
