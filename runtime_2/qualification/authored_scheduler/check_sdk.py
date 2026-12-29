@@ -102,6 +102,69 @@ $table mixed=[]; $table["selected"]=async_wait(number()); echo (int)$table["sele
     installed.check_manifest(full, 'debug', archive, pin)
     installed.check_host_fault(launcher, work, caller_finally=True)
     print(f'Ordinary relocated SDK passes unchanged managed async in debug/release. Scheduler {archive.stem}.')
+    qualify_boxed_async(work / 'boxed-async')
+
+
+
+def qualify_boxed_async(work):
+    work.mkdir()
+    stage = ('bash', installed.REPO / 'runtime_2/stage.sh')
+    assembled = work / 'assembled-sdk'
+    installed.run(*stage, assembled, '--boxed-sdk', '--cooperative-async')
+    installed.run(*stage, assembled, '--boxed-sdk', '--cooperative-async', expected=1)
+    sdk = assembled.rename(work / 'relocated boxed async sdk')
+    (sdk / 'cooperative').rename(work / 'retired-scheduler-source')
+    (sdk / 'json').rename(work / 'retired-json-source')
+    selection = sdk / 'compiler/generated/private-cooperative/active'
+    pin = selection.read_text()
+    runtime = sdk / 'runtime_2'
+    catalog = json.loads((runtime / 'module.json').read_bytes())
+    assert {'fields', 'filesystem', 'json', 'json-structural'} <= catalog['modules'].keys()
+    project = work / 'combined'
+    project.mkdir()
+    config = {'name': 'boxed-async', 'entry': 'main.phs', 'sources': ['main.phs', 'producer.phs'],
+              'dependencies': {'runtime': {'modules': ['json']}}}
+    (project / 'module.json').write_text(json.dumps(config))
+    (project / 'main.phs').write_text("""
+$prior mixed = ["previous heap-backed destination"];
+try { $prior = [async_wait(consume(cli_argc() > 1))]; }
+catch (Exception $error) { echo $error->get_message(), "|"; }
+echo json_encode($prior);
+""")
+    (project / 'producer.phs').write_text("""
+async function produce(bool $replace): string {
+    try { return "heap-backed text delivered from the producer"; }
+    finally {
+        echo "suspend|";
+        await async_sleep_ms(2);
+        echo "resume|";
+        if ($replace) { throw new Exception("replacement"); }
+    }
+}
+async function consume(bool $replace): string { return await produce($replace); }
+""")
+    launcher = sdk / 'scpp'
+    success = b'suspend|resume|["heap-backed text delivered from the producer"]'
+    failure = b'suspend|resume|replacement|["previous heap-backed destination"]'
+    for mode, flags in [('debug', ()), ('release', ('--release',))]:
+        assert installed.run(launcher, 'run', project, *flags).stdout == success
+        assert installed.run(launcher, 'run', project, *flags, '--', 'replace').stdout == failure
+        generated = project / '.scpp' / mode / 'compiler/generated'
+        manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+        assert manifest['private_cooperative_pin'] == pin, manifest
+        assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
+        links = [Path(path) for path in manifest['link_inputs']]
+        roots = {path.parent.parent.name for path in links}
+        assert {'private-cooperative', 'json'} <= roots <= {'private-cooperative', 'json', 'fields'}, manifest
+        for archive in links:
+            assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+    selection.unlink()
+    try:
+        installed.rejected(launcher, project, b'Unavailable in runtime_2: cooperative-word-frames')
+    finally:
+        selection.write_text(pin)
+    assert installed.run(launcher, 'run', project).stdout == success
+    print(f'Relocated boxed and async SDK passes both modes. Scheduler {pin.strip()}.')
 
 
 if __name__ == '__main__':

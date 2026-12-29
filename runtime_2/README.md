@@ -128,8 +128,9 @@ The installer publishes the compiler catalog, canonical text, and the verified
 authored scheduler before publishing the directory. Existing source and manifests
 use the SDK's async capability without a runtime submodule. Add
 `--profile=private-boxed-string-keys-v2` after `--cooperative-async` to compose that
-catalog in the same SDK. Builds link the scheduler archive only when the lowered
-application requests it.
+catalog in the same SDK. Use `--boxed-sdk --cooperative-async` to install the
+packed-history catalog and its boxed modules with the scheduler. Builds link
+the scheduler archive only when the lowered application requests it.
 
 The [installed qualification](qualification/authored_scheduler/check_sdk.py)
 uses unchanged managed fixtures. A permanent host wait failure cancels the

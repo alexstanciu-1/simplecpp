@@ -395,7 +395,7 @@ total and its exception propagates with the prior destination intact.
 | Area | Remaining work |
 | --- | --- |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep and filter, including ordered filter rules. Their preview `result_or_false<mixed>` carrier is unavailable in the installed boxed SDK. |
+| Collections | Boxed PHP grep and filter, including ordered filter rules. The packed-history SDK supplies `result_or_false<mixed>` for their checked exports. |
 | Replacement | Boxed callback rows for ordered patterns and tables, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.

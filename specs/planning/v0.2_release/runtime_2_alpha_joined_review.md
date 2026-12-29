@@ -18,7 +18,7 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | All twelve published module aliases available for selection | The selection witness and installed composites passed. Remaining API coverage and frozen-matrix replay are tracked in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and both status-only calls are installed. Packed-history boxed matching passed. Boxed callbacks, grep and filter remain open. |
+| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and both status-only calls are installed. Packed-history boxed matching and single-pattern callbacks passed. Ordered boxed callbacks, grep and filter remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Linux Unix endpoint I/O also passed the installed gate. |
 | Wide curl | Typed options, transfer, reset, and checked shared diagnostics | Materialized v5 adds both information APIs. The packed-history profile adds the mixed option and rejects older incompatible producers. Default boxed activation and frozen replay remain open. |
@@ -27,8 +27,8 @@ its own approval and qualification.
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
-installation. The cooperative and boxed qualification flags select separate
-disposable catalogs. The combined branch carries both implementations.
+installation. The cooperative and boxed qualification flags can select either installation
+independently or compose both in one disposable SDK.
 
 On joined source commit `38b127fd8`, WSL passed the installed async, fixed and runtime-sized worker, scalar Result, and launcher recovery probes. On `1d05c572d`, the installed fixed and slab-based repeated worker batches and trusted sparse checks passed. On `e438086a8`, WSL passed the nullable borrow controls, installed after-join proof, trusted sparse cursor harness, and relocated Core fields and generic archive checks. On `d1ccf0a26`, the full nullable collection fixture matched all 37 expected traces and linked only libc. On `74ec02279`, WSL passed the installed managed async, sparse source provider, and integer-vector range grant probes. The full Alpha remains a no-go for promotion.
 
@@ -1021,6 +1021,25 @@ at failed listen, poll failure and retry, and interrupted poll. Archive
 `d17520177c507f754dc20bbba45767d4c2ec31bc15e292bbae4ceb78fc5c252b`
 publishes at `05c9ba4c536f298858f0cce7c249fe298e88d066b411e6bb6efac0aa79275702`.
 [FastCGI evidence](runtime_2_fcgi.md)
+
+On `b8c13ebc1`, packed-history single-pattern `preg_replace_callback`
+accepts a by-value `mixed` capture row for scalar text, vectors, and both
+keyed hash subjects, with all four modifier combinations. Native and
+installed Debug and Release match, including unannotated inline callback
+selection, invocation totals, prior destination on error and resource
+retirement. The joined pin is
+`70e67026a494b5403f7ebbd6fc2aac7eb4a017e6a027f9df30c3ddb92b8cb1fd`.
+The preceding packed and stock generations also passed the focused controls.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
+The explicit `stage.sh SDK --boxed-sdk --cooperative-async` installation
+publishes both manifests before moving the SDK into place. A relocated
+cross-unit application awaits a managed text result and encodes its boxed
+list with JSON. A suspending `finally` can preserve the result or replace it
+with an exception while the caller retains its prior boxed list. Installed
+Debug and Release passed, and restoring a missing scheduler selection
+recovered the application. The scheduler pin is
+`3646a83014d09add3bb0ef2ac51f0320f22f3f52cb20b6655f1b373a9dc125b2`.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

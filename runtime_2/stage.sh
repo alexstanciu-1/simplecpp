@@ -6,24 +6,39 @@ dest=$(realpath -m "${1:?expected a new staging directory}")
 shift
 install_root=
 sdk_profile=()
+activate_boxed=false
+activate_async=false
 selection=${1:-}
 if (( $# )); then
   shift
   case "$selection" in
     --cooperative-async)
       if (( $# == 0 )) || [[ $# -eq 1 && "$1" == --profile=* ]]; then
-        sdk_profile=("$@" --cooperative-async)
+        sdk_profile=("$@")
+        activate_async=true
+      elif [[ $# -eq 1 && "$1" == --boxed-sdk ]]; then
+        activate_boxed=true
+        activate_async=true
       fi
       ;;
     --boxed-sdk)
       if (( $# == 0 )); then
-        sdk_profile=(--profile=private-boxed-packed-history-proof-v1)
+        activate_boxed=true
+      elif [[ $# -eq 1 && "$1" == --cooperative-async ]]; then
+        activate_boxed=true
+        activate_async=true
       fi
       ;;
   esac
-  if (( ${#sdk_profile[@]} == 0 )); then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk | --cooperative-async [--profile=BOXED_PROFILE]]' >&2
+  if ! $activate_boxed && ! $activate_async; then
+    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--cooperative-async] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]]' >&2
     exit 1
+  fi
+  if $activate_boxed; then
+    sdk_profile=(--profile=private-boxed-packed-history-proof-v1)
+  fi
+  if $activate_async; then
+    sdk_profile+=(--cooperative-async)
   fi
   if [[ -e "$dest" || -L "$dest" ]]; then
     echo "Expected a new SDK directory: $dest" >&2
@@ -82,17 +97,15 @@ cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_re
 if [[ -n "$install_root" ]]; then
   php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   php8.5 "$dest/publish_text.php"
-  case "$selection" in
-    --boxed-sdk)
-      php8.5 "$dest/publish_json.php"
-      php8.5 "$dest/publish_json_structural.php"
-      php8.5 "$dest/publish_filesystem.php"
-      php8.5 "$dest/publish_fields.php"
-      ;;
-    --cooperative-async)
-      php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
-      ;;
-  esac
+  if $activate_boxed; then
+    php8.5 "$dest/publish_json.php"
+    php8.5 "$dest/publish_json_structural.php"
+    php8.5 "$dest/publish_filesystem.php"
+    php8.5 "$dest/publish_fields.php"
+  fi
+  if $activate_async; then
+    php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
+  fi
   mv -Tn -- "$dest" "$install_dest"
   if [[ -e "$dest" ]]; then
     echo "SDK directory appeared during publication: $install_dest" >&2
