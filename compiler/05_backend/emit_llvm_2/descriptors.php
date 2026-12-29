@@ -9,6 +9,10 @@ trait Llvm2_Descriptors
 	/** @var list<int> Physical strides of the admitted Integer domains. */
 	private const array INTEGER_STRIDES = [1, 2, 4, 8];
 
+	/** @var array<string,true> Capture-free entries referenced by a shared callback frame. */
+	private array $shared_callback_targets = [];
+	private string $callback_places = '';
+
 	private function identity(scalar_signature $s): string
 	{
 		return $s->shared ? $s->shared->tagged_link_name() : $s->name;
@@ -49,6 +53,70 @@ trait Llvm2_Descriptors
 		}
 		$args[] = $out === '' ? 'ptr null' : "ptr %$out";
 		return 'i64 @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
+	}
+
+	/** Borrow a synchronous target through the established pair of code and adapter pointers.
+	 * @param list<int|string|scalar_place> $arguments
+	 */
+	private function bind_shared_callbacks(scalar_signature $call, array &$arguments, string $label): string
+	{
+		$text = '';
+		foreach ($call->adapters as $index => $kind) {
+			$argument = $arguments[$index];
+			if (!$argument instanceof scalar_place || !in_array($argument->type, ['function', 'callback'], true)) {
+				throw new \LogicException('Unqualified shared callback target');
+			}
+			$target = self::operand($argument);
+			if ($argument->type === 'function') {
+				$entry = $this->function->signatures[$argument->name];
+				$this->imports[$this->identity($entry)] = $entry;
+				$this->shared_callback_targets[$entry->name] = true;
+				$target = $this->function_address($entry);
+			}
+			$frame = "$label.callback.$index";
+			$this->callback_places .= "  %$frame = alloca {ptr,ptr}, align 8\n";
+			$adapter = $this->shared_callback_adapter($kind);
+			$text .= "  store ptr $target, ptr %$frame\n  %$frame.slot = getelementptr {ptr,ptr}, ptr %$frame, i32 0, i32 1\n"
+				. "  store ptr $adapter, ptr %$frame.slot\n";
+			$arguments[$index] = $frame;
+		}
+		return $text;
+	}
+
+	/** Adapt the prepared input width and commit the ordinary result only after its tag succeeds. */
+	private function shared_callback_adapter(string $kind): string
+	{
+		$name = "@physical.callback.$kind";
+		if (isset($this->globals[$name])) return $name;
+		$load = match ($kind) {
+			'address', 'address_flag' => '',
+			'u8', 'u8_flag' => "  %byte = load i8, ptr %input\n  %word = zext i8 %byte to i64\n",
+			'i64', 'i64_flag' => "  %word = load i64, ptr %input\n",
+			default => throw new \LogicException("Unqualified shared callback adapter $kind"),
+		};
+		$operand = $load === '' ? 'ptr %input' : 'i64 %word';
+		$layout = Llvm2_Return::direct(false);
+		$store = str_ends_with($kind, '_flag') ? "  %flag = trunc i64 %value to i8\n  store i8 %flag, ptr %out\n"
+			: "  store i64 %value, ptr %out\n";
+		$this->globals[$name] = "define internal i64 $name(ptr %target, ptr %input, ptr %out) {\nentry:\n"
+			. $load . "  %result = call {$layout->type()} %target($operand)\n" . $layout->check('%result')
+			. "  br i1 %result.failed, label %failed, label %success\nfailed:\n  ret i64 %result.state\nsuccess:\n"
+			. $layout->read('%result', 'value') . $store . "  ret i64 0\n}\n";
+		return $name;
+	}
+
+	/** Route a failed callback through the current shared body's precomputed cleanup edge. */
+	private function invoke_shared_callback(lowered_callback_invoke $step, string $id): string
+	{
+		$frame = $step->callback->name;
+		$input = $step->input->name;
+		$output = $step->output->name;
+		$label = substr($id, 1);
+		return "  $id.target = load ptr, ptr %$frame\n  $id.slot = getelementptr {ptr,ptr}, ptr %$frame, i32 0, i32 1\n"
+			. "  $id.adapter = load ptr, ptr $id.slot\n"
+			. "  $id = call i64 $id.adapter(ptr $id.target, ptr %$input, ptr %$output)\n"
+			. "  $id.failed = icmp ne i64 $id, 0\n  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+			. $this->propagate($id) . "$label.ok:\n";
 	}
 
 	/** Private delivery entries pair a checked callback with the ordinary descriptor argument. */

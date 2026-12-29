@@ -187,7 +187,8 @@ final class Llvm2_Renderer
 		$text = '';
 		foreach ($fn->closures as $closure) {
 			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure
-				&& !$closure->signature->synchronous_named_callable && !$closure->signature->internal_helper) continue;
+				&& !$closure->signature->synchronous_named_callable && !$closure->signature->internal_helper
+				&& !isset($this->shared_callback_targets[$closure->signature->name])) continue;
 			$defined[$closure->signature->name] = true;
 			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
 		}
@@ -401,6 +402,7 @@ final class Llvm2_Renderer
 	private function body(scalar_function $fn, bool $visible = false, bool $internal = false, bool $hidden = false): string
 	{
 		$this->function = $fn;
+		$this->callback_places = '';
 		$this->records += $fn->layouts;
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
@@ -508,7 +510,8 @@ final class Llvm2_Renderer
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
 		}
-		$text .= $this->each_batch_places($fn->instructions);
+		$prologue = $text . $this->each_batch_places($fn->instructions);
+		$text = '';
 		if ($direct_task) $text .= $this->word_frame_dispatch();
 		$open = true;
 		foreach (Llvm_Structured::instructions($fn->instructions) as $step) {
@@ -601,7 +604,8 @@ final class Llvm2_Renderer
 		$this->edge = null;
 		if ($open) $text .= $this->leave($fn->return_kind, $fn->return_value ?? 0);
 		$terminal = $fn->signature->async ? $this->word_frame_terminal() : null;
-		return $text . ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n"
+		return $prologue . $this->callback_places . $text
+			. ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n"
 			. ($direct_task ? $this->word_frame_destroy() : '');
 	}
 
@@ -637,7 +641,7 @@ final class Llvm2_Renderer
 			$layout = $this->result_layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
-			$load = '';
+			$load = $this->bind_shared_callbacks($s, $args, $label);
 			$target = null;
 			if ($step->indirect) {
 				if ($s->shared) throw new \RuntimeException('runtime_2 shared indirect call');
@@ -1109,6 +1113,7 @@ final class Llvm2_Renderer
 			return "  store ptr $target, ptr %{$step->slot->name}\n";
 		}
 		if ($step instanceof lowered_empty_field) return "  store ptr null, ptr %{$step->field->name}\n";
+		if ($step instanceof lowered_callback_invoke) return $this->invoke_shared_callback($step, $id);
 		if ($step instanceof lowered_owner_write) return $this->write_owner($step, $id);
 		if ($step instanceof lowered_interface_lookup) return $this->interface_lookup($step, $id);
 		if ($step instanceof lowered_object_access && $step->target !== null) return $this->typed_owner_access($step, $id);
