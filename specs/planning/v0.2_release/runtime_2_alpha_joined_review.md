@@ -742,6 +742,39 @@ standalone reader again passed 140 denials. Generated record decoding
 from a started cursor still needs implementation.
 [Shared traversal evidence](../runtime_2_json_document_public.md)
 
+On `055df0c7a`, generated `Record::decode(reader)` reads flat data structs
+with the installed cursor and uses the prepared schema for field storage.
+The direct entry matches native failure diagnostics and unwinds outside
+`catch (Exception)` while running `finally`. Native and installed traces
+matched on prior-destination preservation and replacing the pending
+error. The 82 normal-path allocation denials and the propagated and
+replaced diagnostic probes left zero live allocations. The old reader
+pin replayed its standalone and document API, and the checked text and
+direct cursor decoders coexist in opt-in v4.
+[Reader evidence](../runtime_2_json_pull_reader.md)
+
+On `a82867484`, typed mysqli batches execute in Connector/C array mode.
+The installed modes matched the native transaction, NULL, binary,
+empty, retry and detached return traces. Reset and cleanup completed
+on all qualified exits, including denial while capturing a bind error.
+The previous row-only archive replayed successfully.
+[Bulk batch evidence](runtime_2_mysqli_batch_bulk.md)
+
+The opted-in boxed v5 now admits the tested native kind predicates
+(`ad70582fb`), C++ and JS positional literals and bracket operations
+(`104445ee4`), and the published clear methods (`30fdf4ca1`).
+The v4 and v5 JSON package pins reproduced. Ordinary activation still
+requires additional boxed language and storage coverage.
+[Boxed evidence](../runtime_2_boxed_materialized_proof.md)
+
+PHP regex typed by-value stored closures and returned owners
+(`6c02166e7`) replayed seven earlier provider pins. Nullable numbered
+and named `preg_match` rows (`7f1e21eae`) cover trailing absent captures,
+present empty captures, modifier diagnostics and prior output
+preservation. The 184-export publication is
+`da744355e9a621dca1d945d68a5180b3fb1e5593a7fc521dd4ed2257b40019d8`.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

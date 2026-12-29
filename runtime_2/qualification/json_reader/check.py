@@ -209,6 +209,8 @@ if args.sanitize:
         assert (seen.returncode, seen.stdout, seen.stderr[:-16]) == (code, stdout, diagnostic), (mode, seen)
         calls, live = struct.unpack('<qq', seen.stderr[-16:])
         assert calls > 0 and live == 0, (mode, calls, live)
+        if mode == 'field':
+            assert inject(exe, calls) == (calls, stdout)
         print(f'record-decoder {mode}: owned diagnostic retired after unwinding')
 
 print('JSON pull reader verified', pin, archive.stem, 'with document publication', document_pin)

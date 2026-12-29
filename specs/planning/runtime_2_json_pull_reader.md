@@ -54,7 +54,7 @@ allocation. The joined default, boxed v4 and materialized v5 stages each
 ran the standalone and combined consumers. The reader archive bytes
 matched across all three SDK selections.
 
-Generated `Record::decode(reader)` and the frozen preview matrix remain open.
+Generated record decoding was open at the shared-traversal checkpoint.
 
 ## Generated record decoding
 
@@ -80,11 +80,15 @@ The two-unit installed witness matches native on defaults, vectors with
 embedded NUL and owned text, nested cursor continuation, checked
 field type and required-field failures, trailing input, authored method
 precedence, and preservation of the prior record through failure. The
-warm check changes the declared default, rejects a removed decoder type,
+warm check changes the declared default, rejects an unsupported replacement field type,
 and recovers when the original schema is restored. The previous reader
 archive still serves its standalone and document consumers. It lacks
 the generated decode entry. All 82 injected allocation denials in the
-successful record-decoder fixture left zero live blocks.
+successful record-decoder fixture left zero live blocks. Sanitized failure
+probes also verified diagnostic ownership after propagation, replacement
+from `finally`, and denial of the diagnostic wrapper allocation. The
+existing checked text and generated cursor paths ran together through the
+opt-in v4 launcher in both modes.
 
 | Artifact | SHA-256 |
 | --- | --- |

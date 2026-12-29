@@ -63,6 +63,6 @@ review will compare this implementation on the frozen candidate.
 | Shared-traversal document publication | `56b7e9603ce29a5e94a9059c69cc38f63217dd0cb7bc80f7531046f826b7900b` |
 | Shared-traversal document archive | `ea3e511bcc707f0cffc63c99037cfefd773cbd195a304954c6945cd7cd2fe067` |
 
-Generated record decoding from a started cursor and the typed document
-consumer matrix, including nominal casts and generic element providers,
-remain open.
+The installed cursor also supports generated decoding of flat scalar and
+vector data structs. The remaining typed document consumer matrix
+includes nominal casts and generic element providers.
