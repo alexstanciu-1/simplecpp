@@ -354,7 +354,7 @@ trait Lowered_Optional_Records
 		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
 	}
 
-	/** Publish finite cursor schemas through the checked staging archive. */
+	/** Publish the schema graph through the checked staging archive. */
 	private function decode_json_nominal_tree(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
 		$reader = $binding->nominal_text;
@@ -378,13 +378,58 @@ trait Lowered_Optional_Records
 		$slot = $this->optional_record_parts($result);
 		$this->begin_flow();
 		$this->short_selection($this->optional_record_presence($stage), function () use ($binding, $schemas, $stage, $carrier, $slot) {
-			$pools = [];
-			foreach ($carrier->payload_type->declaration->fields as $name => $field) {
-				$pools[$name] = $this->json_vector_items($this->function->field($stage->payload, $name), $field->storage_type());
-			}
-			$record = $this->json_tree_value($binding->target, $binding->lists, $schemas, $pools, 0, $slot->payload->type === 'shared');
+			$builders = $binding->recursive_tree ? $this->publish_json_tree_builders($binding, $schemas, $carrier->payload_type, $stage->payload) : null;
+			$pools = $builders === null ? $this->json_tree_pools($stage->payload, $carrier->payload_type) : [];
+			$record = $this->json_tree_value($binding->target, $binding->lists, $schemas, $pools, 0,
+				$slot->payload->type === 'shared', $builders);
 			$this->publish_optional_record($slot, $record);
 		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
+	}
+
+	private function json_tree_pools(scalar_place $stage, record_type_definition $type): array
+	{
+		$pools = [];
+		foreach ($type->declaration->fields as $name => $field) {
+			$pools[$name] = $this->json_vector_items($this->function->field($stage, $name), $field->storage_type());
+		}
+		return $pools;
+	}
+
+	/** Emit a private typed builder per reachable schema. Calls borrow the same checked stage. */
+	private function publish_json_tree_builders(record_decode_function $binding, array $schemas,
+		record_type_definition $stage_type, scalar_place $stage): json_tree_builders
+	{
+		$prefix = 'Q_json_tree_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures) . '_';
+		$entries = [];
+		foreach ($binding->schemas as $type) {
+			$shared = $type->default_type() instanceof shared_record_type_definition;
+			$output = $shared ? 'shared' : $this->declarations->layout($type, $this->function, true)->name;
+			$entries[$type->name] = new scalar_signature($prefix . count($entries), ['place', 'place', 'value'], null, true,
+				[$output, $stage->type, 'i64'], internal_helper: true);
+		}
+		foreach ($binding->schemas as $type) {
+			$entry = $entries[$type->name];
+			$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
+			$fn = $worker->function = new scalar_function($entry);
+			$fn->layouts = $this->function->layouts;
+			$stage_input = new scalar_place('p1', $stage->type);
+			$builders = new json_tree_builders($entries, $stage_input);
+			$destination = new scalar_place('p0', $entry->parameter_types[0]);
+			$worker->begin_flow();
+			$worker->scoped(function () use ($worker, $fn, $binding, $type, $schemas, $stage_input, $stage_type, $builders, $destination) {
+				$pools = $worker->json_tree_pools($stage_input, $stage_type);
+				$values = $worker->json_tree_fields($type, $binding->lists, $schemas, $pools, 'p2', $builders);
+				if ($destination->type === 'shared') {
+					$owner = $worker->initialize_decoded_owner($type,
+						fn(scalar_place $receiver) => $worker->initialize_fields($receiver, $type, $values, heap: true));
+					$fn->instructions[] = new lowered_owner_write($destination, owner_opcode::take, $owner, null, false);
+				} else $worker->initialize_fields($destination, $type, $values);
+			});
+			$fn->instructions = (new Cleanup_Planner())->body($fn->instructions);
+			$fn->return_kind = scalar_return::absent;
+			$this->function->closures[] = $fn;
+		}
+		return new json_tree_builders($entries, $stage);
 	}
 
 	/** Append a record's contiguous schema row before visiting its child types. */
@@ -423,9 +468,14 @@ trait Lowered_Optional_Records
 	}
 
 	private function json_tree_value(record_type_definition $type, array $lists, array $schemas, array $pools,
-		int|string $row, bool $shared): scalar_place
+		int|string $row, bool $shared, ?json_tree_builders $builders): scalar_place
 	{
-		$values = $this->json_tree_fields($type, $lists, $schemas, $pools, $row);
+		if ($builders !== null) {
+			$record = $shared ? $this->empty_json_tree_owner() : $this->record_slot($type);
+			$this->call_json_tree_builder($type, $record, $row, $builders);
+			return $record;
+		}
+		$values = $this->json_tree_fields($type, $lists, $schemas, $pools, $row, null);
 		if ($shared) return $this->initialize_decoded_owner($type,
 			fn(scalar_place $receiver) => $this->initialize_fields($receiver, $type, $values, heap: true));
 		$record = $this->record_slot($type);
@@ -434,7 +484,7 @@ trait Lowered_Optional_Records
 	}
 
 	private function json_tree_fields(record_type_definition $type, array $lists, array $schemas, array $pools,
-		int|string $row): array
+		int|string $row, ?json_tree_builders $builders): array
 	{
 		[$spans, $span_buffer] = $pools['spans'];
 		[$text, $text_buffer] = $pools['text'];
@@ -451,19 +501,16 @@ trait Lowered_Optional_Records
 				$child = $field->reader === null ? $lists[$input->name]->element : null;
 				$pool = $pools[$field->reader === 'read_string' ? 'text' : 'words'];
 				$values[$field->name] = $this->json_copy_staged_vector($input, $pool, $first, $count,
-					$child === null ? null : function (scalar_place $item) use ($child, $lists, $schemas, $pools): scalar_place {
+					$child === null ? null : function (scalar_place $item) use ($child, $lists, $schemas, $pools, $builders): scalar_place {
 						$shared = $child instanceof shared_record_type_definition;
 						return $this->json_tree_value($shared ? $child->payload : $child, $lists, $schemas, $pools,
-							$this->function->load($item), $shared);
+							$this->function->load($item), $shared, $builders);
 					});
 			} elseif ($input instanceof shared_record_type_definition) {
-				$read = fn(): scalar_place => $this->json_tree_value($input->payload, $lists, $schemas, $pools, $first, true);
+				$read = fn(): scalar_place => $this->json_tree_value($input->payload, $lists, $schemas, $pools, $first, true, $builders);
 				if ($input->required) $values[$field->name] = $read();
 				else {
-					$child = $values[$field->name] = $this->function->place('shared');
-					$this->function->instructions[] = new lowered_owner_write($child, owner_opcode::empty, null, null, true);
-					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $child);
-					++$this->next_guard;
+					$child = $values[$field->name] = $this->empty_json_tree_owner();
 					$this->short_selection($this->missing_json_tree_field($first), null, function () use ($child, $read) {
 						$owner = $read();
 						$this->function->instructions[] = new lowered_owner_write($child, owner_opcode::take, $owner, null, false);
@@ -471,7 +518,8 @@ trait Lowered_Optional_Records
 				}
 			} elseif ($field->reader === null) {
 				$child = $values[$field->name] = $this->record_slot($input);
-				$read = fn() => $this->initialize_fields($child, $input, $this->json_tree_fields($input, $lists, $schemas, $pools, $first));
+				$read = $builders !== null ? fn() => $this->call_json_tree_builder($input, $child, $first, $builders)
+					: fn() => $this->initialize_fields($child, $input, $this->json_tree_fields($input, $lists, $schemas, $pools, $first, null));
 				if ($field->required) $read();
 				else $this->short_selection($this->missing_json_tree_field($first),
 					fn() => $this->initialize_fields($child, $input, []), $read);
@@ -486,6 +534,21 @@ trait Lowered_Optional_Records
 			}
 		}
 		return $values;
+	}
+
+	private function empty_json_tree_owner(): scalar_place
+	{
+		$owner = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::empty, null, null, true);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
+		++$this->next_guard;
+		return $owner;
+	}
+
+	private function call_json_tree_builder(record_type_definition $type, scalar_place $destination,
+		int|string $row, json_tree_builders $builders): void
+	{
+		$this->function->define(scalar_opcode::call, [$destination, $builders->stage, $row], $builders->entries[$type->name]);
 	}
 
 	private function missing_json_tree_field(int|string $first): string

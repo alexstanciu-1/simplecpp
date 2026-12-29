@@ -108,7 +108,7 @@ final class Runtime_Requirements
 			} elseif ($closure->signature->synchronous_named_callable) {
 				$this->need(Lowered_Callables::SYNCHRONOUS_NAMED);
 				$this->body($closure);
-			} elseif ($closure->signature->caller_vector_segment) $this->body($closure);
+			} elseif ($closure->signature->caller_vector_segment || $closure->signature->internal_helper) $this->body($closure);
 			else $this->need('closures');
 		}
 		foreach ($body->globals as $global) $this->global_storage($global->type, $global->owner_global_service);

@@ -176,7 +176,7 @@ final class Llvm2_Renderer
 		$text = '';
 		foreach ($fn->closures as $closure) {
 			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure
-				&& !$closure->signature->synchronous_named_callable) continue;
+				&& !$closure->signature->synchronous_named_callable && !$closure->signature->internal_helper) continue;
 			$defined[$closure->signature->name] = true;
 			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
 		}

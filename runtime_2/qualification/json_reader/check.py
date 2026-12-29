@@ -18,6 +18,7 @@ parser.add_argument('--native', type=Path)
 parser.add_argument('--native-record', type=Path)
 parser.add_argument('--native-tree', type=Path)
 parser.add_argument('--native-owner', type=Path)
+parser.add_argument('--native-recursive', type=Path)
 parser.add_argument('--prior-stage', type=Path, help='staged SDK holding prior reader and document selections')
 parser.add_argument('--prior-flat-stage', type=Path, help='staged SDK holding the earlier flat decoder')
 parser.add_argument('--sanitize', action='store_true')
@@ -57,6 +58,15 @@ def check_tree_modes(exe):
     ):
         seen = sp.run([exe, mode], cwd=work, capture_output=True, timeout=15)
         assert (seen.returncode, seen.stdout, seen.stderr) == (1, previous, diagnostic), (mode, seen)
+
+
+def check_recursive_modes(exe):
+    previous = b'root managed text beyond inline storage|'
+    assert run(exe, 'deep') == b'depth 32'
+    field_error = b'recursive.json: byte 68 at $["branch"]["tail"]["next"]["label"]: expected string\n'
+    assert run(exe, 'field', code=1, diagnostic=field_error) == previous
+    limit_error = b'recursive.json: byte 3200 at $' + b'["next"]' * 128 + b': nesting limit exceeded\n'
+    assert run(exe, 'limit', code=1, diagnostic=limit_error) == previous
 
 
 def project(name, files, modules=('json',)):
@@ -117,6 +127,14 @@ owners = project('owner-decoder', {'main.phs': 'owner_decode/main.phs', 'records
 owner_vectors = project('owner-vector-decoder', {
     'main.phs': 'owner_vector_decode/main.phs', 'records.phs': 'owner_vector_decode/records.phs',
 })
+recursive = project('recursive-decoder', {
+    'main.phs': 'recursive_decode/main.phs', 'records.phs': 'recursive_decode/records.phs',
+})
+recursive_vector = project('recursive-vector-decoder', {'main.phs': 'recursive_decode/vector.phs'})
+if args.native_recursive:
+    exe = args.native_recursive.resolve()
+    assert run(exe) == b'verified'
+    check_recursive_modes(exe)
 owner_success = b'verified|drop:cursor|drop:prior|'
 owner_previous = b'prior heap-backed child|drop:cursor|drop:prior|'
 owner_failure = b'bad.json: byte 67 at $["secondary"]["label"]: expected string\n'
@@ -152,6 +170,11 @@ try:
         for subject, diagnostic in ((owners, owner_failure), (owner_vectors, owner_vector_failure)):
             exe, _, _ = build(subject, mode, [archive], owner_success)
             assert run(exe, 'field', code=1, diagnostic=diagnostic) == owner_previous
+        exe, generated, manifest = build(recursive, mode, [archive])
+        check_recursive_modes(exe)
+        ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
+        assert ir.count('define internal i64 @fn_Q_json_tree_') >= 2
+        build(recursive_vector, mode, [archive])
     for private in ('json_reader_kind', 'json_reader_decode_fields', 'json_reader_decode_tree',
                     'json_reader_decode_text_tree', 'json_reader_tree_accepts_owners'):
         (reader/'main.phs').write_text(f'$reader = json_pull_reader_create();\n{private}($reader);\n')
@@ -191,6 +214,16 @@ try:
 finally:
     schema.write_text(saved)
 build(owners, 'debug', [archive], owner_success)
+
+schema = recursive/'records.phs'
+saved = schema.read_text()
+try:
+    schema.write_text(saved.replace('int $direction = 17', 'int $direction = 22'))
+    exe = Path(run(launcher, 'build', recursive).decode().strip())
+    run(exe, code=2)
+finally:
+    schema.write_text(saved)
+build(recursive, 'debug', [archive])
 
 document_pin, _, document_archive = install('json-document')
 combined = project('both', {'main.phs': 'composition.phs'})
@@ -267,7 +300,7 @@ if args.sanitize:
     from rollback import compile_probe, run as inject
 
     providers = sorted((stage/'json-reader-build/library-llvm').glob('*.ll'))
-    for subject in (reader, decoder, tree, owners, owner_vectors):
+    for subject in (reader, decoder, tree, owners, owner_vectors, recursive, recursive_vector):
         shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
         probe = subject/'probe'
         probe.mkdir()

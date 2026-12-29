@@ -1,0 +1,62 @@
+$text string = '{"label":"root managed text beyond inline storage","next":{"label":"child","next":{"label":"last","next":null}},"branch":{"tail":{"label":"mutually recursive tail"}}}';
+$root Link = read_link($text);
+$child = $root->next;
+$arc = $root->branch;
+if ($root->label !== "root managed text beyond inline storage" || $child === null || $arc === null) { return 1; }
+$last = $child->next;
+$tail = $arc->tail;
+if ($last === null || $last->label !== "last" || $last->next !== null || $tail === null || $tail->label !== "mutually recursive tail"
+    || $tail->branch !== null || $arc->direction !== 17) { return 2; }
+
+$stream_source string = '[{"label":"nested","next":{"label":"low"}},true]';
+$stream = link_reader($stream_source);
+$begin bool = $stream->begin_array();
+$current bool = $stream->next_element();
+$nested = decode_link($stream);
+$next bool = $stream->next_element();
+$end bool = $stream->read_boolean();
+$closed bool = $stream->next_element();
+$done bool = $stream->finish_document();
+$low = $nested->next;
+if (!$begin || !$current || !$next || !$end || $closed || !$done || $low === null || $low->label !== "low") { return 3; }
+
+$bad_text string = '{"label":"staged","next":{"label":"staged child","branch":{}}}';
+take($root, $error, $ok) = read_link($bad_text);
+if ($ok || $root->label !== "root managed text beyond inline storage"
+    || $error->get_message() !== ': byte 60 at $["next"]["branch"]: missing required field: tail') { return 4; }
+
+$args = cli_arguments();
+if (count($args) > 1 && ($args[1] === "deep" || $args[1] === "limit")) {
+    $count = $args[1] === "deep" ? 32 : 128;
+    $source string = '{"label":"leaf"}';
+    for ($i = 0; $i < $count; ++$i) { $source = '{"label":"parent","next":' . $source . '}'; }
+    if ($args[1] === "limit") {
+        $limit_reader = link_reader($source);
+        try {
+            try { $root = decode_link($limit_reader); }
+            finally { echo $root->label, "|"; }
+        } catch (Exception $error) { echo "unexpected language catch"; }
+        return 6;
+    }
+    $link Link = read_link($source);
+    $depth = 0;
+    while ($link->next !== null) {
+        $next_link = $link->next;
+        if ($next_link === null || $link->label !== "parent") { return 7; }
+        $link = $next_link;
+        ++$depth;
+    }
+    if ($depth !== 32 || $link->label !== "leaf") { return 8; }
+    echo "depth 32";
+    return 0;
+}
+if (count($args) > 1) {
+    $bad_stream_source string = '{"label":"staged","branch":{"tail":{"label":"child","next":{"label":false}}}}';
+    $bad_stream = link_reader($bad_stream_source);
+    try {
+        try { $root = decode_link($bad_stream); }
+        finally { echo $root->label, "|"; }
+    } catch (Exception $error) { echo "unexpected language catch"; }
+    return 5;
+}
+echo "verified";

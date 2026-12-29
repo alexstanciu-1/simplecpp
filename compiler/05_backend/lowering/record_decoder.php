@@ -89,6 +89,15 @@ final class lowered_record_decoder
 	}
 }
 
+/** Borrow the validated staging pools at each recursive record construction. */
+final class json_tree_builders
+{
+	/** @param array<string,scalar_signature> $entries */
+	public function __construct(public private(set) array $entries, public private(set) scalar_place $stage)
+	{
+	}
+}
+
 /** Read the checked source schema while its prepared types and defaults are available. */
 final class Record_Decode_Publication
 {
