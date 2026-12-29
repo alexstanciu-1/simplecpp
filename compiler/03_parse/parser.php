@@ -242,7 +242,8 @@ final class Parser
 				};
 				$node->attach($root);
 				if ($export_record) {
-					if (!$node instanceof ast_record_declaration || !$node->is_data || $node->kind !== record_kind::structure) {
+					if (!$node instanceof ast_generic_record_declaration
+						&& (!$node instanceof ast_record_declaration || !$node->is_data || $node->kind !== record_kind::structure)) {
 						throw new diagnostic($source, $node->byte_start(), 'Expected data struct export');
 					}
 					$node->mark_exported();
