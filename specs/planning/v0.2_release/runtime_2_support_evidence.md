@@ -2182,3 +2182,32 @@ The Core stage and package receipts match after replay. The SDK used for
 this run already includes the seven capability backlog commits through
 `df06b1248`. [Call chain and direct probes](/tmp/scpp-r2-e01-documents.g4Zz2ePi/shared-results.json)
 · [Matched storage controls](/tmp/scpp-r2-e01-documents.g4Zz2ePi/storage-results.json)
+
+### E01 document builder field copy on `3d5632130`
+
+LLVM 2 routes initialized text-builder field copies through the existing
+builder transfer. That transfer acquires an independent copy before
+replacing the destination. The source fixture and preparation policies
+are unchanged.
+
+The unchanged `documents.phs` passed through the freshly staged Core
+launcher in Debug and Release. All four LLVM units per mode passed LLVM
+verification, with empty native-source, support-source, helper-call,
+binding and adapter inventories. The exact support replay reports 20 of
+26 observations, up from 18. The callable, enum and derived exception
+fixtures still fail in both modes. Besides the fresh Core, the report
+attests a copy of the previous Wide SDK with the sole changed compiler
+input applied. Both 342-input stage receipts remain unchanged after replay.
+[Installed E01 report](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/e01/report.json)
+
+The original fixture released every tracked block after each of 259
+injected allocation failures in each mode. The same fixture passed
+ASan, UBSan and LeakSanitizer on success and at the first, midpoint and
+last denial. A separate document replacement witness released every
+tracked block after each of 37 allocation denials per mode, including
+six replacement denials that preserved the prior destination and the
+source's full text and part count. Successful replacement published both
+new fields.
+[Original allocation replay](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/original-qualification.json)
+· [Instrumented replay](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/original-sanitized.json)
+· [Replacement rollback](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/replacement-qualification.json)

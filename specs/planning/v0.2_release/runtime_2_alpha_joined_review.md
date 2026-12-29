@@ -3150,6 +3150,15 @@ metadata and rebuilt with the original selection. The intentionally bad
 publication remains in the disposable SDK copy.
 [FastCGI replay](/tmp/scpp-r2-alpha-prereplay.AWAHHuAT/fcgi)
 
+### E01 update at `3d5632130`
+
+The original document fixture now passes installed Core Debug and Release.
+The focused support replay improved to 20 of 26 E01 observations. The
+remaining E01 source failures are callable storage and captures, managed
+enum range lifetimes, and derived exception buffer storage. E06 and the
+original Regex and selector cases in P01 remain open.
+[Document fix and rollback evidence](runtime_2_support_evidence.md#e01-document-builder-field-copy-on-3d5632130)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
