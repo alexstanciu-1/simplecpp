@@ -862,7 +862,11 @@ final class lowered_generator
 			&& $source->type_def() === type_bool::instance() && self::owner_condition($source);
 		$captured_owner_cast = $this->contract->shared_field_effects && $source instanceof ast_object_access_expression
 			&& !$source->test && $kind === builtin_drop::shared && $this->reads_captured_receiver($source->operand, $capture);
-		$captured_method = $this->contract->shared_field_effects && $this->captured_method($source, $capture);
+		$interface_capture = $this->contract->owned_word_capture && $this->contract->capture_types === ['shared']
+			&& $capture?->type_def() instanceof shared_record_type_definition
+			&& $capture->type_def()->required && $capture->type_def()->payload->declaration->kind === record_kind::interface_type;
+		$captured_method = ($this->contract->shared_field_effects || $interface_capture)
+			&& $this->captured_method($source, $capture);
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
 			array_values($slots), $owner_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner,
 			$temporary_word_projection, $owner_condition, $captured_owner_cast, $captured_method);
@@ -1769,6 +1773,9 @@ final class lowered_generator
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_operation && $step->owner_field_read && !$step->signature->void
 				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === [$captures[0]]) continue;
+			if ($captures === ['shared'] && $this->contract->value_type === 'i64'
+				&& $step instanceof generator_operation && $step->captured_method && !$step->signature->void
+				&& $step->signature->output === 'i64' && $this->borrows_shared_capture($step)) continue;
 			if ($captures === ['unique'] && $step instanceof generator_operation && $step->capture_field_write
 				&& $step->signature->void && $step->arguments === [null]
 				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === ['unique']) continue;

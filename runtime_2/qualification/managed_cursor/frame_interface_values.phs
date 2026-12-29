@@ -1,0 +1,21 @@
+$owner ?FrameMethodBase = cli_argc() === 2 ? new FrameMethodBase() : new FrameMethodDerived();
+if ($owner === null) { return 1; }
+$cursor = frame_interface_values($owner);
+$owner = null;
+if (cli_argc() === 4) {
+    echo "unopened|";
+    return 0;
+}
+$prior = 17;
+try {
+    foreach ($cursor as $value) {
+        $prior = $value;
+        echo $value, "|";
+        if (cli_argc() === 3) { echo "break|"; break; }
+    }
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "prior ", $prior, "|";
+}
+return 0;
