@@ -56,17 +56,18 @@ final class lowered_task_frame_plan
 				$this->owned_inputs[$index] = $type;
 				continue;
 			}
-			if (in_array($type, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true)) {
-				$fields = $body->layouts[$type]->fields ?? null;
-				if ($fields !== lowered_layout::scalar_carrier($type)->fields)
-					throw new \LogicException('Unqualified cooperative nullable scalar layout');
-				$this->places["capture.$index"] = $this->add_slot($type, 'capture', count($fields) * 8);
-			} else $this->places["capture.$index"] = $this->add_slot('i64', 'capture');
+			$this->places["capture.$index"] = $type !== null && lowered_layout::nullable_word_name($type)
+				? $this->add_nullable_slot($type, 'capture', $record)
+				: $this->add_slot('i64', 'capture');
 		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
 			if (isset($vector_inputs[$place->type])) {
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', compact_buffer::bytes('i64'));
+				continue;
+			}
+			if (isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$place->type])) {
+				$this->places[$place->name] = $this->add_nullable_slot($place->type, 'record_local', $record);
 				continue;
 			}
 			if ($record !== null && $record->fields && !array_diff($record->fields, ['i64', 'f64'])) {
@@ -112,10 +113,21 @@ final class lowered_task_frame_plan
 				'cleanup' => $edge?->suspension_actions() ?? [],
 			];
 		}
+		$this->size = ($this->size + self::ALIGNMENT - 1) & -self::ALIGNMENT;
 	}
 
-	private function add_slot(string $kind, string $role, int $size = 8): int
+	private function add_nullable_slot(string $kind, string $role, ?lowered_layout $layout): int
 	{
+		if ($layout?->fields !== lowered_layout::scalar_carrier($kind)->fields)
+			throw new \LogicException('Unqualified cooperative nullable scalar layout');
+		$payload = lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind] ?? null;
+		$alignment = $payload === null ? 8 : Physical_Storage::integer_stride($payload::instance());
+		return $this->add_slot($kind, $role, 2 * $alignment, $alignment);
+	}
+
+	private function add_slot(string $kind, string $role, int $size = 8, int $alignment = 8): int
+	{
+		$this->size = ($this->size + $alignment - 1) & -$alignment;
 		$index = count($this->slots);
 		$this->slots[] = ['kind' => $kind, 'offset' => $this->size, 'role' => $role];
 		$this->size += $size;

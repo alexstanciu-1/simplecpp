@@ -9,6 +9,8 @@ from check_installed import ROOT, check_cooperative_links, installed_build, run
 
 
 CASES = {
+    'int16': ('int16', 'ir_nullable_i16', b':9|',
+              ((b'absent:-1', b'17'), (b'present:0', b'0'), (b'present:-32768', b'-32768'))),
     'int': ('word', 'ir_nullable_int64', b':9|',
             ((b'absent:-1', b'17'), (b'present:0', b'0'), (b'present:-7', b'-7'))),
     'bool': ('bool', 'ir_nullable_bool_t', b':present:true|',
@@ -73,11 +75,18 @@ def verify(sdk, work, natives, kind='int'):
         producer = generated / manifest['sources'][f'async-nullable-{kind}-input/producer.phs']
         ir = producer.read_text()
         assert 'llvm.coro.' not in ir
-        assert f'%{carrier} = type {{ i64, i64 }}' in ir
+        fields = 'i8, i16' if kind == 'int16' else 'i64, i64'
+        assert f'%{carrier} = type {{ {fields} }}' in ir
         for name in ('observe', 'relay'):
             assert f'define hidden ptr @fn_{name}_{function}(%{carrier} %p0, i64 %p1)' in ir
         assert f'store %{carrier} %p0, ptr %capture.0' in ir
         assert f'%p0 = load %{carrier}, ptr %capture.0' in ir
+        if kind == 'int16':
+            header = 'i64, i64, i64, i64, ptr, ptr, i32, i32'
+            slots = f'{header}, %{carrier}, i64, %{carrier}, i64'
+            for name in ('observe', 'relay'):
+                assert f'%r2.task.frame.{name}_{function} = type {{ {slots},' in ir
+            assert 'sext i16' in ir
         run('opt-18', '-passes=verify', '-disable-output', producer)
         print(f'{profile}: direct and relayed nullable {kind} inputs retain presence and value.', flush=True)
     assert len(archives) == 1, archives

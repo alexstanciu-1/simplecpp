@@ -106,3 +106,28 @@ inputs. The existing float-input qualifier also passes both installed modes.
 python3 -B runtime_2/qualification/authored_scheduler/check_byte_inputs.py \
   "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
 ```
+
+## Nullable int16 input
+
+Joined baseline `d49b3dcad` rejects `?int16` during cooperative parameter
+preparation. The corrected preparation admits the verified owned by-value
+carrier. Common lowering keeps the existing four-byte, two-aligned scalar
+layout in both the capture and the frame local. The presence byte and signed
+16-bit payload remain separate. The frame plan aligns subsequent slots to
+their required boundaries and rounds the final allocation to frame alignment.
+The ordinary call transport and the scheduler ABI are unchanged.
+
+The cross-unit fixture matched both pinned native previews and installed
+LLVM 2 Debug and Release. Fourteen ordinary cases per mode distinguish
+absence, present zero and present -32768 through direct and relayed calls,
+with a later operand rebinding the caller slot or throwing. The body and
+`finally` each wait. Twelve injected host-wait failures per installed mode
+preserve the prior destination. LLVM verification covers the compact capture
+and local fields, signed extension, and application builds without C++.
+The neighboring nullable `int` and owned `vector<int>` controls also pass
+in both installed modes. Other narrow nullable input admissions remain open.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_nullable_int16_inputs.py \
+  "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
+```

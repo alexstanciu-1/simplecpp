@@ -1,0 +1,1 @@
+{"name":"async-nullable-int16-input","sources":["main.phs","producer.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}

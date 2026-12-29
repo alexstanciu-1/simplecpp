@@ -1,0 +1,19 @@
+function later(?int16 &$source, bool $fail, bool $abort):bool {
+    $source = (int16)9;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source ?int16 = null;
+if ($kind >= 4) $source = (int16)-32768;
+elseif ($kind >= 2) $source = (int16)0;
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_int16($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_int16($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", (int)($source ?? (int16)-2), "|";
