@@ -45,6 +45,8 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         from composition_checks import acquired_owners, range_admission
         acquired_owners(case)
         range_admission(case, build)
+        from record_checks import erased_slot_admission
+        erased_slot_admission(case, build)
         exercise(case,verify_ir,inject,work,build)
         from nullable_vector_checks import verify as nullable_vectors
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build,verify_rollback=verify_rollback)

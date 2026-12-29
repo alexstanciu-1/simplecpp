@@ -544,6 +544,42 @@ def virtual_units(case, module, app, verify_ir, inject):
         base.unlink()
 
 
+def erased_slot_admission(case, build):
+    update = 'function update(int &$value):void {$value=2;}'
+    scalar_reject = 'Writable scalar reference parameters are unavailable in Runtime 2 virtual and interface methods'
+    build('class Item {public virtual ' + update + '}', reject=scalar_reject)
+    build('interface Item {public function update(int &$value):void;}', reject=scalar_reject)
+    for collection in ('vector<int>', 'hash<int,string>'):
+        parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
+        result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
+        build(f'class Item {{public virtual function read({collection} $items):int {{return count($items);}}}}',
+              reject=parameter_reject)
+        build(f'interface Item {{public function read({collection} $items):int;}}', reject=parameter_reject)
+        build(f'class Item {{public virtual function list_items():{collection} {{$items {collection}; return $items;}}}}',
+              reject=result_reject)
+        build(f'interface Item {{public function list_items():{collection};}}', reject=result_reject)
+
+    case('direct_borrows_and_erased_scalar_value', 'class Item {public ' + update + '''
+        public function append(vector<int> &$items):void {$items[]=4;}
+        public function values():hash<int,string> {return ["key"=>8];}
+    }
+    interface Reader {public function read(int $value):int;}
+    class SourceReader implements Reader {
+        public override function read(int $value):int {return $value+1;}
+    }
+    interface StaticUpdate {public static function update(int &$value):void;}
+    class StaticItem implements StaticUpdate {
+        public static function update(int &$value):void {$value=7;}
+    }
+    function read_value(Reader $reader):int {return $reader->read(3);}
+    $item=new Item();$number=1;$item->update($number);
+    $values vector<int>;$item->append($values);
+    $map=$item->values();
+    echo $number,":",$values[0],":",$map["key"],":",read_value(new SourceReader());
+    StaticItem::update($number);echo ":",$number;
+    ''', out='2:4:8:4:7')
+
+
 def private_unique(case, build, module, app):
     """Qualify private payload borrows and rollback across source units."""
     case('unique_private_fieldless','''

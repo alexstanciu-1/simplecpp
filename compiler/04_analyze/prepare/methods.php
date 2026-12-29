@@ -52,8 +52,40 @@ final class Method_Preparation
 				else $method->set_adapted_base($base);
 			} elseif ($method->is_override && $requirements === []) self::fail($method, 'Override has no inherited virtual target');
 		}
+		self::require_dispatch_transport($method);
 		$method->introduces_slot = $method->is_override && !$exact_slot;
 		$method->method_contract_ready = true;
+	}
+
+	/** Diagnose the unqualified Runtime 2 slots before publishing the method contract. */
+	private static function require_dispatch_transport(ast_function_declaration $method): void
+	{
+		if (!Generic_Policy::projected_locals() || $method->is_static || !$method->has_virtual_dispatch()) return;
+		if (self::unpublished_collection_slot($method->return_type_def())) {
+			$site = $method->return_type_reference ?? $method;
+			throw new diagnostic($site->source(), $site->byte_start(),
+				'Runtime 2 virtual and interface collection results require a published transport');
+		}
+		foreach ($method->parameters as $parameter) {
+			$type = $parameter->type_def();
+			if ($parameter->mode === passing_mode::reference && (type_registry::is_numeric_scalar($type)
+				|| $type === type_bool::instance() || $type === type_string::instance())) {
+				throw new diagnostic($parameter->source(), $parameter->byte_start(),
+					'Writable scalar reference parameters are unavailable in Runtime 2 virtual and interface methods');
+			}
+			if ($parameter->mode === passing_mode::value && !$parameter->type_reference instanceof ast_variadic_type_reference
+				&& self::unpublished_collection_slot($type)) {
+				throw new diagnostic($parameter->source(), $parameter->byte_start(),
+					'Runtime 2 virtual and interface collection parameters require a published transport');
+			}
+		}
+	}
+
+	/** Authored collections without a published counterpart have no erased slot transport. */
+	private static function unpublished_collection_slot(type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && in_array($type->application?->origin->standard_family, ['vector', 'hash'], true)
+			&& Type_Resolution::published_collection($type) === null;
 	}
 
 	/** Validate parents before consumers so an invalid inherited signature has one diagnostic in every generation. */
