@@ -4078,10 +4078,6 @@ final class Preparation
 			$type = $arg->type_def();
 			$checked = $type->result_protocol()?->has_error_alternative();
 			$direct = $runtime->portable && !$checked;
-			if ($direct && !$type instanceof nullable_record_type_definition
-				&& !in_array($type->structural_encoding(), [encoding_shape::record, encoding_shape::owner], true)) {
-				throw new diagnostic($arg->source(), $arg->byte_start(), 'Runtime 2 var_dump requires a checked Result or a data record');
-			}
 			$payload = $checked ? $type->payload_type : $type;
 			$seen = $collections = [];
 			$this->require_encoding($payload, $arg, $seen, $collections, active: $direct ? [] : null);
@@ -4616,7 +4612,7 @@ final class Preparation
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
 	 * @param bool[] $seen
 	 * @param array<string,structural_collection> $collections
-	 * @param array<int,true>|null $active Schema path for Runtime 2 direct record diagnostics. */
+	 * @param array<int,true>|null $active Schema path for Runtime 2 direct diagnostics. */
 	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */,
 		array &$collections /** array<string,structural_collection> */, ?string $field = null, ?array $active = null): void
 	{
@@ -4630,7 +4626,7 @@ final class Preparation
 		$shape = $type->structural_encoding();
 		$projection = self::structural_collection($type, $site);
 		if ($active !== null && ($projection !== null || $shape === encoding_shape::sequence || $shape === encoding_shape::mapping)) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump does not support typed collection fields');
+			throw new diagnostic($site->source(), $site->byte_start(), 'Runtime 2 var_dump does not support typed collection operands or fields');
 		}
 		if ($projection !== null) {
 			$collections[$type->name] = $projection;

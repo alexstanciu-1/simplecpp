@@ -1,0 +1,8 @@
+function wide_word(uint64 $word):uint64 { echo "u|"; return $word; }
+function narrow_word(int16 $word):int16 { echo "i|"; return $word; }
+function nothing():null { echo "n|"; return null; }
+function optional_word(bool $live):?int16 {
+    echo "o|";
+    if ($live) return (int16)-32768;
+    return null;
+}

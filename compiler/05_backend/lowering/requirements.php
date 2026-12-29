@@ -39,6 +39,7 @@ final class Runtime_Requirements
 	public const string RESULT_DIAGNOSTICS = 'authored-result-diagnostics';
 	public const string FORM_WARNING = 'form-stderr-warning-v1';
 	public const string RECORD_DIAGNOSTICS = 'authored-record-diagnostics';
+	public const string SCALAR_DIAGNOSTICS = 'authored-scalar-diagnostics';
 	public const string MISSING_RESULT_ERROR_LABEL = 'result_error_source_label_missing';
 	public const int MISSING_RESULT_ERROR_LABEL_CODE = 335;
 	public const string BOXED_FAMILY_CONVERSION = 'boxed-scalar-family-conversion-v1';

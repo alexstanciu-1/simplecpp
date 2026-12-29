@@ -1,0 +1,10 @@
+function packed():mixed {
+    echo "m|";
+    $item mixed = ["z"=>false, 7=>"a\0b", "nested"=>[true, null, 1e-4], "01"=>12];
+    return $item;
+}
+function shared():dynamic {
+    echo "d|";
+    $item dynamic = [7=>"one", "word"=>false, "nested"=>[true, null, 1e-4]];
+    return $item;
+}

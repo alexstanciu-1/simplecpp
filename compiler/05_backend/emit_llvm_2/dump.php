@@ -10,12 +10,15 @@ trait Llvm2_Dump
 	private function structural_dump(lowered_dump $dump): string
 	{
 		if ($dump->shape->shape === encoding_shape::result) return $this->result_dump($dump, '%dump.' . $this->next++);
-		if (!$dump->value instanceof scalar_place
-			|| !in_array($dump->shape->shape, [encoding_shape::record, encoding_shape::owner, encoding_shape::optional], true)) {
-			throw new \LogicException('Expected a prepared direct data record diagnostic');
-		}
-		$this->requirements->need(Runtime_Requirements::RECORD_DIAGNOSTICS);
-		return $this->dump_shape($dump, $dump->shape, self::operand($dump->value), $dump->value->type, 0, []);
+		$shape = $dump->shape;
+		$root = $shape->shape === encoding_shape::optional ? $shape->element : $shape;
+		$record = in_array($root->shape, [encoding_shape::record, encoding_shape::owner], true);
+		$this->requirements->need($record ? Runtime_Requirements::RECORD_DIAGNOSTICS : Runtime_Requirements::SCALAR_DIAGNOSTICS);
+		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes("NULL\n");
+		$source = self::operand($dump->value);
+		return $dump->value instanceof scalar_place
+			? $this->dump_shape($dump, $shape, $source, $dump->value->type, 0, [])
+			: $this->dump_word($shape, $source, '');
 	}
 
 	/** Select the success payload or stored error using the existing Result representation. */
@@ -174,12 +177,6 @@ IR;
 		if ($shape->shape === encoding_shape::null_value) return $this->dump_bytes($indent . "NULL\n");
 		if ($shape->storage === 'string') return $this->dump_text($source, $indent);
 		$id = '%dump.value.' . $this->next++;
-		if ($shape->storage === 'f64') {
-			if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: floating diagnostics require an application unit');
-			$this->dump_float_helpers();
-			return $this->dump_bytes($indent) . "  $id.word = load i64, ptr $source\n"
-				. $this->dump_call_status("@dump.float(i64 $id.word)", $id);
-		}
 		if ($shape->shape === encoding_shape::record || $shape->shape === encoding_shape::owner) {
 			return $this->dump_record($dump, $shape, $source, $depth, $ancestors, $id);
 		}
@@ -190,7 +187,7 @@ IR;
 			return $this->dump_box($shape->storage, $source, $depth, $id);
 		}
 		if ($shape->shape === encoding_shape::signed_integer || $shape->shape === encoding_shape::unsigned_integer
-			|| $shape->storage === 'bool') {
+			|| in_array($shape->storage, ['bool', 'f64'], true)) {
 			$unsigned = $shape->shape === encoding_shape::unsigned_integer;
 			$word = "$id.word";
 			$text = "  $word = load $storage, ptr $source\n";
@@ -199,10 +196,25 @@ IR;
 				$text .= "  $id.ext = $extend $storage $word to i64\n";
 				$word = "$id.ext";
 			}
-			if ($shape->storage === 'bool') return $text . $this->dump_boolean($word, $indent);
-			return $text . $this->dump_bytes($indent . 'int(') . $this->print_word($word, $unsigned) . $this->dump_bytes(")\n");
+			return $text . $this->dump_word($shape, $word, $indent);
 		}
 		throw new \RuntimeException("Unavailable in runtime_2: diagnostic payload {$shape->shape->name} ($shape->storage)");
+	}
+
+	/** Scalar expressions and stored members both arrive as normalized words. */
+	private function dump_word(lowered_structural_shape $shape, string $word, string $indent): string
+	{
+		if ($shape->storage === 'bool') return $this->dump_boolean($word, $indent);
+		if ($shape->storage === 'f64') {
+			if ($this->archive) throw new \RuntimeException('Unavailable in runtime_2: floating diagnostics require an application unit');
+			$this->dump_float_helpers();
+			return $this->dump_bytes($indent) . $this->dump_call_status("@dump.float(i64 $word)", '%dump.float.' . $this->next++);
+		}
+		if (!in_array($shape->shape, [encoding_shape::signed_integer, encoding_shape::unsigned_integer], true)) {
+			throw new \LogicException('Expected a prepared scalar diagnostic word');
+		}
+		return $this->dump_bytes($indent . 'int(')
+			. $this->print_word($word, $shape->shape === encoding_shape::unsigned_integer) . $this->dump_bytes(")\n");
 	}
 
 	/** Read fields in prepared schema order, following the owner's physical base paths.
