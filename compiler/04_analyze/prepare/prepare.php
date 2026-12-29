@@ -1303,17 +1303,21 @@ final class Preparation
 			}
 		}
 		$statement->traversal(null, null, null);
-		if (generator_type_definition::produces($function) && $source_type instanceof record_type_definition
-			&& Collection_Roles::sparse_cursor($source_type)) {
+		if ($source_type instanceof record_type_definition && Collection_Roles::sparse_cursor($source_type)) {
 			$input = $statement->source_value;
-			$capture = $function->parameters[0] ?? null;
-			$named = $input instanceof ast_name_expression && $input->local_binding() === $capture;
-			$pinned = $input instanceof ast_field_expression && $input->receiver instanceof ast_name_expression
-				&& $input->receiver->local_binding() === $capture && $capture?->type_def() instanceof shared_record_type_definition;
-			if ($source->flavor !== flavor::php || $capture === null || $capture->mode !== passing_mode::value
-				|| count($function->parameters) !== 1 || (!$named && !$pinned)) {
-				throw new diagnostic($source, $input->byte_start(), 'Sparse cursor traversal requires a by-value input or its pinned shared field');
+			if ($suspended) {
+				$capture = $function->parameters[0] ?? null;
+				$named = $input instanceof ast_name_expression && $input->local_binding() === $capture;
+				$pinned = $input instanceof ast_field_expression && $input->receiver instanceof ast_name_expression
+					&& $input->receiver->local_binding() === $capture && $capture?->type_def() instanceof shared_record_type_definition;
+				if ($source->flavor !== flavor::php || !generator_type_definition::produces($function) || $capture === null
+					|| $capture->mode !== passing_mode::value || count($function->parameters) !== 1 || (!$named && !$pinned)) {
+					throw new diagnostic($source, $input->byte_start(), 'Sparse cursor traversal requires a by-value input or its pinned shared field');
+				}
+			} elseif ($source->flavor !== flavor::php) {
+				throw new diagnostic($source, $input->byte_start(), 'Sparse traversal requires the verified PHS provider');
 			}
+
 			$position = static function () use ($statement, $input): ast_collection_position {
 				$position = new ast_collection_position($input->start, $input->end);
 				$position->attach($statement);
@@ -1427,7 +1431,8 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
-				if ($projected && !$suspended && $statement->item_call && Iteration_Observation::eligible($statement)) $statement->borrow_read();
+				if ($projected && !$suspended && $statement->item_call && !$statement->sparse_next
+					&& Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
 			finally {
 				if ($collection !== null) $this->iterated_collections = $outer_collections;

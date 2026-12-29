@@ -1460,6 +1460,22 @@ trait Lowered_Collections
 		});
 	}
 
+	/** A provider returns a one-based next position. Recheck both bounds before selecting its live slot. */
+	private function checked_sparse_next(ast_collection_call $advance, ast_call_expression $limit, string $position,
+		int|string $extent, lowered_label $body, lowered_label $end): int|string
+	{
+		$this->locals[spl_object_id($advance->arguments[0])] = $position;
+		$next = $this->value($advance);
+		$initial = $this->label('sparse_initial');
+		$current = $this->label('sparse_live');
+		$this->function->instructions[] = new lowered_branch('sgt', $next, $position, $initial, $end);
+		$this->function->instructions[] = $initial;
+		$this->function->instructions[] = new lowered_branch('sle', $next, $extent, $current, $end);
+		$this->function->instructions[] = $current;
+		$this->function->instructions[] = new lowered_branch('sle', $next, $this->value($limit), $body, $end);
+		return $next;
+	}
+
 	/** Cap visits at the initial count and recheck the live prefix after each body. */
 	private function bounded_collection_loop(ast_expression $source, ?ast_call_expression $limit, ast_node $loop,
 		\Closure $visit, ?\Closure $after_source = null): void
@@ -1483,16 +1499,21 @@ trait Lowered_Collections
 		$check = $limit ? $this->label('live_size') : null;
 		$body = $this->label('item');
 		$end = $this->breaks[$id] = $this->label('exhausted');
+		$advance = $loop instanceof ast_foreach_statement ? $loop->sparse_next : null;
 		$this->function->instructions[] = $test;
-		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end) {
+		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end, $advance) {
 			$index = $this->function->load($position);
 			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check ?? $body, $end);
+			$next = null;
 			if ($limit) {
 				$this->function->instructions[] = $check;
-				$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
+				if ($advance) $next = $this->checked_sparse_next($advance, $limit, $index, $extent, $body, $end);
+				else $this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
 			}
 			$this->function->instructions[] = $body;
-			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			if ($next === null) $next = $this->function->define(scalar_opcode::add, [$index, 1]);
+			else $index = $this->function->define(scalar_opcode::subtract, [$next, 1]);
+			$this->function->store($position, $next);
 			$visit($index, $owner, $end);
 		});
 		$this->jump($test);

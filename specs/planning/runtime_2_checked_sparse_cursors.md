@@ -79,10 +79,41 @@ accepts them as cursor facts. The archive would remain an ordinary pinned
 link input with a validated provider receipt. This contract is awaiting
 Alpha review.
 
-This evidence is limited to the explicitly selected PHS source provider,
-plain integer pair and existing scalar producer profile. Exported generic
-sparse archives, managed or arbitrary element descriptors,
-runtime-selected layouts, writable traversal, source-level synchronous or
-async sparse `foreach`, arbitrary captures and the other source flavors
-remain open. The ordinary private sparse method check continues to
-qualify storage independently of cursor traversal.
+## Ordinary synchronous PHS traversal
+
+The installed launcher at `55ebbb744` rejected `foreach` over a separate
+unit's by-value `SparseProbe<int,int>` parameter with
+`Foreach requires an iterable collection`. Ordinary read-only PHS traversal
+now uses the same verified source provider and copied integer keys and
+values. Common lowering keeps the original extent, validates that the
+provider advanced and rechecks the live extent before the provider
+projects an occupied slot. The ordinary loop uses lexical cleanup without
+a producer frame. LLVM inspection found the progress and both bounds in
+each consumer, followed by checked provider reads.
+
+With provider pin `1c76473dc1e3a92b70be4c235448c0ca0ca4d84d8e3d419064f56b575205864b`,
+the installed Debug and Release launcher matched six cross-unit outcomes.
+A private snapshot retained its old rows while an aliased source changed.
+The pinned shared field observed a reused slot, stopped at the original
+extent after relocation and stopped when reset. The fixture also checked
+`break`, `continue`, guard destruction and `finally`. A failed cast of a
+row value preserved 10 in the prior byte destination. Provider damage
+preserved both warm executables and manifests. Application edits and
+restoration matched fresh builds. Both executables linked only libc.
+
+Independent preview C++ and preview LLVM comparators used explicit checked
+provider calls against native archive publications
+`7dee52feaf42e5738a72d2b701e7a7e0449d21062629ab469ce4df92d523c3d7`
+and `96202ecb2c3c76359771c5af107210a6eb3aa6e096a1aa300ba4a2c082f7bbb5`,
+respectively. Both matched all six outcomes. In each installed profile, ASan
+and UBSan plus the counted allocator exercised all seven allocation denials
+on the snapshot path and all five on the aliased mutation path. Each run
+ended with zero outstanding counted allocations. LeakSanitizer was disabled
+in the local environment.
+
+The evidence covers the explicitly selected PHS source provider and its
+plain integer pair. Exported generic sparse archives, managed or arbitrary
+element descriptors, runtime-selected layouts, writable iteration, ordinary
+const-reference receivers, async sparse `foreach`, arbitrary suspended
+captures and the other source flavors remain open. The private sparse
+method check continues to qualify storage independently of traversal.

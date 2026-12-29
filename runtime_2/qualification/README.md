@@ -169,6 +169,16 @@ python3 -B "$q/sparse/check_detached.py" "$stage" "$work/detached-sparse-cursor"
 python3 -B "$q/sparse/check_installed.py" "$stage" "$work/installed-sparse-cursor"
 ```
 
+After the source provider has been published, check ordinary synchronous
+sparse `foreach` across separate application source units. The check covers
+private snapshots, live mutation, checked output, and warm publication
+rollback. Pass `--sanitize` to repeat both allocation paths under ASan and
+UBSan with counted allocation denial.
+
+```bash
+python3 -B "$q/sparse/check_synchronous.py" "$stage" "$work/synchronous-sparse"
+```
+
 Run the private JSON document reader check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against
