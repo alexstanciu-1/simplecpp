@@ -6037,9 +6037,12 @@ final class Preparation
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
 			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
+			$nullable_int_filter = $standard === 'vector' && $element === type_nullable_int64::instance()
+				&& $callback instanceof ast_callable_reference
+				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
 			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
 				|| ($key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
-				|| !self::runtime_scalar_transform_element($element)) {
+				|| (!$nullable_int_filter && !self::runtime_scalar_transform_element($element))) {
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}
 		}
