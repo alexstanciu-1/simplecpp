@@ -191,7 +191,7 @@ IR;
 			. "  store ptr $thunk, ptr $id.thunk\n"
 			. "  store $pair zeroinitializer, ptr $id.state\n  store i64 $grant_count, ptr $id.grants\n";
 		foreach ($grants as $i => [$owner, $offset, $length, $read, $stride, $kind]) {
-			$elements[] = $element = $this->caller_grant_element($owner, $stride, $kind, $read);
+			$elements[] = $element = $this->caller_grant_element($owner, $stride, $kind);
 			$view = $this->caller_grant_view($owner, $element);
 			$base = "getelementptr $layout, ptr $id, i32 0, i32 1, i32 $i";
 			$source = "getelementptr $layout, ptr %context, i32 0, i32 1, i32 $i";

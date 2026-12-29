@@ -69,43 +69,43 @@ trait Llvm2_Parallel
 		$view = self::CALLER_SEGMENT;
 		$segment = self::operand($step->segment);
 		$index = self::operand($step->index);
-		$element = $this->caller_segment_element($step->slot->type, $step->readonly);
+		$element = $this->caller_segment_element($step->slot->type);
 		return "  $id.length.addr = getelementptr $view, ptr $segment, i32 0, i32 1\n"
 			. "  $id.length = load i64, ptr $id.length.addr\n  $id.valid = icmp ult i64 $index, $id.length\n"
 			. $this->checked("$id.valid", 'Segment index')
 			. "  $id.data = load ptr, ptr $segment\n  $id = getelementptr $element, ptr $id.data, i64 $index\n";
 	}
 
-	private function caller_segment_element(string $name, bool $read): string
+	private function caller_segment_element(string $name): string
 	{
 		if (in_array($name, lowered_layout::DIRECT_WORDS, true)) {
 			$stride = $this->geometry($name)->stride;
 			return "[$stride x i8]";
 		}
-		return $this->caller_segment_record($name, $read);
+		return $this->caller_segment_record($name);
 	}
 
-	private function caller_segment_record(string $name, bool $read): string
+	private function caller_segment_record(string $name): string
 	{
 		$layout = $this->records[$name] ?? null;
 		if (!$layout || $layout->union_words || !$layout->scalar_fields_only($this->records, allow_empty: true)
-			|| ($layout->active_cases && (!$read || $layout->managed_value || !$layout->composed_range
+			|| ($layout->active_cases && ($layout->managed_value || !$layout->composed_range
 				|| ($layout->fields['case_tag'] ?? null) !== 'i64'))) {
 			throw new \LogicException('Expected a segment record with an inline scalar layout');
 		}
 		return $this->record_type($layout);
 	}
 
-	private function caller_grant_element(scalar_place $owner, int|string|lowered_hash_grant|null $stride, int $kind, bool $read): string|lowered_hash_grant
+	private function caller_grant_element(scalar_place $owner, int|string|lowered_hash_grant|null $stride, int $kind): string|lowered_hash_grant
 	{
 		if ($stride instanceof lowered_hash_grant) return $stride;
 		if ($kind !== 0 || $owner->buffer === null) throw new \LogicException('Expected canonical vector storage');
 		$element = compact_buffer::child($owner->buffer);
 		if (is_int($stride) && in_array($element, lowered_layout::DIRECT_WORDS, true) && $stride === $this->geometry($element)->stride) {
-			return $this->caller_segment_element($element, $read);
+			return $this->caller_segment_element($element);
 		}
 		if ($stride !== $element) throw new \LogicException('Mismatched vector segment layout');
-		return $this->caller_segment_record($element, $read);
+		return $this->caller_segment_record($element);
 	}
 
 	/** For hashes, admission uses the canonical owner because there are two physical buffers. */
@@ -172,7 +172,7 @@ IR;
 		[[$vector, $offset, $length, $read, $stride, $kind]] = $grants;
 		$out = $step->output;
 		if (!$read || $out->buffer !== 'i64') throw new \LogicException('Expected a read-only vector segment and integer result');
-		$element = $this->caller_grant_element($vector, $stride, $kind, $read);
+		$element = $this->caller_grant_element($vector, $stride, $kind);
 		$id = '%segment.' . $this->next++;
 		$offset = self::operand($offset);
 		$length = self::operand($length);
@@ -238,7 +238,7 @@ IR;
 			if (!$worker->caller_vector_segment || !$grants) throw new \LogicException('Expected a prepared caller segment job');
 			$args = $elements = [];
 			foreach ($grants as [$vector, $offset, $length, $read, $stride, $kind]) {
-				$elements[] = $element = $this->caller_grant_element($vector, $stride, $kind, $read);
+				$elements[] = $element = $this->caller_grant_element($vector, $stride, $kind);
 				$id = '%segment.admit.' . $this->next++;
 				$offset = self::operand($offset);
 				$length = self::operand($length);
