@@ -2691,6 +2691,28 @@ display or service witnesses.
 [WSL staging log](/tmp/scpp-r2-wide-host-preflight.yTwu3R1v/stage.log) ·
 [Discovery log](/tmp/scpp-r2-wide-host-preflight.yTwu3R1v/discovery.log)
 
+### Isolated WSL Wide installation and smoke
+
+At `d0dfa77ff`, an APT download-only run selected 176 Ubuntu 24.04 packages
+and extracted them into a private WSL directory. A rootless mount namespace
+exposed the package files at the standard `/usr` paths. The ordinary stage
+command above ran without SDK, library search, or pkg-config path overrides.
+It published all twelve Wide modules at catalog
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+Desktop development metadata remained missing from the outer WSL host.
+
+The focused qualifier ran the original and boxed applications through
+ordinary installed `scpp` in Debug and Release. All four passed with an
+authenticated Xvfb display in a private temporary filesystem. The
+qualifier checks GTK initialization, Webview readiness, ordered regex
+callbacks, boxed JSON and query behavior, and the LLVM manifests. Both
+programs used LLVM application inputs and linked their selected provider
+archives. The run did not exercise external services or the full Wide
+release matrix.
+[Package inventory](/tmp/scpp-r2-wide-isolated.MnRXltAl/packages.tsv) ·
+[Installer log](/tmp/scpp-r2-wide-isolated.MnRXltAl/stage.log) ·
+[Smoke log](/tmp/scpp-r2-wide-isolated.MnRXltAl/smoke.log)
+
 
 The relocated Core SDK also passes the unchanged eight-mode managed async
 fixture and the six-mode heap-backed `result<string>` fixture in both build
@@ -2873,7 +2895,8 @@ release inventories remain open.
   P01 has two native-positive build gaps and one installed-only regex
   failure. G03 rejects the original `methods/same/plus/int8` case. E01 and
   E06 remain assigned to the capability audit. Hosted Wide smoke passes.
-  Clean-host dependency discovery and deployment remain open.
+  Ordinary Wide dependency discovery and focused deployment passed in an
+  isolated WSL package view. Release distribution qualification remains open.
 - Freeze a single candidate for the full release replay, including retained
   frontend artifacts, the RT1 native inventory, reliability and sanitizer
   runs, performance dispositions, and switch and rollback rehearsal. The
