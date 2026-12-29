@@ -74,7 +74,7 @@ respective modules selected.
 | `json` | PHP `json_encode` for exact scalar and nullable scalar inputs and field-derived records with inherited fields, vectors and shared owners. The installed companions expose document parsing, the checked node API and all fourteen standalone pull reader methods through normal JSON selection. Generated checked text and started-cursor decoding support nested inline data structs and vectors of those structs with text, Boolean and signed int64 leaves. Recursive data classes, inherited inputs, and shared or inline child fields with authored cleanup also decode. The opt-in v4 SDK installs checked `json_decode`, `json_decode_mixed`, and `json_decode_as<Record>` for managed text, bool and signed int64 fields with defaults, and nominal `vector<int>` and `vector<string>` fields. It also installs compact boxed `json_encode` for the reachable v4 shapes. Opt-in v5 preserves array shape through removal and adds cardinality and presence operations. | Default boxed profile qualification, the remaining boxed and structural codec surface, and inline authored cleanup in recursive schemas and vector elements. |
 | `process` | PHP `memory_get_usage`, `memory_get_peak_usage` and `shell_exec`, plus the managed child start, poll, wait, stop, result and close roles, plus the persistent process channel and all four function-fragment APIs under the installed process selection. | Replay the published process matrix at the frozen candidate. |
 | `regex` | Explicit selection installs `regex_test`, `regex_find_span` and both arities of `regex_match`, `regex_match_named`, `regex_match_all`, `regex_match_all_named` and `regex_match_all_pattern_order` through the PCRE2-8 archive. Status-only PHP `preg_match` and `preg_match_all` are installed. The opt-in boxed SDK adds writable `mixed` capture output to both. PHP `preg_match` supports numbered vector and named hash outputs with plain text, nullable text, offset and nullable-offset cells. PHP `preg_match_all` supports plain text, nullable text, offset and nullable-offset outputs in numbered and named set and pattern order modes. The typed fixed-order helpers select the published set or pattern order. General and PHP quote, JIT capability and plain split are installed. PHP also installs `preg_split_offsets`. General packed grep and filter, PHP indexed grep and PHP typed vector and keyed filter, nullable scalar filter, General scalar replace and PHP typed replacements, including ordered rule collections, are installed. Single-pattern General and PHP replacement callbacks with numbered string rows and PHP callbacks with plain named rows nullable numbered and named rows, and numbered and named offset and nullable-offset rows are installed. Typed ordered callback patterns cover vector and keyed patterns and the four typed subject forms. PHP installs typed callback tables across all eight capture row signatures and four subject forms. Typed callbacks can snapshot integer, Boolean and text captures by value through inline forms, owned locals and same-program returns. Nullable class and interface owners and polymorphic views also work through a detached ordinary library. | Remaining callback admission includes weak captures and General single-pattern inline captures. |
-| `io` | Normal `runtime::io` installs open, close, byte and line reads, byte writes, position lookup, flush, EOF and error state, plus seek and rewind, with their published PHP aliases where applicable, plus all five `fputcsv` arities and borrowed standard stream wrappers. Unix listener and connection endpoints are installed on Linux. | Rebuild legacy echo archives for shared output ordering. Replay the full published I/O matrix at the frozen candidate. |
+| `io` | Normal `runtime::io` installs open, close, byte and line reads, byte writes, position lookup, flush, EOF and error state, plus seek and rewind, with their published PHP aliases where applicable, plus all five `fputcsv` arities and borrowed standard stream wrappers. Unix listener and connection endpoints are installed on Linux. | Use the qualified republication path for legacy echo archives distributed outside the checkout. Replay the full published I/O matrix at the frozen candidate. |
 | `curl` | Explicit installed lifecycle, typed string, integer and Boolean options, plus the PHP and general header-list option, shared diagnostics and general `curl_request_exec` with an owned readonly response. General `curl_request_reset` and PHP `curl_reset` share reset behavior. PHP also installs `curl_exec` and `curl_strerror`. Materialized v5 adds the general and PHP information roles. The explicit packed-history ABI adds PHP mixed options. | Normal boxed profile activation. |
 | `mysqli` | The opt-in Connector/C publisher installs typed connection construction, aliases and diagnostics, charset selection, buffered query results and row counts, begin, commit, rollback and readonly transaction status, plus prepared statement creation, zero-argument execute, diagnostics, close and detached prepared `get_result`, plus prepared and direct typed streaming cursors with shared layout and getters. PHP `bind_param` supports confined integer, floating-point, and string slots. PHP `execute_id_slice` accepts a named integer vector and the published scalar tail. Typed batch columns, scalar row execution and bulk execution are installed. The opt-in boxed SDK adds packed and associative row fetch, retained `mixed` parameters and direct execution with packed `dynamic` arguments, and boxed prepared streaming cursors. | Ordinary boxed selection and frozen replay. |
 | `ui` | The opt-in GTK 3 publisher installs all twelve application, window and event roles. | Qualify wrong-thread managed final release and replay the published desktop path at the frozen candidate. |
@@ -84,6 +84,45 @@ respective modules selected.
 The [preview module qualification](llvm_module_profiles.md) records
 the corresponding preview scope. The focused WSL replay leaves the
 full Wide and language-flavor matrices to the release qualification.
+
+## Legacy echo archive republication
+
+The [focused qualifier](../../../runtime_2/qualification/io_stdout/republication.py)
+uses stock producer SDKs from `6fdf67ca5` and `9784ba83f` with I/O installed.
+Prepare them with `runtime_2/stage.sh`, run their compiler metadata and text
+publishers, and then run `publish_io.php` in each stage. The third input is
+a packed-history SDK built from the current source with `stage.sh --boxed-sdk`
+for the incompatible value-ABI control.
+
+The pre-dispatch and current stock SDKs share the same canonical value ABI.
+Both accepted the genuine old detached archive. On a pipe the old archive
+emitted `archive:\0-42true:first:last` when the caller first wrote `first:`
+through the buffered stream. Building the same declaration and source with
+the current installed `scpp build LIBRARY_SOURCE` produced a detached
+archive with `archive-stdout-v1` and imports of `r2.stdout.bytes` and
+`r2.stdout.word`. Core and I/O consumers printed
+`first:archive:\0-42true:last` in Debug and Release. The detached relay
+selected the same leaf generation. A forced short write ran both finalizers
+before reporting `echo: stdout write failed`.
+
+| Component | Publication | Producer archive SHA-256 |
+| --- | --- | --- |
+| Legacy echo producer | `d38c6702a16ea5f3a7f21ea670bb1f8adf6fe94c9da8df5046f1513b6edbcda1` | `09c22f077c7a849d0cde4b7f3e18d91a9e92aea73563ccb2634aa0ba39ec7b95` |
+| Republished echo producer | `08209b5aa1729f7dc74746fe0d676bba455829c05eb38a5f6faaa30a518d2e09` | `a10e21a62d96878784cbb659b609f42eb0293bfedc116f186203b7d417c86fe5` |
+| Republished relay | `8c8d6e79a2fdc05631bb4b7d0fa46a453913a23a315f7d4224c211353b5ec5f9` | `686f9f783396ab2fb3557b5e49ea808c0ef983bac9264d707f772337ad08a70d` |
+| Current stock I/O | `41780f95c8b8380f09916536f8647129e54be0b13c1c090280f96e1714033f3d` | `e7d151683646c780f5765ace78f24cad538bd362018a748a3946d8f36725c7d3` |
+
+The installed launcher rejected a genuine packed-history archive under the
+stock value ABI, a conflicting legacy generation alongside the new relay,
+and corrupted archive bytes. Restoring the exact selection and artifact
+recovered the warm builds. The steady link set used the selected archives
+and libc.
+
+The checkout carries the producers as source. Deploying external legacy
+archives still requires rebuilding their authored sources and every relay
+that pins them, then distributing the generated interface, archive files
+and selection manifest together. The full frozen I/O matrix remains a
+separate release gate.
 
 ## All twelve module selections
 
