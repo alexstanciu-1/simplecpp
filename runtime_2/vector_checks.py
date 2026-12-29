@@ -49,7 +49,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
         cursor_extents(case, work)
-        clean_scalar_vectors(case,work,module)
+        clean_scalar_vectors(case,work,module,build)
         typed_membership(case,work,module,build)
         synchronous_vector_callbacks(case,work,module,build)
         capture_free_vector_callables(case,build)
@@ -132,7 +132,11 @@ foreach (live($owner) as $item) {echo $item; shrink($owner->items);}
     assert 'RuntimeVector_member_2_at(' in text
 
 
-def clean_scalar_vectors(case, work, module):
+def clean_scalar_vectors(case, work, module, build):
+    for constraint in ('', ' where T:Integer'):
+        build(f'function reset_values<T>(vector<T> &$values): void{constraint} {{clean($values);}}',
+              reject='Cannot clean storage of type vector<T>')
+
     source = work/'app/clean_scalar_vectors_provider.phs'
     original_module = module.copy()
     module.update(entry='main.phs', sources=['main.phs', source.name])

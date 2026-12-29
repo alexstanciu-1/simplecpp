@@ -12,7 +12,7 @@ final class generic_parameter_type extends type_definition
 	use hash_family_cache;
 
 	/** PROPERTIES */
-	private ?application_vector_type $vector = null;
+	private ?type_definition $vector = null;
 	private int $flags /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -74,7 +74,7 @@ final class generic_parameter_type extends type_definition
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
 	{
 		if ($family !== 'vector' || !$this->promises(Generic_Capabilities::ELEMENT)) return null;
-		return $this->vector ??= new application_vector_type($this);
+		return $this->vector ??= type_registry::application_collection($family, $this, null);
 	}
 
 	public function supports_inferred_local(): bool
