@@ -29,11 +29,7 @@ trait Llvm2_Private_Boxed_Tables
 					. "  $id.value = insertvalue %boxed.value {i64 {$tags['string']}, i64 0, i64 0}, i64 $id.word, 1\n"
 					. "  store %boxed.value $id.value, ptr $slot\n";
 			case scalar_opcode::box_container:
-				$this->private_boxed_tables();
-				$capacity = $step->arguments[1] ?? 0;
-				return "  $id = call ptr @boxed.new(i64 $capacity)\n  $id.ok = icmp ne ptr $id, null\n"
-					. $this->guard("$id.ok", 'allocation_failed')
-					. "  call void @boxed.publish(ptr $slot, ptr $id, i64 0)\n";
+				return $this->private_boxed_container($slot, $step->arguments[1] ?? 0, $id);
 			case scalar_opcode::box_set:
 			case scalar_opcode::box_set_index:
 				if ($step->op === scalar_opcode::box_set && !inline_box_type_definition::has_private_string_keys()) return null;
@@ -45,7 +41,7 @@ trait Llvm2_Private_Boxed_Tables
 				$operand = self::operand($value);
 				$input = $value instanceof scalar_place ? "  $id.value = load %boxed.value, ptr $operand\n"
 					: "  $id.value = insertvalue %boxed.value {i64 {$tags['int64']}, i64 0, i64 0}, i64 $operand, 1\n";
-				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, $key_args, %boxed.value $id.value)\n"
+				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 false, $key_args, %boxed.value $id.value)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case scalar_opcode::box_size:
 				$this->private_boxed_tables();
@@ -76,15 +72,56 @@ trait Llvm2_Private_Boxed_Tables
 		}
 	}
 
+	/** Allocate an ordinary empty table into a fresh cleanup-armed slot. */
+	private function private_boxed_container(string $slot, int $capacity /** uint32 */, string $id): string
+	{
+		$this->private_boxed_tables();
+		return "  $id = call ptr @boxed.new(i64 $capacity)\n  $id.ok = icmp ne ptr $id, null\n"
+			. $this->guard("$id.ok", 'allocation_failed')
+			. "  call void @boxed.publish(ptr $slot, ptr $id, i64 0)\n";
+	}
+
+	/** Validate all saved keys before checking for duplicate entries. */
+	private function private_boxed_initializer(lowered_inline_keyed_box $step, string $id): string
+	{
+		$this->private_boxed_tables();
+		$text = $inserts = '';
+		$slot = self::operand($step->out);
+		$mixed = (int)($step->out->type === 'mixed');
+		foreach ($step->entries as $i => [$key, $value]) {
+			$row = "$id.$i";
+			[$normalize, $key_args] = $this->private_boxed_key($key, $row, true);
+			$text .= $normalize;
+			$text_key = (int)($key instanceof scalar_place);
+			$operand = self::operand($value);
+			$inserts .= "  $row.value = load %boxed.value, ptr $operand\n"
+				. "  $row.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 true, $key_args, %boxed.value $row.value)\n"
+				. $this->private_boxed_check("$row.state", $row);
+		}
+		return $text . $this->private_boxed_container($slot, count($step->entries), "$id.table") . $inserts;
+	}
+
 	/** The prepared key is a word or one borrowed canonical text slot. @return array{string,string} */
-	private function private_boxed_key(int|string|scalar_place $source, string $id): array
+	private function private_boxed_key(int|string|scalar_place $source, string $id, bool $check_range = false): array
 	{
 		$key = self::operand($source);
-		if (!$source instanceof scalar_place) return ['', "i64 $key, ptr null"];
-		if ($source->type !== 'string') throw new \LogicException('Unqualified boxed table key');
-		return ["  $id.index = call i64 @boxed.key.index(ptr $key)\n"
-			. "  $id.bytes = icmp eq i64 $id.index, -1\n"
-			. "  $id.text = select i1 $id.bytes, ptr $key, ptr null\n", "i64 $id.index, ptr $id.text"];
+		$text = '';
+		$word = $key;
+		$bytes = 'null';
+		if ($source instanceof scalar_place) {
+			if ($source->type !== 'string') throw new \LogicException('Unqualified boxed table key');
+			$word = "$id.index";
+			$bytes = "$id.text";
+			$text = "  $word = call i64 @boxed.key.index(ptr $key)\n"
+				. "  $id.bytes = icmp eq i64 $word, -1\n"
+				. "  $bytes = select i1 $id.bytes, ptr $key, ptr null\n";
+		}
+		if ($check_range) {
+			$text .= "  $id.bounded = icmp ule i64 $word, 2147483647\n"
+				. "  $id.valid.key = or i1 $id.bounded, " . ($source instanceof scalar_place ? "$id.bytes" : 'false') . "\n"
+				. $this->guard("$id.valid.key", 'packed_integer_key_limit');
+		}
+		return [$text, "i64 $word, ptr $bytes"];
 	}
 
 	/** Publish a shared immutable canonical string only after checked copy succeeds. */
@@ -496,6 +533,7 @@ IR;
 		$allocate = $this->external('allocate');
 		$free = $this->external('release');
 		$key_error = self::diagnostic('packed_integer_key_limit');
+		$duplicate_error = self::diagnostic('duplicate_initializer_key');
 		$kind_error = self::diagnostic('boxed_expected_container');
 		$allocation_error = self::diagnostic('allocation_failed');
 		$dynamic_error = self::diagnostic('dynamic_requires_container');
@@ -764,7 +802,7 @@ done:
 }
 
 ; Return an existing Runtime 2 failure word or commit with no fallible operation left.
-define internal i64 @boxed.set(ptr %slot, i1 %mixed, i1 %text.key, i64 %key, ptr %text, %boxed.value %value) {
+define internal i64 @boxed.set(ptr %slot, i1 %mixed, i1 %text.key, i1 %initial, i64 %key, ptr %text, %boxed.value %value) {
   %old = load %boxed.value, ptr %slot
   %shape = extractvalue %boxed.value %old, 2
   %indexed = icmp ule i64 %key, 2147483647
@@ -791,6 +829,10 @@ lookup:
   %old.cap = load i64, ptr %old.cap.slot
   %found = call i64 @boxed.find(ptr %old.rows, i64 %old.size, i64 %key, ptr %text)
   %missing = icmp eq i64 %found, %old.size
+  %duplicate = xor i1 %missing, true
+  %invalid = and i1 %initial, %duplicate
+  br i1 %invalid, label %bad.duplicate, label %reserve.check
+reserve.check:
   %count = load i32, ptr %owner
   %shared = icmp ugt i32 %count, 1
   %detach = and i1 %mixed, %shared
@@ -802,15 +844,15 @@ lookup:
   %capacity = select i1 %grow, i64 %next, i64 %old.cap
   br label %prepare
 prepare:
-  %existing = phi ptr [null, %null.binding], [%old.table, %lookup]
-  %existing.capacity = phi ptr [null, %null.binding], [%old.cap.slot, %lookup]
-  %needed = phi i64 [1, %null.binding], [%capacity, %lookup]
-  %from = phi ptr [null, %null.binding], [%old.rows, %lookup]
-  %length = phi i64 [0, %null.binding], [%old.size, %lookup]
-  %index = phi i64 [0, %null.binding], [%found, %lookup]
-  %insert = phi i1 [true, %null.binding], [%missing, %lookup]
-  %new.table.needed = phi i1 [true, %null.binding], [%detach, %lookup]
-  %expand = phi i1 [false, %null.binding], [%grow, %lookup]
+  %existing = phi ptr [null, %null.binding], [%old.table, %reserve.check]
+  %existing.capacity = phi ptr [null, %null.binding], [%old.cap.slot, %reserve.check]
+  %needed = phi i64 [1, %null.binding], [%capacity, %reserve.check]
+  %from = phi ptr [null, %null.binding], [%old.rows, %reserve.check]
+  %length = phi i64 [0, %null.binding], [%old.size, %reserve.check]
+  %index = phi i64 [0, %null.binding], [%found, %reserve.check]
+  %insert = phi i1 [true, %null.binding], [%missing, %reserve.check]
+  %new.table.needed = phi i1 [true, %null.binding], [%detach, %reserve.check]
+  %expand = phi i1 [false, %null.binding], [%grow, %reserve.check]
   br i1 %insert, label %prepare.key, label %prepared
 prepare.key:
   %key.word = call i64 @boxed.key.make(i64 %key, ptr %text)
@@ -881,6 +923,8 @@ abort.key:
   br label %bad.alloc
 bad.alloc:
   ret i64 $allocation_error
+bad.duplicate:
+  ret i64 $duplicate_error
 bad.key:
   ret i64 $key_error
 bad.kind:

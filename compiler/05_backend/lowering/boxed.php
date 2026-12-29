@@ -23,6 +23,20 @@ final class lowered_box_plan
 	}
 }
 
+/** Private table construction from completed key and value snapshots. */
+final class lowered_inline_keyed_box implements lowered_operation
+{
+	/** @param list<array{scalar_place|int|string,scalar_place}> $entries */
+	public function __construct(public private(set) scalar_place $out, public private(set) array $entries)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Boxed locals use the prepared value family for copy, mutation and checked reads. */
 trait Lowered_Boxes
 {
@@ -822,7 +836,9 @@ trait Lowered_Boxes
 			return $this->positional_box_literal($kind, $operand);
 		}
 		if ($operand instanceof ast_keyed_collection_expression && $operand->entries && $operand->source()->flavor !== flavor::python) {
-			return $this->keyed_box_literal($kind, $operand);
+			return $operand->type_def() instanceof inline_box_type_definition
+				? $this->inline_keyed_box_literal($kind, $operand)
+				: $this->keyed_box_literal($kind, $operand);
 		}
 		$container = $operand instanceof ast_collection_expression;
 		$binding = $operand instanceof ast_call_expression ? $this->runtime_binding($operand, $operand->type_def()) : null;
@@ -863,6 +879,22 @@ trait Lowered_Boxes
 			foreach ($values as $i => $value) {
 				$this->function->define(scalar_opcode::box_set_index, [$out, $i, $value]);
 			}
+		});
+		return $out;
+	}
+
+	/** Finish every input before validating keys and publishing the private table. */
+	private function inline_keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $literal): scalar_place
+	{
+		$target = $literal->type_def();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($target, $out, $literal) {
+			$entries = [];
+			foreach ($literal->entries as $entry) {
+				$key = $this->boxed_index_key($entry->key);
+				$entries[] = [$key, $this->boxed_input($target, $entry->value, $entry->conversion)];
+			}
+			$this->function->instructions[] = new lowered_inline_keyed_box($out, $entries);
 		});
 		return $out;
 	}

@@ -2288,10 +2288,19 @@ final class Preparation
 				? $syntax->lexical_root()->tokens->tokens[$syntax->start]->kind === token_kind::lbrace : $flavor === flavor::js;
 			$type = type_registry::resolve($dynamic ? 'dynamic' : 'mixed');
 		}
+		$php_keyed = false;
 		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
 			$positional = $syntax::class === ast_collection_expression::class;
 			$cpp_js = inline_box_type_definition::has_cpp_js_tables($flavor);
-			if (!$positional || (!$cpp_js && ($flavor !== flavor::php || $syntax->elements))) {
+			$php_keyed = $flavor === flavor::php && inline_box_type_definition::has_private_materialized()
+				&& $syntax instanceof ast_keyed_collection_expression && $syntax->entries !== [];
+			if ($php_keyed) {
+				foreach ($syntax->entries as $entry) {
+					if (!$entry->key instanceof ast_integer_expression && !$entry->key instanceof ast_string_expression) {
+						throw new diagnostic($entry->key->source(), $entry->key->byte_start(), 'Boxed literal key requires an integer or string literal');
+					}
+				}
+			} elseif (!$positional || (!$cpp_js && ($flavor !== flavor::php || $syntax->elements))) {
 				$message = $cpp_js ? 'Private boxed table literals require a positional collection'
 					: 'Private boxed table literals require an empty PHP-flavor collection';
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), $message);
@@ -2319,7 +2328,7 @@ final class Preparation
 			self::collection($syntax, $type, fn(ast_expression $element, type_definition $destination) => $this->collection_element($element, $destination, $initializing));
 			return;
 		}
-		if (!($type instanceof keyed_initializer_type)) {
+		if (!($type instanceof keyed_initializer_type) && !$php_keyed) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
 		}
 		self::keyed_collection($syntax, $type, function (ast_expression $element, ?type_definition $destination) use ($initializing, $prepared_key) {
@@ -6233,7 +6242,8 @@ final class Preparation
 	}
 
 	/** Prepare keys and values in source order before binding the keyed initializer. */
-	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
+	private static function keyed_collection(ast_keyed_collection_expression $syntax,
+		(type_definition&keyed_initializer_type)|inline_box_type_definition $type, callable $prepare): void
 	{
 		foreach ($syntax->entries as $entry) {
 			$prepare($entry->key, null);

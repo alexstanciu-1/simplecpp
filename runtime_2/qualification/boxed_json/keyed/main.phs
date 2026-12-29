@@ -1,0 +1,31 @@
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    $prior mixed=["prior"=>9];
+    $shared dynamic=["prior"=>8];
+    $null mixed=null;
+    try {
+        if ($mode===1) $prior=["0"=>value(1),0=>value(2),"later"=>value(3)];
+        elseif ($mode===2) $shared={one:value(1),one:value(2),later:value(3)};
+        elseif ($mode===3) $prior=[2147483648=>value(1),"later"=>value(2)];
+        elseif ($mode===4) $prior=["2147483648"=>value(1),"later"=>value(2)];
+        elseif ($mode===5) $prior=["repeat"=>value(1),"repeat"=>fail_value($null),"later"=>value(3)];
+        elseif ($mode===6) $prior=["same"=>null,"same"=>value(2),2147483648=>value(3)];
+        else $prior=[2147483648=>value(1),"same"=>null,"same"=>value(2)];
+    } catch (Exception $error) { echo "caught|"; }
+    finally { echo "|",(int)$prior["prior"],(int)$shared["prior"]; }
+    return 99;
+}
+
+$m mixed=["late"=>value(1),"01"=>value(2),"0"=>value(3),"a\0b"=>value(4)];
+echo "|",json_encode($m),"|";
+foreach ($m as $key=>$slot) { echo (is_int($key) ? "i" : "s"),(string)$key,":",(int)$slot,";"; }
+$d dynamic=[1=>2,0=>3];
+$dense mixed=[0=>1,1=>2];
+$max mixed=[2147483647=>4,"02147483648"=>5];
+$object dynamic={late:"text",early:{nested:8}};
+$inferred=["first"=>true,"second"=>null,"nested"=>["heap"=>"heap-backed keyed nested text"]];
+echo "|",json_encode($d),"|",json_encode($dense),"|",json_encode($max),"|",json_encode($object),"|",
+    json_encode($inferred),"|",json_encode(make_keyed()),"|";
+$empty mixed=[];
+$emptyDynamic dynamic=[];
+echo json_encode($empty),"|",json_encode($emptyDynamic);

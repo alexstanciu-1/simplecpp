@@ -116,3 +116,13 @@ The installed PHP-flavor witness covers null-defaulted classes, explicit data-re
 Run the installed and counted allocation witness with `runtime_2/qualification/boxed_json/instance_field_check.py`.
 
 ASan, LSan, and UBSan report zero live blocks after 13 record and 9 constructor acquisition denials. Two record-copy failures preserve the old mixed field, dynamic field and label. Failure to allocate a replacement object and failure to initialize its later text member both preserve the prior owner. The prior authored destructor runs once and an incomplete replacement has no authored destructor call. The unchanged larger boxed-records preview witness now reaches record Element admission at its first vector declaration and the existing PHP keyed literal restriction.
+
+## PHP boxed keyed literals
+
+The opt-in materialized profile admits nonempty PHP bracket-keyed literals and brace objects for mixed and dynamic. The qualified keys are integer and string literals, including the implicit string names in brace objects. Each value and its prepared conversion finish once in source order. The emitter validates the entire saved key sequence before checking for duplicates during insertion. It reuses the ordinary table, key normalization, row ordering and materialization rules. A partially constructed table remains private until every entry is inserted.
+
+The native preview and detached installed Debug and Release match eight traces. A duplicate normalized key reports `duplicate_initializer_key`, including `"0"` with `0` and repeated brace keys. All otherwise successful values have run when a duplicate is reported. An out-of-range key anywhere takes precedence over duplicates. A failure during value evaluation skips later values and key validation. All three diagnostics bypass source catches, run finally and preserve the prior destination. The success trace covers numeric-string and binary keys, exact insertion order, packed shape, nested input, and an owned snapshot preceding a rebind.
+
+ASan, LSan, and UBSan report zero live blocks on the ordinary duplicate failure and all 19 injected acquisition failures. Source deletion, warm recovery, C++ and JS positional controls, PHP empty forms and the exact prior pins passed. The larger unchanged `boxed_elements_records.phs` now reaches only its two implicit record Element checks. Computed and unary-negative boxed literal keys remain outside the preview's lowered admission.
+
+Run the installed and counted allocation witness with `runtime_2/qualification/boxed_json/keyed_check.py`.
