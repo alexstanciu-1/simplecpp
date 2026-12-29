@@ -2392,8 +2392,15 @@ checked delivery. LLVM uses the prepared frame-independent loop, current
 extent and progress checks, and checked key/value projection. ASan and UBSan
 passed seven snapshot and five aliased-mutation allocation denials per mode
 with zero counted live allocations. Leak detection was disabled. A damaged
-provider preserves both warm products. Exact const-reference method
-admission and detached sparse publication remain separate gaps.
+provider preserves both warm products. At `6bd8fc9a8`, a const reference
+can use the same verified source provider through synthesized `foreach`
+reads. Written calls still pass through ordinary method admission. The
+joined `0d8353475` SDK matched nine cross-unit traces against both preview
+backends, including slot reuse, relocation and reset through a writable
+alias. Both installed modes retain the required bounds checks and repeat
+all twelve allocation denials with zero counted live allocations. The
+provider tamper and edit/recovery cases still pass. Detached sparse
+publication remains open.
 [Synchronous sparse qualifier](../../../runtime_2/qualification/sparse/check_synchronous.py)
 
 At `59e92c8fe`, private cooperative producers can take by-value weak
@@ -2407,6 +2414,28 @@ zero tracked live allocations. The scheduler archive and ordinary argument
 ABI remain unchanged.
 [Weak input qualifier](../../../runtime_2/qualification/authored_scheduler/check_weak_inputs.py) ·
 [Remaining cooperative inputs](../runtime_2_cooperative_input_audit.md)
+
+
+At joined `0d8353475`, installed private cooperative producers accept by-value
+`vector<int>` through the verified nominal type and ordinary snapshot ABI.
+The caller holds the snapshot until frame allocation succeeds. The frame
+then owns the buffer and uses its normal cleanup. In Debug and Release, the
+cross-unit direct and relayed witnesses match both native previews and
+retain the correct vector and prior result through later operand effects,
+real waits, resize and a throwing finalizer. Each installed mode passes
+eight wait failures and eight allocation denials with zero tracked live
+allocations. The same scheduler archive serves both modes and the
+applications compile without C++ or fallback. Other vector types and
+standalone vector locals remain outside this admission.
+[Cooperative vector input qualifier](../../../runtime_2/qualification/authored_scheduler/check_vector_inputs.py)
+
+The same SDK passed the installed source and detached generic provider and
+relay replay in both modes, including checked Integer admission, recovery
+after a conflicting publication, and nullable Exception and text-hash
+copies. Provider and relay publications are
+`dd7779121f5d581746b1983a7fde957fc6a7e626d4e29a5815c9157eae087256` and
+`abb915edfc536506c84165abaa1ffeae3256d5592a28a9d889a7294b90b5ce6d`.
+[Installed generic export qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
 
 ## Alpha selector compatibility decision
 
