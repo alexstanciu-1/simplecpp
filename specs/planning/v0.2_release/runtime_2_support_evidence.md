@@ -1888,6 +1888,15 @@ reference-return call at line 103 in both modes.
 [Composed replay](/tmp/scpp-r2-owned-unique-joined.nszz4tkm)
 · [Frozen comparisons](/tmp/scpp-r2-h02-owned-unique-callable.b1C99sEO)
 
+At isolated `853189cf4`, the six traces passed LLVM verification,
+ASan, UBSan and LeakSanitizer in both modes. Normal and empty handoffs
+counted two acquisitions and releases, replacement counted three, and
+opening a replacement callable counted four. Denying acquisition four
+preserved the original callable and retired the three acquired values.
+All counted cases ended with zero live allocations. The direct private
+control retains its raw-payload emitted IR and observed destructor trace.
+[Audited allocation and sanitizer log](/tmp/scpp-r2-h02-owned-unique-callable.b1C99sEO/target-verified.log)
+
 On public `c46471a54`, G05 repeated all six independent publication and
 linkage observations. H03 repeated all eight source observations and both
 pinned lifecycle qualifiers. Both reports verified unchanged Core and
@@ -1942,3 +1951,25 @@ part of the required original replay.
 [Prepared struct capture](/tmp/scpp-r2-regex-owned.kS7YqisH/prepared-shared-escape-with-regex.json) ·
 [Prepared class capture](/tmp/scpp-r2-regex-owned.kS7YqisH/prepared-class-escape-with-regex.json) ·
 [Class control replay](/tmp/scpp-r2-regex-owned.kS7YqisH/class-probe/report.json)
+
+### Current arity and retained rejection replay
+
+Public `de880156d59d9a483f333faf5e0e58768fceded6` passed all
+14 G01 and 30 G02 observations in installed Core. The cases cover
+valid generic arity, rejected declarations, retained outputs, restored
+source and fresh build equivalence. Both SDK attestations remained
+unchanged.
+[G01/G02 report](/tmp/scpp-r2-owned-unique-joined.nszz4tkm/arity-edits/report.json)
+
+### Independent H02 callable reductions
+
+On public `c46471a54`, the writable-reference and inferred unique factory
+reductions match the `VD` trace in both frozen Preview backends. Runtime 2
+matches their direct named controls in installed Debug and Release. The
+stored writable unique reference fails at invocation, while the inferred
+zero-argument unique factory fails closure admission. The unchanged
+`check_closure_defaults` reduction passes `DADB` in both backends and
+both installed modes. Its omitted weak and shared arguments also pass
+in separate installed controls.
+[Frozen Preview report](/tmp/scpp-r2-h02-callable-audit.NbhTZV9J/native-report.json)
+· [Installed report](/tmp/scpp-r2-h02-callable-audit.NbhTZV9J/installed-report.json)
