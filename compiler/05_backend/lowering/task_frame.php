@@ -48,7 +48,7 @@ final class lowered_task_frame_plan
 		foreach ($body->signature->inputs as $index => $mode) {
 			$type = $body->signature->parameter_types[$index] ?? null;
 			$record = $body->layouts[$type] ?? null;
-			if ($mode === 'snapshot' && $record?->managed_value && ($fields = self::collection_fields($record)) !== []) {
+			if ($mode === 'snapshot' && $record?->managed_value && ($fields = self::collection_fields($record, capture: true)) !== []) {
 				$bytes = array_sum(array_map(compact_buffer::bytes(...), $fields));
 				$this->places["p$index"] = $this->add_slot($type, 'owned_input', $bytes);
 				$this->owned_inputs[$index] = 'buffer_record';
@@ -85,7 +85,7 @@ final class lowered_task_frame_plan
 		foreach ([$body->signature, ...array_values($body->signatures)] as $signature) {
 			if (!$signature->staged_task_collection) continue;
 			$record = $body->layouts[$signature->output] ?? null;
-			$fields = $record?->managed_value ? self::collection_fields($record) : [];
+			$fields = $record?->managed_value ? self::collection_fields($record, capture: false) : [];
 			if (!$fields) throw new \LogicException('Unqualified cooperative compact collection result layout');
 			$buffer_records[$signature->output] = ['fields' => $fields,
 				'bytes' => array_sum(array_map(compact_buffer::bytes(...), $fields))];
@@ -256,10 +256,12 @@ final class lowered_task_frame_plan
 		}
 	}
 
-	/** The installed vector and hash layouts use only complete compact buffer owners.
-	 * @return array<int,string> Buffer provider by physical field index.
+	/**
+	 * The installed vector and hash layouts use only complete compact buffer owners.
+	 * The dense Boolean field is qualified for captured input storage.
+	 * @return string[] Buffer provider by physical field index.
 	 */
-	private static function collection_fields(lowered_layout $record): array
+	private static function collection_fields(lowered_layout $record, bool $capture): array
 	{
 		$physical = $record->physical_fields();
 		foreach ($physical as [$provider, $mode, $extent]) {
@@ -267,7 +269,7 @@ final class lowered_task_frame_plan
 		}
 		$providers = array_column($physical, 0);
 		$qualified = match (array_keys($physical)) {
-			['items'] => in_array($providers, [['i64'], ['string']], true),
+			['items'] => in_array($providers, [['i64'], ['string']], true) || ($capture && $providers === ['u8']),
 			['keys', 'values', 'hashes', 'buckets'] => in_array($providers, [
 				['i64', 'i64', 'i64', 'i64'], ['string', 'i64', 'i64', 'i64'],
 				['string', 'string', 'i64', 'i64'], ['i64', 'string', 'i64', 'i64'],
