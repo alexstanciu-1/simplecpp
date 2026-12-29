@@ -1,18 +1,30 @@
 #!/bin/bash
-# Stage host sources, optionally publishing a selected cooperative async SDK.
+# Stage host sources or publish a selected Runtime 2 SDK.
 set -eu
 cd "$(dirname "$0")/.."
 dest=$(realpath -m "${1:?expected a new staging directory}")
 shift
 install_root=
 sdk_profile=()
+selection=${1:-}
 if (( $# )); then
-  if [[ "$1" != --cooperative-async || $# -gt 2 || ($# -eq 2 && "$2" != --profile=*) ]]; then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--cooperative-async [--profile=BOXED_PROFILE]]' >&2
+  shift
+  case "$selection" in
+    --cooperative-async)
+      if (( $# == 0 )) || [[ $# -eq 1 && "$1" == --profile=* ]]; then
+        sdk_profile=("$@" --cooperative-async)
+      fi
+      ;;
+    --boxed-sdk)
+      if (( $# == 0 )); then
+        sdk_profile=(--profile=private-boxed-packed-history-proof-v1)
+      fi
+      ;;
+  esac
+  if (( ${#sdk_profile[@]} == 0 )); then
+    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk | --cooperative-async [--profile=BOXED_PROFILE]]' >&2
     exit 1
   fi
-  shift
-  sdk_profile=("$@")
   if [[ -e "$dest" || -L "$dest" ]]; then
     echo "Expected a new SDK directory: $dest" >&2
     exit 1
@@ -68,9 +80,19 @@ cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_re
 
 
 if [[ -n "$install_root" ]]; then
-  php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}" --cooperative-async
+  php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   php8.5 "$dest/publish_text.php"
-  php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
+  case "$selection" in
+    --boxed-sdk)
+      php8.5 "$dest/publish_json.php"
+      php8.5 "$dest/publish_json_structural.php"
+      php8.5 "$dest/publish_filesystem.php"
+      php8.5 "$dest/publish_fields.php"
+      ;;
+    --cooperative-async)
+      php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
+      ;;
+  esac
   mv -Tn -- "$dest" "$install_dest"
   if [[ -e "$dest" ]]; then
     echo "SDK directory appeared during publication: $install_dest" >&2

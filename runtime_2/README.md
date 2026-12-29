@@ -834,6 +834,26 @@ their canonical names. Provider implementation symbols and internal
 methods stay private. The staged launcher is separate from the checkout's
 standard launcher.
 
+## Installed boxed SDK candidate
+
+Choose a new installation directory to publish the packed-history boxed catalog
+and its staged module set together.
+
+```bash
+bash runtime_2/stage.sh "$sdk" --boxed-sdk
+"$sdk/scpp" run /path/to/project
+```
+
+This selects the existing packed-history value ABI. The installation includes
+canonical text, JSON, the demand-loaded nominal JSON companion, filesystem, and
+fields. Projects use their existing `runtime::json` and `runtime::filesystem`
+manifest entries. Nominal decoding needs only the `json` grant. Fields follow
+the existing installed default grant. For ordinary archives, use the same
+installation to build the provider and consume its detached package. Earlier
+explicit boxed profiles retain their own ABI and publication commands.
+
+See the [qualification and remaining preview rows](../specs/planning/runtime_2_boxed_sdk_installation.md).
+
 ## Opt-in boxed scalar profile
 
 A staged compiler can publish separate `mixed` and `dynamic` bindings for inline
