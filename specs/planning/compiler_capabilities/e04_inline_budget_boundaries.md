@@ -241,3 +241,39 @@ follow the existing archive publication restrictions.
 [Installed E04 report](/tmp/scpp-r2-e04-receipted-final.TeVFPmPr/e04-hardened/report.json)
 · [Detached archive replay](/tmp/scpp-r2-e04-receipted-final.TeVFPmPr/archive-hardened)
 · [Focused Core and Wide report](/tmp/scpp-r2-e04-receipted-final.TeVFPmPr/qualified-hardened/report.json)
+
+### Combined nested completion refresh
+
+The installed Core and Wide SDKs at
+`2badd2dd06be86373a351b4b489d76119da772fb` attested all 342 compiler
+inputs at digest
+`ce8cf5e72b22a416578e6ad981067c954550c42618d2c4f9c57023c08c1f7df4`.
+The ordinary Core E04 route passed all 34 observations. The unchanged
+`budget.phs` printed `budget` in both modes. Its LLVM owner allocations
+include 1,032 bytes for 128 compact nullable text slots and 1,024 bytes
+for 127 exact-root records. The cross-unit nullable-text field retains
+its 85-slot success and 86-slot rejection. A field-layout edit exceeds
+the budget while preserving the previous executable and manifest. The
+restored source runs again. Both stage attestations stayed stable.
+
+The existing nested authored nullable buffer witness passed in both
+profiles and modes with its full retirement trace, counted NUL text,
+and 88-byte holder aligned to eight. A focused capacity pair reused its
+same two-destructor record type. `buffer<?Row,23>` emits a 2,032-byte
+owner, and capacity 24 rejects through the storage budget diagnostic.
+This covers the prepared stride including nested authored completion fields.
+
+The compact nullable-text qualifier verified the ordinary original,
+range, limit, generic, and projected record paths on both profiles.
+The instrumented copy, pack and unpack relinks reached the expected
+success trace before the sandbox's LeakSanitizer leak phase reported its
+ptrace restriction. Rechecking those same relinked executables with
+address and undefined behavior sanitizers enabled and leak scanning
+disabled verified 128 allocation denials. Guarded failures preserved
+prior values and all 12 probes reported zero live tracked blocks.
+LeakSanitizer evidence remains a separate host prerequisite.
+
+[Exact E04 runner](/tmp/scpp-r2-e04-current.fU1PmLtS/e04/report.json) ·
+[Nested record and capacity pair](/tmp/scpp-r2-e04-current.fU1PmLtS/nested/report.json) ·
+[Compact ordinary paths and LeakSanitizer diagnostic](/tmp/scpp-r2-e04-current.fU1PmLtS/compact/report.json) ·
+[Counted allocation recheck](/tmp/scpp-r2-e04-current.fU1PmLtS/compact-guard-recheck.json)
