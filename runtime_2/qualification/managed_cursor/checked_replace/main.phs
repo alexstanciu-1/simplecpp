@@ -1,0 +1,72 @@
+if (cli_argc() === 2) {
+    $cursor = checked_frame_replacement(null);
+    try {
+        foreach ($cursor as $item) {
+            echo "first", lock($item)->id, "|";
+            break;
+        }
+        foreach ($cursor as $item) { return 1; }
+    } finally { echo "|caller finally"; }
+    return 2;
+}
+if (cli_argc() === 3) {
+    $cursor = construct_frame_replacement();
+    $previous weak<FrameOwner>;
+    try {
+        foreach ($cursor as $item) {
+            echo "first", lock($item)->id, "|";
+            $previous = $item;
+            break;
+        }
+        FrameOwnerSerial::$fail = true;
+        foreach ($cursor as $item) { return 3; }
+    } catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo "caller finally|"; }
+    if (lock($previous) !== null || $previous->is_empty()) return 4;
+    foreach ($cursor as $item) { return 5; }
+    echo "expired";
+    return 0;
+}
+if (cli_argc() === 4) {
+    $cursor = optional_frame_replacement(null);
+    foreach ($cursor as $item) { echo "first", lock($item)->id, "|"; break; }
+    foreach ($cursor as $item) {
+        if (!$item->is_empty() || lock($item) !== null) return 6;
+        echo "|empty";
+    }
+    return 0;
+}
+if (cli_argc() === 5) {
+    $previous weak<FrameOwner>;
+    $cursor = construct_frame_replacement();
+    foreach ($cursor as $item) {
+        $previous = $item;
+        echo "first", lock($item)->id, "|";
+        break;
+    }
+    foreach ($cursor as $item) {
+        if (lock($previous) !== null || $previous->is_empty()) return 10;
+        echo "|second", lock($item)->id, "|";
+    }
+    echo "|done";
+    return 0;
+}
+$replacement ?FrameOwner = new FrameOwner();
+$incoming = weak($replacement);
+$cursor = checked_frame_replacement($replacement);
+$retired weak<FrameOwner>;
+foreach ($cursor as $item) {
+    $retired = $item;
+    echo "first", lock($item)->id, "|";
+    break;
+}
+$replacement = new FrameOwner();
+if (lock($incoming) === null || lock($retired) === null) return 7;
+echo "suspended|";
+foreach ($cursor as $item) {
+    if (lock($item) !== lock($incoming) || lock($retired) !== null || $retired->is_empty()) return 8;
+    echo "|second", lock($item)->id, "|";
+}
+if (lock($incoming) !== null || $incoming->is_empty() || $replacement->id !== 3) return 9;
+echo "|done|";
+return 0;

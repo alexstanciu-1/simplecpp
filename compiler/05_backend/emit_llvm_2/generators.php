@@ -248,6 +248,11 @@ IR;
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 		}
 		$plan = $this->cursor_plan($name);
+		if ($generator->contract->weak_yield && array_any($generator->states, static fn(array $state): bool =>
+			array_any($state, static fn(mixed $step): bool => $step instanceof generator_owner_write
+				&& $step->activate === null && $step->source instanceof generator_operation))) {
+			$text .= "  %owner.stage = alloca ptr, align 8\n";
+		}
 		foreach ($plan->owners as $slot => $field) {
 			$text .= "  %local.owner.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
 		}
@@ -610,23 +615,39 @@ IR;
 			. "  store ptr %pin.owner.$id, ptr %iteration.pin\n  store i32 $active, ptr %active\n";
 	}
 
-	/** A helper publishes a fresh local owner before the cursor activates its retirement. */
+	/** Activate or replace a local only after acquiring the selected shared owner. */
 	private function cursor_local_owner_write(generator_owner_write $step, string $name, string $id): string
 	{
-		$slot = new scalar_place("local.owner.{$step->target->index}", $step->target->kind->value);
-		if ($step->source === null) {
-			$write = new lowered_owner_write($slot, owner_opcode::empty, null, null, $step->activate !== null);
-			$text = $this->write_owner($write, "%owner.$id");
+		$slot = new scalar_place("local.owner.{$step->target->index}", 'shared');
+		$source = $step->source;
+		$initialize = $step->activate !== null;
+		$text = '';
+		if ($source === null) {
+			$write = new lowered_owner_write($slot, owner_opcode::empty, null, null, $initialize);
+			$text .= $this->write_owner($write, "%owner.$id");
+		} elseif ($source instanceof generator_owner_value) {
+			$input = new scalar_place('input', 'shared');
+			if ($source->require) {
+				$text .= "  %required.$id = load ptr, ptr %input\n  %present.$id = icmp ne ptr %required.$id, null\n"
+					. $this->cursor_guard("%present.$id", 'ownership_empty_access', $name, $id);
+			}
+			$write = new lowered_owner_write($slot, owner_opcode::retain, $input, null, $initialize);
+			$text .= $this->write_owner($write, "%owner.$id");
 		} else {
-			$signature = $step->source->signature;
+			$signature = $source->signature;
 			$this->imports[$signature->name] = $signature;
 			$target = $this->function_address($signature);
 			$status = "%owner.$id";
-			$text = "  $status = call i64 $target(ptr %$slot->name)\n  $status.failed = icmp ne i64 $status, 0\n"
+			$staged = $initialize ? $slot : new scalar_place('owner.stage', 'shared');
+			$text .= "  $status = call i64 $target(ptr %$staged->name)\n  $status.failed = icmp ne i64 $status, 0\n"
 				. "  br i1 $status.failed, label %owner.fail.$id, label %owner.ok.$id\nowner.fail.$id:\n"
 				. $this->cursor_fail($name, $id, $status) . "owner.ok.$id:\n";
+			if (!$initialize) {
+				$write = new lowered_owner_write($slot, owner_opcode::take, $staged, null, false);
+				$text .= $this->write_owner($write, "%owner.commit.$id");
+			}
 		}
-		return $text . ($step->activate === null ? '' : "  store i32 {$step->activate}, ptr %active\n");
+		return $text . ($initialize ? "  store i32 {$step->activate}, ptr %active\n" : '');
 	}
 
 	/** Retire the capture after lexical drain. Clearing the slot makes later close harmless. */

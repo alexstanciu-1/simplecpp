@@ -171,9 +171,13 @@ final class Lowering_Publication
 						$shared_yield = $unit->requirements->provides('scalar-generator') && $single_value
 							&& $capture_type instanceof shared_record_type_definition && $type->iteration_key_type() === null
 							&& $type->iteration_value_type() === $capture_type;
+						$yield_type = $type->iteration_value_type();
 						$weak_yield = $unit->requirements->provides('scalar-generator') && $type->iteration_key_type() === null
-							&& $type->iteration_value_type() instanceof weak_record_type_definition
-							&& ($capture === null || ($single_value && $capture_type === $type->iteration_value_type()));
+							&& $yield_type instanceof weak_record_type_definition
+							&& ($capture === null || ($single_value && ($capture_type === $yield_type
+								|| ($capture_type instanceof shared_record_type_definition && !$capture_type->required
+									&& $capture_type->payload === $yield_type->payload
+									&& Scalar_Function_Lowering::error_type($capture_type) === null))));
 						$owned_word_capture = $direct_frame && $type->iteration_value_type() === type_int64::instance()
 							&& $capture?->mode === passing_mode::value
 							&& (($capture_type instanceof shared_record_type_definition && $capture_type->required && $single_value
