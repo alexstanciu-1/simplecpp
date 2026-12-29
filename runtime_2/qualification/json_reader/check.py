@@ -3,8 +3,10 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess as sp
 import sys
 
@@ -13,6 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path, help='disposable staged SDK with scalar JSON only')
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
+parser.add_argument('--native-record', type=Path)
 parser.add_argument('--prior-stage', type=Path, help='staged SDK holding prior reader and document selections')
 parser.add_argument('--sanitize', action='store_true')
 args = parser.parse_args()
@@ -28,14 +31,26 @@ def run(*command, code=0, diagnostic=b''):
     return seen.stdout
 
 
-def project(name, files):
+def check_record_modes(exe):
+    previous = b'previous heap-backed record field|-7'
+    for mode, diagnostic in (
+        ('field', b'bad.json: byte 55 at $["numbers"][1]: expected signed 64-bit integer spelling\n'),
+        ('trailing', b'trailing.json: byte 37 at $: trailing non-whitespace after JSON value\n'),
+        ('missing', b'missing.json: byte 25 at $: missing required field: words\n'),
+    ):
+        seen = sp.run([exe, mode], cwd=work, capture_output=True, timeout=15)
+        assert (seen.returncode, seen.stdout, seen.stderr) == (1, previous, diagnostic), (mode, seen)
+    assert run(exe, 'replace') == b'replaced'
+
+
+def project(name, files, modules=('json',)):
     app = work/name
     app.mkdir()
     for target, source in files.items():
         shutil.copyfile(here/source, app/target)
     (app/'module.json').write_text(json.dumps({
         'name': name.replace('-', '_'), 'general_api': True, 'sources': list(files),
-        'dependencies': {'runtime': {'modules': ['json']}},
+        'dependencies': {'runtime': {'modules': list(modules)}},
     }))
     return app
 
@@ -63,7 +78,7 @@ def build(app, mode, packages):
     linked = run('readelf', '-d', exe)
     assert b'[libc.so.6]' in linked and b'libc++' not in linked and b'libstdc++' not in linked, linked
     assert run(exe) == b'verified'
-    return generated, manifest
+    return exe, generated, manifest
 
 
 units = ['main.phs', 'producer.phs', 'consumer.js', 'consumer.py', 'consumer.cpp']
@@ -73,24 +88,46 @@ original = json.loads(catalog.read_bytes())
 assert 'json' in original['modules'] and not {'json-document', 'json-reader'} & original['modules'].keys()
 run(launcher, 'check', reader, code=1, diagnostic=b'json_pull_reader')
 pin, meta, archive = install('json-reader', '--pull-reader')
-assert set(meta['records']) == {'json_pull_reader'} and len(meta['functions']) == 15, meta
+assert set(meta['records']) == {'json_pull_reader', 'scpp_json_cursor_sequence_stage'}
+assert len(meta['functions']) == 16, meta
+decode_export = meta['functions']['json_reader_decode_fields']['symbol']
+decoder = project('record-decoder', {'main.phs': 'record_decode/main.phs', 'packet.phs': 'record_decode/packet.phs'})
 assert json.loads(catalog.read_bytes())['modules'] == original['modules'] | {'json-reader': 'json-reader'}
 if args.native:
     assert run(args.native.resolve()) == b'verified'
+if args.native_record:
+    assert run(args.native_record.resolve()) == b'verified'
+    check_record_modes(args.native_record.resolve())
 
 detached = work/'detached-reader'
 source = stage/'json-reader-build/source'
 source.rename(detached)
 try:
     for mode in ('debug', 'release'):
-        generated, manifest = build(reader, mode, [archive])
+        _, generated, manifest = build(reader, mode, [archive])
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
-        assert all('@' + role['symbol'] in ir for role in meta['functions'].values())
-    (reader/'main.phs').write_text('$reader = json_pull_reader_create();\njson_reader_kind($reader);\n')
-    run(launcher, 'check', reader, code=1, diagnostic=b'Unknown function: json_reader_kind')
+        assert all('@' + role['symbol'] in ir for role in meta['functions'].values() if role['symbol'] != decode_export)
+        exe, generated, manifest = build(decoder, mode, [archive])
+        check_record_modes(exe)
+        assert any('@' + decode_export + '(' in (generated/name).read_text() for name in manifest['sources'].values())
+    for private in ('json_reader_kind', 'json_reader_decode_fields'):
+        (reader/'main.phs').write_text(f'$reader = json_pull_reader_create();\n{private}($reader);\n')
+        run(launcher, 'check', reader, code=1, diagnostic=f'Unknown function: {private}'.encode())
     shutil.copyfile(here/'main.phs', reader/'main.phs')
 finally:
     detached.rename(source)
+
+schema = decoder/'packet.phs'
+saved = schema.read_text()
+try:
+    schema.write_text(saved.replace('int $limit = 17', 'int $limit = 23'))
+    exe = Path(run(launcher, 'build', decoder).decode().strip())
+    run(exe, code=1)
+    schema.write_text(saved.replace('int $limit = 17', 'float $limit = 23.0'))
+    run(launcher, 'check', decoder, code=1, diagnostic=b'No JSON decoder for Packet::$limit (float64)')
+finally:
+    schema.write_text(saved)
+build(decoder, 'debug', [archive])
 
 document_pin, _, document_archive = install('json-document')
 combined = project('both', {'main.phs': 'composition.phs'})
@@ -105,6 +142,17 @@ finally:
     for initial, destination in zip(sources, moved):
         if destination.exists():
             destination.rename(initial)
+
+if 'json-structural' in original['modules']:
+    text_cursor = project('checked-text-and-cursor', {'main.phs': 'record_decode/coexist.phs'}, ('json', 'json-structural'))
+    for mode in ('debug', 'release'):
+        options = ['--release'] if mode == 'release' else []
+        exe = Path(run(launcher, 'build', *options, text_cursor).decode().strip())
+        generated = text_cursor/'.scpp'/mode/'compiler/generated'
+        manifest = json.loads((generated/'llvm-manifest.json').read_bytes())
+        assert not any(manifest.get(k) for k in ('native_sources', 'support_sources', 'helper_calls', 'bindings')), manifest
+        assert str(archive) in manifest['link_inputs'] and any('/json-structural/' in path for path in manifest['link_inputs'])
+        assert run(exe) == b'verified'
 
 if args.prior_stage:
     previous = args.prior_stage.resolve()/'runtime_2'
@@ -124,6 +172,7 @@ if args.prior_stage:
             selection.write_bytes(prior_selection)
         for mode in ('debug', 'release'):
             build(combined, mode, archives)
+        run(launcher, 'check', decoder, code=1, diagnostic=b'Packet::decode')
     finally:
         for selection, contents in originals.items():
             selection.write_bytes(contents)
@@ -134,16 +183,32 @@ if args.sanitize:
     sys.path.insert(0, str(here.parent))
     from rollback import compile_probe, run as inject
 
-    shutil.copytree(reader/'.scpp/debug/compiler/generated', reader/'gen')
-    probe = reader/'probe'
-    probe.mkdir()
     providers = sorted((stage/'json-reader-build/library-llvm').glob('*.ll'))
-    exe = compile_probe(reader, probe, True, providers)
-    calls, output = inject(exe, 0)
-    assert output == b'verified' and calls > 0
-    for nth in range(1, calls + 1):
-        _, output = inject(exe, nth)
-        assert not output, (nth, output)
-    print(f'{calls} allocation denials, zero live allocations')
+    for subject in (reader, decoder):
+        shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
+        probe = subject/'probe'
+        probe.mkdir()
+        exe = compile_probe(subject, probe, True, providers)
+        calls, output = inject(exe, 0)
+        assert output == b'verified' and calls > 0
+        for nth in range(1, calls + 1):
+            _, output = inject(exe, nth)
+            assert not output, (nth, output)
+        print(f'{subject.name}: {calls} allocation denials, zero live allocations')
+
+    for mode, code, stdout, diagnostic in (
+        ('field', 1, b'previous heap-backed record field|-7',
+         b'bad.json: byte 55 at $["numbers"][1]: expected signed 64-bit integer spelling\n'),
+        ('replace', 0, b'replaced', b''),
+    ):
+        probe = decoder/f'probe-{mode}'
+        probe.mkdir()
+        exe = compile_probe(decoder, probe, True, providers, subject_argument=mode)
+        env = dict(os.environ, ASAN_OPTIONS='halt_on_error=1:detect_leaks=1')
+        seen = sp.run([exe], cwd=work, env=env, capture_output=True, timeout=15)
+        assert (seen.returncode, seen.stdout, seen.stderr[:-16]) == (code, stdout, diagnostic), (mode, seen)
+        calls, live = struct.unpack('<qq', seen.stderr[-16:])
+        assert calls > 0 and live == 0, (mode, calls, live)
+        print(f'record-decoder {mode}: owned diagnostic retired after unwinding')
 
 print('JSON pull reader verified', pin, archive.stem, 'with document publication', document_pin)

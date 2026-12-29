@@ -64,6 +64,8 @@ final class type_availability
 	private array $runtime_json_document = [];
 	/** @var array<string,array{runtime_function,library_function}> */
 	private array $runtime_json_pull_reader = [];
+	private ?library_function $runtime_json_cursor_decode = null;
+	private bool $runtime_json_cursor_source = false;
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
 	/** @var array<string,runtime_function> Private operations for authored Webview state. */
@@ -239,15 +241,31 @@ final class type_availability
 		if ($this->runtime_json === null || !$this->allows($module) || $this->runtime_json_pull_reader) {
 			throw new \RuntimeException('Conflicting Runtime 2 JSON pull reader provider');
 		}
-		$bindings = Authored_Roles::runtime_json_pull_reader($package);
+		[$bindings, $cursor] = Authored_Roles::runtime_json_pull_reader($package);
 		$signatures = [];
 		foreach ($bindings as $name => [$source, $target]) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException("Conflicting Runtime 2 JSON pull reader export: $name");
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
+		if ($cursor !== null) $signatures[] = $cursor->physical_signature();
+		$this->runtime_json_cursor_decode = $cursor;
 		$this->bind_nominal_headers($module, $package);
 		$this->runtime_json_pull_reader = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	public function json_cursor_decode(): ?library_function
+	{
+		return $this->runtime_json_cursor_decode;
+	}
+
+	public function bind_runtime_json_cursor_source(): void
+	{
+		if ($this->library !== 'runtime-json-reader' || $this->runtime_json_cursor_source) {
+			throw new \LogicException('Expected an unbound Runtime 2 JSON cursor publisher');
+		}
+		$this->runtime_json_cursor_source = true;
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-cursor-decode');
 	}
 
 	public function json_pull_reader_operation(type_definition $type, string $method): ?runtime_function
@@ -1360,7 +1378,8 @@ final class type_availability
 	/** Only the structural companion publisher can export the qualified typed stage. */
 	public function publishes_json_sequence_stage(): bool
 	{
-		return $this->library === 'runtime-json-structural' && $this->runtime_json_structural_error !== null;
+		return ($this->library === 'runtime-json-structural' && $this->runtime_json_structural_error !== null)
+			|| ($this->library === 'runtime-json-reader' && $this->runtime_json_cursor_source);
 	}
 
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */

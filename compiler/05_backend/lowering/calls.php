@@ -257,6 +257,13 @@ trait Scalar_Calls
 			// A cursor throws on failure. Transfer the completed value out of the same guarded stage as text decoding.
 			$stage = $this->optional_record_storage($binding->target->record_result(), $site);
 			$this->decode_json_record($site, $binding, $stage->storage);
+			if ($binding->nominal_text !== null) {
+				$this->requirements?->need('authored-root-throw');
+				$this->requirements?->need('canonical-string');
+				$this->begin_flow();
+				$this->short_selection($this->optional_record_presence($stage), null,
+					function () use ($stage) { $this->function->instructions[] = new lowered_root_throw($stage->error, catchable: false); });
+			}
 			if ($destination === null) return $this->function->load($stage->payload);
 			$this->transfer_success($destination, $stage, true, fresh: true);
 			return $destination;

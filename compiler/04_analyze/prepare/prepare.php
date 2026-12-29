@@ -5546,6 +5546,13 @@ final class Preparation
 		$method = $symbol?->declaration();
 		if (!($method instanceof ast_function_declaration)) {
 			if ($name === 'decode' && $record instanceof ast_record_declaration && $record->is_data
+				&& ($cursor = $call->lexical_root()->type_availability->json_cursor_decode()) !== null) {
+				$reader = $this->project_runtime_call($call, $cursor);
+				$contract = new json_decoder_contract('', nominal_text: $reader);
+				$this->runtime_call($call, $this->decode_binding($record, $contract, $call, true, $reader, true));
+				return true;
+			}
+			if ($name === 'decode' && $record instanceof ast_record_declaration && $record->is_data
 				&& $call->lexical_root()->type_availability->allows_type('runtime-json', 'json_pull_reader')
 				&& type_registry::resolve('json_pull_reader') !== null) {
 				$contract = runtime_functions::resolve('php:func:json_decode_as');

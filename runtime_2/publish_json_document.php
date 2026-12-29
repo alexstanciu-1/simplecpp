@@ -27,7 +27,7 @@ try {
 	$source = "$work/source";
 	if (!is_dir($source) && !mkdir($source, recursive: true)) throw new \RuntimeException('Cannot stage the JSON document source');
 	$files = ['document_lexical.phs', 'document_utf8.phs', 'document_number.phs', 'document_string.phs', 'pull_reader.phs'];
-	array_push($files, ...($reader ? ['pull_reader_public.phs'] : ['document_structure.phs', 'document_public.phs']));
+	array_push($files, ...($reader ? ['pull_reader_public.phs', 'pull_reader_decode.phs'] : ['document_structure.phs', 'document_public.phs']));
 	foreach ($files as $file) Library_Build::write("$source/$file", file_get_contents(__DIR__ . "/json/$file"));
 	$module = 'runtime-' . $alias;
 	Library_Build::write("$source/module.json", json_encode([
@@ -38,9 +38,11 @@ try {
 	$prepared = "$work/package";
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']], default_collections: true);
 	$config->bind_sdk($facts, $prepared);
-	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $prepared) {
+	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $prepared, $reader) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		return $libraries->publish($libraries->session($source, $work), $work, $prepared);
+		$session = $libraries->session($source, $work);
+		if ($reader) $session->type_availability->bind_runtime_json_cursor_source();
+		return $libraries->publish($session, $work, $prepared);
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load($prepared, $module, $generation, Llvm2_Target::abi());

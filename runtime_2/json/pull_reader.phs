@@ -30,7 +30,7 @@ class Reader {
     private int $length = 0;
     private int $offset = 0;
     private int $limit = 0;
-    private int $depth = 0;
+    public private(set) int $depth = 0;
     private ?ReaderFrame $top;
     private bool $started = false;
     private bool $initialized = false;

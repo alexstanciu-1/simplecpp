@@ -61,7 +61,7 @@ define i32 @main(i32 %argc, ptr %argv) {
 '''
 
 
-def compile_probe(path, dest, sanitize, provider_units=()):
+def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None):
     units = []
     entries = 0
     application_units = sorted((path/'gen').glob('llvm-*.ll'))
@@ -78,7 +78,20 @@ def compile_probe(path, dest, sanitize, provider_units=()):
         units.append(unit)
     assert entries == 1, path
     wrapper = dest/'probe.ll'
-    wrapper.write_text(PROBE)
+    driver = PROBE
+    if subject_argument is not None:
+        argument = subject_argument.encode() + b'\0'
+        literal = ''.join(f'\\{byte:02X}' for byte in argument)
+        driver = f'@argument = private constant [{len(argument)} x i8] c"{literal}"\n' + driver
+        driver = driver.replace('  %status = call i32 @subject(i32 1, ptr %argv)', """  %subject.argv = alloca [3 x ptr]
+  %program = load ptr, ptr %argv
+  %subject.option = getelementptr [3 x ptr], ptr %subject.argv, i32 0, i32 1
+  %subject.end = getelementptr [3 x ptr], ptr %subject.argv, i32 0, i32 2
+  store ptr %program, ptr %subject.argv
+  store ptr @argument, ptr %subject.option
+  store ptr null, ptr %subject.end
+  %status = call i32 @subject(i32 2, ptr %subject.argv)""")
+    wrapper.write_text(driver)
     exe = dest/'test'
     flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
     subprocess.run(['clang','-Wno-override-module','-O1',*flags,*units,wrapper,'-o',exe],check=True)

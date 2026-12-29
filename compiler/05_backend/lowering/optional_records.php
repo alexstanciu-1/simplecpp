@@ -300,12 +300,13 @@ trait Lowered_Optional_Records
 	/** The private reader stages validated field bytes before constructing a nominal value. */
 	private function decode_json_nominal_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
-		$this->requirements?->use_json_structural();
+		if (!$binding->cursor) $this->requirements?->use_json_structural();
 		$reader = $binding->nominal_text;
 		$type = $binding->target;
 		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true,
 			lists: $binding->lists, contract: $binding->contract);
-		$input = $this->string_operand($source->arguments[0], $source->conversion(0));
+		$input = $binding->cursor ? $this->record_source($source->arguments[0])
+			: $this->string_operand($source->arguments[0], $source->conversion(0));
 		$names = $this->json_schema_vector($reader->parameters[1], array_column($schema->fields, 'name'));
 		$defaults = $this->json_schema_vector($reader->parameters[2], array_map(static fn($field): string => match ($field->reader) {
 			'read_boolean' => $field->default ? '1' : '0',

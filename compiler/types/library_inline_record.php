@@ -18,6 +18,7 @@ final class Library_Inline_Record
 	public const array JSON_PARSE_ERROR_HEADER = ['storage'=>self::MANAGED_STORAGE,
 		'fields'=>[['category','string'],['byte_offset','int64'],['message','string']]];
 	public const string JSON_STAGE = 'scpp_json_nominal_sequence_stage';
+	public const string JSON_CURSOR_STAGE = 'scpp_json_cursor_sequence_stage';
 	public const array JSON_STAGE_HEADER = ['storage'=>self::MANAGED_STORAGE,
 		'fields'=>[['text','vector<string>'],['words','vector<int64>'],['spans','vector<int64>']]];
 	public const string FCGI_REQUEST = 'fcgi_request';
@@ -104,7 +105,7 @@ final class Library_Inline_Record
 			|| !$record->is_data || $record->kind !== record_kind::structure || $record->generic_origin !== null
 			|| $record->base_reference !== null || $record->interface_references || $record->methods || $record->constants
 			|| $record->static_properties || $record->is_restricted_union || !$record->fields) return null;
-		$sequence = $owner === 'runtime-json-structural' && $record->name() === self::JSON_STAGE;
+		$sequence = self::json_sequence_stage($owner, $record->name());
 		if ($sequence && (!$record->root()->type_availability->publishes_json_sequence_stage()
 			|| self::header($record) !== self::JSON_STAGE_HEADER)) return null;
 		$nullable_offset = Library_Regex_Offset::nullable_producer($record);
@@ -130,8 +131,9 @@ final class Library_Inline_Record
 	/** Use an ordered list because field order determines the lowered record layout. */
 	public static function header(ast_record_declaration $record): array
 	{
-		$sequence = $record->name() === self::JSON_STAGE
-			&& $record->root()->type_availability->publishes_json_sequence_stage();
+		$availability = $record->root()->type_availability;
+		$sequence = self::json_sequence_stage($availability->library, $record->name())
+			&& $availability->publishes_json_sequence_stage();
 		$nullable_offset = Library_Regex_Offset::nullable_producer($record);
 		$fields = [];
 		foreach ($record->fields as $name => $field) $fields[] = [$name, self::field_type($field->storage_type(), $sequence, $nullable_offset)];
@@ -161,13 +163,19 @@ final class Library_Inline_Record
 		return $record !== null && self::header($record) === self::JSON_PARSE_ERROR_HEADER ? $record : null;
 	}
 
+	private static function json_sequence_stage(?string $module, string $name): bool
+	{
+		return ($module === 'runtime-json-structural' && $name === self::JSON_STAGE)
+			|| ($module === 'runtime-json-reader' && $name === self::JSON_CURSOR_STAGE);
+	}
+
 	/** Materialize one type shared by the imported signature and consumer symbol publication. */
 	public static function read(string $module, string $name, array $row): ast_file_node
 	{
 		$invalid = new \RuntimeException("Invalid Runtime 2 inline record interface: $name");
 		$storage = $row['storage'] ?? null;
 		if ($module === 'runtime-json-document' && $name === self::JSON_PARSE_ERROR && $row !== self::JSON_PARSE_ERROR_HEADER) throw $invalid;
-		$sequence = $module === 'runtime-json-structural' && $name === self::JSON_STAGE;
+		$sequence = self::json_sequence_stage($module, $name);
 		if ($sequence && $row !== self::JSON_STAGE_HEADER) throw $invalid;
 		$nullable_offset = $module === Library_Regex_Offset::OWNER && $name === Library_Regex_Offset::NULLABLE_NAME;
 		if ($nullable_offset && ($row !== Library_Regex_Offset::NULLABLE_HEADER

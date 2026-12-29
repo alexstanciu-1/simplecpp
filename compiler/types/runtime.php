@@ -381,9 +381,11 @@ final class record_decode_function extends runtime_function
 	{
 		$this->nominal_sequences = $nominal_sequences;
 		$result = $target->record_result();
-		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],
+		$input = $cursor ? ($nominal_text?->parameters[0] ?? type_json_pull_reader::instance()) : type_string::instance();
+		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$input],
 			$cursor ? $target->default_type() : $result, $result->cpp_type() . ($cursor ? '::from_cursor' : '::from_text'),
-			$contract->header, const_reference_mask: 1, required_module: $contract->required_module);
+			$contract->header, const_reference_mask: 1, required_module: $contract->required_module,
+			synchronous_reader: $cursor && $nominal_text !== null);
 	}
 }
 

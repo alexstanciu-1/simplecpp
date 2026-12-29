@@ -1,0 +1,27 @@
+data struct Packet {
+    public readonly string $name;
+    public readonly vector<int> $numbers;
+    public readonly vector<string> $words;
+    public readonly bool $active = true;
+    public readonly int $limit = 17;
+}
+
+data struct Manual {
+    public readonly int $value;
+
+    public static function decode(int $value): Manual {
+        $manual Manual = {value: $value};
+        return move($manual);
+    }
+}
+
+function open_packet_reader(string $source, string $file): json_pull_reader {
+    $reader = json_pull_reader_create();
+    take($started, $error, $ok) = $reader->start($source, $file, 128);
+    if (!$ok) { throw $error; }
+    return move($reader);
+}
+
+function decode_packet(const json_pull_reader &$reader): Packet {
+    return Packet::decode($reader);
+}

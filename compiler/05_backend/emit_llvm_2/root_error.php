@@ -122,17 +122,61 @@ miss:
 IR;
 	}
 
+	/** Wrap the owned diagnostic so it unwinds outside language catches. */
+	private function foreign_error_owner(): void
+	{
+		if (isset($this->globals['foreign.error.wrap'])) return;
+		$this->ownership();
+		unset($this->globals['foreign.error.declaration']);
+		$allocate = $this->external('allocate');
+		$this->globals['foreign.error.wrap'] = <<<IR
+@foreign.error.descriptor = private constant %owner_descriptor {ptr @foreign.error.finish,ptr null,ptr null}
+define linkonce_odr hidden void @foreign.error.finish(ptr %self, i1 %armed) {
+  %root = load ptr, ptr %self
+  call void @release(ptr %root)
+  ret void
+}
+define internal ptr @foreign.error.wrap(ptr %root) {
+  %size = ptrtoint ptr getelementptr ({ %control, ptr }, ptr null, i32 1) to i64
+  %owner = call $allocate(i64 %size)
+  %allocated = icmp ne ptr %owner, null
+  br i1 %allocated, label %publish, label %failure
+publish:
+  store %control {i32 1, i32 1, i32 1, ptr @foreign.error.descriptor}, ptr %owner
+  %payload = getelementptr %control, ptr %owner, i32 1
+  store ptr %root, ptr %payload
+  ret ptr %owner
+failure:
+  ret ptr null
+}
+
+IR;
+	}
+
 	/** The reporter can inspect the immutable view without an installed canonical text provider. */
 	private function report_root_error(string $write): string
 	{
 		$this->language_error_membership();
+		if (!isset($this->globals['foreign.error.wrap'])) {
+			$this->globals['foreign.error.declaration'] = "declare extern_weak void @foreign.error.finish(ptr, i1)\n";
+		}
 		$this->globals['root.error.newline'] = "@root.error.newline = private constant i8 10\n";
 		return <<<IR
 inspect.root:
   %root = call i1 @root.error.is_language(ptr %owner)
-  br i1 %root, label %report.root, label %unknown
+  br i1 %root, label %report.root, label %inspect.foreign
+inspect.foreign:
+  %foreign.present = icmp ne ptr %finish, null
+  %foreign.finish = icmp eq ptr %finish, @foreign.error.finish
+  %foreign = and i1 %foreign.present, %foreign.finish
+  br i1 %foreign, label %unwrap.foreign, label %unknown
+unwrap.foreign:
+  %foreign.address = getelementptr %control, ptr %owner, i32 1
+  %foreign.root = load ptr, ptr %foreign.address
+  br label %report.root
 report.root:
-  %root.address = getelementptr %control, ptr %owner, i32 1
+  %report.owner = phi ptr [%owner, %inspect.root], [%foreign.root, %unwrap.foreign]
+  %root.address = getelementptr %control, ptr %report.owner, i32 1
   %root.view = load { ptr, i64 }, ptr %root.address
   %root.data = extractvalue { ptr, i64 } %root.view, 0
   %root.length = extractvalue { ptr, i64 } %root.view, 1
@@ -237,10 +281,18 @@ IR;
 	{
 		$slot = self::operand($step->owner);
 		$id = '%root.throw.' . $this->next++;
-		return "  $id.owner = load ptr, ptr $slot\n  $id.present = icmp ne ptr $id.owner, null\n"
-			. $this->guard("$id.present", 'absent_exception')
-			. "  store ptr null, ptr $slot\n"
-			. self::pack_owner("$id.state", "$id.owner", true) . $this->propagate("$id.state");
+		$owner = "$id.owner";
+		$prepare = "  $owner = load ptr, ptr $slot\n  $id.present = icmp ne ptr $owner, null\n"
+			. $this->guard("$id.present", 'absent_exception');
+		if (!$step->catchable) {
+			$this->foreign_error_owner();
+			$prepare .= "  $id.wrapped = call ptr @foreign.error.wrap(ptr $owner)\n"
+				. "  $id.allocated = icmp ne ptr $id.wrapped, null\n"
+				. $this->guard("$id.allocated", 'allocation_failed');
+			$owner = "$id.wrapped";
+		}
+		return $prepare . "  store ptr null, ptr $slot\n"
+			. self::pack_owner("$id.state", $owner, true) . $this->propagate("$id.state");
 	}
 
 	private function root_result_error(lowered_root_result_error $step): string

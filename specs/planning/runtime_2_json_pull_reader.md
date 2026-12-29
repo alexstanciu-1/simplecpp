@@ -55,3 +55,42 @@ ran the standalone and combined consumers. The reader archive bytes
 matched across all three SDK selections.
 
 Generated `Record::decode(reader)` and the frozen preview matrix remain open.
+
+## Generated record decoding
+
+An SDK with the structural cursor export supplies generated
+`Record::decode(reader)` for flat data structs with text, Boolean and
+signed int64 fields or vectors of text and int64. Field defaults,
+required fields and schema dependencies are the same as for the checked
+text decoder. An authored static method still takes precedence.
+The compiler passes the prepared schema to the authored cursor and
+transfers the completed owned fields into the caller's record. Nested
+reads consume only the selected object. At the root, decoding also
+requires document completion.
+
+Native preview reports failures from this direct entry outside
+`catch (Exception)`, while still running `finally`. LLVM 2 preserves
+that behavior by transferring the owned diagnostic through its existing
+tagged unwind and using a distinct private owner descriptor. The entry
+reports the same text after cleanup. A `finally` that throws can replace
+the pending error. The checked text decoder still returns a checked
+result.
+
+The two-unit installed witness matches native on defaults, vectors with
+embedded NUL and owned text, nested cursor continuation, checked
+field type and required-field failures, trailing input, authored method
+precedence, and preservation of the prior record through failure. The
+warm check changes the declared default, rejects a removed decoder type,
+and recovers when the original schema is restored. The previous reader
+archive still serves its standalone and document consumers. It lacks
+the generated decode entry. All 82 injected allocation denials in the
+successful record-decoder fixture left zero live blocks.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Reader publication with generated decode | `f90d85ad11526bc18d52da4823220862e83a3990c1d8d80d1c23d299d221569c` |
+| Reader archive with generated decode | `5e871a87c1082f116a7eba10533a9a6a2a30aebc0401692b032a60cafc0fcf14` |
+| Document publication | `56b7e9603ce29a5e94a9059c69cc38f63217dd0cb7bc80f7531046f826b7900b` |
+
+Nested record fields, record lists, class owners, remaining scalar kinds,
+and the frozen consumer matrix remain open.

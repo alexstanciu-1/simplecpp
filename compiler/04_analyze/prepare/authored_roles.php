@@ -90,7 +90,19 @@ final class Authored_Roles
 		$module = 'runtime-json-reader';
 		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON pull reader exports');
 		$reader = Library_Opaque_Record::installed_type('json_pull_reader', $package->nominal_headers);
-		if ($reader === null || $package->records !== ['json_pull_reader'=>['storage'=>Library_Opaque_Record::STORAGE]]) throw $invalid;
+		$records = ['json_pull_reader'=>['storage'=>Library_Opaque_Record::STORAGE]];
+		$cursor = null;
+		$stage = Library_Inline_Record::JSON_CURSOR_STAGE;
+		if (isset($package->exports['func:json_reader_decode_fields'])) {
+			$records[$stage] = Library_Inline_Record::JSON_STAGE_HEADER;
+			$result = ($package->nominal_headers[$stage] ?? throw $invalid)->declaration_nodes[0]->definition->record_result();
+			$texts = library_collection::for_identity('vector<string>');
+			$words = library_collection::for_identity('vector<int64>');
+			if (!isset($package->providers['collections'])) throw $invalid;
+			$cursor = self::verified_export($package, 'json_reader_decode_fields', [$reader, $texts, $texts, $words],
+				['reader', 'names', 'defaults', 'schema'], $result, 15, $invalid);
+		}
+		if ($reader === null || $package->records !== $records) throw $invalid;
 		$text = type_string::instance();
 		$text_result = type_registry::specialize('result', $text);
 		$bool_result = type_registry::specialize('result', type_bool::instance());
@@ -116,7 +128,7 @@ final class Authored_Roles
 			'finish_document'=>[[], [], $bool_result, 1],
 			'reject'=>[[$text], ['message'], $bool_result, 3],
 		];
-		if (count($package->exports) !== count($roles) + 1) throw $invalid;
+		if (count($package->exports) !== count($roles) + 1 + (int)($cursor !== null)) throw $invalid;
 		foreach ($roles as $method => [$arguments, $labels, $result, $borrows]) {
 			$name = 'json_reader_' . $method;
 			$inputs = [$reader, ...$arguments];
@@ -126,7 +138,7 @@ final class Authored_Roles
 				synchronous_reader: true);
 			$bindings[$name] = [$source, $export];
 		}
-		return $bindings;
+		return [$bindings, $cursor];
 	}
 
 	/** Verify the document handles, diagnostic output and both parse arities. */

@@ -345,7 +345,7 @@ final class lowered_throw implements lowered_operation
 /** Transfer the fresh exact-root owner into the pending exception edge. */
 final class lowered_root_throw implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $owner)
+	public function __construct(public private(set) scalar_place $owner, public private(set) bool $catchable = true)
 	{
 	}
 
