@@ -3106,6 +3106,15 @@ inputs in both build modes. The remaining confirmed source failures are in
 the capability workstream.
 [Fresh installed evidence](runtime_2_support_evidence.md#h02-on-freshly-staged-capability-metadata)
 
+The sister capability audit closed 37 items and retained the agreed B05
+deferral. Its final batch through `df06b1248` is an ancestor of
+`48ccf3c48`, and the audited P01 covered nested nullable records and the
+single-text active-tag shape with one empty case. The P01 in the table
+below is the Alpha support-matrix row for module integration and uses the
+original Regex and selector fixtures. The inherited dev002 CTest and
+historical ledger results apply to the audit scope at `df06b1248`.
+[Capability batch](https://github.com/alexstanciu-1/simplecpp/commit/df06b1248)
+
 The detached `SparseProbe<int,int>` archive repeated nine synchronous
 and four cursor traces in each Core build mode. Mismatched metadata,
 a damaged archive, and rejected source edits preserved both warm
@@ -3117,7 +3126,7 @@ The stage attestation matched before and after the replay.
 
 | Support row | Freeze requirement |
 | --- | --- |
-| E01 | The installed replay passes 18 of 26 observations. The document collection assignment, callable Element declaration, active-case mixed enum range, and `Detail` exception buffer element fail in both modes. Re-run all original Element cases against the joined fixes. [Callable reduction](runtime_2_support_evidence.md#e01-owned-callable-storage-and-admission-on-4208b0217) · [Derived exception reduction](runtime_2_support_evidence.md#e01-derived-exception-buffer-admission-on-48ccf3c48) · [Managed enum reduction](runtime_2_support_evidence.md#e01-active-case-managed-enum-ranges-on-3fda0f577) |
+| E01 | The installed replay passes 18 of 26 observations. The document collection assignment, callable Element declaration, active-case mixed enum range, and `Detail` exception buffer element fail in both modes. Re-run all original Element cases against the joined fixes. [Callable reduction](runtime_2_support_evidence.md#e01-owned-callable-storage-and-admission-on-4208b0217) · [Derived exception reduction](runtime_2_support_evidence.md#e01-derived-exception-buffer-admission-on-48ccf3c48) · [Managed enum reduction](runtime_2_support_evidence.md#e01-active-case-managed-enum-ranges-on-3fda0f577) · [Document reduction](runtime_2_support_evidence.md#e01-document-buffer-insertion-on-0706ee3f0) |
 | E06 | The installed replay passes 8 of 10 observations. `keep<?Wide>` fails through both detached and source-local shared generics while a concrete `?Wide` call passes. All four passing original clients passed ASan and LeakSanitizer in both modes. Verify the remaining original caller after the composed presence-aware lifetime fix. [Reduction](runtime_2_support_evidence.md#e06-nullable-shared-call-on-de880156d) · [Sanitizer evidence](runtime_2_e06_sanitizer_audit.md) |
 | P01 | The original Regex case still rejects its escaping shared struct capture. The original selector case rejects initialization of a derived class with shared fields and no explicit constructor. Re-run those sources with pinned Preview references. The full qualification uses a single verified reference for 145 offline cases, with independent hosted observations for Curl, MySQLi, FastCGI, GTK and WebKit. [Regex reduction](runtime_2_support_evidence.md#first-owned-callback-failure-in-the-original-p01-regex-fixture) · [Selector reduction](runtime_2_p01_selector_transfer.md) · [Native reference procedure](runtime_2_support_evidence.md#complete-p01-native-capture-readiness) |
 

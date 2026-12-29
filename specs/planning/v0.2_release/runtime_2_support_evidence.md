@@ -2157,3 +2157,28 @@ All ten original and reduced cases agree in Debug and Release. The six
 successful manifests use LLVM alone. The 342-input Core stage and package
 receipts match before and after the replay.
 [Installed observations](/tmp/scpp-r2-e01-enum.RAcitFvb/results.json)
+
+### E01 document buffer insertion on `0706ee3f0`
+
+The byte-identical `documents.phs` still fails in installed Core Debug
+and Release with `runtime_2 unsupported instruction collection_assign`.
+The original prefix through `$r->other=$a->text` passes. Extending it
+through `Slots::send<int>` reproduces the failure. A source-local direct
+buffer insertion reproduces it with one record and one `text_builder`
+field, and the same buffer can grow while empty. A generic integer store
+passes. The reduction does not require the shared generic call chain.
+
+Matched record buffers with `string_parts_builder` or ordinary `string`
+fields pass insertion, growth, readback and reset in both modes. Common
+record field copy can emit `collection_assign` for an initialized native
+field. The LLVM 2 builder branch handles that opcode for
+`string_parts_builder` and accepts `error_assign` and move-replace for
+both builder types. The one-field insertion isolates the unsupported
+text-builder copy case from nested collection publication and generic
+specialization. The original fixture still needs replay after the copy
+operation is implemented and its ownership behavior verified.
+
+The Core stage and package receipts match after replay. The SDK used for
+this run already includes the seven capability backlog commits through
+`df06b1248`. [Call chain and direct probes](/tmp/scpp-r2-e01-documents.g4Zz2ePi/shared-results.json)
+· [Matched storage controls](/tmp/scpp-r2-e01-documents.g4Zz2ePi/storage-results.json)
