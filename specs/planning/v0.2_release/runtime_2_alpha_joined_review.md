@@ -18,12 +18,12 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | All twelve published module aliases available for selection | The selection witness and installed composites passed. Remaining API coverage and frozen-matrix replay are tracked in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and both status-only calls are installed. Packed-history boxed matching and single-pattern callbacks passed. Ordered boxed callbacks, grep and filter remain open. |
+| Wide regex | Typed scalar, matching, grep, filter, replacement and callback profiles | Installed focus includes numbered and named single matches and both match-all orders with plain, nullable, offset, and nullable-offset outputs. Earlier archive admission and rollback replayed. Fixed-order typed helpers and both status-only calls are installed. Packed-history boxed matching and single-pattern callbacks passed. Boxed grep and filter passed. Ordered boxed callbacks remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Linux Unix endpoint I/O also passed the installed gate. |
 | Wide curl | Typed options, transfer, reset, and checked shared diagnostics | Materialized v5 adds both information APIs. The packed-history profile adds the mixed option and rejects older incompatible producers. Default boxed activation and frozen replay remain open. |
 | Wide process | Installed RSS observations, shell, managed children, channels and fragments | Binary capture, launch and wait outcomes, descriptor cleanup and snapshot rollback passed focused checks. Replay the published operation matrix on the frozen candidate. |
-| Wide JSON | Scalar and boxed codecs, documents, nodes, pull readers and generated data-record decoding | The installed reader handles recursive schemas and authored cleanup for shared children. Structural encode uses typed visitors and verified scalar encoders. Inline authored cleanup, remaining boxed coverage and default activation need qualification. |
+| Wide JSON | Scalar and boxed codecs, documents, nodes, pull readers and generated data-record decoding | The installed reader handles recursive schemas and authored cleanup for shared children. Structural encode uses typed visitors and verified scalar encoders. Inline child fields with authored cleanup pass focused checks. Inline cleanup in recursive schemas and vector elements, remaining boxed coverage and default activation stay open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -1051,6 +1051,24 @@ rejection occurs after input evaluation and preserves both the prior result
 and the granted value. The worker publication stays at
 `46f8f524b5bd3c26f601eb4436e52bc22215bdc1156c37c38fdb523bbf9b1937`.
 [R04 witness](../../../runtime_2/qualification/workers_threaded/check_scalar_values.py)
+
+On `3c0268c43`, boxed PHP `preg_grep` and scalar and ordered `preg_filter`
+return the managed falseable carrier. Native and detached installed Debug
+and Release agree on boxed key order, binary text, partial replacement totals,
+and the distinction between an empty result and false. All 118 injected
+allocation failures preserve the prior destination, release the PCRE2 handles
+and leave zero tracked live allocations. The combined 273-export archive
+publishes at `21fc8b29224bf8f376c386d5d89d77e75ffe6b4c5df092f410ae14d75a67560f`.
+The installed binder accepts named operands in written order. The native
+preview frontend rejects named `preg_filter` before overload selection.
+
+On `d8d6420f8`, typed JSON steps guard completed inline child fields until
+parent construction takes ownership. The native and installed witnesses
+agree on cleanup order, reader diagnostics, omitted defaults and cursor
+return. The 68 denials in each build mode preserve the pending-output
+contract and leave zero live allocations. The 23-export reader keeps pin
+`71fdcec5593a9362e06a4a032cd2a88d02cdaa24de1a7855fe0113e9e4fc787e`.
+[JSON reader evidence](../runtime_2_json_pull_reader.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

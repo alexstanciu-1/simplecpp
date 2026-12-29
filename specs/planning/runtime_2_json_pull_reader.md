@@ -190,3 +190,25 @@ with authored cleanup and the frozen consumer matrix remain open.
 | --- | --- |
 | Reader publication with typed record steps | `71fdcec5593a9362e06a4a032cd2a88d02cdaa24de1a7855fe0113e9e4fc787e` |
 | Reader archive with typed record steps | `0de041cfc952721b4e263c35887773ac1a849e2f5d62824ff6e3e4f02ecdc201` |
+
+## Inline child cleanup
+
+The existing typed reader steps preserve completed inline children in
+caller-owned Result slots until the parent consumes them. Those slots run
+authored drops in reverse declaration order if a later read or acquisition
+fails. Successful construction consumes the existing presence guard and
+commits the final subobject to the parent. The reader publication and its
+archive are unchanged.
+
+Native and installed replay agree on reverse-key input rollback, a direct
+cursor read that fails after completing one child, shared parent replacement,
+omitted defaults inside nested inline storage, and a cursor return into an
+inline parent. Counted sanitizers deny all 68 acquisitions in Debug and
+Release. A late denial destroys both completed children in declaration
+rollback order, preserves the prior parent, and leaves zero live allocations.
+
+The reader still gates combinations of recursion and authored inline children,
+and vectors of inline elements with authored drops. The ordinary Element
+provider admits the latter elements outside this decoder. The native JSON
+comparator rejects the tested vector field before execution, and the staged
+reader's vector append currently acquires a copy of each element.

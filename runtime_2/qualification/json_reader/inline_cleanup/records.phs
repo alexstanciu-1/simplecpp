@@ -16,4 +16,3 @@ function read_envelope(const string &$input): result<Envelope> {
 function cursor_envelope(const json_pull_reader &$reader): Envelope {
     return Envelope::decode($reader);
 }
-
