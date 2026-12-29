@@ -14,7 +14,7 @@ class MySqliStatement {
         return $this->token !== 0;
     }
 
-    private function fail(int $number, string $message): bool {
+    public function fail(int $number, string $message): bool {
         $this->errno = $number;
         $this->error = move($message);
         $this->insert_id = 0;
@@ -22,7 +22,7 @@ class MySqliStatement {
         return false;
     }
 
-    private function ready(): bool {
+    public function ready(): bool {
         $connection = $this->connection;
         if ($this->token === 0 || $connection === null || !$connection->connected()) {
             return $this->fail(1, "closed statement");
@@ -68,13 +68,18 @@ class MySqliStatement {
         if (!$this->ready() || $connection === null) { return false; }
         $retained = $this->retained_slots;
         $capture = $retained === 0 ? 0 : db_native_retained_capture($retained);
+        return $this->execute_capture($connection, $capture, $retained === 0);
+    }
+
+    public function execute_capture(MySqliConnection $connection, int $capture, bool $check_unbound = false): bool {
         $executed = 0;
         try {
             // Discard the prior response after the new arguments have been captured.
             $this->pending_rows = false;
             db_native_stmt_free_result($this->token);
-            if ($capture < 0) { return $this->fail(1, "bound argument type mismatch"); }
-            if ($retained === 0 && db_native_stmt_param_count($this->token) !== 0) {
+            if ($capture === -1) { return $this->fail(1, "bound argument type mismatch"); }
+            if ($capture === -2) { return $this->fail(1, "invalid binding type"); }
+            if ($capture === -3 || ($check_unbound && db_native_stmt_param_count($this->token) !== 0)) {
                 return $this->fail(1, "bound argument count mismatch");
             }
             $executed = $capture === 0 ? db_native_stmt_execute($this->token)

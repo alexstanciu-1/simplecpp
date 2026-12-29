@@ -29,15 +29,7 @@ trait Llvm2_MySqli
 		if (!in_array($bridge, [$typed, $mixed], true) || $receiver->kind !== 'mysqli_stmt' || $codes->kind !== 'string' || !$slots) {
 			throw new \LogicException('Invalid retained-slot bridge call');
 		}
-		$text_view = '@r2.mysqli.retained.text_view';
-		if (!isset($this->globals[$text_view])) {
-			$view = $this->view(new scalar_place('slot', 'string'), '%retained');
-			$empty = $this->literal('');
-			$this->globals[$text_view] = "define internal void $text_view(ptr %slot, ptr %data_out, ptr %length_out) {\n" . $view
-				. "  %empty = icmp eq i64 %retained.size, 0\n  %data = select i1 %empty, ptr $empty, ptr %retained.data\n"
-				. "  %used = sub i64 %retained.size, 1\n  %length = select i1 %empty, i64 0, i64 %used\n"
-				. "  store ptr %data, ptr %data_out\n  store i64 %length, ptr %length_out\n  ret void\n}\n";
-		}
+		$text_view = $this->mysqli_text_view();
 		$views = in_array('mixed_ref', array_column($slots, 'kind'), true)
 			? $this->mysqli_retained_box_views($bridge === $mixed, $text_view) : $text_view;
 		$shape = '{i64, ptr}';
@@ -66,17 +58,39 @@ trait Llvm2_MySqli
 		]);
 	}
 
-	/** Borrow a live boxed payload only for the synchronous Connector/C capture. */
+	private function mysqli_text_view(): string
+	{
+		$text_view = '@r2.mysqli.retained.text_view';
+		if (!isset($this->globals[$text_view])) {
+			$view = $this->view(new scalar_place('slot', 'string'), '%retained');
+			$empty = $this->literal('');
+			$this->globals[$text_view] = "define internal void $text_view(ptr %slot, ptr %data_out, ptr %length_out) {\n" . $view
+				. "  %empty = icmp eq i64 %retained.size, 0\n  %data = select i1 %empty, ptr $empty, ptr %retained.data\n"
+				. "  %used = sub i64 %retained.size, 1\n  %length = select i1 %empty, i64 0, i64 %used\n"
+				. "  store ptr %data, ptr %data_out\n  store i64 %length, ptr %length_out\n  ret void\n}\n";
+		}
+		return $text_view;
+	}
+
 	private function mysqli_retained_box_views(bool $verified, string $text_view): string
 	{
 		if (!$verified) throw new \LogicException('Mixed retained slot requires verified mysqli bridge');
 		$views = '@r2.mysqli.retained.views';
-		if (isset($this->globals[$views])) return $views;
+		$boxed_view = $this->mysqli_boxed_value_view();
+		$this->globals[$views] ??= "$views = private constant {ptr, ptr} {ptr $text_view, ptr $boxed_view}\n";
+		return $views;
+	}
+
+	/** Borrow a live boxed payload only for the synchronous Connector/C capture. */
+	private function mysqli_boxed_value_view(): string
+	{
+		$source = '@r2.mysqli.boxed_value';
+		if (isset($this->globals[$source])) return $source;
 		$this->private_boxed_tables();
+		$text_view = $this->mysqli_text_view();
 		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
-		$this->globals[$views] = <<<IR
-$views = private constant {ptr, ptr} {ptr $text_view, ptr @r2.mysqli.retained.mixed_view}
-define internal i64 @r2.mysqli.retained.mixed_view(ptr %slot, ptr %bits, ptr %data_out, ptr %length_out) {
+		$this->globals[$source] = <<<IR
+define internal i64 $source(ptr %slot, ptr %bits, ptr %data_out, ptr %length_out) {
 entry:
   %value = load %boxed.value, ptr %slot
   %kind = extractvalue %boxed.value %value, 0
@@ -105,7 +119,41 @@ unsupported:
 }
 
 IR;
-		return $views;
+		return $source;
+	}
+
+	/** The authored entry has proved a packed table and the exact positive width. */
+	private function mysqli_values_capture(lowered_runtime_call $step, string $id): string
+	{
+		if (!inline_box_type_definition::has_private_packed_history() || $step->result?->type !== 'i64'
+			|| array_column($step->arguments, 'kind') !== ['string', 'dynamic', 'int']) {
+			throw new \LogicException('Unqualified Runtime 2 mysqli direct argument capture');
+		}
+		[$types, $values, $count] = array_column($step->arguments, 'value');
+		$values = self::operand($values);
+		$count = self::operand($count);
+		$inspect = $this->mysqli_boxed_value_view();
+		$row = '@r2.mysqli.boxed_row';
+		$this->globals[$row] ??= <<<IR
+define internal i64 $row(ptr %rows, i64 %index, ptr %bits, ptr %data_out, ptr %length_out) {
+entry:
+  %slot = getelementptr %boxed.row, ptr %rows, i64 %index, i32 1
+  %kind = call i64 $inspect(ptr %slot, ptr %bits, ptr %data_out, ptr %length_out)
+  ret i64 %kind
+}
+
+IR;
+		$capture = '@scpp_mysqli_values_capture';
+		$this->globals[$capture] ??= "declare i64 $capture(ptr, i64, ptr, ptr)\n";
+		$text = $this->view($types, "$id.codes")
+			. "  $id.table = load %boxed.value, ptr $values\n"
+			. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.table)\n"
+			. "  $id.payload = getelementptr %control, ptr $id.owner, i32 1\n"
+			. "  $id.rows = load ptr, ptr $id.payload\n"
+			. "  $id.captured = call i64 $capture(ptr $id.codes.data, i64 $count, ptr $id.rows, ptr $row)\n"
+			. "  $id.allocated = icmp ne i64 $id.captured, 0\n";
+		return $text . $this->guard("$id.allocated", 'allocation_failed')
+			. "  store i64 $id.captured, ptr " . self::operand($step->result) . "\n";
 	}
 
 	/** Complete the canonical ID borrow and counted tail after source evaluation. */
@@ -197,6 +245,7 @@ IR;
 
 	private function mysqli_connector(lowered_runtime_call $step, string $id): string
 	{
+		if ($step->operation === 'mysqli.values_capture') return $this->mysqli_values_capture($step, $id);
 		if ($step->operation === 'mysqli.boxed_store_column') {
 			if (!inline_box_type_definition::has_private_materialized() || $step->result !== null
 				|| array_column($step->arguments, 'kind') !== ['dynamic_ref', 'string', 'dynamic']) {

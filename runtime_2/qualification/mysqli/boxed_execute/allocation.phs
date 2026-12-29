@@ -1,0 +1,22 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), CAST(? AS DOUBLE), ?");
+$layout = new mysqli_layout("ids");
+$initial dynamic = [1, 1.25, "prior"];
+$replacement dynamic = [2, 2.5, "a heap-owned replacement"];
+if (!db_execute($stmt, "ids", $initial)) { return 40; }
+try {
+    db_execute($stmt, "ids", $replacement);
+    echo "completed";
+} finally {
+    $old mysqli_cursor = $stmt->open_typed_cursor($layout);
+    if ($old->advance() === 1 && $old->get_int(0) === 1 && $old->get_string(2) === "prior" && $old->close()) {
+        echo "prior-row|";
+        if (db_execute($stmt, "ids", $replacement)) {
+            $fresh mysqli_cursor = $stmt->open_typed_cursor($layout);
+            if ($fresh->advance() === 1 && $fresh->get_int(0) === 2 && $fresh->get_float(1) === 2.5
+                && $fresh->get_string(2) === "a heap-owned replacement" && $fresh->close()) { echo "retry"; }
+        }
+    }
+    $db->close();
+}

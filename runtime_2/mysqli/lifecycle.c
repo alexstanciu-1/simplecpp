@@ -563,11 +563,31 @@ int64_t scpp_mysqli_retained_stage(const char *types, int64_t pack, int64_t coun
 
 void scpp_mysqli_bind_storage_drop(int64_t token) { free((void *)(uintptr_t)token); }
 
+static MYSQL_BIND *new_scalar_capture(size_t count) {
+    if (count > SIZE_MAX / (sizeof(MYSQL_BIND) + sizeof(uint64_t))) return NULL;
+    return calloc(count, sizeof(MYSQL_BIND) + sizeof(uint64_t));
+}
+
+static bool bind_scalar(MYSQL_BIND *bind, unsigned char code, int64_t kind, uint64_t *bits, const char *data) {
+    if (kind == 'n') {
+        bind->buffer_type = MYSQL_TYPE_NULL;
+        return true;
+    }
+    if (kind != (code == 'b' ? 's' : code)) return false;
+    if (code == 'i' || code == 'd') {
+        bind->buffer = bits;
+        bind->buffer_type = code == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
+    } else {
+        bind->buffer = (void *)data;
+        bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
+    }
+    return true;
+}
+
 int64_t scpp_mysqli_retained_capture(int64_t token) {
     const struct scpp_mysqli_retained *retained = (const struct scpp_mysqli_retained *)(uintptr_t)token;
     const size_t count = retained->count;
-    if (count > SIZE_MAX / (sizeof(MYSQL_BIND) + sizeof(uint64_t))) return 0;
-    MYSQL_BIND *bindings = calloc(count, sizeof(*bindings) + sizeof(uint64_t));
+    MYSQL_BIND *bindings = new_scalar_capture(count);
     if (!bindings) return 0;
     uint64_t *bits = (uint64_t *)(bindings + count);
     for (size_t i = 0; i < count; ++i) {
@@ -575,27 +595,42 @@ int64_t scpp_mysqli_retained_capture(int64_t token) {
         MYSQL_BIND *bind = &bindings[i];
         const unsigned char code = (unsigned char)slot->kind;
         const char *data = NULL;
+        int64_t kind = code == 'b' ? 's' : code;
         if (slot->kind & scpp_mysqli_mixed_slot) {
-            const int64_t kind = retained->views.mixed(slot->address, &bits[i], &data, &bind->buffer_length);
-            if (kind == 'n') {
-                bind->buffer_type = MYSQL_TYPE_NULL;
-                continue;
-            }
-            if (kind != (code == 'b' ? 's' : code)) {
-                free(bindings);
-                return -1;
-            }
+            kind = retained->views.mixed(slot->address, &bits[i], &data, &bind->buffer_length);
         } else if (code == 'i' || code == 'd') {
             memcpy(&bits[i], slot->address, sizeof(bits[i]));
         } else {
             retained->views.text(slot->address, &data, &bind->buffer_length);
         }
-        if (code == 'i' || code == 'd') {
-            bind->buffer = &bits[i];
-            bind->buffer_type = code == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
-        } else {
-            bind->buffer = (void *)data;
-            bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
+        if (!bind_scalar(bind, code, kind, &bits[i], data)) {
+            free(bindings);
+            return -1;
+        }
+    }
+    return (int64_t)(uintptr_t)bindings;
+}
+
+typedef int64_t (*scpp_mysqli_boxed_row_view)(const void *rows, int64_t index, uint64_t *bits,
+                                            const char **data, unsigned long *size);
+
+int64_t scpp_mysqli_values_capture(const char *types, int64_t count, const void *rows,
+                                  scpp_mysqli_boxed_row_view row_view) {
+    MYSQL_BIND *bindings = new_scalar_capture((size_t)count);
+    if (!bindings) return 0;
+    uint64_t *bits = (uint64_t *)(bindings + count);
+    for (int64_t i = 0; i < count; ++i) {
+        const unsigned char code = types[i];
+        if (code != 'i' && code != 'd' && code != 's' && code != 'b') {
+            free(bindings);
+            return -2;
+        }
+        const char *data = NULL;
+        MYSQL_BIND *bind = &bindings[i];
+        const int64_t kind = row_view(rows, i, &bits[i], &data, &bind->buffer_length);
+        if (!bind_scalar(bind, code, kind, &bits[i], data)) {
+            free(bindings);
+            return -1;
         }
     }
     return (int64_t)(uintptr_t)bindings;

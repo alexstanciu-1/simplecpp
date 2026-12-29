@@ -938,6 +938,15 @@ final class type_availability
 				reference_mask: 1, const_reference_mask: 6, borrowed_local: 1,
 				synchronous_reader: true, service_name: 'mysqli-connector-companion');
 		}
+		if (inline_box_type_definition::has_private_packed_history()) {
+			$dynamic = library_value::dynamic_box->canonical(true);
+			$this->runtime_mysqli_engine['func:db_native_values_packed'] = new runtime_function('db_native_values_packed',
+				[$dynamic], type_bool::instance(), 'boxed.is_packed', '', const_reference_mask: 1,
+				borrowed_local: 0, service_name: library_value::BOXED_SERVICE);
+			$this->runtime_mysqli_engine['func:db_native_values_capture'] = new runtime_function('db_native_values_capture',
+				[$text, $dynamic, $word], $word, 'mysqli.values_capture', '', const_reference_mask: 3,
+				borrowed_local: 1, service_name: 'mysqli-connector-companion');
+		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-mysqli');
 	}
 

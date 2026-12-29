@@ -10,7 +10,8 @@
         "id_slice.phs",
         "batch_row.phs",
         "boxed_rows.phs",
-        "boxed_retained.phs"
+        "boxed_retained.phs",
+        "boxed_execute.phs"
     ],
     "general_api": true
 }
