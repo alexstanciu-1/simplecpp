@@ -222,3 +222,57 @@ bindings and fallback adapters. The executables list libc as their only
 direct dynamic dependency. This adds one composed service-free witness.
 The remaining migrated core and representative clients of native or
 external services still need selected-link and reverse-import coverage.
+
+## Native Regex link attribution
+
+On the same exact `c8b76ce74547231b6ab5f8162f9686779419f6c8` Wide compiler
+and isolated `/usr` view, the unchanged [match-status witness](../../../runtime_2/qualification/regex/preg_match_status.phs)
+passed with `verified` and empty stderr in Debug and Release. It exercises
+match, no match, invalid pattern, invalid UTF-8, and a subject containing
+NUL. The private SDK copy had the Regex authoring and publication source
+directories parked. The literal control prints `verified` and uses the
+same manifest, including explicit Regex selection.
+
+The Regex publication was
+`ce5a9ec60a98c59e26006e0e4ad44e45b8e80f6def0ee0e42f678580763a0c8d`.
+Both clients passed the pinned authored provider archive
+`f9858e4a909a5171bea2c0f72d03df06612a3539b919f25117884903eeff7314`,
+its bundled native PCRE2-8 archive
+`5ed0d1c223f4f367a492fa0b4a2afa105ec9752d44f9575504a6c49ecf048f6a`,
+and the ambient fields archive to the linker. The ordinary launcher
+compiled six LLVM IR units per client and mode. The application IR calls
+the `regex\preg_without_output` export and contains no direct
+`pcre2_compile_8` reference. All application manifests have empty native
+and support source lists and no fallback. `readelf -d` shows only libc as
+a direct dynamic dependency in both clients and modes.
+
+| Witness | Authored Regex members | PCRE2 members | Fields members |
+| --- | ---: | ---: | ---: |
+| Match status, each mode | 1 of 35 | 18 of 27 | 0 of 7 |
+| Literal control, each mode | 0 of 35 | 0 of 27 | 0 of 7 |
+
+The link map attributes `regex\preg_without_output` to the authored
+[scalar provider](../../../runtime_2/regex/scalar.phs) member `a708a4e1`.
+That member supplies six strong text definitions, including three public
+Regex exports. Its undefined references include six PCRE2 C ABI entries
+for compile, match, code and match-data retirement, match-data creation,
+and ovector access. It also imports three generated SDK text operations
+and libc support. The application entry's weak `root.error.finish`
+resolves to the same provider member. The separate optional
+`foreign.error.finish` remains weak and unresolved.
+
+The native engine members contribute 71 strong text definitions, 19 of
+which are localized in the final executable. Their non-engine references
+are libc and POSIX services, including allocation, `mmap`, `munmap`, and
+pthread mutex operations. These are native provider dependencies. The
+native engine members have no reverse imports of project symbols. The
+generated SDK text and collection/interface support objects likewise have
+no imports of the Regex provider or engine.
+
+A separate diagnostic relink of the same compiled objects and archives
+used a test-only C observer and GNU ld `--wrap` for PCRE2 compile and match
+entries. It preserved the fixture output and observed six compile and
+five match calls in each mode. The observer was outside the ordinary SDK
+build and is excluded from all archive and dynamic dependency counts.
+This establishes actual engine use for one service-free path. Other
+Regex shapes and service-backed modules remain outside this link witness.
