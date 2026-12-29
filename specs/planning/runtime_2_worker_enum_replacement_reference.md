@@ -39,15 +39,33 @@ of that operation on the unchanged fixture was found. Indexed writes of
 scalar cells, reading enum cells and assigning enum values outside a
 worker grant cannot supply this fixture's replacement transcript.
 
-Keep the old enum and nested enum checks paired with their native executable
-oracles. Give the replacement fixture a separate installed regression that
-checks the seven explicit outcomes, artifact pins and typed loads and stores
-under both modes and waits. Record the frozen diagnostic separately. The
-current `compare()` always builds a native executable first, so its replacement
-call fails before checking any installed outcomes and cannot substantiate the
-reported native-comparison count. The [worker grant contract](../compiler_entry_v0_2.md)
-provides the reference for overlap admission and in-place writable slots.
-A future independent oracle must be labeled by its actual execution path.
+The updated qualifier keeps the enum and nested enum checks paired with
+their native executable oracles. It runs the seven replacement outcomes as
+installed checks in each build and wait mode, with the exact worker pin,
+enum layout and typed loads and stores in the emitted worker unit. The
+[worker grant contract](../compiler_entry_v0_2.md) describes overlap
+admission and in-place writable slots.
+
+The focused run on joined Wide SDK `269d7c2a648a355d44627b80ca72e9cfea6fc153`
+passed 84 native comparisons, 28 installed replacement traces and the five
+existing paired rejection cases. The installed stage was attested against
+341 compiler and launcher inputs. It selected worker publication
+`726a3850674dc54449e7beba3a79ee68bbfd3ce43f52b6e9f7223e0c9b4bcc03`
+and archive
+`0f3e951db8c47e25a6eda71a988034970a4934137c81401a4451aa0639ab226f.a`.
+The native-positive control used the existing direct C++ helper at
+`e0cb73aca22cda4b4cd609fdb8ef8ab6d88395a7` with Clang 18. The two
+frozen build denials above remain separate compatibility evidence.
+
+```sh
+XDEBUG_MODE=off python3 -B runtime_2/qualification/workers_threaded/check_read_enum.py \
+  /tmp/scpp-r2-alpha-269.eQU4LJ2g/wide /tmp/scpp-new-enum-replay \
+  --native-checkout /home/alexv/__AI/simple_cpp/simple_cpp_04 \
+  --native-archive /home/alexv/__AI/simple_cpp/simple_cpp_04/build/clang/libscpp_runtime.a \
+  --clang clang++-18
+```
+
+[Installed replay and stage attestation](/tmp/scpp-r2-worker-enum-qualifier.xopsbvWH)
 
 [Replay capture](/tmp/scpp-r2-worker-enum-native-differential.kB7JwoEs) includes
 the exact resolved commands, source hashes and both diagnostics in

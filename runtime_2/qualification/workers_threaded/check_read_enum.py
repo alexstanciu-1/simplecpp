@@ -1,5 +1,6 @@
-"""Qualify worker grants over canonical scalar-payload enum vectors and hashes."""
+"""Compare enum read grants with native and check installed whole-cell replacement."""
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 import shutil
@@ -42,24 +43,31 @@ REPLACEMENT = (
 )
 
 
-def compare(sdk, work, checkout, archive, clang, pin, fixture, expected, layout):
+def check_fixture(sdk, work, pin, fixture, expected, layout=(), *, build_reference=None, worker_operands=()):
     app = work / fixture
     sources = {source.name: source.read_text() for source in sorted((FIXTURE / fixture).glob('*.phs'))}
     manifest = write_fixture(app, sources)
-    native = native_build(checkout, archive, clang, manifest, work / ('native-' + fixture))
+    native = build_reference(manifest, work / ('native-' + fixture)) if build_reference is not None else None
     for mode, flags in PROFILES:
         program = installed_build(sdk, app, pin, mode, flags)
-        files = (app / '.scpp' / mode / 'compiler/generated').glob('*.ll')
+        generated = app / '.scpp' / mode / 'compiler/generated'
+        files = generated.glob('*.ll')
         ir = b'\n'.join(filename.read_bytes() for filename in files)
         assert b'%r_Reading = type { i64, i64 }' in ir
         assert b'@physical.r_Reading = private constant %physical {i64 16, i64 8,' in ir
         assert all(fragment in ir for fragment in layout), (fixture, mode)
+        if worker_operands:
+            receipt = json.loads((generated / 'llvm-manifest.json').read_text())
+            worker = (generated / receipt['sources'][f'{fixture}/worker.phs']).read_bytes()
+            assert all(fragment in worker for fragment in worker_operands), (fixture, mode)
         for wait in ('active', 'sleep'):
             for argc, outcome in enumerate(expected):
                 arguments = ['arg'] * argc
-                reference = transcript(native, arguments, wait)
                 actual = transcript(program, arguments, wait)
-                assert actual == reference == outcome, (fixture, mode, wait, argc, actual, reference, outcome)
+                assert actual == outcome, (fixture, mode, wait, argc, actual, outcome)
+                if native is not None:
+                    reference = transcript(native, arguments, wait)
+                    assert actual == reference, (fixture, mode, wait, argc, actual, reference)
 
 
 def qualify(stage, work, checkout, archive, clang):
@@ -73,17 +81,19 @@ def qualify(stage, work, checkout, archive, clang):
     else:
         pin = run(['php8.5', sdk / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
     (sdk / 'workers').rename(work / 'detached worker sources')
-    compare(sdk, work, checkout, archive, clang, pin, 'read_enum', EXPECTED, (
+    build_reference = partial(native_build, checkout, archive, clang)
+    check_fixture(sdk, work, pin, 'read_enum', EXPECTED, (
         b'getelementptr %r_Reading, ptr ', b'getelementptr [16 x i8], ptr %values.base',
-    ))
-    compare(sdk, work, checkout, archive, clang, pin, 'read_enum_nested', NESTED, (
+    ), build_reference=build_reference)
+    check_fixture(sdk, work, pin, 'read_enum_nested', NESTED, (
         b'%r_Row = type { i64, %r_Reading }',
         b'getelementptr %r_Row, ptr %data, i64 %offset',
         b'@physical.r_Row = private constant %physical {i64 24, i64 8,',
         b'%r_Row, ptr null, i32 0, i32 1) to i64), ptr @physical.r_Reading',
-    ))
+    ), build_reference=build_reference)
 
-    compare(sdk, work, checkout, archive, clang, pin, 'read_enum_replacement', REPLACEMENT, (
+    # The frozen C++ and LLVM 1 compilers both reject this worker's enum-cell assignment.
+    check_fixture(sdk, work, pin, 'read_enum_replacement', REPLACEMENT, worker_operands=(
         b'getelementptr %r_Reading, ptr ', b'load %r_Reading', b'store %r_Reading',
     ))
 
@@ -117,7 +127,9 @@ echo mt_join(size(segment($rows, 0, 0)))[0];
                              manifest, work / ('native-' + name)], check=False)
         assert native_denial.returncode == 1 and diagnostic in native_denial.stderr, native_denial
 
-    print(f'Enum vector and hash grants matched native in {(len(EXPECTED) + len(NESTED) + len(REPLACEMENT)) * 4} runs with worker provider {pin}.')
+    combinations = len(PROFILES) * 2
+    print(f'Enum vector and hash grants matched native in {(len(EXPECTED) + len(NESTED)) * combinations} runs.')
+    print(f'Enum cell replacement matched {len(REPLACEMENT) * combinations} installed traces with worker provider {pin}.')
 
 
 if __name__ == '__main__':
