@@ -27,6 +27,7 @@ try {
 	if (!is_dir($source) && !mkdir($source, 0777, true)) throw new \RuntimeException('Cannot stage the Runtime 2 fields sources');
 	foreach (['module.json'=>__DIR__ . '/fields/module.json', 'roles.phs'=>__DIR__ . '/fields/roles.phs',
 		'validate_utf8.phs'=>__DIR__ . '/fields/validate_utf8.phs',
+		'content_digest.phs'=>__DIR__ . '/fields/content_digest.phs',
 		'document_utf8.phs'=>__DIR__ . '/json/document_utf8.phs', 'fields.phs'=>"$catalog/collections/fields.phs"] as $name => $input) {
 		$contents = @file_get_contents($input);
 		if ($contents === false) throw new \RuntimeException("Missing Runtime 2 fields source $name");
