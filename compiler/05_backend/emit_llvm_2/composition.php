@@ -45,13 +45,13 @@ trait Llvm2_Composition
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
 		$guarded = $r->optional_payload !== null && !$r->nullable_inline_element
 			&& !($this->records[$r->fields['payload']] ?? null)?->scalar_fields_only($this->records);
-		if (!$r->fields || $r->provider || ($r->active_cases && !$r->inert_words()) || $guarded || $r->union_words
+		if ($r->provider || ($r->active_cases && !$r->inert_words()) || $guarded || $r->union_words
 			|| $r->has_heap_only_subobjects() || $r->owned_base || isset($this->visiting[$slot])
 			|| ($r->range_source !== null && !isset($this->function->destructors[$slot]))) {
 			throw new \RuntimeException("Unsupported composed storage $slot");
 		}
 		$this->visiting[$slot] = true;
-		$bytes = 0;
+		$bytes = $r->fields === [] ? 1 : 0;
 		$alignment = 1;
 		foreach ($r->physical_fields() as $field => [$kind, $mode]) {
 			if ($mode !== lowered_layout::DIRECT_FIELD) {

@@ -19,6 +19,8 @@ trait Llvm2_Ownership
 				if ($layout->indices[$field] !== count($fields)) throw new \RuntimeException("runtime_2 unsupported field layout $name");
 				$fields[] = $this->member_type($layout, $field);
 			}
+			// A record with no physical fields still has a distinct array address.
+			if ($fields === []) $fields[] = 'i8';
 			$this->globals[$name] = "$name = type { " . implode(', ', $fields) . " }\n";
 		}
 		return $name;

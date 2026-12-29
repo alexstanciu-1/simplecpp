@@ -339,12 +339,12 @@ final class lowered_layout
 
 	/** Inline collection slots copy the complete payload, including any embedded scalar-only records.
 	 * @param array<string,lowered_layout> $layouts */
-	public function scalar_fields_only(array $layouts): bool
+	public function scalar_fields_only(array $layouts, bool $allow_empty = false): bool
 	{
-		if (!$this->fields || $this->subobject_drops || $this->optional_payload !== null) return false;
+		if ((!$allow_empty && $this->fields === []) || $this->subobject_drops || $this->optional_payload !== null) return false;
 		foreach ($this->fields as $type) {
 			if (in_array($type, self::DIRECT_WORDS, true)) continue;
-			if (!isset($layouts[$type]) || !$layouts[$type]->scalar_fields_only($layouts)) return false;
+			if (!isset($layouts[$type]) || !$layouts[$type]->scalar_fields_only($layouts, $allow_empty)) return false;
 		}
 		return true;
 	}
@@ -978,9 +978,11 @@ final class Lowered_Declarations
 					if ($element->declaration->kind !== record_kind::structure && !($t instanceof buffer_type_definition && Element_Provider::composed_record($element))) Scalar_Lowering::unsupported($field);
 					$nested = $this->collect_layout($element, $layouts);
 					if ($t instanceof buffer_type_definition) $nested->require_range($layouts);
-					if (!($t instanceof buffer_type_definition && $nested->composed_range) && $nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
-						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
-					$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
+					$compact = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers();
+					if (!($t instanceof buffer_type_definition && $nested->composed_range) && $nested->stored_value === null
+						&& ((!$nested->scalar_fields_only($layouts, allow_empty: $compact) && !self::vector_value_record($element))
+							|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
+					$elements[$field->short_name] = $compact
 						? new compact_buffer(compact_buffer::owner($t, $nested->name)) : $nested->name;
 				} else $elements[$field->short_name] = match (true) {
 					($handle = self::sequence_handle($element)) !== null => $handle->value,
@@ -1042,7 +1044,7 @@ final class Lowered_Declarations
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
-			composed_range: ($managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
+			composed_range: ($fields === [] || $managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
 			provider: library_value::provider($type),
 			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null,
 			root_exception_fields: $root_exception_fields);

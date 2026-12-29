@@ -301,7 +301,10 @@ trait Lowered_Sequences
 			$layout->require_range($this->function->layouts);
 			return $layout->name;
 		}
-		if ($layout->stored_value === null && $layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
+		$compact = $type instanceof buffer_type_definition && Generic_Policy::compact_buffers();
+		if ($layout->stored_value === null && $layout->fields
+			&& !$layout->scalar_fields_only($this->function->layouts, allow_empty: $compact)
+			&& !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
 		return $layout->name;
 	}
 

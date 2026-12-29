@@ -88,7 +88,7 @@ trait Llvm2_Parallel
 	private function caller_segment_record(string $name, bool $read): string
 	{
 		$layout = $this->records[$name] ?? null;
-		if (!$layout || $layout->union_words || !$layout->scalar_fields_only($this->records)
+		if (!$layout || $layout->union_words || !$layout->scalar_fields_only($this->records, allow_empty: true)
 			|| ($layout->active_cases && (!$read || $layout->managed_value || !$layout->composed_range
 				|| ($layout->fields['case_tag'] ?? null) !== 'i64'))) {
 			throw new \LogicException('Expected a segment record with an inline scalar layout');

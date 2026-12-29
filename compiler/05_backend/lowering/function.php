@@ -973,7 +973,8 @@ final class Scalar_Function_Lowering
 				if ($statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
 				if ($element instanceof record_type_definition) {
 					$layout = $this->declarations->layout($element, $this->function);
-					if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($statement);
+					if (!$layout->scalar_fields_only($this->function->layouts, $this->function->signature->caller_vector_segment))
+						Scalar_Lowering::unsupported($statement);
 					$receiver = $this->reference($statement->receiver);
 					$index = $this->value($statement->index);
 					$slot = $this->function->temporary_place($layout->name);

@@ -6,6 +6,10 @@ Doc Status: normative
 
 A struct stores its fields inline. Copying a copyable struct copies each field according to its type. Copying a shared object field preserves object identity. A private field has the same storage and copy behavior as a public field. Container fields retain the element, key and ownership requirements of their declared type. A struct containing a noncopyable field cannot gain copyability through nesting or optional wrapping.
 
+An empty record occupies one byte with alignment one. This applies to standalone
+values, embedded fields and collection elements. Consecutive empty fields occupy
+distinct byte offsets.
+
 Field storage alone does not supply a readable value. Construction must initialize required fields, taking declared defaults into account. A typed record initializer resolves fields against the destination declaration. Constructor calls use the declared parameter types and defaults. Structural similarity does not convert between nominal record types. See the [required-field rules](type_use_modifiers.md#temporary-field-storage-exceptions).
 
 ## Backed enums

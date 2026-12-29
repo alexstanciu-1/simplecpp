@@ -145,7 +145,8 @@ final class Element_Provider
 			}
 			return true;
 		}
-		if (!$type->declaration->fields) return false;
+		if (!$type->declaration->fields) return $type->declaration->kind === record_kind::structure
+			&& $type->declaration->methods === [];
 		$drop = $type->declaration->method('__destruct');
 		if ($drop && ($drop->is_private || $drop->is_protected)) return false;
 		foreach ($type->declaration->fields as $field) {
