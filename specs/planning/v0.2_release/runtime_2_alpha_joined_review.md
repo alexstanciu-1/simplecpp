@@ -955,7 +955,8 @@ SDK package keeps the exact pin
 `9ee540ea36a6cda2337d956248cbb66a2701ee2a7c6a241cc093a8133e6fea9f`.
 The focused replay rejects malformed writable-reference metadata while
 retaining the previous binary and manifest. Recovery, flags rollback,
-typed predecessor, and stock ABI rejection passed.
+typed predecessor, and stock ABI rejection passed. A separate fault replay
+covered 41 allocation denial sites in each mode.
 [Regex evidence](../runtime_2_checked_scalar_regex.md)
 
 On `863c62742`, managed process close retains an accepted termination
@@ -965,6 +966,16 @@ snapshot and descriptor cleanup. The process publication is
 `9bce68fb410bd58fa83795d0397a36274dafb64f20c5da5409f87e52763d8ddd`
 with archive
 `3cfe8697251bb8fc6e89686f2795f7244b4160fc315606e5881307b5b74d69d5`.
+
+On `fd4a398e8`, the normal boxed SDK adds PHP `cli_args()` and
+`cli_argv()` as independent packed lists. The frozen CLI fixture and a
+cross-unit mutation fixture matched native in Debug and Release for raw
+bytes, empty arguments, and a custom `argv[0]`. All 18 injected denials
+preserved the previous result with zero live blocks. Heap-backed bytes
+are copied into the canonical argument vector and again into the box.
+The same SDK still qualifies the associative mysqli archive at the exact
+prior joined pin with the new vector and regex slices present.
+[Boxed SDK evidence](../runtime_2_boxed_sdk_installation.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
