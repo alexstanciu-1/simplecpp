@@ -7,10 +7,10 @@ from pathlib import Path
 import re
 import shutil
 
-from check import HERE, invoke
+from check import HERE, REPO, invoke
 from check_cursor import EXPECTED as CURSOR_OUTCOMES, function
 from check_detached import build
-from check_installed import replaced, verify_links
+from check_installed import installed, replaced, verify_links
 from check_synchronous import PROFILES, check_allocations, observe
 
 
@@ -19,9 +19,16 @@ def digest(contents):
 
 
 def publish(stage, work):
+    source_manifest, source_pin = installed(stage)
+    source = source_manifest.parent / source_pin / 'table.phs'
     sdk = work / 'preparation'
     shutil.copytree(stage, sdk)
-    built = invoke('php', sdk / 'publish_sparse_cursor.php', '--archive')
+    publisher = sdk / 'publish_sparse_cursor.php'
+    seed = sdk / 'sparse-cursor-source.phs'
+    # The release package contains the verified source provider. Only the private builder needs these inputs.
+    shutil.copyfile(REPO / 'runtime_2/publish_sparse_cursor.php', publisher)
+    shutil.copyfile(source, seed)
+    built = invoke('php', publisher, '--archive')
     assert built.returncode == 0, built
     pin = built.stdout.decode().strip()
     provider = sdk / 'runtime_2/sparse-cursor'
@@ -46,8 +53,8 @@ def publish(stage, work):
     provider_ir = work / 'qualified-provider.ll'
     provider_ir.write_text(ir)
     shutil.rmtree(publications)
-    (sdk / 'publish_sparse_cursor.php').unlink()
-    (sdk / 'sparse-cursor-source.phs').unlink()
+    publisher.unlink()
+    seed.unlink()
     for previous in provider.iterdir():
         if previous.is_dir() and previous != generation:
             shutil.rmtree(previous)
