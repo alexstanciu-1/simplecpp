@@ -10,6 +10,8 @@ import struct
 import subprocess as sp
 import sys
 
+from recursive_cleanup_check import observe as observe_recursive_authored
+
 here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path, help='disposable staged SDK with scalar JSON only')
@@ -136,6 +138,10 @@ owner_vectors = project('owner-vector-decoder', {
 recursive = project('recursive-decoder', {
     'main.phs': 'recursive_decode/main.phs', 'records.phs': 'recursive_decode/records.phs',
 })
+recursive_authored = project('recursive-authored-cleanup', {
+    'main.phs': 'recursive_decode/authored_cleanup.phs',
+    'records.phs': 'recursive_decode/authored_cleanup_records.phs',
+})
 recursive_vector = project('recursive-vector-decoder', {'main.phs': 'recursive_decode/vector.phs'})
 recursive_delivery = project('recursive-delivery-decoder', {'main.phs': 'recursive_decode/delivery.phs'})
 if args.native_recursive:
@@ -226,6 +232,8 @@ try:
         check_recursive_modes(exe)
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
         assert ir.count('define internal i64 @fn_Q_json_tree_') >= 2
+        exe, _, _ = build(recursive_authored, mode, [archive])
+        observe_recursive_authored(exe)
         build(recursive_vector, mode, [archive])
         build(recursive_delivery, mode, [archive])
         exe, generated, manifest = build(child_cleanup, mode, [archive], child_success)
@@ -256,17 +264,6 @@ try:
     run(launcher, 'check', child_vector, code=1, diagnostic=b'JSON tree decoding cannot defer authored child cleanup')
 finally:
     inline_vector_source.write_text(saved)
-
-recursive_source = recursive/'records.phs'
-saved = recursive_source.read_text()
-try:
-    recursive_source.write_text(
-        'data struct InlineChild { public string $value; public function __destruct() {} }\n'
-        + saved.replace('public ?Link $next = null;', 'public ?Link $next = null; public readonly InlineChild $child;')
-    )
-    run(launcher, 'check', recursive, code=1, diagnostic=b'recursive JSON decoding does not support inline authored child cleanup')
-finally:
-    recursive_source.write_text(saved)
 
 schema = decoder/'packet.phs'
 saved = schema.read_text()
