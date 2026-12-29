@@ -207,12 +207,12 @@ final class Element_Provider
 			&& Generic_Capabilities::supports_element($type) ? Physical_Storage::scalar_union_overlay($type) : null;
 	}
 
-	/** One shared text slot is qualified for two string cases and one empty case. */
+	/** One shared text slot is qualified when every nonempty case has one canonical string. */
 	public static function tagged_text_empty_case(record_type_definition $type): ?int
 	{
 		$record = $type->declaration;
 		if (!Generic_Policy::projected_locals() || !$record instanceof ast_payload_enum_declaration
-			|| count($record->variants) !== 3) return null;
+			|| count($record->variants) < 2) return null;
 		$empty = null;
 		foreach ($record->variants as $variant) {
 			if ($variant->payloads === []) {

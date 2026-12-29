@@ -68,9 +68,29 @@ def range_admission(case, build):
         enum Packet {case Text(string); case Empty;}
         $item = Packet::Text("abcdefghijklmnopqrstuvwxyz");
     '''
-    build(variant + '$values buffer<Packet,2>; $values->construct_next($item);',
-          reject='Unavailable experimental buffer layout: Packet needs active-case range lifetime')
-    case('managed_enum_without_range', variant + '''
+    case('single_text_case_range', variant + '''
+        $values buffer<Packet,2>;
+        $values->construct_next($item);
+        $values->construct_next(Packet::Empty);
+        $values->erase(1);
+        echo match ($values->read_initialized(0)) {Packet::Text($text) => $text, Packet::Empty => ""};
+    ''', out=LONG)
+    case('three_text_case_range', '''
+        enum Packet {case Left(string); case Empty; case Middle(string); case Right(string);}
+        function label(Packet $item):string {
+            return match ($item) {
+                Packet::Left($text) => "L:" . $text, Packet::Empty => "",
+                Packet::Middle($text) => "M:" . $text, Packet::Right($text) => "R:" . $text,
+            };
+        }
+        $values buffer<Packet,2>;
+        $values->construct_next(Packet::Middle("abcdefghijklmnopqrstuvwxyz"));
+        $values->construct_next(Packet::Right("right"));
+        echo label($values->read_initialized(1)), "|";
+        $values->replace_initialized(1, Packet::Left("left"));
+        echo label($values->read_initialized(0)), "|", label($values->read_initialized(1));
+    ''', out='R:right|M:' + LONG + '|L:left')
+    case('managed_enum_value_copy', variant + '''
         $copy = $item;
         $item = Packet::Empty;
         echo match ($copy) {Packet::Text($text) => $text, Packet::Empty => ""};
