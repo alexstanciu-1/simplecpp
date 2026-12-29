@@ -90,3 +90,36 @@ heap and detached-boxed probes do not cover those original callers.
 [Exact installed and instrumented report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/proof3/report.json)
 · [Disposable replay script](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/check_large.py)
 · [LeakSanitizer diagnostic](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/proof3/caller-instrument-debug/leak-enabled.stderr)
+
+## Reusable installed relink
+
+The [E06 sanitizer helper](../../../runtime_2/qualification/e06_sanitizer.py)
+reads a finalized ordinary E06 replay and its `report.sha256`. Keep the
+SDK, detached package, ordinary executable and LLVM manifest, and
+retired publisher output tree at their recorded paths. Run with the
+same Clang used by the ordinary Debug publisher. The helper verifies
+these inputs and reproduces all ordinary publisher objects before
+instrumenting any LLVM. It writes the new archive, executables, captured
+streams and report into a separate directory.
+
+```sh
+python3 -B runtime_2/qualification/e06_sanitizer.py "$REPLAY/report.json" "$WORK/physical-large"
+```
+
+By default the helper enables LeakSanitizer and runs both observed
+build modes of `physical_large`. Choose another original client with
+`--case` or one build mode with `--mode`. When the host reports the
+LeakSanitizer ptrace limit, the result records
+`leak-check-unavailable` and exits nonzero. An explicit
+`--no-leak-check` runs the address checks alone. The helper refuses
+unmatched ordinary clients and records the original replay's gaps in
+its own report.
+
+On the existing exact installed E06 replay, both `physical_large`
+modes passed the address checks alone. The default correctly reported
+the host leak-check limit in both modes. The address-only
+`physical_checked` Debug run preserved its overflow diagnostic,
+stdout, and nonzero exit status. A modified caller IR was rejected
+before a work directory was created. The original `physical` caller
+was likewise rejected at preflight with the recorded
+`Unsupported composed storage ir_optional_record_Wide` reason.
