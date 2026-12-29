@@ -116,6 +116,20 @@ def generic_cases(ctx, profile, mode):
                 views=sorted(set(re.findall(r'\bcall \{ptr,i64,i64\} (@[\w.]+\.view)\(', provider))),
             )
         results.append(observed)
+
+    projected = HERE / 'projected_main.phs'
+    app = project(ctx, f'{mode}-generic-record', projected.read_bytes(),
+                  **{'record.phs': (HERE / 'projected_record.phs').read_bytes()})
+    observed = execute(ctx, profile, mode, app, projected, b'128|130|49|130|17|17')
+    if observed['state'] == 'observed':
+        caller = source_unit(app, mode, 'main.phs')
+        provider = source_unit(app, mode, 'record.phs')
+        codecs = '@inline.buffer.text.codec' in caller and 'ptr %inline_codec0' in provider
+        layout = '@physical.shared' in caller and '@physical.nullable_string' in caller
+        observed.update(distinct_inline_and_heap_descriptors=layout, projected_codec=codecs)
+        if not (layout and codecs):
+            observed.update(state='failed', reason='Missing shared inline codec or separate heap layout')
+    results.append(observed)
     return results
 
 

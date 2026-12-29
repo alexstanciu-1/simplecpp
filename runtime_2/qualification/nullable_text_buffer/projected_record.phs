@@ -1,0 +1,13 @@
+data struct Holder<T> where T:Element {
+    public buffer<T,128> $items;
+    public buffer<T> $heap;
+    public function capacities():int {return $this->items->capacity() + $this->heap->capacity();}
+    public function store(T $input):void {
+        $this->items->construct_next($input);
+        $this->heap->grow_to(2);
+        $this->heap->construct_next($input);
+    }
+    public function read(int $i):T {return $this->items->read_initialized($i);}
+    public function read_heap(int $i):T {return $this->heap->read_initialized($i);}
+    public function relay(int $i):T {return $this->read($i);}
+}

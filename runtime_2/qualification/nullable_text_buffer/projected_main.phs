@@ -1,0 +1,11 @@
+$items Holder<?string>;
+$word ?string = "a counted\0 string beyond canonical inline storage";
+echo $items->capacities(),"|";
+$items->store($word);
+$copied ?string = $items->relay(0);
+$heap ?string = $items->read_heap(0);
+if (!isset($copied) || !isset($heap) || $copied !== $word || $heap !== $word) {return 1;}
+echo $items->capacities(),"|",strlen($copied),"|";
+$words Holder<int>;
+$words->store(17);
+echo $words->capacities(),"|",$words->relay(0),"|",$words->read_heap(0);
