@@ -13,6 +13,7 @@ here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('stage', type=Path, help='disposable staged SDK with UI and Webview activated')
 parser.add_argument('work', type=Path)
+parser.add_argument('--event-rollback', action='store_true', help='qualify ready-event delivery and close allocation denials')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
 work.mkdir()
@@ -75,6 +76,10 @@ sources = [path for path in (stage/'ui', stage/'webview', stage/'webview-build/s
 try:
     for source in sources:
         source.rename(detached/source.name)
+    if args.event_rollback:
+        from event_rollback import verify
+        verify(here, work, build, run)
+        raise SystemExit(0)
     for mode in ('debug', 'release'):
         assert run(build(early_release, mode)).stdout == b'ready retained'
     for modules in (['webview'], ['ui', 'webview']):

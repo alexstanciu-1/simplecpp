@@ -138,5 +138,31 @@ its unchanged preview application and linked GTK without WebKit.
 | UI only | `fb3297956ea9cf79cc748f9ed9aecc6cf952b2f8cc373062797d3f6ac4eae862` | `4792f52093be45743ae1896cb052982333cc7fdaf8cb8f0d00b2d45d79889d0b` |
 | Webview, including UI | `1b766846f4f1468eb392cd2d98096e0d250d5c2dd490846545dca98520d09484` | `eeeeb5456f17f14618498604455b53763faaa19983585aab1c1ce57723c2600f` |
 
-Wrong-thread final release, event-delivery allocation failure, and the
-frozen Wide replay remain open.
+## Ready-event and close allocation rollback
+
+The focused installed fixture finishes an inline WebKit page while its
+`webview_ready` event is still queued. It then injects a single failure at
+each application or provider allocation reached during `ui_app_next_event`
+or `webview_close`. A failed delivery preserves the caller's previous
+`window_close` event. Both operations preserve the queued ready event and
+its view handle on failure. Close leaves the original view closed and
+permits a replacement on the same window. Repeated close through aliases
+retires each native view exactly once. The fixture also accounts for
+outstanding allocations made by the executable and its authored archive.
+
+The installed stage used publication
+`917c325ae1334477b93e6185d9c97fe70c6efedf434584de52c53403909de5b1`
+and archive
+`3f4860e4243247384f4461f055bf202353222c8bdbfbbd04939fdfb5b8f7480d`.
+Debug and Release each passed 12 delivery denials and 12 close denials.
+Every run ended with zero tracked allocations.
+
+Run on Linux with a disposable staged SDK that has Webview activated,
+Clang, and a real GTK 3 and WebKitGTK display. The optional qualifier
+checks the detached archive in Debug and Release.
+
+```sh
+xvfb-run -a python3 -B runtime_2/qualification/webview/check.py "$stage" "$work" --event-rollback
+```
+
+Wrong-thread final release and the frozen Wide replay remain open.
