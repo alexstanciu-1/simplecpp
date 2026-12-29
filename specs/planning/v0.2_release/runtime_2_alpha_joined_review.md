@@ -4077,11 +4077,9 @@ trace per mode.
 [Combined callable replay](/tmp/scpp-r2-p01-combined-callables.jjQrLUOt/paired/report.json)
 · [Completion rollback and recovery](/tmp/scpp-r2-p01-completion-callbacks.Bb52f4Ch/lifetime-and-recovery.json)
 
-Focused installed replays have closed 30 of the 31 original P01 fixture
-failures from `9044e2864`. The remaining known fixture,
-`hash_nested_fields`, fails in both Debug and Release at weak object key
-storage. The full dev002 count remains 228 of 290 checks for the old
-product until the next complete replay.
+Focused installed replays now cover fixes for all 31 original P01 fixture
+failures from `9044e2864`. The full dev002 count remains 228 of 290
+checks for the old product until the next complete replay.
 
 Combined `14f65fda21c6c06096e49ffdb07c7bf71710ecb9` includes five
 managed hash `clean()` admissions and the independent capture-free
@@ -4154,6 +4152,25 @@ metadata dependency.
 [Joined weak hash replay](/tmp/scpp-r2-joined-weak-cache.mV411DkS/paired/report.json)
 · [Joined nested hash replay](/tmp/scpp-r2-joined-weak-cache.mV411DkS/paired-nested/report.json)
 
+Fresh Core and Wide built from joined `1a8c26d3b`. The installed
+`weak_hash` and `hash_nested_fields` fixtures matched the pinned Preview
+references in Debug and Release with unchanged SDK inputs. The authored
+weak-key provider keeps the source field at eight bytes and uses one
+inactive 16-byte header in each allocated private backing. The isolated
+provider controls passed 56 injected allocation failures with zero
+live allocations, and missing-provider denials preserved the warm
+binary and manifest in both modes. Applications without weak-key calls
+omit the provider in the emitted LLVM inventory.
+
+The joined implementation matches Preview when a destructor triggers
+compaction during a prune. The reproducer removes one expired row on
+each of two calls, because compaction moves another expired row behind
+the current scan position. The disposition for restarting the scan
+after compaction is pending review.
+[Joined paired replay](/tmp/scpp-r2-fresh-weak-pair.Mfgkwt9U/paired/report.json)
+· [Weak-key controls](/tmp/scpp-r2-p01-weak-keys.wqBCTvSE/controls-receipt.json)
+· [Warm recovery](/tmp/scpp-r2-p01-weak-keys.wqBCTvSE/warm-receipt.json)
+
 The standalone E01 companion qualifier binds to a SHA-sealed ordinary
 support replay. On the prior exact `0ae4d6a1a` Core stage, its focused
 Debug and Release run passed 52 managed allocation denials and 12 vector
@@ -4202,14 +4219,18 @@ and all twelve Wide companion roles. Plain WSL lacked three desktop
 companions.
 
 Core used a fresh stage. Wide used the existing private installation
-with the joined compiler and authored collection sources. The final
-candidate still needs its own clean-host Wide installation and exact
-replay.
+with the joined compiler and authored collection sources for this rollback
+run. A subsequent fresh Wide installation at `697e58e3e` reproduced all
+23 selected package receipts and all five notices. The installed original
+and boxed smoke passed both build modes with the runtime-only dependencies
+and private Xvfb. The final candidate needs its own clean-host installation
+and exact replay.
 [Core archive](/tmp/scpp-r2-joined-switch.SvDg8sWr/verified-package-core/distribution.json)
 · [Wide archive](/tmp/scpp-r2-joined-switch.SvDg8sWr/verified-package-wide/distribution.json)
 · [Core rollback](/tmp/scpp-r2-joined-switch.SvDg8sWr/extracted-core/report.json)
 · [Wide rollback](/tmp/scpp-r2-joined-switch.SvDg8sWr/extracted-wide/report.json)
 · [RT1 inventory](/tmp/scpp-r2-joined-switch.SvDg8sWr/rt1-runtime.json)
+· [Fresh Wide attestation](/tmp/scpp-r2-fresh-wide.eUgqxoes/stage-attestation.json)
 
 The full installed replay for `9044e2864` is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
