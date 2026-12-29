@@ -174,6 +174,7 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) ?ast_collection_call $key_call = null;
 	/** Prepared fact: checked search returning the next live physical index plus one, or zero. */
 	public private(set) ?ast_collection_call $sparse_next = null;
+	/** Prepared fact: stable ordinal traversal for a live weak cache. */
 	public private(set) ?weak_cache_cursor_plan $cache_cursor = null;
 	/** Prepared fact: ordinary delivery into a pre-existing binding. */
 	public private(set) ?ast_assignment_statement $delivery = null;

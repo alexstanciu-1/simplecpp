@@ -146,6 +146,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (isset($this->declaration)) $this->declaration->bind_generic_record($origin, $this->declaration->generic_arguments);
 	}
 
+	/** Render the source spelling of managed and generic record types for diagnostics. */
 	public function diagnostic_name(): string
 	{
 		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
