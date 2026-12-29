@@ -4468,6 +4468,29 @@ descriptor and removes the native call. The control still produces
 `499999500000`.
 [Exact code and compiler remarks](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/vector-code-audit)
 
+The dev002 callsite control reused the original provider objects and
+verified a byte-identical frozen relink before changing the isolated
+application callsite. It ran 12 randomized matched samples per arm with
+equal outputs and libc-only linkage. The control recovered 46.84% of
+the frozen elapsed time for append syntax and 47.12% for the explicit
+append method. Its paired times remained 3.47% and 2.02% above the
+respective historical arms. Frozen syntax took 11.164 ms and the
+inlined control took 5.886 ms. Frozen method took 11.096 ms and the
+inlined control took 5.852 ms.
+[Sealed isolated timing](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/vector-callsite-control/evidence/out/summary.json)
+
+The frozen compiler considers compact append visible in the caller, with
+cost 24 and no shared callee edges. The forced-inline policy requires
+an owner chain and a lower cost, so it leaves the call to LLVM's
+ordinary inliner. A narrower control marked the optimizer-only
+definition with LLVM `inlinehint`. This moved its threshold from 225
+to 325, just above the estimated cost of 320. A callsite-only
+`inlinehint` left the threshold unchanged. The definition hint preserved
+the local integer and heap-text workloads. The compiler candidate for
+this hint needs installed and matched qualification before it can
+replace the frozen product.
+[Visibility and definition-hint controls](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/plain-vector-code.fcn7s5rd/inline-policy-controls.gjlbwnmo/report.json)
+
 ### Earlier optimization controls
 
 The user accepted material regressions that survive optimization, with
