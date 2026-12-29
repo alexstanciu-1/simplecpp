@@ -525,13 +525,13 @@ trait Lowered_Closures
 			&& $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null;
 	}
 
-	/** Use the owned reader environment for qualified pairs of immutable snapshots. */
+	/** Use the owned reader environment for qualified immutable collection snapshots. */
 	private function collection_reader_body(ast_lambda_expression $e): bool
 	{
 		$type = $e->type_def();
 		if (!$this->requirements?->provides(Lowered_Callables::COLLECTION_READER)
 			|| !$this->requirements->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->borrows_receiver
-			|| !self::collection_reader_signature($type->signature) || count($e->captures) !== 2) return false;
+			|| !self::collection_reader_signature($type->signature) || !in_array(count($e->captures), [1, 2], true)) return false;
 		$kinds = [];
 		foreach ($e->captures as $capture) {
 			if ($capture->by_reference) return false;
@@ -539,6 +539,7 @@ trait Lowered_Closures
 		}
 		sort($kinds);
 		return in_array($kinds, [
+			['vector<int64>'],
 			['hash<string,string>', 'vector<string>'],
 			['hash<string,string>', 'vector<int64>'],
 		], true);

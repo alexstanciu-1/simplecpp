@@ -452,7 +452,29 @@ unset($again);
 try { $text=$alias(9); }
 finally { echo "K",$text; }
 ''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
-        build('$labels vector<int>=[17]; $f function<string(int)>=fn($i)=>(string)$labels[$i];',
+        source.write_text('''function make_reader():function<string(int)> {
+    $labels vector<int>=[17,-36];
+    echo "B";
+    $reader function<string(int)>=fn($i)=>(string)$labels[$i];
+    $labels[0]=42;
+    $labels->clear();
+    echo "F";
+    return $reader;
+}
+''')
+        name = 'escaping_single_integer_vector_reader'
+        case(name, setup + '''$again=$alias;
+unset($alias);
+echo $again(0),"|",$again(1);
+unset($again);
+''', out='BF17|-36')
+        # After the source exists, acquire the environment and then the captured compact owner.
+        verify_rollback(name, (3, 4), 'B', 'BF17|-36')
+        case('escaping_single_integer_vector_reader_failure', setup + '''
+try {$text=$alias(9);}
+finally {echo "K",$text;}
+''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
+        build('$labels vector<byte>=[(byte)17]; $f function<string(int)>=fn($i)=>(string)$labels[$i];',
               reject='Unavailable runtime service: closures')
     finally:
         module.clear()
