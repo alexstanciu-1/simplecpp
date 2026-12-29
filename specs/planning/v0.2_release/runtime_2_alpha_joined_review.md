@@ -2077,7 +2077,7 @@ The focused witness covers cardinality, overlapping readers, an empty tail,
 and a late bounds failure that preserves the prior result vector and leaves
 the earlier writer undispatched. It exercises grants and counts. Enum value
 inspection in workers, mutable vector grants, hash grants and managed enum
-payloads remain separate. Alpha uses one-byte, byte-aligned empty records
+payloads were outside that pin. Alpha uses one-byte, byte-aligned empty records
 throughout storage. On `81cd6f4ca`, the same geometry serves standalone and
 embedded values, vector and hash elements, and worker projection. Nested
 empty fields have offsets 0 and 1. Both installed modes pass checked grants,
@@ -2086,6 +2086,16 @@ library that observes private layout creates a new pin. Restoring the old
 pin restores the old library's scalar results.
 [Read-only enum segment qualifier](../../../runtime_2/qualification/workers_threaded/check_read_enum.py)
 [Empty-record layout decision](../runtime_2_worker_inline_record_parity.md#alpha-layout-decision)
+
+On `9337f976a`, R04 accepts exclusive scalar-payload-enum vector grants and
+read and exclusive grants on canonical integer- and text-key hashes. Both
+use the existing 16-byte, 8-byte-aligned enum layout. The joined qualifier
+matches native preview in 64 installed runs across Debug, Release, active
+and sleep waits. It covers disjoint hash `foreach` copies, repeated grants,
+and prior result, payload and writer retention after overlap or late bounds
+failure. Worker `match`, managed enum payloads, and vector indexed enum
+copies remain denied on both backends in the matched cases.
+[Enum segment qualifier](../../../runtime_2/qualification/workers_threaded/check_read_enum.py)
 
 A fresh packed Wide and cooperative SDK staged from `a3fe76598` passes the
 original and boxed twelve-module smoke cases in Debug and Release after
@@ -2132,7 +2142,16 @@ installed Debug and Release without application C++ or fallback. Four
 late allocation denials per mode keep the previous key order and field
 values. Retry matches the expected retirement order. The composed check
 passes ASan, UBSan and LeakSanitizer with zero counted live allocations.
-Nested authored records remain a distinct forward-lifetime gap.
+
+On `487563544`, the forward descriptor also handles nested authored hash
+rows through the same verified member table. Failed physical acquisition
+releases completed member storage through the discard path. Published rows
+still retire their authored body before the nested body. All four unchanged
+`hash_record_embedded` modes match native C++ and native LLVM in installed
+Debug and Release. Each installed mode passes all 44 allocation denials
+under ASan, UBSan and LeakSanitizer with zero counted live allocations.
+The late denials preserve values and key order, and retry preserves the
+retirement trace. The inline and recursive JSON controls also still pass.
 
 The generated selector catalog remains open. Alpha retains the published
 native selected decode, encode, visitor, and row-binding interfaces. The
