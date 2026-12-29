@@ -6043,7 +6043,7 @@ final class Preparation
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
-		$named_dense = $named_keyed = $named_int_map_input = false;
+		$named_dense = $named_keyed = $named_int_map_input = $inline_filter_input = false;
 		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
@@ -6053,10 +6053,19 @@ final class Preparation
 				runtime_factory::sequence_filter, runtime_factory::collection_map, runtime_factory::sequence_map], true);
 			$named_keyed = $named && $standard === 'hash' && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::keyed_filter, runtime_factory::collection_map, runtime_factory::keyed_map], true);
-			$identity_key = $named_keyed && $key !== null && self::runtime_required_class_transform_element($key)
+			$inline_filter = $filter && $callback instanceof ast_lambda_expression && $callback->captures === []
+				&& !$callback->explicit_receiver && !generator_type_definition::produces($this->owner->parent);
+			$inline_dense = $inline_filter && $standard === 'vector'
+				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
+			$inline_keyed = $inline_filter && $standard === 'hash'
+				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::keyed_filter], true);
+			$identity_key = ($named_keyed || $inline_keyed) && $key !== null && self::runtime_required_class_transform_element($key)
 				&& $element === type_int64::instance();
-			$qualified_input = ($named_dense && self::runtime_named_vector_transform_element($element))
-				|| ($named_keyed && $key === type_string::instance() && self::runtime_required_class_transform_element($element));
+			$inline_filter_input = ($inline_dense && self::runtime_dense_transform_element($element, inline_filter: true))
+				|| ($inline_keyed && $identity_key);
+			$qualified_input = ($named_dense && self::runtime_dense_transform_element($element))
+				|| ($named_keyed && $key === type_string::instance() && self::runtime_required_class_transform_element($element))
+				|| $inline_filter_input;
 			$named_int_map_input = !$filter && ($qualified_input || $identity_key);
 			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
 				|| (!$identity_key && $key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
@@ -6112,6 +6121,9 @@ final class Preparation
 			}
 		}
 		if ($type instanceof lambda_type_definition) {
+			if ($inline_filter_input && $type->borrows_receiver) {
+				throw new diagnostic($callback->source(), $callback->byte_start(), 'This collection filter requires a capture-free predicate in Runtime 2');
+			}
 			$lambda = $callback instanceof ast_name_expression ? $callback->local_binding()?->initializer : $callback;
 			if ($lambda instanceof ast_lambda_expression) {
 				if (Generic_Policy::projected_locals()) $lambda->settle_lexical_collection_callback();
@@ -6659,14 +6671,15 @@ final class Preparation
 			&& array_all($template->parameters, static fn(ast_parameter_declaration $parameter) => $parameter->mode === passing_mode::value);
 	}
 
-	/** A named dense transform receives a split integer, retained class handle, or independent record copy. */
-	private static function runtime_named_vector_transform_element(type_definition $type): bool
+	/** Dense inline predicates use retained class handles or the qualified managed text record copy. */
+	private static function runtime_dense_transform_element(type_definition $type, bool $inline_filter = false): bool
 	{
-		if ($type === type_nullable_int64::instance() || self::runtime_required_class_transform_element($type)) return true;
+		if (self::runtime_required_class_transform_element($type)) return true;
+		if ($type === type_nullable_int64::instance()) return !$inline_filter;
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure
 			|| ($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
 			|| !Element_Provider::range($type)) return false;
-		if (!($type->storage_facts() & Value_Storage::MANAGED)) return Element_Provider::fixed_slot($type);
+		if (!($type->storage_facts() & Value_Storage::MANAGED)) return !$inline_filter && Element_Provider::fixed_slot($type);
 		$fields = array_map(static fn(ast_instance_field $field): type_definition => $field->storage_type(), $type->declaration->fields);
 		return count($fields) === 2 && in_array(type_int64::instance(), $fields, true) && in_array(type_string::instance(), $fields, true);
 	}

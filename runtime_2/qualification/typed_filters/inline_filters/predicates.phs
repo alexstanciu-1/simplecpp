@@ -1,0 +1,28 @@
+class FilterOwner {
+    public int $n;
+
+    public function __construct(int $n) { $this->n = $n; }
+    public function __destruct() { echo 'D', $this->n, '|'; }
+}
+
+class FilterKey {
+    public int $id = 1;
+}
+
+struct TextFilterRow {
+    public int $n;
+    public string $text;
+}
+
+function text_filter_row(int $n, string $text):TextFilterRow {
+    $row TextFilterRow;
+    $row->n = $n;
+    $row->text = $text;
+    return $row;
+}
+
+function positive_for_filter(int $n):bool {
+    echo 'visit:', $n, '|';
+    if ($n < 0) { throw Exception::make('stop inline filter'); }
+    return $n > 0;
+}

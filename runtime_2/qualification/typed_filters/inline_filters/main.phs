@@ -1,0 +1,79 @@
+function test_inline_owner_filter():int {
+    $source vector<FilterOwner> = [new FilterOwner(2), new FilterOwner(0), new FilterOwner(7)];
+    $dense = sequence_filter($source, fn(FilterOwner $node):bool => positive_for_filter($node->n));
+    $general = collection_filter($source, fn(FilterOwner $node):bool => positive_for_filter($node->n));
+    if (count($dense) !== 2 || count($general) !== 2 || $dense[0] !== $source[0]
+        || $general[1] !== $source[2] || $dense[1] !== $general[1]) return 1;
+    $source->clear();
+    $general->clear();
+    if ($dense[0]->n !== 2 || $dense[1]->n !== 7) return 2;
+    $dense->clear();
+    echo 'owner retired|';
+    return 0;
+}
+
+function test_inline_identity_filter():int {
+    $first = new FilterKey();
+    $skipped = new FilterKey();
+    $last = new FilterKey();
+    $source hash<int,FilterKey> = [$first=>4, $skipped=>0, $last=>9];
+    $keyed = keyed_filter($source, fn(int $word):bool => positive_for_filter($word));
+    $general = collection_filter($source, fn(int $word):bool => positive_for_filter($word));
+    if (count($keyed) !== 2 || count($general) !== 2 || isset($general[$skipped])
+        || $general[$first] !== 4 || $general[$last] !== 9) return 3;
+    $source->clear();
+    foreach ($keyed as $key => $word) {
+        if ($key === $first && $word === 4) echo 'first|';
+        else if ($key === $last && $word === 9) echo 'last|';
+        else return 4;
+    }
+    return 0;
+}
+
+function test_inline_text_filter():int {
+    $heap = "heap-backed counted\0inline predicate text";
+    $source vector<TextFilterRow> = [text_filter_row(1,$heap), text_filter_row(0,'skip'), text_filter_row(2,$heap)];
+    $dense = sequence_filter($source, function(TextFilterRow $row):bool {
+        $keep = positive_for_filter($row->n);
+        $row->n = 99;
+        $row->text = 'callback-local replacement beyond inline storage';
+        return $keep;
+    });
+    $general = collection_filter($source, fn($row) => positive_for_filter($row->n));
+    if (count($dense) !== 2 || count($general) !== 2 || $source[0]->n !== 1 || $source[0]->text !== $heap
+        || $dense[0]->n !== 1 || $dense[0]->text !== $heap || $general[1]->n !== 2) return 5;
+    try {
+        $stopping vector<TextFilterRow> = [$source[0], text_filter_row(-3,$heap), $source[2]];
+        $dense = sequence_filter($stopping, fn(TextFilterRow $row):bool => positive_for_filter($row->n));
+        return 6;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== 'stop inline filter' || count($dense) !== 2 || $dense[1]->n !== 2) return 7;
+        echo 'prior|';
+    }
+    $source->clear();
+    echo $dense[0]->text, '|', $dense[1]->n, '|';
+    return 0;
+}
+
+function allocate_inline_text_filter():int {
+    $heap = "heap-backed counted\0inline predicate text";
+    $prior vector<TextFilterRow> = [text_filter_row(99,$heap)];
+    $source vector<TextFilterRow>;
+    for ($i=1; $i<=11; $i++) { $source[] = text_filter_row($i,$heap); }
+    echo 'arm|';
+    try {
+        $prior = sequence_filter($source, fn(TextFilterRow $row):bool => positive_for_filter($row->n));
+        echo 'commit|';
+    } finally {
+        $count = count($prior);
+        echo 'state:', $count, '|';
+        if ($count === 1) echo 'prior:', $prior[0]->n, ':', $prior[0]->text, '|';
+    }
+    return 0;
+}
+
+$n = cli_argc();
+if ($n === 1) return test_inline_owner_filter();
+if ($n === 2) return test_inline_identity_filter();
+if ($n === 3) return test_inline_text_filter();
+return allocate_inline_text_filter();
