@@ -1,0 +1,75 @@
+function check_response(const mysqli_cursor &$cursor, int $number, float $real, const string &$text, ?string $blob): void {
+    if ($cursor->advance() !== 1 || $cursor->is_null(0) || $cursor->get_int(0) !== $number
+        || $cursor->is_null(1) || $cursor->get_float(1) !== $real || $cursor->is_null(2)
+        || $cursor->get_string(2) !== $text) {
+        throw new Exception("wrong scalar or counted text response");
+    }
+    if ($blob === null ? !$cursor->is_null(3) : ($cursor->is_null(3) || $cursor->get_string(3) !== $blob)) {
+        throw new Exception("wrong NULL or counted blob response");
+    }
+    if ($cursor->advance() !== 0 || !$cursor->close()) {
+        throw new Exception("wrong result lifetime");
+    }
+}
+
+$args = cli_arguments();
+$inject = $args[2] === "allocate";
+$db = new mysqli("localhost", "root", "", "", 0, $args[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), CAST(? AS DOUBLE), ?, ?");
+$layout = new mysqli_layout("idss");
+$empty string = "";
+$immediate dynamic = [11,1.25,"",null];
+if (!db_execute($stmt, "idsb", $immediate)) { return 11; }
+$first mysqli_cursor = $stmt->open_typed_cursor($layout);
+check_response($first, 11, 1.25, $empty, null);
+echo "immediate|";
+
+$number mixed = true;
+$real float = 99.0;
+$text string = "original typed slot";
+$blob mixed = null;
+if (!$stmt->bind_param("idsb", $number, $real, $text, $blob)) { return 12; }
+$number = -42;
+$real = -2.5;
+$text = "retained\0" . str_repeat("x",257) . chr(255);
+$blob = "";
+if (!$stmt->execute()) { return 13; }
+$second mysqli_cursor = $stmt->open_typed_cursor($layout);
+check_response($second, -42, -2.5, $text, "");
+echo "retained|";
+
+$alternate_number mixed = 100;
+$alternate_real float = 50.0;
+$alternate_text string = "wrong replacement";
+$alternate_blob mixed = "wrong blob";
+try {
+    if ($inject) {
+        $stmt->bind_param("idsb", $alternate_number, $alternate_real, $alternate_text, $alternate_blob);
+        throw new Exception("expected denied replacement allocation");
+    }
+    if ($stmt->bind_param("idsx", $alternate_number, $alternate_real, $alternate_text, $alternate_blob)
+        || $stmt->errno !== 1 || $stmt->error !== "invalid binding type") {
+        throw new Exception("expected rejected replacement type");
+    }
+} finally {
+    $number = 23;
+    $real = 3.125;
+    $text = "";
+    $retry_blob string = "retry\0z";
+    $blob = $retry_blob;
+    if (!$stmt->execute()) { throw new Exception("retained retry failed"); }
+    $third mysqli_cursor = $stmt->open_typed_cursor($layout);
+    check_response($third, 23, 3.125, $empty, $retry_blob);
+    echo "rebind-kept|retry|";
+
+    $final_text string = "final\0T";
+    $final_blob string = "end\0B";
+    $final_values dynamic = [97,-8.5,$final_text,$final_blob];
+    if (!db_execute($stmt, "idbs", $final_values)) { throw new Exception("final immediate execution failed"); }
+    $fourth mysqli_cursor = $stmt->open_typed_cursor($layout);
+    check_response($fourth, 97, -8.5, $final_text, $final_blob);
+    echo "immediate-again|";
+    $stmt->close();
+    $db->close();
+    echo "closed";
+}
