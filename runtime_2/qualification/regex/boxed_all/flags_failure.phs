@@ -1,0 +1,18 @@
+function wrong_flags(int &$trace): int {
+    ++$trace;
+    return PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL | PREG_SET_ORDER | PREG_PATTERN_ORDER;
+}
+
+$row mixed = [];
+$row["prior"] = str_repeat("kept", 24);
+$n = 77;
+$trace = 0;
+try {
+    take($n, $ok) = preg_match_all("/[/", "bad", $row, wrong_flags($trace), 7);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo (string)$row["prior"], ":", count($row), ":", $n, ":", $trace;
+}
+return 0;

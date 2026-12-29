@@ -359,11 +359,20 @@ the complete box before assignment, clears on a miss or regex error,
 and preserves the prior box on flag validation failure. The publisher
 selects this profile only for the packed-history SDK.
 
+The next packed-history generation also publishes all four PHP
+`preg_match_all` arities, including the two-argument status-only
+form. Plain pattern-order columns follow the preview's first-seen
+numeric and alias order, including multiple cells per hit for duplicate
+aliases. Pattern order with capture modifiers includes every declared
+group and a duplicate alias selects its rightmost column. Set order
+uses the corresponding single-row rules. The boxed result is staged
+before assignment and cleared on an engine error. A pattern-order miss
+has declared empty columns when capture modifiers are set.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument `preg_match_all` form and boxed `preg_match_all` outputs. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. Their preview `result_or_false<mixed>` carrier is unavailable in the installed boxed SDK. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |

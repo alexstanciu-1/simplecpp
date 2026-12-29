@@ -102,7 +102,6 @@ final class type_availability
 		'preg_split' => 'regex_split',
 	];
 	private const array REGEX_PREG_VARIANTS = [
-		'mixed' => 'preg_match_boxed',
 		'hash<string,string>' => 'preg_match_named',
 		'vector<nullable<string>>' => 'preg_match_nullable_numbered',
 		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
@@ -1740,11 +1739,16 @@ final class type_availability
 	{
 		$name = $source->name();
 		if ($source !== ($this->runtime_regex[$name][0] ?? null)) return null;
-		if ($output instanceof inline_box_type_definition
-			&& ($name !== 'preg_match' || $output !== type_registry::resolve('mixed'))) return null;
-		$key = Library_Regex_Fixed_Order::role($name, $output->name) ?? self::REGEX_PREG_VARIANTS[$output->name] ?? null;
+		$key = $output instanceof inline_box_type_definition ? self::boxed_preg_output_role($name, $output)
+			: (Library_Regex_Fixed_Order::role($name, $output->name) ?? self::REGEX_PREG_VARIANTS[$output->name] ?? null);
 		$target = $key !== null ? ($this->runtime_regex[$key][0] ?? null) : null;
 		return $target?->name() === $name ? $target : null;
+	}
+
+	private static function boxed_preg_output_role(string $name, type_definition $output): ?string
+	{
+		return $output === type_registry::resolve('mixed') && ($name === 'preg_match' || $name === 'preg_match_all')
+			? $name . '_boxed' : null;
 	}
 
 	/** @return array{array<string,library_function>,array<string,library_function>}|null */
@@ -1859,7 +1863,8 @@ final class type_availability
 		};
 		$role = $source->name() === 'preg_replace_callback' && $subject !== null
 			? self::regex_callback_role($subject, $source->parameters[1]->name)
-			: (Library_Regex_Fixed_Order::role($source->name(), $subject?->name ?? '')
+			: (($subject instanceof inline_box_type_definition ? self::boxed_preg_output_role($source->name(), $subject) : null)
+				?? Library_Regex_Fixed_Order::role($source->name(), $subject?->name ?? '')
 				?? $variants[$subject?->name ?? ''] ?? null);
 		if ($source->name() === 'preg_replace_callback_array'
 			&& ($identity = Library_Regex_Callback::table_identity($source->parameters[0]->name)) !== null) {
@@ -2015,7 +2020,7 @@ final class type_availability
 				'preg_match_all_offset_numbered', 'preg_match_all_offset_named_rows', 'preg_match_all_offset_named_columns',
 				'preg_match_all_nullable_numbered', 'preg_match_all_nullable_named_rows', 'preg_match_all_nullable_named_columns',
 				'preg_match_all_nullable_offset_numbered', 'preg_match_all_nullable_offset_named_rows',
-				'preg_match_all_nullable_offset_named_columns',
+				'preg_match_all_nullable_offset_named_columns', 'preg_match_all_boxed',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',
 				'preg_replace_callback_vector', 'preg_replace_callback_int_keys', 'preg_replace_callback_string_keys',

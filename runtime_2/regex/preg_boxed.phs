@@ -1,16 +1,17 @@
 namespace regex;
 
-function make_preg_boxed_plain_row(const string &$snapshot, const string &$subject, int $bytes, int $stride): mixed {
+function make_preg_boxed_plain_row(const string &$pairs, const string &$subject, int $bytes,
+                                  const string &$names, int $names_start, int $stride): mixed {
     $row mixed = [];
     for ($at = 0; $at < $bytes; $at += 16) {
-        $row[$at >> 4] = capture_text($snapshot, $subject, $at);
+        $row[$at >> 4] = capture_text($pairs, $subject, $at);
     }
     // This preview overload applies names in PCRE2 table order after all numbered cells.
-    $size = strlen($snapshot);
-    for ($at = $bytes; $at < $size; $at += $stride) {
-        $capture = capture_name_group($snapshot, $at) << 4;
-        $name = capture_name($snapshot, $at, $stride);
-        $row[$name] = $capture < $bytes ? capture_text($snapshot, $subject, $capture) : "";
+    $size = strlen($names);
+    for ($at = $names_start; $at < $size; $at += $stride) {
+        $capture = capture_name_group($names, $at) << 4;
+        $name = capture_name($names, $at, $stride);
+        $row[$name] = $capture < $bytes ? capture_text($pairs, $subject, $capture) : "";
     }
     return move($row);
 }
@@ -74,7 +75,7 @@ export function preg_boxed_from(const string &$pattern, const string &$subject, 
         return false_sentinel;
     }
     if ($flags === 0) {
-        $matches = make_preg_boxed_plain_row($snapshot, $subject, $bytes, $stride);
+        $matches = make_preg_boxed_plain_row($snapshot, $subject, $bytes, $snapshot, $bytes, $stride);
     } else {
         $aliases = capture_names_by_group($snapshot, $bytes, $stride);
         $matches = make_preg_boxed_flagged_row($snapshot, $subject, $bytes, $bytes >> 4, $aliases, $flags);
