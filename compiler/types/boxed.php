@@ -500,6 +500,15 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 }
 
+/** Scalar calculation cases selected for an ordinary boxed indexed compound. */
+final class inline_box_compound_plan
+{
+	public function __construct(public private(set) binary_operator $operator, public private(set) bool $integer,
+		public private(set) bool $floating, public private(set) bool $text)
+	{
+	}
+}
+
 /** A standalone slot carrying one of the Runtime 2 inline scalar kinds. */
 abstract class inline_box_type_definition extends boxed_type_definition
 {
@@ -667,6 +676,32 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
 		return null;
+	}
+
+	/** Eager indexed write-back keeps the old tag and uses the ordinary scalar calculations. */
+	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
+	{
+		if ($value instanceof ast_index_compound && self::has_private_materialized()) {
+			$operator = $value->operator;
+			$flavor = $value->source()->flavor;
+			$possible = kind_support::expression($value->value);
+			$numeric = value_kind::integer->value | value_kind::floating->value;
+			$word = type_registry::integer();
+			$text_type = type_string::instance();
+			$integer = $operator !== null && ($possible & value_kind::integer->value)
+				&& $word->calculation($operator, $word, $flavor, true) === $word;
+			// The boxed provider does not publish floating remainder or power.
+			$floating = ($possible & $numeric) !== 0 && in_array($operator, [binary_operator::add,
+				binary_operator::subtract, binary_operator::multiply, binary_operator::divide], true);
+			$text = $operator !== null && ($possible & value_kind::string->value)
+				&& $text_type->calculation($operator, $text_type, $flavor, true) === $text_type;
+			if ($integer || $floating || $text) {
+				$value->settle_inline_box($this, new inline_box_compound_plan($operator, $integer, $floating, $text),
+					$this->prepare_scalar_conversion($value->value, conversion_context::typed_destination));
+				return;
+			}
+		}
+		throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported compound operands or write-back type');
 	}
 
 	public function prepare_binary(ast_binary_expression $value): void

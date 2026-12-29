@@ -117,8 +117,8 @@ def qualify(preview, work, sanitize):
     print('Ten native traces match detached installed Debug and Release.', flush=True)
 
     denies(previous, project, b'Unsupported instance field type: mixed')
-    denied = app(work, 'compound-local-denied', '$m mixed=["group"=>["index"=>1]]; $m["group"]["index"]+=2;', {})
-    denies(sdk, denied, b'Private boxed table writes require simple indexed assignment')
+    denied = app(work, 'append-local-denied', '$m mixed=["group"=>["index"=>1]]; $m["group"][]=2;', {})
+    denies(sdk, denied, b'Private boxed table append requires a separate provider')
     peer = project/'peer.phs'
     peer.write_text(PEER.replace('return 7;', 'return 70;'))
     observe(sdk, project, b'RK|2|70|22|other|D2D1')
@@ -127,7 +127,7 @@ def qualify(preview, work, sanitize):
     peer.write_text(PEER)
     observe(sdk, project, EXPECTED[0][1])
     observe(sdk, client(work,'fresh-indexed-box-client'), EXPECTED[0][1])
-    print('Warm recovery, compound-local boundary and prior pins verified.', flush=True)
+    print('Warm recovery, append-local boundary and prior pins verified.', flush=True)
     allocations(sdk, work, sanitize)
 
 

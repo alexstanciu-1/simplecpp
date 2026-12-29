@@ -54,6 +54,125 @@ trait Llvm2_Inline_Boxes
 			. "  store $type $id, ptr $a\n";
 	}
 
+	/** Dispatch the reached payload kinds to the existing scalar operations before write-back. */
+	private function private_boxed_calculation(lowered_inline_box_calculation $step, string $id): string
+	{
+		$plan = $step->plan;
+		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
+		$label = substr($id, 1);
+		$a = self::operand($step->left);
+		$b = self::operand($step->right);
+		$out = self::operand($step->result);
+		$text = "  $id.left = load %boxed.value, ptr $a\n  $id.right = load %boxed.value, ptr $b\n"
+			. "  $id.left.tag = extractvalue %boxed.value $id.left, 0\n  $id.right.tag = extractvalue %boxed.value $id.right, 0\n"
+			. "  $id.left.word = extractvalue %boxed.value $id.left, 1\n  $id.right.word = extractvalue %boxed.value $id.right, 1\n";
+		if ($plan->text) {
+			$encoded = $this->private_boxed_concat($step->text, $out, $id, $tags['string']);
+			if (!$plan->integer && !$plan->floating) return $text . $encoded;
+			$text .= "  $id.text = icmp eq i64 $id.left.tag, {$tags['string']}\n"
+				. "  br i1 $id.text, label %$label.concat, label %$label.numeric\n$label.concat:\n"
+				. $encoded . "  br label %$label.done\n$label.numeric:\n";
+		}
+		$text .= "  $id.left.int = icmp eq i64 $id.left.tag, {$tags['int64']}\n"
+			. "  $id.right.int = icmp eq i64 $id.right.tag, {$tags['int64']}\n"
+			. "  $id.both.int = and i1 $id.left.int, $id.right.int\n";
+		if ($plan->floating) {
+			if ($plan->integer) {
+				$text .= "  br i1 $id.both.int, label %$label.word, label %$label.real\n$label.word:\n"
+					. $this->private_boxed_integer_calculation($plan->operator, $id, $out, $tags['int64'])
+					. "  br label %$label.done\n$label.real:\n";
+			}
+			$text .= $this->private_boxed_float_calculation($plan->operator, $id, $out, $tags['float64']);
+		} else {
+			$text .= $this->guard("$id.both.int", 'boxed_scalar_kind')
+				. $this->private_boxed_integer_calculation($plan->operator, $id, $out, $tags['int64']);
+		}
+		return $plan->text || ($plan->integer && $plan->floating)
+			? $text . "  br label %$label.done\n$label.done:\n" : $text;
+	}
+
+	/** Apply the qualified signed-word operator and preserve its tag. */
+	private function private_boxed_integer_calculation(binary_operator $op, string $id, string $out, int $tag /** uint8 */): string
+	{
+		$name = substr($id, 1);
+		$args = ["$name.left.word", "$name.right.word"];
+		if ($op === binary_operator::remainder || $op === binary_operator::divide) {
+			$text = $this->quotient("$id.integer", "$id.left.word", "$id.right.word", $op === binary_operator::remainder, false);
+		} else {
+			$instruction = match ($op) {
+				binary_operator::add => scalar_opcode::add,
+				binary_operator::subtract => scalar_opcode::subtract,
+				binary_operator::multiply => scalar_opcode::multiply,
+				binary_operator::bit_and => scalar_opcode::bit_and,
+				binary_operator::bit_or => scalar_opcode::bit_or,
+				binary_operator::bit_xor => scalar_opcode::bit_xor,
+				binary_operator::shift_left => scalar_opcode::shift_left,
+				binary_operator::shift_right => scalar_opcode::shift_right,
+				binary_operator::power => scalar_opcode::integer_power,
+				default => throw new LogicException('Unqualified boxed integer compound'),
+			};
+			if ($op === binary_operator::shift_left || $op === binary_operator::shift_right) {
+				$args = [$args[0], 64, 1, $args[1]];
+			} elseif ($op === binary_operator::power) $this->requirements->need('checked-power');
+			$text = $this->instruction(new scalar_instruction($instruction, "$name.integer", $args, null));
+		}
+		return $text . self::private_boxed_pack("$id.int.result", "$id.integer", $tag, $out);
+	}
+
+	/** Native numeric promotion runs its guard before rejecting a changed stored tag. */
+	private function private_boxed_float_calculation(binary_operator $op, string $id, string $out, int $tag /** uint8 */): string
+	{
+		$this->requirements->need('binary64-arithmetic', $op->name);
+		$name = substr($id, 1);
+		$text = "  $id.left.float = icmp eq i64 $id.left.tag, $tag\n"
+			. "  $id.right.float = icmp eq i64 $id.right.tag, $tag\n"
+			. "  $id.left.numeric = or i1 $id.left.int, $id.left.float\n"
+			. "  $id.right.numeric = or i1 $id.right.int, $id.right.float\n"
+			. "  $id.both.numeric = and i1 $id.left.numeric, $id.right.numeric\n"
+			. $this->guard("$id.both.numeric", 'boxed_scalar_kind');
+		foreach (['left', 'right'] as $side) {
+			$text .= $this->instruction(new scalar_instruction(scalar_opcode::integer_to_float,
+				"$name.$side.converted", ["$name.$side.word"], null))
+				. "  $id.$side.bits = select i1 $id.$side.int, i64 $id.$side.converted, i64 $id.$side.word\n";
+		}
+		$instruction = match ($op) {
+			binary_operator::add => scalar_opcode::float_add,
+			binary_operator::subtract => scalar_opcode::float_subtract,
+			binary_operator::multiply => scalar_opcode::float_multiply,
+			binary_operator::divide => scalar_opcode::float_divide,
+			default => throw new LogicException('Unqualified boxed binary64 compound'),
+		};
+		return $text . $this->instruction(new scalar_instruction($instruction, "$name.real.value", ["$name.left.bits", "$name.right.bits"], null))
+			. $this->guard("$id.left.float", 'boxed_scalar_kind')
+			. self::private_boxed_pack("$id.float.result", "$id.real.value", $tag, $out);
+	}
+
+	/** Concatenate in lexical text storage, then acquire the boxed result. */
+	private function private_boxed_concat(scalar_place $text, string $out, string $id, int $tag /** uint8 */): string
+	{
+		$slot = self::operand($text);
+		$body = "  $id.left.text = icmp eq i64 $id.left.tag, $tag\n"
+			. "  $id.right.text = icmp eq i64 $id.right.tag, $tag\n"
+			. "  $id.both.text = and i1 $id.left.text, $id.right.text\n"
+			. $this->guard("$id.both.text", 'boxed_scalar_kind');
+		foreach (['left', 'right'] as $side) {
+			$body .= "  $id.$side.owner = inttoptr i64 $id.$side.word to ptr\n"
+				. "  $id.$side.text.slot = getelementptr %control, ptr $id.$side.owner, i32 1\n"
+				. $this->text_call('append_text', [$slot, "$id.$side.text.slot"]);
+		}
+		return $body . "  $id.text.owner = call ptr @boxed.text.make(ptr $slot)\n"
+			. "  $id.text.ok = icmp ne ptr $id.text.owner, null\n"
+			. $this->guard("$id.text.ok", 'allocation_failed')
+			. "  $id.text.word = ptrtoint ptr $id.text.owner to i64\n"
+			. self::private_boxed_pack("$id.text.result", "$id.text.word", $tag, $out);
+	}
+
+	private static function private_boxed_pack(string $id, string $word, int $tag /** uint8 */, string $out): string
+	{
+		return "  $id = insertvalue %boxed.value {i64 $tag, i64 0, i64 0}, i64 $word, 1\n"
+			. "  store %boxed.value $id, ptr $out\n";
+	}
+
 	/** Use the normal checked integer conversion after testing the prepared tag actions. @param array<string,int> $tags */
 	private function inline_box_to_int(string $type, string $slot, string $id, array $tags /** array<string,int> */, bool $load = true): string
 	{

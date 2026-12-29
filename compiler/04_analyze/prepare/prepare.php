@@ -380,8 +380,12 @@ final class Preparation
 				$receiver = $statement->target->receiver;
 				$prepared_root = $this->prepare_index_mutation($statement);
 				$collection = $receiver->member_type();
-				if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
-					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require simple indexed assignment');
+				if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
+					&& (!inline_box_type_definition::has_private_materialized()
+						|| ($statement->operator === binary_operator::coalesce && $source->flavor !== flavor::php)
+						|| $statement->target instanceof ast_computed_member_read
+						|| !$this->inline_box_write_place($prepared_root ?? $receiver))) {
+					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table compounds require an ordinary writable bracket path');
 				}
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
 					&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
@@ -454,14 +458,8 @@ final class Preparation
 				$type = $receiver->prepare_collection_borrow();
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 					&& (!$receiver instanceof ast_name_expression || $prepared_root !== null)) {
-					$place = $prepared_root ?? $receiver;
-					$local = $place instanceof ast_name_expression && $binding instanceof ast_local_binding;
-					$field = $place instanceof ast_field_expression && !$place->is_dynamic_key()
-						&& ast_index_expression::collection_storage_root($place) === $place
-						&& in_array($place->field_access, [record_access::inline, record_access::checked_inline,
-							record_access::checked_shared, record_access::scoped_shared, record_access::temporary_shared], true);
 					if (!inline_box_type_definition::has_private_materialized() || $statement instanceof ast_computed_member_assignment
-						|| (!$local && !$field)) {
+						|| !$this->inline_box_write_place($prepared_root ?? $receiver)) {
 						throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require a named local, parameter or qualified instance field');
 					}
 				}
@@ -1732,6 +1730,16 @@ final class Preparation
 		$this->require_index_write_available($receiver);
 		Readonly_Access::write($receiver, true);
 		return null;
+	}
+
+	/** Boxed writes keep a local binding or a field whose receiver can be retained. */
+	private function inline_box_write_place(ast_expression $place): bool
+	{
+		if ($place instanceof ast_name_expression) return $place->local_binding() instanceof ast_local_binding;
+		return $place instanceof ast_field_expression && !$place->is_dynamic_key()
+			&& ast_index_expression::collection_storage_root($place) === $place
+			&& in_array($place->field_access, [record_access::inline, record_access::checked_inline,
+				record_access::checked_shared, record_access::scoped_shared, record_access::temporary_shared], true);
 	}
 
 	/** A separate indexed store could insert a key while the loop holds a selection. */

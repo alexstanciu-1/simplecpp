@@ -1,0 +1,24 @@
+class Boxes {
+    public mixed $value;
+    public int $id;
+    public function __construct(mixed $value, int $id) { $this->value=$value; $this->id=$id; }
+    public function __destruct() { echo "D",$this->id; }
+}
+function key(string $label,string $value):string { echo $label; return $value; }
+function replace_local(mixed &$row,mixed &$copy,string &$name):int {
+    echo "R";
+    $row=["group"=>["field"=>"replacement"]];
+    $copy=$row;
+    $name="other";
+    return 3;
+}
+function replace_holder(Boxes &$holder,Boxes $old,Boxes $new):int {
+    echo "H";
+    $holder=$new;
+    $old->value=["entry"=>40];
+    return 4;
+}
+function rhs():int { echo "R"; return 2; }
+function remove_leaf(mixed &$row):int { echo "R"; $row->remove("leaf"); return 2; }
+function zero():float { echo "Z"; return 0.0; }
+function floating_rhs():float { echo "F"; return 1.5; }

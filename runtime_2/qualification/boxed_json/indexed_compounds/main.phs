@@ -1,0 +1,45 @@
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    $row mixed=["leaf"=>5];
+    if ($mode===2) $row=["leaf"=>null];
+    elseif ($mode===3) $row=null;
+    try {
+        if ($mode===1) $row[key("K","absent")]+=rhs();
+        elseif ($mode===2 || $mode===3) $row[key("K","leaf")]+=rhs();
+        elseif ($mode===4) $row[key("K","leaf")]+=remove_leaf($row);
+        elseif ($mode===5) $row[key("K","leaf")]+=floating_rhs();
+        elseif ($mode===6) $row[key("K","leaf")]/=zero();
+        elseif ($mode===7) $row["leaf"]<<=64;
+        elseif ($mode===8) $row["leaf"]**=-1;
+        elseif ($mode===9) $row["leaf"]%=0;
+        elseif ($mode===10) $row["leaf"]**=99;
+        else { $text mixed="b"; $row["leaf"]=$text; $row["leaf"]+=$text; }
+    } finally { echo "|",is_null($row["leaf"]),":",(string)$row["leaf"]; }
+    return 99;
+}
+
+$value mixed=["num"=>6,"text"=>"ab\0","real"=>5.5];
+$value["num"] += 2; $value["num"] -= 2; $value["num"] *= 3; $value["num"] /= 3; $value["num"] %= 5; $value["num"] **= 3;
+$value["num"] <<= 3; $value["num"] >>= 1; $value["num"] &= 7; $value["num"] |= 3; $value["num"] ^= 1;
+$value["text"] .= "cd";
+$value["real"] += 2; $value["real"] -= 0.5; $value["real"] /= 2;
+echo (int)$value["num"],":",(string)$value["text"],":",(string)$value["real"],"|";
+$local mixed=["group"=>["field"=>7]];
+$copy mixed=null;
+$original=$local;
+$name string="field";
+$local[key("K","group")][key("L",$name)]+=replace_local($local,$copy,$name);
+echo "|",(int)$local["group"]["field"],(int)$original["group"]["field"],":",(string)$copy["group"]["field"],":",$name,"|";
+
+$old=new Boxes(["entry"=>9],1);
+$new=new Boxes(["entry"=>2],2);
+$holder=$old;
+$holder->value[key("Q","entry")]+=replace_holder($holder,$old,$new);
+echo "|",(int)$old->value["entry"],":",(int)$holder->value["entry"],"|";
+
+$leaf dynamic=["entry"=>4];
+$dynamic dynamic=["nested"=>$leaf];
+$alias=$dynamic;
+$dynamic["nested"]["entry"] *= 2;
+echo (int)$alias["nested"]["entry"],(int)$leaf["entry"],"|";
+cpp_add_text(); echo "|"; js_add_text(); echo "|";
