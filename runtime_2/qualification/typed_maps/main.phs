@@ -1,0 +1,38 @@
+if (cli_argc() === 1) {
+    $suffix = "original heap-backed suffix";
+    $php = array_map(fn(int $value):string => $suffix . "!", change_source($suffix));
+    echo $php[0], "|", $php[1], "|";
+    $suffix = "original heap-backed suffix";
+    $sequence = sequence_map(change_source($suffix), fn(int $value):string => $suffix . "?");
+    echo $sequence[0], "|", $sequence[1], "|";
+
+    $absent function<string(int)>;
+    $empty vector<int>;
+    if (count(sequence_map($empty,$absent)) !== 0 || count(array_map($absent,$empty)) !== 0) { return 2; }
+
+    $input hash<int,string> = ["two\0key"=>2, "one"=>1];
+    $php_hash = array_map(fn(int $value):int => $value + 10, $input);
+    if ($php_hash["two\0key"] !== 12 || $php_hash["one"] !== 11) { return 3; }
+    $mapped = keyed_map($input, managed_label(...));
+    foreach ($mapped as $key => $value) { echo $key, ":", $value, "|"; }
+    try {
+        $throwing hash<int,string> = ["kept"=>1, "throws"=>-5, "unreached"=>2];
+        $mapped = collection_map($throwing, managed_label(...));
+        return 1;
+    } catch (Exception $error) {
+        echo $error->get_message(), "|", $mapped["two\0key"], "|", $mapped["one"];
+    }
+    return 0;
+}
+
+$input hash<int,string> = ["incoming long key past inline"=>2, "next long key past inline"=>1];
+$output hash<string,string> = ["before"=>"previous value beyond inline storage"];
+echo "arm|";
+try {
+    $output = keyed_map($input, owned_mapper(0));
+    echo "commit|";
+} finally {
+    echo "observe|";
+    foreach ($output as $key => $value) { echo $key, ":", $value, "|"; }
+}
+return 0;

@@ -204,6 +204,9 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared by-value snapshots for a qualified owned regex callable. */
 	public private(set) bool $regex_capture_snapshot = false;
 
+	/** Prepared use as a direct lexical callback in a synchronous canonical collection transform. */
+	public private(set) bool $lexical_collection_callback = false;
+
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
 	public private(set) array $borrowed_writes /** list<uint32> */ = [];
 
@@ -265,11 +268,17 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->regex_capture_snapshot = true;
 	}
 
+	public function settle_lexical_collection_callback(): void
+	{
+		$this->lexical_collection_callback = true;
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->borrowed_writes = [];
 		$this->regex_capture_snapshot = false;
+		$this->lexical_collection_callback = false;
 		$this->conversion = value_conversion::identity;
 	}
 }

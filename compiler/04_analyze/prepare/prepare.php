@@ -6130,13 +6130,13 @@ final class Preparation
 		};
 		if (!$admitted) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
 		$element = $family ? $input->application->arguments[0] : $input->iteration_value_type();
-		if ($filter && Generic_Policy::projected_locals()) {
+		if (Generic_Policy::projected_locals()) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
 			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
 			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
 				|| ($key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
-				|| (!type_registry::is_numeric_scalar($element) && !in_array($element, [type_bool::instance(), type_string::instance()], true))) {
+				|| !self::runtime_scalar_transform_element($element)) {
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}
 		}
@@ -6175,9 +6175,13 @@ final class Preparation
 			|| $signature->result === type_void::instance() || ($filter && $signature->result !== type_bool::instance())) {
 			throw new diagnostic($callback->source(), $callback->byte_start(), 'Invalid callback signature for ' . $operation->name);
 		}
+		if (!$filter && Generic_Policy::projected_locals() && !self::runtime_scalar_transform_element($signature->result)) {
+			throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires a scalar collection result in Runtime 2');
+		}
 		if ($type instanceof lambda_type_definition) {
 			$lambda = $callback instanceof ast_name_expression ? $callback->local_binding()?->initializer : $callback;
 			if ($lambda instanceof ast_lambda_expression) {
+				if (Generic_Policy::projected_locals()) $lambda->settle_lexical_collection_callback();
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $lambda);
 				if ($lambda->borrowed_writes !== []) $this->invalidate_references($call, $lambda->borrowed_writes);
 			}
@@ -6197,6 +6201,12 @@ final class Preparation
 			return;
 		}
 		$call->settle_runtime(new collection_transform_function($operation, $input, $type, $output, $filter));
+	}
+
+	/** The canonical Runtime 2 transform publishes normalized words or independently owned text. */
+	private static function runtime_scalar_transform_element(type_definition $type): bool
+	{
+		return type_registry::is_numeric_scalar($type) || in_array($type, [type_bool::instance(), type_string::instance()], true);
 	}
 
 	/** Keep the source syntax owned by its call. Traversal and insertion use ordinary bound provider methods. */

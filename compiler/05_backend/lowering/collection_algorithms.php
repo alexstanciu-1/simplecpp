@@ -138,7 +138,7 @@ trait Lowered_Collection_Algorithms
 				$capture = function () use ($scan, $operand) {
 					$this->locals[spl_object_id($scan->callback)] = match (true) {
 						$operand instanceof ast_callable_reference => $this->named_closure($operand),
-						$operand instanceof ast_lambda_expression => $this->closure($operand, scoped_filter: $scan->predicate !== null),
+						$operand instanceof ast_lambda_expression => $this->closure($operand),
 						$operand->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($operand->local_binding())],
 						$operand->type_def() instanceof owned_callable_type => $this->owner_snapshot(builtin_drop::shared, $operand),
 						default => $this->callback_operand($operand),
