@@ -424,6 +424,9 @@ final class record_type_definition extends inheritable_type_definition implement
 				$collection = $initializer instanceof ast_collection_expression || $initializer instanceof ast_keyed_collection_expression;
 				$property->reset_preparation();
 				$type = Type_Resolution::storage($property->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+				if ($type instanceof inline_box_type_definition && ($initializer !== null || $property->source()->flavor !== flavor::php)) {
+					throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $type->name);
+				}
 				if ($initializer !== null && !$collection) {
 					if (!$type?->permits_program_storage(static: true)) {
 						throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $property->type_reference->spelling());

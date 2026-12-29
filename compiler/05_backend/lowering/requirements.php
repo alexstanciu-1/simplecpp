@@ -110,6 +110,12 @@ final class Runtime_Requirements
 			$this->need('canonical-string');
 			return;
 		}
+		if (lowered_layout::owned_dynamic_global_name($slot)) {
+			$this->need('inline-boxed-scalars');
+			$this->need('storage:dynamic');
+			$this->need('canonical-string');
+			return;
+		}
 		$constant = in_array($slot, ['i64', 'f64'], true) || lowered_layout::nullable_word_name($slot);
 		$this->need($this->provides('scalar-globals') && $constant ? 'scalar-globals' : 'globals');
 	}

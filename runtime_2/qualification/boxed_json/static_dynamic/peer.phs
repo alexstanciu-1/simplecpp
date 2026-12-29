@@ -1,0 +1,15 @@
+function valueAt(string $key): int {
+    return (int)Registry::$data[$key];
+}
+function install(dynamic $next): void {
+    Registry::$data=$next;
+}
+function replacement(bool $fail): dynamic {
+    $next dynamic=[];
+    $next["n"]=17;
+    $next["retained text key"]="an owned string kept in the static slot";
+    if ($fail) {
+        throw new Exception("static source failed");
+    }
+    return $next;
+}

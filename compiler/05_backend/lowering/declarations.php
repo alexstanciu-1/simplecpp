@@ -393,6 +393,12 @@ final class lowered_layout
 		return $name === 'string' || $name === 'nullable_string';
 	}
 
+	/** The packed dynamic slot has the same physical layout as a local box. */
+	public static function owned_dynamic_global_name(string $name): bool
+	{
+		return $name === 'dynamic' && inline_box_type_definition::has_private_packed_history();
+	}
+
 	public static function scalar_carrier(string $name): self
 	{
 		if (isset(self::NARROW_NULLABLE_PAYLOADS[$name])) return new self($name, ['present' => 'u8', 'payload' => substr($name, strlen('ir_nullable_'))]);

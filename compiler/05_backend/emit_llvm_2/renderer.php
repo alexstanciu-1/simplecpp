@@ -146,7 +146,8 @@ final class Llvm2_Renderer
 			}
 			if ($symbol instanceof lowered_global) {
 				$this->globals[$symbol->name] = $this->global_definition($symbol);
-				if ($symbol->owner_global_service !== null || lowered_layout::owned_text_global_name($symbol->type)) {
+				if ($symbol->owner_global_service !== null || lowered_layout::owned_text_global_name($symbol->type)
+					|| lowered_layout::owned_dynamic_global_name($symbol->type)) {
 					$owned_globals[] = $symbol;
 				}
 				continue;
@@ -188,6 +189,11 @@ final class Llvm2_Renderer
 	{
 		if ($global->owner_global_service !== null) return "@r2.$global->name = hidden global ptr null, align 8\n";
 		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global);
+		if (lowered_layout::owned_dynamic_global_name($global->type)) {
+			$type = $this->inline_box_type($global->type);
+			$this->private_boxed_tables();
+			return "@r2.$global->name = hidden global $type zeroinitializer\n";
+		}
 		if ($global->initializer === null && !is_string($global->initial)) {
 			if (lowered_layout::nullable_word_name($global->type)) {
 				$layout = lowered_layout::scalar_carrier($global->type);
@@ -217,6 +223,7 @@ final class Llvm2_Renderer
 				'shared' => $this->reset_owner($address, '%' . $global->name),
 				'string' => "  call void " . $this->text_ops() . ".drop(ptr $address)\n",
 				'nullable_string' => "  call void " . $this->nullable_ops($global->type) . ".drop(ptr $address)\n",
+				'dynamic' => "  call void @boxed.reset(ptr $address)\n",
 			};
 		}
 		return $text . "  ret void\n}\n";
@@ -357,6 +364,7 @@ final class Llvm2_Renderer
 			$type = match (true) {
 				lowered_layout::nullable_word_name($place->type) => $this->record_type(lowered_layout::scalar_carrier($place->type)),
 				lowered_layout::owned_text_global_name($place->type) => $this->global_text_type($place->type),
+				lowered_layout::owned_dynamic_global_name($place->type) => $this->inline_box_type($place->type),
 				$place->owner_global_service !== null => 'ptr',
 				default => 'i64',
 			};

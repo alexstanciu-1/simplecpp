@@ -456,7 +456,7 @@ final class Preparation
 				}
 				$type = $receiver->prepare_collection_borrow();
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
-					&& (!$receiver instanceof ast_name_expression || $prepared_root !== null)) {
+					&& (!$receiver instanceof ast_name_expression || $receiver->local_binding() === null || $prepared_root !== null)) {
 					if (!inline_box_type_definition::has_private_materialized() || !$this->inline_box_write_place($prepared_root ?? $receiver)) {
 						throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require a named local, parameter or qualified instance field');
 					}
@@ -1986,7 +1986,12 @@ final class Preparation
 			$message = $constants ? 'Unknown constant: ' : 'Unknown static property: ';
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), $message . $qualifier . '::' . $name);
 		}
-		return $this->bind_literal($syntax, $this->symbols->entry($member->symbol_key()));
+		$bound = $this->bind_literal($syntax, $this->symbols->entry($member->symbol_key()));
+		if ($bound && ($syntax instanceof ast_qualified_data || $syntax instanceof ast_called_type_name)
+			&& $member instanceof ast_global_declaration && $syntax->type_def() instanceof inline_box_type_definition) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private boxed static properties require a named qualifier');
+		}
+		return $bound;
 	}
 
 	/** Watch missing and inaccessible members so visibility edits also recover an unchanged caller. */

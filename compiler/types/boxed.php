@@ -711,6 +711,12 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return false;
 	}
 
+	/** The packed PHP static declaration starts with one inert null box. */
+	public function supports_default_static_property(): bool
+	{
+		return $this->name === 'dynamic' && self::has_private_packed_history();
+	}
+
 	public function supports_update(update_operator $operator): bool
 	{
 		return self::has_private_packed_history() && (type_registry::integer()->supports_update($operator)

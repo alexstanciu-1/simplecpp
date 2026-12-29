@@ -88,6 +88,15 @@ python3 -B "$q/workers_threaded/check_record_parity.py" "$stage" "$work/point-pa
   --native-checkout "$native_checkout" --native-archive "$native_checkout/build/clang/libscpp_runtime.a" --point-padding
 ```
 
+The named static dynamic qualifier compares three source units with native
+C++ in Debug and Release. It checks a shared null-defaulted slot, whole-value
+replacement, failure rollback, and final retirement with allocation denials.
+
+```bash
+python3 -B "$q/boxed_json/static_check.py" "$native_checkout" \
+  "$native_checkout/build/clang/libscpp_runtime.a" "$work/static-dynamic"
+```
+
 Run the isolated sparse storage check with a fresh stage and canonical text
 published. The check prepares the existing `SparseProbe` provider body with
 private linkage, exercises tombstone traversal, reuse, checked reads, copy and

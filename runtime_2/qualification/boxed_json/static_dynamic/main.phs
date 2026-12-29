@@ -1,0 +1,21 @@
+echo is_null(Registry::$data), "|";
+$old dynamic=[];
+$old["n"]=4;
+$next dynamic=[];
+$next["n"]=90;
+Registry::$data=$old;
+echo valueAt("n"), "|";
+install($next);
+echo valueAt("n"), ":", (int)$old["n"], "|";
+
+$saved=Registry::$data;
+Registry::$data=Registry::$data;
+Registry::$data=null;
+echo is_null(Registry::$data), ":", (int)$saved["n"], "|";
+Registry::$data=$saved;
+try {
+    Registry::$data=replacement(cli_argc() > 1);
+} finally {
+    echo valueAt("n"), ":", (int)$saved["n"];
+}
+return 0;

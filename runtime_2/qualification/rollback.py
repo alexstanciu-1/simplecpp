@@ -54,14 +54,18 @@ define i32 @main(i32 %argc, ptr %argv) {
   %nth = sub i64 %args, 1
   store i64 %nth, ptr @fail
   %status = call i32 @subject(i32 1, ptr %argv)
+  call void @report_heap()
+  ret i32 %status
+}
+define internal void @report_heap() {
   %n = call i64 @write(i32 2, ptr @acquired, i64 8)
   %live = call i64 @write(i32 2, ptr @outstanding, i64 8)
-  ret i32 %status
+  ret void
 }
 '''
 
 
-def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None):
+def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None, *, after_globals=False):
     units = []
     entries = 0
     application_units = sorted((path/'gen').glob('llvm-*.ll'))
@@ -91,6 +95,11 @@ def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None
   store ptr @argument, ptr %subject.option
   store ptr null, ptr %subject.end
   %status = call i32 @subject(i32 2, ptr %subject.argv)""")
+    if after_globals:
+        # A lower destructor priority runs after the source unit's global cleanup.
+        driver = driver.replace('  call void @report_heap()\n', '')
+        driver += ('@llvm.global_dtors = appending global [1 x {i32, ptr, ptr}] '
+                   '[{i32, ptr, ptr} {i32 1, ptr @report_heap, ptr null}]\n')
     wrapper.write_text(driver)
     exe = dest/'test'
     flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
