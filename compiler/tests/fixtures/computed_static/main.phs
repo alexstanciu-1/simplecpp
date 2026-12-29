@@ -1,0 +1,15 @@
+        echo is_null(Registry::$data);
+        $old dynamic={"n":4};$next dynamic={"n":90};Registry::$data=$old;
+        Registry::$data->{key("n")}+=install($next);
+        echo valueAt("n"),(int)$old["n"];
+        ++Registry::$data->{key("n")};echo valueAt("n");
+        Registry::$data->{key("n")}--;echo valueAt("n");
+        Registry::$data->{key("n")}++;echo valueAt("n");
+        --Registry::$data->{key("n")};echo valueAt("n");
+        Registry::$data->{key("n")}=install($old);echo valueAt("n"),(int)$next["n"];
+        $a dynamic=[10];$b dynamic=[20,30];
+        $old["list"]=$a;$next["list"]=$b;
+        Registry::$data->{key("list")}[]=install($next);
+        echo count($a),count($b),(int)$b[2];
+        Registry::$data->{key("list")}[0]+=2;echo (int)$b[0];
+        Registry::$data["list"]->{key("0")}=11;echo (int)$b[0];return 8;

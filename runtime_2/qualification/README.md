@@ -97,6 +97,15 @@ python3 -B "$q/boxed_json/static_check.py" "$native_checkout" \
   "$native_checkout/build/clang/libscpp_runtime.a" "$work/static-dynamic"
 ```
 
+The computed static qualifier runs the published fixture in both installed
+profiles and native C++. It covers saved keys across RHS replacement,
+append and checked write-back, plus missing-leaf and null-root failures.
+
+```bash
+python3 -B "$q/boxed_json/static_computed_check.py" "$native_checkout" \
+  "$native_checkout/build/clang/libscpp_runtime.a" "$work/static-computed"
+```
+
 Run the isolated sparse storage check with a fresh stage and canonical text
 published. The check prepares the existing `SparseProbe` provider body with
 private linkage, exercises tombstone traversal, reuse, checked reads, copy and

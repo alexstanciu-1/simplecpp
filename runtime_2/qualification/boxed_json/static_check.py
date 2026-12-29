@@ -62,17 +62,17 @@ def build(sdk, project, flags):
     return Path(result.stdout.decode().strip())
 
 
-def verify_storage(directory):
+def verify_storage(directory, peer='peer'):
     manifest = json.loads((directory/'llvm-manifest.json').read_text())
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls', 'link_inputs'))
     unit = {name: (directory/manifest['sources'][name+'.phs']).read_text()
-            for name in ('main', 'model', 'peer')}
+            for name in ('main', 'model', peer)}
     definition = f'{SYMBOL} = hidden global %r2.box.dynamic zeroinitializer'
     declaration = f'{SYMBOL} = external hidden global %r2.box.dynamic'
     assert unit['model'].count(definition) == 1
     assert unit['model'].count(f'call void @boxed.reset(ptr {SYMBOL})') == 1
     assert '@llvm.global_dtors' in unit['model']
-    for name in ('main', 'peer'):
+    for name in ('main', peer):
         assert unit[name].count(declaration) == 1 and definition not in unit[name]
         assert '@llvm.global_dtors' not in unit[name] and '@boxed.assign' in unit[name]
     return manifest['artifacts']
@@ -133,8 +133,8 @@ def qualify(checkout, archive, work, sanitize):
         ('global', 'global $data dynamic=null;', b'Unsupported namespace-global storage type'),
         ('qualified', sources['model.phs']+'$r=new Registry(); $r::$data=null;', b'require a named qualifier'),
         ('indexed', sources['model.phs']+'Registry::$data["n"]=7;', b'Private boxed table writes require'),
-        ('computed', sources['model.phs']+'Registry::$data->{"n"}+=7;', b'Private boxed table compounds require'),
-        ('update', sources['model.phs']+'++Registry::$data->{"n"};', b'Private boxed table updates require'),
+        ('conditional', sources['model.phs']+'Registry::$data->{"n"} ??= 7;',
+         b'Indexed coalescing assignment requires a local or writable instance field'),
     ):
         control = work/name
         app(control, {'main.phs': source+'return 0;'})

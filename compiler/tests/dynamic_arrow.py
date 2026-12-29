@@ -290,31 +290,11 @@ def computed_field_missing(work, flavor):
 
 
 def computed_static(work, flavor):
-    model = 'class Registry {public static dynamic $data;}'
-    reader = """
-        function valueAt(string $k):int {return (int)Registry::$data[$k];}
-        function key(string $k):string {echo "K";return $k;}
-        function install(dynamic $next):int {echo "R";Registry::$data=$next;return 3;}
-    """
-    main = """
-        echo is_null(Registry::$data);
-        $old dynamic={"n":4};$next dynamic={"n":90};Registry::$data=$old;
-        Registry::$data->{key("n")}+=install($next);
-        echo valueAt("n"),(int)$old["n"];
-        ++Registry::$data->{key("n")};echo valueAt("n");
-        Registry::$data->{key("n")}--;echo valueAt("n");
-        Registry::$data->{key("n")}++;echo valueAt("n");
-        --Registry::$data->{key("n")};echo valueAt("n");
-        Registry::$data->{key("n")}=install($old);echo valueAt("n"),(int)$next["n"];
-        $a dynamic=[10];$b dynamic=[20,30];
-        $old["list"]=$a;$next["list"]=$b;
-        Registry::$data->{key("list")}[]=install($next);
-        echo count($a),count($b),(int)$b[2];
-        Registry::$data->{key("list")}[0]+=2;echo (int)$b[0];
-        Registry::$data["list"]->{key("0")}=11;echo (int)$b[0];return 8;
-    """
+    source = Path(__file__).with_name('fixtures') / 'computed_static'
+    files = {name: (source/(name+'.phs')).read_text() for name in ('main', 'model', 'reader')}
     trace = b'trueKR74K8K7K8K7KR37KR133K22K11'
-    revisions(work, flavor, dict(main=main, model=model, reader=reader), [
+    model = files['model']
+    revisions(work, flavor, files, [
         (None, None, trace), ('model', model.replace('$data;', '$other;'), 'Unknown static property'),
         ('model', model.replace('$data;', '$data=null;'), trace)])
 

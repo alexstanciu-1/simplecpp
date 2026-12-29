@@ -383,7 +383,7 @@ final class Preparation
 				if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 					&& (!inline_box_type_definition::has_private_materialized()
 						|| ($statement->operator === binary_operator::coalesce && $source->flavor !== flavor::php)
-						|| !$this->inline_box_write_place($prepared_root ?? $receiver))) {
+						|| !$this->inline_box_write_place($receiver, $prepared_root))) {
 					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table compounds require qualified local or instance-field storage');
 				}
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
@@ -457,7 +457,7 @@ final class Preparation
 				$type = $receiver->prepare_collection_borrow();
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 					&& (!$receiver instanceof ast_name_expression || $receiver->local_binding() === null || $prepared_root !== null)) {
-					if (!inline_box_type_definition::has_private_materialized() || !$this->inline_box_write_place($prepared_root ?? $receiver)) {
+					if (!inline_box_type_definition::has_private_materialized() || !$this->inline_box_write_place($receiver, $prepared_root)) {
 						throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require a named local, parameter or qualified instance field');
 					}
 				}
@@ -512,7 +512,7 @@ final class Preparation
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
 				$inline_box_append = $type instanceof inline_box_type_definition && inline_box_type_definition::has_private_materialized()
-					&& $this->inline_box_write_place($prepared_root ?? $statement->receiver);
+					&& $this->inline_box_write_place($statement->receiver, $prepared_root);
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables() && !$inline_box_append) {
 					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table append requires a qualified local or instance-field path');
 				}
@@ -1732,10 +1732,18 @@ final class Preparation
 		return null;
 	}
 
-	/** Boxed writes keep a local binding or a field whose receiver can be retained. */
-	private function inline_box_write_place(ast_expression $place): bool
+	/** Boxed writes hold the original binding. For a named static, path preparation requires a computed key. */
+	private function inline_box_write_place(ast_expression $receiver, ?ast_storage_root $path): bool
 	{
-		if ($place instanceof ast_name_expression) return $place->local_binding() instanceof ast_local_binding;
+		$place = $path ?? $receiver;
+		if ($place instanceof ast_name_expression) {
+			if ($place->local_binding() instanceof ast_local_binding) return true;
+			$global = $place->declaration();
+			return $path !== null && $place::class === ast_name_expression::class
+				&& $global instanceof ast_global_declaration && $global->parent instanceof ast_record_declaration
+				&& $place->source()->flavor === flavor::php && $place->type_def() instanceof type_dynamic
+				&& inline_box_type_definition::has_private_packed_history();
+		}
 		return $place instanceof ast_field_expression && !$place->is_dynamic_key()
 			&& ast_index_expression::collection_storage_root($place) === $place
 			&& in_array($place->field_access, [record_access::inline, record_access::checked_inline,
@@ -2218,7 +2226,7 @@ final class Preparation
 			$root = $this->prepare_index_mutation($statement);
 			$receiver = $statement->target->receiver;
 			if ($receiver->member_type() instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
-				&& !$this->inline_box_write_place($root ?? $receiver)) {
+				&& !$this->inline_box_write_place($receiver, $root)) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Private boxed table updates require qualified local or instance-field storage');
 			}
 			$this->retain_member_place($receiver);
