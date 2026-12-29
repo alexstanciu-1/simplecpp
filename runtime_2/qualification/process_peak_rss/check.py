@@ -107,6 +107,10 @@ if "process-shell-pipe-v1" in metadata["services"]:
     operations.add(r"process\shell_output")
 if "process-child-posix-v1" in metadata["services"]:
     operations.update("managed_child_" + name for name in ("start", "start_at", "poll", "wait", "stop", "result", "close"))
+if "process-channel-posix-v1" in metadata["services"]:
+    operations.update("channel_" + name for name in ("open", "step", "renew", "close"))
+if "process-fragment-posix-v1" in metadata["services"]:
+    operations.update("fragment_" + name for name in ("open", "register", "parse", "close"))
 assert set(metadata["functions"]) == operations
 for family in ("peak", "current"):
     assert metadata["functions"][f"process\\{family}_rss"]["parameters"] == []
