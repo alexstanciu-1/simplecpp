@@ -359,3 +359,46 @@ Wide compiler at `246204393` matches both `result_or_bool<?int>` controls,
 rejects both `result_or_false<?int>` controls, and still matches thirteen
 of eighteen original denials per mode. Both SDK fingerprints remain
 unchanged. [Paired installed and preview observations](/tmp/scpp-r2-alpha-h04-gate.JCAABisS)
+
+### H04 source-only false sentinel publication on `9d5eb7312`
+
+The Runtime 2 compiler catalog now admits the exact authored
+`result_or_false<nullable<int64>>` specialization from the same existing
+service that admits `result_or_bool<nullable<int64>>`. The latter row and
+the fingerprinted target facts remain unchanged. The regenerated frontend
+registry differs by one entry. The existing lowering delivered the inner
+`{i64, i64}` nullable integer and outer success/alternate fields through
+the ordinary tagged return and destination pointer across two source
+units. The library publishing control failed with `Unsupported export:
+age` and produced no archive.
+
+The H04 support replay recorded 18 expected denials and two successful
+paired nullable sentinel returns per mode. It verified 340 compiler
+inputs per SDK against `9d5eb7312e8ed48e653b748a77baf4ce18a872fd`,
+both existing package catalog pins, and unchanged stage inventories. Core
+was freshly installed. Wide was a private copy of the previously qualified
+stage with the exact compiler inputs and the same regenerated frontend catalog.
+
+The two-unit Core witness compared take, strict equality in both operand
+orders, ordered effects, and forwarding through a finalizer directly to
+the ordinary preview at `e826418d3`. Both build modes printed
+`FFFF-10-2-2|ok` on success and `Ctrue` when a failing finalizer cancelled
+the pending return. The latter exited with status 1 and
+`division_by_zero` on stderr. The destination remained 17. Invalid
+whole-result reassignment, a true sentinel, and a reference parameter
+each preserved the warm executable and LLVM manifest bytes and mtimes at
+rejection. After restoration the executable bytes and all LLVM artifacts
+matched the prior build, with the same LLVM artifacts in a fresh build.
+The restored manifest refreshed its input and inventory digests.
+
+```sh
+XDEBUG_MODE=off python3 -B runtime_2/qualification/support_replay.py \
+  /tmp/scpp-r2-h04-recheck \
+  --core /tmp/scpp-r2-h04-publication.aCuRlEjc/final-core \
+  --wide /tmp/scpp-r2-h04-publication.aCuRlEjc/final-wide \
+  --revision 9d5eb7312e8ed48e653b748a77baf4ce18a872fd --row H04 --timeout 30
+```
+
+[H04 report](/tmp/scpp-r2-h04-publication.aCuRlEjc/final-replay/report.json) ·
+[Preview and installed traces](/tmp/scpp-r2-h04-publication.aCuRlEjc/advanced-candidate.log) ·
+[Warm and export controls](/tmp/scpp-r2-h04-publication.aCuRlEjc/warm-candidate.log)
