@@ -76,7 +76,7 @@ by-value hash parameter.
 
 ### Cooperative nullable integer delivery
 
-Joined `392a47aaf` uses the existing 16-byte nullable integer layout in a
+Joined `a48f795ba` uses the existing 16-byte nullable integer layout in a
 fresh typed caller staging slot. A producer writes that slot on its successful
 terminal edge after any `finally` completes. The scheduler continues to
 send the existing status and word fields. The caller only reads the staging
@@ -87,10 +87,10 @@ and `async_wait`, with real suspensions and two suspending `finally` blocks.
 Injected wait failures at each suspension preserve the prior destination.
 The original C++, JavaScript, and Python nullable-return helpers also ran
 unchanged in a mixed-source caller. The full async fixture still requires the
-other result and input families listed above. The joined Wide installation
-verified all 340 compiler and generator inputs and 22 package entries.
-It passed both the installed managed cursor and installed async delivery
-qualifiers. [Joined Wide attestation](/tmp/scpp-r2-alpha-joined-delivery.zXUkfizy/attestation.json)
+other result and input families listed above. A cooperative checked
+`result<?int>` still needs its own typed delivery plan. At `e6eb1f9ab`
+it receives a source diagnostic during preparation. The legacy async
+profile retains its existing composed binding.
 
 H03 remains open for the nested generator and remaining async carriers.
 
