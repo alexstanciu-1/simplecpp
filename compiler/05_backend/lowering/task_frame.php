@@ -78,8 +78,8 @@ final class lowered_task_frame_plan
 				continue;
 			}
 			$kind = match ($place->type) {
-				// Byte loads and stores use the low-address byte of a word-aligned frame slot.
-				'i64', 'u64', 'f64', 'u8', 'pending' => 'i64',
+				// Narrow scalar places use their ordinary width at the start of a word-aligned slot.
+				'i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'unique', 'weak', 'exception' => 'ptr',
 				'string' => 'text',
 				'nullable_string' => 'nullable_text',

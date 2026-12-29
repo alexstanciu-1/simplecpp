@@ -457,9 +457,9 @@ final class Function_Preparation
 						&& !$parameter_type instanceof shared_record_type_definition && !$parameter_type instanceof unique_record_type_definition
 						&& !$parameter_type instanceof weak_record_type_definition
 						&& !($parameter_type instanceof enum_type_definition && $parameter_type->prepared()
-							&& $parameter_type->backing() === type_int64::instance()))
+							&& in_array($parameter_type->backing(), [type_int64::instance(), type_string::instance()], true)))
 						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable int16, nullable bool, nullable float, nullable string, int-backed enum, shared record, unique record, weak record, flat scalar record, scalar payload enum, or vector<int> value parameter');
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable int16, nullable bool, nullable float, nullable string, int- or string-backed enum, shared record, unique record, weak record, flat scalar record, scalar payload enum, or vector<int> value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');

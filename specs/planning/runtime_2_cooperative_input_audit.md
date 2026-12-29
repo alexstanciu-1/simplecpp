@@ -184,3 +184,29 @@ payloads remain open.
 python3 -B runtime_2/qualification/authored_scheduler/check_payload_inputs.py \
   "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
 ```
+
+## String-backed enum input
+
+Joined baseline `463ddc4aa` rejects the string-backed enum at the
+cooperative parameter gate. Preparation now admits a settled string-backed
+nominal enum. The ordinary call word carries its ordinal. The task frame
+reserves aligned local storage for the prepared ordinal width, and text
+projection continues to use the published case bytes. Capturing the enum
+requires no text owner or scheduler ABI change.
+
+The cross-unit fixture matches both native previews and installed LLVM 2
+Debug and Release for empty, counted NUL, and long backing strings.
+Fourteen ordinary cases per mode cover direct and relayed calls, caller
+rebinding during argument evaluation, waits in the body and in `finally`,
+and replacement or prelaunch failures. Twelve injected wait failures per
+installed mode preserve the prior destination. A duplicate case value edit
+leaves both warm applications usable. Inserting 256 cases before the
+observed cases widens local loads and stores from 8 to 16 bits and still
+reproduces the same observations in both modes. Restoring the original
+source restores both applications. The emitter verifies ordinary LLVM
+input without application C++ or fallback.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_string_enum_inputs.py \
+  "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
+```

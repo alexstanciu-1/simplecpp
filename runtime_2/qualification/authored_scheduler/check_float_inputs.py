@@ -9,6 +9,7 @@ from check_installed import ROOT, check_cooperative_links, installed_build, reje
 
 
 CASES = {
+    'string_enum': (b':changed|', ((b'', b'0'), (b'left\0right', b'7'), (b'this string needs heap-backed text', b'31'))),
     'payload': (b':19|', ((b'0', b'0'), (b'-7', b'-7'), (b'31', b'31'))),
     'record': (b':19:9.5:no|', ((b'0:0:no', b'0'), (b'-7:-1.25:yes', b'-7'), (b'31:3.25:yes', b'31'))),
     'byte': (b':19|', ((b'0', b'0'), (b'128', b'128'), (b'255', b'255'))),
@@ -38,6 +39,7 @@ def observe(program, probe, endpoint, values, rebound):
 
 def verify(sdk, work, natives, kind='float'):
     rebound, values = CASES[kind]
+    project = f"async-{kind.replace('_', '-')}-input"
     app = work / f'{kind}-inputs'
     shutil.copytree(ROOT / f'{kind}_inputs', app)
     probe = work / 'wait-error.so'
@@ -69,7 +71,7 @@ def verify(sdk, work, natives, kind='float'):
         assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
         archive = check_cooperative_links(manifest, sdk)
         archives.add(archive)
-        producer = generated / manifest['sources'][f'async-{kind}-input/producer.phs']
+        producer = generated / manifest['sources'][f'{project}/producer.phs']
         ir = producer.read_text()
         assert 'llvm.coro.' not in ir
         capture = {'record': '%r_Input', 'payload': '%r_State'}.get(kind, 'i64')
@@ -79,6 +81,8 @@ def verify(sdk, work, natives, kind='float'):
             assert '%r_Input = type { i64, i64, i64 }' in ir
         if kind == 'payload':
             assert '%r_State = type { i64, i64, i64, i64 }' in ir
+        if kind == 'string_enum':
+            assert 'load i8' in ir and 'store i8' in ir
         if kind == 'byte':
             assert 'load i8' in ir and 'store i8' in ir and 'zext i8' in ir
         run('opt-18', '-passes=verify', '-disable-output', producer)
@@ -107,8 +111,28 @@ def verify(sdk, work, natives, kind='float'):
         observe(edited, probe, b'clock_nanosleep', values, rebound)
         generated = app / '.scpp/debug/compiler/generated'
         manifest = json.loads((generated / 'llvm-manifest.json').read_text())
-        ir = (generated / manifest['sources'][f'async-{kind}-input/producer.phs']).read_text()
+        ir = (generated / manifest['sources'][f'{project}/producer.phs']).read_text()
         assert expanded_type in ir
+        producer.write_text(original)
+        for flags in ((), ('--release',)):
+            recovered = installed_build(sdk / 'scpp', app, *flags)
+            observe(recovered, probe, b'clock_nanosleep', values, rebound)
+    if kind == 'string_enum':
+        producer = app / 'producer.phs'
+        original = producer.read_text()
+        producer.write_text(original.replace('case Empty = "";', 'case Empty = "changed";'))
+        rejected(sdk / 'scpp', app, b'Duplicate enum value')
+        for program in programs:
+            observe(program, probe, b'clock_nanosleep', values, rebound)
+        earlier_cases = ''.join(f'    case Prefix{i} = "prefix{i}";\n' for i in range(256))
+        producer.write_text(original.replace('    case Empty', earlier_cases + '    case Empty'))
+        for profile, flags in (('debug', ()), ('release', ('--release',))):
+            edited = installed_build(sdk / 'scpp', app, *flags)
+            observe(edited, probe, b'clock_nanosleep', values, rebound)
+            generated = app / f'.scpp/{profile}/compiler/generated'
+            manifest = json.loads((generated / 'llvm-manifest.json').read_text())
+            ir = (generated / manifest['sources'][f'{project}/producer.phs']).read_text()
+            assert 'load i16' in ir and 'store i16' in ir and 'zext i16' in ir
         producer.write_text(original)
         for flags in ((), ('--release',)):
             recovered = installed_build(sdk / 'scpp', app, *flags)
