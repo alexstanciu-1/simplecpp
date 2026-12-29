@@ -328,7 +328,7 @@ IR;
 				}
 				$type = $this->record_type($drop->receiver_layouts[$drop->record]);
 				$text .= "  %addr.$i = getelementptr $type, ptr %self, i32 0, i32 $output->index\n"
-					. "  %word.$i = load i64, ptr %addr.$i\n" . $this->print_word("%word.$i");
+					. "  %word.$i = load i64, ptr %addr.$i\n" . $this->print_word("%word.$i", cleanup: true);
 			}
 			$text .= "  br label %done\n";
 		}

@@ -776,16 +776,16 @@ final class Llvm2_Renderer
 		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
 	}
 
-	private function print_word(string $a, bool $unsigned = false): string
+	private function print_word(string $a, bool $unsigned = false, bool $cleanup = false): string
 	{
 		$this->requirements->need($unsigned ? 'unsigned-integer-output' : 'integer-output');
 		$name = $unsigned ? 'unsigned.decimal' : 'decimal';
 		$format = $unsigned ? '%lu' : '%ld';
 		$this->globals[$name] = "@$name = private constant [4 x i8] c\"$format\\00\"\n";
 		if ($this->archive) {
-			return $this->archive_stdout_call('word', "ptr @$name, i64 $a", '%echo.word.' . $this->next++);
+			return $this->archive_stdout_call('word', "ptr @$name, i64 $a", '%echo.word.' . $this->next++, $cleanup);
 		}
-		if ($this->buffered_output()) return $this->stdout_word($name, $a);
+		if ($this->buffered_output()) return $this->stdout_word($name, $a, $cleanup);
 		return '  call ' . $this->external('decimal') . "(i32 1, ptr @$name, i64 $a)\n";
 	}
 

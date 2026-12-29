@@ -57,6 +57,10 @@ ready. Its finalizer can then report a bounds failure while traversing the
 partially replaced destination. This native observation does not define the
 whole-hash rollback contract.
 
-The ordinary archive service check uses a no-op authored destructor. An
-archive destructor that performs output encounters a separate recursion in
-the archive stdout cleanup emitter.
+The detached archive output check uses an authored destructor that prints
+literal bytes and a signed field. The archived and buffered word paths use
+the same destructor boundary as literal output on a reported sink failure.
+Insertion snapshots are discarded quietly and published rows still retire in
+insertion order. A short buffered word write inside the destructor terminates
+after the written prefix.
+The same short write in ordinary code runs its pending finalizer.

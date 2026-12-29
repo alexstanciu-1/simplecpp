@@ -19,12 +19,12 @@ trait Llvm2_Io_Stdout
 	}
 
 	/** Format any signed or unsigned LP64 word with room for its terminating byte. */
-	private function stdout_word(string $format, string $word): string
+	private function stdout_word(string $format, string $word, bool $cleanup): string
 	{
 		$this->stdout_word_helper();
 		$id = '%echo.word.' . $this->next++;
 		return "  $id = call i1 @stdout.word(ptr @$format, i64 $word)\n"
-			. $this->output_guard($id);
+			. ($cleanup ? $this->cleanup_output_guard($id, substr($id, 1)) : $this->output_guard($id));
 	}
 
 	private function stdout_word_helper(): void

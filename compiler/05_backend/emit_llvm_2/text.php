@@ -361,8 +361,13 @@ IR;
 		$this->output_helper();
 		$text = "  $id.written = call i1 @output(ptr $data, i64 $n)\n";
 		if (!$cleanup) return $text . $this->output_guard("$id.written");
-		$label = substr($id, 1);
-		return $text . "  br i1 $id.written, label %$label.ok, label %$label.fail\n$label.fail:\n"
+		return $text . $this->cleanup_output_guard("$id.written", substr($id, 1));
+	}
+
+	/** Output inside a nonthrowing destructor cannot enter the surrounding cleanup edge. */
+	private function cleanup_output_guard(string $written, string $label): string
+	{
+		return "  br i1 $written, label %$label.ok, label %$label.fail\n$label.fail:\n"
 			. '  call ' . $this->external('terminate') . "(i32 1)\n  unreachable\n$label.ok:\n";
 	}
 

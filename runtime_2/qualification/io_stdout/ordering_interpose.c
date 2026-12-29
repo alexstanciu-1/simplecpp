@@ -8,11 +8,17 @@
 static int flushes;
 static int short_writes;
 
+__attribute__((constructor)) static void expose_destructor_output(void)
+{
+    if (getenv("SCPP_SHORT_DESTRUCTOR_WORD") && setvbuf(stdout, NULL, _IONBF, 0) != 0) abort();
+}
+
 size_t fwrite(const void *data, size_t width, size_t count, FILE *file)
 {
     size_t (*real_write)(const void *, size_t, size_t, FILE *) = dlsym(RTLD_NEXT, "fwrite");
-    if (getenv("SCPP_FORCE_SHORT_ECHO") && file == stdout && width == 1
-        && count == 6 && memcmp(data, "broken", 6) == 0) {
+    if (file == stdout && width == 1 && count == 6
+        && ((getenv("SCPP_FORCE_SHORT_ECHO") && memcmp(data, "broken", 6) == 0)
+            || (getenv("SCPP_SHORT_DESTRUCTOR_WORD") && memcmp(data, "123456", 6) == 0))) {
         if (++short_writes != 1) abort();
         return real_write(data, width, 2, file);
     }
