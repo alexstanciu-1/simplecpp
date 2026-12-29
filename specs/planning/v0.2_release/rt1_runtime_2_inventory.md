@@ -90,6 +90,68 @@ still leaves the three WebView host dependencies unresolved. The isolated
 dependency view and real host execution are separate release evidence.
 [Joined inventory report](/tmp/scpp-r2-alpha-g01g02.B7lT93FJ/rt1-inventory.json)
 
+## Joined Wide host replay
+
+At `d038a02ba37654641692077dcd988940c9839471`, both copied installations
+passed the 342-input RT1 attestation in plain WSL and in the existing
+isolated `/usr` dependency view. The SDK inventory digest was
+`7d6a89ddcdf470dc5999fc6a6bd5295c3ee49f2e9569572e204f7c9cef3e4ffd`.
+Core verified nine aliases and eight distinct archives with 62 members.
+Wide verified 22 aliases and 22 distinct archives with 211 members.
+Package metadata, archive definitions and ancestry match between the two
+host views and the earlier `575d00f96` inventory. The Wide catalog is
+`b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+
+Plain WSL resolved Core's numeric math role and nine of the twelve Wide
+companion roles. The unresolved roles were `libwebkit2gtk-4.1.so.0`,
+`libjavascriptcoregtk-4.1.so.0` and `libjson-glib-1.0.so.0`. The
+isolated view resolved all twelve from eleven distinct DSOs. All resolved
+DSO digests there matched the earlier `fdd8e3b99` isolated RT1 capture.
+Compared with plain WSL, the isolated view supplied different bytes under
+the same GLib, GObject and GIO SONAMEs. The other six roles resolved to
+the same bytes in both views. The two math roles share one libm.
+
+Plain WSL still lacks GTK, WebKitGTK, JavaScriptCoreGTK, JSON-GLib and
+GIO Unix development metadata, plus `fcgiapp.h`. The isolated view
+provided them. Curl, MariaDB and PCRE2 development probes passed in
+both views. `xdpyinfo` is absent in both, so support replay's optional
+`--display` preflight needs that tool. The focused desktop qualifier
+uses a working X11 display directly.
+
+The existing [Wide selector smoke](../../../runtime_2/qualification/wide_selection/check.py)
+passed through the copied SDK's ordinary launcher with an authenticated
+private Xvfb display. The original and boxed variants passed in Debug
+and Release, including GTK creation and Webview readiness. All four
+final ELFs had direct `DT_NEEDED` entries for the three previously
+unresolved libraries, GTK, GObject, GLib, GIO and libc. The manifests list
+17 archive inputs per original build and 18 per boxed build, with no
+application C++ sources, adapters or fallback. Archive selection can
+include unused providers. Curl, MySQLi and FastCGI companion lookup
+passed without exercising their hosted services. The same smoke on plain
+WSL stops on its first normal launcher build with
+`Missing qualified Runtime 2 Webview webkit library`.
+
+Use copies of `core` and `wide` from the exact stage in a new `$work`
+directory. The existing `with-native-usr` helper and extracted payload
+come from the earlier isolated WSL capture.
+
+```sh
+XDEBUG_MODE=off python3 -B runtime_2/qualification/rt1_native_inventory.py d038a02ba \
+  --core "$work/core" --wide "$work/wide" > "$work/plain.json"
+XDEBUG_MODE=off "$work/with-native-usr" "$payload" \
+  python3 -B runtime_2/qualification/rt1_native_inventory.py d038a02ba \
+  --core "$work/core" --wide "$work/wide" > "$work/isolated.json"
+mkdir -m 700 "$work/xdg"
+XDEBUG_MODE=off "$work/with-native-usr" "$payload" \
+  bwrap --dev-bind / / --tmpfs /tmp/.X11-unix -- bash -c \
+  'chmod 1777 /tmp/.X11-unix && exec xvfb-run -a env XDG_RUNTIME_DIR="$1/xdg" \
+    python3 -B runtime_2/qualification/wide_selection/check.py "$1/wide" "$1/smoke"' bash "$work"
+```
+
+[Exact stage](/tmp/scpp-r2-alpha-joined-d038.pRfMPuao) ·
+[Isolated host payload](/tmp/scpp-r2-wide-isolated.MnRXltAl) ·
+[Inventory, prerequisite probes and hosted results](/tmp/scpp-r2-wide-host-refresh.dDnxty5o)
+
 ## Retained native boundaries for Alpha
 
 - PHP `date()` keeps the two bundled timelib calendar C units and the
