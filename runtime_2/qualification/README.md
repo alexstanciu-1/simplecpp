@@ -171,9 +171,9 @@ python3 -B "$q/sparse/check_installed.py" "$stage" "$work/installed-sparse-curso
 
 After the source provider has been published, check ordinary synchronous
 sparse `foreach` across separate application source units. The check covers
-private snapshots, live mutation, checked output, and warm publication
-rollback. Pass `--sanitize` to repeat both allocation paths under ASan and
-UBSan with counted allocation denial.
+private snapshots, alias mutation through a const view, checked output, and
+warm publication rollback. Pass `--sanitize` to repeat both allocation paths
+under ASan and UBSan with counted allocation denial.
 
 ```bash
 python3 -B "$q/sparse/check_synchronous.py" "$stage" "$work/synchronous-sparse"

@@ -167,8 +167,17 @@ def verify(stage, work, installed_sdk=False):
     with replaced(provider, json.dumps({'name': 'runtime-sparse-cursor', 'publication': invalid_pin}).encode()):
         reject(b'Incompatible Runtime 2 sparse cursor interface')
 
-    recover()
     seed = stage / 'sparse-cursor-source.phs'
+    original = seed.read_bytes()
+    observation = b'return __runtime_sparse_capacity($this->slots);'
+    assert observation in original
+    for mutation in (b'return __runtime_sparse_clear($this->slots);', b'return $this->clear();'):
+        altered = original.replace(observation, mutation, 1)
+        with replaced(seed, altered), replaced(provider, provider.read_bytes()):
+            rotated = invoke('php', stage / 'publish_sparse_cursor.php')
+            assert rotated.returncode == 0 and rotated.stdout.decode().strip() != pin, rotated
+            reject(b'Expected a read-only collection operation')
+    recover()
     with replaced(seed, seed.read_bytes() + b'\n'):
         rotated = invoke('php', stage / 'publish_sparse_cursor.php')
         assert rotated.returncode == 0, rotated.stderr

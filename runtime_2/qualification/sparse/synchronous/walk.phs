@@ -34,7 +34,23 @@ function print_live(shared<SyncSparseHolder> $owner, bool $grow, bool $stop, boo
     } finally {echo "L";}
 }
 
-function checked_live(SparseProbe<int,int> &$table):void {
+function print_const(const SparseProbe<int,int> &$view, SparseProbe<int,int> &$writer, bool $grow, bool $reset):void {
+    try {
+        foreach ($view as $key => $value) {
+            $guard SyncRowGuard;
+            if ($key === 0) {
+                if ($reset) {$writer->reset(); echo "R";}
+                else {
+                    mutate($writer, $grow);
+                    $writer->remove(0);
+                }
+            }
+            echo "[", $key, ":", $value, "]";
+        }
+    } finally {echo "C";}
+}
+
+function checked_live(const SparseProbe<int,int> &$table):void {
     $prior uint8 = 7;
     $value = 12;
     try {

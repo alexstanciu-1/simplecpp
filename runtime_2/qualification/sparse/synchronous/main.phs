@@ -23,6 +23,8 @@ if ($mode === 0) {
 } elseif ($mode === 3) {
     $owner->table->put(1,300);
     checked_live($owner->table);
+} elseif ($mode >= 6) {
+    print_const($owner->table, $owner->table, $mode === 7, $mode === 8);
 } else {
     print_live($owner, $mode === 2, $mode === 4, $mode === 5);
 }

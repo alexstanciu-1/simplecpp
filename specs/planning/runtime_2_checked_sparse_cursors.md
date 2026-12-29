@@ -111,9 +111,30 @@ on the snapshot path and all five on the aliased mutation path. Each run
 ended with zero outstanding counted allocations. LeakSanitizer was disabled
 in the local environment.
 
+### Const-reference traversal
+
+At `6a933ed45`, passing `const SparseProbe<int,int> &$table` across source
+units and iterating it failed with `Cannot write through read-only reference:
+table`. Preparation now admits the four synthesized reads under the existing
+verified source provider receipt. It checks each method's prepared receiver
+effects, including forwarded calls. The ordinary method rule still rejects
+written method calls through a const view. Both profiles reject republished
+provider generations with a direct or forwarded write from the capacity
+observation and preserve the prior executable and manifest.
+
+The const view borrows the caller's whole slot. In three additional traces, a
+writable parameter borrowed the same field and removed the current row. The
+body still received its copied key and value. The next visit observed a reused
+slot, or stopped after growth relocated the remaining row beyond the initial
+extent, or stopped after reset. Debug and Release kept progress and both
+extent comparisons before checked slot reads in the emitted LLVM. A failed
+cast through a const view preserved the prior byte destination and unwound
+through `finally`. Both native preview comparators matched all nine traces
+using explicit checked calls on the writable alias for the const-view loops.
+
 The evidence covers the explicitly selected PHS source provider and its
 plain integer pair. Exported generic sparse archives, managed or arbitrary
-element descriptors, runtime-selected layouts, writable iteration, ordinary
-const-reference receivers, async sparse `foreach`, arbitrary suspended
+element descriptors, runtime-selected layouts, writable iteration,
+async sparse `foreach`, arbitrary suspended
 captures and the other source flavors remain open. The private sparse
 method check continues to qualify storage independently of traversal.

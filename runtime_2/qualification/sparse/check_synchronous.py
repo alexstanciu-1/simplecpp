@@ -23,6 +23,9 @@ EXPECTED = (
     (1, b'[10]DDF10H', b'integer_cast_out_of_range\n'),
     (0, b'[0:10]DLH', b''),
     (0, b'[0:10]RDLH', b''),
+    (0, b'M[0:10]D[1:88]DCH', b''),
+    (0, b'M[0:10]DCH', b''),
+    (0, b'R[0:10]DCH', b''),
 )
 PROFILES = (('debug', ()), ('release', ('--release',)))
 
@@ -44,7 +47,7 @@ def check_artifacts(stage, generated, pin):
         assert hashlib.sha256(content).hexdigest() == receipt['artifacts'][filename], key
         ir[key] = content.decode()
     walk = ir['synchronous_sparse/walk.phs']
-    for name in ('print_snapshot', 'print_live', 'checked_live'):
+    for name in ('print_snapshot', 'print_live', 'print_const', 'checked_live'):
         sparse = function(walk, '@fn_' + name)
         selection, read = sparse.split('_next_live(', 1)
         bounds = read.split('_value_at(', 1)[0]
@@ -99,7 +102,7 @@ def verify(stage, work, natives, sanitize):
         saved[mode] = (program, program.read_bytes(), manifest, manifest.read_bytes())
         if sanitize:
             check_allocations(app, generated, work / mode)
-        print(f'{mode}: six ordinary sparse outcomes matched at {pin}', flush=True)
+        print(f'{mode}: {len(EXPECTED)} ordinary sparse outcomes matched at {pin}', flush=True)
 
     source = provider.parent / pin / 'table.phs'
     with replaced(source, source.read_bytes() + b'\n// edited outside publication\n'):
@@ -114,6 +117,15 @@ def verify(stage, work, natives, sanitize):
     original = walk.read_bytes()
     fresh = work / 'fresh'
     shutil.copytree(app, fresh, ignore=shutil.ignore_patterns('.scpp', 'build'))
+    for statement in (b'$view->iteration_capacity();', b'$view->remove(0);'):
+        edited = original.replace(b'foreach ($view', statement + b'\n        foreach ($view')
+        with replaced(walk, edited):
+            for mode, flags in PROFILES:
+                result = invoke(stage / 'scpp', 'build', app, *flags)
+                assert result.returncode == 1 and b'Cannot write through read-only reference: view' in result.stderr, result
+                program, binary, manifest, receipt = saved[mode]
+                assert program.read_bytes() == binary and manifest.read_bytes() == receipt, mode
+                observe(program)
     with replaced(walk, original.replace(b'echo "D";', b'echo "E";')):
         edited = tuple((code, out.replace(b'D', b'E'), err) for code, out, err in EXPECTED)
         observe(build(stage, app), edited)

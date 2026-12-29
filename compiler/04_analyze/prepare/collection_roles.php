@@ -6,6 +6,11 @@ namespace scpp\compiler;
 /** Static promises. Slot numbers refer to the adoption's arguments, never the record's binder order. */
 final class Collection_Roles
 {
+	/** Result type followed by positional parameter types in each checked traversal method. */
+	private const array SPARSE_TRAVERSAL = [
+		'iteration_capacity'=>['int'], 'next_live'=>['int', 'int'], 'key_at'=>['K', 'int'], 'value_at'=>['V', 'int'],
+	];
+
 	private const array ROLES = [
 		'Collection' => [1, ['size'=>['int'], 'value_at'=>[0, 'int']]],
 		'List' => [1, ['size'=>['int'], 'at'=>[0, 'int']]],
@@ -111,6 +116,12 @@ final class Collection_Roles
 		return $family->name() === 'SparseProbe' && $family->root()->type_availability->sparse_cursor;
 	}
 
+	/** The verified source provider promises observations for its synthetic traversal operations. */
+	public static function sparse_traversal_observation(ast_generic_record_declaration $family, string $name): bool
+	{
+		return isset(self::SPARSE_TRAVERSAL[$name]) && self::is_sparse_cursor_provider($family);
+	}
+
 	/** Sparse traversal is a checked provider protocol, independent of dense collection roles. */
 	public static function sparse_cursor(record_type_definition $type): bool
 	{
@@ -126,7 +137,7 @@ final class Collection_Roles
 			|| !($dense = $plan->type_def()) instanceof buffer_type_definition || $dense->element_type !== $integer || $dense->wide || $dense->inline
 			|| !($entry = $storage->element_type) instanceof record_type_definition) return false;
 		if (array_keys($entry->declaration->fields) !== ['key', 'value'] || $storage->components() !== [$integer, $integer]) return false;
-		foreach (['iteration_capacity'=>['int'], 'next_live'=>['int', 'int'], 'key_at'=>['K', 'int'], 'value_at'=>['V', 'int']] as $name => $signature) {
+		foreach (self::SPARSE_TRAVERSAL as $name => $signature) {
 			$method = $family->method($name);
 			if (!$method || $method->is_private || $method->is_protected || $method->is_static || $method->is_async || $method->returns_reference) return false;
 			foreach ($method->parameters as $parameter) {

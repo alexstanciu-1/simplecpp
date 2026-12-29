@@ -157,7 +157,7 @@ traversal bounds. The build manifest pins the emitted provider unit.
 
 Ordinary read-only PHS `foreach` can use the same provider across source
 units. A value parameter traverses its own snapshot. A pinned shared field
-or a mutable reference observes live slot changes within the original
+or a whole-slot reference observes live slot changes within the original
 extent. The loop delivers copied keys and values.
 
 The private storage operations belong to the verified provider source.

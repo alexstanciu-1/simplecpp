@@ -5321,6 +5321,8 @@ final class Preparation
 						$this->retain_member_place($receiver);
 						$projection = $record instanceof record_type_definition ? ($record->declaration->generic_origin->installed[$name]->record ?? null) : null;
 						$observes = $projection ? !$projection->mutates_receiver : ($family && Collection_Roles::source_observation($family, $name));
+					$observes = $observes || ($family && $call instanceof ast_collection_call && $call->parent instanceof ast_foreach_statement
+						&& Collection_Roles::sparse_traversal_observation($family, $name));
 						if (!$observes) {
 							Readonly_Access::write($receiver, true);
 							if (($projection || $family?->standard_family) && !$call instanceof ast_collection_call && $receiver instanceof ast_name_expression) {
