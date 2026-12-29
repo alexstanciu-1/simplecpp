@@ -1690,7 +1690,10 @@ trait Lowered_Cursors
 		$source = $s->source_value;
 		$type = $source->type_def();
 		$value_type = $s->value->type_def();
-		if ($s->keys_only || $s->conversion !== value_conversion::identity || !in_array($value_type, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($s);
+		$key_type = $type->iteration()->iteration_key_type();
+		$word_output = in_array($value_type, [type_int64::instance(), type_float64::instance()], true);
+		if ($s->keys_only || $s->conversion !== value_conversion::identity || (!$word_output && $value_type !== type_string::instance())
+			|| !in_array($key_type, [null, type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($s);
 		if ($type instanceof shared_record_type_definition) {
 			$held = $this->owner_snapshot(builtin_drop::shared, $source);
 			$receiver = $this->function->require_owner($held, $this->declarations->layout($type->payload, $this->function, true));
@@ -1707,16 +1710,15 @@ trait Lowered_Cursors
 			}
 		} elseif ($type instanceof record_type_definition) $receiver = $this->reference($source);
 		else Scalar_Lowering::unsupported($s);
-		$slot = function (type_definition $type) use ($s): scalar_place {
+		$slot = function (type_definition $type): scalar_place {
 			if ($type === type_string::instance()) return $this->string_literal_slot('');
-			if ($type !== type_int64::instance()) Scalar_Lowering::unsupported($s);
-			$slot = $this->function->place();
+			$slot = $this->function->place($type === type_float64::instance() ? 'f64' : 'i64');
 			$this->function->store($slot, 0);
 			return $slot;
 		};
 		$out = $slot($value_type);
 		$args = [$out];
-		if (($key_type = $type->iteration()->iteration_key_type()) !== null) {
+		if ($key_type !== null) {
 			$key = $slot($key_type);
 			if ($s->key !== null) $this->locals[spl_object_id($s->key)] = $key;
 			$args[] = $key;
@@ -1733,7 +1735,7 @@ trait Lowered_Cursors
 		if ($s->destination === $s->value) $this->locals[spl_object_id($s->value)] = $out;
 		else {
 			$dest = $this->locals[spl_object_id($s->destination)] ?? null;
-			if (!$dest instanceof scalar_place || $value_type !== type_int64::instance()) Scalar_Lowering::unsupported($s);
+			if (!$dest instanceof scalar_place || !$word_output) Scalar_Lowering::unsupported($s);
 			$this->function->store($dest, $this->function->load($out));
 		}
 		$this->scoped(fn() => $this->block_statements($s->body));
