@@ -91,41 +91,56 @@ def ordered_callback_matrix(table=False, shape_slice=slice(None)):
     return ('\n'.join(text) + '\necho "verified"; return 0;\n').encode(), operations
 
 
-def verify_offset_matches(stage, work, pin, metadata, config):
-    app = work / 'preg_offset'
+def verify_offset_matches(stage, work, pin, metadata, config, nullable=False):
+    role_prefix = 'preg_nullable_offset' if nullable else 'preg_offset'
+    capture_type = 'regex_nullable_offset_capture' if nullable else 'regex_offset_capture'
+    app = work / role_prefix
     app.mkdir()
     (app / 'module.json').write_text(json.dumps(config))
-    (app / 'main.phs').write_bytes((HERE / 'preg_offset.phs').read_bytes())
+    (app / 'main.phs').write_bytes((HERE / f'{role_prefix}.phs').read_bytes())
 
     exports = {}
-    for family, shape in (('numbered', 'vector<regex_offset_capture>'), ('named', 'hash<regex_offset_capture,string>')):
+    for family, shape in (('numbered', f'vector<{capture_type}>'), ('named', f'hash<{capture_type},string>')):
         for suffix in ('', '_flags', '_from'):
-            row = metadata['functions']['regex\\preg_offset_' + family + suffix]
+            row = metadata['functions']['regex\\' + role_prefix + '_' + family + suffix]
             assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
             assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':shape}, row
             exports[family + suffix] = row['symbol']
 
-    failure = work / 'preg_offset_flags_failure'
+    failure = work / f'{role_prefix}_flags_failure'
     failure.mkdir()
     (failure / 'module.json').write_text(json.dumps(config))
     guard_source = (HERE / 'preg_offset_flags_failure.phs').read_bytes()
-    allocation = work / 'preg_offset_allocation'
+    allocation = work / f'{role_prefix}_allocation'
     allocation.mkdir()
     (allocation / 'module.json').write_text(json.dumps(config))
-    (allocation / 'main.phs').write_bytes((HERE / 'preg_offset_allocation.phs').read_bytes())
+    fault_source = (HERE / 'preg_offset_allocation.phs').read_bytes()
+    exact_flags = b'PREG_OFFSET_CAPTURE'
+    if nullable:
+        exact_flags += b' | PREG_UNMATCHED_AS_NULL'
+        guard_source = guard_source.replace(b', PREG_OFFSET_CAPTURE)', b', ' + exact_flags + b')')
+        fault_source = fault_source.replace(b'= PREG_OFFSET_CAPTURE;', b'= ' + exact_flags + b';')
+        guard_source = guard_source.replace(b'regex_offset_capture', capture_type.encode())
+        fault_source = fault_source.replace(b'regex_offset_capture', capture_type.encode())
+    (allocation / 'main.phs').write_bytes(fault_source)
 
-    with replaced(stage / 'regex/preg_offset.phs', b'# Detached archive'):
+    modifier_error = b'capture flags do not match the output type\n'
+    failures = [
+        (guard_source, modifier_error),
+        (guard_source.replace(b', PREG_UNMATCHED_AS_NULL', b''), modifier_error),
+        (guard_source.replace(b', PREG_UNMATCHED_AS_NULL)', b', ' + exact_flags + b' | PREG_SET_ORDER)'),
+         b'unsupported match flags\n'),
+    ]
+    if nullable:
+        failures.append((guard_source.replace(b', PREG_UNMATCHED_AS_NULL)', b', PREG_OFFSET_CAPTURE)'), modifier_error))
+
+    with replaced(stage / f'regex/{role_prefix}.phs', b'# Detached archive'):
         for profile in ('debug', 'release'):
             build(stage, app, profile, pin, [exports[role] for role in (
                 'numbered_flags', 'numbered_from', 'named_flags', 'named_from',
             )])
             flags = ['--release'] if profile == 'release' else []
-            for source, error in (
-                (guard_source, b'capture flags do not match the output type\n'),
-                (guard_source.replace(b', PREG_UNMATCHED_AS_NULL', b''), b'capture flags do not match the output type\n'),
-                (guard_source.replace(b'PREG_UNMATCHED_AS_NULL', b'PREG_OFFSET_CAPTURE | PREG_SET_ORDER'),
-                 b'unsupported match flags\n'),
-            ):
+            for source, error in failures:
                 (failure / 'main.phs').write_bytes(source)
                 built = invoke(stage / 'scpp', 'build', failure, *flags)
                 assert built.returncode == 0, built.stderr
@@ -167,7 +182,7 @@ def verify_offset_allocations(app, profile, exports):
     for args, old_cells, new_cells in (([], 2, 5), (['named'], 3, 9)):
         success = (0, ('é' * 70 + f'@0:{new_cells}:1').encode(), b'')
         failed = (1, ('old' * 24 + f'@1:{old_cells}:77').encode(), b'allocation_failed\n')
-        for index in range(1, 49):
+        for index in range(1, 129):
             result = subprocess.run([program, *args], capture_output=True, timeout=5,
                                     env=dict(os.environ, SCPP_REGEX_FAIL_ALLOCATION=str(index)))
             observed = result.returncode, result.stdout, result.stderr
@@ -346,6 +361,7 @@ def verify(stage, work):
     nullable_match_prior = nullable_match_manifest.read_bytes()
 
     verify_offset_matches(stage, work, pin, metadata, preg_config)
+    verify_offset_matches(stage, work, pin, metadata, preg_config, nullable=True)
 
     preg_rows = work / 'preg_rows'
     preg_rows.mkdir()
@@ -956,7 +972,7 @@ def verify(stage, work):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<?string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
-    with replaced(main, b'$captures vector<regex_nullable_offset_capture>; preg_match("/a/", "a", $captures); return 0;\n'):
+    with replaced(main, b'$captures vector<vector<regex_nullable_offset_capture>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_named("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match_named')

@@ -1,0 +1,91 @@
+namespace regex;
+
+function nullable_offset_capture_cell(const string &$pairs, const string &$subject, int $at,
+                                       int $bytes): \regex_nullable_offset_capture {
+    $offset = $at >= $bytes ? -1 : capture_offset($pairs, $at);
+    $text ?string = null;
+    if ($offset >= 0) {$text = capture_text($pairs, $subject, $at);}
+    return ["text" => $text, "byte_offset" => $offset];
+}
+
+function make_php_nullable_offset_named_row(const string &$pairs, const string &$subject, int $bytes, int $declared,
+                                           const hash<string,int> &$aliases): hash<\regex_nullable_offset_capture,string> {
+    $row hash<\regex_nullable_offset_capture,string> = [];
+    for ($group = 0; $group < $declared; ++$group) {
+        $cell = nullable_offset_capture_cell($pairs, $subject, $group << 4, $bytes);
+        if ($aliases->has($group)) {
+            $name = $aliases[$group];
+            if (!$row->has($name) || $cell->byte_offset >= 0) {$row[$name] = $cell;}
+        }
+        $row[(string)$group] = $cell;
+    }
+    return move($row);
+}
+
+function make_php_nullable_offset_numbered_row(const string &$pairs, const string &$subject, int $bytes,
+                                               int $declared): vector<\regex_nullable_offset_capture> {
+    $row vector<\regex_nullable_offset_capture> = [];
+    for ($group = 0; $group < $declared; ++$group) {
+        $row[] = nullable_offset_capture_cell($pairs, $subject, $group << 4, $bytes);
+    }
+    return move($row);
+}
+
+function require_nullable_offset_match_flags(int $flags): void {
+    \regex_require_capture_output_flags(($flags & 768) === 768);
+    \regex_require_plain_match_flags($flags === 768);
+}
+
+export function preg_nullable_offset_numbered_from(const string &$pattern, const string &$subject,
+                                                    vector<\regex_nullable_offset_capture> &$matches,
+                                                    int $flags, int $offset): result_or_false<int> {
+    require_nullable_offset_match_flags($flags);
+    $pairs = "";
+    $declared = 0;
+    $aliases hash<string,int> = [];
+    take($hits, $ok) = single_nullable_snapshot($pattern, $subject, $offset, false, $pairs, $declared, $aliases);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = make_php_nullable_offset_numbered_row($pairs, $subject, strlen($pairs), $declared);
+    return $hits;
+}
+
+export function preg_nullable_offset_numbered_flags(const string &$pattern, const string &$subject,
+                                                     vector<\regex_nullable_offset_capture> &$matches,
+                                                     int $flags): result_or_false<int> {
+    return preg_nullable_offset_numbered_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_nullable_offset_numbered(const string &$pattern, const string &$subject,
+                                               vector<\regex_nullable_offset_capture> &$matches): result_or_false<int> {
+    return preg_nullable_offset_numbered_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_nullable_offset_named_from(const string &$pattern, const string &$subject,
+                                                 hash<\regex_nullable_offset_capture,string> &$matches,
+                                                 int $flags, int $offset): result_or_false<int> {
+    require_nullable_offset_match_flags($flags);
+    $pairs = "";
+    $declared = 0;
+    $aliases hash<string,int> = [];
+    take($hits, $ok) = single_nullable_snapshot($pattern, $subject, $offset, true, $pairs, $declared, $aliases);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = make_php_nullable_offset_named_row($pairs, $subject, strlen($pairs), $declared, $aliases);
+    return $hits;
+}
+
+export function preg_nullable_offset_named_flags(const string &$pattern, const string &$subject,
+                                                  hash<\regex_nullable_offset_capture,string> &$matches,
+                                                  int $flags): result_or_false<int> {
+    return preg_nullable_offset_named_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_nullable_offset_named(const string &$pattern, const string &$subject,
+                                            hash<\regex_nullable_offset_capture,string> &$matches): result_or_false<int> {
+    return preg_nullable_offset_named_from($pattern, $subject, $matches, 0, 0);
+}

@@ -66,27 +66,35 @@ final class Library_Regex_Offset
 	/** Verify the exact writable capture shape against the trusted producer declaration. */
 	public static function prepared_match_output(type_definition $type, string $identity): bool
 	{
-		if ($identity !== self::VECTOR && $identity !== self::HASH) return false;
+		$header = match ($identity) {
+			self::VECTOR, self::HASH => self::HEADER,
+			self::NULLABLE_VECTOR, self::NULLABLE_HASH => self::NULLABLE_HEADER,
+			default => null,
+		};
+		if ($header === null) return false;
 		$row = library_collection::authored($type);
 		if ($row?->name !== $identity) return false;
 		$record = Library_Inline_Record::producer_record($row->element, self::OWNER);
-		return $record !== null && Library_Inline_Record::header($record) === self::HEADER;
+		return $record !== null && Library_Inline_Record::header($record) === $header;
 	}
 
 	/** @param array<string,ast_file_node> $nominal */
 	public static function installed_match_output(string $identity, array $nominal): ?library_collection
 	{
-		$family = match ($identity) {
-			self::VECTOR => 'vector',
-			self::HASH => 'hash',
+		$shape = match ($identity) {
+			self::VECTOR => ['vector', self::NAME],
+			self::HASH => ['hash', self::NAME],
+			self::NULLABLE_VECTOR => ['vector', self::NULLABLE_NAME],
+			self::NULLABLE_HASH => ['hash', self::NULLABLE_NAME],
 			default => null,
 		};
-		if ($family === null) return null;
-		$element = self::installed_element($nominal);
+		if ($shape === null) return null;
+		[$family, $record] = $shape;
+		$element = self::installed_element($nominal, $record);
 		return $element === null ? null : library_collection::regex_offset_row($element, $family);
 	}
 
-	/** The nullable offset record is published only by the exact callback parameter. */
+	/** Collect the nullable offset header from the exact authored callback parameter. */
 	public static function callback_record(ast_function_declaration $fn, ast_parameter_declaration $parameter, int $index): ?ast_record_declaration
 	{
 		$availability = $fn->root()->type_availability;

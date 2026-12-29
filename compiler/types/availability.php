@@ -104,6 +104,8 @@ final class type_availability
 		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
 		Library_Regex_Offset::VECTOR => 'preg_match_offset_numbered',
 		Library_Regex_Offset::HASH => 'preg_match_offset_named',
+		Library_Regex_Offset::NULLABLE_VECTOR => 'preg_match_nullable_offset_numbered',
+		Library_Regex_Offset::NULLABLE_HASH => 'preg_match_nullable_offset_named',
 		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
 		'hash<vector<string>,string>' => 'preg_match_all_named_columns',
 	];
@@ -1926,6 +1928,7 @@ final class type_availability
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_match_nullable_numbered', 'preg_match_nullable_named',
 				'preg_match_offset_numbered', 'preg_match_offset_named',
+				'preg_match_nullable_offset_numbered', 'preg_match_nullable_offset_named',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',
 				'preg_replace_callback_vector', 'preg_replace_callback_int_keys', 'preg_replace_callback_string_keys',

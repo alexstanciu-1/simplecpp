@@ -97,6 +97,15 @@ publishing it. A match miss or regex error clears the output. Allocation
 failure while acquiring the snapshot or building the row preserves the
 previous destination and retires staged owners and PCRE2 handles.
 
+With both capture modifiers, single match accepts writable
+`vector<regex_nullable_offset_capture>` and
+`hash<regex_nullable_offset_capture,string>`. The existing readonly record
+carries null text and −1 for absent captures, including trailing groups.
+A participating empty group carries present empty text at its absolute
+subject byte offset. Named aliases preserve capture order and the last
+participating value. The checked nullable snapshot and staged row preserve
+the old output on flag validation or allocation failure.
+
 The numbered PHP `preg_match_all` forms take an exact writable
 `vector<vector<string>>` and return a falseable hit count. Flags zero and
 `PREG_PATTERN_ORDER` include all declared columns, including empty columns on
@@ -303,7 +312,7 @@ between a miss and an empty match.
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument, combined nullable-offset and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |

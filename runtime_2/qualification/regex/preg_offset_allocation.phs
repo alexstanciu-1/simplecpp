@@ -9,7 +9,7 @@ function probe_numbered(): int {
         take($count, $ok) = preg_match("/((?:é)+)(())?()/u", $long, $row, $flags);
         if (!$ok || $count !== 1) {return 2;}
     } finally {
-        echo $row[0]->text, "@", $row[0]->byte_offset, ":", count($row), ":", $count;
+        echo (string)$row[0]->text, "@", $row[0]->byte_offset, ":", count($row), ":", $count;
     }
     return 0;
 }
@@ -25,7 +25,7 @@ function probe_named(): int {
         take($count, $ok) = preg_match("/(?<replacement>(?:é)+)(?<second>(?<nested>))?(?<empty>)/u", $long, $row, $flags);
         if (!$ok || $count !== 1) {return 2;}
     } finally {
-        echo $row["0"]->text, "@", $row["0"]->byte_offset, ":", count($row), ":", $count;
+        echo (string)$row["0"]->text, "@", $row["0"]->byte_offset, ":", count($row), ":", $count;
     }
     return 0;
 }

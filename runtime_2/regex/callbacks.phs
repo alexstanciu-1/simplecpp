@@ -37,28 +37,6 @@ function callback_capture_metadata(int $code, const CallbackRenderers &$renderer
     return true;
 }
 
-function callback_nullable_offset_cell(const string &$pairs, const string &$subject, int $at,
-                                       int $bytes): \regex_nullable_offset_capture {
-    $offset = $at >= $bytes ? -1 : capture_offset($pairs, $at);
-    $text ?string = null;
-    if ($offset >= 0) {$text = capture_text($pairs, $subject, $at);}
-    return ["text" => $text, "byte_offset" => $offset];
-}
-
-function callback_nullable_offset_named_row(const string &$pairs, const string &$subject, int $bytes, int $declared,
-                                           const hash<string,int> &$aliases): hash<\regex_nullable_offset_capture,string> {
-    $row hash<\regex_nullable_offset_capture,string> = [];
-    for ($group = 0; $group < $declared; ++$group) {
-        $cell = callback_nullable_offset_cell($pairs, $subject, $group << 4, $bytes);
-        if ($aliases->has($group)) {
-            $name = $aliases[$group];
-            if (!$row->has($name) || $cell->byte_offset >= 0) {$row[$name] = $cell;}
-        }
-        $row[(string)$group] = $cell;
-    }
-    return move($row);
-}
-
 function callback_row(const string &$subject, const CallbackRenderers &$renderers, const hash<string,int> &$aliases,
                       int $declared, int $code, int $data, int $options, int $limit, int &$total, int &$count, string &$output): bool {
     $changed = 0;
@@ -86,11 +64,9 @@ function callback_row(const string &$subject, const CallbackRenderers &$renderer
         $nullable_offset_named_row hash<\regex_nullable_offset_capture,string> = [];
         if ($renderers->capture_flags === 768) {
             if ($renderers->uses_names) {
-                $nullable_offset_named_row = callback_nullable_offset_named_row($pairs, $subject, $bytes, $declared, $aliases);
+                $nullable_offset_named_row = make_php_nullable_offset_named_row($pairs, $subject, $bytes, $declared, $aliases);
             } else {
-                for ($group = 0; $group < $declared; ++$group) {
-                    $nullable_offset_row[] = callback_nullable_offset_cell($pairs, $subject, $group << 4, $bytes);
-                }
+                $nullable_offset_row = make_php_nullable_offset_numbered_row($pairs, $subject, $bytes, $declared);
             }
         } else if ($renderers->capture_flags === 512) {
             if ($renderers->uses_names) {

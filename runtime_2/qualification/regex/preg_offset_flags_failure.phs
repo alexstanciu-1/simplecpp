@@ -8,6 +8,6 @@ try {
 } catch (Exception $error) {
     echo "caught";
 } finally {
-    echo $row["prior"]->text, "@", $row["prior"]->byte_offset, ":", count($row), ":", $n;
+    echo (string)$row["prior"]->text, "@", $row["prior"]->byte_offset, ":", count($row), ":", $n;
 }
 return 0;

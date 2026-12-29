@@ -910,6 +910,8 @@ final class library_function extends runtime_function
 			'regex\\preg_nullable_named', 'regex\\preg_nullable_named_flags', 'regex\\preg_nullable_named_from' => 'hash<nullable<string>,string>',
 			'regex\\preg_offset_numbered', 'regex\\preg_offset_numbered_flags', 'regex\\preg_offset_numbered_from' => Library_Regex_Offset::VECTOR,
 			'regex\\preg_offset_named', 'regex\\preg_offset_named_flags', 'regex\\preg_offset_named_from' => Library_Regex_Offset::HASH,
+			'regex\\preg_nullable_offset_numbered', 'regex\\preg_nullable_offset_numbered_flags', 'regex\\preg_nullable_offset_numbered_from' => Library_Regex_Offset::NULLABLE_VECTOR,
+			'regex\\preg_nullable_offset_named', 'regex\\preg_nullable_offset_named_flags', 'regex\\preg_nullable_offset_named_from' => Library_Regex_Offset::NULLABLE_HASH,
 			default => null,
 		};
 	}
