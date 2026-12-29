@@ -3396,10 +3396,95 @@ frame limit. The actual `LargeTag` stride is four bytes. The repair
 must account for both live slots while preserving the approved bounded
 stack and checked heap staging behavior. [Exact diagnostic trace](/tmp/scpp-r2-scratch-budget.9Gr3veF7/debug.stderr)
 
-The live dev002 serial run had observed 218 matching G03 executions out
-of 10,116 at its checkpoint. The late WSL failures belong to the same
-product pin. Performance and promotion remain held while the original
-failure is fixed and the candidate is qualified again.
+At 17:32:09 UTC the live dev002 serial run reported 670 matching G03
+executions of 10,116, with no mismatches in that prefix. The late WSL
+failures belong to the same product pin. Performance and promotion
+remain held while the failures are fixed and the candidate is qualified
+again.
+
+The isolated owned-iteration repair at product `efdc0cef0` qualified
+12 original cases in both modes with no mismatches. It covers free
+and member snapshots, revisits, and the walk control. The fresh Core
+and Wide stages also passed the ordinary behavior oracle for all ten
+original E06 executions. Instrumented copies of all ten passed ASan
+with default LeakSanitizer, leaving the SDK stages and detached
+package unchanged. This intermediate candidate isolates the
+owned-iteration repair.
+[Focused G03 replay](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/replay-snapshot/report.json)
+· [E06 ownership replay](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/replay-ownership/report.json)
+· [E06 instrumented large-value case](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/lsan-physical_large/report.json)
+
+The detached 4,120-byte managed generic also passed on the same
+intermediate stage. Each build mode exercised 42 injected allocation
+denials, observed the prior destination in 31, and left zero live
+allocations. This separately covers checked heap staging for
+whole-value operations.
+[Detached heap staging and denial results](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/generic-heap.log)
+
+A second late sample selected ten managed and projected input cases.
+Six passed in Debug and Release. The four original
+`inputs/input_mixed_copy` and `inputs/input_mixed_view` cases with
+`live,Box` and `empty,?Box` fail in both modes. These bodies do not
+iterate. Two projected equality operands, a branch local and two
+returned-record fields occupy five owned places. Preparation budgets
+three slots and applies a descriptor-sized reservation only to the
+branch local. The projected equality operands and constructor fields
+also need their actual binder reservations. The owned-iteration repair
+does not change these four outcomes.
+[Exact late sample](/tmp/scpp-r2-0ae-late-managed.qMvJc4Sw/replay/report.json)
+· [Prepared and lowered boxed-input plans](/tmp/scpp-r2-g03-box-scratch.Fzv5xpfm)
+
+### Open G03 nullable floating-point equality on `0ae4d6a1a`
+
+An independent late sample matched 17 of 18 original cases in each
+mode. The original `optional/nanEquals/?float64` case fails before
+linking in Debug and Release with
+`Unsupported key operation equal_ir_nullable_float64`. Both calls in
+the original exercise generic `Element,Equatable` equality on nullable
+NaN. Qualification must preserve the nullable scalar layout and the
+existing distinction between Equatable admission and hash-key admission.
+[Exact late sample](/tmp/scpp-r2-g03-late-sample.UfF2gKjZ/replay/report.json)
+
+The isolated equality fix `2be4a3bdc` passes 15 original cases and
+three original grouped programs in both modes. The cross-unit control
+checks absent and present operands, signed zero, warm edits, and
+preservation of the prior executable after both floating-point
+`HashKey` denials.
+[Original equality replay](/tmp/scpp-r2-projected-scalar-equality.xwya9LN6/optional/report.json)
+· [Cross-unit equality controls](/tmp/scpp-r2-projected-scalar-equality.xwya9LN6/controls/report.json)
+
+Intermediate product `bdf645a68` combines the equality fix, the
+owned-iteration fix and the boxed scratch accounting. Focused replay
+on compiler-attested SDK copies matched 30 original G03 executions.
+The two empty nullable boxed cases now pass in both modes. The two
+live required-owner cases advance to
+`runtime_2 unsupported physical projection element_required` in both
+modes. G04 matched 12 expected rejections and eight positive-neighbor
+executions. Both SDK copies retained their input attestations.
+[Combined focused replay](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/bdf-focus/report.json)
+
+The frozen native required-owner reducer exits with
+`ownership_empty_access` when the field is empty. Source
+`catch (Exception)` is bypassed and the caller's `finally` observes
+the prior destination. LLVM 2 needs the same checked delivery through
+its existing unwind machinery. This role is private to the linked
+program. Detached archive descriptors keep their existing format.
+[Native reducer source](/tmp/scpp-r2-g03-table-late.GVoxBjLy/required-nil/main.phs)
+
+### Bounded parallel G03 and G04 replay
+
+The optional `--composition-jobs N` flag assigns each original project
+and its two build modes to one worker. Reports retain original case
+order, separate command receipts, and the full source inventory when
+run without a case filter. The default is serial. A parallel run uses
+a fresh output directory.
+
+On the exact `0ae4d6a1a` SDK, three jobs reduced a focused WSL replay
+from 41.3 to 17.5 seconds. The 18 G03 and eight G04 observations matched
+across output, diagnostics, LLVM and ELF digests, and normalized
+receipts. The same projection hash was produced in both modes.
+[Serial and parallel parity](/tmp/scpp-r2-composition-parallel.QvlC2jzC/final/parity.json)
+· [Reproduction and checkpoint scope](/tmp/scpp-r2-composition-parallel.QvlC2jzC/REPLAY.md)
 
 ### Evidence required after choosing the freeze candidate
 
