@@ -1972,6 +1972,18 @@ denials and twelve close denials, preserves the prior or queued event as
 expected, retires every view once, and leaves zero tracked allocations.
 [Installed Webview qualifier](../../../runtime_2/qualification/webview/check.py)
 
+The focused Linux FastCGI replay on the relocated packed SDK with compiler
+source `898d41ff8` passes in Debug and Release with the provider source
+detached. The real `cgi-fcgi` client verifies a counted NUL body, ordered
+duplicate headers, oversized-body rejection and abandoned exchanges. The
+native preview failure oracle and installed modes agree on the nine provider
+failure and retry cases. Both installed manifests link FastCGI generation
+`f69bc5a981ea02a7c30f1d0ddcec86caae004998f1d9ddd1595855b108eeb4e3` and
+the default fields archive without application C++ or fallback. A rehashed
+descriptor with reordered request fields is denied. Restoring the selected
+descriptor recovers the build.
+[Installed FastCGI qualifier](../../../runtime_2/qualification/fcgi/check.py)
+
 The separate installed Numeric module fixture matches all 15 outcomes in
 both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
 still requires the preview-published `result_or_bool<string>` specialization

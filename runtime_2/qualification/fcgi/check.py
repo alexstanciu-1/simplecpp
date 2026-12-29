@@ -114,14 +114,28 @@ assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
 archive_pin, = json.loads(interface.read_bytes())['archives']
 archive = interface.with_name(archive_pin+'.a')
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive_pin
+expected_links = [str(archive)]
+catalog = json.loads((stage/'runtime_2/module.json').read_bytes())
+if 'fields' in catalog.get('defaults', []):
+    fields = stage/'runtime_2'/catalog['modules']['fields']
+    fields_pin = json.loads((fields/'module.json').read_bytes())['publication']
+    fields_interface = fields/fields_pin/'interface.json'
+    assert hashlib.sha256(fields_interface.read_bytes()).hexdigest() == fields_pin
+    for digest in json.loads(fields_interface.read_bytes())['archives']:
+        fields_archive = fields_interface.with_name(digest + '.a')
+        assert hashlib.sha256(fields_archive.read_bytes()).hexdigest() == digest
+        expected_links.append(str(fields_archive))
+
+
 def build(project, mode):
     options = ['--release'] if mode == 'release' else []
     program = Path(run(stage/'scpp', 'build', *options, project).decode().strip())
     rendered = project/'.scpp'/mode/'compiler/generated/llvm-manifest.json'
     manifest = json.loads(rendered.read_bytes())
     assert manifest.get('runtime_fcgi_library'), manifest
-    assert manifest['link_inputs'] == [str(archive)], manifest
+    assert manifest['link_inputs'] == expected_links, manifest['link_inputs']
     assert not any(manifest.get(field) for field in ('native_sources', 'support_sources', 'helper_calls', 'bindings')), manifest
+    assert not any(manifest['adapters'].values()), manifest['adapters']
     linked = run('readelf', '-d', program)
     assert set(re.findall(rb'NEEDED.*?\[(.*?)\]', linked)) == {b'libfcgi.so.0', b'libc.so.6'}, linked
     return program
