@@ -116,6 +116,16 @@ and UndefinedBehaviorSanitizer with leak detection.
 python3 -B "$q/boxed_json/record_export_check.py" "$stage" "$native_checkout" "$work/record-export"
 ```
 
+The boxed dispatch qualifier runs the published mixed interface call in
+native C++ and both installed profiles. The heap-backed case checks sender
+isolation, a throwing implementation, and allocation denial through the
+caller's checked cleanup.
+
+```bash
+python3 -B "$q/boxed_json/dispatch_check.py" "$native_checkout" \
+  "$native_checkout/build/clang/libscpp_runtime.a" "$work/boxed-dispatch"
+```
+
 Run the isolated sparse storage check with a fresh stage and canonical text
 published. The check prepares the existing `SparseProbe` provider body with
 private linkage, exercises tombstone traversal, reuse, checked reads, copy and

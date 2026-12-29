@@ -409,7 +409,8 @@ final class Function_Preparation
 					$start = $syntax->byte_start();
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
-				if ($parameter_type instanceof inline_box_type_definition && ($is_producer || $declaration->has_virtual_dispatch())) {
+				if ($parameter_type instanceof inline_box_type_definition && ($is_producer
+					|| ($declaration->has_virtual_dispatch() && !self::boxed_dispatch_parameter($declaration, $parameter, $parameter_type)))) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Inline boxed scalar parameters require direct synchronous delivery');
 				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
@@ -492,6 +493,18 @@ final class Function_Preparation
 		}
 		foreach ($declaration->parameters as $parameter) $parameter->reset_preparation();
 		if ($errors !== []) diagnostic_group::raise($errors);
+	}
+
+	/** The packed PHP interface carries a caller-owned mixed snapshot through its ordinary slot. */
+	private static function boxed_dispatch_parameter(ast_function_declaration $fn, ast_parameter_declaration $parameter,
+		inline_box_type_definition $type): bool
+	{
+		return inline_box_type_definition::has_private_packed_history() && $type instanceof type_mixed
+			&& $fn->source()->flavor === flavor::php && $fn->parent instanceof ast_record_declaration
+			&& ($fn->parent->kind === record_kind::interface_type || $fn->is_override)
+			&& $fn->has_receiver() && !$fn->is_async && !$fn->returns_reference && !$fn->exported && !$fn->generic_parameters
+			&& $parameter->mode === passing_mode::value && $parameter->default_value === null
+			&& !$parameter->type_reference instanceof ast_variadic_type_reference;
 	}
 
 	/** Named and contextual variadics share the same owned vector storage contract. */
