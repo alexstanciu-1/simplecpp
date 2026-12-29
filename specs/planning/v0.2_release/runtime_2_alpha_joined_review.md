@@ -4491,6 +4491,45 @@ this hint needs installed and matched qualification before it can
 replace the frozen product.
 [Visibility and definition-hint controls](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/plain-vector-code.fcn7s5rd/inline-policy-controls.gjlbwnmo/report.json)
 
+### Optimized Alpha candidate
+
+Product `555d1f4a6c5a213015e428ca84e16c527238997e` adds a bounded
+LLVM `inlinehint` to an already-visible shared compact append copy.
+Eligibility comes from the lowered append operation, the prepared
+insert-only leaf and the existing visibility cost. The shared provider
+retains its definition, physical descriptors and delivery protocol.
+An independent installed integer witness changed by exactly one hint
+in the application unit. Its vector and hash owner units were
+byte-identical. An independent reserve, resize and indexed-update
+witness emitted identical units in both build modes. Managed heap-text
+append retained output, allocation counts and all ten denial outcomes
+in Debug and Release.
+[Independent optimizer-copy audit](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/prototype-exact-ir-delta.json)
+· [Non-append control](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/vector-nonappend-controls.9cccjz6_/report.json)
+· [Installed optimizer tests](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/vector-inlinehint-prototype/focused/report.json)
+
+In the focused dev002 comparison, the exact compiler change recovered
+46.70% of ordinary vector elapsed time and 49.44% of nullable vector
+elapsed time relative to the prior Alpha candidate. The remaining
+paired difference was +3.13% against historical ordinary vector and
++0.19% against prior optimized nullable vector. Integer-vector execution
+fell from 9.855 to 4.721 ms, with a remaining paired +3.90% against
+R2-15. Compiler remarks put the hinted cost at 320 against a threshold
+of 325. No optimized native candidate round retained the append call
+inside its hot loop. The comparison replaced the one compiler file in
+a copy of the prior SDK, with status and dynamic linkage checks.
+[Sealed candidate comparison](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/vector-inlinehint-prototype/evidence/dev002-candidate/summary.json)
+· [Independent timing calculation](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/exact-555d-timing-audit.json)
+
+Fresh WSL packages for the optimized product passed receiver checks and
+both relocated R05 workflows. The compiler source delta is confined to
+the LLVM 2 renderer. Fields and worker-probe republished in both
+profiles. Curl, JSON reader, process and regex also republished in
+Wide. Those interfaces changed only their archive identities.
+The original PCRE2 engine archive remains pinned.
+[Fresh stage attestation](/tmp/scpp-r2-alpha-inline-review.5TKsqNZ3/receiver/stage-attestation.json)
+· [Archive interface comparison](/tmp/scpp-r2-alpha-inline-review.5TKsqNZ3/archive-interface-delta.json)
+
 ### Earlier optimization controls
 
 The user accepted material regressions that survive optimization, with
