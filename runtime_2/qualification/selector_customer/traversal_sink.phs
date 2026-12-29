@@ -1,0 +1,93 @@
+data struct SelectorRow {
+    public int $Root;
+    public int $Parent;
+    public int $Index;
+    public string $Relationship;
+    public string $Model;
+    public ?int $SourceId;
+}
+data struct SelectorCell {
+    public int $Row;
+    public int $Index;
+    public string $Field;
+    public string $Kind;
+    public int $Word;
+    public bool $Flag;
+    public string $Text;
+}
+data struct SelectorSequence {
+    public int $Row;
+    public string $Field;
+    public int $Length;
+}
+data struct SelectorBatch {
+    public vector<SelectorRow> $Rows;
+    public vector<SelectorCell> $Cells;
+    public vector<SelectorSequence> $Sequences;
+}
+
+class SelectorSink {
+    private SelectorBatch $batch;
+    private int $root;
+    private int $current = -1;
+    private int $visits = 0;
+    private int $fail_at;
+    private bool $trace;
+
+    public function __construct(const SelectorBatch &$prior, int $root, int $fail_at, bool $trace) {
+        $this->batch = $prior;
+        $this->root = $root;
+        $this->fail_at = $fail_at;
+        $this->trace = $trace;
+    }
+
+    public function begin_object(string $field, int $index, string $model):void {
+        if ($this->trace) { echo "O:", $field, ":", $index, ":", $model, "\n"; return; }
+        ++$this->visits;
+        if ($this->visits === $this->fail_at) throw new Exception("row rejected");
+        $row SelectorRow = {Root:$this->root, Parent:$this->current, Index:$index, Relationship:$field, Model:$model};
+        $this->current = count($this->batch->Rows);
+        $this->batch->Rows[] = $row;
+    }
+
+    public function end_object():void {
+        if ($this->trace) { echo "o\n"; return; }
+        $this->current = $this->batch->Rows[$this->current]->Parent;
+    }
+
+    public function begin_sequence(string $field, int $length):void {
+        if ($this->trace) { echo "Q:", $field, ":-1:", $length, "\n"; return; }
+        $sequence SelectorSequence = {Row:$this->current, Field:$field, Length:$length};
+        $this->batch->Sequences[] = $sequence;
+    }
+
+    public function end_sequence():void {
+        if ($this->trace) echo "q\n";
+    }
+
+    public function word(string $field, int $index, int $value):void {
+        if ($this->trace) { echo "I:", $field, ":", $index, ":", $value, "\n"; return; }
+        $cell SelectorCell = {Row:$this->current, Index:$index, Field:$field, Kind:"I", Word:$value};
+        $this->batch->Cells[] = $cell;
+    }
+
+    public function flag(string $field, int $index, bool $value):void {
+        if ($this->trace) { echo "B:", $field, ":", $index, ":", $value, "\n"; return; }
+        $cell SelectorCell = {Row:$this->current, Index:$index, Field:$field, Kind:"B", Flag:$value};
+        $this->batch->Cells[] = $cell;
+    }
+
+    public function text(string $field, int $index, string $value):void {
+        if ($this->trace) { echo "S:", $field, ":", $index, ":", strlen($value), ":", $value, "\n"; return; }
+        $cell SelectorCell = {Row:$this->current, Index:$index, Field:$field, Kind:"S", Text:$value};
+        $this->batch->Cells[] = $cell;
+    }
+
+    public function finish():SelectorBatch { return $this->batch; }
+}
+
+function append_customer_rows(const CustomerProjection &$input, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    $sink = new SelectorSink($prior, $root, $fail_at, false);
+    traverse_customer_0($input, $sink, "", -1);
+    return $sink->finish();
+}

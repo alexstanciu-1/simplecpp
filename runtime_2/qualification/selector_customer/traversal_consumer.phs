@@ -1,0 +1,50 @@
+function dump_batch(const SelectorBatch &$batch):void {
+    foreach ($batch->Rows as $row) {
+        if ($row->SourceId !== null) throw new Exception("unexpected source ID");
+        echo "R:", $row->Root, ":", $row->Parent, ":", $row->Index, ":", $row->Relationship, ":", $row->Model, ":absent\n";
+    }
+    foreach ($batch->Cells as $cell) {
+        echo "C:", $cell->Row, ":", $cell->Index, ":", $cell->Field, ":", $cell->Kind, ":";
+        if ($cell->Kind === "I") echo $cell->Word;
+        elseif ($cell->Kind === "B") echo $cell->Flag;
+        else echo strlen($cell->Text), ":", $cell->Text;
+        echo "\n";
+    }
+    foreach ($batch->Sequences as $sequence) {
+        echo "L:", $sequence->Row, ":", $sequence->Field, ":", $sequence->Length, "\n";
+    }
+}
+
+function visit_customer(string $mode, string $wire):SelectorBatch {
+    $input CustomerProjection = typed_customer_projection($wire);
+    $prior SelectorBatch;
+    if ($mode === "trace") {
+        $trace = new SelectorSink($prior, 0, 0, true);
+        traverse_customer_0($input, $trace, "", -1);
+        return $prior;
+    }
+    $first = append_customer_rows($input, $prior, 17, 0);
+    if ($mode === "reuse") return append_customer_rows($input, $first, 29, 0);
+    return $first;
+}
+
+$args = cli_arguments();
+$mode string = $args[1];
+$wire string = $args[2];
+$batch = visit_customer($mode, $wire);
+if ($mode === "trace") return 0;
+if ($mode === "reuse") { dump_batch($batch); return 0; }
+$observe = $mode === "alloc" || $mode === "alloc_fail";
+$fail_at = $mode === "fail" || $mode === "alloc_fail" ? 4 : 0;
+try {
+    $input CustomerProjection = typed_customer_projection($wire);
+    if ($observe) echo "ARM|";
+    $batch = append_customer_rows($input, $batch, 29, $fail_at);
+    if ($observe) echo "GOT|";
+} catch (Exception $failure) {
+    if ($observe) echo "GOT|";
+    echo $failure->get_message(), "\n";
+} finally {
+    if ($observe) echo "FIN|";
+    dump_batch($batch);
+}
