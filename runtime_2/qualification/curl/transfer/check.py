@@ -19,7 +19,7 @@ parser.add_argument('stage', type=Path)
 parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
 parser.add_argument('--native-failure', type=Path)
-parser.add_argument('--native-http', type=Path)
+parser.add_argument('--native-http', type=Path, help='Native RT1 executable built from the current http.phs')
 parser.add_argument('--native-php', type=Path)
 parser.add_argument('--native-scalars', type=Path)
 parser.add_argument('--prior-php-exec', type=Path)
@@ -40,7 +40,8 @@ files = tuple((work/name).as_uri() for name in ('body', 'absent', 'empty'))
 
 
 def run(*command, code=0, stderr=b'', extra_env=None):
-    seen = subprocess.run(command, cwd=work, env=env | (extra_env or {}), capture_output=True, timeout=30)
+    seen = subprocess.run(command, cwd=work, env=env | (extra_env or {}), stdin=subprocess.DEVNULL,
+                          capture_output=True, timeout=30)
     assert seen.returncode == code, (command, seen)
     assert seen.stderr == stderr if code == 0 else stderr in seen.stderr, (command, seen)
     return seen.stdout
@@ -126,18 +127,80 @@ class Server(BaseHTTPRequestHandler):
         if payload:
             self.wfile.write(payload)
 
+    def request_body(self, lengths, encodings):
+        if not encodings:
+            length = int(lengths[0]) if lengths else 0
+            assert length >= 0, lengths
+            data = self.rfile.read(length)
+            assert len(data) == length
+            return data
+        assert [encoding.lower() for encoding in encodings] == ['chunked'], encodings
+        chunks = []
+        while True:
+            header = self.rfile.readline()
+            assert header.endswith(b'\r\n'), header
+            size = int(header.partition(b';')[0], 16)
+            assert size >= 0, header
+            if size == 0:
+                # Consume the final CRLF, and any trailers, before replying.
+                trailer = self.rfile.readline()
+                while trailer != b'\r\n':
+                    assert trailer.endswith(b'\r\n'), trailer
+                    trailer = self.rfile.readline()
+                return b''.join(chunks)
+            chunk = self.rfile.read(size)
+            assert len(chunk) == size and self.rfile.read(2) == b'\r\n'
+            chunks.append(chunk)
+
+    def observe(self):
+        lengths = self.headers.get_all('Content-Length', [])
+        encodings = self.headers.get_all('Transfer-Encoding', [])
+        request = {'method': self.command, 'path': self.path, 'content_length': lengths,
+                   'transfer_encoding': encodings, 'body_hex': None}
+        self.server.requests.append(request)
+        data = self.request_body(lengths, encodings)
+        request['body_hex'] = data.hex()
+        return data
+
     def do_GET(self):
+        payload = self.observe()
         if self.path == '/redirect':
             self.send(302, b'', [('Location', '/status')])
         elif self.path == '/status':
             self.send(418, b'http\0error', [('Content-Type', 'application/octet-stream')])
+        elif self.path in ('/wire/omitted-get', '/wire/reset-get'):
+            self.send(200, payload)
         else:
             self.send(404, b'')
 
+    def do_POST(self):
+        payload = self.observe()
+        valid = self.path in ('/wire/forced-post', '/wire/empty-post', '/wire/binary-post')
+        self.send(200 if valid else 404, payload)
+
     def do_PATCH(self):
-        payload = self.rfile.read(int(self.headers['Content-Length']))
+        payload = self.observe()
         valid = self.path == '/echo' and self.headers['User-Agent'] == 'Local test agent'
         self.send(200 if valid else 400, payload)
+
+
+def check_http(executable, base, server, variant, trace=None):
+    offset = len(server.requests)
+    count = b'easy 8/8 capture 8/8\n' if trace is not None else b''
+    try:
+        outcome = run(executable, base, stderr=count, extra_env=trace)
+    finally:
+        requests = server.requests[offset:]
+        print('curl HTTP requests', json.dumps({'variant': variant, 'requests': requests}), flush=True)
+    expected = [
+        ('GET', '/redirect', b''), ('GET', '/redirect', b''), ('GET', '/status', b''),
+        ('PATCH', '/echo', b'post\0body\0'), ('GET', '/wire/omitted-get', b''),
+        ('POST', '/wire/forced-post', b''), ('POST', '/wire/empty-post', b''),
+        ('POST', '/wire/binary-post', b'a\0b'), ('GET', '/wire/reset-get', b''),
+    ]
+    assert [(r['method'], r['path'], bytes.fromhex(r['body_hex'])) for r in requests] == expected, requests
+    assert outcome.endswith(b'http|owned'), outcome
+    return outcome
 
 
 @contextmanager
@@ -203,15 +266,16 @@ with away(source, work/'authoring source'), tempfile.TemporaryDirectory(prefix='
     if args.loopback:
         http = app('loopback transport', 'http.phs')
         with HTTPServer(('127.0.0.1', 0), Server) as server:
+            server.requests = []
             host, port = server.server_address
             base = f'http://{host}:{port}'
             owner = Thread(target=server.serve_forever, daemon=True)
             owner.start()
             try:
-                native_http = run(args.native_http.resolve(), base) if args.native_http else None
+                native_http = (check_http(args.native_http.resolve(), base, server, 'native-rt1')
+                               if args.native_http else None)
                 for mode in ('debug', 'release'):
-                    observed = run(build(http, archive, mode), base, stderr=b'easy 3/3 capture 3/3\n', extra_env=trace)
-                    assert observed.endswith(b'http|owned')
+                    observed = check_http(build(http, archive, mode), base, server, mode, trace)
                     if native_http is not None:
                         assert observed == native_http
             finally:
