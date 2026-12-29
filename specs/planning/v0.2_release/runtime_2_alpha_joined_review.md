@@ -1502,8 +1502,16 @@ proof from its worker pin. Ready delivery and close each passed twelve
 allocation denials per build mode under a local display. Failed delivery
 preserved the previous event and queued view. Every attached view finalized
 once, with zero tracked application and archive allocations. The frozen
-desktop replay and wrong-thread final release remain separate gates.
+desktop replay remains a separate gate.
 [Webview rollback evidence](runtime_2_webview.md#ready-event-and-close-allocation-rollback)
+
+On `e41fac538`, the joined stock SDK republished the original GTK archive
+and ran the final-release witness with its producer source detached.
+Installed Debug and Release retire `ui_app`, `ui_window` and `ui_event`
+on the owner thread. The matched native-thread observer terminates each
+wrong-thread release before toolkit retirement. The ordinary launcher
+rejects a worker segment over delivered `ui_event` values.
+[GTK affinity qualifier](runtime_2_ui.md#managed-final-release)
 
 On `cd7c36aa7`, the existing streaming JSON typed plan accepts qualified
 class-owned vectors of inline records with an authored root destructor.
@@ -1654,18 +1662,28 @@ in Debug and Release, including a deterministic 128-value finite float
 sample and the unchanged publication witness's invalid key, invalid text
 and nonfinite failures. Each mode denied 63 allocations with zero live
 blocks. The caller saw its prior text in 34 of those failures per mode.
-The previous compact archive still runs under the new SDK. The combined
-JSON fixture reaches a separate inline field initialization gap for the
-document, diagnostic and pull reader.
+The previous compact archive still runs under the new SDK.
 [JSON publication qualifier](../../../runtime_2/qualification/json_publication/check.py)
+
+On `c22b7e716`, inline JSON documents and parse diagnostics use their
+existing inert defaults. Each default reader gets fresh state from the
+verified factory. Copies retain the reader's shared state. The focused
+installed Debug and Release outputs matched native preview, and twelve
+worker allocation denials preserved the prior destination with zero live
+blocks. The unchanged composite prepares through the field declarations and
+reports `Unknown function: hex2bin` at `document.phs:307:76`.
+[Inline field qualifier](../../../runtime_2/qualification/json_document/inline_fields/check.py)
 
 On `219bbefdd`, a qualified by-value lexical regex renderer supplies its
 already evaluated captures to the existing owned archive binding.
 Installed Debug and Release preserve counted text, the original snapshots,
-and the prior output on callback failure. The untouched composite reaches
-its remaining direct call to a mixed-row closure with an integer reference
-capture.
-[Lexical renderer qualifier](../../../runtime_2/qualification/regex/lexical_callback/check.py)
+and the prior output on callback failure. On `d9b3f7b47`, the direct
+mixed-row renderer borrows its original writable integer local. All four
+unchanged fixture modes pass in installed Debug and Release, including the
+approved `empty_owner` diagnostic. The focused run preserves the prior result
+and the write to the captured integer on failure, and passes 29 allocation
+denials. Owned callable erasure still rejects the borrowed environment.
+[Direct renderer qualifier](../../../runtime_2/qualification/regex/lexical_callback/check_direct.py)
 
 On `db5373012` and `f22a668dd`, whole-range assignment and selected
 conditional ranges use the existing two-word storage. Installed Debug and
@@ -1674,6 +1692,13 @@ Five selection cases cover evaluated-arm traces, a cross-unit return,
 a throwing match branch preserving the prior range, and a later invalid
 grant leaving the earlier writer undispatched.
 [Range selection qualifier](../../../runtime_2/qualification/workers_threaded/check_range_selection.py)
+
+On `574ccbecc`, the R04 geometry witness records the remaining empty-record
+segment gap. Native preview gives an empty record size and alignment one
+and admits vector and hash segment grants. LLVM 2 emits a zero-sized
+aggregate and rejects both parameter families. The one-byte record control
+passes with the canonical descriptor and typed worker projection.
+[Empty record stride evidence](../runtime_2_worker_inline_record_parity.md#empty-record-stride-evidence-on-f22a668dd)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
