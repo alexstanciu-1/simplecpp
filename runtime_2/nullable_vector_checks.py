@@ -181,6 +181,71 @@ def verify_authored_inline(case, verify_rollback):
     verify_rollback(name, (9, 10, 11), previous, replacement)
 
 
+def verify_nested_inline(case, verify_rollback):
+    case('nested_nullable_text_range', r'''
+        struct Field {public string $text;}
+        struct Inner {public Field $leaf;}
+        struct Row {public Inner $left; public Inner $right;}
+        $row Row;
+        $left = "a long first heap\0backed text";
+        $right = "a long second heap\0backed text";
+        $row->left->leaf->text = $left;
+        $row->right->leaf->text = $right;
+        $rows vector<?Row> = [null, $row];
+        $saved = $rows;
+        $rows->reserve(12);
+        if (isset($rows[0]) || $rows[1]->right->leaf->text !== $right) {return 1;}
+        $rows[0] = $row;
+        $rows[1] = null;
+        $row->left->leaf->text = "changed";
+        if ($rows[0]->left->leaf->text !== $left || isset($rows[1])) {return 2;}
+        $rows->remove(0);
+        if (count($rows) !== 1 || isset($rows[0]) || isset($saved[0]) || $saved[1]->right->leaf->text !== $right) {return 3;}
+        $buffer buffer<?Row>;
+        $buffer->grow_to(1);
+        $buffer->construct_next($saved[1]);
+        $extracted = $buffer->read_initialized(0);
+        echo $extracted->right->leaf->text;
+    ''', out='a long second heap\0backed text')
+
+    name = 'nested_nullable_authored_range_copy'
+    success = 'armed|saved:3:true:1:2|retire|D2|D1|D2|D1|D2|D1|'
+    case(name, r'''
+        struct Field {public string $text;}
+        struct Ticket {
+            public int $id;
+            public Field $left;
+            public Field $right;
+            public function __destruct(){echo "D",$this->id,"|";}
+        }
+        $first Ticket;
+        $first->id = 1;
+        $first->left->text = "one long first heap\0backed text";
+        $first->right->text = "one long second heap\0backed text";
+        $next Ticket;
+        $next->id = 2;
+        $next->left->text = "two long first heap\0backed text";
+        $next->right->text = "two long second heap\0backed text";
+        $rows vector<?Ticket>;
+        $rows->reserve(3);
+        $rows[] = $first;
+        $rows[] = null;
+        $rows[] = $next;
+        $target vector<?Ticket> = [null];
+        echo "armed|";
+        try {
+            $target = $rows;
+        } finally {
+            echo "saved:",count($target),":",isset($target[0]),":",$rows[0]->id,":",$rows[2]->id,"|";
+        }
+        echo "retire|";
+    ''', out=success)
+    previous = 'armed|saved:1:false:1:2|D2|D1|D2|D1|'
+    # Reject the range allocation and each nested text acquisition. The second row's
+    # failures unwind the fully acquired first row without calling its authored destructor.
+    verify_rollback(name, (15, 16, 17, 18, 19), previous, success)
+
+
 def verify_reserved_text_range(case, build, verify_rollback):
     source_text = 'prefix\0this value must be copied through heap storage'
     case('nullable_text_vector_range', r'''
@@ -288,6 +353,7 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
     ''', out='C0|C0|C0|C0|C4|C4|CV2|CV2|Cfalse|CFselected failure|7')
     verify_append_presence(case, verify_ir, inject, work, check, build)
     verify_authored_inline(case, verify_rollback)
+    verify_nested_inline(case, verify_rollback)
     verify_reserved_text_range(case, build, verify_rollback)
     case('nullable_vector_zero', '''
         $none ?vector<int> =null;$empty vector<int>;

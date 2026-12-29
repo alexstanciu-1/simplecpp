@@ -12,9 +12,16 @@ def range_admission(case, build):
     '''
     vector = '$values vector<?Row> = [null, $row]; $value = $values[1];'
     table = '$values hash<?Row,string> = ["missing" => null, "valid" => $row]; $value = $values["valid"];'
-    reject = 'Unavailable experimental buffer layout: nullable<Row> needs presence-aware range lifetime'
-    for collection in (vector, table):
-        build(nested + collection + 'if ($value !== null) echo $value->field->text;', reject=reject)
+    for name, collection in (('vector', vector), ('hash', table)):
+        case('nested_managed_nullable_' + name, nested + collection
+             + 'if ($value !== null) echo $value->field->text;', out=LONG)
+
+    authored = '''
+        struct Field {public string $text; public function __destruct() {echo $this->text;}}
+        struct Row {public Field $field;}
+        $value ?Row = null;
+    '''
+    build(authored, reject='Nullable record requires inert backing and active cleanup: Row')
 
     case('nested_managed_without_guarded_range', nested + '''
         $rows vector<Row> = [$row];

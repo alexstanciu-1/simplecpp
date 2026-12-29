@@ -40,16 +40,21 @@ final class Element_Provider
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof nullable_record_type_definition) return false;
 		$payload = $type->payload_type;
-		$fields = $payload->declaration->fields;
-		return $payload->declaration->kind === record_kind::structure
-			&& self::composed_record($payload)
-			&& ($payload->declaration->method('__destruct')
-				|| array_any($fields, static fn(ast_instance_field $field): bool => $field->type_def() === type_string::instance()))
-			&& array_all($fields,
-				static function (ast_instance_field $field): bool {
-					$type = $field->type_def();
-					return $type === type_string::instance() || $type === type_bool::instance() || type_registry::is_numeric_scalar($type);
-				});
+		$facts = $payload->storage_facts();
+		return ($facts & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP))
+			&& !($facts & Value_Storage::NESTED_DROP) && self::composed_record($payload)
+			&& self::nullable_inline_fields($payload);
+	}
+
+	/** The guarded descriptor composes inline structs with scalar and canonical text fields. */
+	private static function nullable_inline_fields(record_type_definition $type): bool
+	{
+		return $type->declaration->kind === record_kind::structure
+			&& array_all($type->declaration->fields, static function (ast_instance_field $field): bool {
+				$child = $field->storage_type();
+				if ($child instanceof record_type_definition) return self::nullable_inline_fields($child);
+				return $child === type_string::instance() || $child === type_bool::instance() || type_registry::is_numeric_scalar($child);
+			});
 	}
 
 	public static function value(type_definition $type, bool $addressable): bool
