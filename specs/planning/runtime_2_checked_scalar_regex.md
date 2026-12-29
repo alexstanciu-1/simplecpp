@@ -117,6 +117,19 @@ diagnostic as single match. An engine error discards the draft, clears the
 output and returns false. The ordinary archive pins the vector provider for
 both levels of the writable output.
 
+With `PREG_OFFSET_CAPTURE`, numbered match-all uses
+`vector<vector<regex_offset_capture>>` for set order or pattern order.
+Named set order uses `vector<hash<regex_offset_capture,string>>` and
+named pattern order uses `hash<vector<regex_offset_capture>,string>`.
+Rows trim trailing unmatched groups. Columns include every declared
+group, with empty text and −1 for absent captures. A miss in pattern
+order preserves the inventory of empty declared columns. PHP names
+precede their decimal group keys, retaining the last participating
+value in a row and selecting the rightmost declared column in pattern
+order. A later regex error clears the output. Allocation failure while
+staging a result preserves the previous destination and releases the
+partially built collections and engine handles.
+
 Named PHP `preg_match_all` selects `vector<hash<string,string>>` for set
 order and `hash<vector<string>,string>` for pattern order. Set order shares
 the single-match PHP row assembly and keeps the last participating duplicate.
@@ -312,7 +325,7 @@ between a miss and an empty match.
 
 | Area | Remaining work |
 | --- | --- |
-| PHP capture delivery | The two-argument and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument and boxed `preg_match` forms, the nullable, combined nullable-offset and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
 | Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |

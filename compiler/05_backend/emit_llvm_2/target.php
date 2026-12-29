@@ -103,6 +103,8 @@ final class Llvm2_Target
 			'preg_filter: matching failed'=>278,
 			'capture flags do not match callback row'=>279,
 			'capture flags do not match the output type'=>280,
+			'capture rows require PREG_SET_ORDER'=>281,
+			'capture columns require PREG_PATTERN_ORDER'=>282,
 		];
 		$target = self::facts()['diagnostics'];
 		if (array_intersect($codes, $target) || array_intersect_key($codes, $target)) {

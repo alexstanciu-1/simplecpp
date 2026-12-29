@@ -9,6 +9,9 @@ final class Library_Regex_Offset
 	public const string NAME = 'regex_offset_capture';
 	public const string HASH = 'hash<regex_offset_capture,string>';
 	public const string VECTOR = 'vector<regex_offset_capture>';
+	public const string NUMBERED_MATRIX = 'vector<vector<regex_offset_capture>>';
+	public const string NAMED_ROWS = 'vector<hash<regex_offset_capture,string>>';
+	public const string NAMED_COLUMNS = 'hash<vector<regex_offset_capture>,string>';
 	public const string NULLABLE_NAME = 'regex_nullable_offset_capture';
 	public const string NULLABLE_HASH = 'hash<regex_nullable_offset_capture,string>';
 	public const string NULLABLE_VECTOR = 'vector<regex_nullable_offset_capture>';
@@ -67,14 +70,16 @@ final class Library_Regex_Offset
 	public static function prepared_match_output(type_definition $type, string $identity): bool
 	{
 		$header = match ($identity) {
-			self::VECTOR, self::HASH => self::HEADER,
+			self::VECTOR, self::HASH, self::NUMBERED_MATRIX, self::NAMED_ROWS, self::NAMED_COLUMNS => self::HEADER,
 			self::NULLABLE_VECTOR, self::NULLABLE_HASH => self::NULLABLE_HEADER,
 			default => null,
 		};
 		if ($header === null) return false;
 		$row = library_collection::authored($type);
 		if ($row?->name !== $identity) return false;
-		$record = Library_Inline_Record::producer_record($row->element, self::OWNER);
+		$element = $row->element;
+		if ($element instanceof library_collection) $element = $element->element;
+		$record = Library_Inline_Record::producer_record($element, self::OWNER);
 		return $record !== null && Library_Inline_Record::header($record) === $header;
 	}
 
@@ -82,16 +87,20 @@ final class Library_Regex_Offset
 	public static function installed_match_output(string $identity, array $nominal): ?library_collection
 	{
 		$shape = match ($identity) {
-			self::VECTOR => ['vector', self::NAME],
-			self::HASH => ['hash', self::NAME],
-			self::NULLABLE_VECTOR => ['vector', self::NULLABLE_NAME],
-			self::NULLABLE_HASH => ['hash', self::NULLABLE_NAME],
+			self::VECTOR => ['vector', self::NAME, null],
+			self::HASH => ['hash', self::NAME, null],
+			self::NULLABLE_VECTOR => ['vector', self::NULLABLE_NAME, null],
+			self::NULLABLE_HASH => ['hash', self::NULLABLE_NAME, null],
+			self::NUMBERED_MATRIX => ['vector', self::NAME, 'vector'],
+			self::NAMED_ROWS => ['vector', self::NAME, 'hash'],
+			self::NAMED_COLUMNS => ['hash', self::NAME, 'vector'],
 			default => null,
 		};
 		if ($shape === null) return null;
-		[$family, $record] = $shape;
+		[$family, $record, $inner] = $shape;
 		$element = self::installed_element($nominal, $record);
-		return $element === null ? null : library_collection::regex_offset_row($element, $family);
+		if ($inner !== null && $element !== null) $element = library_collection::regex_offset_collection($element, $inner);
+		return $element === null ? null : library_collection::regex_offset_collection($element, $family);
 	}
 
 	/** Collect the nullable offset header from the exact authored callback parameter. */
@@ -134,7 +143,7 @@ final class Library_Regex_Offset
 	public static function installed_result(string $module, string $key, array $nominal): ?aggregate_result_type_definition
 	{
 		if (!self::endpoint($module, $key) || ($element = self::installed_element($nominal)) === null) return null;
-		$vector = library_collection::regex_offset_row($element, 'vector');
+		$vector = library_collection::regex_offset_collection($element, 'vector');
 		return $vector === null ? null : aggregate_result_type_definition::of('result_or_false', $vector);
 	}
 }

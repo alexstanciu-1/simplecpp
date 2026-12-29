@@ -1,0 +1,155 @@
+namespace regex;
+
+function collect_php_offset_matches(const string &$pattern, const string &$subject, int $offset, bool $named, bool $columns,
+                                    vector<vector<\regex_offset_capture>> &$numbered,
+                                    vector<hash<\regex_offset_capture,string>> &$named_rows,
+                                    hash<vector<\regex_offset_capture>,string> &$named_columns): result_or_false<int> {
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    $aliases hash<string,int> = [];
+    $flags = 0;
+    $hits = 0;
+    $width = 0;
+    try {
+        $status = 0;
+        if ($columns) {
+            $groups = \regex_pcre2_repeat_capture_count($code);
+            if ($groups < 0) {return false_sentinel;}
+            $width = $groups + 1;
+            $empty vector<\regex_offset_capture> = [];
+            for ($group = 0; $group < $width; ++$group) {$numbered[] = $empty;}
+        }
+        if ($named) {
+            $stride = 0;
+            $names = \regex_pcre2_repeat_names($code, $stride, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $aliases = capture_names_by_group($names, 0, $stride);
+        }
+        for (;;) {
+            $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $bytes = strlen($pairs);
+            if ($bytes === 0) {break;}
+            if ($columns) {
+                for ($group = 0; $group < $width; ++$group) {
+                    $at = $group << 4;
+                    $cell \regex_offset_capture = ["text" => "", "byte_offset" => -1];
+                    if ($at < $bytes) {$cell = offset_capture_cell($pairs, $subject, $at);}
+                    $numbered[$group][] = $cell;
+                }
+            } else if ($named) {
+                $named_rows[] = make_php_offset_named_row($pairs, $subject, $bytes, $aliases);
+            } else {
+                $numbered[] = make_php_offset_numbered_row($pairs, $subject, $bytes);
+            }
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+
+    if ($named && $columns) {
+        for ($group = 0; $group < $width; ++$group) {
+            $column = $numbered[$group];
+            if ($aliases->has($group)) {$named_columns[$aliases[$group]] = $column;}
+            $named_columns[(string)$group] = $column;
+        }
+    }
+    return $hits;
+}
+
+function offset_match_all_order(int $flags): int {
+    \regex_require_capture_output_flags(($flags & 768) === 256);
+    $order = $flags ^ 256;
+    \regex_require_plain_match_flags($order === 0 || $order === 1 || $order === 2);
+    return $order;
+}
+
+export function preg_all_offset_numbered_from(const string &$pattern, const string &$subject,
+                                               vector<vector<\regex_offset_capture>> &$matches,
+                                               int $flags, int $offset): result_or_false<int> {
+    $order = offset_match_all_order($flags);
+    $rows vector<vector<\regex_offset_capture>> = [];
+    $named_rows vector<hash<\regex_offset_capture,string>> = [];
+    $named_columns hash<vector<\regex_offset_capture>,string> = [];
+    take($hits, $ok) = collect_php_offset_matches($pattern, $subject, $offset, false, $order !== 2,
+                                                 $rows, $named_rows, $named_columns);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($rows);
+    return $hits;
+}
+
+export function preg_all_offset_numbered_flags(const string &$pattern, const string &$subject,
+                                                vector<vector<\regex_offset_capture>> &$matches,
+                                                int $flags): result_or_false<int> {
+    return preg_all_offset_numbered_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_offset_numbered(const string &$pattern, const string &$subject,
+                                          vector<vector<\regex_offset_capture>> &$matches): result_or_false<int> {
+    return preg_all_offset_numbered_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_all_offset_named_rows_from(const string &$pattern, const string &$subject,
+                                                 vector<hash<\regex_offset_capture,string>> &$matches,
+                                                 int $flags, int $offset): result_or_false<int> {
+    $order = offset_match_all_order($flags);
+    \regex_require_capture_rows_order($order === 2);
+    $rows vector<vector<\regex_offset_capture>> = [];
+    $named_rows vector<hash<\regex_offset_capture,string>> = [];
+    $named_columns hash<vector<\regex_offset_capture>,string> = [];
+    take($hits, $ok) = collect_php_offset_matches($pattern, $subject, $offset, true, false,
+                                                 $rows, $named_rows, $named_columns);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($named_rows);
+    return $hits;
+}
+
+export function preg_all_offset_named_rows_flags(const string &$pattern, const string &$subject,
+                                                  vector<hash<\regex_offset_capture,string>> &$matches,
+                                                  int $flags): result_or_false<int> {
+    return preg_all_offset_named_rows_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_offset_named_rows(const string &$pattern, const string &$subject,
+                                           vector<hash<\regex_offset_capture,string>> &$matches): result_or_false<int> {
+    return preg_all_offset_named_rows_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_all_offset_named_columns_from(const string &$pattern, const string &$subject,
+                                                    hash<vector<\regex_offset_capture>,string> &$matches,
+                                                    int $flags, int $offset): result_or_false<int> {
+    $order = offset_match_all_order($flags);
+    \regex_require_capture_columns_order($order !== 2);
+    $rows vector<vector<\regex_offset_capture>> = [];
+    $named_rows vector<hash<\regex_offset_capture,string>> = [];
+    $named_columns hash<vector<\regex_offset_capture>,string> = [];
+    take($hits, $ok) = collect_php_offset_matches($pattern, $subject, $offset, true, true,
+                                                 $rows, $named_rows, $named_columns);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($named_columns);
+    return $hits;
+}
+
+export function preg_all_offset_named_columns_flags(const string &$pattern, const string &$subject,
+                                                     hash<vector<\regex_offset_capture>,string> &$matches,
+                                                     int $flags): result_or_false<int> {
+    return preg_all_offset_named_columns_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_offset_named_columns(const string &$pattern, const string &$subject,
+                                               hash<vector<\regex_offset_capture>,string> &$matches): result_or_false<int> {
+    return preg_all_offset_named_columns_from($pattern, $subject, $matches, 0, 0);
+}

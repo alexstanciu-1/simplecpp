@@ -152,7 +152,61 @@ def verify_offset_matches(stage, work, pin, metadata, config, nullable=False):
             verify_offset_allocations(allocation, profile, [exports['numbered_flags'], exports['named_flags']])
 
 
-def verify_offset_allocations(app, profile, exports):
+def verify_all_offset_matches(stage, work, pin, metadata, config):
+    app = work / 'preg_all_offset'
+    app.mkdir()
+    (app / 'module.json').write_text(json.dumps(config))
+    (app / 'main.phs').write_bytes((HERE / 'preg_all_offset.phs').read_bytes())
+
+    exports = {}
+    for family, shape in (
+        ('numbered', 'vector<vector<regex_offset_capture>>'),
+        ('named_rows', 'vector<hash<regex_offset_capture,string>>'),
+        ('named_columns', 'hash<vector<regex_offset_capture>,string>'),
+    ):
+        for suffix in ('', '_flags', '_from'):
+            row = metadata['functions']['regex\\preg_all_offset_' + family + suffix]
+            assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+            assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':shape}, row
+            exports[family + suffix] = row['symbol']
+
+    failure = work / 'preg_all_offset_flags_failure'
+    failure.mkdir()
+    (failure / 'module.json').write_text(json.dumps(config))
+    (failure / 'main.phs').write_bytes((HERE / 'preg_all_offset_flags_failure.phs').read_bytes())
+    allocation = work / 'preg_all_offset_allocation'
+    allocation.mkdir()
+    (allocation / 'module.json').write_text(json.dumps(config))
+    (allocation / 'main.phs').write_bytes((HERE / 'preg_all_offset_allocation.phs').read_bytes())
+
+    with replaced(stage / 'regex/preg_all_offset.phs', b'# Detached archive'):
+        for profile in ('debug', 'release'):
+            build(stage, app, profile, pin, [exports[role] for role in (
+                'numbered_flags', 'numbered_from', 'named_rows_flags', 'named_rows_from',
+                'named_columns_flags', 'named_columns_from',
+            )])
+            flags = ['--release'] if profile == 'release' else []
+            built = invoke(stage / 'scpp', 'build', failure, *flags)
+            assert built.returncode == 0, built.stderr
+            program = Path(built.stdout.decode().strip())
+            for count, cells, error in (
+                (0, 2, b'capture flags do not match the output type\n'),
+                (1, 2, b'capture flags do not match the output type\n'),
+                (2, 2, b'unsupported match flags\n'),
+                (3, 1, b'capture rows require PREG_SET_ORDER\n'),
+                (4, 3, b'capture columns require PREG_PATTERN_ORDER\n'),
+            ):
+                result = invoke(program, *['arg'] * count)
+                assert (result.returncode, result.stdout, result.stderr) == (1, f'old@1:{cells}:77'.encode(), error), result
+
+            built = invoke(stage / 'scpp', 'build', allocation, *flags)
+            assert built.returncode == 0, built.stderr
+            verify_offset_allocations(allocation, profile, [exports[role] for role in (
+                'numbered_flags', 'named_rows_flags', 'named_columns_flags',
+            )], repeated=True)
+
+
+def verify_offset_allocations(app, profile, exports, repeated=False):
     generated = app / '.scpp' / profile / 'compiler/generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
     # Restrict fault injection to the selected archive call. The finally
@@ -170,7 +224,7 @@ def verify_offset_allocations(app, profile, exports):
             inputs.append(instrumented)
         else:
             inputs.append(generated / name)
-    assert call_count == 4, call_count
+    assert call_count == (6 if repeated else 4), call_count
 
     wrap = ['pcre2_match_8', 'pcre2_code_free_8', 'pcre2_match_data_free_8', 'malloc', 'free']
     program = app / (profile + '-instrumented')
@@ -179,12 +233,19 @@ def verify_offset_allocations(app, profile, exports):
                     *(f'-Wl,--wrap={symbol}' for symbol in wrap), '-o', program)
     assert linked.returncode == 0, linked.stderr
 
-    for args, old_cells, new_cells in (([], 2, 5), (['named'], 3, 9)):
-        success = (0, ('é' * 70 + f'@0:{new_cells}:1').encode(), b'')
+    cases = ((0, 2, 3), (1, 1, 2), (2, 1, 2), (3, 3, 5)) if repeated else ((0, 2, 5), (1, 3, 9))
+    environment = dict(os.environ)
+    environment.pop('SCPP_REGEX_REPEAT_ALLOCATION', None)
+    if repeated:
+        environment['SCPP_REGEX_REPEAT_ALLOCATION'] = '1'
+    for argument_count, old_cells, new_cells in cases:
+        args = ['arg'] * argument_count
+        result_count = 2 if repeated else 1
+        success = (0, ('é' * 70 + f'@0:{new_cells}:{result_count}').encode(), b'')
         failed = (1, ('old' * 24 + f'@1:{old_cells}:77').encode(), b'allocation_failed\n')
         for index in range(1, 129):
             result = subprocess.run([program, *args], capture_output=True, timeout=5,
-                                    env=dict(os.environ, SCPP_REGEX_FAIL_ALLOCATION=str(index)))
+                                    env=dict(environment, SCPP_REGEX_FAIL_ALLOCATION=str(index)))
             observed = result.returncode, result.stdout, result.stderr
             if observed == success:
                 assert index >= 4
@@ -362,6 +423,7 @@ def verify(stage, work):
 
     verify_offset_matches(stage, work, pin, metadata, preg_config)
     verify_offset_matches(stage, work, pin, metadata, preg_config, nullable=True)
+    verify_all_offset_matches(stage, work, pin, metadata, preg_config)
 
     preg_rows = work / 'preg_rows'
     preg_rows.mkdir()

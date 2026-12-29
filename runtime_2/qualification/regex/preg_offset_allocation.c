@@ -1,4 +1,4 @@
-/* Inject failure at each allocation following the second PCRE2 hit. */
+/* Inject allocation failure during capture staging after the second PCRE2 hit. */
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
 #include <assert.h>
@@ -24,6 +24,8 @@ static unsigned data_drops;
 static unsigned allocation_index;
 static unsigned fail_at;
 static int inside_archive;
+static int inside_match;
+static int repeated;
 
 void scpp_regex_allocation_window(int active) {
     inside_archive = active;
@@ -33,11 +35,14 @@ void scpp_regex_allocation_window(int active) {
 __attribute__((constructor)) static void configure(void) {
     const char *value = getenv("SCPP_REGEX_FAIL_ALLOCATION");
     if (value) fail_at = (unsigned)strtoul(value, NULL, 10);
+    repeated = getenv("SCPP_REGEX_REPEAT_ALLOCATION") != NULL;
 }
 
 int __wrap_pcre2_match_8(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE size, PCRE2_SIZE offset,
                         uint32_t flags, pcre2_match_data *data, pcre2_match_context *context) {
+    inside_match = 1;
     const int result = __real_pcre2_match_8(code, subject, size, offset, flags, data, context);
+    inside_match = 0;
     if (result > 0) ++matches;
     return result;
 }
@@ -53,7 +58,7 @@ void __wrap_pcre2_match_data_free_8(pcre2_match_data *data) {
 }
 
 void *__wrap_malloc(size_t bytes) {
-    if (inside_archive && matches == 2 && ++allocation_index == fail_at) return NULL;
+    if (inside_archive && !inside_match && matches >= 2 && ++allocation_index == fail_at) return NULL;
     void *address = __real_malloc(bytes);
     if (address) {
         assert(count < sizeof owners / sizeof owners[0]);
@@ -73,7 +78,8 @@ void __wrap_free(void *address) {
 }
 
 __attribute__((destructor)) static void verify_cleanup(void) {
-    assert(matches == 2 && code_drops == 2 && data_drops == 2);
+    assert(matches == 2 || (repeated && matches == 3));
+    assert(code_drops == 2 && data_drops == 2);
     assert(count > 0);
     for (unsigned i = 0; i < count; ++i) assert(!owners[i].live);
 }

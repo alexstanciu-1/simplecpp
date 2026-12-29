@@ -83,10 +83,13 @@ final class library_collection extends type_definition
 		return $identity === null ? null : self::nullable_regex_row($identity);
 	}
 
-	/** Keep the nominal argument from the selected declaration in this exact placeholder. */
-	public static function regex_offset_row(type_definition $element, string $family): ?self
+	/** Keep the selected nominal capture or its supported nested row in the placeholder. */
+	public static function regex_offset_collection(type_definition $element, string $family): ?self
 	{
-		if (!Library_Regex_Offset::admits($element)) return null;
+		if ($element instanceof self) {
+			if ($element->name !== Library_Regex_Offset::VECTOR
+				&& !($element->name === Library_Regex_Offset::HASH && $family === 'vector')) return null;
+		} elseif (!Library_Regex_Offset::admits($element)) return null;
 		$identity = match ($family) {
 			'vector' => 'vector<' . $element->name . '>',
 			'hash' => 'hash<' . $element->name . ',string>',
@@ -133,10 +136,10 @@ final class library_collection extends type_definition
 			&& $arguments[0] instanceof owned_callable_type) {
 			return Library_Regex_Callback::authored_table($arguments[0]);
 		}
-		if (($family === 'vector' && count($arguments) === 1
-			|| $family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance())
-			&& ($offset = self::regex_offset_row($arguments[0], $family)) !== null) return $offset;
-		$resolved = array_map(static fn(type_definition $argument) => self::authored($argument) ?? $argument, $application->arguments);
+		$resolved = array_map(static fn(type_definition $argument) => self::authored($argument) ?? $argument, $arguments);
+		if (($family === 'vector' && count($resolved) === 1
+			|| $family === 'hash' && count($resolved) === 2 && $resolved[1] === type_string::instance())
+			&& ($offset = self::regex_offset_collection($resolved[0], $family)) !== null) return $offset;
 		$identity = $family . '<' . implode(',', array_map(static fn(type_definition $argument) => $argument->name, $resolved)) . '>';
 		$collection = self::for_identity($identity);
 		if ($collection === null) return null;
@@ -211,8 +214,8 @@ final class Library_Regex_Callback
 		$kind = self::ROWS[$identity] ?? null;
 		if ($kind === null) return null;
 		$row = match ($identity) {
-			self::OFFSET_NUMBERED, self::NULLABLE_OFFSET_NUMBERED => $offset === null ? null : library_collection::regex_offset_row($offset, 'vector'),
-			self::OFFSET_NAMED, self::NULLABLE_OFFSET_NAMED => $offset === null ? null : library_collection::regex_offset_row($offset, 'hash'),
+			self::OFFSET_NUMBERED, self::NULLABLE_OFFSET_NUMBERED => $offset === null ? null : library_collection::regex_offset_collection($offset, 'vector'),
+			self::OFFSET_NAMED, self::NULLABLE_OFFSET_NAMED => $offset === null ? null : library_collection::regex_offset_collection($offset, 'hash'),
 			default => library_collection::for_identity($kind) ?? library_collection::nullable_regex_row($kind),
 		};
 		if ($row?->name !== $kind) return null;
@@ -912,6 +915,9 @@ final class library_function extends runtime_function
 			'regex\\preg_offset_named', 'regex\\preg_offset_named_flags', 'regex\\preg_offset_named_from' => Library_Regex_Offset::HASH,
 			'regex\\preg_nullable_offset_numbered', 'regex\\preg_nullable_offset_numbered_flags', 'regex\\preg_nullable_offset_numbered_from' => Library_Regex_Offset::NULLABLE_VECTOR,
 			'regex\\preg_nullable_offset_named', 'regex\\preg_nullable_offset_named_flags', 'regex\\preg_nullable_offset_named_from' => Library_Regex_Offset::NULLABLE_HASH,
+			'regex\\preg_all_offset_numbered', 'regex\\preg_all_offset_numbered_flags', 'regex\\preg_all_offset_numbered_from' => Library_Regex_Offset::NUMBERED_MATRIX,
+			'regex\\preg_all_offset_named_rows', 'regex\\preg_all_offset_named_rows_flags', 'regex\\preg_all_offset_named_rows_from' => Library_Regex_Offset::NAMED_ROWS,
+			'regex\\preg_all_offset_named_columns', 'regex\\preg_all_offset_named_columns_flags', 'regex\\preg_all_offset_named_columns_from' => Library_Regex_Offset::NAMED_COLUMNS,
 			default => null,
 		};
 	}
