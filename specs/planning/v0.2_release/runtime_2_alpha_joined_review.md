@@ -4046,13 +4046,90 @@ checks passed on the combined product.
 [Combined scope-order replay](/tmp/scpp-r2-p01-combined-scope.oSX87nYf/paired/report.json)
 · [Scope-order retained build](/tmp/scpp-r2-p01-scope-order.bicoqS34/warm.log)
 
-Focused installed replays have closed 22 of the 31 original P01 failures
-from `9044e2864`. Nine originals still lack paired passing evidence:
-`borrowed_collection_callbacks`, `callables`, `hash_nested_fields`,
-`lowering_audit`, `openm3_callable_lifetimes`,
-`sorted_key_vectors`, `suspension/cursor_parameters`,
-`suspension/generator_nested_foreach.phs` and `weak_hash`. The published
-full-run count remains 228 of 290 through the next dev002 replay.
+Combined `146cccd296598ebe652f9941cc4408a8ea847de3` closes
+`sorted_key_vectors`, `lowering_audit`, `suspension/cursor_parameters`,
+and `suspension/generator_nested_foreach.phs` in Debug and Release.
+The nested producer assigns each traversal its own prepared pin, cursor
+position, extent and cleanup edge. All seven original traces match
+Preview across nested break, continue, return, throw and abandonment.
+Adding a traversal changes the frame visible to the caller. A rejected
+producer edit preserves the warm program and manifest, and restoration
+matches a fresh build. The packed word capture retains written named
+argument order. The cursor parameter retains move-only ownership when a
+later argument throws.
+[Combined sort](/tmp/scpp-r2-p01-combined-nested-cursors.ZAqOhyWc/sort/report.json)
+· [Combined cursor parameters and audit](/tmp/scpp-r2-p01-combined-nested-cursors.ZAqOhyWc/cursor/report.json)
+· [Combined nested traversal](/tmp/scpp-r2-p01-combined-nested-cursors.ZAqOhyWc/nested/report.json)
+· [Nested frame edit](/tmp/scpp-r2-p01-nested-pins.TKMMvMrc/nested-frame-control.json)
+
+Combined `73a22ed18aa1209c890a1915d1af878b56a29a71` closes
+`borrowed_collection_callbacks`, `callables`, and
+`openm3_callable_lifetimes`. The focused run matched 16 traces across
+five originals and verified 58 generated LLVM units with unchanged
+stage inputs. Borrowed collection callbacks retain the original
+caller slots and preserve completed writes when a callback throws.
+Completion observers retain their Boolean snapshot and a nullary
+callback returns the original shared object. The completion fixture
+passed 52 sanitizer-backed allocation denials with zero live blocks.
+The callable receipt preserves the frozen Preview stderr and applies the
+approved Runtime 2 `empty_owner` spelling to its one exact absence
+trace per mode.
+[Combined callable replay](/tmp/scpp-r2-p01-combined-callables.jjQrLUOt/paired/report.json)
+· [Completion rollback and recovery](/tmp/scpp-r2-p01-completion-callbacks.Bb52f4Ch/lifetime-and-recovery.json)
+
+Focused installed replays have closed 29 of the 31 original P01 failures
+from `9044e2864`. `hash_nested_fields` and `weak_hash` still lack paired
+passing evidence. The published full-run count remains 228 of 290 until
+the next dev002 replay.
+
+Combined `14f65fda21c6c06096e49ffdb07c7bf71710ecb9` includes five
+managed hash `clean()` admissions and the independent capture-free
+integer arrow at `hash_nested_fields/main.phs:150`. The installed
+fixture matches all four original outcomes with only the weak-cache
+paths omitted. Runtime 2 publishes the empty owner before retirement
+and preserves writes by a reentrant destructor, as specified by the
+[buffer storage contract](../../buffer_storage.md).
+The focused Preview probe sees the empty binding and fails on the
+reentrant write. Keep that difference visible in promotion review.
+[Managed hash reset controls](/tmp/scpp-r2-managed-table-clean.ajaLakNk/report.json)
+· [Temporary owner arrow controls](/tmp/scpp-r2-capture-free-owner-arrow.welPoAKY/report.json)
+
+The P01 runner now invokes the original specialized CSV, file-backed
+Curl and headless UI oracles on launcher-built programs. Fixtures write
+into their own execution directories. The runner records their exact
+process traces and recognizes the explicit zero-output success checks
+for the datetime clock and process fragments. Fragments invoke the
+installed worker. All 12 focused module observations passed in the
+isolated Wide dependency environment with unchanged SDK inputs. An
+incorrect CSV program failed its oracle and retained the raw trace.
+[Original module-oracle replay](/tmp/scpp-r2-p01-module-oracles.DBKzlpKF/verified-traces/report.json)
+
+E06 requires the ordinary LLVM projection inventory and the established
+caller and provider lifecycle qualifier in both modes. Use
+`--e06-sanitizer-work` with a fresh sibling directory of the support
+replay. Missing, stale or incomplete evidence cannot satisfy the row.
+Combined `28cdabebd7fc0af209419f628aec1e61c40a439c` passed the selected
+E06 qualification with unchanged Core and Wide stage inputs.
+The exact E01 warm-edit and allocation evidence still needs an
+equivalent final-pin replay path. The full qualification and performance
+gates remain pending.
+[Combined E06](/tmp/scpp-r2-p01-combined-module-gates.cculO2DQ/e06/report.json)
+· [E06 receipt and controls](/tmp/scpp-r2-promotion-evidence.wB55SuYU/verified/report.json)
+
+The isolated live weak-cache prototype keeps the four existing compact
+owners and adds one private 8-byte ordinal per surviving row plus one
+counter. A cursor keeps its initial ordinal cutoff, observes current
+values for surviving positions and excludes entries added during
+traversal. The original `weak_hash` and ordinary hash neighbor fixtures
+pass on that prototype. A reentrant key destructor exposed a separate
+counting difference. Preview unlinks an index before destruction and
+leaves the live bit visible until destruction returns, so a recursive
+prune can count the row already being removed. The proposed Runtime 2
+policy unlinks the row completely before retirement and counts each
+actual removal once. The weak-cache change remains isolated pending
+review of that policy and its complete ownership evidence.
+[Isolated weak hash replay](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/complete-paired/report.json)
+· [Recursive native prune](/tmp/scpp-r2-p01-live-weak-cache.BFoenUwn/reenter-two/preview.txt)
 
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
