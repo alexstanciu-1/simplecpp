@@ -4244,7 +4244,7 @@ final class Preparation
 			if (!$node instanceof ast_record_declaration) {
 				throw new diagnostic($marker->source(), $marker->byte_start(), 'json_decode_as requires a concrete data record type');
 			}
-			return $this->decode_binding($node, $contract, $marker, false);
+			return $this->decode_text_binding($call, $node, $contract, $marker);
 		}
 		if (count($call->generic_arguments) !== 1 || count($call->arguments) !== 1) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Use json_decode_as<Record>(text) with one type argument and one text argument');
@@ -4257,13 +4257,24 @@ final class Preparation
 				&& $record->application?->origin->standard_family !== null)) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'json_decode_as requires a concrete data record type');
 		}
+		return $this->decode_text_binding($call, $record->declaration, $contract, $type_site);
+	}
+
+	private function decode_text_binding(ast_call_expression $call, ast_record_declaration $record,
+		json_decoder_contract $contract, ast_node $type_site): runtime_function
+	{
+		$tree = $call->lexical_root()->type_availability->json_text_tree();
+		if ($tree !== null && ($contract === $tree || self::nested_json_fields($record))) {
+			$reader = $this->project_runtime_call($call, $tree->nominal_text);
+			return $this->decode_binding($record, $tree, $type_site, false, $reader, true, true);
+		}
 		if ($contract->nominal_text_error !== null) {
 			throw new diagnostic($call->source(), $call->byte_start(), $contract->nominal_text_error);
 		}
 		$reader = null;
 		$sequences = false;
-		if ($contract->nominal_text !== null && $record->declaration->data_constructor !== null) {
-			$fields = $record->declaration->data_constructor->parameters;
+		if ($contract->nominal_text !== null && $record->data_constructor !== null) {
+			$fields = $record->data_constructor->parameters;
 			$sequences = array_any($fields, static fn($field): bool => self::nominal_json_vector($field->storage_type()));
 			$primitive = array_any($fields, static fn($field): bool => in_array($field->storage_type(),
 				[type_int64::instance(), type_bool::instance()], true));
@@ -4278,7 +4289,7 @@ final class Preparation
 			}
 			$reader = $this->project_runtime_call($call, $target);
 		}
-		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader, $sequences);
+		return $this->decode_binding($record, $contract, $type_site, false, $reader, $sequences);
 	}
 
 	private static function nominal_json_vector(type_definition $type): bool
@@ -4286,13 +4297,24 @@ final class Preparation
 		return in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
 	}
 
+	private static function nested_json_fields(ast_record_declaration $record): bool
+	{
+		return $record->data_constructor !== null && array_any($record->data_constructor->parameters, static function ($field): bool {
+			$input = $field->storage_type();
+			return $input instanceof record_type_definition && !self::nominal_json_vector($input);
+		});
+	}
+
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor,
-		?library_function $nominal_text = null, bool $sequences = false): runtime_function
+		?library_function $nominal_text = null, bool $sequences = false, bool $tree = false): runtime_function
 	{
 		$records = $lists = [];
 		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records,
 			json: true, lists: $lists, nominal_text: $nominal_text !== null);
-		if ($nominal_text !== null) {
+		if ($tree) {
+			$active = $validated = [];
+			self::check_nominal_json_tree($node->definition, $site, $lists, $active, $validated);
+		} elseif ($nominal_text !== null) {
 			$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
 			if ($node->kind !== record_kind::structure || $node->definition->base() !== null || $node->method('__destruct') !== null
 				|| array_any($node->data_constructor->parameters, static fn($field): bool => !in_array($field->storage_type(), $leaves, true)
@@ -4301,7 +4323,36 @@ final class Preparation
 				throw new diagnostic($site->source(), $site->byte_start(), "Installed Runtime 2 JSON structural reading requires supported $kinds data struct inputs");
 			}
 		}
-		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences);
+		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences, $tree);
+	}
+
+	/** The installed tree plan admits finite inline schemas and their ordinary dense vectors. */
+	private static function check_nominal_json_tree(record_type_definition $type, ast_node $site, array $lists,
+		array &$active, array &$validated): void
+	{
+		if (isset($validated[$type->name])) return;
+		$node = $type->declaration;
+		if (isset($active[$type->name]) || $node->kind !== record_kind::structure || $type->base() !== null
+			|| $node->method('__destruct') !== null) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires acyclic inline data structs without authored cleanup');
+		}
+		$active[$type->name] = true;
+		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
+		foreach ($node->data_constructor->parameters as $field) {
+			$input = $field->storage_type();
+			$list = $lists[$input->name] ?? null;
+			$leaf = $list?->element ?? $input;
+			if ($leaf instanceof record_type_definition
+				&& ($list === null || $input->application?->origin->standard_family === 'vector')
+				&& $field->initializer === null) {
+				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated);
+			} elseif (!in_array($leaf, $leaves, true)
+				|| ($list !== null && (!self::nominal_json_vector($input) || $field->initializer !== null))) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported installed JSON tree field: ' . $type->name . '::$' . $field->short_name);
+			}
+		}
+		unset($active[$type->name]);
+		$validated[$type->name] = true;
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -5558,9 +5609,11 @@ final class Preparation
 		if (!($method instanceof ast_function_declaration)) {
 			if ($name === 'decode' && $record instanceof ast_record_declaration && $record->is_data
 				&& ($cursor = $call->lexical_root()->type_availability->json_cursor_decode()) !== null) {
-				$reader = $this->project_runtime_call($call, $cursor);
+				$tree = $call->lexical_root()->type_availability->json_cursor_decode(tree: true);
+				$nested = $tree !== null && self::nested_json_fields($record);
+				$reader = $this->project_runtime_call($call, $nested ? $tree : $cursor);
 				$contract = new json_decoder_contract('', nominal_text: $reader);
-				$this->runtime_call($call, $this->decode_binding($record, $contract, $call, true, $reader, true));
+				$this->runtime_call($call, $this->decode_binding($record, $contract, $call, true, $reader, true, $nested));
 				return true;
 			}
 			if ($name === 'decode' && $record instanceof ast_record_declaration && $record->is_data
@@ -6565,7 +6618,8 @@ final class Preparation
 		}
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
-			if ($nominal_text && self::nominal_json_vector($type) && ($projection = self::structural_collection($type, $site))) {
+			if ($nominal_text && $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
+				&& ($projection = self::structural_collection($type, $site))) {
 				$lists[$type->name] = $projection;
 				$leaf = $projection->element;
 			} else {

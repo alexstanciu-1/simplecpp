@@ -65,6 +65,8 @@ final class type_availability
 	/** @var array<string,array{runtime_function,library_function}> */
 	private array $runtime_json_pull_reader = [];
 	private ?library_function $runtime_json_cursor_decode = null;
+	private ?library_function $runtime_json_cursor_tree = null;
+	private ?json_decoder_contract $runtime_json_text_tree = null;
 	private bool $runtime_json_cursor_source = false;
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
@@ -243,7 +245,7 @@ final class type_availability
 		if ($this->runtime_json === null || !$this->allows($module) || $this->runtime_json_pull_reader) {
 			throw new \RuntimeException('Conflicting Runtime 2 JSON pull reader provider');
 		}
-		[$bindings, $cursor] = Authored_Roles::runtime_json_pull_reader($package);
+		[$bindings, $cursor, $tree, $text_tree] = Authored_Roles::runtime_json_pull_reader($package);
 		$signatures = [];
 		foreach ($bindings as $name => [$source, $target]) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException("Conflicting Runtime 2 JSON pull reader export: $name");
@@ -251,14 +253,25 @@ final class type_availability
 		}
 		if ($cursor !== null) $signatures[] = $cursor->physical_signature();
 		$this->runtime_json_cursor_decode = $cursor;
+		if ($tree !== null) $signatures[] = $tree->physical_signature();
+		$this->runtime_json_cursor_tree = $tree;
+		if ($text_tree !== null) {
+			$signatures[] = $text_tree->physical_signature();
+			$this->runtime_json_text_tree = new json_decoder_contract('', nominal_text: $text_tree);
+		}
 		$this->bind_nominal_headers($module, $package);
 		$this->runtime_json_pull_reader = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	public function json_cursor_decode(): ?library_function
+	public function json_cursor_decode(bool $tree = false): ?library_function
 	{
-		return $this->runtime_json_cursor_decode;
+		return $tree ? $this->runtime_json_cursor_tree : $this->runtime_json_cursor_decode;
+	}
+
+	public function json_text_tree(): ?json_decoder_contract
+	{
+		return $this->runtime_json_text_tree;
 	}
 
 	public function bind_runtime_json_cursor_source(): void
@@ -1795,8 +1808,11 @@ final class type_availability
 		}
 
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
-		if ($flavor === flavor::php && $key === 'func:json_decode_as' && $this->runtime_json_structural !== null) {
-			return $this->runtime_json_structural;
+		if ($key === 'func:json_decode_as') {
+			if ($flavor === flavor::php && $this->runtime_json_structural !== null) return $this->runtime_json_structural;
+			if ($this->runtime_json_text_tree !== null && ($this->general_api || $flavor === flavor::php || $flavor === flavor::cpp)) {
+				return $this->runtime_json_text_tree;
+			}
 		}
 		if ($flavor === flavor::php && $key === 'func:json_structural_error') return $this->runtime_json_structural_error;
 		if (isset($this->runtime_json_decoders[$key]) && ($this->general_api || $flavor === flavor::cpp

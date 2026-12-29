@@ -1,0 +1,32 @@
+data struct Entry {
+    public readonly string $label;
+    public readonly int $value = -17;
+    public vector<int> $samples;
+}
+
+data struct Options {
+    public string $name = "default nested options backed by the heap";
+    public int $limit = 4;
+}
+
+data struct Batch {
+    public readonly Entry $first;
+    public readonly vector<Entry> $entries;
+    public Options $options;
+    public readonly vector<int> $offsets;
+}
+
+function open_batch_reader(string $source, string $file): json_pull_reader {
+    $reader = json_pull_reader_create();
+    take($started, $error, $ok) = $reader->start($source, $file, 128);
+    if (!$ok) { throw $error; }
+    return move($reader);
+}
+
+function decode_batch(const json_pull_reader &$reader): Batch {
+    return Batch::decode($reader);
+}
+
+function decode_batch_text(const string &$text): result<Batch> {
+    return json_decode_as<Batch>($text);
+}

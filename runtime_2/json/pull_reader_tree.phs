@@ -1,0 +1,163 @@
+use json_reader_internal\Reader;
+
+// Each schema field has a kind with a required bit, followed by its child
+// schema start and size (zero for leaves). Each decoded record reserves two
+// span words per field before walking its children. The first is a pool index
+// or child row; the second is a sequence length. Absent collections and child
+// rows retain -1, while scalar slots retain their prepared defaults.
+class CursorDecodeTree {
+    private vector<string> $text;
+    private vector<int> $words;
+    private vector<int> $spans;
+
+    private function read_records(Reader $cursor, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema, int $start, int $size): result<int> {
+        $begin = $cursor->begin(false);
+        if (!is_success($begin)) { return $begin->error(); }
+        // Child rows can themselves append to the word pool. Gather their row
+        // indices locally so the published sequence occupies one contiguous span.
+        $rows vector<int> = [];
+        while (true) {
+            $next = $cursor->next(false);
+            if (!is_success($next)) { return $next->error(); }
+            $present bool = $next;
+            if (!$present) { break; }
+            $child = $this->read_record($cursor, $names, $defaults, $schema, $start, $size);
+            if (!is_success($child)) { return $child->error(); }
+            $row int = $child;
+            $rows[] = $row;
+        }
+        $first = count($this->words);
+        foreach ($rows as $row) { $this->words[] = $row; }
+        return $first;
+    }
+
+    private function read_field(Reader $cursor, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema, int $index, int $slot): result<bool> {
+        $descriptor = 1 + 3 * $index;
+        $kind = $schema[$descriptor] >> 1;
+        if ($kind === 0) {
+            $decoded = $cursor->read_string();
+            if (!is_success($decoded)) { return $decoded->error(); }
+            $string string = $decoded;
+            $this->text[$this->spans[$slot]] = move($string);
+        } elseif ($kind === 1) {
+            $decoded = $cursor->read_boolean();
+            if (!is_success($decoded)) { return $decoded->error(); }
+            $flag bool = $decoded;
+            $this->text[$this->spans[$slot]] = $flag ? "1" : "0";
+        } elseif ($kind === 2) {
+            $decoded = $cursor->read_integer();
+            if (!is_success($decoded)) { return $decoded->error(); }
+            $word int = $decoded;
+            $this->text[$this->spans[$slot]] = (string)$word;
+        } elseif ($kind <= 4) {
+            $integers = $kind === 3;
+            $start = $integers ? count($this->words) : count($this->text);
+            $decoded = append_cursor_sequence($cursor, $integers, $this->text, $this->words);
+            if (!is_success($decoded)) { return $decoded->error(); }
+            $end = $integers ? count($this->words) : count($this->text);
+            $this->spans[$slot] = $start;
+            $this->spans[$slot + 1] = $end - $start;
+        } else {
+            $child_start = $schema[$descriptor + 1];
+            $child_size = $schema[$descriptor + 2];
+            if ($kind === 5) {
+                $child = $this->read_record($cursor, $names, $defaults, $schema, $child_start, $child_size);
+                if (!is_success($child)) { return $child->error(); }
+                $row int = $child;
+                $this->spans[$slot] = $row;
+            } else {
+                $children = $this->read_records($cursor, $names, $defaults, $schema, $child_start, $child_size);
+                if (!is_success($children)) { return $children->error(); }
+                $first int = $children;
+                $this->spans[$slot] = $first;
+                $this->spans[$slot + 1] = count($this->words) - $first;
+            }
+        }
+        return true;
+    }
+
+    private function read_record(Reader $cursor, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema, int $start, int $size): result<int> {
+        if ($start < 0 || $size < 0 || $start > count($names) || $size > count($names) - $start) {
+            return new Exception("invalid cursor tree schema");
+        }
+        $root = $cursor->depth === 0;
+        $begin = $cursor->begin(true);
+        if (!is_success($begin)) { return $begin->error(); }
+        $row = count($this->spans);
+        $seen vector<bool> = [];
+        for ($i = 0; $i < $size; ++$i) {
+            $index = $start + $i;
+            $kind = $schema[1 + 3 * $index] >> 1;
+            if ($kind < 0 || $kind > 6) { return new Exception("invalid cursor tree schema"); }
+            $first = -1;
+            if ($kind <= 2) {
+                $first = count($this->text);
+                $this->text[] = $defaults[$index];
+            }
+            $this->spans[] = $first;
+            $this->spans[] = 0;
+            $seen[] = false;
+        }
+        while (true) {
+            $next = $cursor->next(true);
+            if (!is_success($next)) { return $next->error(); }
+            $present bool = $next;
+            if (!$present) { break; }
+            $name string = $cursor->property_name();
+            $i = 0;
+            while ($i < $size && $name !== $names[$start + $i]) { ++$i; }
+            if ($i === $size) {
+                $message string = "unknown field";
+                $failure = $cursor->reject($message);
+                return $failure->error();
+            }
+            $seen[$i] = true;
+            $field = $this->read_field($cursor, $names, $defaults, $schema, $start + $i, $row + 2 * $i);
+            if (!is_success($field)) { return $field->error(); }
+        }
+        if ($root) {
+            $complete = $cursor->finish_document();
+            if (!is_success($complete)) { return $complete->error(); }
+        }
+        for ($i = 0; $i < $size; ++$i) {
+            $index = $start + $i;
+            if (!$seen[$i] && ($schema[1 + 3 * $index] & 1) !== 0) {
+                $message string = "missing required field: " . $names[$index];
+                $failure = $cursor->reject($message);
+                return $failure->error();
+            }
+        }
+        return $row;
+    }
+
+    public function decode(Reader $cursor, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema): result<scpp_json_cursor_sequence_stage> {
+        $size = count($names);
+        if ($size !== count($defaults) || count($schema) !== 1 + 3 * $size) {
+            return new Exception("invalid cursor tree schema");
+        }
+        $decoded = $this->read_record($cursor, $names, $defaults, $schema, 0, $schema[0]);
+        if (!is_success($decoded)) { return $decoded->error(); }
+        $result scpp_json_cursor_sequence_stage = {text:$this->text,words:$this->words,spans:$this->spans};
+        return move($result);
+    }
+}
+
+export function json_reader_decode_tree(const json_pull_reader &$reader, const vector<string> &$names,
+    const vector<string> &$defaults, const vector<int> &$schema): result<scpp_json_cursor_sequence_stage> {
+    $cursor = json_pull_reader::owner($reader);
+    if ($cursor === null) { return new Exception("JSON reader is not initialized"); }
+    return (new CursorDecodeTree())->decode($cursor, $names, $defaults, $schema);
+}
+
+export function json_reader_decode_text_tree(const string &$input, const vector<string> &$names,
+    const vector<string> &$defaults, const vector<int> &$schema): result<scpp_json_cursor_sequence_stage> {
+    $cursor = new Reader();
+    $file string = "";
+    $started = $cursor->start($input, $file, 128);
+    if (!is_success($started)) { return $started->error(); }
+    return (new CursorDecodeTree())->decode($cursor, $names, $defaults, $schema);
+}

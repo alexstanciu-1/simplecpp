@@ -246,7 +246,8 @@ trait Lowered_Optional_Records
 	private function decode_json_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
 		if ($binding->nominal_text !== null) {
-			$this->decode_json_nominal_record($source, $binding, $result);
+			if ($binding->nominal_tree) $this->decode_json_nominal_tree($source, $binding, $result);
+			else $this->decode_json_nominal_record($source, $binding, $result);
 			return;
 		}
 		$schemas = $drops = $owned_children = $owner_inputs = $inline_inputs = $factories = [];
@@ -353,6 +354,115 @@ trait Lowered_Optional_Records
 		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
 	}
 
+	/** Publish finite cursor schemas through the checked staging archive. */
+	private function decode_json_nominal_tree(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
+	{
+		$reader = $binding->nominal_text;
+		$schemas = [];
+		foreach ($binding->schemas as $type) {
+			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations, source_json: true,
+				lists: $binding->lists, contract: $binding->contract);
+		}
+		$names = $defaults = $offsets = [];
+		$descriptors = [count($schemas[$binding->target->name]->fields)];
+		$this->json_tree_schema($binding->target, $binding->lists, $schemas, $names, $defaults, $descriptors, $offsets);
+		$inputs = [$binding->cursor ? $this->record_source($source->arguments[0])
+			: $this->string_operand($source->arguments[0], $source->conversion(0))];
+		foreach ([$names, $defaults, $descriptors] as $index => $items) {
+			$inputs[] = $this->json_schema_vector($reader->parameters[$index + 1], $items);
+		}
+		$carrier = $reader->return_type_def();
+		$stage = $this->optional_record_storage($carrier, $source);
+		$this->function->define(scalar_opcode::call, $inputs, Scalar_Lowering::library_signature($reader), $stage->storage);
+		$slot = $this->optional_record_parts($result);
+		$this->begin_flow();
+		$this->short_selection($this->optional_record_presence($stage), function () use ($binding, $schemas, $stage, $carrier, $slot) {
+			$pools = [];
+			foreach ($carrier->payload_type->declaration->fields as $name => $field) {
+				$pools[$name] = $this->json_vector_items($this->function->field($stage->payload, $name), $field->storage_type());
+			}
+			$record = $this->record_slot($binding->target);
+			$this->json_tree_record($binding->target, $binding->lists, $schemas, $pools, 0, $record);
+			$this->publish_optional_record($slot, $record);
+		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
+	}
+
+	/** Append a record's contiguous schema row before visiting its child types. */
+	private function json_tree_schema(record_type_definition $type, array $lists, array $schemas,
+		array &$names, array &$defaults, array &$descriptors, array &$offsets): int
+	{
+		if (isset($offsets[$type->name])) return $offsets[$type->name];
+		$start = $offsets[$type->name] = count($names);
+		$fields = $schemas[$type->name]->fields;
+		foreach ($fields as $field) {
+			$names[] = $field->name;
+			$defaults[] = match ($field->reader) {
+				'read_boolean' => $field->default ? '1' : '0',
+				'read_integer' => (string)($field->default ?? 0),
+				default => $field->default ?? '',
+			};
+			$kind = match ($field->reader) {
+				'read_boolean' => 1,
+				'read_integer' => $field->sequence ? 3 : 2,
+				'read_string' => $field->sequence ? 4 : 0,
+				null => $field->sequence ? 6 : 5,
+			};
+			array_push($descriptors, 2 * $kind + (int)$field->required, 0, 0);
+		}
+		foreach ($fields as $index => $field) {
+			if ($field->reader !== null) continue;
+			$input = $type->declaration->fields[$field->name]->storage_type();
+			$child = ($lists[$input->name] ?? null)?->element ?? $input;
+			$offset = 1 + 3 * ($start + $index);
+			$descriptors[$offset + 1] = $this->json_tree_schema($child, $lists, $schemas, $names, $defaults, $descriptors, $offsets);
+			$descriptors[$offset + 2] = count($schemas[$child->name]->fields);
+		}
+		return $start;
+	}
+
+	private function json_tree_record(record_type_definition $type, array $lists, array $schemas, array $pools,
+		int|string $row, scalar_place $record): void
+	{
+		[$spans, $span_buffer] = $pools['spans'];
+		[$text, $text_buffer] = $pools['text'];
+		$values = [];
+		foreach ($schemas[$type->name]->fields as $index => $field) {
+			$input = $type->declaration->fields[$field->name]->storage_type();
+			$offset = $this->function->define(scalar_opcode::add, [$row, 2 * $index]);
+			$first = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', $offset));
+			if ($field->sequence) {
+				$count_offset = $this->function->define(scalar_opcode::add, [$offset, 1]);
+				$count = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', $count_offset));
+				$child = $field->reader === null ? $lists[$input->name]->element : null;
+				$pool = $pools[$field->reader === 'read_string' ? 'text' : 'words'];
+				$values[$field->name] = $this->json_copy_staged_vector($input, $pool, $first, $count,
+					$child === null ? null : function (scalar_place $item) use ($child, $lists, $schemas, $pools): scalar_place {
+						$record = $this->record_slot($child);
+						$this->json_tree_record($child, $lists, $schemas, $pools, $this->function->load($item), $record);
+						return $record;
+					});
+			} elseif ($field->reader === null) {
+				$child = $values[$field->name] = $this->record_slot($input);
+				$read = fn() => $this->json_tree_record($input, $lists, $schemas, $pools, $first, $child);
+				if ($field->required) $read();
+				else {
+					$after_missing = $this->function->define(scalar_opcode::add, [$first, 1]);
+					$missing = $this->function->define(scalar_opcode::is_zero, [$after_missing]);
+					$this->short_selection($missing, fn() => $this->initialize_fields($child, $input, []), $read);
+				}
+			} else {
+				$item = $this->json_vector_element($text, $text_buffer, 'string', $first);
+				if ($field->reader === 'read_string') $values[$field->name] = $item;
+				else {
+					$word = $this->function->place();
+					$this->write_decimal_slot(type_int64::instance(), $item, value_conversion::decimal_text, $word);
+					$values[$field->name] = $this->function->load($word);
+				}
+			}
+		}
+		$this->initialize_fields($record, $type, $values);
+	}
+
 	/** Copy a validated span into an independently owned field vector. */
 	private function json_nominal_vector(scalar_place $stage, record_type_definition $stage_type,
 		record_type_definition $vector, int $field, bool $text): scalar_place
@@ -362,8 +472,16 @@ trait Lowered_Optional_Records
 		$begin = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', 2 * $field));
 		$count = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', 2 * $field + 1));
 		$pool = $text ? 'text' : 'words';
-		$element = $text ? 'string' : 'i64';
-		[$items, $buffer] = $this->json_vector_items($this->function->field($stage, $pool), $fields[$pool]->storage_type());
+		$items = $this->json_vector_items($this->function->field($stage, $pool), $fields[$pool]->storage_type());
+		return $this->json_copy_staged_vector($vector, $items, $begin, $count);
+	}
+
+	/** Copy a checked scalar span or rebuild its ordinary typed record elements. */
+	private function json_copy_staged_vector(record_type_definition $vector, array $pool,
+		int|string $begin, int|string $count, ?\Closure $record = null): scalar_place
+	{
+		[$items, $buffer] = $pool;
+		$element = $buffer->element_type === type_string::instance() ? 'string' : 'i64';
 		$result = $this->record_slot($vector);
 		[$storage, $destination] = $this->json_vector_items($result, $vector);
 		$layout = $this->buffer_layout($destination->element_type);
@@ -378,9 +496,14 @@ trait Lowered_Optional_Records
 		$index = $this->function->load($position);
 		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $body, $end);
 		$this->function->instructions[] = $body;
-		$source = $this->function->define(scalar_opcode::add, [$begin, $index]);
-		$item = $this->json_vector_element($items, $buffer, $element, $source);
-		$this->function->instructions[] = new collection_leaf('append', $storage, input: $item, buffer: $layout);
+		$append = function () use ($begin, $index, $items, $buffer, $element, $record, $storage, $layout) {
+			$source = $this->function->define(scalar_opcode::add, [$begin, $index]);
+			$item = $this->json_vector_element($items, $buffer, $element, $source);
+			if ($record !== null) $item = $record($item);
+			$this->function->instructions[] = new collection_leaf('append', $storage, input: $item, buffer: $layout);
+		};
+		if ($record === null) $append();
+		else $this->scoped($append);
 		$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 		$this->jump($test);
 		$this->function->instructions[] = $end;

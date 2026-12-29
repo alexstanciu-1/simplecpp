@@ -91,7 +91,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON pull reader exports');
 		$reader = Library_Opaque_Record::installed_type('json_pull_reader', $package->nominal_headers);
 		$records = ['json_pull_reader'=>['storage'=>Library_Opaque_Record::STORAGE]];
-		$cursor = null;
+		$cursor = $tree = $text_tree = null;
 		$stage = Library_Inline_Record::JSON_CURSOR_STAGE;
 		if (isset($package->exports['func:json_reader_decode_fields'])) {
 			$records[$stage] = Library_Inline_Record::JSON_STAGE_HEADER;
@@ -101,6 +101,12 @@ final class Authored_Roles
 			if (!isset($package->providers['collections'])) throw $invalid;
 			$cursor = self::verified_export($package, 'json_reader_decode_fields', [$reader, $texts, $texts, $words],
 				['reader', 'names', 'defaults', 'schema'], $result, 15, $invalid);
+			if (isset($package->exports['func:json_reader_decode_tree'])) {
+				$tree = self::verified_export($package, 'json_reader_decode_tree', [$reader, $texts, $texts, $words],
+					['reader', 'names', 'defaults', 'schema'], $result, 15, $invalid);
+				$text_tree = self::verified_export($package, 'json_reader_decode_text_tree',
+					[type_string::instance(), $texts, $texts, $words], ['input', 'names', 'defaults', 'schema'], $result, 15, $invalid);
+			}
 		}
 		if ($reader === null || $package->records !== $records) throw $invalid;
 		$text = type_string::instance();
@@ -128,7 +134,7 @@ final class Authored_Roles
 			'finish_document'=>[[], [], $bool_result, 1],
 			'reject'=>[[$text], ['message'], $bool_result, 3],
 		];
-		if (count($package->exports) !== count($roles) + 1 + (int)($cursor !== null)) throw $invalid;
+		if (count($package->exports) !== count($roles) + 1 + (int)($cursor !== null) + ($tree === null ? 0 : 2)) throw $invalid;
 		foreach ($roles as $method => [$arguments, $labels, $result, $borrows]) {
 			$name = 'json_reader_' . $method;
 			$inputs = [$reader, ...$arguments];
@@ -138,7 +144,7 @@ final class Authored_Roles
 				synchronous_reader: true);
 			$bindings[$name] = [$source, $export];
 		}
-		return [$bindings, $cursor];
+		return [$bindings, $cursor, $tree, $text_tree];
 	}
 
 	/** Verify the document handles, diagnostic output and both parse arities. */

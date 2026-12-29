@@ -1,0 +1,51 @@
+$prior_reader = open_batch_reader('{"first":{"label":"previous heap-backed record field"},"entries":[{"label":"previous entry"}],"offsets":[-7]}',
+    "prior.json");
+$record = decode_batch($prior_reader);
+if ($record->first->label !== "previous heap-backed record field" || $record->first->value !== -17
+    || $record->entries[0]->label !== "previous entry" || $record->offsets[0] !== -7
+    || $record->options->name !== "default nested options backed by the heap" || $record->options->limit !== 4) { return 1; }
+
+$stream = open_batch_reader('[{"entries":[{"label":"managed child label stored in the heap","value":-8,"samples":[23,24]},{"label":"second","samples":[-43]}],"options":{"name":"caller supplied"},"offsets":[],"first":{"label":"a\u0000b"}},true]',
+    "nested.json");
+$alias = $stream;
+$begun bool = $stream->begin_array();
+$selected bool = $alias->next_element();
+$nested = decode_batch($alias);
+$second bool = $stream->next_element();
+$value bool = $stream->read_boolean();
+$closed bool = $alias->next_element();
+$done bool = $stream->finish_document();
+if (!$begun || !$selected || !$second || !$value || $closed || !$done || $nested->first->label !== "a\0b"
+    || $nested->entries[0]->label !== "managed child label stored in the heap" || $nested->entries[0]->value !== -8
+    || $nested->entries[0]->samples[1] !== 24 || $nested->entries[1]->samples[0] !== -43
+    || $nested->entries[1]->label !== "second" || $nested->entries[1]->value !== -17
+    || $nested->options->name !== "caller supplied" || $nested->options->limit !== 4) { return 2; }
+
+$text string = '{"first":{"label":"text-path heap-backed child"},"entries":[{"label":"text child","samples":[37]}],"offsets":[-9]}';
+$decoded = decode_batch_text($text);
+if (!is_success($decoded)) { return 7; }
+$checked Batch = $decoded;
+if ($checked->first->label !== "text-path heap-backed child" || $checked->entries[0]->samples[0] !== 37
+    || $checked->offsets[0] !== -9) { return 8; }
+$bad_text string = '{"first":{"label":"staged text"},"entries":[{"label":false}],"offsets":[]}';
+take($checked, $error, $ok) = decode_batch_text($bad_text);
+if ($ok || $error->get_message() !== ': byte 53 at $["entries"][0]["label"]: expected string'
+    || $checked->first->label !== "text-path heap-backed child" || $checked->entries[0]->samples[0] !== 37) { return 9; }
+
+$args = cli_arguments();
+if (count($args) > 1) {
+    $failed = match ($args[1]) {
+        "field" => open_batch_reader('{"first":{"label":"discarded heap-backed candidate"},"offsets":[],"entries":[{"label":"discarded child"},{"label":false}]}',
+            "bad.json"),
+        "missing" => open_batch_reader('{"first":{},"entries":[],"offsets":[]}', "missing.json"),
+        "unknown" => open_batch_reader('{"first":{"label":"unused","extra":0},"entries":[],"offsets":[]}', "unknown.json"),
+        "duplicate" => open_batch_reader('{"first":{"label":"unused","label":"again"},"entries":[],"offsets":[]}', "duplicate.json"),
+        default => open_batch_reader('{"first":{"label":"unused"},"entries":[],"offsets":[]} false', "trailing.json")
+    };
+    try {
+        try { $record = decode_batch($failed); }
+        finally { echo $record->first->label, "|", $record->entries[0]->label, "|", $record->offsets[0]; }
+    } catch (Exception $error) { echo "unexpected language catch"; }
+    return 3;
+}
+echo "verified";
