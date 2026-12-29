@@ -7,6 +7,8 @@ committed worker code into one checkout before Alpha promotion review. The
 default compiler and runtime selection on the production branch still requires
 its own approval and qualification.
 
+[Current freeze decision and required evidence](#freeze-decision-at-48ccf3c48)
+
 | Area | Joined code | Qualification boundary |
 | --- | --- | --- |
 | Results and generics | Fixed-prefix derived exceptions through existing result layouts and descriptor-driven Integer forwarding | Cross-unit result identity, cleanup order, final release and installed Integer forwarding have focused gates. All five preview Result dispatch modes now pass through the installed launcher in debug and release. A failed PHP scalar Result Elvis preserves the prior destination and skips the fallback. |
@@ -3116,8 +3118,8 @@ The stage attestation matched before and after the replay.
 | Support row | Freeze requirement |
 | --- | --- |
 | E01 | The installed replay passes 18 of 26 observations. The document collection assignment, callable Element declaration, active-case mixed enum range, and `Detail` exception buffer element fail in both modes. Re-run all original Element cases against the joined fixes. |
-| E06 | The installed replay passes 8 of 10 observations. `keep<?Wide>` fails through both detached and source-local shared generics while a concrete `?Wide` call passes. The original `physical_large` client passed ASan and LeakSanitizer in both modes. Verify the remaining original caller after the composed presence-aware lifetime fix. [Reduction](runtime_2_support_evidence.md#e06-nullable-shared-call-on-de880156d) · [Sanitizer evidence](runtime_2_e06_sanitizer_audit.md) |
-| P01 | The original Regex case still rejects its escaping shared struct capture, and the original selector case still requires memberwise transfer. Re-run those sources with pinned Preview references. The full qualification uses a single verified reference for 145 offline cases, with independent hosted observations for Curl, MySQLi, FastCGI, GTK and WebKit. [Regex reduction and native capture instructions](runtime_2_support_evidence.md#complete-p01-native-capture-readiness) |
+| E06 | The installed replay passes 8 of 10 observations. `keep<?Wide>` fails through both detached and source-local shared generics while a concrete `?Wide` call passes. All four passing original clients passed ASan and LeakSanitizer in both modes. Verify the remaining original caller after the composed presence-aware lifetime fix. [Reduction](runtime_2_support_evidence.md#e06-nullable-shared-call-on-de880156d) · [Sanitizer evidence](runtime_2_e06_sanitizer_audit.md) |
+| P01 | The original Regex case still rejects its escaping shared struct capture. The original selector case rejects initialization of a derived class with shared fields and no explicit constructor. Re-run those sources with pinned Preview references. The full qualification uses a single verified reference for 145 offline cases, with independent hosted observations for Curl, MySQLi, FastCGI, GTK and WebKit. [Regex reduction and native capture instructions](runtime_2_support_evidence.md#complete-p01-native-capture-readiness) |
 
 Once those source cases pass, choose one exact candidate and retain the
 following release evidence against its published Core and Wide stages.
@@ -3127,7 +3129,7 @@ following release evidence against its published Core and Wide stages.
 | R01 and R02 | Ordinary installed provider and LLVM 2 selection, source and detached library parity, retained and fresh equivalence, and artifact and compiler-job evidence of no application C++ or fallback. Rehearse selection and rollback using disposable installations and retain executable and manifest identities. [Switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md) |
 | R03 | All required support-matrix rows with their original fixtures. Include the G03/G04 full composition projections and denial inventory and the G05 independent detached publication witness. [Support replay](runtime_2_support_evidence.md#replaying-individual-rows) |
 | R04 | Exact-pin reliability and sanitizer evidence, allocation rollback and retained recovery. Attach the H03 worker and cooperative lifecycle qualifiers to the same installed Wide pin, covering active and sleep waits, denied startup and exactly-once retirement. [H03 inputs](runtime_2_h03_suspension_gaps.md#optional-exact-pin-lifecycle-evidence) |
-| R05 | Checksummed reproducible Core and Wide payloads, ordinary launcher and retained frontend on the extracted SDKs, verified notices, and a fresh receiving host with the required Wide companions and hosted fixtures. [Receiving-host preflight](runtime_2_r05_distribution.md#freeze-preflight-at-299851bb4) |
+| R05 | Checksummed reproducible Core and Wide payloads, ordinary launcher and retained frontend on the extracted SDKs, verified notices, and a fresh receiving host with the required Wide companions and hosted fixtures. [Receiving-host preflight](runtime_2_r05_distribution.md#freeze-preflight-at-299851bb4) · [Current MySQLi service replay](runtime_2_mysqli_lifecycle.md) |
 | RT1 | Reconciled native-service and archive inventory for both profiles, with actual LLVM-only client link maps, ordinary detached ownership, and reverse-import evidence under the selected providers. [Native inventory](rt1_runtime_2_inventory.md) |
 
 Full dev002 qualification stays paused before the freeze. The exact
