@@ -69,14 +69,19 @@ EXPECTED = {
         (1, b'99', b'Segment bounds\n'),
         (1, b'7|99', b'Overlapping read and write segments\n'),
     ),
+    'multiword_union': (
+        (0, b'24:8:8|20:45|45:27', b''),
+        (1, b'24:8:8|20:40|99', b'inactive_union_member\n'),
+        (1, b'24:8:8|20:40|99', b'Overlapping read and write segments\n'),
+    ),
 }
 
 
 def qualify(sdk, work, pin, checkout, archive, clang):
     work.mkdir(parents=True)
     cases = {'grants': {'main.phs': CALLER, 'row.phs': ROW, 'worker.phs': WORKER}}
-    for name in ('storage', 'hash_grants'):
-        directory = 'scalar_union_storage' if name == 'storage' else 'scalar_union_hash'
+    for name, directory in (('storage', 'scalar_union_storage'), ('hash_grants', 'scalar_union_hash'),
+                            ('multiword_union', 'multiword_union')):
         cases[name] = {source.name: source.read_text() for source in sorted((FIXTURE / directory).glob('*.phs'))}
     for name, sources in cases.items():
         app = work / name
@@ -90,9 +95,11 @@ def qualify(sdk, work, pin, checkout, archive, clang):
             generated = app / '.scpp' / mode / 'compiler/generated'
             ir = b'\n'.join(filename.read_bytes() for filename in generated.glob('*.ll'))
             record = b'Reading' if name == 'hash_grants' else b'Row'
-            assert b'%r_' + record + b' = type { i64, [1 x i64] }' in ir
-            assert b'@physical.trivial.16.8 = private constant %physical {i64 16, i64 8,' in ir
-            if name == 'grants':
+            overlay_words = 2 if name == 'multiword_union' else 1
+            stride = (overlay_words + 1) * 8
+            assert b'%%r_%s = type { i64, [%d x i64] }' % (record, overlay_words) in ir
+            assert b'@physical.trivial.%d.8 = private constant %%physical {i64 %d, i64 8,' % (stride, stride) in ir
+            if name in ('grants', 'multiword_union'):
                 assert b'getelementptr %r_Row, ptr %data, i64 %offset' in ir
             for wait in ('active', 'sleep'):
                 for argc, expected in enumerate(EXPECTED[name]):

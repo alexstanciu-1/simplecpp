@@ -1,0 +1,33 @@
+$pair Pair;
+$pair->left = 7;
+$pair->right = 20;
+$row Row;
+$row->pair = $pair;
+$alternate Row;
+$alternate->ok = true;
+$pair->right = 40;
+$last Row;
+$last->pair = $pair;
+$rows vector<Row> = [$row, $alternate, $last];
+$prior vector<int> = [99];
+try {
+    if (cli_argc() === 2) {
+        $prior = parallel { read_row(segment($rows, 1, 1)); };
+    } else if (cli_argc() === 3) {
+        $prior = parallel {
+            write_row(segment($rows, 0, 3));
+            read_row(segment($rows, 2, 1));
+        };
+    } else {
+        $prior = parallel {
+            write_row(segment($rows, 1, 2));
+            read_row(segment($rows, 0, 1));
+        };
+    }
+} finally {
+    $first = $rows[0];
+    $last = $rows[2];
+    echo layout_sizeof(Row), ":", layout_alignof(Row), ":", layout_offsetof(Pair, right),
+         "|", $first->pair->right, ":", $last->pair->right, "|", $prior[0];
+    if (count($prior) > 1) echo ":", $prior[1];
+}

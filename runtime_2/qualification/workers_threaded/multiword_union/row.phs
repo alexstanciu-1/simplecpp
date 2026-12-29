@@ -1,0 +1,9 @@
+data struct Pair {
+    public int $left;
+    public int $right;
+}
+
+union Row {
+    public Pair $pair;
+    public bool $ok;
+}

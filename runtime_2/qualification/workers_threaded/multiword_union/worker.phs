@@ -1,0 +1,9 @@
+function read_row(read_segment<Row> $rows):int {
+    return $rows[0]->pair->left + $rows[0]->pair->right;
+}
+
+function write_row(segment<Row> $rows):int {
+    $last = count($rows) - 1;
+    $rows[$last]->pair->right += 5;
+    return $rows[$last]->pair->right;
+}

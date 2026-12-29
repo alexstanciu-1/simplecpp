@@ -387,7 +387,7 @@ final class Function_Preparation
 						throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
 					}
 					if ($caller_segment && !$parameter_type->is_caller_grant($worker_pool)) {
-						throw new diagnostic($parameter->source(), $parameter->byte_start(), $record_grants
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), $worker_pool
 							? 'Caller job requires a supported vector or hash segment'
 							: 'Caller job requires a vector segment of int');
 					}
