@@ -6,7 +6,7 @@ import re
 import shutil
 import tempfile
 
-from check import run
+from check import installed_worker_links, run
 
 
 WORKERS = """function increment(segment<int> $a): int {$a[0]=$a[0]+1; return $a[0];}
@@ -137,7 +137,8 @@ $cap = VALUE;
     generated = app / '.scpp/debug/compiler/generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_text())
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
-    assert manifest['link_inputs'] == [str(archive)]
+    worker, *_ = installed_worker_links(stage, manifest)
+    assert worker == archive
     consumer = (generated / manifest['sources']['consumer/main.phs']).read_text()
     assert consumer.count('define internal void @submit.segment.batch.') == 2
     assert consumer.count('store { i64, i64 } %result, ptr %context') == 2

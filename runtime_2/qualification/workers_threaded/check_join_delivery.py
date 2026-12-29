@@ -9,7 +9,7 @@ import re
 import shutil
 import tempfile
 
-from check import FIXTURE, instrument, run
+from check import FIXTURE, installed_worker_links, instrument, run
 
 THUNK = re.compile(
     r'(^define internal void @submit\.segment\.batch\.\d+\.job\.(\d+)'
@@ -49,8 +49,7 @@ def patch_host(source):
 
 
 def build_observed(stage, work, manifest, generated, sanitize):
-    archive, = map(Path, manifest['link_inputs'])
-    assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+    archive, *companions = installed_worker_links(stage, manifest)
     members = run(['ar', 't', archive]).stdout.decode().splitlines()
     assert members and all(member.endswith('.o') for member in members)
     publisher = stage / 'worker-probe-build/library-llvm'
@@ -90,7 +89,7 @@ def build_observed(stage, work, manifest, generated, sanitize):
     run(['ar', 'rcs', provider, *provider_objects])
     executable = work / 'observed'
     run(['clang', *flags, '-std=c17', '-Wall', '-Wextra', '-Werror', '-pthread',
-         '-Wl,--wrap=main,--wrap=malloc,--wrap=free', FIXTURE / 'observe_join.c', *app_objects, provider,
+         '-Wl,--wrap=main,--wrap=malloc,--wrap=free', FIXTURE / 'observe_join.c', *app_objects, provider, *companions,
          '-o', executable])
     return executable
 

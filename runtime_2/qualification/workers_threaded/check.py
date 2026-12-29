@@ -22,6 +22,29 @@ def run(args, *, check=True, **options):
     return result
 
 
+def installed_worker_links(stage, manifest):
+    runtime = stage / 'runtime_2'
+    catalog = json.loads((runtime / 'module.json').read_bytes())
+    modules = ['worker-probe']
+    if 'fields' in catalog.get('defaults', []):
+        modules.append('fields')
+    expected = []
+    for name in modules:
+        assert catalog['modules'][name] == name, catalog
+        package = runtime / name
+        publication = json.loads((package / 'module.json').read_bytes())['publication']
+        generation = package / publication
+        interface = (generation / 'interface.json').read_bytes()
+        assert hashlib.sha256(interface).hexdigest() == publication
+        archives = [generation / (digest + '.a') for digest in json.loads(interface)['archives']]
+        assert archives and (name != 'worker-probe' or len(archives) == 1), archives
+        for path in archives:
+            assert hashlib.sha256(path.read_bytes()).hexdigest() == path.stem, path
+        expected.extend(archives)
+    assert list(map(Path, manifest['link_inputs'])) == expected, manifest
+    return expected
+
+
 def emit(stage, work):
     app = work / 'app'
     app.mkdir()
