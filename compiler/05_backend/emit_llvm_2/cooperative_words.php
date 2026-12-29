@@ -90,6 +90,13 @@ IR;
 					. "  store ptr null, ptr %p$index\n";
 				continue;
 			}
+			if ($kind === 'nullable_string') {
+				$slot = $plan->places["p$index"];
+				$ops = $this->nullable_ops($kind);
+				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
+					. "  call void $ops.deliver(ptr %capture.$index, ptr %p$index)\n";
+				continue;
+			}
 			if ($kind === 'string') {
 				$slot = $plan->places["p$index"];
 				$ops = $this->text_ops();
@@ -168,7 +175,7 @@ IR;
 			if ($kind === 'shared') {
 				$inputs .= $this->reset_owner("%p$index", "%release.input.$index");
 			} else {
-				$ops = $this->text_ops();
+				$ops = $kind === 'nullable_string' ? $this->nullable_ops($kind) : $this->text_ops();
 				$inputs .= "  call void $ops.drop(ptr %p$index)\n";
 			}
 		}

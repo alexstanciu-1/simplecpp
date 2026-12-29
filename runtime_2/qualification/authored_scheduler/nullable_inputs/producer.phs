@@ -1,0 +1,15 @@
+async function observe_text(?string $input, bool $fail): string {
+    await async_sleep_ms(1);
+    echo "saved:", $input ?? "absent", "|";
+    try {
+        $input = ($input ?? "fallback") . "!";
+        return $input ?? "impossible";
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", $input ?? "absent", "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_nullable(?string $input, bool $fail): string {
+    return await observe_text($input, $fail);
+}
