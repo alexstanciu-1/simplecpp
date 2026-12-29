@@ -1,0 +1,24 @@
+$strong shared<FrameKeyFields> = new FrameKeyFields();
+$watch = weak($strong);
+if (cli_argc() === 1) {
+    foreach (frame_observer_states($watch) as $state) { echo $state, "|"; }
+    $strong = null;
+    foreach (frame_observer_states($watch) as $state) { echo $state, "|"; }
+    $empty weak<FrameKeyFields>;
+    foreach (frame_observer_states($empty) as $state) { echo $state, "|"; }
+    return 0;
+}
+$cursor = frame_observer_states($watch);
+if (cli_argc() === 2 || cli_argc() === 5) { $strong = null; }
+if (cli_argc() === 4 || cli_argc() === 5) { unset($watch); }
+if (cli_argc() === 5) { echo "unopened|"; return 0; }
+foreach ($cursor as $state) {
+    echo $state, "|";
+    if (cli_argc() === 3) {
+        $strong = null;
+        if ($watch->is_empty() || lock($watch) !== null) { return 1; }
+        echo "expired|";
+        break;
+    }
+}
+return 0;

@@ -858,8 +858,11 @@ final class lowered_generator
 			) && $this->moves_unique_capture($source, $capture);
 		$selects_weak_owner = $kind === builtin_drop::weak && $source instanceof ast_match_expression
 			&& $source->type_def() === $this->yield_type;
-		$owner_condition = $this->contract->shared_field_effects && $source instanceof ast_expression
-			&& $source->type_def() === type_bool::instance() && self::owner_condition($source);
+		$owner_condition = $source instanceof ast_expression && (
+			($this->contract->shared_field_effects && $source->type_def() === type_bool::instance() && self::owner_condition($source))
+			|| ($this->contract->owned_word_capture && $this->contract->capture_types === ['weak']
+				&& self::weak_capture_condition($source, $capture))
+		);
 		$captured_owner_cast = $this->contract->shared_field_effects && $source instanceof ast_object_access_expression
 			&& !$source->test && $kind === builtin_drop::shared && $this->reads_captured_receiver($source->operand, $capture);
 		$interface_capture = $this->contract->owned_word_capture && $this->contract->capture_types === ['shared']
@@ -1776,6 +1779,14 @@ final class lowered_generator
 			if ($captures === ['shared'] && $this->contract->value_type === 'i64'
 				&& $step instanceof generator_operation && $step->captured_method && !$step->signature->void
 				&& $step->signature->output === 'i64' && $this->borrows_shared_capture($step)) continue;
+			if ($captures === ['weak']) {
+				if ($step instanceof generator_jump && !$step->drops) continue;
+				if ($step instanceof generator_test && $step->predicate === 'ne' && $step->right === 0
+					&& ($operation = $step->left) instanceof generator_operation && $operation->owner_condition
+					&& !$operation->signature->void && $operation->signature->output === 'i64'
+					&& $operation->arguments === [null] && $operation->signature->inputs === ['place']
+					&& $operation->signature->parameter_types === ['weak']) continue;
+			}
 			if ($captures === ['unique'] && $step instanceof generator_operation && $step->capture_field_write
 				&& $step->signature->void && $step->arguments === [null]
 				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === ['unique']) continue;
@@ -2335,6 +2346,18 @@ final class lowered_generator
 			else return false;
 		}
 		return $owner && $captured_word && $local_word;
+	}
+
+	/** Distinguish an empty observer from an expired owner using settled weak operations. */
+	private static function weak_capture_condition(ast_expression $source, ?ast_parameter_declaration $capture): bool
+	{
+		$type = $capture?->type_def();
+		if (!$type instanceof weak_record_type_definition) return false;
+		if ($source instanceof ast_ownership_expression && $source->operation === 'lock') $operand = $source->operand;
+		elseif ($source instanceof ast_call_expression && ($binding = $source->runtime_binding()) !== null
+			&& $binding->receiver_method && $binding === $type->runtime_method('is_empty')) $operand = $source->receiver;
+		else return false;
+		return $operand instanceof ast_name_expression && $operand->local_binding() === $capture;
 	}
 
 	private static function shared_frame_local(mixed $slot): bool
