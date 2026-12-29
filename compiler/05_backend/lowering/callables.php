@@ -427,7 +427,8 @@ trait Lowered_Closures
 		if ($contract->inputs === ['value'] && $type->signature->inputs === [type_int64::instance()]
 			&& $type->signature->result === type_int64::instance() && $contract->return_origin === null && $contract->variadic === null
 			&& $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null && $e->parent->initializer === $e
-			&& count($e->captures) === 1 && $e->captures[0]->type_def() === type_int64::instance()) return true;
+			&& ((!$type->has_capture && $e->body instanceof ast_expression)
+				|| (count($e->captures) === 1 && $e->captures[0]->type_def() === type_int64::instance()))) return true;
 		if ($contract->authored_int_pack && $type->signature->result === type_int64::instance() && $contract->return_origin === null
 			&& !$type->has_borrow && $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null
 			&& $e->parent->initializer === $e) {
