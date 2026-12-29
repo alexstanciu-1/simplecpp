@@ -971,6 +971,17 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				if ($statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
+				if ($element instanceof record_type_definition) {
+					$layout = $this->declarations->layout($element, $this->function);
+					if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($statement);
+					$receiver = $this->reference($statement->receiver);
+					$index = $this->value($statement->index);
+					$slot = $this->function->temporary_place($layout->name);
+					// Check the selected writable record before evaluating the replacement.
+					$this->function->instructions[] = new lowered_segment_slot($receiver, $index, false, $slot);
+					$this->function->store($slot, $this->value($statement->value));
+					continue;
+				}
 				if ($element === type_float64::instance() || $element === type_bool::instance()) {
 					$receiver = $this->reference($statement->receiver);
 					$index = $this->value($statement->index);
