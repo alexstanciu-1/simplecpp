@@ -1650,3 +1650,31 @@ original `record_result_fields` and `parallel_numeric` cases. In each
 installed mode, eight JSON and eighteen Numeric traces matched. The
 focused P01 result remains partial for the full corpus and hosted cases.
 [Paired P01 result](/tmp/scpp-r2-frame-projection-joined.9yul_fo9/p01-json-numeric/report.json)
+
+### Captured unique field updates on freshly installed profiles
+
+The composed `10ea0f0f2fbc3ab2dcd8a729f159b173b92cd579` candidate
+includes the three capability commits through `3ce444bdb`. Fresh Core and
+Wide installs select cooperative async and threaded workers and attest
+all 342 compiler inputs. Both pass the unique-update and by-reference
+projection qualifiers in Debug and Release. The unique update uses the
+ordinary checked helper and selects the field destination before the
+right-hand side. Preparation rejects a right-hand side that would consume
+the borrowed owner.
+
+Isolated `202edce5c` matched both frozen Preview backends, including
+retirement after a throwing right-hand side, retained caller output,
+and the invalidating-expression diagnostic. The isolated run passed LLVM
+verification, ASan, UBSan and LeakSanitizer. The unchanged ownership source
+reaches `frame_owner_conditions` at line 803 on the composed stage in
+both modes. The historical keyed-transform qualifier
+passed Core Debug and Release with zero live blocks on its counted
+allocation denials. Wide repeated the 52 JSON and Numeric P01 comparisons
+against the pinned Preview capture. The refreshed E01 and E06 counts
+remain 18 of 26 and 8 of 10, with the same four E01 failures and the
+same `keep<?Wide>` caller-storage failure in both modes. Stage attestations
+were unchanged after replay.
+[Fresh installed evidence](/tmp/scpp-r2-capabilities-unique-joined.SqsjeC5C)
+· [Frozen unique-update comparisons](/tmp/scpp-r2-h02-frame-unique-update.CIxXkEWq)
+· [E06 sanitizer preflight](runtime_2_e06_sanitizer_audit.md)
+· [Disposable switch rehearsal](runtime_2_r01_r02_switch_rehearsal.md)
