@@ -45,11 +45,25 @@ python3 -B runtime_2/qualification/selector_customer/manifest_check.py \
 
 The three cases cover selected member order despite reordered input, omitted fields with model defaults, false and zero, empty scalar and record vectors, nested Town values in sequence order, nested empty strings, embedded NUL and non-ASCII text. Both modes use detached archives without provider sources. The recorded stock publication is `a92e325a8e00315a6468c6f7c87cac6c31b2a33eded133787018038dc7b2777e`, with primary archive `894591210f1610db8bd7de87ed4a6d4a950cd06891cdf2ff5e5077677fde90a4`.
 
-The existing manifest `generator` mechanism already verifies declared inputs, an allowlisted executable and completed output generations. Current library admission stops it before execution with `A library has no executable entry or source generator`. A private SDK copy split that guard to reject the library entry while allowing the existing generator hook. With that one admission experiment, append `--manifest-generator` to the qualification command. Unchanged input reuses the generated directory and selected archive bytes. Editing the selector to `Customer::{Id,Codes}` publishes a distinct normalized plan and consumer output. A rejected edit to `Customer::{Id,Missing}` preserves the previously selected generated directory and archive. Restoring the original bytes returns to the exact original prepared plan and archive pin. The edited archive remains independently consumable. The experiment retains the existing permission model and exercises a caller-provided generator, with a staged SDK identity and all generator scripts as declared inputs.
+Append `--manifest-generator` to qualify the ordinary library root hook.
+The build host allowlists the qualification executable and supplies the
+active SDK's compiler directory. The private generation receipt pins that
+executable, the installed compiler and selected SDK inputs, and the declared
+author and output bytes. The generated plans match the native reference and
+the provider exports the same ordinary checked text and boxed calls.
 
-The scratch manifest publication is `cd9cf85a5ccad9e171f552210228c55896ad8a6143a067d3805afc1fc66ee6c8`, primary archive `d8411fc3021d8e60f8892db9b7485cc36386100ac528b698c184616147b591f4`. The edited selection publishes `ffeca68bfe016bfc33215e5f15594b12d63a8709d6b6b393c15e11ba1e10bf45`. The detached Wide SDK, comparator, reproduction directories and logs for this slice are in `/tmp/scpp-r2-selector-publication.bEeNKtzt`.
+Unchanged input reuses the generated directory and archive bytes. Same-path
+tool and SDK revisions trigger regeneration. A tool that changes SDK metadata
+during generation fails before replacing the generated tree or archive
+selection. Editing the selector to `Customer::{Id,Codes}` publishes a
+distinct plan and consumer output. The rejected `Customer::{Id,Missing}`
+edit preserves both warm artifacts. Restoring the original bytes restores
+the exact original plan and archive pin. Both detached modes run the 27
+decode observations and three encode comparisons.
 
-Allowing the existing manifest generator on library roots is the shortest single-build integration. It requires a decision on library generator admission and an immutable installed generator/SDK receipt to cover compiler inputs in the fingerprint. A convenience SDK command that writes a normal library directory is another option with its own CLI contract. There is no need to change the selector expression or reserve the fixture export names for either path. General selected decode/encode publication and the typed nominal archive admission remain separate decisions.
+The generated library exports no Customer layout. See the
+[nominal projection proposal](../../../specs/planning/runtime_2_selector_nominal_publication.md)
+for the declaration and physical metadata that a typed consumer would need.
 
 ## Nullable shallow invoice projection
 

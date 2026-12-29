@@ -73,7 +73,7 @@ final class Module_Loader
 	/** @param array<string,mixed> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
 		private array $standard_collections = [], private bool $implicit_runtime = true, private ?string $runtime_collections_generation = null,
-		private bool $installed_runtime_defaults = false, private bool $installed_library_fields = false)
+		private bool $installed_runtime_defaults = false, private bool $installed_library_fields = false, private ?string $generator_facts = null)
 	{
 		// An explicit module request may use the target's catalog even without automatic activation.
 		$this->runtime = $runtime ?? ($implicit_runtime ? dirname(__DIR__, 2) . '/runtime' : null);
@@ -98,7 +98,7 @@ final class Module_Loader
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
-		if ($library && (isset($app['entry']) || isset($app['generator']))) throw new \RuntimeException('A library has no executable entry or source generator');
+		if ($library && isset($app['entry'])) throw new \RuntimeException('A library has no executable entry');
 		$runtime = $library || !$this->implicit_runtime ? null : $this->manifest_path($this->runtime);
 		if ($this->installed_runtime_defaults && (!$library || $this->installed_library_fields)
 			&& $this->runtime !== null && is_file($this->runtime . '/module.json')) {
@@ -162,14 +162,17 @@ final class Module_Loader
 		$published_target = null;
 		if (array_key_exists('generator', $app)) {
 			require_once __DIR__ . '/source_generator.php';
-			$generated = Source_Generator::run($definition->root, $app['generator'], $published_target);
+			$generated = Source_Generator::run($definition->root, $app['generator'], $published_target,
+				$library ? fn(): string => $this->generator_sdk($entry) : null);
 		}
 		$definition->sources = array_key_exists('sources', $app)
 			? $this->configured_sources($app['sources'], $definition->type)
 			: $this->sources($this->discover($definition->root, $definition->type), $definition->type);
-		foreach ($generated as $file) {
+		foreach ($generated as $file => $digest) {
 			$flavor = $this->source_flavor($file, $definition->type);
-			if ($flavor !== null) $definition->sources[$file] ??= $flavor;
+			if ($flavor === null) continue;
+			$definition->sources[$file] ??= $flavor;
+			if ($library) $definition->source_digests[$file] = $digest;
 		}
 		ksort($definition->sources, \SORT_STRING);
 		if ($library) {
@@ -236,6 +239,26 @@ final class Module_Loader
 		}
 		if (!$library) $this->write_inventory($session);
 		return $session;
+	}
+
+	/** Pin the selected dependency metadata alongside the installed compiler's files. */
+	private function generator_sdk(string $entry): string
+	{
+		$selected = [];
+		foreach ($this->paths as $name => $manifest) {
+			if ($name === $entry) continue;
+			$selected[$name] = [Project_Changes::digest($manifest)];
+			if (($pin = $this->packages[$name]->providers[$name] ?? null) !== null) {
+				$selected[$name][] = $pin;
+				// Source dependencies have already built and verified their package separately.
+				if ($this->packages[$name]->artifacts) {
+					$receipt = dirname($this->packages[$name]->artifacts[0]) . '/interface.json';
+					if (Project_Changes::digest($receipt) !== $pin) throw new \RuntimeException("Generator library dependency changed: $name");
+				}
+			}
+		}
+		ksort($selected, \SORT_STRING);
+		return Source_Generator::sdk_identity($selected, $this->generator_facts, $this->value_abi, $this->runtime_collections_generation);
 	}
 
 	/** An explicit JSON null selects global emission. Reserve C++ keywords, implementation and runtime names. */

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Qualification generator for an ordinary manifest-published Customer library."""
 
-import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,12 +10,9 @@ import sys
 
 
 def main(request, output):
-    installation = json.loads(Path('sdk.json').read_bytes())
-    compiler = Path(installation['compiler'])
-    for path, digest in installation['files'].items():
-        assert hashlib.sha256((compiler / path).read_bytes()).hexdigest() == digest, path
+    compiler = Path(os.environ['SCPP_SOURCE_GENERATOR_COMPILER'])
     assert set(json.loads(request.read_bytes())) == {
-        'sdk.json', 'selection.phs', 'model/main.phs', 'model/module.json',
+        'selection.phs', 'model/main.phs', 'model/module.json',
         'tools/generate.py', 'tools/generate_encode.py', 'tools/plan.php', 'tools/skip.phs',
     }
     # Prepare a schema-only project so the ordinary library generator does not invoke itself.

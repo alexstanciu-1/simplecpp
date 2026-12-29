@@ -34,7 +34,8 @@ final class Library_Build
 		$collections = $this->config->runtime_2 && ($this->config->runtime_sources || !$explicit)
 			? compilation_session::runtime_collections_generation($explicit) : null;
 		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2, $collections,
-			installed_runtime_defaults: $this->config->runtime_2 && !$explicit, installed_library_fields: $this->installed_library_fields);
+			installed_runtime_defaults: $this->config->runtime_2 && !$explicit, installed_library_fields: $this->installed_library_fields,
+			generator_facts: $this->facts);
 		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
 			$sparse = $loader->runtime_sparse_cursor();

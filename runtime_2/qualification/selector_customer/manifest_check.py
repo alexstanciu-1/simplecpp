@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 from check import EXAMPLE, HERE, RUNTIME_JSON, manifest, run
+from compare import compare
 
 
 ENCODE_CASES = (
@@ -55,8 +56,13 @@ def observe(launcher, work, artifact, oracle):
     assert interface['functions']['fixture_encode_customer']['result'] == 'result<string>'
     assert interface['functions']['fixture_encode_customer']['abi'] == 'ordinary-v2'
     paths = {str(artifact / pin / (digest + '.a')) for digest in interface['archives']}
+    assert hashlib.sha256((artifact / pin / 'interface.json').read_bytes()).hexdigest() == pin
+    assert all(hashlib.sha256(Path(path).read_bytes()).hexdigest() == Path(path).stem for path in paths)
 
     app = consumer(work, artifact)
+    decode = work / 'checked decode'
+    shutil.copytree(app, decode)
+    shutil.copyfile(HERE / 'consumer.phs', decode / 'main.phs')
     for mode in ('debug', 'release'):
         flags = ('--release',) if mode == 'release' else ()
         binary = Path(run(launcher, 'build', app, *flags).decode().strip())
@@ -71,6 +77,8 @@ def observe(launcher, work, artifact, oracle):
             assert run(oracle, 'encode', wire) == expected
             assert run(binary, 'encode', wire) == expected
         assert run(binary, 'decode', '{"Id":7,"Orders":[],"Codes":[]}') == b'{"Id":7,"Codes":[]}'
+        decoded = Path(run(launcher, 'build', decode, *flags).decode().strip())
+        compare(oracle, decoded)
         print(f'{mode} matches native encode from detached {pin}, primary archive {interface["archives"][0]}')
     return pin
 
@@ -117,7 +125,7 @@ def verify(stage, work, oracle, native_plan):
     provider = work / 'provider'
     generator = {
         'executable': 'customer-selector-qualification', 'output_dir': 'generated',
-        'inputs': ['sdk.json', 'selection.phs', 'model/*.phs', 'model/module.json', 'tools/*'],
+        'inputs': ['selection.phs', 'model/*.phs', 'model/module.json', 'tools/*'],
         'outputs': ['decode.phs', 'encode.phs', 'model.phs', 'plan.json'],
     }
     manifest(provider, name='customer_manifest', kind='library', general_api=True, sources=[],
@@ -136,10 +144,6 @@ def verify(stage, work, oracle, native_plan):
     executable = work / 'generator'
     shutil.copyfile(HERE / 'generate_library.py', executable)
     executable.chmod(0o755)
-    compiler = stage / 'compiler'
-    inputs = ('metadata/linux-x86_64.json', 'generated/fundamentals.json', '04_analyze/prepare/selector.php')
-    sdk = {'compiler': str(compiler), 'files': {path: hashlib.sha256((compiler / path).read_bytes()).hexdigest() for path in inputs}}
-    (provider / 'sdk.json').write_text(json.dumps(sdk))
     env = dict(os.environ, SCPP_SOURCE_GENERATORS=json.dumps({generator['executable']: str(executable)}))
     launcher = stage / 'scpp'
 
@@ -151,13 +155,64 @@ def verify(stage, work, oracle, native_plan):
         assert (result.returncode, result.stderr) == (0, b''), result
         return Path(result.stdout.decode().strip())
 
+    denied = subprocess.run([launcher, 'build', provider], capture_output=True, timeout=30,
+                            env=dict(env, SCPP_SOURCE_GENERATORS='{}'))
+    assert denied.returncode and b'Source generator is not installed' in denied.stderr
+    assert not (provider / '.scpp-generations').exists()
     archive = publish()
     generated = provider / 'generated'
+
+    def receipt():
+        state = json.loads((generated.resolve().parent / 'state.json').read_bytes())
+        for path, digest in state['outputs'].items():
+            assert hashlib.sha256((generated / path).read_bytes()).hexdigest() == digest
+        identity = state['provenance']
+        assert identity['generator'] == generator['executable'] and identity['executable'] == str(executable)
+        assert identity['executable_digest'] == hashlib.sha256(executable.read_bytes()).hexdigest()
+        assert identity['inputs']['selection.phs'] == hashlib.sha256(selector.read_bytes()).hexdigest()
+        return state
+
     initial_generation = generated.resolve()
+    initial_state = receipt()
     initial_plan = (generated / 'plan.json').read_bytes()
     assert initial_plan == native_plan.read_bytes()
     initial = archive_state(archive)
     assert publish() == archive and generated.resolve() == initial_generation and archive_state(archive) == initial
+
+    # A same-path tool revision changes generation provenance, even if it emits identical files.
+    tool = executable.read_bytes()
+    executable.write_bytes(tool + b'\n# tool revision\n')
+    assert publish() == archive and generated.resolve() != initial_generation and archive_state(archive) == initial
+    assert receipt()['key'] != initial_state['key']
+    executable.write_bytes(tool)
+    assert publish() == archive and receipt() == initial_state
+
+    # An installer metadata edit must invalidate a warm generator, independent of author inputs.
+    revision = work / 'sdk revision'
+    shutil.copytree(stage, revision, symlinks=True)
+    metadata = revision / 'compiler/generated/inventory.json'
+    metadata.write_bytes(metadata.read_bytes() + b'\n')
+    edited_sdk = subprocess.run([revision / 'scpp', 'build', provider], capture_output=True, timeout=30, env=env)
+    assert (edited_sdk.returncode, edited_sdk.stderr) == (0, b''), edited_sdk
+    assert archive_state(archive) == initial
+    assert receipt()['provenance']['sdk'] != initial_state['provenance']['sdk']
+    selected_revision = generated.resolve()
+    # This disposable tool updates an SDK file after it has emitted its outputs.
+    executable.write_bytes(tool + b'''
+metadata = Path(os.environ['SCPP_SOURCE_GENERATOR_COMPILER']) / 'generated/inventory.json'
+metadata.write_bytes(metadata.read_bytes() + b'\\n')
+''')
+    unsettled = subprocess.run([revision / 'scpp', 'build', provider], capture_output=True, timeout=30, env=env)
+    assert unsettled.returncode and b'Generator inputs changed during execution' in unsettled.stderr, unsettled
+    assert generated.resolve() == selected_revision and archive_state(archive) == initial
+    executable.write_bytes(tool)
+    assert publish() == archive and receipt() == initial_state
+
+    # A stale generated source must be regenerated from the declared inputs.
+    generation = generated.resolve()
+    (generated / 'decode.phs').write_text('broken generated source')
+    assert publish() == archive and generated.resolve() != generation and receipt() == initial_state
+    assert archive_state(archive) == initial
 
     selector.write_text('return Customer::{Id,Codes};\n')
     assert publish() == archive
@@ -177,8 +232,10 @@ def verify(stage, work, oracle, native_plan):
     selector.write_bytes(original)
     assert publish() == archive and (generated / 'plan.json').read_bytes() == initial_plan
     assert archive_state(archive) == initial
+    assert receipt() == initial_state
     artifact = work / 'restored publication'
     shutil.copytree(archive, artifact)
+    (work / 'generation.json').write_text(json.dumps(initial_state, indent=2))
     shutil.rmtree(provider)
     pin = observe(launcher, work, artifact, oracle)
     assert pin != json.loads((edited / 'module.json').read_bytes())['publication']
@@ -186,8 +243,10 @@ def verify(stage, work, oracle, native_plan):
     edited_work = work / 'edited'
     edited_work.mkdir()
     edited_app = consumer(edited_work, edited)
-    binary = Path(run(launcher, 'build', edited_app).decode().strip())
-    assert run(binary, 'encode', ENCODE_CASES[0][0]) == b'{"Id":0,"Codes":[]}'
+    for flags in ((), ('--release',)):
+        binary = Path(run(launcher, 'build', edited_app, *flags).decode().strip())
+        assert run(binary, 'encode', ENCODE_CASES[0][0]) == b'{"Id":0,"Codes":[]}'
+        assert run(binary, 'decode', '{"Id":7,"Orders":[],"Codes":[],"Active":true}') == b'{"Id":7,"Codes":[]}'
     print('Unchanged reuse, selector edit, rejected edit, and exact artifact restoration passed.')
 
 
@@ -197,7 +256,7 @@ if __name__ == '__main__':
     parser.add_argument('work', type=Path)
     parser.add_argument('native_oracle', type=Path)
     parser.add_argument('native_plan', type=Path)
-    parser.add_argument('--manifest-generator', action='store_true', help='exercise the library generator admission experiment')
+    parser.add_argument('--manifest-generator', action='store_true', help='qualify installed library manifest generation')
     args = parser.parse_args()
     check = verify if args.manifest_generator else stock
     check(*(path.resolve() for path in (args.stage, args.work, args.native_oracle, args.native_plan)))

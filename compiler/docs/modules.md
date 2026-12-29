@@ -271,7 +271,7 @@ The [native build host](native_build.md) consumes the published bundle and depen
 
 ## Pre-discovery source generator
 
-An application may name one installed generator in its manifest. The build host
+A root application or source library may name one installed generator in its manifest. The build host
 maps the executable ID to an absolute executable path through the JSON object
 in `SCPP_SOURCE_GENERATORS`, for example `{"openm3.models":"/opt/openm3/modelgen"}`.
 
@@ -300,8 +300,21 @@ the staging directory.
 The compiler fingerprints the executable, configuration, input names and bytes,
 then publishes the complete output directory before collecting sources and
 provider inputs. Declared outputs with source extensions join the application,
-including applications with explicit source lists. Removing a model removes
+including projects with explicit source lists. Removing a model removes
 its source when the generator omits that file from the new generation.
+A library still has no executable entry. Archive dependencies never invoke
+their source generator.
+
+For a library run the compiler sets `SCPP_SOURCE_GENERATOR_COMPILER` to the
+active installation's compiler directory. The private generation state
+records the allowlisted generator ID, executable path and digest, SDK digest,
+and the declared input and output digests. The SDK digest covers the
+compiler and its metadata, target facts and the verified dependency selections.
+List generator-side project inputs in `inputs` and required SDK modules in the
+manifest dependencies. Reuse verifies generation identity and the declared
+output inventory. Preparation checks each generated library source against
+its verified digest. The finished archive keeps its ordinary interface and
+can be consumed after model, generator and generated sources are removed.
 Unchanged builds reuse the published tree. Missing or edited published files
 trigger regeneration. Failed execution or missing required outputs preserve
 the previous tree and stop the build.
