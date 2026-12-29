@@ -615,8 +615,10 @@ final class Llvm2_Target
 	public static function abi(): string
 	{
 		$target = hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
-		// The keyed profile changes row-word meaning while keeping the ordinary slot geometry.
-		if (inline_box_type_definition::has_private_materialized()) {
+		// The profile pins row interpretation and owner history as well as slot geometry.
+		if (inline_box_type_definition::has_private_packed_history()) {
+			$target = hash('sha256', $target . ':boxed-packed-history-proof-v1');
+		} elseif (inline_box_type_definition::has_private_materialized()) {
 			$target = hash('sha256', $target . ':boxed-materialized-proof-v1');
 		} elseif (inline_box_type_definition::has_private_json_probe()) {
 			$target = hash('sha256', $target . ':boxed-json-proof-v1');

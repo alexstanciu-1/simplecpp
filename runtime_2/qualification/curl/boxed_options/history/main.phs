@@ -1,0 +1,31 @@
+function show(const curl_handle &$handle, string $label, mixed $options): void {
+    $accepted = curl_setopt($handle, CURLOPT_HTTPHEADER, $options);
+    $text string = json_encode($options);
+    echo $label,"|",(int)$accepted,"|",curl_errno($handle),"|",curl_error($handle),"|",$text,"\n";
+}
+$handle curl_handle=curl_request_init();
+$fresh mixed=json_decode_mixed("{}");
+$keyed mixed=json_decode_mixed("{\"x\":\"X-Test: prior\"}");
+show($handle,"empty object",$fresh);
+show($handle,"nonempty object",$keyed);
+$keyed_copy=$keyed;
+if (!$keyed_copy->remove("x")) { return 61; }
+show($handle,"removed object",$keyed_copy);
+show($handle,"prior alias",$keyed);
+$fresh[0]="X-Test: dense-object";
+$keyed_copy[0]="X-Test: dense-object";
+show($handle,"dense object",$fresh);
+show($handle,"restored dense object",$keyed_copy);
+$keyed_copy->clear();
+show($handle,"cleared object",$keyed_copy);
+$array mixed=json_decode_mixed("[\"X-Test: array\"]");
+if (!$array->remove(0)) { return 62; }
+show($handle,"removed array",$array);
+$dense mixed=[];
+$dense[0]="X-Test: ordinary";
+show($handle,"dense ordinary",$dense);
+$dense[2]="X-Test: sparse";
+if (!$dense->remove(2)) { return 63; }
+show($handle,"restored ordinary",$dense);
+$numeric mixed=json_decode_mixed("{\"0\":\"X-Test: numeric\"}");
+show($handle,"numeric JSON object",$numeric);

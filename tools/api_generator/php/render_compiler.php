@@ -737,6 +737,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         if ($intrinsics['private_boxed_tables'] ?? false) $inlineBoxes['private_tables'] = true;
         if ($intrinsics['private_boxed_string_keys'] ?? false) $inlineBoxes['private_string_keys'] = true;
         if ($intrinsics['private_boxed_materialized'] ?? false) $inlineBoxes['private_materialized'] = true;
+        if ($intrinsics['private_boxed_packed_history'] ?? false) $inlineBoxes['private_packed_history'] = true;
         if ($intrinsics['private_boxed_json_probe'] ?? false) $inlineBoxes['private_json_probe'] = true;
         $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false,
             $inlineBoxes['owned_text'] ?? false, $inlineBoxes['private_materialized'] ?? false);

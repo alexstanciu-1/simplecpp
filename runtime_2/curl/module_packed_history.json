@@ -1,0 +1,6 @@
+{
+    "name": "runtime-curl",
+    "kind": "library",
+    "general_api": true,
+    "sources": ["lifecycle.phs", "transfer.phs", "information.phs", "options_mixed.phs"]
+}

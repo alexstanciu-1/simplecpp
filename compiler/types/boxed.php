@@ -533,6 +533,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return type_registry::INLINE_BOXED_SCALARS['private_materialized'] ?? false;
 	}
 
+	public static function has_private_packed_history(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_packed_history'] ?? false;
+	}
+
 	public static function has_cpp_js_tables(flavor $flavor): bool
 	{
 		return self::has_private_materialized() && in_array($flavor, [flavor::cpp, flavor::js], true);

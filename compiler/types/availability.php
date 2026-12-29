@@ -758,6 +758,11 @@ final class type_availability
 			'func:curl_capture_drop' => new runtime_function('curl_capture_drop', [$word], type_void::instance(), 'curl.capture_drop', '',
 				service_name: $service),
 		];
+		if (inline_box_type_definition::has_private_packed_history()) {
+			$this->runtime_curl_engine['func:curl_option_is_packed'] = new runtime_function('curl_option_is_packed',
+				[type_mixed::instance()], type_bool::instance(), 'boxed.is_packed', '', const_reference_mask: 1,
+				borrowed_local: 0, service_name: library_value::BOXED_SERVICE);
+		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
 	}
 

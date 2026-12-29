@@ -20,7 +20,7 @@ class CurlLifecycleState {
         $this->message = "";
     }
 
-    private function record_failure(int $code, const string &$message): void {
+    public function record_failure(int $code, const string &$message): void {
         $this->code = $code;
         $this->message = $message;
         $this->response = null;

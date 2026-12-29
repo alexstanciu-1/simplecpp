@@ -579,6 +579,19 @@ IR;
 		}
 
 		switch ($step->operation) {
+			case 'boxed.is_packed':
+				if (!inline_box_type_definition::has_private_packed_history() || count($step->arguments) !== 1
+					|| $step->result?->type !== 'i64') throw new \LogicException('Unqualified Runtime 2 packed history observation');
+				$this->private_boxed_tables();
+				$marker = $this->owner_key('boxed_table', 'materialized');
+				$out = self::operand($step->result);
+				return "  $id.value = load %boxed.value, ptr $slot\n"
+					. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.value)\n"
+					. "  $id.present = icmp ne ptr $id.owner, null\n"
+					. "  $id.materialized = call i1 @owner.includes(ptr $id.owner, ptr $marker)\n"
+					. "  $id.unmarked = xor i1 $id.materialized, true\n"
+					. "  $id.packed = and i1 $id.present, $id.unmarked\n"
+					. "  $id.word = zext i1 $id.packed to i64\n  store i64 $id.word, ptr $out\n";
 			case 'boxed.has':
 			case 'boxed.remove':
 				return $this->private_boxed_keyed_boolean($step, $id);
@@ -1178,6 +1191,8 @@ IR;
 		$view = $this->key_view('canonical');
 		$memmove = '@llvm.memmove.p0.p0.i64';
 		$this->globals['memmove'] ??= "declare void $memmove(ptr, ptr, i64, i1 immarg)\n";
+		// A decoded object keeps its JSON tag while its owner records intrinsic packed history.
+		$materializable = inline_box_type_definition::has_private_packed_history() ? 'icmp ne i64 %shape, 1' : 'icmp eq i64 %shape, 0';
 		$helpers = <<<IR
 @boxed.materialized.members = private constant [2 x ptr] [ptr $marker, ptr null]
 @boxed.materialized = private constant %owner_descriptor {ptr @boxed.finish, ptr @boxed.materialized.members, ptr null}
@@ -1329,8 +1344,8 @@ move.keyed:
 commit:
   %size.slot = getelementptr %boxed.table, ptr %table, i32 0, i32 1
   store i64 %new.size, ptr %size.slot
-  %ordinary = icmp eq i64 %shape, 0
-  call void @boxed.mark.materialized(ptr %retained, i1 %ordinary)
+  %materializable = $materializable
+  call void @boxed.mark.materialized(ptr %retained, i1 %materializable)
   br i1 %detach, label %publish, label %done
 publish:
   call void @boxed.publish(ptr %slot, ptr %retained, i64 %shape)
@@ -1357,8 +1372,8 @@ IR;
   %dense.key = and i1 %same.index, %int.key
   %keyed = xor i1 %dense.key, true
   %new.keyed = and i1 %insert, %keyed
-  %ordinary = icmp eq i64 %shape, 0
-  %new.materialized = and i1 %ordinary, %new.keyed
+  %materializable = $materializable
+  %new.materialized = and i1 %materializable, %new.keyed
   %is.materialized = or i1 %known, %new.materialized
   %has.replacement = icmp ne ptr %replacement, null
   %committed.owner = select i1 %has.replacement, ptr %replacement, ptr %owner

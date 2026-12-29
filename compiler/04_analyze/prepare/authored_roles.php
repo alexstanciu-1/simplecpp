@@ -750,7 +750,8 @@ final class Authored_Roles
 		$handle = Library_Opaque_Record::installed_type('curl_handle', $package->nominal_headers);
 		$services = ['canonical-string', 'authored-result-record', 'authored-false-inline-record', 'curl-lifecycle-companion'];
 		$exports = count($package->exports);
-		$information = $exports === 24 && inline_box_type_definition::has_private_materialized();
+		$mixed_option = $exports === 25 && inline_box_type_definition::has_private_packed_history();
+		$information = $mixed_option || ($exports === 24 && inline_box_type_definition::has_private_materialized());
 		$records = ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]];
 		if ($exports >= 15) {
 			$records['curl_response'] = ['storage'=>Library_Inline_Record::MANAGED_STORAGE, 'fields'=>[
@@ -797,7 +798,8 @@ final class Authored_Roles
 		foreach (['curl_request_setopt'=>['option_', $checked, false], 'curl_setopt'=>['option_php_', $bool, true]]
 			as $name => [$prefix, $result, $php]) {
 			$variants = $targets = [];
-			foreach ($options as $suffix => $type) {
+			$selected = $php && $mixed_option ? $options + ['mixed'=>library_value::mixed_box->canonical(true)] : $options;
+			foreach ($selected as $suffix => $type) {
 				$inputs = [$handle, $integer, $type];
 				$mask = $type === $text || $type === $headers ? 5 : 1;
 				$export = self::verified_export($package, $prefix . $suffix, $inputs, ['handle', 'option', 'value'], $result, $mask, $invalid);

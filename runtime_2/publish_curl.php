@@ -34,7 +34,11 @@ try {
 	$output = dirname($catalog) . '/curl';
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
-	$manifest = __DIR__ . '/curl/' . (inline_box_type_definition::has_private_materialized() ? 'module_v5.json' : 'module.json');
+	$manifest = __DIR__ . '/curl/' . match (true) {
+		inline_box_type_definition::has_private_packed_history() => 'module_packed_history.json',
+		inline_box_type_definition::has_private_materialized() => 'module_v5.json',
+		default => 'module.json',
+	};
 	$config->bind_sdk($facts, $prepared);
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $host_ir, $manifest) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);

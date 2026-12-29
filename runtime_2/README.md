@@ -974,8 +974,11 @@ fixed linker policy as the strtotime math library. When the SDK already uses
 The general query returns `result<mixed>`. PHP returns a boxed integer or
 string, the ordered table when the selector is omitted, or false on error.
 The queries read the shared cached response. An invalid query clears the
-cache and records its diagnostic for all aliases. Stock curl packages keep
-their typed surface. Boxed option dispatch remains a separate slice.
+cache and records its diagnostic for all aliases. The separate opt-in
+`private-boxed-packed-history-proof-v1` SDK also admits the mixed PHP
+`curl_setopt` overload. It dispatches boxed strings, integers, Booleans and
+packed header lists through the typed setters. Use archives published for
+the selected SDK's canonical value ABI.
 
 Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
 a fresh staged SDK and a new work directory. Its optional native executable
@@ -993,3 +996,5 @@ order, replacement, clearing and allocation rollback with the native preview.
 invalidation and prior archive selection.
 `runtime_2/qualification/curl/boxed_information/check.py` compares the v5
 roles through the installed launcher and a detached ordinary archive.
+`runtime_2/qualification/curl/boxed_options/check.py` compares the packed-history
+profile's mixed dispatch and exercises the archive compatibility boundary.
