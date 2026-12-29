@@ -2133,3 +2133,27 @@ A complete fix must cover the nullary call and owned environment lifetime
 in addition to admitting the container slots. The diagnostic grant was
 used only in the temporary SDK.
 [Debug and Release observations](/tmp/scpp-r2-e01-callable.jZ6rnHNu/final-results.json)
+
+### E01 active-case managed enum ranges on `3fda0f577`
+
+The byte-identical `enums.phs` still fails at the `attach` parameter
+`buffer<Reading,2>` in installed Core Debug and Release. Minimal fixed and
+heap buffers and the installed authored hash all give the same missing
+active-case range lifetime diagnostic. A direct `Reading::Pair` local
+retains its receiver after the source owner leaves scope, reads the
+receiver's value, and destroys it exactly once when replaced by `Idle`.
+The direct trace is `43[D]` in both modes.
+
+Scalar payload ranges pass growth, replacement and readback. The existing
+single text-slot plan also passes growth, copy, replacement and reset with
+heap-backed text, one empty case and two single-string cases. An additional
+empty case rejects, as do an integer case mixed with a string case and a
+single owner case. The common range check explicitly limits managed enum
+admission to the qualified text-slot shape. General range support requires
+lifetime operations that follow each active case's settled layout, including
+owner release and independent copies across replacement and growth.
+
+All ten original and reduced cases agree in Debug and Release. The six
+successful manifests use LLVM alone. The 342-input Core stage and package
+receipts match before and after the replay.
+[Installed observations](/tmp/scpp-r2-e01-enum.RAcitFvb/results.json)
