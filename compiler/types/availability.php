@@ -1080,6 +1080,17 @@ final class type_availability
 			&& $this->authored_export($source, count($call->arguments) + 1) === $call->runtime_binding();
 	}
 
+	/** The verified installed immediate execute borrows its statement for this call. */
+	public function mysqli_immediate_observation(ast_call_expression $call, ast_name_expression $statement): bool
+	{
+		if (!isset($this->runtime_mysqli['@retained-probe'], $this->runtime_mysqli['db_execute']) || !$call->library_alias
+			|| $call->receiver !== null || $call instanceof ast_named_call || ($call->arguments[0] ?? null) !== $statement) return false;
+		[$source, $exports] = $this->runtime_mysqli['db_execute'];
+		$export = $exports[3];
+		return $source->synchronous_reader && !$source->retains_receiver && $export->is_const_reference(0)
+			&& $export === $call->runtime_binding() && $statement->member_type() === $source->parameters[0];
+	}
+
 	/** Publish verified curl lifecycle roles from the selected ordinary archive. */
 	public function bind_runtime_curl(library_package $package): void
 	{

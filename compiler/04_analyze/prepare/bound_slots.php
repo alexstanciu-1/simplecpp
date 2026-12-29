@@ -114,9 +114,12 @@ final class Bound_Slots
 	/** A prepared observation consumes the state or reads an independent runtime value. */
 	private static function observes(ast_node $use, ast_name_expression $read): bool
 	{
-		if ($use instanceof ast_call_expression) return $use->receiver === $read
-			&& ($use->runtime_binding()?->retains_receiver === false
-				|| $use->root()->type_availability->mysqli_retained_observation($use, $use->name, 'method'));
+		if ($use instanceof ast_call_expression) {
+			$availability = $use->root()->type_availability;
+			if ($use->receiver === $read) return $use->runtime_binding()?->retains_receiver === false
+				|| $availability->mysqli_retained_observation($use, $use->name, 'method');
+			return $availability->mysqli_immediate_observation($use, $read);
+		}
 		if ($use instanceof ast_field_expression && $use->receiver === $read
 			&& ($read->member_type() instanceof runtime_field_type
 				|| ($use->archive_read !== null
