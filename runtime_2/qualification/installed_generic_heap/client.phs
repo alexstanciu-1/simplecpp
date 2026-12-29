@@ -1,0 +1,16 @@
+struct Large { public buffer<string,85> $left; public string $tail; public buffer<string,85> $right; }
+function input_of(const Large &$value): Large { echo "S"; return $value; }
+$target Large;
+$target->left->construct_next("previous managed value longer than inline");
+$input Large;
+$input->left->construct_next("incoming managed value longer than inline");
+$input->left->construct_next("second incoming managed value longer than inline");
+$input->tail="original tail longer than the inline limit";
+$input->right->construct_next("separate right payload longer than inline");
+try {
+    echo "A";
+    $target=deep_copy<Large>(input_of($input));
+    echo "B";
+} finally { echo "F|",$target->left->initialized_count(),"|",$input->left->initialized_count(); }
+$input->left->clear(); $input->right->clear(); $input->tail="";
+echo "|",layout_sizeof(Large),"|",$target->left->read_initialized(1),"|",$target->tail,"|",$target->right->read_initialized(0),"|",deep_copy<int>(42);

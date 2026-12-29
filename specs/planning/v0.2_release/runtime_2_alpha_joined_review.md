@@ -1746,6 +1746,43 @@ and Release. The unchanged Core/filesystem composite now reports missing
 collection filter and scalar text operations after preparing the stamp cast.
 [Stamp cast qualifier](../../../runtime_2/qualification/filesystem_stamp_cast/check.py)
 
+On `8c9675ed7`, an omitted cap on a fixed R04 batch uses the same available
+pool capacity lookup as repeated batches. Installed Debug and Release match
+native preview in both wait policies at reported CPU counts four, one and
+unavailable. The mixed record-vector and text-key record-hash witness
+observes the background worker counts and joins. Bounds or exclusive alias
+rejection starts zero workers and preserves the previous result and rows.
+[Range capacity qualifier](../../../runtime_2/qualification/workers_threaded/check_range_capacity.py)
+
+On `aa1d9e5dc`, PHP `str_decrement` uses an authored optional fields role.
+Installed modes match both native previews on counted long diagnostics,
+short and mixed-case values, ordered effects and retained output in
+`finally`. The packed publication
+`4387dc90fe34d9b6e9d206509016836d2af165e4c28f8dc5030482f7ae6afb5c`
+passes both decrement and hex decoding after source detachment.
+[Decrement qualifier](../../../runtime_2/qualification/fields/decrement_check.py)
+
+On `97e905e6d`, canonical scalar array, sequence, collection and keyed filters
+reuse checked traversal and staged results. PHP truth and key retention,
+inline and named predicates, observation order and failed assignment match
+the native fixture in installed Debug and Release. The worker checked all
+56 allocation denials with zero live blocks. The unchanged Core fixture now
+reaches `sequence_map`, HTML escaping, UTF-8 validation and the byte predicate
+search. Owned predicate values, fixed arrays and boxed filters need separate
+coverage.
+[Typed filter qualifier](../../../runtime_2/qualification/typed_filters/check.py)
+
+The packed SDK at `97e905e6d` also builds and relocates an ordinary shared
+`Element` producer with publication
+`b2b628e030f106a7cf312d1107c48df183548d505c046bf2d269963407855ab9`.
+The consumer copies a 4,120-byte managed record and a scalar through the
+same shared body. The copied record survives clearing the original. Each
+installed mode passes 42 instrumented allocation denials, with 31 prior
+destinations observed through `finally` and zero live acquisitions. The
+link manifests show detached archives and zero application C++ inputs or
+fallback bindings.
+[Installed heap staging qualifier](../../../runtime_2/qualification/installed_generic_heap/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
