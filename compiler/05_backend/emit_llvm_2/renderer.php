@@ -366,7 +366,7 @@ final class Llvm2_Renderer
 			$slot = $record?->providers[$descriptor][0] ?? null;
 			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
 			$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
-			$groups[$backing][$name] = [isset($record->limits[$slot]) ? $descriptor : null,
+			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
 				max(Generic_Capabilities::SLOT_BYTES, $limit)];
 		}
 		$text = '';

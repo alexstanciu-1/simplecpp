@@ -127,15 +127,23 @@ final class record_projection
 			if (isset($this->providers['init'])) $this->limits = array_fill_keys(array_keys($this->snapshots), Generic_Capabilities::SLOT_BYTES);
 			return;
 		}
-		$count = array_sum($this->snapshots);
+		$dynamic = array_filter($this->snapshots, fn(int|string $slot): bool => !$this->fixed_equality_slot($slot), ARRAY_FILTER_USE_KEY);
+		if (!$dynamic) return;
+		$count = array_sum($dynamic);
 		$fixed = max(0, $places - $count) * Generic_Capabilities::SLOT_BYTES;
 		$limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
-		foreach ($this->snapshots as $slot => $_) $this->limits[$slot] = $limit;
+		foreach ($dynamic as $slot => $_) $this->limits[$slot] = $limit;
+	}
+
+	/** Concrete equality projections verify the size and alignment of a fixed snapshot in supplies(). */
+	private function fixed_equality_slot(int|string $slot): bool
+	{
+		return isset($this->providers["eq$slot"]);
 	}
 
 	public function local_limit(int|string $slot): int
 	{
-		if (self::fixed_provider($slot)) return Generic_Capabilities::SLOT_BYTES;
+		if (self::fixed_provider($slot) || $this->fixed_equality_slot($slot)) return Generic_Capabilities::SLOT_BYTES;
 		return $this->fixed_widths[$slot] ?? $this->limits[$slot] ?? Generic_Capabilities::SLOT_BYTES;
 	}
 
@@ -421,6 +429,7 @@ final class record_projection
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
+				if ($kind === generic_projection::equality && !Physical_Storage::fits_snapshot($type)) return false;
 			} elseif (!Element_Provider::projected($type, (isset($this->providers["layout$slot"]) || isset($this->providers["inline_layout$slot"])))) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
