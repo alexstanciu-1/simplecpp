@@ -18,14 +18,14 @@ class FcgiListener {
     public function open(const string &$path, int $limit): void {
         $length = strlen($path);
         if ($limit < 0 || $length === 0 || $length >= 108 || (int)$path[0] !== 47 || str_contains($path, "\0")) {
-            throw new Exception("invalid FastCGI socket path or body limit");
+            fcgi_fail_listen_input();
         }
         $this->path = $path;
         $this->limit = $limit;
         $device = 0;
         $inode = 0;
         $fd = fcgi_host_listen($this->path, $device, $inode);
-        if ($fd < 0) { throw new Exception("FastCGI listen failed"); }
+        if ($fd < 0) { fcgi_fail_listen_host(); }
         $this->device = $device;
         $this->inode = $inode;
         $this->descriptor = $fd;
@@ -33,16 +33,16 @@ class FcgiListener {
 
     public function wait(int $idle_ms): bool {
         if ($this->busy || $this->descriptor < 0 || $idle_ms < 0 || $idle_ms > 2147483647) {
-            throw new Exception("invalid FastCGI accept state or timeout");
+            fcgi_fail_accept_input();
         }
         $ready = fcgi_host_ready($this->descriptor, $idle_ms);
-        if ($ready < 0) { throw new Exception("FastCGI listener unavailable"); }
+        if ($ready < 0) { fcgi_fail_listener_unavailable(); }
         return $ready > 0;
     }
 
     public function accept(): int {
         $request = fcgi_host_accept($this->descriptor);
-        if ($request === 0) { throw new Exception("FastCGI accept failed"); }
+        if ($request === 0) { fcgi_fail_accept_host(); }
         $this->busy = true;
         return $request;
     }
@@ -50,7 +50,7 @@ class FcgiListener {
     public function release_exchange(): void { $this->busy = false; }
 
     public function close(): void {
-        if ($this->busy) { throw new Exception("FastCGI listener has an active exchange"); }
+        if ($this->busy) { fcgi_fail_listener_busy(); }
         $this->close_idle();
     }
 
@@ -86,7 +86,7 @@ class FcgiExchange {
             $remaining = $listener->limit;
             while (true) {
                 $size = fcgi_host_read($this->token);
-                if ($size < 0) { throw new Exception("FastCGI request read failed"); }
+                if ($size < 0) { fcgi_fail_request_read(); }
                 if ($size === 0) { break; }
                 if ($size > $remaining) { $oversized = true; }
                 if (!$oversized) {
@@ -151,7 +151,7 @@ class FcgiExchange {
         } finally {
             $this->finish();
         }
-        if (!$written) { throw new Exception("FastCGI response write failed"); }
+        if (!$written) { fcgi_fail_response_write(); }
     }
 
     public function abandon(): void {
@@ -160,7 +160,7 @@ class FcgiExchange {
     }
 
     private function require_active(): void {
-        if ($this->token === 0) { throw new Exception("FastCGI exchange has finished"); }
+        if ($this->token === 0) { fcgi_fail_exchange_retired(); }
     }
 
     private function finish(): void {
@@ -200,7 +200,7 @@ struct fcgi_exchange {
     public function adopt(FcgiExchange $owner): void { $this->state = $owner; }
     public static function owner(const fcgi_exchange &$exchange): FcgiExchange {
         $owner = $exchange->state;
-        if ($owner === null) { throw new Exception("FastCGI exchange has finished"); }
+        if ($owner === null) { fcgi_fail_exchange_retired(); }
         return $owner;
     }
 }
@@ -215,7 +215,7 @@ export function fcgi_listen(const string &$path, int $max_body_bytes): fcgi_list
 
 export function fcgi_accept(const fcgi_listener &$listener, int $idle_ms): ?fcgi_exchange {
     $state = fcgi_listener::owner($listener);
-    if ($state === null) { throw new Exception("invalid FastCGI accept state or timeout"); }
+    if ($state === null) { fcgi_fail_accept_input(); }
     if (!$state->wait($idle_ms)) { return null; }
     $owner = new FcgiExchange();
     if (!$owner->capture($state)) { return null; }

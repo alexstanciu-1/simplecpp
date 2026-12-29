@@ -1,0 +1,40 @@
+function fail(const string &$mode, const string &$path): void {
+    if ($mode === "relative") {
+        fcgi_listen("relative.sock", 4);
+        return;
+    }
+    if ($mode === "source") { throw new Exception("application failure"); }
+    $listener = fcgi_listen($path, 4);
+    try {
+        $pending = fcgi_accept($listener, 3000);
+        if (!isset($pending)) { throw new Exception("expected an exchange"); }
+        $exchange fcgi_exchange = $pending;
+        $alias = $exchange;
+        if ($mode === "retired") {
+            fcgi_abandon($exchange);
+            fcgi_request_read($alias);
+        } elseif ($mode === "busy") {
+            $listener_alias = $listener;
+            fcgi_close($listener_alias);
+        } elseif ($mode === "status") {
+            fcgi_reply($alias, 199, "body");
+        } else {
+            fcgi_reply($alias, 201, "body");
+        }
+    } finally {
+        fcgi_close($listener);
+        echo "closed|";
+    }
+}
+
+$args = cli_arguments();
+$mode = $args[1];
+$path = $args[2];
+try {
+    fail($mode, $path);
+    echo "returned|";
+} catch (Exception $failure) {
+    echo "caught:", $failure->get_message(), "|";
+} finally {
+    echo "finally";
+}

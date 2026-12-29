@@ -674,6 +674,11 @@ final class type_availability
 				reference_mask: $write, const_reference_mask: $borrow, synchronous_reader: true,
 				fresh_owner: $result === $text, service_name: Runtime_Requirements::FCGI_HOST);
 		}
+		foreach (Runtime_Requirements::FCGI_FAILURES as $role => $_) {
+			$name = "fcgi_fail_$role";
+			$this->runtime_fcgi_host["func:$name"] = new runtime_function($name, [], type_never::instance(),
+				"fcgi.fail_$role", '', service_name: Runtime_Requirements::FCGI_HOST);
+		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|' . Runtime_Requirements::FCGI_HOST);
 	}
 

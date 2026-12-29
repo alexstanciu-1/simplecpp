@@ -13,6 +13,22 @@ final class Runtime_Requirements
 	public const string IO_STDIO = 'io-standard-streams-v1';
 	public const string IO_UNIX = 'io-unix-endpoints-v1';
 	public const string FCGI_HOST = 'fcgi-host-v1';
+	public const array FCGI_FAILURES = [
+		'listen_input'=>['invalid FastCGI socket path or body limit', 320],
+		'listen_host'=>['FastCGI listen failed', 321],
+		'accept_input'=>['invalid FastCGI accept state or timeout', 322],
+		'listener_unavailable'=>['FastCGI listener unavailable', 323],
+		'accept_host'=>['FastCGI accept failed', 324],
+		'listener_busy'=>['FastCGI listener has an active exchange', 325],
+		'request_read'=>['FastCGI request read failed', 326],
+		'response_write'=>['FastCGI response write failed', 327],
+		'exchange_retired'=>['FastCGI exchange has finished', 328],
+		'header_name'=>['invalid FastCGI response header name', 329],
+		'header_reserved'=>['reserved or empty FastCGI response header', 330],
+		'header_value'=>['invalid FastCGI response header value', 331],
+		'header_content_type'=>['duplicate FastCGI content type', 332],
+		'response_status'=>['invalid FastCGI response status', 333],
+	];
 	public const string UI_GTK = 'ui-gtk3-v1';
 	public const string WEBVIEW_HOST = 'webview-host-v1';
 	public const string PROCESS_SHELL = 'process-shell-pipe-v1';

@@ -9,6 +9,12 @@ trait Llvm2_Fcgi
 	private function fcgi(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('fcgi.'));
+		if (str_starts_with($role, 'fail_')) {
+			[$message, $code] = Runtime_Requirements::FCGI_FAILURES[substr($role, strlen('fail_'))]
+				?? throw new \LogicException('Unknown FastCGI failure');
+			if ($step->arguments || $step->result !== null) throw new \LogicException('Invalid FastCGI failure boundary');
+			return $this->guard('false', $message, $code);
+		}
 		[$modes, $output] = match ($role) {
 			'listen' => [['cstr', 'int_ref', 'int_ref'], 'i64'],
 			'close' => [['int', 'cstr', 'int', 'int'], null],
