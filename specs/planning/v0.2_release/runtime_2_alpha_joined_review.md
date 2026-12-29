@@ -2738,6 +2738,30 @@ fields archive, before building the observation executable.
 [Startup qualifier](../../../runtime_2/qualification/workers_threaded/check_batch.py) ·
 [After-join qualifier](../../../runtime_2/qualification/workers_threaded/check_join_delivery.py)
 
+### R01 carriers and R04 waits on `c8b76ce74`
+
+A fresh Core stage verified all 340 compiler and generator inputs. In
+Debug and Release, the ordinary launcher passed six carrier and unwind
+fixtures, all 37 nullable-place outcomes, and the protected record-return
+cases. The installed delivery checks also passed eight managed scenarios,
+six heap-backed result cases, eight nullable-text cases, and three
+synchronous `finally` controls in each mode. The LLVM verifier accepted
+the emitted task units. The link examiner accounted for both the verified
+cooperative archive and the default fields archive selected by this
+packed profile. The scheduler publication remained
+`3646a83014d09add3bb0ef2ac51f0320f22f3f52cb20b6655f1b373a9dc125b2`.
+
+Interrupted waits matched the preview behavior. Permanent host wait
+failures followed the previously approved checked Runtime 2 path. The
+witness observed the caller's `finally`, including a nested wait failure,
+and preserved the original heap-backed text destination when canceling a
+saved value or an ordinary failed result. The preview maximum-timeout
+control stopped at the probe's invocation limit. Runtime 2 reported the
+checked failure at the first permanent host error.
+[Carrier replay](/tmp/scpp-r2-alpha-r01-replay.E2IlsX1Z/r01.log) ·
+[Delivery replay](/tmp/scpp-r2-alpha-r01-replay.E2IlsX1Z/cooperative-delivery-final.log) ·
+[Host wait replay](/tmp/scpp-r2-alpha-r01-replay.E2IlsX1Z/wait.log)
+
 
 The relocated R05 workflow initially stopped on both `05affcf99` SDKs
 when it removed the canonical text receipt. The launcher rejected execution

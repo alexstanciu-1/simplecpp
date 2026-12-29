@@ -73,22 +73,27 @@ def check_cooperative_links(manifest, sdk, worker_pin=None):
     return archive
 
 
-def check_manifest(project, profile, archive, pin):
+def check_manifest(project, profile, archive, pin, *, sdk=None):
     manifest = project / f'.scpp/{profile}/compiler/generated/llvm-manifest.json'
     data = json.loads(manifest.read_text())
     assert data['format'] == 'scpp-llvm-text-v1', data
     assert not any(data[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings')), data
     assert not any(data['adapters'].values()), data
-    assert data['link_inputs'] == ([] if archive is None else [str(archive)]), data
     assert data.get('private_cooperative_pin') == pin, data
     assert 'runtime_text_archive' not in data, data
+    if sdk is None or archive is None:
+        assert data['link_inputs'] == ([] if archive is None else [str(archive)]), data
+    else:
+        assert check_cooperative_links(data, sdk) == archive, data
     if archive is None:
         return
     assert '@runtime_2/text' in data['sources'], data
     verifier = shutil.which('opt-18') or shutil.which('opt')
     assert verifier, 'Expected LLVM opt to check direct-frame SSA'
+    module = json.loads((project / 'module.json').read_text())['name']
+    files = data['sources']
     for name in ('main.phs', 'producer.phs'):
-        unit = manifest.parent / data['sources'][name]
+        unit = manifest.parent / (files[name] if name in files else files[f'{module}/{name}'])
         assert 'llvm.coro.' not in unit.read_text()
         assert 'presplitcoroutine' not in unit.read_text()
         run(verifier, '-passes=verify', '-disable-output', unit)
@@ -106,7 +111,7 @@ def check_text_delivery(launcher, work, profile, flags, archive, pin):
         result = run(launcher, 'run', text, *flags, '--', *(['mode'] * mode))
         prefix = b'SFRC' if mode >= 3 else b'SFR'
         assert (result.stdout, result.stderr) == (prefix + outcomes[mode % 3], b''), (profile, mode, result)
-    check_manifest(text, profile, archive, pin)
+    check_manifest(text, profile, archive, pin, sdk=launcher.parent)
     product = installed_build(launcher, text, *flags)
     assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', product).stdout) == [b'libc.so.6']
 
@@ -118,7 +123,7 @@ def check_text_delivery(launcher, work, profile, flags, archive, pin):
         result = run(launcher, 'run', nullable, *flags, '--', *(['mode'] * mode))
         prefix = b'SFRC' if mode >= 4 else b'SFR'
         assert (result.stdout, result.stderr) == (prefix + outcomes[mode % 4], b''), (profile, mode, result)
-    check_manifest(nullable, profile, archive, pin)
+    check_manifest(nullable, profile, archive, pin, sdk=launcher.parent)
 
     ordinary = work / 'text-finally'
     if not ordinary.exists():
@@ -166,11 +171,30 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, 
 
 
 
-def qualify(work):
+def stage_delivery_fixture(work):
     full = work / 'full'
     shutil.copytree(FIXTURE, full)
     for name, digest in SOURCE_DIGESTS.items():
         assert hashlib.sha256((full / name).read_bytes()).hexdigest() == digest, name
+    return full
+
+
+def check_delivery(launcher, work, full, archive, pin):
+    for profile, flags in [('debug', ()), ('release', ('--release',))]:
+        for mode, output in enumerate(OUTPUTS):
+            result = run(launcher, 'run', full, *flags, '--', *(['mode'] * mode))
+            assert (result.stdout, result.stderr) == (output, b''), (profile, mode, result)
+        check_manifest(full, profile, archive, pin, sdk=launcher.parent)
+        native = installed_build(launcher, full, *flags)
+        assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', native).stdout) == [b'libc.so.6']
+        dynamic = run('readelf', '--dyn-syms', '--wide', native).stdout
+        assert b'scpp_r2_word_' not in dynamic and b'fn_Q_export' not in dynamic, dynamic
+        check_text_delivery(launcher, work, profile, flags, archive, pin)
+        print(f'{profile}: installed managed delivery, text carriers and finally passed at {pin.strip()}.')
+
+
+def qualify(work):
+    full = stage_delivery_fixture(work)
     plain = stage(work / 'default')
     rejected(plain, full, b'Unpublished async result')
     run('php8.5', plain.parent / 'publish_cooperative.php', '--activate', expected=1)
@@ -189,16 +213,7 @@ def qualify(work):
     shutil.copytree(selection.parent, default_archive)
     rejected(plain, full, b'Unpublished async result')
 
-    for profile, flags in [('debug', ()), ('release', ('--release',))]:
-        for mode, output in enumerate(OUTPUTS):
-            result = run(launcher, 'run', full, *flags, '--', *(['mode'] * mode))
-            assert (result.stdout, result.stderr) == (output, b''), (profile, mode, result)
-        check_manifest(full, profile, archive, pin + '\n')
-        native = installed_build(launcher, full, *flags)
-        assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', native).stdout) == [b'libc.so.6']
-        dynamic = run('readelf', '--dyn-syms', '--wide', native).stdout
-        assert b'scpp_r2_word_' not in dynamic and b'fn_Q_export' not in dynamic, dynamic
-        check_text_delivery(launcher, work, profile, flags, archive, pin + '\n')
+    check_delivery(launcher, work, full, archive, pin + '\n')
 
     ordinary = work / 'ordinary'
     ordinary.mkdir()
@@ -252,13 +267,26 @@ def qualify(work):
     print(f'All eight installed debug/release modes passed. Exact archive {archive.stem}.')
 
 
+def qualify_delivery(sdk, work):
+    launcher = sdk / 'scpp'
+    active = sdk / 'compiler/generated/private-cooperative/active'
+    pin = active.read_text()
+    generation = active.parent / pin.strip()
+    receipt = (generation / 'interface.json').read_bytes()
+    assert hashlib.sha256(receipt).hexdigest() == pin.strip()
+    archive = generation / (json.loads(receipt)['archive'] + '.a')
+    check_delivery(launcher, work, stage_delivery_fixture(work), archive, pin)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path)
+    parser.add_argument('--installed-sdk', type=Path, help='Replay the delivery witnesses on an existing cooperative SDK')
     args = parser.parse_args()
+    qualify_build = qualify if args.installed_sdk is None else lambda work: qualify_delivery(args.installed_sdk.resolve(), work)
     if args.work:
         args.work.mkdir()
-        qualify(args.work.resolve())
+        qualify_build(args.work.resolve())
     else:
         with tempfile.TemporaryDirectory(prefix='scpp-installed-cooperative-') as temp:
-            qualify(Path(temp))
+            qualify_build(Path(temp))
