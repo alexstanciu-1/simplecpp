@@ -483,6 +483,21 @@ def maps(case,verify_ir,inject,work,root,build,check):
     optional_storage(case,work,build)
     map_factories(case,verify_ir,inject,work)
     owned_row_staging(case,verify_ir,work)
+    case('map_authored_record_forward_range', '''
+        data struct Row {
+            public int $id;
+            public string $text;
+            public function __destruct() {echo "D", $this->id, "|";}
+        }
+        $first Row = {id: 1, text: "first heap-backed value stored in the hash"};
+        $second Row = {id: 2, text: "second heap-backed value stored in the hash"};
+        $replacement Row = {id: 9, text: "replacement heap-backed value stored in the hash"};
+        $rows hash<Row,string> = ["second" => $first, "first" => $second];
+        $rows["second"] = $replacement;
+        echo "read:", $rows["second"]->id, "|";
+        foreach ($rows as $key => &$row) {echo $key, ":", $row->id, "|";}
+        echo "retire|";
+    ''', out='read:9D9||second:9|first:2|retire|D9|D2|D9|D2|D1|')
     build('$h hash<int,float>;',reject='must satisfy HashKey')
     case('map_shared','''
         $h hash<string,string>;$h->put("a","b");$h->put("c","d");$h->remove("a");$h->put("a","e");

@@ -36,6 +36,7 @@ final class Runtime_Requirements
 	public const string PROCESS_SHELL = 'process-shell-pipe-v1';
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
 	public const string NULLABLE_HASH_RANGE_DISCARD = 'nullable-hash-range-discard-v1';
+	public const string AUTHORED_HASH_RANGE = 'authored-hash-forward-range-v1';
 	public const string RESULT_DIAGNOSTICS = 'authored-result-diagnostics';
 	public const string FORM_WARNING = 'form-stderr-warning-v1';
 	public const string RECORD_DIAGNOSTICS = 'authored-record-diagnostics';

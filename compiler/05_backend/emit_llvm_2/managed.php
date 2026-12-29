@@ -123,8 +123,17 @@ IR;
 	/** Copy a complete owner into separate storage before retiring the old destination. */
 	private function owner_copy(string $key, string $ops): string
 	{
-		$lifetime = $this->element_ops(compact_buffer::child($key));
-		if (!$lifetime) return $this->byte_copy($ops, (new lowered_element_layout(compact_buffer::child($key)))->stride);
+		$slot = compact_buffer::child($key);
+		$lifetime = $this->element_ops($slot);
+		if (!$lifetime) return $this->byte_copy($ops, (new lowered_element_layout($slot))->stride);
+		$provider = compact_buffer::provider($key);
+		$record = $this->records[$slot] ?? null;
+		if (str_starts_with($provider, 'forward_') && !$record?->nullable_inline_element) {
+			$descriptor = $this->physical_descriptor("buffer_$provider");
+			$acquire = "@element.$provider.acquire(ptr $descriptor, ";
+		} else {
+			$acquire = $this->bound_call($lifetime, 'acquire');
+		}
 		$name = "$ops.copy";
 		$type = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
@@ -140,7 +149,7 @@ copy:
   %d = call {ptr,i64,i64} $ops.view(ptr %tmp)
   %to = extractvalue {ptr,i64,i64} %d, 0
   %from = extractvalue {ptr,i64,i64} %v, 0
-  %ok = call i1 {$this->bound_call($lifetime, 'acquire')}ptr %to, ptr %from, i64 %n)
+  %ok = call i1 {$acquire}ptr %to, ptr %from, i64 %n)
   br i1 %ok, label %commit, label %fail
 commit:
   call void $ops.publish(ptr %tmp, i64 %n)

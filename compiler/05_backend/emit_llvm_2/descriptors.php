@@ -47,17 +47,27 @@ trait Llvm2_Descriptors
 	/** A map destroys published values in insertion order, with the ordinary per-slot lifetime. */
 	private function forward_descriptor(string $slot, lowered_slot_layout $layout): string
 	{
-		$record = $this->records[$slot] ?? null;
-		if (!$record?->nullable_inline_element || !isset($this->function->destructors[$record->fields['payload']])) {
-			throw new \RuntimeException("runtime_2 unsupported forward range $slot");
-		}
 		$name = "@physical.forward_$slot";
 		if (isset($this->globals[$name])) return $name;
-		$this->requirements->need(Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD);
-		$this->descriptor_types();
-		$life = $this->element_ops($slot);
+		$record = $this->records[$slot] ?? null;
 		$stem = "@element.forward_$slot";
-		$guard = $this->nullable_ops($slot);
+		$this->descriptor_types();
+		if ($record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']])) {
+			$this->requirements->need(Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD);
+			$life = $this->element_ops($slot);
+			$retire = $this->bound_call($life, 'retire');
+			$discard = "call void $life.discard(ptr null, ptr %base, i64 %count)";
+		} elseif ($record?->range_source !== null && isset($this->function->destructors[$slot])
+			&& !array_diff($record->fields, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'nullable_string'])) {
+			$this->requirements->need(Runtime_Requirements::AUTHORED_HASH_RANGE);
+			$ordinary = $this->physical_descriptor("element_$slot");
+			$retire = $this->bound_call($ordinary, 'retire');
+			$discard = "call void @compound.retire(ptr $ordinary, ptr %base, i64 %count)";
+			$life = $stem;
+			$this->authored_forward_operations($stem, $ordinary);
+		} else {
+			throw new \RuntimeException("runtime_2 unsupported forward range $slot");
+		}
 		$this->globals[$stem] = <<<IR
 define internal void $stem.retire(ptr %ctx, ptr %base, i64 %count) {
 entry:
@@ -68,18 +78,46 @@ test:
   br i1 %end, label %done, label %drop
 drop:
   %row = getelementptr [$layout->stride x i8], ptr %base, i64 %i
-  call void $life.retire(ptr null, ptr %row, i64 1)
+  call void {$retire}ptr %row, i64 1)
   %next = add nuw i64 %i, 1
   br label %test
 done:
   ret void
 }
+define internal void $stem.discard(ptr %ctx, ptr %base, i64 %count) {
+  $discard
+  ret void
+}
+define internal void $stem.discard_one(ptr %row) {
+  call void $stem.discard(ptr null, ptr %row, i64 1)
+  ret void
+}
 
 IR;
-		// A zero-member layout can carry a private operation table in the otherwise unused member pointer.
-		$this->globals["$name.companion"] = "$name.companion = private constant {ptr} {ptr $guard.discard}\n";
+		// The zero-member descriptor carries the existing private discard companion.
+		$this->globals["$name.companion"] = "$name.companion = private constant {ptr} {ptr $stem.discard_one}\n";
 		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr $life.acquire, ptr $stem.retire, ptr $life.replace, i1 false, ptr $name.companion, i64 0}\n";
 		return $name;
+	}
+
+	/** Failed acquisition owns only fields. Replacement keeps the destination live until commit. */
+	private function authored_forward_operations(string $stem, string $ordinary): void
+	{
+		$this->globals["$stem.acquire"] = <<<IR
+define internal i1 $stem.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
+  %scratch = alloca %physical, align 8
+  %normal = load %physical, ptr $ordinary
+  %unpublished = insertvalue %physical %normal, ptr @compound.retire, 3
+  store %physical %unpublished, ptr %scratch
+  %ok = call i1 @compound.acquire(ptr %scratch, ptr %dst, ptr %src, i64 %count)
+  ret i1 %ok
+}
+define internal i1 $stem.replace(ptr %ctx, ptr %dst, ptr %src) {
+  %ok = call i1 @compound.replace(ptr $ordinary, ptr %dst, ptr %src)
+  ret i1 %ok
+}
+
+IR;
 	}
 
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
@@ -235,6 +273,10 @@ IR;
 		$ordinary = $this->retire($drop->descriptor, $action->name, $id);
 		if ($range === null) return $ordinary;
 		if ($action->activate_result) {
+			if (str_starts_with($range, 'forward_')) {
+				$this->physical_descriptor("buffer_$range");
+				return "  call void @element.$range.discard_one(ptr %$action->name)\n";
+			}
 			$record = $this->records[$range] ?? null;
 			return $record?->nullable_inline_element && isset($this->function->destructors[$record->fields['payload']])
 				? "  call void {$this->nullable_ops($range)}.discard(ptr %$action->name)\n" : $ordinary;

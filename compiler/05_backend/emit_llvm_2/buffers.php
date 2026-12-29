@@ -55,7 +55,7 @@ define internal void $name.drop(ptr %p) {
   ret void
 }
 define internal void $name.discard(ptr %p) {
-  call void $dispose(ptr %p, ptr $lifetime.discard)
+  call void $dispose(ptr %p, ptr @element.$provider.discard)
   ret void
 }
 

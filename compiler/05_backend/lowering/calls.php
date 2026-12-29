@@ -816,8 +816,9 @@ trait Scalar_Calls
 			$fresh = $this->function->place($signature->output);
 			$signature->construct_into($fresh);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
-			$drop = new lowered_descriptor_drop('element_' . $fresh->type,
-				$this->function->layouts[$fresh->type]->composed_range ? $fresh->type : null);
+			$range = $this->function->layouts[$fresh->type]->composed_range ? $fresh->type : null;
+			if (in_array('buffer_forward_' . $fresh->type, $signature->descriptors, true)) $range = 'forward_' . $fresh->type;
+			$drop = new lowered_descriptor_drop('element_' . $fresh->type, $range);
 			$this->function->instructions[] = new lowered_cleanup_local($drop, $fresh, activate_result: true);
 			++$this->next_guard;
 			if ($this->function->layouts[$fresh->type]->optional_payload !== null) {
