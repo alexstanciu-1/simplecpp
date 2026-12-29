@@ -2417,9 +2417,8 @@ Qualification compares native behavior, directory close and rollback,
 allocation count and peak bytes. MySQLi qualification covers field reads
 with NULL, empty and counted NUL data, immediate typed and boxed parameter
 bind lifetime and presence, and retained `bind_param` slot reassignment,
-repeated capture, failure and release. Separate WSL worker lanes own the
-implementations and focused checks.
-
+repeated capture, failure and release. The focused WSL batch is composed
+and verified at `a3ccce931`.
 
 The MySQLi side of the batch is composed at `c666455ef`.
 
@@ -2442,10 +2441,39 @@ ordinary fixtures and five injected failures in each installed build mode,
 including attempted invalid capture, prior unread row preservation, retry,
 and exact descriptor and capture release. The joined relocated SDK matches
 the published seven-branch MySQLi fixture in both modes. The composition
-fixture also passes with pre-change filesystem and each MySQLi generation.
-It checks unsigned filename order, retained counted byte delivery after slot
-reassignment, and present-empty versus SQL NULL on a private Unix socket.
+fixture passes on the baseline and the joined candidate with both new
+provider archives. It checks unsigned filename order, retained counted byte
+delivery after slot reassignment, and present-empty versus SQL NULL on a
+private Unix socket.
 [Filesystem and MySQLi composition qualifier](../../../runtime_2/qualification/filesystem_mysqli/check.py)
+
+
+The owned filename scan closes the directory before authored heapsort.
+It borrows canonical text for each unsigned byte comparison and moves owned
+slots. All 39 public filesystem export rows match. The Wide publication
+adds the existing `checked-shifts` service for the authored heap index
+calculation. The joined Wide package is
+`270c5f9a8bf6261f579f29a3158f6592afe24e3c940d95f1f5486dcd38d4ceaa` with archive
+`b59afbd6ac9522856d0515229d038aeccc93b773ea611e99b5fda7b269038c05`.
+The paired source-only qualification repeated the 17 native comparison cases
+and four synthetic record cases per role. All 20 counted allocation denials
+close the directory once, preserve the previous result, and leave zero
+tracked live bytes. ASan and UBSan ran with leak detection disabled.
+
+| Filenames | Allocations while open | Allocations after close | Peak requested bytes |
+| --- | ---: | ---: | ---: |
+| 3 | 3 → 4 | 12 → 0 | 379 → 176 |
+| 96 | 7 → 71 | 94 → 0 | 23,169 → 11,304 |
+
+Both result routes reproduced the same measurements. They count requests
+within the export and its callees, excluding libc directory storage,
+consumer output, allocator metadata and probe bookkeeping.
+[Filesystem scan evidence and exact standalone pins](runtime_2_filesystem_scan_candidate.md)
+
+The fresh relocated twelve-module SDK at `a3ccce931` passed the original
+and boxed Wide launcher smoke cases in Debug and Release. The filesystem
+and MySQLi publisher sources were detached before the application builds.
+This is the focused WSL batch evidence.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
