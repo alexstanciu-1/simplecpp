@@ -832,8 +832,14 @@ final class lowered_generator
 			&& $source instanceof ast_ownership_expression && $source->operation === 'lock'
 			&& $source->operand instanceof ast_name_expression && $source->operand->type_def() instanceof weak_record_type_definition;
 		$write = $source instanceof ast_property_write_expression ? $source->write : $source;
+		$unique_numeric_write = $this->contract->owned_word_capture && $this->contract->capture_types === ['unique']
+			&& $this->contract->key_type === null && $source === $write && $write instanceof ast_statement
+			&& Scalar_Function_Lowering::numeric_field_mutation($write) && $write->target instanceof ast_field_expression
+			&& $write->target->field_access === record_access::checked_unique
+			&& $write->target->write_selection === field_write_selection::before_rhs
+			&& $write->target->type_def() === type_int64::instance();
 		$capture_field_write = $write instanceof ast_statement
-			&& (($this->contract->shared_field_effects && Scalar_Function_Lowering::numeric_field_mutation($write))
+			&& ($unique_numeric_write || ($this->contract->shared_field_effects && Scalar_Function_Lowering::numeric_field_mutation($write))
 				|| ($this->contract->shared_text_fields && Scalar_Function_Lowering::string_field_mutation($write)))
 			&& $write->target instanceof ast_field_expression && self::owner_field($write->target)
 			&& $this->reads_captured_receiver($write->target->receiver, $capture);
@@ -1735,6 +1741,9 @@ final class lowered_generator
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_operation && $step->owner_field_read && !$step->signature->void
 				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === [$captures[0]]) continue;
+			if ($captures === ['unique'] && $step instanceof generator_operation && $step->capture_field_write
+				&& $step->signature->void && $step->arguments === [null]
+				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === ['unique']) continue;
 			if ($step instanceof generator_word_slot && $step->parameter && $step->index === 1 && ($captures[1] ?? null) === 'i64') continue;
 			if (!is_int($step) && !$step instanceof lowered_output && $step !== generator_exit::complete) return false;
 		}
