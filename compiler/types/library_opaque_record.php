@@ -76,6 +76,7 @@ final class Library_Opaque_Record
 			'runtime-json-document' => in_array($type->name, ['json_document', 'json_node'], true),
 			'runtime-process' => $type->name === 'fragment_session',
 			'runtime-fcgi' => in_array($type->name, ['fcgi_listener', 'fcgi_exchange'], true),
+			'runtime-ui' => in_array($type->name, ['ui_event', 'ui_window', 'webview'], true),
 			default => false,
 		};
 	}
