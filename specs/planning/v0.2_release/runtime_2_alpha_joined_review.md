@@ -1731,6 +1731,11 @@ uses the existing packed ABI and also accepts `--cooperative-async`. In the
 worker's relocated installation the unchanged Wide witness and the boxed
 copy-on-write and alias checks pass in Debug and Release. A late host
 dependency failure leaves the requested destination absent.
+The composed `8f31dea0d` source replay also passes both Wide witnesses and
+all five frozen JSON cases in both modes after SDK relocation and producer
+source detachment. It uses the new fields generation
+`c6f153f945dbd10737754450a00160f852f9cb3345b976ad9eef6436ba335ad9`
+and the existing JSON document and reader generations.
 [Wide SDK qualifier](../../../runtime_2/qualification/wide_selection/check.py)
 
 On `79b081ad7`, the installed compiler extracts the exact verified
