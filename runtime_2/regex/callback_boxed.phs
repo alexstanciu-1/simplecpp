@@ -1,0 +1,158 @@
+namespace regex;
+
+function open_boxed_callback(const string &$pattern, int $limit, int $flags, int &$code, int &$data): int {
+    \regex_require_boxed_callback_flags(($flags & 768) === $flags);
+    return open_callback($pattern, $limit, $flags, $flags, $code, $data);
+}
+
+function rewrite_boxed_callback_row(const string &$subject, const function<string(mixed)> &$callback,
+                                    const hash<string,int> &$aliases, int $declared, int $code, int $data,
+                                    int $options, int $limit, int $flags, int &$total, int &$count,
+                                    string &$output): bool {
+    $changed = 0;
+    $offset = 0;
+    $retry = 0;
+    $copied = 0;
+    $size = strlen($subject);
+    $builder = text_builder_create();
+    while ($changed !== $limit) {
+        $status = 0;
+        $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $retry, $status);
+        if ($status !== 0) {return false;}
+        $bytes = strlen($pairs);
+        if ($bytes === 0) {break;}
+        $start = capture_offset($pairs, 0);
+        $length = $start < $copied ? $size - $copied : $start - $copied;
+        text_builder_append_string($builder, substr($subject, $copied, $length));
+        $width = ($flags & 512) !== 0 ? $declared : $bytes >> 4;
+        $row = make_preg_boxed_flagged_row($pairs, $subject, $bytes, $width, $aliases, $flags);
+        ++$total;
+        $delivered = false;
+        try {
+            $text = $callback(move($row));
+            text_builder_append_string($builder, $text);
+            $delivered = true;
+        } finally {
+            if (!$delivered) {$count = $total;}
+        }
+        $copied = $offset;
+        ++$changed;
+    }
+    if ($changed !== 0) {
+        text_builder_append_string($builder, substr($subject, $copied, $size - $copied));
+        $output = text_builder_take_string($builder);
+    }
+    return true;
+}
+
+export function callback_boxed_scalar(const string &$pattern, const function<string(mixed)> &$callback,
+                                      const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
+    $code = 0;
+    $data = 0;
+    $options = open_boxed_callback($pattern, $limit, $flags, $code, $data);
+    if ($options < 0) {
+        $count = 0;
+        return false_sentinel;
+    }
+    $total = 0;
+    try {
+        $aliases hash<string,int> = [];
+        $declared = 0;
+        if (!read_nullable_match_all_layout($code, true, $declared, $aliases)) {
+            $count = 0;
+            return false_sentinel;
+        }
+        $value = $subject;
+        $ok = rewrite_boxed_callback_row($subject, $callback, $aliases, $declared, $code, $data, $options,
+                                         $limit, $flags, $total, $count, $value);
+        $count = $total;
+        if (!$ok) {return false_sentinel;}
+        return $value;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function callback_boxed_vector(const string &$pattern, const function<string(mixed)> &$callback,
+                                      const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $code = 0;
+    $data = 0;
+    $options = open_boxed_callback($pattern, $limit, $flags, $code, $data);
+    if ($options < 0) {
+        $count = 0;
+        return false_sentinel;
+    }
+    $total = 0;
+    try {
+        $aliases hash<string,int> = [];
+        $declared = 0;
+        if (!read_nullable_match_all_layout($code, true, $declared, $aliases)) {
+            $count = 0;
+            return false_sentinel;
+        }
+        $inputs = $subject;
+        $output vector<string> = [];
+        foreach ($inputs as $input) {
+            $value = $input;
+            if (!rewrite_boxed_callback_row($input, $callback, $aliases, $declared, $code, $data, $options,
+                                             $limit, $flags, $total, $count, $value)) {
+                $count = $total;
+                return false_sentinel;
+            }
+            $output[] = move($value);
+        }
+        $count = $total;
+        return move($output);
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+function collect_boxed_callback_hash<K>(const string &$pattern, const function<string(mixed)> &$callback,
+                                        const hash<string,K> &$subject, int $limit, int &$count, int $flags,
+                                        hash<string,K> &$output): bool where K:HashKey {
+    $code = 0;
+    $data = 0;
+    $options = open_boxed_callback($pattern, $limit, $flags, $code, $data);
+    if ($options < 0) {
+        $count = 0;
+        return false;
+    }
+    $total = 0;
+    try {
+        $aliases hash<string,int> = [];
+        $declared = 0;
+        if (!read_nullable_match_all_layout($code, true, $declared, $aliases)) {
+            $count = 0;
+            return false;
+        }
+        $inputs = $subject;
+        foreach ($inputs as $key => $input) {
+            $value = $input;
+            if (!rewrite_boxed_callback_row($input, $callback, $aliases, $declared, $code, $data, $options,
+                                             $limit, $flags, $total, $count, $value)) {
+                $count = $total;
+                return false;
+            }
+            $output[$key] = move($value);
+        }
+        $count = $total;
+        return true;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function callback_boxed_int_keys(const string &$pattern, const function<string(mixed)> &$callback,
+                                        const hash<string,int> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $output hash<string,int> = [];
+    if (!collect_boxed_callback_hash<int>($pattern, $callback, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_boxed_string_keys(const string &$pattern, const function<string(mixed)> &$callback,
+                                           const hash<string,string> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $output hash<string,string> = [];
+    if (!collect_boxed_callback_hash<string>($pattern, $callback, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}

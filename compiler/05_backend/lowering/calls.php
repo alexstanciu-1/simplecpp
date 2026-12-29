@@ -1338,6 +1338,11 @@ trait Scalar_Calls
 					? $this->carrier_snapshot($type, $operand, $conversion) : $this->reference($operand);
 				continue;
 			}
+			if (($callback?->inputs[$slot] ?? null) instanceof inline_box_type_definition && $conversion === value_conversion::identity
+				&& $signature->inputs[$slot] === 'snapshot') {
+				$args[$slot] = $this->boxed_input($callback->inputs[$slot], $operand);
+				continue;
+			}
 			if (($signature->inputs[$slot] ?? null) === 'snapshot') {
 				$native = $parameter_type;
 				if ($native === null) {

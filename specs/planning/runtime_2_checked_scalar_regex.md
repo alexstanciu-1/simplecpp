@@ -380,13 +380,23 @@ The earlier stock package still loads at
 The boxed capture replay passed at
 `87ba9209b5bab351cf6e761c87bf85d5b8b5218118e17427ff15cf907cad85ab`.
 
+On the packed-history SDK, single-pattern PHP `preg_replace_callback`
+also accepts an exact by-value `mixed` capture row for the four supported
+text and typed collection subject forms. An unannotated inline callback
+selects this row. All four capture modifier settings use names before
+their numbered groups and keep the last participating duplicate capture.
+The existing synchronous callable header passes the canonical box as
+a caller-owned snapshot. Regex failure discards staged output and
+publishes the invocation total. A throwing callback contributes to the
+total and its exception propagates with the prior destination intact.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. Their preview `result_or_false<mixed>` carrier is unavailable in the installed boxed SDK. |
-| Replacement | Boxed callback rows, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
+| Replacement | Boxed callback rows for ordered patterns and tables, the General callback-table surface, and borrowed, receiver, other capture shapes and additional construction sites. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

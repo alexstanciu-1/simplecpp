@@ -26,6 +26,7 @@ trait Llvm2_Regex
 			'regex.require_filter_pattern' => 'preg_filter: invalid pattern',
 			'regex.require_filter_match' => 'preg_filter: matching failed',
 			'regex.require_callback_flags' => 'capture flags do not match callback row',
+			'regex.require_boxed_callback_flags' => 'unsupported regex callback capture flags',
 		};
 		$code = Llvm2_Target::regex_preg_diagnostics()[$message];
 		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);

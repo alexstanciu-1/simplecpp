@@ -162,6 +162,7 @@ final class library_collection extends type_definition
 /** Only the installed typed regex capture entry points borrow an owned callable. */
 final class Library_Regex_Callback
 {
+	public const string BOXED = 'function<string(mixed)>';
 	public const string NUMBERED = 'function<string(vector<string>)>';
 	public const string NAMED = 'function<string(hash<string,string>)>';
 	public const string NULLABLE_NUMBERED = 'function<string(vector<nullable<string>>)>';
@@ -187,6 +188,9 @@ final class Library_Regex_Callback
 	{
 		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 1 || !str_starts_with($key, 'regex\\callback_')) return null;
 		$operation = substr($key, strlen('regex\\callback_'));
+		if (str_starts_with($operation, 'boxed_') && in_array(substr($operation, 6), self::SUBJECTS, true)) {
+			return inline_box_type_definition::has_private_packed_history() ? self::BOXED : null;
+		}
 		if (str_starts_with($operation, 'rules_')) $operation = substr($operation, strlen('rules_'));
 		return self::operation_identity($operation);
 	}
@@ -207,7 +211,7 @@ final class Library_Regex_Callback
 
 	public static function prefix(string $identity): string
 	{
-		return self::PREFIXES[$identity];
+		return $identity === self::BOXED ? 'boxed_' : self::PREFIXES[$identity];
 	}
 
 	public static function recognizes(string $identity): bool
@@ -222,6 +226,10 @@ final class Library_Regex_Callback
 
 	public static function placeholder(string $identity, ?type_definition $offset = null): ?owned_callable_type
 	{
+		if ($identity === self::BOXED) {
+			$row = inline_box_type_definition::has_private_packed_history() ? type_registry::resolve('mixed') : null;
+			return $row instanceof inline_box_type_definition ? self::type($row) : null;
+		}
 		$kind = self::ROWS[$identity] ?? null;
 		if ($kind === null) return null;
 		$row = match ($identity) {
@@ -256,7 +264,7 @@ final class Library_Regex_Callback
 	public static function authored_table(owned_callable_type $callback): ?library_collection
 	{
 		$identity = self::signature_identity($callback->signature);
-		if ($identity === null) return null;
+		if ($identity === null || !self::recognizes($identity)) return null;
 		$row = library_collection::authored($callback->signature->inputs[0]);
 		$normalized = self::placeholder($identity, $row?->element);
 		return $normalized === null ? null : library_collection::regex_callback_table($normalized);
@@ -273,6 +281,8 @@ final class Library_Regex_Callback
 	public static function row_identity(?type_definition $type): ?string
 	{
 		if ($type === null) return null;
+		if ($type instanceof inline_box_type_definition && $type === type_registry::resolve('mixed')
+			&& inline_box_type_definition::has_private_packed_history()) return self::BOXED;
 		$plain = library_collection::authored($type)?->name;
 		if ($plain === self::ROWS[self::NUMBERED]) return self::NUMBERED;
 		if ($plain === self::ROWS[self::NAMED]) return self::NAMED;

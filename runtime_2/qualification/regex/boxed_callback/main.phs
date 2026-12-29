@@ -1,0 +1,88 @@
+function report_box(mixed $value): string {
+    if (is_null($value)) {return "null";}
+    if (is_int($value)) {return (string)(int)$value;}
+    if (is_string($value)) {return "[" . (string)$value . "]";}
+    $out = "{";
+    foreach ($value as $key => $child) {
+        $label = is_int($key) ? (string)(int)$key : "\"" . (string)$key . "\"";
+        $out .= $label . ":" . report_box($child) . ";";
+    }
+    return $out . "}";
+}
+
+function render(mixed $row): string {
+    return report_box($row);
+}
+
+function throwing(mixed $row): string {
+    echo (string)$row[0];
+    if ((string)$row[0] === "b") {throw new Exception("boxed callback refused");}
+    return "A";
+}
+
+function stored(string $prefix, bool $enabled, int $suffix): function<string(mixed)> {
+    return function(mixed $row) use ($prefix, $enabled, $suffix): string {
+        return $enabled ? $prefix . (string)$row["token"] . (string)$suffix : "";
+    };
+}
+
+$flags_list vector<int> = [0, PREG_OFFSET_CAPTURE, PREG_UNMATCHED_AS_NULL, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL];
+$pattern = "/(?J)(?<z>é)(?<z>b)?(?<empty>)(?<tail>x)?/u";
+$subject = "αé éb";
+$out = "prior";
+$count = 77;
+foreach ($flags_list as $flags) {
+    take($out, $ok) = preg_replace_callback(callback: render(...), subject: $subject, pattern: $pattern,
+                                            flags: $flags, count: $count, limit: -1);
+    if (!$ok || $count !== 2) {return 1;}
+    echo $flags, " ", $out, "\n";
+}
+
+take($out, $ok) = preg_replace_callback("/(?<token>a)/", fn($row) => (string)$row["token"], "a");
+if (!$ok || $out !== "a") {return 2;}
+
+$closure = stored("(", true, 7);
+take($out, $ok) = preg_replace_callback("/(?<token>a)/", $closure, "aa", 1, $count);
+if (!$ok || $out !== "(a7a" || $count !== 1) {return 3;}
+
+$vector vector<string> = ["αé", "éé", ""];
+$vector_out vector<string> = ["prior"];
+take($vector_out, $ok) = preg_replace_callback("/(?<token>é)/u", render(...), $vector, 1, $count, PREG_OFFSET_CAPTURE);
+if (!$ok || $count !== 2) {return 4;}
+foreach ($vector_out as $key => $value) {echo "vector ", $key, ":", $value, "\n";}
+
+$integers hash<string,int> = [-7 => "xé", 2 => "x", 31 => "éé"];
+$int_out hash<string,int> = [];
+take($int_out, $ok) = preg_replace_callback("/(?<token>é)/u", render(...), $integers, 1, $count, PREG_UNMATCHED_AS_NULL);
+if (!$ok || $count !== 2) {return 5;}
+foreach ($int_out as $key => $value) {echo "ints ", $key, ":", $value, "\n";}
+
+$names hash<string,string> = ["z" => "xé", "skip" => "x", "a" => "éé"];
+$hash_out hash<string,string> = [];
+take($hash_out, $ok) = preg_replace_callback("/(?<token>é)/u", render(...), $names, 1, $count, 768);
+if (!$ok || $count !== 2) {return 6;}
+foreach ($hash_out as $key => $value) {echo "names ", $key, ":", $value, "\n";}
+
+$count = 77;
+$out = str_repeat("prior", 20);
+take($out, $ok) = preg_replace_callback("/[/", render(...), "ab", -1, $count);
+if ($ok || $count !== 0 || $out !== str_repeat("prior", 20)) {return 7;}
+
+$partial = "/(*LIMIT_MATCH=100)(*NO_AUTO_POSSESS)(*NO_START_OPT)(a|(b+)+$)/";
+$late vector<string> = ["aa", "abbbbbbbbbbbbbbbbbbbbbbbbbb!", "aaaa"];
+$vector_out = ["prior"];
+take($vector_out, $ok) = preg_replace_callback($partial, render(...), $late, -1, $count, 768);
+if ($ok || $count !== 3 || count($vector_out) !== 1 || $vector_out[0] !== "prior") {return 8;}
+
+$throw_inputs hash<string,string> = ["first" => "aa", "second" => "ab", "unused" => "a"];
+$hash_out = ["prior" => str_repeat("prior", 20)];
+$count = 77;
+try {
+    take($hash_out, $ok) = preg_replace_callback("/[ab]/", throwing(...), $throw_inputs, -1, $count);
+    return 9;
+} catch (Exception $error) {
+    if ($error->get_message() !== "boxed callback refused" || $count !== 4
+        || count($hash_out) !== 1 || $hash_out["prior"] !== str_repeat("prior", 20)) {return 10;}
+    echo " thrown ", $count, "\n";
+}
+return 0;

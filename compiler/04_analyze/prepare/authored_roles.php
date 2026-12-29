@@ -1187,7 +1187,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256, 257, 259, 263], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256, 257, 259, 263, 267], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1438,6 +1438,7 @@ final class Authored_Roles
 		if ($count >= 102) $callback_rows[] = Library_Regex_Callback::OFFSET_NUMBERED;
 		if ($count >= 106) $callback_rows[] = Library_Regex_Callback::OFFSET_NAMED;
 		if ($count >= 114) array_push($callback_rows, Library_Regex_Callback::NULLABLE_OFFSET_NUMBERED, Library_Regex_Callback::NULLABLE_OFFSET_NAMED);
+		if ($count >= 267) $callback_rows[] = Library_Regex_Callback::BOXED;
 		$labels = ['pattern', 'callback', 'subject', 'limit', 'count', 'flags'];
 		$bindings = [];
 		$ordered = [];
@@ -1463,7 +1464,7 @@ final class Authored_Roles
 					parameter_names: $labels, synchronous_reader: true);
 				$key = $prefix === '' && $family === 'scalar' ? 'preg_replace_callback' : 'preg_replace_callback_' . $prefix . $family;
 				$bindings[$key] = [$source, array_fill(3, 4, $export)];
-				if ($count >= 146) {
+				if ($count >= 146 && $identity !== Library_Regex_Callback::BOXED) {
 					$writer = $package->exports['func:regex\\callback_rules_' . $prefix . $family] ?? null;
 					$ordered_parameters = $parameters;
 					$ordered_parameters[0] = library_collection::for_identity('vector<string>');
@@ -1474,7 +1475,7 @@ final class Authored_Roles
 					}
 					$ordered[$source->symbol] = $writer;
 				}
-				if ($count >= 178) {
+				if ($count >= 178 && $identity !== Library_Regex_Callback::BOXED) {
 					$table = $package->exports['func:regex\\callback_table_' . $prefix . $family] ?? null;
 					$table_type = library_collection::regex_callback_table($parameters[1]);
 					$table_parameters = [$table_type, $subject, $word, $word, $word];

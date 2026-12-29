@@ -78,6 +78,13 @@ final class Lowered_Callables
 		$owners = [];
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		foreach ($type->inputs as $i => $input) {
+			if ($closure && $input instanceof inline_box_type_definition
+				&& Library_Regex_Callback::signature_identity($type) === Library_Regex_Callback::BOXED
+				&& $site->root()->type_availability->allows_scoped_regex_callback($input)) {
+				$types[$i] = $input->name;
+				$inputs[] = 'snapshot';
+				continue;
+			}
 			$pack_record = $type->variadic_slot === $i && Lowered_Declarations::managed_record($input);
 			if ($type->variadic_slot === $i && !$pack_record) {
 				if (($closure && !$local_closure) || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
@@ -345,7 +352,8 @@ trait Lowered_Closures
 	{
 		foreach ([$callback->result, ...$callback->inputs] as $component) {
 			if (Type_Resolution::authored_callback_collection($component)
-				|| (Library_Regex_Callback::signature_identity($callback) !== null && $component === $callback->inputs[0])) {
+				|| ($component instanceof record_type_definition && $component === $callback->inputs[0]
+					&& Library_Regex_Callback::signature_identity($callback) !== null)) {
 				$this->declarations->layout($component, $this->function, true);
 			}
 		}

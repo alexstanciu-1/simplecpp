@@ -3961,9 +3961,15 @@ final class Preparation
 			$callback_identity = null;
 			if ($callback instanceof ast_lambda_expression) {
 				$annotation = $callback->parameters[0]->type_reference ?? null;
-				if ($annotation === null) throw new diagnostic($callback->source(), $callback->byte_start(), 'Mixed regex callback rows are unavailable');
-				$row = Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
-				$callback_identity = Library_Regex_Callback::row_identity($row);
+				if ($annotation === null) {
+					if (!$availability->has_php_regex_callback_row(Library_Regex_Callback::BOXED)) {
+						throw new diagnostic($callback->source(), $callback->byte_start(), 'Mixed regex callback rows are unavailable');
+					}
+					$callback_identity = Library_Regex_Callback::BOXED;
+				} else {
+					$row = Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
+					$callback_identity = Library_Regex_Callback::row_identity($row);
+				}
 			} else {
 				if ($callback instanceof ast_callable_reference) $this->callback_reference($callback, null);
 				else $this->value($callback);
