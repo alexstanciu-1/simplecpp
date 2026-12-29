@@ -34,7 +34,7 @@ trait Llvm2_Ownership
 		if (isset(type_registry::NULLABLE_STORAGE[$kind])) return $this->nullable_type($kind);
 		if (isset(type_registry::BOXED_STORAGE[$kind])) return $this->inline_box_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
-			'i64', 'f64' => 'i64',
+			'i64', 'u64', 'f64' => 'i64',
 			'shared', 'weak', 'unique', 'method' => 'ptr',
 			'sequence' => $layout->sparse_field($field) ? self::SPARSE : $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),

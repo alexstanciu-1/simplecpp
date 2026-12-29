@@ -419,10 +419,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $standaloneWord = $runtime === null && $identity === 'uint64' && ($intrinsics['numeric_word_fingerprint'] ?? false);
         if (!$standaloneWord && ($runtime === null || !hasType($runtime, $identity))) continue;
         $export = $standaloneWord ? null : typeExport($providers, $identity);
+        $declarations = ['inferred_local' => true, 'global_storage' => !$standaloneWord, 'instance_field' => true];
+        // Detached uint64 fields use the existing typed word; process-lifetime storage stays gated.
+        if ($standaloneWord) $declarations['static_property'] = false;
         $definitions[$identity] = ['class' => $identity, 'cpp' => $export['symbol'] ?? '::scpp::uint64',
             'aliases' => [$identity], 'strategy' => 'transport', 'literal_family' => null, 'literals' => [],
-            'copy_semantics' => 'trivial', 'required_module' => $module,
-            'declarations' => ['inferred_local' => true, 'global_storage' => !$standaloneWord, 'instance_field' => !$standaloneWord]];
+            'copy_semantics' => 'trivial', 'required_module' => $module, 'declarations' => $declarations];
         if ($export !== null) $definitions[$identity]['cpp_header'] = providerHeader($providers, $export['provider']);
         $optionalRequires .= "require_once __DIR__ . '/$identity.php';\n";
     }
