@@ -262,7 +262,7 @@ trait Lowered_Closures
 	}
 
 	/** Snapshot value captures and select the original slot for each lexical borrow. */
-	private function closure(ast_lambda_expression $e): lowered_closure
+	private function closure(ast_lambda_expression $e, bool $shared_word_callback = false): lowered_closure
 	{
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);
 		$inputs = $contract->inputs;
@@ -323,10 +323,13 @@ trait Lowered_Closures
 		$collection_callback = $e->lexical_collection_callback && array_all($e->captures, static fn(ast_closure_capture $capture): bool =>
 			Lowered_Declarations::word_value($capture->type_def()) || $capture->type_def() === type_string::instance()
 			|| ($capture->by_reference && $capture->type_def() instanceof shared_record_type_definition));
+		$type = $e->type_def();
+		// The bound shared word adapter uses this entry directly, with no captured slots or defaults.
+		$shared_word_entry = $shared_word_callback && !$type->has_capture && !$type->has_defaults;
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
-			&& !$e->type_def()->borrows_receiver
+			&& !$type->borrows_receiver
 			&& ($e->direct_collection_call || $collection_callback || $e->regex_capture_snapshot
-				|| self::lexical_owner_slots($e, $contract, $captures));
+				|| $shared_word_entry || self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
