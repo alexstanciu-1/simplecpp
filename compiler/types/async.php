@@ -97,6 +97,9 @@ trait composed_async_task
 	/** The payload layout can be invalidated independently of this canonical wrapper. */
 	public function async_task(): ?async_task_binding
 	{
+		// Cooperative staging for ?int alone does not qualify a containing result.
+		if (async_task_binding::cooperative_words() && !type_registry::HAS_ASYNC_FRAMES
+			&& $this->payload_type instanceof type_nullable_int64) return null;
 		if ($this->payload_type->async_task() === null) return null;
 		return $this->task_binding ??= new async_task_binding($this->concrete_identity());
 	}
