@@ -6,11 +6,13 @@ namespace scpp\compiler;
 /** Emit ordinary Simple C++ from canonical selector nodes and explicit public names. */
 final class Selector_Projection_Source
 {
+	/** PROPERTIES */
 	/** @var array<int,array> Each row records a prepared node's selected shape and source names. */
 	private array $rows = [];
 	private string $decode;
 	private string $encode;
 
+	/** CONSTRUCTOR */
 	/** @param prepared_selector_node[] $nodes Canonical declaration order.
 	 * @param array<string,mixed> $names
 	 */
@@ -38,46 +40,7 @@ final class Selector_Projection_Source
 		}
 	}
 
-	/** @return array<string,mixed> Classify canonical scalar payloads, readonly children and compact vectors. */
-	private static function shape(prepared_selector_node $node, bool $root): array
-	{
-		$type = $node->type;
-		$object = $type instanceof record_type_definition;
-		$sequence = $node->field !== null && selector_sequence_element($node->field, true) !== null;
-		$nullable = $node->shared_handle !== null && !$node->shared_handle->required || $type instanceof nullable_type_definition;
-		$payload = $type instanceof nullable_type_definition ? $type->resolved_payload() : $type;
-		$scalar = match ($payload) {
-			type_int64::instance() => 'int',
-			type_bool::instance() => 'bool',
-			type_string::instance() => 'string',
-			default => null,
-		};
-		if ((!$object && $scalar === null) || ($sequence && ($nullable || (!$object && $scalar !== 'int')))
-			|| ($nullable && $scalar === 'bool') || ($root && !$node->children)
-			|| ($object && (!$type->declaration->is_data || ($node->children === [] && !$nullable)))) {
-			throw new \RuntimeException('Unsupported typed selector shape at ' . self::path($node->path) . " ({$type->name})");
-		}
-		$known = [];
-		if ($object) foreach (selector_fields_in_order($type) as $name => $field) {
-			if (!$field->is_private && !$field->is_protected) $known[$name] = $field->required_data_input();
-		}
-		return ['path'=>$node->path,'type'=>$type->name,'object'=>$object,'sequence'=>$sequence,'nullable'=>$nullable,
-			'scalar'=>$scalar,'children'=>$node->children,'known'=>$known];
-	}
-
-	private static function identifier(mixed $name): string
-	{
-		if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name) || str_starts_with($name, 'scpp_selector_')) {
-			throw new \RuntimeException('Expected an explicit Simple C++ identifier for each selector export and type');
-		}
-		return $name;
-	}
-
-	private static function path(string $path): string
-	{
-		return $path === '' ? '<root>' : $path;
-	}
-
+	/** METHODS */
 	/** @return array[] Ordered prepared paths with their explicit public names. */
 	public function plan(): array
 	{
@@ -142,7 +105,11 @@ PHS;
 		if ($row['nullable']) return 'null';
 		if ($row['sequence']) return '[]';
 		if ($row['object']) return "scpp_selector_default_$id()";
-		return match ($row['scalar']) {'int'=>'0', 'bool'=>'false', 'string'=>'""'};
+		return match ($row['scalar']) {
+			'int'=>'0',
+			'bool'=>'false',
+			'string'=>'""',
+		};
 	}
 
 	/** @param array $row Prepared object. @return string[] */
@@ -216,7 +183,11 @@ PHS;
 	private function read_value(int $id, array $row): string
 	{
 		if ($row['object']) return "scpp_selector_read_$id(\$reader)";
-		$method = match ($row['scalar']) {'int'=>'read_integer','bool'=>'read_boolean','string'=>'read_string'};
+		$method = match ($row['scalar']) {
+			'int'=>'read_integer',
+			'bool'=>'read_boolean',
+			'string'=>'read_string',
+		};
 		return "\$reader->$method()";
 	}
 
@@ -326,7 +297,11 @@ PHS;
 				$lines[] = '        $out .= "]";';
 			} elseif ($selected['nullable']) {
 				$type = $selected['record'] ?? $selected['scalar'];
-				$conversion = match ($type) {'int'=>"(int)$value", 'string'=>"$value ?? \"\"", default=>$value};
+				$conversion = match ($type) {
+					'int'=>"(int)$value",
+					'string'=>"$value ?? \"\"",
+					default=>$value,
+				};
 				$lines[] = "        if ($value === null) \$out .= \"null\";";
 				$lines[] = '        else {';
 				$lines[] = "            \$payload $type = $conversion;";
@@ -346,6 +321,47 @@ PHS;
 		$call = $row['object'] ? "scpp_selector_encode_$id($value)" : "json_encode($value)";
 		return ["$indent\$read = $call;", $indent . 'if (!is_success($read)) return $read->error();',
 			$indent . '$encoded string = $read;', $indent . '$out .= $encoded;'];
+	}
+
+	/** STATIC METHODS */
+	/** @return array<string,mixed> Classify canonical scalar payloads, readonly children and compact vectors. */
+	private static function shape(prepared_selector_node $node, bool $root): array
+	{
+		$type = $node->type;
+		$object = $type instanceof record_type_definition;
+		$sequence = $node->field !== null && selector_sequence_element($node->field, true) !== null;
+		$nullable = $node->shared_handle !== null && !$node->shared_handle->required || $type instanceof nullable_type_definition;
+		$payload = $type instanceof nullable_type_definition ? $type->resolved_payload() : $type;
+		$scalar = match ($payload) {
+			type_int64::instance() => 'int',
+			type_bool::instance() => 'bool',
+			type_string::instance() => 'string',
+			default => null,
+		};
+		if ((!$object && $scalar === null) || ($sequence && ($nullable || (!$object && $scalar !== 'int')))
+			|| ($nullable && $scalar === 'bool') || ($root && !$node->children)
+			|| ($object && (!$type->declaration->is_data || ($node->children === [] && !$nullable)))) {
+			throw new \RuntimeException('Unsupported typed selector shape at ' . self::path($node->path) . " ({$type->name})");
+		}
+		$known = [];
+		if ($object) foreach (selector_fields_in_order($type) as $name => $field) {
+			if (!$field->is_private && !$field->is_protected) $known[$name] = $field->required_data_input();
+		}
+		return ['path'=>$node->path,'type'=>$type->name,'object'=>$object,'sequence'=>$sequence,'nullable'=>$nullable,
+			'scalar'=>$scalar,'children'=>$node->children,'known'=>$known];
+	}
+
+	private static function identifier(mixed $name): string
+	{
+		if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name) || str_starts_with($name, 'scpp_selector_')) {
+			throw new \RuntimeException('Expected an explicit Simple C++ identifier for each selector export and type');
+		}
+		return $name;
+	}
+
+	private static function path(string $path): string
+	{
+		return $path === '' ? '<root>' : $path;
 	}
 
 	private static function quoted(string $value): string
