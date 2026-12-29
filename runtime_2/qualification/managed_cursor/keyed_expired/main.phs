@@ -1,0 +1,63 @@
+if (cli_argc() === 2) {
+    $absent weak<FrameKeyFields>;
+    foreach (frame_keyed_expired($absent, 19) as $key => $seen) {
+        if (!$seen->is_empty() || lock($seen) !== null) { return 1; }
+        echo $key, ":empty|";
+    }
+    return 0;
+}
+$owner shared<FrameKeyFields> = new FrameKeyFields();
+$watch = weak($owner);
+if (cli_argc() === 1) {
+    $saved weak<FrameKeyFields>;
+    $owner = null;
+    foreach (frame_keyed_expired($watch, 19) as $key => $seen) {
+        if ($seen->is_empty() || lock($seen) !== null) { return 2; }
+        $saved = $seen;
+        echo $key, ":expired|";
+    }
+    if ($saved->is_empty() || lock($saved) !== null) { return 3; }
+    echo "saved|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $unopened = expiry_pending($watch, 19);
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+if (cli_argc() === 4) {
+    $prior_key = 0;
+    $saved weak<FrameKeyFields>;
+    $cursor = expiry_pending($watch, -9223372036854775807);
+    try {
+        foreach ($cursor as $key => $seen) {
+            if (lock($seen) !== $owner) { return 4; }
+            $saved = $seen;
+            $prior_key = $key;
+            $owner = null;
+        }
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    finally {
+        if (!$saved->is_empty() && lock($saved) === null) { echo "expired|"; }
+        echo $prior_key, "|";
+    }
+    foreach ($cursor as $seen) { return 5; }
+    return 0;
+}
+$cursor = expiry_drain($watch, 19);
+$owner = null;
+foreach ($cursor as $key => $seen) {
+    if ($seen->is_empty() || lock($seen) !== null) { return 6; }
+    echo $key, ":expired|";
+    break;
+}
+foreach ($cursor as $seen) {
+    if ($seen->is_empty() || lock($seen) !== null) { return 7; }
+    echo "value only|";
+    break;
+}
+if (cli_argc() === 5) { echo "abandon|"; return 0; }
+foreach ($cursor as $seen) { return 8; }
+echo "drained|";
+return 0;

@@ -1692,20 +1692,30 @@ final class lowered_generator
 			&& $operation->signature->parameter_types === ['shared'];
 	}
 
-	/** A shared capture supplies the text key and its independently retained weak view. */
+	/** Pair the exact captured weak value with its prepared text or signed word key. */
 	private function fits_keyed_weak_yield_frame(): bool
 	{
-		if ($this->contract->capture_types !== ['shared'] || $this->contract->key_type !== 'string'
+		$text_key = $this->contract->key_type === 'string';
+		if (($text_key ? $this->contract->capture_types !== ['shared'] : ($this->contract->key_type !== 'i64'
+				|| $this->contract->capture_types !== ['weak', 'i64'] || !$this->contract->owned_word_capture))
 			|| $this->contract->value_type !== 'weak' || $this->word_count() || $this->text_count() || $this->owner_count()
 			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
-			if ($step instanceof generator_key && $step->value instanceof generator_string_value
-				&& self::captured_text_read($step->value->operation)) continue;
-			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value
-				&& $step->source->slot === null && !$step->source->require) continue;
+			if ($step instanceof generator_key && !$step->format_integer) {
+				$key = $step->value;
+				if ($text_key ? $key instanceof generator_string_value && self::captured_text_read($key->operation)
+					: is_int($key) || ($key instanceof generator_word_slot && $key->parameter
+						&& $key->storage === 'i64' && $key->index === 1)) continue;
+			}
+			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value && !$step->source->require) {
+				$slot = $step->source->slot;
+				if ($text_key ? $slot === null : $slot !== null && $slot->parameter && $slot->index === 0
+					&& $slot->kind === builtin_drop::weak) continue;
+			}
+			if (!$text_key && $step instanceof generator_call_statement && $step->call->fits_scalar_resume(false, 0)) continue;
 			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
 				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
 			return false;

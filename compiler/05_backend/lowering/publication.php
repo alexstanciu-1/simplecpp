@@ -172,13 +172,18 @@ final class Lowering_Publication
 							&& $capture_type instanceof shared_record_type_definition && $type->iteration_key_type() === null
 							&& $type->iteration_value_type() === $capture_type;
 						$yield_type = $type->iteration_value_type();
-						$weak_yield = $unit->requirements->provides('scalar-generator') && $yield_type instanceof weak_record_type_definition
+						$keyed_weak_capture = $unit->requirements->provides('scalar-generator')
+							&& $type->iteration_key_type() === type_int64::instance() && $yield_type instanceof weak_record_type_definition
+							&& $capture_type === $yield_type && $capture->mode === passing_mode::value
+							&& count($decl->parameters) === 2 && $second->mode === passing_mode::value
+							&& $second->type_def() === type_int64::instance();
+						$weak_yield = $keyed_weak_capture || ($unit->requirements->provides('scalar-generator') && $yield_type instanceof weak_record_type_definition
 							&& (($type->iteration_key_type() === null && ($capture === null || ($single_value && $capture_type === $yield_type)))
 								|| ($single_value && $capture_type instanceof shared_record_type_definition && !$capture_type->required
 									&& $capture_type->payload === $yield_type->payload
 									&& Scalar_Function_Lowering::error_type($capture_type) === null
 									&& ($type->iteration_key_type() === null || ($type->iteration_key_type() === type_string::instance()
-										&& $unit->requirements->provides('canonical-string')))));
+										&& $unit->requirements->provides('canonical-string'))))));
 						$shared_projection = $single_value && $capture_type instanceof shared_record_type_definition
 							&& Scalar_Function_Lowering::error_type($capture_type) === null
 							&& ($capture_type->required ? $yield_type === type_int64::instance() : $yield_type === type_uint8::instance());
@@ -191,8 +196,8 @@ final class Lowering_Publication
 						$shared_field_effects = $direct_frame && !$borrowed_collection && $single_value && $yield_type === type_int64::instance()
 							&& $capture_type instanceof shared_record_type_definition && !$capture_type->required
 							&& Scalar_Function_Lowering::error_type($capture_type) === null;
-						$owned_word_capture = $direct_frame && !$borrowed_collection
-							&& ($shared_projection || $unique_projection || $observer_projection || $shared_field_effects);
+						$owned_word_capture = $keyed_weak_capture || ($direct_frame && !$borrowed_collection
+							&& ($shared_projection || $unique_projection || $observer_projection || $shared_field_effects));
 						$shared_lock_yield = $unit->requirements->provides('scalar-generator') && $single_value
 							&& $type->iteration_key_type() === null && $capture_type instanceof weak_record_type_definition
 							&& $yield_type instanceof shared_record_type_definition && !$yield_type->required

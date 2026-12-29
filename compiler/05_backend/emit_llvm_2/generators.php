@@ -541,7 +541,12 @@ IR;
 			$delivery = new lowered_owner_write($out, owner_opcode::take, $stage, null, false);
 		} else {
 			$slot = $step->source->slot;
-			$source = $slot === null ? new scalar_place('input', $kind) : new scalar_place("local.owner.$slot->index", $slot->kind->value);
+			$place = match (true) {
+				$slot === null => '%input',
+				$slot->parameter => $this->cursor_binding($slot, $contract->name, "yield.owner.$id", $text),
+				default => "%local.owner.$slot->index",
+			};
+			$source = new scalar_place(substr($place, 1), $kind);
 			$delivery = new lowered_owner_write($out, owner_opcode::retain, $source, null, false);
 		}
 		return $text . $this->cursor_commit_key($contract, $id, $key) . $this->write_owner($delivery, $write)
