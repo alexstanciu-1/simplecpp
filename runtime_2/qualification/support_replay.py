@@ -429,6 +429,66 @@ def support_rows():
     return runnable, outside
 
 
+def stage_inputs_unchanged(stages, records, inputs, object_format):
+    try:
+        return all('error' not in records[profile]
+                   and stage_info(sdk, profile, inputs, object_format) == records[profile]
+                   for profile, sdk in stages.items())
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def e06_lifecycle(ctx, report, work):
+    row = report['rows']['E06']
+    cases = sorted({item['case'] for item in row['observations'] if 'physical_projections' in item})
+    inventory = {(item['case'], item['variant']) for item in row['observations'] if item['state'] == 'observed'}
+    expected = {(name, variant) for name in cases for variant in VARIANTS}
+    publications = {item.get('detached_package') for item in row['observations']}
+    if (not report['stage_inputs_unchanged'] or len(cases) != 5 or len(row['observations']) != 10
+            or inventory != expected or len(publications) != 1 or None in publications):
+        return
+    publication, = publications
+    ordinary = ctx.work / 'e06-ordinary.json'
+    ordinary_sha = digest_receipt(ordinary, report)
+    work.mkdir(parents=True)
+    script = HERE / 'e06_sanitizer.py'
+    report['runner'][script.name] = digest(script)
+    lifecycle = []
+    for name in cases:
+        target = work / name
+        result, log = ctx.command('e06-instrumented-' + name,
+                                  [sys.executable, '-Bu', script, ordinary, target, '--case', name])
+        receipt = target / 'report.json'
+        try:
+            evidence = json.loads(receipt.read_bytes()) if receipt.is_file() else {}
+        except (OSError, ValueError):
+            evidence = {}
+        variants = evidence.get('variants', {})
+        observed = (result.returncode == 0 and evidence.get('revision') == report['revision']
+                    and evidence.get('case') == name and evidence.get('source_replay') == ordinary_sha
+                    and evidence.get('ordinary_publication') == publication
+                    and evidence.get('stage_and_package_unchanged') is True and not evidence.get('unmatched_original_clients')
+                    and set(variants) == set(VARIANTS)
+                    and all(item.get('state') == 'observed' and item.get('leak_check') is True for item in variants.values()))
+        failed = result.returncode == 0 or any(item.get('state') == 'failed' for item in variants.values())
+        lifecycle.append(ctx.case(name + '-instrumented', ['core'], None,
+                                  state='observed' if observed else ('failed' if failed else 'unavailable'),
+                                  log=log, status=result.returncode, source_replay=ordinary_sha,
+                                  receipt=dict(path=str(receipt), sha256=digest(receipt)) if evidence else None,
+                                  evidence=evidence if evidence else None))
+    row['observations'].extend(lifecycle)
+    if all(item['state'] == 'observed' for item in lifecycle):
+        row['gaps'].clear()
+    row['state'] = report_state(row['observations'], row['gaps'])
+
+
+def digest_receipt(path, report):
+    write_json(path, report)
+    pin = digest(path)
+    path.with_suffix('.sha256').write_text(pin + '  ' + path.name + '\n')
+    return pin
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path)
@@ -442,6 +502,7 @@ def main():
                         help='maximum concurrent G03/G04 cases (default: 1)')
     parser.add_argument('--timeout', type=int, default=120, help='seconds per individual command')
     parser.add_argument('--sanitize', action='store_true', help='also run instrumented variants in supported installed drivers')
+    parser.add_argument('--e06-sanitizer-work', type=Path, help='new separate directory for the E06 caller and provider sanitizer')
     parser.add_argument('--display', help='prepared X11 display for optional Wide hosted smoke')
     parser.add_argument('--service', action='append', default=[], choices=('curl', 'mysqli', 'fcgi'),
                         help='authorize the corresponding disposable local hosted fixture')
@@ -485,6 +546,12 @@ def main():
     if args.h03_preview is not None and any(path.is_relative_to(args.h03_preview) or args.h03_preview.is_relative_to(path)
                                             for path in (work, *stages.values())):
         parser.error('The H03 Preview input must be separate from work and both SDKs')
+    if args.e06_sanitizer_work is not None:
+        sanitizer = args.e06_sanitizer_work.resolve()
+        protected = (work, *stages.values(), *([args.h03_preview] if args.h03_preview else []))
+        if ('E06' not in selected or sanitizer.exists()
+                or any(sanitizer.is_relative_to(path) or path.is_relative_to(sanitizer) for path in protected)):
+            parser.error('The new E06 sanitizer work must be separate from replay work, SDK and Preview inputs')
     work.mkdir(parents=True)
     inputs = compiler_inputs(revision)
     object_format = git('rev-parse', '--show-object-format')
@@ -531,15 +598,6 @@ def main():
         record.update(state=report_state(results, gaps), observations=results, gaps=gaps)
         write_json(path, report)
         print(row_id, record['state'], flush=True)
-    unchanged = True
-    for profile, sdk in stages.items():
-        if 'error' in sdk_records[profile]:
-            unchanged = False
-            continue
-        try:
-            unchanged = stage_info(sdk, profile, inputs, object_format) == sdk_records[profile] and unchanged
-        except (OSError, ValueError, KeyError, TypeError):
-            unchanged = False
     references = set()
     for row in recorded.values():
         for item in row['observations']:
@@ -548,12 +606,17 @@ def main():
             if item.get('driver'):
                 references.add(HERE / item['driver'])
     report['oracle_files'] = {str(source.relative_to(ROOT)): digest(source) for source in sorted(references) if source.is_file()}
+    unchanged = stage_inputs_unchanged(stages, sdk_records, inputs, object_format)
     report['stage_inputs_unchanged'] = unchanged
+    if args.e06_sanitizer_work is not None:
+        e06_lifecycle(context, report, sanitizer)
+        unchanged = unchanged and stage_inputs_unchanged(stages, sdk_records, inputs, object_format)
+        report['stage_inputs_unchanged'] = unchanged
+        print('E06 with lifecycle evidence', recorded['E06']['state'], flush=True)
     report['states'] = dict(Counter(record['state'] for record in recorded.values()))
     report['selected_complete'] = unchanged and all(recorded[k]['state'] == 'passed' for k in selected)
     report['qualification_passed'] = len(selected) == len(rows) and report['selected_complete']
-    write_json(path, report)
-    (work / 'report.sha256').write_text(digest(path) + '  report.json\n')
+    digest_receipt(path, report)
     return 0 if report['selected_complete'] else 1
 
 

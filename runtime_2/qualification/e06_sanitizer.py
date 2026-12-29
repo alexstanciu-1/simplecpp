@@ -223,7 +223,7 @@ def verify(args):
     unchanged = stage_info(sdk, 'core', inputs, object_format) == before and package_info(support) == package
     gaps = [{key: item[key] for key in ('case', 'variant', 'state', 'reason') if key in item}
             for item in row['observations'] if item['state'] != 'observed']
-    write_json(args.work / 'report.json', dict(revision=replay['revision'], source_replay=digest(args.replay),
+    write_json(args.work / 'report.json', dict(revision=replay['revision'], case=args.case, source_replay=digest(args.replay),
                ordinary_publication=pin, ordinary_archive=digest(primary), instrumented_archive=digest(archive),
                provider_members=members, variants=variants, stage_and_package_unchanged=unchanged,
                unmatched_original_clients=gaps, original_replay_gaps=row['gaps']))

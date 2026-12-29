@@ -249,6 +249,17 @@ def export_definition_counts(ctx, label, artifacts, symbols):
     return nm.returncode, log, {key: definitions.count(symbol) for key, symbol in symbols.items()}
 
 
+def physical_projections(app, mode, artifacts):
+    from support_composition import inspect_llvm
+
+    shared, _ = inspect_llvm(app, mode, artifacts)
+    generated = app / '.scpp' / mode / 'compiler/generated'
+    manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+    body = (generated / manifest['sources'][manifest['entry']]).read_text()
+    concrete = re.findall(r'^define .*@fn_Q_\w*generic_internal_\d+_(\w+?)_internal_', body, re.M)
+    return dict(shared=sorted(shared), concrete=concrete)
+
+
 def physical(ctx, row, profile):
     script = RELEASE / 'physical.py'
     data = runpy.run_path(str(script))
@@ -275,9 +286,14 @@ def physical(ctx, row, profile):
                 record.update(archive_definition_counts=counts, archive_definition_log=log, local_oracle=list(locals_))
                 if status or set(counts.values()) != {1} or not set(archives) <= evidence['link_archives'].keys():
                     record.update(state='failed', reason='The program did not link each required detached export once.')
+                projections = physical_projections(app, mode, evidence)
+                expected = dict(shared=sorted('fn_g.' + name for name in locals_),
+                                concrete=['exchange'] if name == 'physical_replace' else [])
+                record.update(physical_projections=projections, expected_physical_projections=expected)
+                if projections != expected:
+                    record.update(state='failed', reason='The program differs from the original shared and concrete body inventory.')
             result.append(record)
-    return result, ['The original allocation and scratch projections and instrumented lifetime proof require a separate '
-                    'installed sanitizer adapter. The behavior oracle, archive pin and imported export counts are recorded here.']
+    return result, ['The original physical clients require instrumented caller and provider evidence in both modes.']
 
 
 def element_key_and_access(ctx, profile):
