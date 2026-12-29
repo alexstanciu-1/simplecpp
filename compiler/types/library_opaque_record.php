@@ -59,6 +59,13 @@ final class Library_Opaque_Record
 		return $owner === 'runtime-json-document' && $name === 'json_node' ? self::JSON_NODE_HEADER : ['storage'=>self::STORAGE];
 	}
 
+	/** An installed indexed node's empty owner and zero index form an inert inline field. */
+	public static function has_inert_inline_default(record_type_definition $type): bool
+	{
+		return $type->declaration->archive_opaque && $type->declaration->archive_owner === 'runtime-json-document'
+			&& $type->name === 'json_node';
+	}
+
 	/** Reconstitute private storage with no published implementation type or members. */
 	public static function read(string $module, string $name, array $row): ast_file_node
 	{

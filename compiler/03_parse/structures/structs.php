@@ -58,7 +58,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	public function settle_type(?type_definition $type): void
 	{
 		$this->type_def = $type;
-		$this->deferred = $type instanceof record_type_definition && $type->requires_constructor_inputs();
+		$this->deferred = $type instanceof record_type_definition && $type->requires_inline_field_initializer();
 	}
 
 	public function type_def(): type_definition

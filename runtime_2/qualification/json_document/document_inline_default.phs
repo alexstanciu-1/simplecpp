@@ -1,0 +1,16 @@
+struct SavedNode {
+    public json_node $value;
+}
+$saved SavedNode;
+$kind = json_node_kind($saved->value);
+if (is_success($kind)) { return 1; }
+$diagnostic string = $kind->error()->get_message();
+if ($diagnostic !== "json document: null node") { return 2; }
+$detail ?json_parse_error = null;
+$doc json_document = json_document_parse('{"kept":47}', $detail);
+$root json_node = json_document_root($doc);
+$saved->value = $root;
+$copy = $saved;
+$stored json_node = json_node_member($copy->value, "kept");
+$value int = json_node_int($stored);
+echo $value;

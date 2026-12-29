@@ -503,7 +503,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
 					if (!isset($field_inputs[$field->short_name]) && !$type->requires_constructor_inputs()) $constructor?->require_access($this->declaration, $field->type_reference);
-					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()
+					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_inline_field_initializer()
 						&& (!isset($this->declaration->methods['__construct']) || $type->declaration instanceof ast_payload_enum_declaration)) {
 						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 							'Inline field requires a zero-argument constructor: ' . $type->name);
@@ -825,6 +825,12 @@ final class record_type_definition extends inheritable_type_definition implement
 			if ($field->required_data_input()) return true;
 		}
 		return false;
+	}
+
+	/** An enclosing record can initialize a verified inert field without calling a constructor. */
+	public function requires_inline_field_initializer(): bool
+	{
+		return $this->requires_constructor_inputs() && !Library_Opaque_Record::has_inert_inline_default($this);
 	}
 
 	/** A concrete allocation must stay un-lockable through its entire constructor chain. */

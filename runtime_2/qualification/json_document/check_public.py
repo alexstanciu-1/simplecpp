@@ -15,6 +15,8 @@ parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
 parser.add_argument('--native-casts', type=Path)
 parser.add_argument('--native-reference', type=Path)
+parser.add_argument('--native-standard', type=Path)
+parser.add_argument('--native-inline-default', type=Path)
 parser.add_argument('--sanitize', action='store_true')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
@@ -47,6 +49,10 @@ elements = project('json_document_elements', {'main.phs':'document_elements.phs'
 reference = project('json_document_reference', {
     'main.phs':'document_reference_main.phs', 'helpers.phs':'document_reference_helpers.phs',
 })
+standard = project('json_documents_standard', {
+    'main.phs': here.parents[2]/'compiler/tests/compiler_capabilities/standard_collections/json_documents.phs',
+})
+inline_default = project('json_node_inline_default', {'main.phs':'document_inline_default.phs'})
 catalog = stage/'runtime_2/module.json'
 original = json.loads(catalog.read_bytes())
 assert 'json' in original['modules'] and 'json-document' not in original['modules']
@@ -78,6 +84,17 @@ if args.native_reference:
     assert run(args.native_reference.resolve()) == reference_output
 
 
+def check_standard(exe):
+    assert run(exe) == b'42|duplicate_key'
+    assert run(exe, 'valid') == b'42'
+
+
+if args.native_standard:
+    check_standard(args.native_standard.resolve())
+if args.native_inline_default:
+    assert run(args.native_inline_default.resolve()) == b'47'
+
+
 def build(mode, project=app):
     options = ['--release'] if mode == 'release' else []
     exe = Path(run(launcher, 'build', *options, project).decode().strip())
@@ -107,6 +124,8 @@ try:
         check_casts(build(mode, casts))
         assert run(build(mode, elements)) == b'73|41|2|0'
         assert run(build(mode, reference)) == reference_output
+        check_standard(build(mode, standard))
+        assert run(build(mode, inline_default)) == b'47'
     saved = archive.read_bytes()
     try:
         archive.write_bytes(b'damaged archive')
