@@ -27,7 +27,7 @@ try {
 	$source = "$work/source";
 	if (!is_dir($source) && !mkdir($source, recursive: true)) throw new \RuntimeException('Cannot stage the JSON document source');
 	$files = ['document_lexical.phs', 'document_utf8.phs', 'document_number.phs', 'document_string.phs', 'pull_reader.phs'];
-	array_push($files, ...($reader ? ['pull_reader_public.phs', 'pull_reader_decode.phs', 'pull_reader_tree.phs'] : ['document_structure.phs', 'document_public.phs']));
+	array_push($files, ...($reader ? ['pull_reader_public.phs', 'pull_reader_decode.phs', 'pull_reader_tree.phs', 'pull_reader_record_steps.phs'] : ['document_structure.phs', 'document_public.phs']));
 	foreach ($files as $file) Library_Build::write("$source/$file", file_get_contents(__DIR__ . "/json/$file"));
 	$module = 'runtime-' . $alias;
 	Library_Build::write("$source/module.json", json_encode([

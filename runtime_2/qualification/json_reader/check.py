@@ -116,7 +116,9 @@ assert 'json' in original['modules'] and not {'json-document', 'json-reader'} & 
 run(launcher, 'check', reader, code=1, diagnostic=b'json_pull_reader')
 pin, meta, archive = install('json-reader', '--pull-reader')
 assert set(meta['records']) == {'json_pull_reader', 'scpp_json_cursor_sequence_stage'}
-assert len(meta['functions']) == 19, meta
+assert len(meta['functions']) == 23, meta
+record_steps = ('json_reader_record_open', 'json_reader_record_begin', 'json_reader_record_next', 'json_reader_record_take_null')
+step_symbols = [meta['functions'][name]['symbol'] for name in record_steps]
 owner_marker = meta['functions']['json_reader_tree_accepts_owners']['symbol']
 decode_export, tree_export, text_tree_export = (
     meta['functions'][name]['symbol'] for name in
@@ -144,6 +146,21 @@ owner_vector_failure = b'bad.json: byte 105 at $["children"][1]: expected object
 if args.native_owner:
     assert run(args.native_owner.resolve()) == owner_success
     assert run(args.native_owner.resolve(), 'field', code=1, diagnostic=owner_failure) == owner_previous
+child_cleanup = project('child-cleanup', {
+    'main.phs': 'child_cleanup/main.phs', 'records.phs': 'child_cleanup/records.phs',
+})
+child_success = (b'drop:written first|drop:written second|prior:8|'
+                 b': byte 78 at $["tail"]: expected number|drop:prior second|drop:prior first|')
+child_previous = b'drop:one completed child|prior:8|drop:prior second|drop:prior first|'
+child_failure = b'late.json: byte 59 at $["second"]["label"]: expected string\n'
+child_vector = project('child-vector-cleanup', {'main.phs': 'child_cleanup/vector.phs'})
+child_vector_success = b'verified|row:retained|row:saved|'
+child_vector_previous = b'row:second|row:first|prior:saved|row:retained|row:saved|'
+child_vector_failure = b'rows.json: byte 80 at $["items"][2]["label"]: expected string\n'
+if args.native_child_cleanup:
+    exe = args.native_child_cleanup.resolve()
+    assert run(exe) == child_success
+    assert run(exe, 'cursor', code=1, diagnostic=child_failure) == child_previous
 assert json.loads(catalog.read_bytes())['modules'] == original['modules'] | {'json-reader': 'json-reader'}
 if args.native:
     assert run(args.native.resolve()) == b'verified'
@@ -161,7 +178,7 @@ try:
     for mode in ('debug', 'release'):
         _, generated, manifest = build(reader, mode, [archive])
         ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
-        assert all('@' + role['symbol'] in ir for role in meta['functions'].values() if role['symbol'] not in (decode_export, tree_export, text_tree_export, owner_marker))
+        assert all('@' + role['symbol'] in ir for role in meta['functions'].values() if role['symbol'] not in (decode_export, tree_export, text_tree_export, owner_marker, *step_symbols))
         exe, generated, manifest = build(decoder, mode, [archive])
         check_record_modes(exe)
         assert any('@' + decode_export + '(' in (generated/name).read_text() for name in manifest['sources'].values())
@@ -178,8 +195,14 @@ try:
         assert ir.count('define internal i64 @fn_Q_json_tree_') >= 2
         build(recursive_vector, mode, [archive])
         build(recursive_delivery, mode, [archive])
+        exe, generated, manifest = build(child_cleanup, mode, [archive], child_success)
+        assert run(exe, 'cursor', code=1, diagnostic=child_failure) == child_previous
+        ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
+        assert all('@' + symbol + '(' in ir for symbol in step_symbols[:3])
+        exe, _, _ = build(child_vector, mode, [archive], child_vector_success)
+        assert run(exe, 'cursor', code=1, diagnostic=child_vector_failure) == child_vector_previous
     for private in ('json_reader_kind', 'json_reader_decode_fields', 'json_reader_decode_tree',
-                    'json_reader_decode_text_tree', 'json_reader_tree_accepts_owners'):
+                    'json_reader_decode_text_tree', 'json_reader_tree_accepts_owners', *record_steps):
         (reader/'main.phs').write_text(f'$reader = json_pull_reader_create();\n{private}($reader);\n')
         run(launcher, 'check', reader, code=1, diagnostic=f'Unknown function: {private}'.encode())
     shutil.copyfile(here/'main.phs', reader/'main.phs')
@@ -208,17 +231,6 @@ finally:
     schema.write_text(saved)
 build(tree, 'debug', [archive])
 
-child_cleanup = project('child-cleanup', {
-    'main.phs': 'child_cleanup/main.phs', 'records.phs': 'child_cleanup/records.phs',
-})
-run(launcher, 'check', child_cleanup, code=1,
-    diagnostic=b'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup')
-if args.native_child_cleanup:
-    exe = args.native_child_cleanup.resolve()
-    assert run(exe) == (b'drop:written first|drop:written second|prior:8|'
-                        b': byte 78 at $["tail"]: expected number|drop:prior second|drop:prior first|')
-    assert run(exe, 'cursor', code=1, diagnostic=b'late.json: byte 59 at $["second"]["label"]: expected string\n') == (
-        b'drop:one completed child|prior:8|drop:prior second|drop:prior first|')
 
 build(owners, 'debug', [archive], owner_success)
 
@@ -307,17 +319,23 @@ if args.sanitize:
     from rollback import compile_probe, run as inject
 
     providers = sorted((stage/'json-reader-build/library-llvm').glob('*.ll'))
-    for subject in (reader, decoder, tree, owners, owner_vectors, recursive, recursive_vector, recursive_delivery):
+    for subject in (reader, decoder, tree, owners, owner_vectors, recursive, recursive_vector, recursive_delivery, child_cleanup, child_vector):
         shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
         probe = subject/'probe'
         probe.mkdir()
         exe = compile_probe(subject, probe, True, providers)
         calls, output = inject(exe, 0)
         owner_subject = subject in (owners, owner_vectors)
-        assert output == (owner_success if owner_subject else b'verified') and calls > 0
+        owned_output = {child_cleanup: child_success, child_vector: child_vector_success}
+        expected = owned_output.get(subject, owner_success if owner_subject else b'verified')
+        assert output == expected and calls > 0
         for nth in range(1, calls + 1):
             _, output = inject(exe, nth)
-            if owner_subject:
+            if subject == child_cleanup:
+                assert b'unexpected catch' not in output and output.count(b'drop:prior first|') <= 1, (nth, output)
+            elif subject == child_vector:
+                assert output in (b'', b'row:saved|', b'row:retained|row:saved|'), (nth, output)
+            elif owner_subject:
                 assert output in (b'', b'drop:prior|', b'drop:cursor|drop:prior|'), (nth, output)
             else:
                 assert not output, (nth, output)
@@ -331,6 +349,8 @@ if args.sanitize:
          b'bad.json: byte 114 at $["entries"][1]["label"]: expected string\n'),
         (owners, 'field', 1, owner_previous, owner_failure),
         (owner_vectors, 'field', 1, owner_previous, owner_vector_failure),
+        (child_cleanup, 'cursor', 1, child_previous, child_failure),
+        (child_vector, 'cursor', 1, child_vector_previous, child_vector_failure),
     ):
         probe = subject/f'probe-{mode}'
         probe.mkdir()

@@ -137,7 +137,19 @@ final class Authored_Roles
 			'finish_document'=>[[], [], $bool_result, 1],
 			'reject'=>[[$text], ['message'], $bool_result, 3],
 		];
-		if (count($package->exports) !== count($roles) + 1 + (int)($cursor !== null) + ($tree === null ? 0 : 2) + (int)($owners !== null)) throw $invalid;
+		$steps = [];
+		if ($owners !== null && isset($package->exports['func:json_reader_record_open'])) {
+			$names = library_collection::for_identity('vector<string>');
+			$steps = [
+				'open' => self::verified_export($package, 'json_reader_record_open', [$text], ['input'], $reader->record_result(), 1, $invalid),
+				'begin' => self::verified_export($package, 'json_reader_record_begin', [$reader], ['reader'], $bool_result, 1, $invalid),
+				'next' => self::verified_export($package, 'json_reader_record_next', [$reader, $names, type_bool::instance()],
+					['reader', 'names', 'document'], $word_result, 3, $invalid),
+				'take_null' => self::verified_export($package, 'json_reader_record_take_null', [$reader], ['reader'], $bool_result, 1, $invalid),
+			];
+		}
+		if (count($package->exports) !== count($roles) + 1 + (int)($cursor !== null) + ($tree === null ? 0 : 2)
+			+ (int)($owners !== null) + count($steps)) throw $invalid;
 		foreach ($roles as $method => [$arguments, $labels, $result, $borrows]) {
 			$name = 'json_reader_' . $method;
 			$inputs = [$reader, ...$arguments];
@@ -147,7 +159,7 @@ final class Authored_Roles
 				synchronous_reader: true);
 			$bindings[$name] = [$source, $export];
 		}
-		return [$bindings, $cursor, $tree, $text_tree, $owners];
+		return [$bindings, $cursor, $tree, $text_tree, $owners, $steps];
 	}
 
 	/** Verify the document handles, diagnostic output and both parse arities. */

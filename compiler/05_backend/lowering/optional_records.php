@@ -246,7 +246,8 @@ trait Lowered_Optional_Records
 	private function decode_json_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
 		if ($binding->nominal_text !== null) {
-			if ($binding->nominal_tree) $this->decode_json_nominal_tree($source, $binding, $result);
+			if ($binding->record_steps) $this->decode_json_record_steps($source, $binding, $result);
+			elseif ($binding->nominal_tree) $this->decode_json_nominal_tree($source, $binding, $result);
 			else $this->decode_json_nominal_record($source, $binding, $result);
 			return;
 		}

@@ -68,6 +68,8 @@ final class type_availability
 	private ?library_function $runtime_json_cursor_tree = null;
 	private ?json_decoder_contract $runtime_json_text_tree = null;
 	private bool $runtime_json_tree_owners = false;
+	/** @var array<string,library_function> */
+	private array $runtime_json_record_steps = [];
 	private bool $runtime_json_cursor_source = false;
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
@@ -259,7 +261,7 @@ final class type_availability
 		if ($this->runtime_json === null || !$this->allows($module) || $this->runtime_json_pull_reader) {
 			throw new \RuntimeException('Conflicting Runtime 2 JSON pull reader provider');
 		}
-		[$bindings, $cursor, $tree, $text_tree, $owners] = Authored_Roles::runtime_json_pull_reader($package);
+		[$bindings, $cursor, $tree, $text_tree, $owners, $steps] = Authored_Roles::runtime_json_pull_reader($package);
 		$signatures = [];
 		foreach ($bindings as $name => [$source, $target]) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException("Conflicting Runtime 2 JSON pull reader export: $name");
@@ -271,6 +273,8 @@ final class type_availability
 		$this->runtime_json_cursor_tree = $tree;
 		if ($owners !== null) $signatures[] = $owners->physical_signature();
 		$this->runtime_json_tree_owners = $owners !== null;
+		foreach ($steps as $step) $signatures[] = $step->physical_signature();
+		$this->runtime_json_record_steps = $steps;
 		if ($text_tree !== null) {
 			$signatures[] = $text_tree->physical_signature();
 			$this->runtime_json_text_tree = new json_decoder_contract('', nominal_text: $text_tree);
@@ -293,6 +297,17 @@ final class type_availability
 	public function json_tree_owners(): bool
 	{
 		return $this->runtime_json_tree_owners;
+	}
+
+	/** @return array<string,library_function> */
+	public function json_record_steps(): array
+	{
+		if (!$this->runtime_json_record_steps) return [];
+		$steps = $this->runtime_json_record_steps;
+		foreach (['begin_array', 'next_element', 'read_string', 'read_integer', 'read_boolean', 'reject'] as $name) {
+			$steps[$name] = $this->runtime_json_pull_reader['json_reader_' . $name][1];
+		}
+		return $steps;
 	}
 
 	public function json_owner_result(type_definition $payload): bool

@@ -4328,13 +4328,14 @@ final class Preparation
 		?library_function $nominal_text = null, bool $sequences = false, bool $tree = false): runtime_function
 	{
 		$records = $lists = [];
-		$recursive = false;
+		$recursive = $immediate = false;
+		$steps = $site->root()->type_availability->json_record_steps();
 		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records,
 			json: true, lists: $lists, nominal_text: $nominal_text !== null);
 		if ($tree) {
 			$active = $validated = [];
 			self::check_nominal_json_tree($node->definition, $site, $lists, $active, $validated,
-				$site->root()->type_availability->json_tree_owners(), $recursive, root: true);
+				$site->root()->type_availability->json_tree_owners(), $recursive, $immediate, (bool)$steps, root: true);
 		} elseif ($nominal_text !== null) {
 			$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
 			if ($node->kind !== record_kind::structure || $node->definition->base() !== null || $node->method('__destruct') !== null
@@ -4344,12 +4345,17 @@ final class Preparation
 				throw new diagnostic($site->source(), $site->byte_start(), "Installed Runtime 2 JSON structural reading requires supported $kinds data struct inputs");
 			}
 		}
-		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences, $tree, $recursive);
+		if ($immediate) {
+			foreach ($steps as $name => $step) {
+				if ($step->needs_collections()) $steps[$name] = $step->with_collections(fn($type) => $this->runtime_collection($type, $site));
+			}
+		}
+		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences, $tree, $recursive, $immediate ? $steps : []);
 	}
 
 	/** Collect recursive edges whose owners can be created after grammar validation. */
 	private static function check_nominal_json_tree(record_type_definition $type, ast_node $site, array $lists,
-		array &$active, array &$validated, bool $owners, bool &$recursive, bool $root = false): void
+		array &$active, array &$validated, bool $owners, bool &$recursive, bool &$immediate, bool $can_stream, bool $root = false): void
 	{
 		if (isset($validated[$type->name])) return;
 		$node = $type->declaration;
@@ -4359,7 +4365,10 @@ final class Preparation
 		}
 		for ($part = $type; $part !== null; $part = $part->base()) {
 			if ((!$root || !$class) && $part->declaration->method('__destruct') !== null) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
+				if (!$can_stream || !$class) {
+					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
+				}
+				$immediate = true;
 			}
 		}
 		if (isset($active[$type->name])) {
@@ -4375,11 +4384,11 @@ final class Preparation
 			if ($owners && $leaf instanceof shared_record_type_definition
 				&& ($list === null || ($leaf->required && $input->application?->origin->standard_family === 'vector'))
 				&& ($field->initializer === null || ($list === null && !$leaf->required && $field->initializer->type_def() === type_null::instance()))) {
-				self::check_nominal_json_tree($leaf->payload, $site, $lists, $active, $validated, $owners, $recursive);
+				self::check_nominal_json_tree($leaf->payload, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
 			} elseif ($leaf instanceof record_type_definition
 				&& ($list === null || $input->application?->origin->standard_family === 'vector')
 				&& $field->initializer === null) {
-				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive);
+				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
 			} elseif (!in_array($leaf, $leaves, true)
 				|| ($list !== null && (!self::nominal_json_vector($input) || $field->initializer !== null))) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported installed JSON tree field: ' . $type->name . '::$' . $field->short_name);
