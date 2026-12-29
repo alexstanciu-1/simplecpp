@@ -1331,7 +1331,8 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
-			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume($captures === ['i64'])) continue;
+			if ($step instanceof generator_call_statement
+				&& $step->call->fits_scalar_resume($captures === ['i64'], $local_word ? $this->word_count() : 0)) continue;
 			if ($this->contract->owned_text_capture && $step instanceof generator_operation && $step->signature->void
 				&& (!$step->arguments || $this->reads_scalar_capture($step))) continue;
 			if ($local_word && (

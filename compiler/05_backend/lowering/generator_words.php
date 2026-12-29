@@ -102,8 +102,8 @@ final class generator_word_call implements generator_word
 	{
 	}
 
-	/** The inline cursor can call ordinary word signatures with literals, its capture or earlier direct results. */
-	public function fits_scalar_resume(bool $integer_capture): bool
+	/** A direct resume call takes only ordinary word arguments using qualified frame storage. */
+	public function fits_scalar_resume(bool $integer_capture, int $local_words): bool
 	{
 		$fn = $this->signature;
 		if ($fn->return_origin !== null || $fn->indirect_result() || $fn->shared || $fn->async || $fn->noreturn
@@ -113,10 +113,34 @@ final class generator_word_call implements generator_word
 			if ($mode !== 'value' || ($fn->parameter_types[$position] ?? 'i64') !== 'i64') return false;
 		}
 		foreach ($this->arguments as $argument) {
-			if (is_int($argument)) continue;
-			if ($argument instanceof generator_word_slot && $integer_capture
-				&& $argument->index === null && $argument->storage === 'i64') continue;
-			if (!$argument instanceof self || $argument->signature->void || !$argument->fits_scalar_resume($integer_capture)) return false;
+			if (!self::fits_scalar_argument($argument, $integer_capture, $local_words)) return false;
+		}
+		return true;
+	}
+
+	/** Verify the storage behind each expression before rendering the call in written order. */
+	private static function fits_scalar_argument(int|generator_word $argument, bool $integer_capture, int $local_words): bool
+	{
+		if (is_int($argument)) return true;
+		if ($argument instanceof generator_word_slot) {
+			return !$argument->parameter && $argument->storage === 'i64'
+				&& ($argument->index === null ? $integer_capture : $argument->index >= 0 && $argument->index < $local_words);
+		}
+		if ($argument instanceof generator_word_binary) {
+			return in_array($argument->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
+				&& self::fits_scalar_argument($argument->left, $integer_capture, $local_words)
+				&& self::fits_scalar_argument($argument->right, $integer_capture, $local_words);
+		}
+		if ($argument instanceof self) return !$argument->signature->void && $argument->fits_scalar_resume($integer_capture, $local_words);
+		if (!$argument instanceof generator_operation) return false;
+		$helper = $argument->signature;
+		$parameters = array_fill(0, count($argument->arguments), 'i64');
+		if ($helper->void || $helper->output !== 'i64' || $helper->return_origin !== null || $helper->indirect_result()
+			|| $helper->shared || $helper->async || $helper->noreturn || $helper->owner_payloads || $helper->callbacks
+			|| $helper->parameter_types !== $parameters || $helper->inputs !== array_fill(0, count($parameters), 'place')) return false;
+		foreach ($argument->arguments as $slot) {
+			if ($slot === null ? !$integer_capture : (!$slot instanceof generator_word_slot
+				|| $slot->index === null || !self::fits_scalar_argument($slot, $integer_capture, $local_words))) return false;
 		}
 		return true;
 	}

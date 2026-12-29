@@ -197,7 +197,6 @@ IR;
 		}
 		if ($generator->contract->capture_type !== null) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
-			if ($generator->contract->capture_type === 'i64') $text .= "  %capture = load i64, ptr %input\n";
 		}
 		if ($generator->contract->borrowed_collection) {
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
@@ -268,7 +267,10 @@ IR;
 					$value = $this->cursor_local_word($step, $name, "yield.$id", $text);
 					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
 				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
-					$value = is_int($step) ? (string)$step : '%capture';
+					if ($step === generator_scalar_step::capture) {
+						$value = "%value.$id";
+						$text .= "  $value = load i64, ptr %input\n";
+					} else $value = (string)$step;
 					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
 				} else $text .= "  br label %complete\n";
 				$continues = false;
@@ -303,10 +305,11 @@ IR;
 	}
 
 	/** Render an already qualified word expression in its prepared evaluation order. */
-	private function cursor_local_word(int|generator_word_slot|generator_word_binary|generator_operation|generator_box_integer|generator_boxed_limit $value,
+	private function cursor_local_word(int|generator_word_slot|generator_word_binary|generator_operation|generator_box_integer|generator_boxed_limit|generator_word_call $value,
 		string $name, string $id, string &$text): string
 	{
 		if (is_int($value)) return (string)$value;
+		if ($value instanceof generator_word_call) return '%' . $this->cursor_resume_call($value, $name, $text);
 		if ($value instanceof generator_box_integer) {
 			$text .= $this->cursor_boxed_slot($value->kind, $name, $id, 'current');
 			$guard = fn(string $valid, string $message): string => $this->cursor_guard($valid, $message, $name, substr($valid, 1));
@@ -326,7 +329,7 @@ IR;
 			return "%value.$id";
 		}
 		if ($value instanceof generator_word_slot) {
-			$place = "%local.word.{$value->index}";
+			$place = $value->index === null ? '%input' : "%local.word.{$value->index}";
 			if ($value->parameter) $place = $this->cursor_binding($value, $name, "word.$id", $text);
 			$text .= "  %word.$id = load i64, ptr $place\n";
 		} else {
@@ -429,19 +432,16 @@ IR;
 	/** Evaluate in written order before placing each operand in its prepared parameter slot. */
 	private function cursor_resume_call(generator_word_call $step, string $name, string &$text): string
 	{
+		$id = 'resume.call.' . $this->next++;
 		$args = [];
 		foreach ($step->arguments as $position => $argument) {
-			$args[$position] = match (true) {
-				is_int($argument) => $argument,
-				$argument instanceof generator_word_slot => 'capture',
-				default => $this->cursor_resume_call($argument, $name, $text),
-			};
+			$args[$position] = is_int($argument) ? $argument
+				: substr($this->cursor_local_word($argument, $name, "$id.argument.$position", $text), 1);
 		}
 		ksort($args);
 		$signature = $step->signature;
 		$this->imports[$signature->name] = $signature;
 		$layout = $this->result_layout($signature);
-		$id = 'resume.call.' . $this->next++;
 		$call = "%$id";
 		$status = $layout->state($call);
 		$text .= "  $call = call " . $this->signature($signature, $args) . "\n" . $layout->check($call)

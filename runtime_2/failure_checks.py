@@ -416,10 +416,42 @@ echo relay(3);'''
         try {foreach (values() as $value) {echo $value;}} finally {echo "C";}
     ''',1,'14FC','direct call failed\n')
 
+    case('scalar_cursor_computed_call', calls + '''
+        function observe(int $n):void {echo "O",$n;}
+        function bump(int &$n):int {echo "B";++$n;return $n;}
+        function values(int $n):Iterator<int> {
+            try {
+                observe($n + 1);
+                $local = 6;
+                yield $n;
+                pair(second: mark($local) + 1, first: mark($n) * 2);
+                observe($local);
+                pair(second: bump($n), first: $n);
+                yield $n;
+            } finally {echo "F";}
+        }
+        values(3);
+        $cursor=values(3);echo "|";
+        foreach ($cursor as $value) {echo $value;break;}
+        echo "|";
+        foreach ($cursor as $value) {echo $value;}
+        foreach ($cursor as $value) {echo "unexpected";}
+    ''', out='|O43|63T67O6BT444F')
+    case('scalar_cursor_computed_call_failure', calls + '''
+        function values(int $n):Iterator<int> {
+            try {
+                yield 1;
+                pair(second: mark($n) + 2, first: mark(12) / $n);
+                yield 3;
+            } finally {echo "F";}
+        }
+        try {foreach (values(0) as $value) {echo $value;}} finally {echo "C";}
+    ''', 1, '1012FC', div)
+
     build('''
         function observe(int $n):void {echo $n;}
-        function values(int $n):Iterator<int> {observe($n + 1);yield $n;}
-        foreach (values(2) as $value) {echo $value;}
+        function values(int $n, int $more):Iterator<int> {observe($n + $more);yield $n;}
+        foreach (values(2, 1) as $value) {echo $value;}
     ''',reject='Unavailable runtime service: generator')
 
     from buffer_checks import buffers
