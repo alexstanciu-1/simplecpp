@@ -1,0 +1,28 @@
+data struct Row {
+    public int $id;
+    public string $text;
+    public vector<int> $samples;
+    public function __destruct() { echo "D", $this->id; }
+}
+
+function select_index(Row &$same, int $index): int { echo "K", $same->id; return $index; }
+
+function replace_from_vector(Row &$target, Row &$same, vector<Row> &$rows, int $index): void {
+    $target = $rows[select_index($same, $index)];
+    echo "V", $same->id, $same->text, $same->samples[0];
+}
+
+function self_assign(Row &$target, Row &$same): void { $target = $same; }
+
+$src Row = {id: 2, text: "source-text-longer-than-inline-storage\0new", samples: [3, 4]};
+$rows vector<Row> = [];
+$rows[] = $src;
+$old Row = {id: 9, text: "prior-text-longer-than-inline-storage\0old", samples: [8]};
+$mode = cli_argc() - 1;
+echo "[";
+try {
+    if ($mode === 2) { self_assign($old, $old); }
+    else { replace_from_vector($old, $old, $rows, $mode); }
+} finally { echo "F", $old->id, $old->text, $old->samples[0]; }
+echo "]";
+return 0;

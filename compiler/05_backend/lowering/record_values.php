@@ -275,6 +275,13 @@ trait Lowered_Record_Values
 	private function assign_record(ast_assignment_statement|ast_field_assignment $write, scalar_place|\Closure $destination): void
 	{
 		$consume = $write->replacement === replacement_mode::consume;
+		$type = $write->value->type_def();
+		if (!$consume && $write instanceof ast_assignment_statement && $destination instanceof scalar_place
+			&& $type instanceof record_type_definition && ($stage = $this->construct_vector_record_copy($type, $write->value)) !== null) {
+			// The snapshot owns copied members, but the only authored lifetime is the destination's.
+			$this->copy_record($destination, $stage, move_strings: true, transfer_members: true);
+			return;
+		}
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
 		$consume = $consume || self::fresh_collection_result($write->value)
 			|| ($write->value instanceof ast_call_expression && $write->value->runtime_binding()?->symbol === 'entry.arguments');

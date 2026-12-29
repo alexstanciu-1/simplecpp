@@ -54,6 +54,7 @@ trait Lowered_Records
 		if (Lowered_Declarations::managed_record($type)) {
 			if (($place = $this->construct_vector_record_copy($type, $local->initializer)) !== null) {
 				$this->locals[spl_object_id($local)] = $place;
+				$this->complete_record($type, $place);
 				return;
 			}
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
@@ -80,7 +81,7 @@ trait Lowered_Records
 		}
 	}
 
-	/** A vector element copy constructs the lexical local directly. The provider owns partial rollback. */
+	/** Construct a vector element copy in fresh storage. The provider owns partial rollback. */
 	private function construct_vector_record_copy(record_type_definition $type, ast_expression $source): ?scalar_place
 	{
 		if (!$this->requirements?->provides('composed-elements') || !$source instanceof ast_index_expression
@@ -98,7 +99,6 @@ trait Lowered_Records
 		$signature->construct_into($place);
 		$this->method_call($read, $signature, $place);
 		$this->begin_record_members($place, $layout, initialize: false);
-		$this->complete_record($type, $place);
 		return $place;
 	}
 
