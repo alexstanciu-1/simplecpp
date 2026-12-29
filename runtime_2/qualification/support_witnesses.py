@@ -506,6 +506,7 @@ HORIZONTAL = {
 # violated source check, or throw if a required assertion fails.
 HORIZONTAL_STATUS_ORACLES = {
     'integer_enums', 'floating_boolean', 'scalar_local_writes', 'scalar_payload_enums',
+    'scalar_field_writes', 'owner_collection_storage',
     'integer_control', 'void_never',
 }
 
