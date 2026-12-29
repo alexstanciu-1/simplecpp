@@ -199,3 +199,71 @@ The primary archive is
 `6d0a10d3db25997db597eab0f89a1846700f2e6b282c2e4758272857806e5c80`.
 Both build modes compile after removing the producer, model and selector
 sources with verified LLVM manifests and libc-only application linkage.
+
+## Deep Invoice selected closure
+
+The explicit Invoice selector selects Number, CustomerName,
+DeliveryNote.Text and Items.Description in declaration order. The
+prepared native and installed plans match
+`5a736e93ef57d42ae4719f83b0337d4bbb58e491953770f5d07ffaf35836fdb8`.
+The detached checked result exposes `InvoiceDeepProjection` and uses
+distinct explicit names for its public rows and cells. It has no source
+model declarations, selectors, or callback parameters.
+
+The v2 nullable-inline-record guard admits a completed, same-publication
+inline record with scalar and counted text lifetimes, including inline
+children with the same qualified lifetimes. Geometry and cleanup facts
+are rederived. For this closure, the note payload is 32 bytes, its
+optional carrier is a word followed by the inline payload, and the
+containing Seen/Value cell is 48 bytes, all aligned to 8. The distinct
+Items cell uses the existing compact vector and the v1 row descriptor.
+Its 32-byte element stride and 8-byte alignment are part of the archive
+binding. The previous v2 reader rejects the populated nullable field
+before linking. A vector-owning payload under the optional record guard
+still fails publication.
+
+The detached client distinguishes Items omitted at Seen=false,
+selected-empty at Seen=true with count 0, and a selected ordered vector.
+The row witness retains text after its source projection has been
+released. Equal descriptions at separate collection indices create
+separate child rows under the same parent. DeliveryNote omission,
+explicit null and a present note have distinct encoded and row outputs.
+Within a present note, Text can be omitted or a valid counted string.
+JSON null for Text, null for Items, and null array elements are checked
+errors. The existing native Invoice writer regression exercises direct
+visitation and binding on a live model. The detached qualifier derives
+its expected traversal and row events from the native selected decode,
+since the live model does not retain wire omission.
+
+Both installed modes match the nine selected outputs and thirteen
+native checked messages and paths. The current checked reader keeps its
+own diagnostic file and line. A failure at the second new item preserves
+the earlier projection, rows, counted cells and two prior sequence
+entries. The next attempt publishes the expected projection or complete
+batch. Each mode injects all 120 successful-decode, 50 late-decode-error,
+47 successful row-append and 25 late-row-error allocation failures. Each
+injected failure preserves the previous destination with zero tracked
+live allocations. Re-pinned nested rename, guard lifetime and vector
+stride mismatches reject before linking and preserve the warm executable
+and manifest. The same application selects the exact earlier shallow
+Invoice and Customer archives. The prior shallow qualifier regenerates
+the original shallow publication and primary archive on this compiler.
+
+Build the native oracle from
+`runtime_2/qualification/selector_customer/invoice_deep_observe.cpp`
+using the unchanged explicit selection as `selection.phs` for the
+matched native writer and the same prepared Invoice model used for the
+shallow oracle. Export its plan in native mode before replay:
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/invoice_deep_check.py \
+  "$relocated_sdk" "$new_work_dir" "$native_deep_oracle" "$native_deep_plan" \
+  "$original_detached_shallow_v2" "$original_detached_customer_v1" "$prior_v2_sdk"
+```
+
+The recorded packed SDK proof selects publication
+`b5b7241225dc4f0a0b13d30f58135319cfd18914c76b91641662dff234a39d88`
+and primary archive
+`b0b92cba7eac42277e7fc633ba96cdeb791aa1cb5938a67984e67ddbab2c4515`.
+The detached LLVM manifests require the verified archives without
+application C++ sources or adapters. The executables link only libc.

@@ -107,7 +107,7 @@ def compare(binary, native):
     return selected, rows, prior
 
 
-def allocation_denials(binary, preload, selected, rows, prior):
+def allocation_denials(binary, preload, selected, rows, prior, *, populated=WIRE, broken=BROKEN, old=OLD_JSON):
     def measure(mode, wire, ordinal):
         env = {'LD_PRELOAD': str(preload), 'SCPP_PROJECTION_ALLOC_AT': str(ordinal)}
         result = customer.command(binary, mode, wire, env=env)
@@ -117,15 +117,15 @@ def allocation_denials(binary, preload, selected, rows, prior):
 
     counts = []
     for mode, wire, preserved, expected in (
-        ('decode_alloc', WIRE, OLD_JSON, b'ARM|GOT|ok|FIN|' + selected),
-        ('decode_alloc', BROKEN, OLD_JSON, None),
-        ('alloc', WIRE, prior, b'ARM|GOT|FIN|' + rows),
-        ('alloc_fail', WIRE, prior, b'ARM|GOT|row rejected\nFIN|' + prior),
+        ('decode_alloc', populated, old, b'ARM|GOT|ok|FIN|' + selected),
+        ('decode_alloc', broken, old, None),
+        ('alloc', populated, prior, b'ARM|GOT|FIN|' + rows),
+        ('alloc_fail', populated, prior, b'ARM|GOT|row rejected\nFIN|' + prior),
     ):
         total, status, stdout, stderr = measure(mode, wire, 0)
         assert total > 0 and status == 0 and not stderr
         if expected is None:
-            assert stdout.startswith(b'ARM|GOT|error|') and stdout.endswith(b'|FIN|' + OLD_JSON)
+            assert stdout.startswith(b'ARM|GOT|error|') and stdout.endswith(b'|FIN|' + old)
         else:
             assert stdout == expected
         for ordinal in range(1, total + 1):

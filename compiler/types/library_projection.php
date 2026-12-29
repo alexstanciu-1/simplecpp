@@ -134,11 +134,27 @@ final class Library_Projection
 		if ($type === type_nullable_string::instance() && nullable_type_definition::reserved_layout('nullable_string') !== null) {
 			return [['nullable'=>'string'], 'nullable-owned-text'];
 		}
-		if (!$type instanceof nullable_record_type_definition || $type->payload_type->declaration->fields) {
-			throw self::invalid($record->name());
+		if (!$type instanceof nullable_record_type_definition) throw self::invalid($record->name());
+		$payload = $type->payload_type;
+		self::describe($payload, $module, $collections, $records, $active);
+		if (!self::guarded_payload($records[$payload->name], $records)) throw self::invalid($record->name());
+		return [['nullable'=>['record'=>$payload->name]], 'nullable-inline-record'];
+	}
+
+	/** Guard completed inline scalar, counted text and child records as one optional payload.
+	 * @param array $row Verified record with all children already described.
+	 * @param array<string,array> $records
+	 */
+	private static function guarded_payload(array $row, array $records): bool
+	{
+		if ($row['fields'] === []) return true;
+		if ($row['storage'] !== self::STORAGE) return false;
+		foreach ($row['fields'] as $field) {
+			if ($field['lifetime'] === 'inline-record') {
+				if (!self::guarded_payload($records[$field['type']['record']], $records)) return false;
+			} elseif (!in_array($field['lifetime'], ['scalar', 'owned-text'], true)) return false;
 		}
-		self::describe($type->payload_type, $module, $collections, $records, $active);
-		return [['nullable'=>['record'=>$type->payload_type->name]], 'nullable-inline-record'];
+		return true;
 	}
 
 	private static function invalid(string $name): \RuntimeException
@@ -192,7 +208,8 @@ final class Library_Projection
 			$payload = $type['nullable'];
 			if ($payload === 'int64' || $payload === 'string') return '?' . self::SCALARS[$payload];
 			if (is_array($payload) && array_keys($payload) === ['record'] && is_string($payload['record'])
-				&& ($records[$payload['record']]['fields'] ?? null) === []) return '?' . Library_Record::identifier($payload['record']);
+				&& (($records[$payload['record']]['storage'] ?? null) === self::STORAGE
+					|| ($records[$payload['record']]['fields'] ?? null) === [])) return '?' . Library_Record::identifier($payload['record']);
 			throw self::invalid($name);
 		}
 		if (array_keys($type) === ['record'] && is_string($type['record']) && isset($records[$type['record']])) return Library_Record::identifier($type['record']);

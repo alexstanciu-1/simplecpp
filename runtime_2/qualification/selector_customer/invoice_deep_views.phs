@@ -1,0 +1,73 @@
+function append_invoice_text(string &$out, string &$separator, string $key, bool $seen, string $value):void {
+    if (!$seen) return;
+    $quoted string = \json\encode_string($value);
+    $out .= $separator . $key . $quoted;
+    $separator = ",";
+}
+
+function verify_invoice_deep_presence(const InvoiceDeepProjection &$input):void {
+    $note = $input->DeliveryNote->Value;
+    if (!$input->DeliveryNote->Seen && $note !== null) throw new Exception("unseen delivery note has a payload");
+    if (!$input->Items->Seen && count($input->Items->Value) !== 0) throw new Exception("unseen items have a payload");
+}
+
+function encode_invoice_deep(const InvoiceDeepProjection &$input):string {
+    $out string = "{";
+    $separator string = "";
+    append_invoice_text($out, $separator, "\"Number\":", $input->Number->Seen, $input->Number->Value);
+    append_invoice_text($out, $separator, "\"CustomerName\":", $input->CustomerName->Seen, $input->CustomerName->Value);
+    if ($input->DeliveryNote->Seen) {
+        $out .= $separator . "\"DeliveryNote\":";
+        $separator = ",";
+        $note = $input->DeliveryNote->Value;
+        if ($note === null) $out .= "null";
+        else {
+            $present InvoiceDeepDeliveryNoteProjection = $note;
+            $out .= "{";
+            $member_separator string = "";
+            append_invoice_text($out, $member_separator, "\"Text\":", $present->Text->Seen, $present->Text->Value);
+            $out .= "}";
+        }
+    }
+    if ($input->Items->Seen) {
+        $out .= $separator . "\"Items\":[";
+        $item_separator string = "";
+        foreach ($input->Items->Value as $item) {
+            $out .= $item_separator . "{";
+            $description_separator string = "";
+            append_invoice_text($out, $description_separator, "\"Description\":", $item->Description->Seen, $item->Description->Value);
+            $out .= "}";
+            $item_separator = ",";
+        }
+        $out .= "]";
+    }
+    return $out . "}";
+}
+
+function traverse_invoice_deep(const InvoiceDeepProjection &$input, const SelectorSink &$sink):void {
+    $sink->begin_object("", -1, "InvoiceData");
+    if ($input->Number->Seen) $sink->text("Number", -1, $input->Number->Value);
+    if ($input->CustomerName->Seen) $sink->text("CustomerName", -1, $input->CustomerName->Value);
+    if ($input->DeliveryNote->Seen) {
+        $note = $input->DeliveryNote->Value;
+        if ($note === null) $sink->null_value("DeliveryNote", -1);
+        else {
+            $present InvoiceDeepDeliveryNoteProjection = $note;
+            $sink->begin_object("DeliveryNote", -1, "DeliveryNoteData");
+            if ($present->Text->Seen) $sink->text("Text", -1, $present->Text->Value);
+            $sink->end_object();
+        }
+    }
+    if ($input->Items->Seen) {
+        $sink->begin_sequence("Items", count($input->Items->Value));
+        $index = 0;
+        foreach ($input->Items->Value as $item) {
+            $sink->begin_object("Items", $index, "InvoiceItemData");
+            if ($item->Description->Seen) $sink->text("Description", -1, $item->Description->Value);
+            $sink->end_object();
+            ++$index;
+        }
+        $sink->end_sequence();
+    }
+    $sink->end_object();
+}

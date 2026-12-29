@@ -1,0 +1,92 @@
+function append_invoice_deep(const InvoiceDeepProjection &$input, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    verify_invoice_deep_presence($input);
+    $sink = new SelectorSink($prior, $root, $fail_at, false);
+    traverse_invoice_deep($input, $sink);
+    return $sink->finish();
+}
+
+function seeded_deep_invoice_batch(string $wire):SelectorBatch {
+    $projection InvoiceDeepProjection = typed_invoice_deep_projection($wire);
+    $empty SelectorBatch;
+    $batch = append_invoice_deep($projection, $empty, 17, 0);
+    $sequence SelectorSequence = {Row:0, Field:"prior-only", Length:0};
+    $batch->Sequences[] = $sequence;
+    return $batch;
+}
+
+function append_invoice_deep_wire(string $wire, const SelectorBatch &$batch, int $fail_at, bool $observe):SelectorBatch {
+    $input InvoiceDeepProjection = typed_invoice_deep_projection($wire);
+    if ($observe) echo "ARM|";
+    return append_invoice_deep($input, $batch, 29, $fail_at);
+}
+
+function check_invoice_deep(string $mode, string $wire):void {
+    if ($mode === "presence") {
+        $invoice InvoiceDeepProjection = typed_invoice_deep_projection($wire);
+        echo $invoice->Items->Seen ? "seen:" : "omitted:", count($invoice->Items->Value);
+        return;
+    }
+    if ($mode === "old_shallow") {
+        $shallow InvoiceProjection = typed_invoice_projection($wire);
+        $id = $shallow->Id->Value;
+        $delivery = $shallow->DeliveryNote->Value;
+        echo "shallow:", (int)$id, ":", $delivery === null ? "absent" : "present";
+        return;
+    }
+    $old string = '{"Number":"heap-backed prior invoice number","DeliveryNote":{"Text":"heap-backed prior delivery note"},"Items":[{"Description":"heap-backed prior item description"}]}';
+    if ($mode === "decode" || $mode === "decode_alloc" || $mode === "decode_retry") {
+        $prior InvoiceDeepProjection = typed_invoice_deep_projection($old);
+        $error Exception;
+        $ok bool;
+        $observe = $mode === "decode_alloc";
+        try {
+            if ($observe) echo "ARM|";
+            take($prior, $error, $ok) = typed_invoice_deep_projection($wire);
+            if ($observe) echo "GOT|";
+            if (!$ok) echo "error|", $error->get_message(), "|", $error->get_file(), "|", $error->get_line(), "|";
+            else echo "ok|";
+        } finally {
+            if ($observe) echo "FIN|";
+            verify_invoice_deep_presence($prior);
+            echo encode_invoice_deep($prior);
+        }
+        if ($mode === "decode_retry") {
+            $args = cli_arguments();
+            $retry string = $args[3];
+            take($prior, $error, $ok) = typed_invoice_deep_projection($retry);
+            if (!$ok) throw new Exception("retry failed");
+            echo "\n", encode_invoice_deep($prior);
+        }
+        return;
+    }
+
+    if ($mode === "trace") {
+        $input InvoiceDeepProjection = typed_invoice_deep_projection($wire);
+        verify_invoice_deep_presence($input);
+        $empty SelectorBatch;
+        $sink = new SelectorSink($empty, 0, 0, true);
+        traverse_invoice_deep($input, $sink);
+        return;
+    }
+
+    $batch = seeded_deep_invoice_batch($old);
+    $observe = $mode === "alloc" || $mode === "alloc_fail";
+    $fail_at = $mode === "fail" || $mode === "retry" || $mode === "alloc_fail" ? 4 : 0;
+    try {
+        $batch = append_invoice_deep_wire($wire, $batch, $fail_at, $observe);
+        if ($observe) echo "GOT|";
+    } catch (Exception $failure) {
+        if ($observe) echo "GOT|";
+        echo $failure->get_message(), "\n";
+        if ($mode === "retry") {
+            dump_batch($batch);
+            $batch = append_invoice_deep_wire($wire, $batch, 0, false);
+        }
+    } finally {
+        if ($observe) echo "FIN|";
+        dump_batch($batch);
+    }
+}
+
+$args = cli_arguments();
+check_invoice_deep($args[1], $args[2]);
