@@ -74,3 +74,33 @@ catchable Runtime 2 error transport described above by user approval. The
 preview differences remain part of the qualification record. Existing UTC,
 explicit local formatter, clock and PHP date operations keep their prior
 behavior.
+
+## Exact-code Wide replay on `884c3fa44`
+
+The focused replay used a private copy of the already published Wide SDK.
+All 340 staged compiler and generator inputs matched
+`884c3fa4453b842890d93c33d797afdd7c5a634a`. The staged catalogs and provider
+inputs verified before and after the replay. The ordinary installed
+launcher selected datetime publication
+`067c9d5d5533da33aea623035e0d79b00f2b622c29a2d8f1212fd837209eb8d6`
+and archive
+`d3a9bcb2faf58f47ac96d16c60fe4efc877a24270442048e5a6add2e2dadc773`.
+
+The replay reused the qualifier's unchanged `dt_format_now` application,
+host call interposer, and seven expected transcripts. The outer harness
+started from Wide with datetime already installed. Debug and Release
+matched the two fixed-zone samples, spring DST transition, throwing
+pattern argument, failed clock read, invalid sample, and failed local
+calendar conversion. The last three cases reached the source catch and
+preserved the previous result through `finally`, as approved above. The
+clock failure and invalid sample returned before local conversion. The
+existing native diagnostic comparison supplies the preview observations
+in the disposition table.
+
+The application manifests had no native sources or fallback adapters. The
+executables linked only libc and imported `clock_gettime` and
+`localtime_r`. The adjacent controls matched the missing module, general
+API, arity, and private-role diagnostics. The UTC/local explicit-timestamp
+control printed `1969-12-31T23:59:59Z|0`. This is focused evidence for the
+installed formatter and approved diagnostic difference. SDK republication
+and the full datetime operation replay remain separate gates.
