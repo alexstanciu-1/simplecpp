@@ -464,14 +464,20 @@ final class Type_Resolution
 			&& $fields[1]->storage_type() === type_string::instance();
 	}
 
-	/** These synchronous writable parameters already use ordinary caller-owned scalar places. */
-	public static function authored_dispatch_reference(ast_parameter_declaration $parameter): bool
+	/** These synchronous writable parameters use ordinary caller-owned places. */
+	public static function authored_dispatch_reference(ast_parameter_declaration $parameter, ?type_definition $resolved_type = null): bool
 	{
 		$method = $parameter->parent;
-		return Generic_Policy::projected_locals() && $method instanceof ast_function_declaration
-			&& !$method->is_async && !$method->returns_reference && $parameter->mode === passing_mode::reference
-			&& in_array($parameter->type_def(),
-				[type_int64::instance(), type_float64::instance(), type_bool::instance(), type_string::instance(), type_uint8::instance()], true);
+		if (!Generic_Policy::projected_locals() || !$method instanceof ast_function_declaration
+			|| $method->is_async || $method->returns_reference || $parameter->mode !== passing_mode::reference) return false;
+		$type = $resolved_type ?? $parameter->type_def();
+		if (in_array($type, [type_int64::instance(), type_float64::instance(), type_bool::instance(),
+			type_string::instance(), type_uint8::instance()], true)) return true;
+		if (!$type instanceof record_type_definition || !$type->supports_inline_layout()) return false;
+		$application = $type->application;
+		return $application?->origin->standard_family === 'hash'
+			&& $application->origin->root()->type_availability->source_collection === 'hash'
+			&& $application->arguments === [type_bool::instance(), type_string::instance()];
 	}
 
 	/** The erased input slot receives the caller's independent managed snapshot. */
