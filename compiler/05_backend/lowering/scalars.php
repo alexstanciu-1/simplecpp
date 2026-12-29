@@ -363,16 +363,16 @@ final class Scalar_Lowering
 		if ($staged_task_owner && (!$task_slot || !in_array($output, ['shared', 'weak'], true))) {
 			throw new \LogicException('Expected an owned handle layout for a staged task result');
 		}
-		$staged_task_vector = $task?->cooperative_vector ?? false;
-		if ($staged_task_vector && (!$task_slot || !$record_result)) {
-			throw new \LogicException('Expected a managed compact record for a staged vector task result');
+		$staged_task_collection = $task?->cooperative_collection ?? false;
+		if ($staged_task_collection && (!$task_slot || !$record_result)) {
+			throw new \LogicException('Expected a managed compact record for a staged collection task result');
 		}
 		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
 			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,
 			derived_exception_inputs: $derived_exception_inputs, root_exception_inputs: $root_exception_inputs,
-			staged_task_scalar: $staged_task_scalar, staged_task_record: $staged_task_record, staged_task_owner: $staged_task_owner, staged_task_vector: $staged_task_vector);
+			staged_task_scalar: $staged_task_scalar, staged_task_record: $staged_task_record, staged_task_owner: $staged_task_owner, staged_task_collection: $staged_task_collection);
 		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
 			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
 		}

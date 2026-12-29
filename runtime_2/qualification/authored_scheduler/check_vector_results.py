@@ -93,7 +93,7 @@ def check_vector_results(sdk, work):
         examples = (
             'async function test_kind():vector<bool> {return [true];}',
             'async function test_kind():result<vector<string>> {return ["x"];}',
-            'async function test_kind():hash<int,int> {return [5=>30];}',
+            'async function test_kind():hash<bool,int> {return [5=>true];}',
         )
         for example in examples:
             (negative / 'main.phs').write_text(example + '\n')

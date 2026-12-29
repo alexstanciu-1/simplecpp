@@ -12,7 +12,7 @@ final class async_task_binding
 	/** CONSTRUCTOR */
 	public function __construct(string $identity, public private(set) bool $cooperative_split_scalar = false,
 		public private(set) bool $cooperative_checked_nullable_int = false, public private(set) bool $cooperative_shared_or_weak = false,
-		public private(set) bool $cooperative_inline_record = false, public private(set) bool $cooperative_vector = false)
+		public private(set) bool $cooperative_inline_record = false, public private(set) bool $cooperative_collection = false)
 	{
 		$this->identity = $identity;
 	}
@@ -49,13 +49,20 @@ final class async_task_binding
 		return defined(type_registry::class . '::COOPERATIVE_WORD_FRAMES') && type_registry::COOPERATIVE_WORD_FRAMES;
 	}
 
-	/** Only a complete, compiler-selected compact vector has a qualified direct delivery. */
-	public static function supports_cooperative_vector(type_definition $type): bool
+	/** Prepare direct delivery for the qualified compact collection provider applications. */
+	public static function supports_cooperative_collection(type_definition $type): bool
 	{
-		return self::cooperative_words() && Generic_Policy::compact_buffers()
-			&& $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
-			&& $type->supports_inline_layout() && $type->supports_value_copy()
-			&& in_array($type->application->arguments[0], [type_int64::instance(), type_string::instance()], true);
+		if (!self::cooperative_words() || !Generic_Policy::compact_buffers()
+			|| !$type instanceof record_type_definition || !$type->supports_inline_layout() || !$type->supports_value_copy()) return false;
+		$kind = $type->application?->origin->standard_family;
+		$arguments = $type->application?->arguments ?? [];
+		$word = type_int64::instance();
+		$text = type_string::instance();
+		return match ($kind) {
+			'vector' => $arguments === [$word] || $arguments === [$text],
+			'hash' => in_array($arguments, [[$word, $word], [$word, $text], [$text, $text], [$text, $word], [type_uint8::instance(), $word]], true),
+			default => false,
+		};
 	}
 
 	public static function header_path(string $task): string
@@ -88,8 +95,8 @@ trait concrete_async_task
 		$direct_unique = $cooperative && $this instanceof unique_record_type_definition;
 		$direct_copyable_owner = $cooperative && ($this instanceof shared_record_type_definition || $this instanceof weak_record_type_definition)
 			&& !$this->payload->exception_descendant();
-		if (async_task_binding::supports_cooperative_vector($this)) {
-			return $this->task_binding = new async_task_binding($this->async_task_identity(), cooperative_vector: true);
+		if (async_task_binding::supports_cooperative_collection($this)) {
+			return $this->task_binding = new async_task_binding($this->async_task_identity(), cooperative_collection: true);
 		}
 		$direct_record = $cooperative && $this instanceof record_type_definition && $this->supports_cooperative_inline_result();
 		if ((!type_registry::HAS_ASYNC_FRAMES && !$direct_unique && !$direct_copyable_owner && !$direct_record)
@@ -125,7 +132,8 @@ trait composed_async_task
 			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_inline_record: true);
 		}
 		if ($payload->cooperative_checked_nullable_int
-			|| (($payload->cooperative_shared_or_weak || $payload->cooperative_vector) && !type_registry::HAS_ASYNC_FRAMES)) return null;
+			|| (($payload->cooperative_shared_or_weak || $payload->cooperative_collection)
+				&& !type_registry::HAS_ASYNC_FRAMES)) return null;
 		if ($payload->cooperative_split_scalar && !type_registry::HAS_ASYNC_FRAMES) {
 			// Qualify the wrapper's owned error slot separately from its nullable payload.
 			if (!$this instanceof aggregate_result_type_definition || !$this->has_error_alternative()

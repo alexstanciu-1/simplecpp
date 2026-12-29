@@ -1,0 +1,68 @@
+function show_integers(const hash<int,int> &$table):void {
+    foreach ($table as $key => $value) { echo $key, ":", $value, ";"; }
+}
+
+function show_managed(const hash<string,string> &$table):void {
+    foreach ($table as $key => $value) { echo $key, ":", $value, ";"; }
+}
+
+async function suspend_hash(bool $replace):void {
+    $in hash<int,int> = [5=>30, 2=>7];
+    $out hash<int,int> = [1=>9];
+    try {
+        $out = await mutate_table($in, $replace);
+    } catch (Exception $error) {
+        echo $error->get_message(), "|";
+    } finally {
+        echo "C|";
+        show_integers($in);
+        echo "|";
+        show_integers($out);
+    }
+}
+
+async function suspend_managed(bool $replace):void {
+    $out hash<string,string> = ["old key with enough bytes to require ownership"=>"old value with enough bytes to require ownership"];
+    try {
+        $out = await relay_table($replace);
+    } catch (Exception $error) {
+        echo $error->get_message(), "|";
+    } finally {
+        echo "C|";
+        show_managed($out);
+    }
+}
+
+$mode = count(cli_arguments()) - 1;
+if ($mode < 2) {
+    await suspend_hash($mode === 1);
+    return 0;
+}
+if ($mode < 4) {
+    $in hash<int,int> = [5=>30, 2=>7];
+    $out hash<int,int> = [1=>9];
+    try {
+        $out = async_wait(mutate_table($in, $mode === 3));
+    } catch (Exception $error) {
+        echo $error->get_message(), "|";
+    } finally {
+        echo "C|";
+        show_integers($in);
+        echo "|";
+        show_integers($out);
+    }
+    return 0;
+}
+if ($mode < 6) {
+    await suspend_managed($mode === 5);
+    return 0;
+}
+$out hash<string,string> = ["old key with enough bytes to require ownership"=>"old value with enough bytes to require ownership"];
+try {
+    $out = async_wait(relay_table($mode === 7));
+} catch (Exception $error) {
+    echo $error->get_message(), "|";
+} finally {
+    echo "C|";
+    show_managed($out);
+}

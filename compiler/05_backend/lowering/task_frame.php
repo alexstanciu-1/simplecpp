@@ -80,16 +80,12 @@ final class lowered_task_frame_plan
 		}
 		// Producer pending returns and caller staging use the same verified compact owner.
 		foreach ([$body->signature, ...array_values($body->signatures)] as $signature) {
-			if (!$signature->staged_task_vector) continue;
+			if (!$signature->staged_task_collection) continue;
 			$record = $body->layouts[$signature->output] ?? null;
-			$physical = $record?->physical_fields();
-			if (!$record?->managed_value || ($physical !== ['items' => ['i64', 32, 0]]
-				&& $physical !== ['items' => ['string', 32, 0]])) {
-				throw new \LogicException('Unqualified cooperative compact vector result layout');
-			}
-			$owner = $record->buffer_slot('items');
-			$buffer_records[$signature->output] = ['fields' => [compact_buffer::provider($owner)],
-				'bytes' => compact_buffer::bytes($owner)];
+			$fields = $record?->managed_value ? self::collection_fields($record) : [];
+			if (!$fields) throw new \LogicException('Unqualified cooperative compact collection result layout');
+			$buffer_records[$signature->output] = ['fields' => $fields,
+				'bytes' => array_sum(array_map(compact_buffer::bytes(...), $fields))];
 		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
@@ -196,11 +192,20 @@ final class lowered_task_frame_plan
 	 */
 	private static function collection_fields(lowered_layout $record): array
 	{
-		return match ($record->physical_fields()) {
-			['items' => ['i64', 32, 0]] => ['i64'],
-			['keys' => ['i64', 32, 0], 'values' => ['string', 32, 0],
-				'hashes' => ['i64', 32, 0], 'buckets' => ['i64', 32, 0]] => ['i64', 'string', 'i64', 'i64'],
-			default => [],
+		$physical = $record->physical_fields();
+		foreach ($physical as [$provider, $mode, $extent]) {
+			if ($mode !== 32 || $extent !== 0) return [];
+		}
+		$providers = array_column($physical, 0);
+		$qualified = match (array_keys($physical)) {
+			['items'] => in_array($providers, [['i64'], ['string']], true),
+			['keys', 'values', 'hashes', 'buckets'] => in_array($providers, [
+				['i64', 'i64', 'i64', 'i64'], ['string', 'i64', 'i64', 'i64'],
+				['string', 'string', 'i64', 'i64'], ['i64', 'string', 'i64', 'i64'],
+				['i64', 'u8', 'i64', 'i64'],
+			], true),
+			default => false,
 		};
+		return $qualified ? $providers : [];
 	}
 }

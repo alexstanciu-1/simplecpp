@@ -425,7 +425,7 @@ final class scalar_signature
 		bool $synchronous_named_callback = false, public private(set) array $derived_exception_inputs = [],
 		public private(set) bool $internal_helper = false, public private(set) array $root_exception_inputs = [],
 		public private(set) bool $staged_task_scalar = false, public private(set) bool $staged_task_record = false,
-		public private(set) bool $staged_task_owner = false, public private(set) bool $staged_task_vector = false)
+		public private(set) bool $staged_task_owner = false, public private(set) bool $staged_task_collection = false)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
@@ -645,7 +645,7 @@ final class scalar_signature
 	/** Borrow a fresh caller slot until successful direct task completion. */
 	public function direct_task_staging(): bool
 	{
-		return $this->async && $this->task_slot && ($this->staged_task_scalar || $this->staged_task_record || $this->staged_task_vector || $this->owner_result()
+		return $this->async && $this->task_slot && ($this->staged_task_scalar || $this->staged_task_record || $this->staged_task_collection || $this->owner_result()
 			|| in_array($this->output, ['string', 'nullable_string', 'ir_bool_text', 'result_string', lowered_word_result::integer->value], true));
 	}
 
