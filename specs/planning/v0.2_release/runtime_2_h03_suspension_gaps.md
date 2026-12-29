@@ -104,6 +104,13 @@ other result and input families listed above. A cooperative checked
 it receives a source diagnostic during preparation. The legacy async
 profile retains its existing composed binding.
 
+Joined `f1db3f537` also delivers `float`, `result_or_false<int>`, and
+`result_or_bool<int>`. Floating point uses the existing 64-bit scheduler
+word and preserves signed zero. Integer sentinels share the prepared
+typed staging path with `?int`. The installed qualifier covers both waits,
+real suspension, sentinel and payload states, and a suspending finalizer
+that replaces a pending exit while preserving all prior destinations.
+
 H03 remains open for the remaining async carriers and inputs.
 
 [Frozen support report](/tmp/scpp-r2-alpha-horizontal.Wu42ZP3b/replay/report.json) ·
