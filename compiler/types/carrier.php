@@ -702,6 +702,12 @@ final class nullable_record_type_definition extends application_optional_type im
 		$arguments = $type->application?->arguments;
 		if ($arguments === null) return false;
 		$layout = self::authored_reserved_owner($type);
+		$key = $arguments[1] ?? null;
+		if (($layout['payload'] ?? null) === 'hash' && Generic_Policy::projected_locals()
+			&& $key instanceof shared_record_type_definition && $key->has_hash_policy()
+			&& Generic_Capabilities::supports_element($key) && Element_Provider::range($key)) {
+			unset($arguments[1]);
+		}
 		// In both canonical collections the first argument is the stored value.
 		$value = $arguments[0] ?? null;
 		if ((($layout['shared_value'] ?? false) && $value instanceof shared_record_type_definition)

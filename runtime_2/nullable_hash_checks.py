@@ -236,11 +236,118 @@ def verify_reserved_scalar_children(case, build, verify_rollback):
         # Deny each allocation in the replacement owner and its live text elements.
         verify_rollback(name, acquisitions, previous, success)
 
-    build('class Key {} $owner ?hash<int,Key> = null;',
-          reject='Nullable hash element lifetime is outside the compact pilot')
     build('struct Field {public string $text;} $owner ?vector<?Field> = null;',
           reject='Nullable vector element lifetime is outside the compact pilot')
     build('$rows vector<?hash<?int,string>>; echo count($rows);',
+          reject='Unavailable experimental buffer layout')
+
+
+def verify_reserved_identity_keys(case, build, verify_rollback):
+    case('nullable_hash_identity_key_lifetime', '''
+class Key {
+    public int $id;
+    public function __construct(int $id) {$this->id = $id;}
+    public function __destruct() {echo "D", $this->id, "|";}
+}
+function make(weak<Key> &$watch):hash<int,Key> {
+    $first = new Key(1);
+    $watch = weak($first);
+    $result hash<int,Key> = [$first=>7];
+    return $result;
+}
+struct Geometry {public ?hash<int,Key> $owner;}
+echo layout_sizeof(Geometry), ":", layout_alignof(Geometry), "|";
+$other = new Key(1);
+$watch weak<Key>;
+$source = make($watch);
+$slot ?hash<int,Key> = $source;
+$copy ?hash<int,Key> = $slot;
+foreach ($source as $first=>$value) {
+    $first->id = 30;
+    echo $copy[$first], ":", isset($copy[$other]), ":", count($copy), "|";
+    break;
+}
+$source->clear();
+$slot = null;
+echo lock($watch)!==null, "|";
+$copy = null;
+echo lock($watch)===null, "|";
+''', out='64:8|7:false:1|true|D30|true|D1|')
+
+    case('nullable_hash_optional_identity_keys', '''
+class Key {}
+$present ?Key = new Key();
+$absent ?Key = null;
+$items hash<int,?Key> = [$absent=>1, $present=>2];
+$owner ?hash<int,?Key> = $items;
+$owner[$absent] = 3;
+echo $owner[$absent], ":", $owner[$present], ":", $items[$absent], ":", count($owner);
+''', out='3:2:1:2')
+
+    case('nullable_hash_identity_key_reentrant', '''
+class Key {
+    public int $id;
+    public weak<Slot> $slot;
+    public bool $refill;
+    public function __construct(int $id) {$this->id = $id;}
+    public function __destruct() {
+        echo "D", $this->id, "|";
+        $owner = lock($this->slot);
+        if ($owner !== null && $this->refill) {
+            echo isset($owner->data), ":", count($owner->data), "|";
+            $added = new Key(2);
+            $fresh hash<string,Key> = [$added=>"refill value long enough for a heap allocation"];
+            $owner->data = move($fresh);
+            echo "refill|";
+        }
+    }
+}
+class Slot {public ?hash<string,Key> $data;}
+function make(Slot $owner):hash<string,Key> {
+    $dying = new Key(1);
+    $dying->slot = weak($owner);
+    $dying->refill = true;
+    $result hash<string,Key> = [$dying=>"original data requiring a heap allocation"];
+    return $result;
+}
+$owner = new Slot();
+$first = make($owner);
+$owner->data = move($first);
+$second hash<string,Key>;
+echo "replace|";
+$owner->data = move($second);
+echo "done|", count($owner->data), "|";
+''', out='replace|D1|true:0|refill|done|1|D2|')
+
+    name = 'nullable_hash_identity_key_copy_rollback'
+    copied = 'armed|2:heap-text for incoming first key:heap-text for incoming second key|D3|D2|D1|'
+    case(name, '''
+class Key {
+    public int $id;
+    public function __construct(int $id) {$this->id = $id;}
+    public function __destruct() {echo "D", $this->id, "|";}
+}
+$old = new Key(1);
+$first = new Key(2);
+$second = new Key(3);
+$prior hash<string,Key> = [$old=>"original heap-text value"];
+$incoming hash<string,Key> = [$first=>"heap-text for incoming first key", $second=>"heap-text for incoming second key"];
+$target ?hash<string,Key> = $prior;
+$source ?hash<string,Key> = $incoming;
+echo "armed|";
+try {
+    $target = $source;
+} finally {
+    echo count($target), ":",
+        $target[$old] ?? $target[$first], ":", $source[$second], "|";
+}
+''', out=copied)
+    # Reject the four owner buffers and each heap text acquisition after retaining source keys.
+    verify_rollback(name, (32, 33, 34, 35, 36, 37),
+                    'armed|1:original heap-text value:heap-text for incoming second key|D3|D2|D1|', copied)
+
+    build('class Key {} $owner ?hash<int,weak<Key>> = null;', reject='HashKey')
+    build('class Key {} $rows vector<?hash<int,Key>>; echo count($rows);',
           reject='Unavailable experimental buffer layout')
 
 
