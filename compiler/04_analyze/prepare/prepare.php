@@ -4906,49 +4906,6 @@ final class Preparation
 		return $expected;
 	}
 
-	/** Qualify a simple shared receiver whose fixed field can be projected from the held owner. */
-	private static function prepare_await_field_store(ast_await_expression $await): ?type_definition
-	{
-		$expression = $await->parent;
-		$conditional = $expression instanceof ast_ternary_expression
-			&& $expression->condition === $await && $expression->when_true !== null;
-		$statement = $conditional ? $expression->parent : $expression;
-		if (!$statement instanceof ast_field_assignment || $statement->value !== ($conditional ? $expression : $await)) return null;
-		$field = $statement->target;
-		if (!$field instanceof ast_field_expression || $field->field_access !== record_access::checked_shared
-			|| $field->key_write_root !== null || !$field->receiver->type_def() instanceof shared_record_type_definition) return null;
-		$receiver = $field->receiver;
-		while ($receiver instanceof ast_field_expression && $receiver->field_access === record_access::checked_shared) {
-			$receiver = $receiver->receiver;
-		}
-		if (!$receiver instanceof ast_name_expression || $receiver->local_binding() === null) return null;
-		$type = $field->type_def();
-		if ($conditional) {
-			if (!$type instanceof shared_record_type_definition) return null;
-			$expected = type_bool::instance();
-		} else {
-			if ($type !== type_nullable_string::instance()) return null;
-			$expected = type_string::instance();
-		}
-		$statement->select_write_destination(field_write_selection::reproject_after_suspend);
-		return $expected;
-	}
-
-	/** A branch compares the delivered word and a literal before entering another lazy operand. */
-	private static function await_word_predicate(ast_await_expression $await): bool
-	{
-		$comparison = $await->parent;
-		if (!$comparison instanceof ast_binary_expression || $comparison->left !== $await
-			|| !($comparison->right instanceof ast_integer_expression)
-			|| !in_array($comparison->operator, [binary_operator::identical, binary_operator::not_identical], true)) return false;
-		$test = $comparison;
-		while ($test->parent instanceof ast_binary_expression
-			&& in_array($test->parent->operator, [binary_operator::logical_or, binary_operator::logical_and], true)) {
-			$test = $test->parent;
-		}
-		return $test->parent instanceof ast_if_arm && $test->parent->condition === $test;
-	}
-
 	/** Bind a consumed producer and request the native entry selected by its consumer. */
 	private function async_producer(ast_call_expression $producer, ?string $initializing, dependency_use $use,
 		ast_await_expression|ast_call_expression $site): ast_function_declaration
@@ -6423,6 +6380,49 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** A branch compares the delivered word and a literal before entering another lazy operand. */
+	private static function await_word_predicate(ast_await_expression $await): bool
+	{
+		$comparison = $await->parent;
+		if (!$comparison instanceof ast_binary_expression || $comparison->left !== $await
+			|| !($comparison->right instanceof ast_integer_expression)
+			|| !in_array($comparison->operator, [binary_operator::identical, binary_operator::not_identical], true)) return false;
+		$test = $comparison;
+		while ($test->parent instanceof ast_binary_expression
+			&& in_array($test->parent->operator, [binary_operator::logical_or, binary_operator::logical_and], true)) {
+			$test = $test->parent;
+		}
+		return $test->parent instanceof ast_if_arm && $test->parent->condition === $test;
+	}
+
+	/** Qualify a simple shared receiver whose fixed field can be projected from the held owner. */
+	private static function prepare_await_field_store(ast_await_expression $await): ?type_definition
+	{
+		$expression = $await->parent;
+		$conditional = $expression instanceof ast_ternary_expression
+			&& $expression->condition === $await && $expression->when_true !== null;
+		$statement = $conditional ? $expression->parent : $expression;
+		if (!$statement instanceof ast_field_assignment || $statement->value !== ($conditional ? $expression : $await)) return null;
+		$field = $statement->target;
+		if (!$field instanceof ast_field_expression || $field->field_access !== record_access::checked_shared
+			|| $field->key_write_root !== null || !$field->receiver->type_def() instanceof shared_record_type_definition) return null;
+		$receiver = $field->receiver;
+		while ($receiver instanceof ast_field_expression && $receiver->field_access === record_access::checked_shared) {
+			$receiver = $receiver->receiver;
+		}
+		if (!$receiver instanceof ast_name_expression || $receiver->local_binding() === null) return null;
+		$type = $field->type_def();
+		if ($conditional) {
+			if (!$type instanceof shared_record_type_definition) return null;
+			$expected = type_bool::instance();
+		} else {
+			if ($type !== type_nullable_string::instance()) return null;
+			$expected = type_string::instance();
+		}
+		$statement->select_write_destination(field_write_selection::reproject_after_suspend);
+		return $expected;
+	}
+
 	/** Only normal completion of an adjacent checked reserve reaches the loop initialization. */
 	private static function reserve_before_append_loop(?ast_statement $previous, ast_for_statement $loop,
 		ast_local_declaration $local, record_type_definition $payload): bool
