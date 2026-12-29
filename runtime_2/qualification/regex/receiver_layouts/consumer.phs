@@ -1,0 +1,21 @@
+$out = str_repeat("prior", 20);
+$count = 77;
+$subject = "ab";
+take($out, $ok) = Demo\rewrite($subject, true, $count);
+if (!$ok || $out !== "1a2b" || $count !== 2) {return 1;}
+echo $out, ":", $count, "\n";
+
+take($out, $ok) = Demo\rewrite($subject, false, $count);
+if (!$ok || $out !== "-a-b" || $count !== 2) {return 2;}
+echo $out, ":", $count, "\n";
+
+$subject = "ax";
+try {
+    take($out, $ok) = Demo\rewrite($subject, true, $count);
+    return 3;
+} catch (Exception $error) {
+    if ($error->get_message() !== "archive receiver refused" || $out !== "-a-b"
+        || $count !== 2) {return 4;}
+    echo "throw:", $out, ":", $count;
+}
+return 0;

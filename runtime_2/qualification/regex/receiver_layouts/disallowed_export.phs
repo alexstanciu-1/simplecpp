@@ -1,0 +1,4 @@
+namespace sample;
+export function callback(string $marker): function<string(vector<string>)> {
+    return fn($row) => $row[0] . $marker;
+}

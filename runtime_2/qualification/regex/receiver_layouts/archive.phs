@@ -1,0 +1,22 @@
+namespace Demo;
+
+interface Renderer {
+    public function render(string $text): string;
+}
+class Receiver implements Renderer {
+    private int $calls = 0;
+    public function __destruct() {echo "drop|";}
+    public override function render(string $text): string {
+        ++$this->calls;
+        if ($text === "x") {throw new \Exception("archive receiver refused");}
+        return (string)$this->calls . $text;
+    }
+}
+export function rewrite(const string &$subject, bool $enabled, int &$count): result_or_false<string> {
+    $owner ?Renderer = null;
+    if ($enabled) {$owner = new Receiver();}
+    $callback function<string(vector<string>)> =
+        fn($row) => isset($owner) ? $owner->render($row[0]) : "-" . $row[0];
+    $owner = null;
+    return \preg_replace_callback("/./", $callback, $subject, -1, $count);
+}

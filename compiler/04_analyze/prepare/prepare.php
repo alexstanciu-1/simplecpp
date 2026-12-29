@@ -3754,9 +3754,8 @@ final class Preparation
 			if ($capture->by_reference) return;
 			$field = $capture->type_def();
 			if (in_array($field, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) continue;
-			if (!$field instanceof shared_record_type_definition || !$field->required
-				|| $field->payload->declaration->kind !== record_kind::class_type
-				|| $field->payload->polymorphic() || $field->payload->exception_descendant()) return;
+			if (!$field instanceof shared_record_type_definition || $field->payload->exception_descendant()
+				|| !in_array($field->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true)) return;
 			$has_shared_capture = true;
 		}
 		if ($requires_shared_capture && !$has_shared_capture) return;

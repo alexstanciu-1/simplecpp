@@ -1,0 +1,26 @@
+class ProbeDrops {
+    public static int $count = 0;
+}
+class Receiver {
+    private int $calls = 0;
+    public function __destruct() {++ProbeDrops::$count;}
+    public function render(string $text): string {++$this->calls; return (string)$this->calls . $text;}
+}
+function make_callback(?Receiver $receiver): function<string(vector<string>)> {
+    return fn($row) => isset($receiver) ? $receiver->render($row[0]) : "-" . $row[0];
+}
+$receiver ?Receiver = new Receiver();
+$live = make_callback($receiver);
+$absent = make_callback(null);
+$receiver = null;
+$count = 77;
+$value = "prior";
+take($value, $ok) = preg_replace_callback("/./", $live, "ab", -1, $count);
+if (!$ok || $value !== "1a2b" || $count !== 2 || ProbeDrops::$count !== 0) {return 1;}
+echo $value, ":", $count, "\n";
+unset($live);
+if (ProbeDrops::$count !== 1) {return 2;}
+take($value, $ok) = preg_replace_callback("/./", $absent, "ab", -1, $count);
+if (!$ok || $value !== "-a-b" || $count !== 2) {return 3;}
+echo $value, ":", $count, ":", ProbeDrops::$count;
+return 0;

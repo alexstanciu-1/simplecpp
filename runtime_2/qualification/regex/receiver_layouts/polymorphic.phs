@@ -1,0 +1,58 @@
+class ProbeDrops {
+    public static int $count = 0;
+}
+interface Renderer {
+    public function render(string $text): string;
+}
+class BaseRenderer implements Renderer {
+    protected int $calls = 0;
+    public function __destruct() {++ProbeDrops::$count;}
+    public override function render(string $text): string {return "base" . $text;}
+}
+class DerivedRenderer extends BaseRenderer {
+    public override function render(string $text): string {++$this->calls; return (string)$this->calls . $text;}
+}
+function by_interface(Renderer $receiver): function<string(vector<string>)> {
+    return fn($row) => $receiver->render($row[0]);
+}
+function by_base(BaseRenderer $receiver): function<string(vector<string>)> {
+    return fn($row) => $receiver->render($row[0]);
+}
+function by_nullable_interface(?Renderer $receiver): function<string(vector<string>)> {
+    return fn($row) => isset($receiver) ? $receiver->render($row[0]) : "-" . $row[0];
+}
+function from_factory(): function<string(vector<string>)> {
+    $receiver Renderer = new DerivedRenderer();
+    return by_interface($receiver);
+}
+$callback = from_factory();
+$count = 77;
+$value = "prior";
+take($value, $ok) = preg_replace_callback("/./", $callback, "ab", -1, $count);
+if (!$ok || $value !== "1a2b" || $count !== 2 || ProbeDrops::$count !== 0) {return 1;}
+echo $value, ":", $count, "\n";
+unset($callback);
+if (ProbeDrops::$count !== 1) {return 2;}
+
+$receiver ?BaseRenderer = new DerivedRenderer();
+if (!isset($receiver)) {return 6;}
+$base = by_base($receiver);
+$view ?Renderer = $receiver;
+$nullable = by_nullable_interface($view);
+$view = null;
+$receiver = null;
+take($value, $ok) = preg_replace_callback("/./", $base, "ab", -1, $count);
+if (!$ok || $value !== "1a2b" || $count !== 2) {return 3;}
+echo $value, ":", $count, "\n";
+unset($base);
+take($value, $ok) = preg_replace_callback("/./", $nullable, "c", -1, $count);
+if (!$ok || $value !== "3c" || $count !== 1 || ProbeDrops::$count !== 1) {return 4;}
+unset($nullable);
+if (ProbeDrops::$count !== 2) {return 7;}
+echo $value, ":", $count, ":", ProbeDrops::$count, "\n";
+
+$absent = by_nullable_interface(null);
+take($value, $ok) = preg_replace_callback("/./", $absent, "a", -1, $count);
+if (!$ok || $value !== "-a" || $count !== 1) {return 5;}
+echo $value, ":", $count;
+return 0;

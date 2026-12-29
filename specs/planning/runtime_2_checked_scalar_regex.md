@@ -412,7 +412,9 @@ verified regex table archives. Contextual and declared PHP callback
 table literals reuse the existing owned by-value capture preparation.
 
 A PHP method can return a qualified regex callable whose environment
-captures a required non-polymorphic shared class handle by value.
+captures a shared class or interface handle by value. Capturing a
+nullable handle preserves its state, and a captured polymorphic view
+preserves virtual dispatch to the retained receiver.
 To capture its current instance, the method first obtains an owning
 local with `$receiver Receiver = $this` and captures that local. The
 existing callable environment retains the shared control until the
@@ -421,12 +423,19 @@ explicit `use (&$local)` captures produce borrowed environments.
 The native and installed preg argument gates reject both borrowed
 forms, and the owned return gate rejects a borrowed receiver.
 
+An ordinary source library can construct and invoke that callable
+privately while publishing a checked string result and a writable
+integer count. The detached archive keeps the selected regex
+generation and owns its callback environment through failure or
+success. The native and Runtime 2 ordinary publishers both reject
+exporting the callable itself as a result.
+
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
 | Capabilities | The pinned grapheme provider. |
-| Replacement | Other capture shapes and additional construction sites. |
+| Replacement | Captured weak observers and other callable construction sites. Native admits copying a weak observer into a regex callback, with expired observers remaining expired. Installed lowering still requires the general closure service for that capture. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.
