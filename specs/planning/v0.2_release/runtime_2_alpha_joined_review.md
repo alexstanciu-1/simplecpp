@@ -2870,6 +2870,14 @@ release inventories remain open.
   passed 100 counted allocation denials. Four mismatched metadata re-pins
   preserved both warm products. The exact Customer v1 archive still loads.
   [Invoice presence contract and evidence](../runtime_2_selector_nominal_publication.md#approved-typed-invoice-presence-contract)
+  The detached deep Invoice at `d663bf180` retains the v2 guarded record
+  layout for a populated nullable `DeliveryNote` and the compact vector
+  layout for ordered `Items`. Debug and Release each passed nine selected
+  outputs and traversal/row comparisons, 13 checked failures, and 242
+  allocation denials with zero tracked live blocks. Explicitly empty Items
+  produce a zero-length sequence entry. Omitted Items produce no entry.
+  A prior v2 reader rejects the new nonempty guarded record before linking.
+  Exact shallow Invoice and Customer publications remain usable.
 - Close required capability and provider gaps against the preview matrix.
   The capability audit is complete and implementation is underway in the
   sister checkout. At `368792a74` the
