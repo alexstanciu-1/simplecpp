@@ -2105,3 +2105,31 @@ attestations remained unchanged after each support replay.
 · [H02 report](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/h02/report.json)
 · [E01 and E06 report](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/e01-e06/report.json)
 · [P01 Regex report](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/p01-regex/report.json)
+
+### E01 owned callable storage and admission on `4208b0217`
+
+The original `callable.phs` is byte-identical to the E01 fixture. The
+ordinary installed Core SDK still rejects its two `buffer<function<int()>>`
+declarations in Debug and Release. A direct named nullary call, a scalar
+buffer, and signed unary callable vectors and string-keyed hashes pass.
+The nullary vector and hash controls independently reject during type
+resolution. The baseline stage attestation still matches all 342 compiler
+inputs and the original package receipts.
+
+A diagnostic Core SDK was republished through `runtime_2/stage.sh` with
+one generator-template change that grants `owned_callable_element` to
+`buffer`. With that grant, the minimal named callable survives growth,
+readback and reset in both modes. Its LLVM manifests have no native or
+support sources, bindings, helper calls or adapters. The unchanged
+fixture advances to the nullary vector declaration at line 52. This
+isolates the absent buffer grant from the separate signature restriction
+on ordinary source vectors and hashes.
+
+The fixture's buffer-only prefix exposes a further lowering boundary.
+The receiver-capturing nullary lambda at line 23 requires the unavailable
+`closures` service. Minimal scalar and receiver nullary captures both
+reproduce it even outside collections, while a scalar unary capture runs.
+A complete fix must cover the nullary call and owned environment lifetime
+in addition to admitting the container slots. The diagnostic grant was
+used only in the temporary SDK.
+[Debug and Release observations](/tmp/scpp-r2-e01-callable.jZ6rnHNu/final-results.json)
