@@ -188,3 +188,57 @@ and switching back reproduced the prior Preview output. The
 shared-directory control passed and the two supplied SDK inventories
 stayed unchanged.
 [Switch events and preservation receipts](/tmp/scpp-r2-keyed-expired-joined.fsFzbsrq/switch-rehearsal)
+
+## Core freeze preflight at `9edc6cba0`
+
+The existing qualifier passed all 56 ordinary launcher calls at exact
+`9edc6cba0a3344271609f6875c178c06ed2e41bb`. The Core stage was built from
+`6de2b4b5703d1890933b31b1d1078a191c9aaa6d`. Only the support evidence
+note changed between those commits, and the qualifier attested all 342
+staged compiler inputs to the requested revision. The compiler inputs
+digest is `a7efaf0904848180ded8c0fe5a4a50fb2fd8fe0f1986783a1ea7cd91197d385a`.
+The matched Preview installation uses the sealed `ce2bb599…` provider and
+has installed tree digest
+`d14b3969b86cee7f3f116eb8220b62f16cee8c4297e771107e8d4e909456fc89`.
+
+The separate lanes selected LLVM and LLVM 2 in Debug and Release. The
+private Core lane with its registry withheld rejected `check`, `build`,
+and `run` before its first successful build. Restoring the registry
+recovered that lane. The successful Runtime 2 builds used the installed
+fields archive, had only libc as a direct dynamic dependency, and emitted
+no application C++ or fallback. Both SDK input trees and all 56 recorded
+warm artifact hashes and mtimes survived the subsequent switches. The
+final checkpoint selected Preview. The shared-directory Debug control
+reproduced the incoming Preview executable and manifest hashes with newer
+mtimes after returning from Runtime 2. That lane recovered through a
+rebuild. The warm-registry rejection experiment above remains a separate
+check from this replay.
+
+```bash
+PREVIEW_SDK=/tmp/scpp-r2-provider-switch.CUTcQZOz/preview/sdk
+RUNTIME2_SDK=/tmp/scpp-r2-frame-call-styled.m4vdbauz/core
+NEW_WORK=$(mktemp -d)/rehearsal
+python3 -B runtime_2/qualification/switch_rehearsal.py "$NEW_WORK" \
+  --preview-sdk "$PREVIEW_SDK" \
+  --preview-pin ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127 \
+  --runtime2-sdk "$RUNTIME2_SDK" \
+  --runtime2-revision 9edc6cba0a3344271609f6875c178c06ed2e41bb \
+  --runtime2-profile core \
+  --runtime2-catalog ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3 \
+  --runtime2-fundamentals 9894029c2a1675e97cc40c8c9febbf43d3e31ceebbe2de9741c0729720501ccb \
+  --shared-directory-control
+```
+
+For freeze, run from the exact frozen checkout with an installed stage
+attested to that revision, its profile and both receipt hashes, the matched
+installed Preview launcher and sealed provider, and a fresh writable work
+path outside both SDKs. The qualifier's pinned launcher environment uses
+`PATH=/usr/bin:/bin`. The Core witness ran with the ordinary WSL PHP and
+LLVM toolchain and needed no hosted services or Wide dependency view.
+Keep both private copies and allow space for their application products.
+The switch affects only the disposable checkpoint link.
+
+[SDK identities](/tmp/scpp-r2-switch-9ed.x5i4KmEj/rehearsal/identities.json) ·
+[Launcher calls](/tmp/scpp-r2-switch-9ed.x5i4KmEj/rehearsal/events.jsonl) ·
+[Separate-lane preservation](/tmp/scpp-r2-switch-9ed.x5i4KmEj/rehearsal/preservation.json) ·
+[Same-directory control](/tmp/scpp-r2-switch-9ed.x5i4KmEj/rehearsal/shared-output.json)
