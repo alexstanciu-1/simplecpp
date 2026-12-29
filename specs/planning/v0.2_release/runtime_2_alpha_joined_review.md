@@ -3640,6 +3640,25 @@ original denials and their 26 distinct positive controls in both
 modes. Use a fresh replay directory for the new product. Keep the
 prior candidate's completed receipts under its original revision.
 
+The exact Core and Wide archives reproduced byte-for-byte, verified
+their portable checksums and passed launcher checks from fresh
+extractions. Both profiles replayed the original G03 callback in
+both modes. The release archives omit the producer-side
+`legacy_generics.sh` test copy. The dedicated G05 driver now reads the
+byte-identical tracked fixture from the qualifier checkout. All six
+G05 observations passed on the unchanged extracted SDKs using product
+`9044e2864` and qualifier checkout `9f36841e4`. The unfiltered dev002
+run retains its starting qualifier revision and any original harness
+diagnostic.
+[Package handoff](/tmp/scpp-r2-r05-final-adapter.yGPkOW1d/handoff)
+· [G05 supplement](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/final-adapter-g05-supplement/report.json)
+
+Both extracted profiles passed private promotion and rollback in
+Debug and Release. All six extra warm registry denials per profile
+preserved the prior executables and manifests. The rollback recovered
+the prior Preview artifacts, and the supplied SDKs remained unchanged.
+[Promotion and rollback receipts](/tmp/scpp-r2-switch-9044.6HBfm3X9/verified-receipts.json)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
