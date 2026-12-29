@@ -1,0 +1,28 @@
+data struct Point {
+    public int $n;
+    public bool $ok;
+}
+
+data struct Packet {
+    public vector<Point> $points;
+    public hash<Point,string> $labels;
+}
+
+function read_points(int $mode):vector<Point> {
+    echo "V|";
+    $a Point = {n: 7, ok: true};
+    $b Point = {n: 12, ok: false};
+    $points vector<Point> = [$a, $b];
+    if ($mode < 0) throw new Exception("producer failed");
+    return $points;
+}
+
+function read_labels():hash<Point,string> {
+    echo "H|";
+    $a Point = {n: 7, ok: true};
+    $b Point = {n: 12, ok: false};
+    $labels hash<Point,string> = [];
+    $labels["second"] = $a;
+    $labels["first\0key"] = $b;
+    return $labels;
+}

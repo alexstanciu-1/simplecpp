@@ -1,0 +1,19 @@
+if (cli_argc() > 1) {
+    try {
+        echo "start|";
+        var_dump(read_points(-1));
+        return 2;
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|";
+    } finally { echo "end"; }
+    return 0;
+}
+var_dump(read_points(0));
+$points = read_points(0);
+$labels = read_labels();
+var_dump($labels);
+$packet Packet = {points:$points, labels:$labels};
+var_dump($packet);
+$point Point = $labels["first\0key"];
+if ($point->n !== 12 || $point->ok || $points[0]->n !== 7) return 3;
+return 0;

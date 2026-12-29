@@ -311,8 +311,14 @@ IR;
 		$this->requirements->need(Runtime_Requirements::COLLECTION_DIAGNOSTICS);
 		$layout = $this->records[$shape->storage];
 		[$values, $stride, $member] = $this->dump_collection_column($layout, $shape->projection, $source, "$id.values");
-		if ($member !== $shape->slot || ($shape->element->storage !== 'string'
-			&& !in_array($member, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true))) {
+		$element = $shape->element;
+		$record = $element->shape === encoding_shape::record;
+		$matches = match (true) {
+			$record => $element->record === $member && isset($this->records[$member]),
+			$element->storage === 'string' => $member === 'string',
+			default => in_array($member, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true),
+		};
+		if ($member !== $shape->slot || !$matches) {
 			throw new \RuntimeException('Unavailable in runtime_2: diagnostic collection element storage');
 		}
 		$label = substr($id, 1);
@@ -337,7 +343,7 @@ IR;
 		if (!$shape->text_key) {
 			$key_read .= $this->dump_bytes($indent . '  [') . $this->print_word($key) . $this->dump_bytes("]=>\n");
 		}
-		$storage = self::narrow($member) ?? 'i64';
+		$storage = $record ? $this->record_type($this->records[$member]) : (self::narrow($member) ?? 'i64');
 		return $text . $this->dump_bytes($indent . 'array(') . $this->print_word("$id.values.size") . $this->dump_bytes(") {\n")
 			. "  br label %$label.start\n$label.start:\n  br label %$label.test\n$label.test:\n"
 			. "  $id.position = phi i64 [0, %$label.start], [$id.next, %$label.advance]\n"
