@@ -3750,6 +3750,43 @@ runner and diagnostic remain tied to their starting checkout.
 [Original E05 package report](/tmp/scpp-r2-9044-e05.Sxe2pCYq/replay/report.json)
 · [Corrected E05 supplement](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/final-adapter-e05-supplement/report.json)
 
+### G03 receiver-comparison scratch blocker at `9044e2864`
+
+The active 24-worker dev002 replay sealed a checkpoint with 7,274
+G03 observations. It matched 7,250 and rejected 24 valid builds with
+`runtime_2 shared scratch exceeds frame budget: Duo::probe`.
+The original affected cases are `presence_left`,
+`presence_right` and `presence_self`, across live and empty values
+with `Box` and `?Box`, in both build modes. The run continues to
+check the later cases and original grouped programs.
+[Sealed diagnostic receipt](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/evidence/g03-first-misfits/diagnostics.json)
+
+The copied exact SDK trace shows that preparation budgets one
+descriptor-sized place for the local A snapshot. Lowering also
+materializes two owned B operands for the branch condition and an
+owned A operand for the later comparison. The first B operand and
+the later A operand share a backing across their nonoverlapping
+lifetimes. The backing is charged 2,048 bytes due to the lone
+planned dynamic reservation. The second B operand then adds 24
+bytes and the emitter rejects at 2,072 before placing the separate
+local A snapshot. The follow-up must account for the comparison's
+simultaneously live operands and retain the established frame and
+whole-value checked heap policy.
+[Exact copied-stage trace](/tmp/scpp-r2-9044-dev002.1ye1g6Rp/presence-trace.pYQ1dYxE/stderr)
+
+The independently replayed E04 and H02 rows passed on the same
+official Core and Wide extracts. E04 recorded 34 observations,
+including 22 expected compile denials. It confirmed the 2,048-byte
+owner for 255 Exception records, rejection and retention at 256,
+and the 1,032-byte compact nullable-text owner with 128 slots. H02
+matched 136 runtime observations across 34 builds, including the
+approved `empty_owner` diagnostic. Its application link receipts
+use LLVM inputs only and libc as the sole direct dynamic dependency.
+Both passes preserved the supplied SDK inputs.
+[E04 row](/tmp/scpp-r2-9044-e04.eL9boRVc/e04/report.json)
+· [E04 artifact and boundary evidence](/tmp/scpp-r2-9044-e04.eL9boRVc/artifact-check.json)
+· [H02 row](/tmp/scpp-r2-h02-9044.nlmC1RSa/replay/report.json)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
