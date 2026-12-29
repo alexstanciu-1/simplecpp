@@ -44,7 +44,7 @@ final class Element_Provider
 		$facts = $payload->storage_facts();
 		if ($facts & Value_Storage::NESTED_DROP) return self::nullable_inline_nested_payload($payload);
 		return ($facts & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP))
-			&& self::composed_record($payload) && self::nullable_inline_fields($payload);
+			&& self::composed_record($payload) && self::nullable_inline_fields($payload, managed_leaves: true);
 	}
 
 	/** A guarded optional can transfer a fully acquired, default-constructed record tree. */
@@ -55,14 +55,16 @@ final class Element_Provider
 			&& self::composed_record($payload) && self::nullable_inline_fields($payload, implicit_only: true);
 	}
 
-	/** The guarded descriptor composes inline structs with scalar and canonical text fields. */
-	private static function nullable_inline_fields(record_type_definition $type, bool $implicit_only = false): bool
+	/** Direct nullable text and shared fields have complete acquire and release under the outer guard. */
+	private static function nullable_inline_fields(record_type_definition $type, bool $implicit_only = false, bool $managed_leaves = false): bool
 	{
 		return $type->declaration->kind === record_kind::structure
 			&& (!$implicit_only || $type->constructor() === null)
-			&& array_all($type->declaration->fields, static function (ast_instance_field $field) use ($implicit_only): bool {
+			&& array_all($type->declaration->fields, static function (ast_instance_field $field) use ($implicit_only, $managed_leaves): bool {
 				$child = $field->storage_type();
 				if ($child instanceof record_type_definition) return self::nullable_inline_fields($child, $implicit_only);
+				if ($managed_leaves && ($child instanceof shared_record_type_definition
+					|| ($child instanceof nullable_type_definition && $child->operand_payload() === type_string::instance()))) return true;
 				return $child === type_string::instance() || $child === type_bool::instance() || type_registry::is_numeric_scalar($child);
 			});
 	}
