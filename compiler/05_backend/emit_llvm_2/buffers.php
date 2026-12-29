@@ -415,6 +415,7 @@ IR;
 		return $this->ordinary_buffer_leaf($step, $id);
 	}
 
+	/** Emit operations against the buffer owner’s ordinary element layout. */
 	private function ordinary_buffer_leaf(collection_leaf $step, string $id): string
 	{
 		$p = $step->receiver;

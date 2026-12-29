@@ -1476,8 +1476,14 @@ final class lowered_generator
 		$weak = $shared = null;
 		foreach ($this->locals as $local) {
 			if ($local instanceof generator_owner_slot && !$local->parameter && !$local->iteration_pin) {
-				if ($local->kind === builtin_drop::shared && $shared === null) { $shared = $local; continue; }
-				if ($local->kind === builtin_drop::weak && $weak === null) { $weak = $local; continue; }
+				if ($local->kind === builtin_drop::shared && $shared === null) {
+					$shared = $local;
+					continue;
+				}
+				if ($local->kind === builtin_drop::weak && $weak === null) {
+					$weak = $local;
+					continue;
+				}
 			}
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
@@ -1500,13 +1506,6 @@ final class lowered_generator
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;
-	}
-
-	private static function cursor_lock(generator_owner_value|generator_operation|null $source, generator_owner_slot $saved): bool
-	{
-		return $source instanceof generator_operation && $source->weak_lock_value && $source->signature->owner_result()
-			&& $source->signature->output === 'shared' && $source->signature->inputs === ['place']
-			&& $source->signature->parameter_types === ['weak'] && ($source->arguments === [null] || $source->arguments === [$saved]);
 	}
 
 	/** Resume a bounded checked field read with the optional captured word. */
@@ -1703,6 +1702,13 @@ final class lowered_generator
 	}
 
 	/** STATIC METHODS */
+	private static function cursor_lock(generator_owner_value|generator_operation|null $source, generator_owner_slot $saved): bool
+	{
+		return $source instanceof generator_operation && $source->weak_lock_value && $source->signature->owner_result()
+			&& $source->signature->output === 'shared' && $source->signature->inputs === ['place']
+			&& $source->signature->parameter_types === ['weak'] && ($source->arguments === [null] || $source->arguments === [$saved]);
+	}
+
 	private static function weak_yield_local(mixed $slot): bool
 	{
 		return $slot instanceof generator_owner_slot && $slot->kind === builtin_drop::shared
