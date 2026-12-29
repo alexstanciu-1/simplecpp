@@ -1,4 +1,4 @@
-"""Qualify a named owned callable borrowing a canonical text vector for one call."""
+"""Qualify named and capture-free owned callables borrowing a canonical text vector."""
 
 import argparse
 import json
@@ -58,17 +58,22 @@ def verify_ir(app, mode):
     adapter, = [unit for unit in adapters if '@fn_read_words' in unit]
     assert adapter.count(' = call ') == 1 and '@fn_read_words(ptr %p0)' in adapter, adapter
 
+    lambdas = re.findall(r'^define internal \{ i64, i64 \} @fn_Q_lambda_\w+\(ptr %p0, ptr %p1\) \{\n(.*?)\n\}',
+                         caller, re.M | re.S)
+    lambda_body, = [unit for unit in lambdas if '@fn_read_words' in unit]
+    assert '@fn_read_words(ptr %p0)' in lambda_body, lambda_body
+
     for filename in sources.values():
         verified = run('opt-18', '-passes=verify', '-disable-output', generated / filename)
         assert verified.returncode == 0, verified
 
 
-def reject(stage, project, source):
+def reject(stage, project, source, diagnostic=b'Unsupported scalar lowering'):
     project.mkdir()
     (project / 'module.json').write_text('{"entry":"main.phs","general_api":true,"sources":["main.phs"]}\n')
     (project / 'main.phs').write_text(source)
     result = run(stage / 'scpp', 'build', project)
-    assert result.returncode == 1 and b'Unsupported scalar lowering' in result.stderr, result
+    assert result.returncode == 1 and diagnostic in result.stderr, result
 
 
 def verify(stage, work):
@@ -87,9 +92,10 @@ def verify(stage, work):
         program = Path(built.stdout.decode().strip())
         owned = observe(program, probe)
         direct = observe(program, probe, 'direct')
-        assert owned == direct, (owned, direct)
+        anonymous = observe(program, probe, 'capture-free', 'reader')
+        assert owned == direct == anonymous, (owned, direct, anonymous)
         verify_ir(app, mode)
-        print(f'{mode}: direct and owned readonly borrows match, {owned} allocations each, zero live blocks.', flush=True)
+        print(f'{mode}: direct, named and capture-free readonly borrows match, {owned} allocations each, zero live blocks.', flush=True)
 
     reject(stage, work / 'byte-reader',
            'function read(const vector<byte> &$x):int {return count($x);} '
@@ -100,6 +106,9 @@ def verify(stage, work):
     reject(stage, work / 'bool-result',
            'function read(const vector<string> &$x):bool {return count($x) > 0;} '
            '$v vector<string> = ["word"]; $op function<bool(const vector<string>&)> = read(...); echo $op($v);')
+    reject(stage, work / 'value-lambda',
+           '$v vector<string> = ["word"]; $op function<int(vector<string>)> = fn($x) => count($x); echo $op($v);',
+           b'Unavailable runtime service: closures')
 
 
 if __name__ == '__main__':

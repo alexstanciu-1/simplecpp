@@ -7,10 +7,15 @@ function read_selected(function<int(const vector<string>&)> $reader, const vecto
     return $reader($words);
 }
 
-$direct = cli_argc() > 1;
+$direct = cli_argc() === 2;
 $input = new Input();
 $input->words = ["initial heap-backed text\0with counted tail", "second heap-backed text"];
-$reader function<int(const vector<string>&)> = read_words(...);
+$reader function<int(const vector<string>&)>;
+if (cli_argc() === 3) {
+    $reader = fn(const &$words):int => read_words($words);
+} else {
+    $reader = read_words(...);
+}
 $alias = $reader;
 unset($reader);
 echo "first:", read_selected($alias, $input->words, $direct), "|";
