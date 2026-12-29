@@ -1,0 +1,56 @@
+struct Marker {
+    public string $label;
+    public function __destruct() { echo "D", substr($this->label, 0, 4), "|"; }
+}
+
+function snapshot(bool $cancel): Marker {
+    $value Marker;
+    $value->label = "made:" . str_repeat("x", 100);
+    try {
+        return $value;
+    } finally {
+        $value->label = "late";
+        echo "finally|";
+        if ($cancel) { throw new Exception("instead"); }
+    }
+}
+
+function factory(bool $fail): Marker {
+    if ($fail) { throw new Exception("factory"); }
+    $value Marker;
+    $value->label = "made:" . str_repeat("x", 100);
+    return $value;
+}
+
+function nested(bool $cancel, bool $fail): Marker {
+    try {
+        try {
+            return factory($fail);
+        } finally {
+            echo "inner|";
+        }
+    } finally {
+        echo "outer|";
+        if ($cancel) { throw new Exception("instead"); }
+    }
+}
+
+$prior Marker;
+$prior->label = "prior";
+try {
+    $prior = snapshot(true);
+    echo "unexpected|";
+} catch (Exception $failure) { echo "caught:", $prior->label, "|"; }
+$done = snapshot(false);
+echo strlen($done->label), "|";
+
+try {
+    $prior = nested(true, false);
+    echo "unexpected|";
+} catch (Exception $failure) { echo $failure->get_message(), ":", $prior->label, "|"; }
+try {
+    $prior = nested(false, true);
+    echo "unexpected|";
+} catch (Exception $failure) { echo $failure->get_message(), ":", $prior->label, "|"; }
+$nested = nested(false, false);
+echo strlen($nested->label), "|";

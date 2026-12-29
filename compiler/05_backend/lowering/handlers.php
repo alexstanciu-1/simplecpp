@@ -83,7 +83,7 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		// A suspending finalizer can replace the pending return. Keep the saved collection live until that decision.
+		// A finalizer can replace the pending return. Keep the saved collection live until that decision.
 		$vector = in_array($type, lowered_layout::VECTOR_MEMBERS, true);
 		if ($vector || in_array($type, lowered_layout::HASH_MEMBERS, true)
 			|| lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
@@ -93,7 +93,7 @@ trait Lowered_Handlers
 		}
 		if ($this->function->signature->sequence_element !== null)
 			return $this->empty_sequence_slot($this->sequence_return_storage);
-		if ($this->function->signature->async && $this->function->signature->record_result)
+		if ($this->function->signature->record_result && isset($this->function->layouts[$type]))
 			return $this->record_layout_slot($this->function->layouts[$type]);
 		if ($this->function->signature->boxed_result()) {
 			$slot = $this->function->place($type);
@@ -191,7 +191,7 @@ trait Lowered_Handlers
 			$out = $outer ? $outer->saved : new scalar_place('out', 'element');
 			$this->function->instructions[] = new lowered_owner_construct($out, $frame->saved, $this->binders['result']);
 		} elseif ($this->optional_record_result !== null) $this->resume_optional_record($frame->saved);
-		elseif ($this->function->signature->async && $this->function->signature->record_result) {
+		elseif ($this->function->signature->record_result && isset($this->function->layouts[$frame->saved->type])) {
 			$outer = end($this->finalizers);
 			$slot = $outer ? $outer->saved : new scalar_place('result', $frame->saved->type);
 			$this->copy_record($slot, $frame->saved, move_strings: true, transfer_members: true);
@@ -266,7 +266,9 @@ trait Lowered_Handlers
 			$save = ($s->protected_completion & statement_completion::returns)
 				&& (!$this->function->signature->void || isset($this->function->signature->shared?->record->providers['init']));
 			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), $save ? $this->saved_result() : null);
-			if ($frame->saved !== null && $this->function->signature->task_slot) $this->guard_saved_record($frame);
+			if ($frame->saved !== null && ($this->function->signature->task_slot || $this->function->signature->record_result)) {
+				$this->guard_saved_record($frame);
+			}
 			$pending = $this->native_value_slot('pending');
 			$failed = $this->label('unwind_finally');
 			$done = $this->label('finally_done');

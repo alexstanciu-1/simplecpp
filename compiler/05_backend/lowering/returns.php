@@ -97,7 +97,7 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->record_result) {
-			$frame = $this->function->signature->async ? end($this->finalizers) : false;
+			$frame = end($this->finalizers);
 			$result = $frame ? $frame->saved : new scalar_place('result', $this->function->signature->output);
 			$field = $this->returned_sequence_field($statement);
 			// A final return of a local collection transfers its headers to the caller.
@@ -107,7 +107,7 @@ trait Lowered_Returns
 				$this->copy_record($result, $this->reference($statement->value), transfer_members: true, fresh: true);
 			} elseif ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
-			if ($statement === $this->transfer_return) {
+			if (!$frame && $statement === $this->transfer_return) {
 				$this->function->return_kind = scalar_return::record_transfer_out;
 				$this->function->return_value = $this->reference($statement->value);
 			} else $this->function->return_kind = scalar_return::absent;
