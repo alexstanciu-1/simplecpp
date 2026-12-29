@@ -4136,6 +4136,23 @@ until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
 approval.
 
+Run the benchmark preflight from the same qualification checkout used
+for the installed replay. Supply the reviewed full candidate commit
+and SHA-256 of the sealed full support report.
+
+```bash
+python3 -B runtime_2/qualification/benchmark_preflight.py "$RUN" \
+  --revision "$PRODUCT" --support-sha256 "$SUPPORT_SHA256" \
+  > "$RUN/performance-preflight.json"
+```
+
+Retain the output with the matched measurements. Use its revision and
+Core SDK path to label and select the frozen benchmark arm. The gate
+verifies terminal success, the full 24-job support and hosted replay,
+the retained frontend gate, and the unchanged extracted stages. The
+earlier benchmark queue used a fixed product label and checked for the
+existence of status files. Neither establishes the next candidate pin.
+
 ## Performance dispositions for the freeze
 
 The user accepted material regressions that survive optimization, with
