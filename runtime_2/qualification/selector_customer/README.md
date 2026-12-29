@@ -89,3 +89,38 @@ python3 -B runtime_2/qualification/selector_customer/invoice_check.py \
 ```
 
 The matched native oracle, normalized plans, ordinary archive and exact compiler overlay of joined `55ebbb744` are in `/tmp/scpp-r2-selector-nullable.XwnNLvAh`. The actual generated Customer nominal return `typed_customer_projection(const string&): result<CustomerSelection0>` still gets `Unsupported export: typed_customer_projection` under stock publication. Nominal typed projection access stays local to the model library pending an ordinary record publication contract that verifies the type identity, active result and cleanup. The nullable witness adds no language or archive admission.
+
+## Compact selector vectors with nullable integer cells
+
+The Grid witness selects `Rows.Value, Rows.Label, Rows.Value`. The built-in
+`scpp.selector` emits one row per selected path in declaration order. The
+ordinary detached caller observes each counted label and distinguishes an
+omitted integer, explicit null, and zero through the readonly `Seen` and
+`Value` fields.
+
+Use the same model and selection defined by
+[`vector_presence_check.py`](vector_presence_check.py) to generate a native
+`grid` selector catalog with selection name `picked`. Follow the
+[stock native test's generation and link procedure](../../../compiler/tests/selector_writer_invoice.py)
+with `Grid` and `Cell` as the native model exports and
+[`vector_presence_observe.cpp`](vector_presence_observe.cpp) as the caller.
+The native comparator observes checked messages and projected values.
+The installed path retains the pull-reader provenance.
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/vector_presence_check.py \
+  "$new_work_dir" "$installed_wide_sdk" "$previous_wide_sdk" "$native_oracle"
+```
+
+The runner removes the provider sources, verifies the readonly record
+closure and the 56-byte compact vector stride, and checks LLVM manifests
+and native dependencies in both modes. It compares ten native outcomes
+and checks selected encoding order. The counted Linux allocation observer
+covers successful vector growth and a late checked failure. At each denied
+allocation the `finally` block observes the prior destination, and the
+observer requires zero live tracked blocks at exit. The previous installed
+reader must reject the new archive. Re-pinned changes to stride, offset,
+lifetime, child identity, version and collection generation leave warm
+products intact. Rebinding the changed declaration to its new symbol must
+also fail against the original archive. Restoring each exact pin must reuse
+the retained product and recover the original behavior.

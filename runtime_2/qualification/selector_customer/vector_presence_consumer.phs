@@ -1,0 +1,47 @@
+function show_grid(const GridProjection &$grid):void {
+    if (!$grid->Rows->Seen) {
+        echo "omitted";
+        return;
+    }
+    echo "rows:", count($grid->Rows->Value);
+    foreach ($grid->Rows->Value as $row) {
+        echo "|", $row->Label->Value;
+        if (!$row->Value->Seen) echo ":omitted";
+        else {
+            $number = $row->Value->Value;
+            if ($number === null) echo ":null";
+            else echo ":", (int)$number;
+        }
+    }
+}
+
+$args = cli_arguments();
+$wire string = $args[2];
+if ($args[1] === "encode") {
+    $text string = encode_grid($wire);
+    echo $text;
+    return 0;
+}
+if ($args[1] === "alloc") {
+    $seed string = "{\"Rows\":[{\"Label\":\"heap-backed previous value retained through rollback\",\"Value\":0}]}";
+    $prior GridProjection = project_grid($seed);
+    $error Exception;
+    $ok bool;
+    try {
+        echo "ARM|";
+        take($prior, $error, $ok) = project_grid($wire);
+        echo "GOT|";
+        if (!$ok) echo "error|", $error->get_message(), "|";
+    } finally {
+        echo "FIN|";
+        show_grid($prior);
+    }
+    return 0;
+}
+$result = project_grid($wire);
+if (!is_success($result)) {
+    echo "error|", $result->error()->get_message();
+    return 0;
+}
+$grid GridProjection = $result;
+show_grid($grid);

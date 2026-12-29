@@ -105,7 +105,10 @@ final class Library_Projection
 						self::describe($element, $module, $collections, $records, $active);
 						$element_type = ['record'=>$element->name];
 						$geometry = $records[$element->name];
-						if ($geometry['storage'] !== self::STORAGE) throw self::invalid($name);
+						if ($geometry['storage'] === self::PRESENCE_STORAGE) {
+							if (!self::presence_vector_element($geometry, $records)) throw self::invalid($name);
+							$presence = true;
+						}
 					}
 					$storage = ['vector'=>$element_type, 'owner'=>'compact32', 'element_size'=>$geometry['size'],
 						'element_alignment'=>$geometry['alignment'], 'element_stride'=>$geometry['size']];
@@ -145,6 +148,25 @@ final class Library_Projection
 		self::describe($payload, $module, $collections, $records, $active);
 		if (!self::guarded_payload($records[$payload->name], $records)) throw self::invalid($record->name());
 		return [['nullable'=>['record'=>$payload->name]], 'nullable-inline-record'];
+	}
+
+	/** A compact vector can own closed presence rows with inline nullable integers and counted text.
+	 * @param array $row Verified record with all children already described.
+	 * @param array<string,array> $records
+	 */
+	private static function presence_vector_element(array $row, array $records): bool
+	{
+		if ($row['fields'] === []) return false;
+		foreach ($row['fields'] as $field) {
+			$qualified = match ($field['lifetime']) {
+				'scalar', 'owned-text' => true,
+				'nullable-scalar' => $field['type'] === ['nullable'=>'int64'],
+				'inline-record' => self::presence_vector_element($records[$field['type']['record']], $records),
+				default => false,
+			};
+			if (!$qualified) return false;
+		}
+		return true;
 	}
 
 	/** Guard completed inline scalar, counted text and child records as one optional payload.

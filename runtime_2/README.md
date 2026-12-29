@@ -328,10 +328,11 @@ rows and cells to an application-owned batch.
 The initial supported shapes cover Customer and shallow/deep Invoice:
 canonical integer, Boolean and text leaves, nullable integer and text,
 inline projected children, shallow or scalar/text nullable children,
-and compact vectors of integers or v1 projected records. Required selected
-fields follow model preparation. The generator rejects unqualified
-shapes, such as a vector element whose fields need the new presence
-descriptor. It rejects undeclared inputs, checks the generated declarations
+and compact vectors of integers or v1 projected records. A compact vector
+can also hold a v2 projected row with scalar, owned text, and nullable
+integer presence cells. Its descriptor pins the exact child rows and
+compact stride. Required selected fields follow model preparation.
+The generator rejects unqualified shapes and undeclared inputs, checks the generated declarations
 before publishing the generation and keeps both current outputs pinned.
 Unchanged inputs reuse their generation. A selector edit can change the
 archive pin while retained public names stay stable. Invalid generator
