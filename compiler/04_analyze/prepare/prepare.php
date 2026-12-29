@@ -4429,7 +4429,7 @@ final class Preparation
 
 	private static function needs_json_tree(ast_record_declaration $record): bool
 	{
-		return $record->kind === record_kind::class_type || ($record->data_constructor !== null
+		return $record->kind === record_kind::class_type || $record->method('__destruct') !== null || ($record->data_constructor !== null
 			&& array_any($record->data_constructor->parameters, static function ($field): bool {
 				$input = $field->storage_type();
 				return $input instanceof shared_record_type_definition
@@ -4476,9 +4476,12 @@ final class Preparation
 		if (!$class && $node->kind !== record_kind::structure) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires a data record schema supported by the selected reader');
 		}
+		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
 		for ($part = $type; $part !== null; $part = $part->base()) {
 			if ((!$root || !$class) && $part->declaration->method('__destruct') !== null) {
-				if (!$can_stream || ($root && !$class)) {
+				// The step reader can transfer these validated scalar fields into the result without a source record move.
+				if (!$can_stream || ($root && !array_all($node->data_constructor->parameters,
+					static fn($field): bool => in_array($field->storage_type(), $leaves, true)))) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
 				}
 				$immediate = true;
@@ -4489,7 +4492,6 @@ final class Preparation
 			return;
 		}
 		$active[$type->name] = true;
-		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
 		$movable_root = $root && !$class && $type->supports_value_move() && Value_Storage::can_replace($type->storage_facts());
 		foreach ($node->data_constructor->parameters as $field) {
 			$input = $field->storage_type();

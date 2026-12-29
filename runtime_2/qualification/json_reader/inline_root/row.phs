@@ -1,0 +1,6 @@
+data struct Row {
+    public readonly string $label;
+    public readonly int $id;
+    public bool $flag = false;
+    public function __destruct() { echo "drop:", $this->label, ":", $this->id, "|"; }
+}
