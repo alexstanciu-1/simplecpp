@@ -1,0 +1,20 @@
+function later(?bool &$source, bool $fail, bool $abort):bool {
+    $source = true;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source ?bool = null;
+if ($kind >= 4) $source = true;
+elseif ($kind >= 2) $source = false;
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_bool($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_bool($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":";
+print_bool($source);

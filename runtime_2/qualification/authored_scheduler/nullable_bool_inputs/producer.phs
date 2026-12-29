@@ -1,0 +1,22 @@
+function print_bool(?bool $input):void {
+    if ($input === null) echo "absent|";
+    elseif ($input === false) echo "present:false|";
+    else echo "present:true|";
+}
+async function observe_bool(?bool $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:";
+    print_bool($input);
+    try {
+        if ($input === null) return 17;
+        return $input === true ? 1 : 0;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:";
+        print_bool($input);
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_bool(?bool $input, bool $fail): int {
+    return await observe_bool($input, $fail);
+}

@@ -46,10 +46,10 @@ final class lowered_task_frame_plan
 				$this->owned_inputs[$index] = $type;
 				continue;
 			}
-			if ($type === 'ir_nullable_int64') {
+			if (in_array($type, ['ir_nullable_int64', 'ir_nullable_bool_t'], true)) {
 				$fields = $body->layouts[$type]->fields ?? null;
 				if ($fields !== lowered_layout::scalar_carrier($type)->fields)
-					throw new \LogicException('Unqualified cooperative nullable int layout');
+					throw new \LogicException('Unqualified cooperative nullable scalar layout');
 				$this->places["capture.$index"] = $this->add_slot($type, 'capture', count($fields) * 8);
 			} else $this->places["capture.$index"] = $this->add_slot('i64', 'capture');
 		}
