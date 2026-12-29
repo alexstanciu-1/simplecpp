@@ -61,7 +61,9 @@ final class Method_Preparation
 	private static function require_dispatch_transport(ast_function_declaration $method): void
 	{
 		if (!Generic_Policy::projected_locals() || $method->is_static || !$method->has_virtual_dispatch()) return;
-		if (self::unpublished_collection_slot($method->return_type_def())) {
+		$result = $method->return_type_def();
+		if (self::unpublished_collection_slot($result)
+			&& ($method->is_async || $method->returns_reference || !Type_Resolution::authored_dispatch_record($result))) {
 			$site = $method->return_type_reference ?? $method;
 			throw new diagnostic($site->source(), $site->byte_start(),
 				'Runtime 2 virtual and interface collection results require a published transport');

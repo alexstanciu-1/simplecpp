@@ -412,17 +412,22 @@ final class Type_Resolution
 		return self::collection($kind, $element, $arguments[1] ?? null);
 	}
 
-	/** The erased slot borrows the caller's independent compact integer vector snapshot. */
-	public static function authored_dispatch_snapshot(ast_parameter_declaration $parameter): bool
+	/** Compact integer vectors use the ordinary managed record slots through erased dispatch. */
+	public static function authored_dispatch_record(type_definition $type): bool
 	{
-		$method = $parameter->parent;
-		$type = $parameter->type_def();
 		return Generic_Policy::projected_locals() && Generic_Policy::compact_buffers()
-			&& $method instanceof ast_function_declaration && !$method->is_async && !$method->returns_reference
-			&& $parameter->mode === passing_mode::value && !$parameter->type_reference instanceof ast_variadic_type_reference
 			&& $type instanceof record_type_definition && $type->supports_value_copy()
 			&& ($type->storage_facts() & Value_Storage::MANAGED) !== 0
 			&& library_collection::authored($type)?->name === 'vector<int64>';
+	}
+
+	/** The erased input slot receives the caller's independent managed snapshot. */
+	public static function authored_dispatch_snapshot(ast_parameter_declaration $parameter): bool
+	{
+		$method = $parameter->parent;
+		return $method instanceof ast_function_declaration && !$method->is_async && !$method->returns_reference
+			&& $parameter->mode === passing_mode::value && !$parameter->type_reference instanceof ast_variadic_type_reference
+			&& self::authored_dispatch_record($parameter->type_def());
 	}
 
 	/** Read source admission from the active publication. Preserve the applied record identity for storage. */

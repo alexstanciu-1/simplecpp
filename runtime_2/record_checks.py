@@ -569,7 +569,7 @@ def erased_slot_admission(case, build):
     build('class Item {public virtual function read(vector<int> &$items):int {return count($items);}}', reject=borrow_reject)
     build('interface Item {public function read(vector<int> &$items):int;}', reject=borrow_reject)
     result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
-    for collection in ('vector<int>', 'hash<int,string>'):
+    for collection in ('vector<string>', 'vector<byte>', 'hash<int,string>'):
         build(f'class Item {{public virtual function list_items():{collection} {{$items {collection}; return $items;}}}}',
               reject=result_reject)
         build(f'interface Item {{public function list_items():{collection};}}', reject=result_reject)
@@ -689,6 +689,58 @@ def erased_slot_admission(case, build):
         try { interface_read(new Concrete(),$original,-1); }
         catch (Exception $failure) {echo $failure->get_message(),":",$original[0],":",count($original);}
     ''', out='Gvirtual snapshot:91:2|Ginterface snapshot:91:2')
+
+
+    result_slots = '''
+        class Base {
+            public virtual function read(vector<int> $input,int $mode):vector<int> {return [100];}
+        }
+        class Derived extends Base {
+            public override function read(vector<int> $items,int $state):vector<int> {
+                if ($state === 0) $items->clear();
+                try {return move($items);}
+                finally {
+                    echo "V";
+                    if ($state<0) throw new Exception("virtual result");
+                }
+            }
+        }
+        interface Reader {public function read(vector<int> $input,int $mode):vector<int>;}
+        class Concrete implements Reader {
+            public override function read(vector<int> $items,int $state):vector<int> {
+                $items[0]+=2;
+                try {return move($items);}
+                finally {
+                    echo "I";
+                    if ($state<0) throw new Exception("interface result");
+                }
+            }
+        }
+        function virtual_read(Base $target,const vector<int> &$items,int $mode):vector<int> {
+            return $target->read(input:$items,mode:$mode);
+        }
+        function interface_read(Reader $target,const vector<int> &$items,int $mode):vector<int> {
+            return $target->read(input:$items,mode:$mode);
+        }
+    '''
+    case('erased_integer_vector_result', result_slots + '''
+        $original vector<int>=[5,8];
+        $found=virtual_read(new Derived(),$original,1);
+        $found[0]=42;
+        echo $found[0],":",$original[0],"|";
+        $found=interface_read(new Concrete(),$original,1);
+        echo $found[0],":",$original[0],"|";
+        $found=virtual_read(new Derived(),$original,0);
+        echo count($found),":",count($original);
+    ''', out='V42:5|I7:5|V0:2')
+    case('erased_integer_vector_result_failure', result_slots + '''
+        $original vector<int>=[5,8];
+        $found vector<int>=[42];
+        try {$found=virtual_read(new Derived(),$original,-1);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$found[0],"|";}
+        try {$found=interface_read(new Concrete(),$original,-1);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$found[0],":",$original[0];}
+    ''', out='Vvirtual result:42|Iinterface result:42:5')
 
 
 def private_unique(case, build, module, app):

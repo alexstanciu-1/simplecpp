@@ -1362,6 +1362,7 @@ final class Lowered_Declarations
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
+		if (Type_Resolution::authored_dispatch_record($type)) return true;
 		$type = Type_Resolution::published_collection($type) ?? $type;
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance()], true)
 			|| $type instanceof type_vector_int64 || $type instanceof type_vector_string
