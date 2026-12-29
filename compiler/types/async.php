@@ -70,6 +70,7 @@ trait concrete_async_task
 		return $this->concrete_identity();
 	}
 
+	/** Cache the concrete task binding after checking delivery support in the selected runtime. */
 	public function async_task(): ?async_task_binding
 	{
 		if ($this->task_binding !== null) return $this->task_binding;
