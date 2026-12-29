@@ -196,7 +196,9 @@ final class Lowering_Publication
 						$shared_field_effects = $direct_frame && !$borrowed_collection && $single_value && $yield_type === type_int64::instance()
 							&& $capture_type instanceof shared_record_type_definition && !$capture_type->required
 							&& Scalar_Function_Lowering::error_type($capture_type) === null;
-						$owned_word_capture = $keyed_weak_capture || ($direct_frame && !$borrowed_collection
+						$keyed_unique_capture = $unique_projection && $single_value && $type->iteration_key_type() === type_string::instance()
+							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string');
+						$owned_word_capture = $keyed_weak_capture || $keyed_unique_capture || ($direct_frame && !$borrowed_collection
 							&& ($shared_projection || $unique_projection || $observer_projection || $shared_field_effects));
 						$shared_lock_yield = $unit->requirements->provides('scalar-generator') && $single_value
 							&& $type->iteration_key_type() === null && $capture_type instanceof weak_record_type_definition

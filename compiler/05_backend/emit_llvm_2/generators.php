@@ -602,6 +602,10 @@ IR;
 		if ($value->operation !== null) {
 			return $this->cursor_computed_value($value->operation, $name, $id, output: new scalar_place($target, 'string'));
 		}
+		if ($value->bytes !== null) {
+			return $value->bytes === '' ? '' : $this->text_call('append_text', ["%$target", $this->text_input($value->bytes)],
+				fail: fn(string $status): string => $this->cursor_fail($name, $id, $status));
+		}
 		$text = '';
 		$source = $this->cursor_binding($value->slot, $name, "text.$id", $text);
 		$copy = $this->owner_copy($this->text_key(), $this->text_ops());

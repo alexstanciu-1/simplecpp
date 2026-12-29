@@ -1,0 +1,38 @@
+$owner = frame_key_temporary();
+if (cli_argc() === 2) {
+    $untouched = frame_key_argument_failure(move($owner));
+    $moved = frame_key_argument_failure(move($owner));
+    foreach ($moved as $value) { return 1; }
+    echo "unopened|";
+    return 0;
+}
+$prior_key = "original";
+$prior_value = 18;
+try {
+    if (cli_argc() === 3) {
+        foreach (keyed_owner_first(move($owner)) as $key => $value) {
+            echo "body|";
+            $prior_key = $key;
+            $prior_value = $value;
+        }
+    } elseif (cli_argc() === 4) {
+        foreach (keyed_suffix_first(move($owner)) as $key => $value) {
+            echo "body|";
+            $prior_key = $key;
+            $prior_value = $value;
+        }
+    } elseif (cli_argc() === 5) {
+        foreach (keyed_success(move($owner)) as $key => $value) { echo $key, ":", $value, "|"; }
+    } else {
+        $cursor = frame_key_argument_failure(move($owner));
+        foreach ($cursor as $key => $value) {
+            $prior_key = $key;
+            $prior_value = $value;
+            echo "E|";
+            if (cli_argc() === 6) { break; }
+        }
+    }
+} catch (Exception $failure) { echo "caught ", $failure->get_message(), "|"; }
+finally { echo $prior_key, ":", $prior_value, "|"; }
+if ($owner !== null) { return 2; }
+return 0;

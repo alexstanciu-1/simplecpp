@@ -303,16 +303,18 @@ final class generator_operation implements generator_word
 	public private(set) bool $capture_field_read;
 	public private(set) bool $weak_lock_value;
 	public private(set) bool $capture_field_write;
+	public private(set) bool $moves_unique_capture;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments,
-		bool $capture_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false)
+		bool $capture_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
 		$this->capture_field_read = $capture_field_read;
 		$this->weak_lock_value = $weak_lock_value;
 		$this->capture_field_write = $capture_field_write;
+		$this->moves_unique_capture = $moves_unique_capture;
 	}
 }
 
@@ -813,8 +815,29 @@ final class lowered_generator
 				|| ($this->contract->shared_text_fields && Scalar_Function_Lowering::string_field_mutation($write)))
 			&& $write->target instanceof ast_field_expression && self::owner_field($write->target)
 			&& $this->reads_captured_receiver($write->target->receiver, $capture);
+		$moves_unique_capture = $this->contract->owned_word_capture && $this->contract->key_type === 'string'
+			&& $capture?->type_def() instanceof unique_record_type_definition && $source instanceof ast_call_expression
+			&& $source->type_def() === type_int64::instance() && $this->moves_unique_capture($source, $capture);
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
-			array_values($slots), $capture_field_read, $weak_lock_value, $capture_field_write);
+			array_values($slots), $capture_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture);
+	}
+
+	/** Check the prepared move against the target's by-value parameter and written operand order. */
+	private function moves_unique_capture(ast_call_expression $call, ast_parameter_declaration $capture): bool
+	{
+		if (!$call->has_direct_signature() || !($callee = $call->implementation()) instanceof ast_function_declaration
+			|| $callee->has_receiver() || $callee->is_async || $callee->returns_reference || count($callee->parameters) !== 2
+			|| count($call->arguments) !== 2 || $callee->variadic_slot() !== null) return false;
+		foreach ($call->arguments as $written => $argument) {
+			if (!$argument instanceof ast_ownership_expression || $argument->operation !== 'move'
+				|| !$argument->operand instanceof ast_name_expression || $argument->operand->local_binding() !== $capture) continue;
+			$index = $call->named->slots[$written] ?? $written;
+			$owner = $callee->parameters[$index];
+			$suffix = $callee->parameters[1 - $index];
+			return $owner->mode === passing_mode::value && $owner->type_def() === $capture->type_def()
+				&& $suffix->mode === passing_mode::value && $suffix->type_def() === type_int64::instance();
+		}
+		return false;
 	}
 
 	/** A checked field borrows either the owner capture or a temporary lock of its observer. */
@@ -1567,9 +1590,31 @@ final class lowered_generator
 		return true;
 	}
 
+	/** Run the checked call only after staging the key; ordinary call lowering owns the move and unwind. */
+	private function fits_keyed_unique_capture_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['unique'] || $this->contract->key_type !== 'string'
+			|| $this->contract->value_type !== 'i64' || $this->word_count() || $this->text_count() || $this->owner_count()
+			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_key && $step->value instanceof generator_string_value && $step->value->bytes !== null) continue;
+			if ($step instanceof generator_test && $step->left instanceof generator_operation
+				&& $step->predicate === 'ne' && $step->right === 0 && self::borrows_unique_capture_word($step->left)) continue;
+			if ($step instanceof generator_operation && $step->moves_unique_capture && self::borrows_unique_capture_word($step)) continue;
+			if (is_int($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
+				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
 	/** Resume a bounded checked field read with the optional captured word. */
 	private function fits_owned_word_capture_frame(): bool
 	{
+		if ($this->contract->key_type !== null) return $this->fits_keyed_unique_capture_frame();
 		$captures = $this->contract->capture_types;
 		$supported = match ($this->contract->value_type) {
 			'i64' => in_array($captures, [['unique'], ['unique', 'i64'], ['shared'], ['weak']], true),
@@ -1932,6 +1977,14 @@ final class lowered_generator
 	{
 		return $value->temporary_unique_field && $value->operation->signature->void && !$value->operation->arguments
 			&& $value->operation->signature->inputs === ['place'] && $value->operation->signature->parameter_types === ['string'];
+	}
+
+	private static function borrows_unique_capture_word(generator_operation $operation): bool
+	{
+		$signature = $operation->signature;
+		return !$signature->void && !$signature->shared && !$signature->indirect_result() && $signature->return_origin === null
+			&& $signature->output === 'i64' && $operation->arguments === [null] && $signature->inputs === ['place']
+			&& $signature->parameter_types === ['unique'];
 	}
 
 	private static function scalar_local_slot(mixed $value): bool
