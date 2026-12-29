@@ -74,7 +74,11 @@ Restoring the original selection recovered exactly. The detached v1
 archive remains libc-only and its publication is
 `e0ee5fe69898dea3066d93fe6ac8220ff7c97f1948008a40f165241650d63d75`.
 
-## Bounded descriptor proposal for review
+## Approved bounded descriptor extension
+
+Alpha approves extending existing v2 metadata through a verified compact
+vector of nullable selector rows. Reject incompatible archive metadata before
+linking. Preserve the existing source selector syntax and identity rules.
 
 Use the existing v2 storage tag transitively for an owning readonly
 record that contains a compact vector of a qualified v2 element. Start

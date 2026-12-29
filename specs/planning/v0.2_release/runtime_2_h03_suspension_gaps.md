@@ -99,10 +99,9 @@ and `async_wait`, with real suspensions and two suspending `finally` blocks.
 Injected wait failures at each suspension preserve the prior destination.
 The original C++, JavaScript, and Python nullable-return helpers also ran
 unchanged in a mixed-source caller. The full async fixture still requires the
-other result and input families listed above. A cooperative checked
-`result<?int>` still needs its own typed delivery plan. At `e6eb1f9ab`
-it receives a source diagnostic during preparation. The legacy async
-profile retains its existing composed binding.
+other result and input families listed above. At `e6eb1f9ab`, cooperative
+checked `result<?int>` still received a source diagnostic during preparation.
+The legacy async profile retained its existing composed binding.
 
 Joined `f1db3f537` also delivers `float`, `result_or_false<int>`, and
 `result_or_bool<int>`. Floating point uses the existing 64-bit scheduler
@@ -110,6 +109,15 @@ word and preserves signed zero. Integer sentinels share the prepared
 typed staging path with `?int`. The installed qualifier covers both waits,
 real suspension, sentinel and payload states, and a suspending finalizer
 that replaces a pending exit while preserving all prior destinations.
+
+Joined `e6191cca3` delivers `result<?int>` through the existing 32-byte
+checked carrier. Common lowering keeps the active success or error in a
+typed frame slot and addresses its owned exception field during cancellation.
+An ordinary failed result reaches the caller as a result. An exception
+escaping `finally` cancels the pending delivery and preserves the prior
+destination. The installed qualifier exercises both waits, replacement,
+and cancellation after either the producer or relay owns a staged error.
+The destructor trace checks exactly-once retirement at each edge.
 
 H03 remains open for the remaining async carriers and inputs.
 
