@@ -2232,14 +2232,63 @@ Integer- and text-keyed hash grants both exposed successful arm changes to
 the caller. Overlapping aliases preserved both values and the prior result.
 [Expanded union qualifier](../../../runtime_2/qualification/workers_threaded/check_scalar_union.py)
 
-The generated selector catalog remains open. Alpha retains the published
-native selected decode, encode, visitor, and row-binding interfaces. The
-proposed LLVM 2 bridge will be reviewed before implementation. Ordinary
-`json_decode_as` takes a concrete data record. Both targets reject a vector
-as the root type and accept the supported vector fields within records.
-[Published native selector catalog](../../selector_writers.md) ·
-[Native selected-decode failure evidence](../runtime_2_json_selected_decode_native_failures.md) ·
-[Native model compatibility options](../runtime_2_json_selector_native_model_compatibility.md)
+
+At `eaef51ab9`, private cooperative producers accept by-value `float`.
+The existing call and typed frame carry binary64 bits in a word. On a
+fresh relocated boxed and cooperative SDK from joined source `faf09b202`,
+14 cases per installed build matched native C++ and native LLVM 1. The
+cases distinguish negative zero, positive zero and a negative fraction,
+check direct and relayed real suspension, and preserve the prior result
+on a later argument failure or a throwing finalizer. Twelve permanent
+wait failures per installed mode also preserve the prior result. The
+nullable text regression passes in both modes. The scheduler archive
+remains `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+The boxed profile selects it with receipt
+`3646a83014d09add3bb0ef2ac51f0320f22f3f52cb20b6655f1b373a9dc125b2`.
+The qualifier verifies the default Fields archive when the catalog selects it.
+[Float input qualifier](../../../runtime_2/qualification/authored_scheduler/check_float_inputs.py)
+
+At `faf09b202`, installed `json_decode_as<Row>` and `Row::decode(reader)`
+accept a scalar inline data root with an authored destructor. Preparation
+routes the schema to the existing step reader and the existing result
+layout. The fresh relocated Wide SDK matched native success, checked
+failure, pull-reader unwind and authored destructor order in Debug and
+Release. The unchanged JSON module fixture matched all five outcomes in
+each mode. The fresh packed cooperative SDK also passed 37 allocation
+denials per mode with AddressSanitizer and UndefinedBehaviorSanitizer and
+zero tracked live blocks. Leak detection was disabled for that run.
+The reader publication is
+`268ea88fdc77dc619212103ae11cdde5f72037d1db375751850998fd73efd9e7`.
+[Inline root qualifier](../../../runtime_2/qualification/json_reader/inline_root_check.py)
+
+The fresh relocated twelve-module Wide SDK at that pin passed the original
+and boxed smoke fixtures in both installed modes after publisher source
+detachment. WSL used the extracted WebKit libraries and helpers in a
+private mount namespace and a private Xvfb display. The installed
+application manifests verified LLVM inputs without C++ or fallback.
+[Wide smoke qualifier](../../../runtime_2/qualification/wide_selection/check.py)
+
+## Alpha selector compatibility decision
+
+Alpha supports selector catalog consumers written in Simple C++ and built
+with LLVM 2. The preview's generated C++ consumer header and native C++
+caller API are an intentional Alpha compatibility change. The proposed
+native bridge is superseded. The preview catalog and native witnesses
+remain the reference for selected values, field order, and failures.
+
+The first witness ports one existing selected JSON consumer, reuses its
+selector definitions, and calls the catalog from a detached installed
+archive with the original provider source absent. Qualify allowed and
+failed input against the preview before marking this slice covered.
+
+The remaining Simple C++ selector work includes the other selected decode
+shapes, selected encode, typed traversal, and row binding. Track each
+capability against the preview semantics for null and omission, ordering,
+repeated owners, error propagation, and rollback as applicable. Ordinary
+`json_decode_as` still takes a concrete data record. Both targets reject a
+vector as the root type and accept supported vector fields within records.
+[Preview selector catalog](../../selector_writers.md) ·
+[Preview selected-decode failure evidence](../runtime_2_json_selected_decode_native_failures.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

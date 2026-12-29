@@ -2,6 +2,12 @@
 
 Doc Status: planning
 
+The Alpha decision supersedes this native bridge proposal. Alpha selector
+catalogs use Simple C++ consumers on LLVM 2. The preview native caller
+interface and generated consumer header are an intentional compatibility
+change. The notes below record the earlier design review.
+[Alpha selector decision](v0.2_release/runtime_2_alpha_joined_review.md#alpha-selector-compatibility-decision)
+
 The [published selector catalog](../selector_writers.md) accepts `const Model&` for selected JSON encode, visitation, and row binding. The ordinary Simple C++ model can use LLVM 2 while a native caller keeps these entry points for an actual native `Model`. Passing the same live LLVM 2 model to the unchanged entry points is a separate requirement. The direct-field and pointer behavior of that version needs a decision before implementing a bridge.
 
 ## Compatibility cases

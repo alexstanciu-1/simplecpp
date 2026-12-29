@@ -50,15 +50,24 @@ def installed_build(launcher, project, *profile):
     return Path(os.fsdecode(result.stdout.strip()))
 
 
-def check_cooperative_links(manifest, sdk, worker_pin):
+def check_cooperative_links(manifest, sdk, worker_pin=None):
     links = set(map(Path, manifest['link_inputs']))
     cooperative = sdk / 'compiler/generated/private-cooperative' / manifest['private_cooperative_pin'].strip()
     archive, = [path for path in links if path.parent == cooperative]
-    if worker_pin is None:
-        assert links == {archive}, manifest
-    else:
-        worker, = links - {archive}
+    expected = {archive}
+    catalog = json.loads((sdk / 'runtime_2/module.json').read_text())
+    if 'fields' in catalog.get('defaults', []):
+        fields = sdk / 'runtime_2/fields'
+        publication = json.loads((fields / 'module.json').read_text())['publication']
+        package = fields / publication
+        interface = (package / 'interface.json').read_bytes()
+        assert hashlib.sha256(interface).hexdigest() == publication
+        expected.update(package / (digest + '.a') for digest in json.loads(interface)['archives'])
+    if worker_pin is not None:
+        worker, = links - expected
         assert worker.parent == sdk / 'runtime_2/worker-probe' / worker_pin, manifest
+        expected.add(worker)
+    assert links == expected, manifest
     for path in links:
         assert hashlib.sha256(path.read_bytes()).hexdigest() == path.stem, path
     return archive

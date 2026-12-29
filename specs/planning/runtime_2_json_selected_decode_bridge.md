@@ -2,6 +2,12 @@
 
 Doc Status: planning
 
+The Alpha decision supersedes this native bridge proposal. Alpha selector
+catalogs use Simple C++ consumers on LLVM 2. The preview native caller
+interface and generated consumer header are an intentional compatibility
+change. The notes below record the earlier design review.
+[Alpha selector decision](v0.2_release/runtime_2_alpha_joined_review.md#alpha-selector-compatibility-decision)
+
 The [native selector contract](../selector_writers.md) publishes a generated C++ catalog and a native consuming interface. The first proposed slice keeps its namespace, selection enumerators, projected field types, and `catalog::decode<selection>(text)` signature. LLVM 2 runs selected JSON decoding and owns its working state. The generated C++ façade turns the completed result into the existing caller-owned `std::expected<projection, scpp::exception>`.
 
 The initial implementation should qualify one flat catalog with selected `string`, `bool`, signed `int64`, `vector<int64>`, and `vector<string>` fields. The [existing proof](runtime_2_json_selector_catalog_proof.md) covers these cases using an authored projection scanner. Native supports additional selected shapes. Nullable fields, narrow or unsigned numbers, floating point, nested objects and record lists each remain part of the compatibility queue. The private ABI below reserves a state for explicit null so the façade can preserve that distinction when a validated reader supplies it.
