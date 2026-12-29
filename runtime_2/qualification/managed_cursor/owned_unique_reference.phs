@@ -1,0 +1,35 @@
+$borrow function<unique<CapturedOwner>&(unique<CapturedOwner>&)> = stored_owner_slot(...);
+if (cli_argc() === 3) {
+    $empty unique<CapturedOwner>;
+    $alias =& $borrow($empty);
+    $alias = new CapturedOwner();
+    $alias->n = 19;
+    echo $empty->n, "|";
+    return 0;
+}
+$original unique<CapturedOwner> = new CapturedOwner();
+$peer unique<CapturedOwner> = new CapturedOwner();
+$peer->n = 21;
+if (cli_argc() === 4) {
+    $borrow = fail_owner_slot(...);
+    $prior = 17;
+    try {
+        $alias =& $borrow($original);
+        $alias->n = 50;
+        $prior = 23;
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|";
+    } finally {
+        echo "prior ", $prior, "|", $original->n, "|", $peer->n, "|";
+    }
+    return 0;
+}
+$alias =& $borrow($original);
+if (cli_argc() === 2) {
+    $replacement unique<CapturedOwner> = new CapturedOwner();
+    $replacement->n = 31;
+    $alias = move($replacement);
+    if ($replacement !== null) { return 1; }
+} else { $alias->n = 10; }
+echo $original->n, "|", $peer->n, "|";
+return 0;

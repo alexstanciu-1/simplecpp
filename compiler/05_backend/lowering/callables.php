@@ -45,7 +45,7 @@ final class Lowered_Callables
 	}
 
 	/** Borrow a single writable unique slot and return the same prepared origin. */
-	private static function synchronous_unique_reference(callback_type_definition $type): bool
+	public static function synchronous_unique_reference(callback_type_definition $type): bool
 	{
 		return $type->variadic_slot === null && $type->reference_origin === 0
 			&& $type->result instanceof unique_record_type_definition
@@ -428,8 +428,9 @@ trait Lowered_Closures
 			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result,
 			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage,
 			synchronous_named_callable: $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
-				&& Lowered_Callables::synchronous_named($reference->type_def(), collections: true, owned: true,
-					scoped_regex: $reference->root()->type_availability->allows_scoped_regex_callback($first)));
+				&& (Lowered_Callables::synchronous_unique_reference($reference->type_def())
+					|| Lowered_Callables::synchronous_named($reference->type_def(), collections: true, owned: true,
+						scoped_regex: $reference->root()->type_availability->allows_scoped_regex_callback($first))));
 		$adapter = new scalar_function($entry);
 		$adapter->layouts[$header->name] = $header;
 		$args = [];
@@ -754,6 +755,7 @@ trait Lowered_Closures
 			&& $scan->callback === $binding;
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
 			if ($collection_callback || $this->owned_boolean_query($type) || $this->owned_weak_predicate($type)
+				|| Lowered_Callables::synchronous_unique_reference($type)
 				|| Lowered_Callables::synchronous_named($type, collections: true, owned: true,
 				scoped_regex: $site->root()->type_availability->allows_scoped_regex_callback($type->inputs[0] ?? null))) {
 				$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);

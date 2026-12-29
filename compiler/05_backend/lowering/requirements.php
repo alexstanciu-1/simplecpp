@@ -166,6 +166,8 @@ final class Runtime_Requirements
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');
+			// A temporary reference address does not own or describe the addressed slot.
+			if ($place->type === 'ref_unique') continue;
 			if ($place->type === 'unique' && $place->exact_owner?->direct && $this->provides('private-exact-unique')) {
 				$this->need('private-exact-unique', 'proven private storage');
 				continue;
