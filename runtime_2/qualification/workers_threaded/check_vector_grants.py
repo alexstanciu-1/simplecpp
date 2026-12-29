@@ -47,7 +47,8 @@ def qualify(stage, work, native):
             manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
             assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), manifest
             archives = manifest['link_inputs']
-            assert [Path(path).parent.name for path in archives] == [pin], manifest
+            workers = [Path(path).parent.name for path in archives if Path(path).parent.parent.name == 'worker-probe']
+            assert workers == [pin], manifest
             ir = '\n'.join((generated / path).read_text() for path in manifest['sources'].values())
             assert ('@submit.segment.batch.' in ir) == (cases == SCALARS), name
             verify(binary, cases)

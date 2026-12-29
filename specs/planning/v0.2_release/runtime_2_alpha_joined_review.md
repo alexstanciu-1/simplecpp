@@ -1159,6 +1159,44 @@ rejects the tested binary64 and `int8` hash specializations before worker
 entry. Managed value layouts remain open.
 [R04 hash qualification](../../../runtime_2/qualification/workers_threaded/check_hash_grants.py)
 
+On `336f2252c`, R04 borrows scalar vector slots using the verified provider's
+physical element widths. The native named-worker fixture matched installed
+Debug and Release with two grants. Installed cases also cover binary64,
+Boolean, signed narrow values, byte reads, repeated jobs, overlap rollback,
+and both wait policies. The available native preview rejects the tested
+`vector<int16>` specialization. LLVM inspection confirms a direct invocation
+for the named serial job and dispatch for the explicit threaded batch.
+The stock publication remains `46f8f524b5bd3c26f601eb4436e52bc22215bdc1156c37c38fdb523bbf9b1937`.
+The packed and async SDK uses `581c437e9a3a5248256c436a91d8ec6ecc1e0be359945f55555254d16724f4c3`
+with its selected collections dependency. Both use archive
+`28c13ed80d12e83d578872550d9c428385dddf6ec15a2e8de5ed467189f3451e`.
+[Vector grant qualification](../../../runtime_2/qualification/workers_threaded/check_vector_grants.py)
+
+On `613d76a6a`, the installed JSON document replays cover exact checked
+casts, generic owner retention, and a writable nullable diagnostic through
+another source unit. The reference witness matches native for diagnostic
+replacement and clear. The agent's sanitizer run observed zero outstanding
+allocations in all 84 denial cases. The installed archive remains pinned at
+`56b7e9603ce29a5e94a9059c69cc38f63217dd0cb7bc80f7531046f826b7900b`.
+[Document qualification](../../../runtime_2/qualification/json_document/check_public.py)
+
+On `ab486110d`, the packed-history SDK publishes boxed prepared streaming
+cursors. The joined replay matches the native witness using an installed
+source variant with explicit scalar observations. Seven allocation denials
+in each of native, installed Debug and installed Release preserve the prior
+row and release all staged allocations before the next query. The qualifier
+also verifies the previous typed cursor pin and failed selection recovery.
+[MySQLi streaming evidence](runtime_2_mysqli_boxed_stream.md)
+
+On `0dbd8f5c1`, checked regex callbacks retain nullable class and interface
+owners, and preserve polymorphic dispatch through retained base and interface
+views. A detached ordinary library privately constructs the callback and
+publishes its count. The stock and packed SDKs match native in Debug and
+Release for normal return, owner release, and preservation of the prior
+result after a throw. Both publishers deny exporting the callable itself.
+Weak captures and inline General single-pattern captures remain open.
+[Callback qualification](../../../runtime_2/qualification/regex/receiver_layouts/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

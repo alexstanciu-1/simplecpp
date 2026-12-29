@@ -37,11 +37,10 @@ before the denial and its one prepared result metadata handle. Zero
 `mysql_stmt_store_result` calls were observed in each focused stream.
 Native reports `std::bad_alloc` and Runtime 2 reports `allocation_failed`.
 
-The original installed fixture first reaches the existing nominal cast
-parse error at `(mysqli_cursor)`, reproduced with the prior typed cursor.
-After adapting its nominal casts, implicit boxed-to-scalar conversions and
-raw box/null comparisons still require separate compiler work. The
-original fixture is preserved for the joined qualification.
+The original fixture is preserved for the joined qualification. Joined
+compiler commit `8f0cef764` admits the checked nominal casts. On that
+compiler the unchanged fixture reaches the implicit boxed-to-scalar
+conversion error at the first two typed bindings.
 
 The qualified SDK publication is
 `33873008336a0f11799f4fc23cbfb018b8fb11e3d8ae921cd8096cd8e0f4b4e6`, with
