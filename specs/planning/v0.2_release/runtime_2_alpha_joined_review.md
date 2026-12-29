@@ -4013,6 +4013,47 @@ producer frame and qualify cleanup on unopened retirement, early
 abandonment and exhaustion for the combined producer.
 [Generator reductions](/tmp/scpp-r2-p01-generator-reduce.yW2aN9Np/report.json)
 
+Combined `71e38c6cd8380a0923bbf63e1cf34334f41c58ac` passes the single
+shared-capture generator, its checked named-argument calls, and its
+integer and counted-text key variants using the existing typed frame
+and cleanup edges. A split-unit caller and producer matched the
+certified cleanup traces, preserved the retained executable and
+manifest after a rejected edit, and recovered to fresh-identical LLVM
+units. `suspension/composite_cleanup` also passes on the joined code.
+[Combined original replay](/tmp/scpp-r2-p01-combined-suspension-final.vj2R1RVu/paired/report.json)
+· [Cross-unit warm recovery](/tmp/scpp-r2-p01-combined-suspension-final.vj2R1RVu/cursor-warm.json)
+· [Composite cleanup replay](/tmp/scpp-r2-p01-combined-suspension-final.vj2R1RVu/composite/report.json)
+
+The same combined pin verifies readonly inline record invocation,
+named and inferred local integer variadic packs, and the original
+`await_vector`, `suspension/await.phs`, and `suspension/handler.phs`.
+The async frame retains the vector owner and original loop bound.
+Checked await-argument delivery holds the selected receiver or frame
+reference until the child finishes. The ten selected originals matched
+70 traces across Debug and Release, with 82 generated LLVM units
+accepted by `opt-18` and unchanged extracted SDK inputs. The separate
+composite replay added eight matched traces.
+[Cooperative vector allocation controls](/tmp/scpp-r2-await-vector.enWHZsWz/report.json)
+· [Await argument cleanup controls](/tmp/scpp-r2-await-arguments.3gt4us7X/report.json)
+· [Readonly record checks](/tmp/scpp-r2-p01-readonly-inline.1ZJOtAYr/verify.log)
+
+Combined `742edc46f1e6c499e4ecdb17a3655729b3e24499` also matches
+`scope_inventory_order` in both modes. The capture-free shared
+comparator uses ordinary checked owner arguments. The cross-unit
+control confirms reverse, once-only release when the comparator throws
+and preservation of the prior result. All 620 PHP compiler writing
+checks passed on the combined product.
+[Combined scope-order replay](/tmp/scpp-r2-p01-combined-scope.oSX87nYf/paired/report.json)
+· [Scope-order retained build](/tmp/scpp-r2-p01-scope-order.bicoqS34/warm.log)
+
+Focused installed replays have closed 22 of the 31 original P01 failures
+from `9044e2864`. Nine originals still lack paired passing evidence:
+`borrowed_collection_callbacks`, `callables`, `hash_nested_fields`,
+`lowering_audit`, `openm3_callable_lifetimes`,
+`sorted_key_vectors`, `suspension/cursor_parameters`,
+`suspension/generator_nested_foreach.phs` and `weak_hash`. The published
+full-run count remains 228 of 290 through the next dev002 replay.
+
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
 production integration, and release publication require the user's
