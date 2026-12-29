@@ -82,7 +82,7 @@ function inlineBoxArithmetic(array $tags, array $definitions, array $promotions,
     foreach ($tags as $identity => $_) $scalar[$identity] = $definitions[$identity]['strategy'];
     $bits = array_flip(array_keys($kinds));
     $table = [];
-    foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power'] as $operator) {
+    foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power', 'concatenate'] as $operator) {
         foreach ($scalar as $left => $leftKind) foreach ($scalar as $right => $rightKind) {
             $pair = boxedScalarPair($operator, $left, $right, $promotions, $binary, $scalar);
             if ($pair === null) continue;

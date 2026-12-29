@@ -1195,7 +1195,8 @@ trait Lowered_Boxes
 	{
 		$this->scoped(function () use ($expr, $out) {
 			$type = $expr->execution_type();
-			if ($type instanceof inline_box_type_definition && $expr->type_def() === $type && $expr->result_kinds) {
+			if ($type instanceof inline_box_type_definition && $expr->result_kinds
+				&& ($expr->type_def() === $type || $expr->operator === binary_operator::concatenate)) {
 				$this->lower_boxed_arithmetic($expr, $type, $out);
 				return;
 			}
@@ -1263,6 +1264,10 @@ trait Lowered_Boxes
 			: ($expr->right->type_def() === $type ? $this->box_operand($expr->right) : $this->boxed_input($type, $expr->right));
 		$text = $plan->text ? $this->string_literal_slot('') : null;
 		$this->function->instructions[] = new lowered_inline_box_calculation($plan, $left, $right, $out, $text, preserve_kind: false);
+		if ($expr->type_def() === type_string::instance()) {
+			$this->function->instructions[] = new lowered_string_init($out, '');
+			$this->store_string($out, $text, owned: true);
+		}
 	}
 
 	/** Keep both reached values until dispatch, using ordinary scalar storage for an unboxed peer. */

@@ -784,7 +784,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		throw new diagnostic($value->source(), $value->byte_start(), 'Boxed operators are unavailable in the inline scalar profile');
 	}
 
-	/** Retain the boxed family and the possible result kinds selected by the scalar table. */
+	/** Use the published result type and retain the possible payload kinds selected by the scalar table. */
 	private function prepare_boxed_arithmetic(ast_binary_expression $value, type_definition $peer): bool
 	{
 		if ($peer !== $this && (!$this->accepts_scalar($peer)
@@ -797,7 +797,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			if (kind_support::pair($left, $right, $rows) !== kind_support::unsupported) $possible |= $kind;
 		}
 		if (!$possible) return false;
-		$value->settle_binary($this, $this, result_kinds: $possible);
+		$value->settle_binary($this->boxed_result($value->operator), $this, result_kinds: $possible);
 		return true;
 	}
 

@@ -256,7 +256,7 @@ IR;
 			. self::private_boxed_pack("$id.float.result", "$id.real.value", $tag, $out);
 	}
 
-	/** Concatenate in lexical text storage, then acquire the boxed result. */
+	/** Concatenate in lexical text storage. Acquire a boxed owner only for a boxed result. */
 	private function private_boxed_concat(lowered_inline_box_calculation $step, string $out, string $id, int $tag /** uint8 */): string
 	{
 		$slot = self::operand($step->text);
@@ -273,6 +273,7 @@ IR;
 				. "  $id.$side.text.slot = getelementptr %control, ptr $id.$side.owner, i32 1\n"
 				. $this->text_call('append_text', [$slot, "$id.$side.text.slot"]);
 		}
+		if ($step->result->type === 'string') return $body;
 		return $body . "  $id.text.owner = call ptr @boxed.text.make(ptr $slot)\n"
 			. "  $id.text.ok = icmp ne ptr $id.text.owner, null\n"
 			. $this->guard("$id.text.ok", 'allocation_failed')
