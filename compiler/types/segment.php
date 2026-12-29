@@ -43,7 +43,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 	{
 		if ($this->key === null) return self::caller_vector_element($this->element, $worker_pool);
 		if (!$worker_pool || !in_array($this->key, [type_int64::instance(), type_string::instance()], true)) return false;
-		return self::caller_vector_element($this->element, true);
+		return thread_access::transferable($this->element) || self::caller_vector_element($this->element, true);
 	}
 
 	public static function caller_vector_element(type_definition $element, bool $inline_records): bool

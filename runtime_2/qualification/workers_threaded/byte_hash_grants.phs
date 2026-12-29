@@ -1,0 +1,15 @@
+$bytes hash<byte,int> = [7=>255, 9=>3];
+$alias = &$bytes;
+$results = parallel (workers: 2) {
+    job (write: $part = segment($alias, 0, 1)) {
+        foreach ($part as $key => $value) {
+            if ($value == 255) {$replacement byte = 7; $value = $replacement; return $key;}
+        }
+        return 0;
+    }
+    job (read: $part = segment($bytes, 1, 1)) {
+        foreach ($part as $value) {if ($value == 3) {return 8;}}
+        return 0;
+    }
+};
+echo $results[0], ":", $results[1], "|", $bytes[7], ":", $bytes[9];

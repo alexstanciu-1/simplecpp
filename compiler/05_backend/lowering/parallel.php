@@ -119,8 +119,9 @@ final readonly class lowered_batch_finish implements lowered_operation
 trait Lowered_Parallel
 {
 	/** Check that the selected segment element has a worker ABI. */
-	public static function supports_segment(segment_type $segment): bool
+	public static function supports_segment(segment_type $segment, bool $installed = false): bool
 	{
+		if ($installed && $segment->key !== null) return $segment->is_caller_grant(true);
 		$element = $segment->element;
 		if ($segment->key === null) return $element instanceof record_type_definition
 			|| in_array($element, [type_int64::instance(), type_float64::instance(), type_bool::instance()], true);
@@ -215,7 +216,7 @@ trait Lowered_Parallel
 			if (!$grant instanceof ast_call_expression || $grant->mt_operation !== 'segment' || !in_array(count($grant->arguments), [2, 3], true)) Scalar_Lowering::unsupported($grant);
 			$type = $grant->arguments[0]->type_def();
 			$segment = $grant->type_def();
-			if (!$segment instanceof segment_type || !self::supports_segment($segment)) Scalar_Lowering::unsupported($grant);
+			if (!$segment instanceof segment_type || !self::supports_segment($segment, $caller_segment)) Scalar_Lowering::unsupported($grant);
 			$record = null;
 			$vector = $this->reference($grant->arguments[0]);
 			[$offset, $length] = $this->segment_bounds($grant);
@@ -270,7 +271,7 @@ trait Lowered_Parallel
 	/** Bind hash entries within the granted worker range. */
 	private function hash_segment_loop(ast_foreach_statement $s, segment_type $type): void
 	{
-		if (!self::supports_segment($type) || $s->conversion !== value_conversion::identity || $s->destination !== $s->value) Scalar_Lowering::unsupported($s);
+		if (!self::supports_segment($type, $this->function->signature->caller_vector_segment) || $s->conversion !== value_conversion::identity || $s->destination !== $s->value) Scalar_Lowering::unsupported($s);
 		$table = $this->reference($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -297,7 +298,12 @@ trait Lowered_Parallel
 			if (!$s->keys_only) {
 				if ($type->read_only && $type->element === type_int64::instance()) $this->initialize($s->value, $this->function->define(scalar_opcode::segment_value, [$table, $cursor]));
 				else {
-					$layout = $type->element instanceof record_type_definition ? $this->declarations->layout($type->element, $this->function)->name : ($type->element === type_uint8::instance() ? 'u8' : 'i64');
+					$layout = match (true) {
+						$type->element instanceof record_type_definition => $this->declarations->layout($type->element, $this->function)->name,
+						$this->function->signature->caller_vector_segment => compact_buffer::slot($type->element),
+						$type->element === type_uint8::instance() => 'u8',
+						default => 'i64',
+					};
 					$slot = $this->function->temporary_place($layout);
 					$this->function->instructions[] = new lowered_segment_value_slot($table, $cursor, $slot, $type->read_only);
 					$this->locals[spl_object_id($s->value)] = $slot;

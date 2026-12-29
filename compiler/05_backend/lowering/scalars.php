@@ -212,8 +212,9 @@ final class Scalar_Lowering
 				$native_headers = array_merge($native_headers, $type->cpp_headers());
 				continue;
 			}
-			if ($type instanceof segment_type && Scalar_Function_Lowering::supports_segment($type)) $parameter_types[$i] = 'segment';
-			elseif ($type instanceof fixed_array_type && $p->mode !== passing_mode::value) $parameter_types[$i] = 'bytes_' . $type->bytes;
+			if ($type instanceof segment_type && Scalar_Function_Lowering::supports_segment($type, $fn->root()->type_availability->runtime_worker_batch)) {
+				$parameter_types[$i] = 'segment';
+			} elseif ($type instanceof fixed_array_type && $p->mode !== passing_mode::value) $parameter_types[$i] = 'bytes_' . $type->bytes;
 			elseif ($integer_input === 'u64') $parameter_types[$i] = $integer_input;
 			elseif ($p->mode !== passing_mode::value && ($word = Lowered_Declarations::reference_word($type)) !== null) $parameter_types[$i] = $word;
 			elseif ($type === type_segment_range::instance()) $parameter_types[$i] = 'ir_segment_range';

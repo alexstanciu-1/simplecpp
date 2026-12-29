@@ -1,0 +1,18 @@
+$costs hash<float,int> = [2=>1.5, 5=>2.5];
+$narrow hash<int8,int> = [7=>-7, 9=>3];
+$results = parallel (workers: 2) {
+    job (write: $part = segment($costs, 0, 1)) {
+        foreach ($part as $key => $value) {
+            $value = $value * 2.0;
+            if ($value === 3.0) {return $key;}
+        }
+        return 0;
+    }
+    job (write: $part = segment($narrow, 0, 1)) {
+        foreach ($part as $key => $value) {
+            if ($value + 7 === 0) {$value += 2; return $key;}
+        }
+        return 0;
+    }
+};
+echo $results[0], ":", $results[1], "|", $costs[2] === 3.0, ":", $costs[5] === 2.5, "|", $narrow[7], ":", $narrow[9];
