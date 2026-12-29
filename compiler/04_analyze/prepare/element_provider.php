@@ -188,6 +188,22 @@ final class Element_Provider
 			&& Generic_Capabilities::supports_element($type) ? Physical_Storage::scalar_union_overlay($type) : null;
 	}
 
+	/** One shared text slot is qualified for two string cases and one empty case. */
+	public static function tagged_text_empty_case(record_type_definition $type): ?int
+	{
+		$record = $type->declaration;
+		if (!Generic_Policy::projected_locals() || !$record instanceof ast_payload_enum_declaration
+			|| count($record->variants) !== 3) return null;
+		$empty = null;
+		foreach ($record->variants as $variant) {
+			if ($variant->payloads === []) {
+				if ($empty !== null) return null;
+				$empty = $variant->tag;
+			} elseif (count($variant->payloads) !== 1 || $variant->payloads[0]->type !== type_string::instance()) return null;
+		}
+		return $empty;
+	}
+
 	/** LLVM 2 needs whole-slot lifetime operations when presence or a case tag guards managed fields. */
 	private static function missing_range_lifetime(type_definition $type): string
 	{
@@ -199,7 +215,7 @@ final class Element_Provider
 				return ' needs presence-aware range lifetime';
 			}
 		} elseif ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration
-			&& ($type->storage_facts() & Value_Storage::MANAGED)) {
+			&& ($type->storage_facts() & Value_Storage::MANAGED) && self::tagged_text_empty_case($type) === null) {
 			return ' needs active-case range lifetime';
 		}
 		return '';

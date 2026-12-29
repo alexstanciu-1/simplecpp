@@ -1,0 +1,119 @@
+"""Qualify bounded shared text enum buffers through an installed Runtime 2 SDK."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+
+
+HERE = Path(__file__).resolve().parent
+REPORT = struct.Struct('@NNN')
+FIRST = b'L:first heap-backed string with counted\0text'
+SECOND = b'R:second heap-backed string with counted\0text'
+NEW = b'L:replacement heap-backed string long enough to need a new allocation'
+PRIOR = (b'R:prior', b'E')
+SOURCE = (FIRST, b'E', SECOND, b'L:')
+AFTER = [(63, SOURCE), (63, (NEW, b'E')), (90, PRIOR), (63, SOURCE)]
+
+
+def run(*command, env=None):
+    return subprocess.run(command, env=env, capture_output=True, timeout=15)
+
+
+def application(path, source):
+    path.mkdir()
+    (path / 'main.phs').write_text(source)
+    (path / 'module.json').write_text(json.dumps(dict(name=path.name, entry='main.phs', sources=['main.phs'])))
+
+
+def view(capacity, rows):
+    return f'{capacity}:{len(rows)}'.encode() + b''.join(b'|' + row for row in rows)
+
+
+def success(capacity, rows):
+    return (b'ARM|GOT|FIN|' + view(capacity, rows)
+            + b'|edited|' + view(100, (b'R:', *rows[2:]))
+            + b'|reset|63:0|kept|' + view(63, rows))
+
+
+def verify_binary(binary, observer=None):
+    totals = []
+    for mode, (capacity, rows) in enumerate(AFTER):
+        arguments = ['arg'] * mode
+        baseline = run(binary, *arguments)
+        assert (baseline.returncode, baseline.stdout, baseline.stderr) == (0, success(capacity, rows), b''), baseline
+        if observer is None:
+            continue
+        def observe(ordinal):
+            env = dict(os.environ, LD_PRELOAD=str(observer), SCPP_PROJECTION_ALLOC_AT=str(ordinal))
+            result = run(binary, *arguments, env=env)
+            calls, denied, live = REPORT.unpack(result.stderr[-REPORT.size:])
+            assert (denied, live) == (bool(ordinal), 0), (ordinal, result)
+            return calls, result.returncode, result.stdout, result.stderr[:-REPORT.size]
+
+        count, status, stdout, stderr = observe(0)
+        assert count >= (1 if mode == 2 else 2), (mode, count)
+        assert (status, stdout, stderr) == (0, baseline.stdout, b'')
+        rolled_back = b'ARM|FIN|' + view(63, PRIOR) + b'|retry|' + view(capacity, rows)
+        for ordinal in range(1, count + 1):
+            assert observe(ordinal) == (ordinal, 1, rolled_back, b'allocation_failed\n'), (mode, ordinal)
+        totals.append(count)
+    return totals
+
+
+def qualify(sdk, work, references):
+    work.mkdir()
+    app = work / 'tagged_text'
+    application(app, (HERE / 'main.phs').read_text())
+    observer = work / 'allocation-observer.so'
+    result = run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
+                 HERE.parent / 'selector_customer/projection_alloc.c', '-o', observer)
+    assert result.returncode == 0, result
+    for reference in references:
+        verify_binary(reference)
+
+    for mode, flags in [('debug', ()), ('release', ('--release',))]:
+        built = run(sdk / 'scpp', 'build', app, *flags)
+        assert (built.returncode, built.stderr) == (0, b''), built
+        product = Path(built.stdout.decode().strip())
+        generated = app / '.scpp' / mode / 'compiler/generated'
+        manifest = json.loads((generated / 'llvm-manifest.json').read_text())
+        assert manifest['format'] == 'scpp-llvm-text-v1', manifest
+        assert not any(manifest[key] for key in ('native_sources', 'support_sources', 'helper_calls', 'bindings'))
+        assert not any(manifest['adapters'].values()) and not list(generated.rglob('*.cpp'))
+        for archive in map(Path, manifest['link_inputs']):
+            assert archive.is_relative_to(sdk) and hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
+        ir = (generated / manifest['sources']['tagged_text/main.phs']).read_bytes()
+        assert b'%r_SharedSlots = type { [3 x i64], i64 }' in ir
+        assert b'@physical.r_SharedSlots = private constant %physical {i64 32, i64 8,' in ir
+        assert b'@tagged.text.r_SharedSlots.assign' in ir and b'[253 x i64]' in ir
+        print(f'{mode}: four checked scenarios and allocation denials {verify_binary(product, observer)}', flush=True)
+
+    enum = 'enum Cell {case Left(string); case Right(string); case Empty;}\n'
+    for name, source, error in [
+        ('oversize', enum + '$rows buffer<Cell,64>;', b'Inline buffer exceeds local storage budget'),
+        ('single', 'enum Cell {case Left(string); case Empty;} $rows buffer<Cell,2>;',
+         b'needs active-case range lifetime'),
+        ('mixed', 'enum Cell {case Left(string); case Count(int); case Empty;} $rows buffer<Cell,2>;',
+         b'needs active-case range lifetime'),
+        ('multiple', 'enum Cell {case Left(string,int); case Right(string); case Empty;} $rows buffer<Cell,2>;',
+         b'needs active-case range lifetime'),
+    ]:
+        app = work / name
+        application(app, source)
+        checked = run(sdk / 'scpp', 'check', app)
+        assert checked.returncode == 1 and error in checked.stderr, checked
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('--native-reference', action='append', type=Path, default=[],
+                        help='optional independently built executable of the unchanged main.phs')
+    args = parser.parse_args()
+    qualify(args.stage.resolve(), args.work.resolve(), [p.resolve() for p in args.native_reference])

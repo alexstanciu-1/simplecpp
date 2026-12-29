@@ -160,7 +160,8 @@ IR;
 		if ($forward) return $this->forward_descriptor($slot, $layout);
 		$owner = compact_buffer::nested_owner($slot);
 		$record = $this->records[$slot] ?? null;
-		if (($record && !$record->nullable_element() && $record->scalar_union_slot === null) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
+		if (($record && !$record->nullable_element() && $record->scalar_union_slot === null
+			&& $record->tagged_text_empty_case === null) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
 		}
 		$this->requirements->need($owner === null && !$record && !self::boxed_element_slot($slot) ? "buffer-element:$slot" : 'composed-elements');

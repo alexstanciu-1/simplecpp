@@ -16,9 +16,12 @@ trait Llvm2_Buffers
 	/** Destroy private copied storage without retiring its unpublished elements. */
 	private function discard_buffer(string $key, string $ops): string
 	{
+		$slot = compact_buffer::child($key);
+		// These cases own only text, so discarding an internal copy has the same drop.
+		if (($this->records[$slot]->tagged_text_empty_case ?? null) !== null) return "$ops.drop";
 		$name = "$ops.discard";
 		if (isset($this->globals[$name]) || str_starts_with(compact_buffer::provider($key), 'forward_')) return $name;
-		$descriptor = $this->physical_descriptor('element_' . compact_buffer::child($key));
+		$descriptor = $this->physical_descriptor('element_' . $slot);
 		$this->globals[$name] = <<<IR
 define internal void $name(ptr %buffer) {
   %view = call {ptr,i64,i64} $ops.view(ptr %buffer)

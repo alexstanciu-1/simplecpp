@@ -136,6 +136,7 @@ final class lowered_layout
 	 * @param ?string $sentinel_result_service Capability for an aggregate using an ordinary alternative word.
 	 * @param ?lowered_slot_layout $scalar_union_slot Prepared whole-slot geometry for the qualified scalar overlay.
 	 * @param ?lowered_slot_layout $cooperative_record_slot Whole-slot geometry of a qualified direct inline task value.
+	 * @param ?int $tagged_text_empty_case The inactive tag of the prepared single text slot.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -147,7 +148,8 @@ final class lowered_layout
 		public private(set) bool $nullable_inline_element = false, public private(set) ?string $checked_result_service = null,
 		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null,
 		public private(set) ?string $sentinel_result_service = null, public private(set) ?lowered_slot_layout $scalar_union_slot = null,
-		public private(set) ?lowered_slot_layout $cooperative_record_slot = null)
+		public private(set) ?lowered_slot_layout $cooperative_record_slot = null,
+		public private(set) ?int $tagged_text_empty_case /** int64 */ = null)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -830,7 +832,8 @@ final class Lowered_Declarations
 			foreach ($positions as $position) $active_cases += $position;
 			$fields['case_tag'] = 'i64';
 			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== [],
-				composed_range: Element_Provider::composed_record($type), active_cases: $active_cases);
+				composed_range: Element_Provider::composed_record($type), active_cases: $active_cases,
+				tagged_text_empty_case: Element_Provider::tagged_text_empty_case($type));
 		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];

@@ -45,6 +45,10 @@ IR;
 			$ops = $this->nullable_ops($slot);
 			$copy = "$ops.assign";
 			$width = $this->geometry($slot)->stride;
+		} elseif ($record?->tagged_text_empty_case !== null) {
+			$ops = $this->tagged_text_slot($record);
+			$copy = "$ops.assign";
+			$width = $this->geometry($slot)->stride;
 		} else {
 			$key = match ($slot) {
 				'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
@@ -114,6 +118,63 @@ copy:
   ret i1 %ok
 done:
   ret i1 true
+}
+
+IR;
+		return $name;
+	}
+
+	/** Initialize an empty shell, then publish the case only after checked text acquisition. */
+	private function tagged_text_slot(lowered_layout $record): string
+	{
+		$name = '@tagged.text.' . $record->name;
+		$type = $this->record_type($record);
+		$empty = $record->tagged_text_empty_case;
+		$payload = $record->indices[array_key_first($record->active_cases)];
+		$tag = $record->indices['case_tag'];
+		$key = $this->text_key();
+		$text = $this->buffer_ops($key);
+		$copy = $this->owner_copy($key, $text);
+		$this->globals[$name] = <<<IR
+define internal void $name.init(ptr %dst) {
+  %value = getelementptr $type, ptr %dst, i32 0, i32 $payload
+  call void $text.init(ptr %value)
+  %tag = getelementptr $type, ptr %dst, i32 0, i32 $tag
+  store i64 $empty, ptr %tag
+  ret void
+}
+define internal void $name.drop(ptr %dst) {
+  %tag = getelementptr $type, ptr %dst, i32 0, i32 $tag
+  %case = load i64, ptr %tag
+  %active = icmp ne i64 %case, $empty
+  br i1 %active, label %release, label %done
+release:
+  %value = getelementptr $type, ptr %dst, i32 0, i32 $payload
+  call void $text.drop(ptr %value)
+  store i64 $empty, ptr %tag
+  br label %done
+done:
+  ret void
+}
+define internal i1 $name.assign(ptr %dst, ptr %src) {
+  %tag = getelementptr $type, ptr %src, i32 0, i32 $tag
+  %case = load i64, ptr %tag
+  %active = icmp ne i64 %case, $empty
+  br i1 %active, label %acquire, label %clear
+clear:
+  call void $name.drop(ptr %dst)
+  ret i1 true
+acquire:
+  %from = getelementptr $type, ptr %src, i32 0, i32 $payload
+  %to = getelementptr $type, ptr %dst, i32 0, i32 $payload
+  %ok = call i1 $copy(ptr %to, ptr %from)
+  br i1 %ok, label %publish, label %failed
+publish:
+  %out = getelementptr $type, ptr %dst, i32 0, i32 $tag
+  store i64 %case, ptr %out
+  ret i1 true
+failed:
+  ret i1 false
 }
 
 IR;

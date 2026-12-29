@@ -1,0 +1,68 @@
+enum SharedSlots {
+    case Left(string);
+    case Empty;
+    case Right(string);
+}
+
+function capacity_of<T>(const buffer<T,63> &$rows): int {
+    return $rows->capacity();
+}
+
+function show_rows(const buffer<SharedSlots,63> &$rows): void {
+    echo $rows->capacity(), ":", $rows->initialized_count();
+    for ($i = 0; $i < $rows->initialized_count(); $i += 1) {
+        $entry = $rows->read_initialized($i);
+        echo "|", match ($entry) {
+            SharedSlots::Left($text) => "L:" . $text,
+            SharedSlots::Empty => "E",
+            SharedSlots::Right($text) => "R:" . $text,
+        };
+    }
+}
+
+function update_rows(int $mode, buffer<SharedSlots,63> &$target, const buffer<SharedSlots,63> &$source,
+                     const SharedSlots &$replacement): void {
+    if ($mode === 0) $target->copy_from(0, $source, 0, $source->initialized_count());
+    elseif ($mode === 1) $target->replace_initialized(0, $replacement);
+    elseif ($mode === 2) $target->grow_to(90);
+    else $target = $source;
+}
+
+$source buffer<SharedSlots,63>;
+if (capacity_of<SharedSlots>($source) !== 63) return 9;
+$source->construct_next(SharedSlots::Left("first heap-backed string with counted\0text"));
+$source->construct_next(SharedSlots::Empty);
+$source->construct_next(SharedSlots::Right("second heap-backed string with counted\0text"));
+$source->construct_next(SharedSlots::Left(""));
+$target buffer<SharedSlots,63>;
+$target->construct_next(SharedSlots::Right("prior"));
+$target->construct_next(SharedSlots::Empty);
+$replacement = SharedSlots::Left("replacement heap-backed string long enough to need a new allocation");
+$mode = cli_argc() - 1;
+$completed = false;
+try {
+    echo "ARM|";
+    update_rows($mode, $target, $source, $replacement);
+    $completed = true;
+    echo "GOT|";
+} finally {
+    echo "FIN|";
+    show_rows($target);
+    if (!$completed) {
+        echo "|retry|";
+        update_rows($mode, $target, $source, $replacement);
+        show_rows($target);
+    }
+}
+$snapshot = $target;
+$target->replace_initialized(1, SharedSlots::Right(""));
+$target->erase(0);
+$target->grow_to(100);
+$source->reset();
+echo "|edited|";
+show_rows($target);
+$target->reset();
+echo "|reset|";
+show_rows($target);
+echo "|kept|";
+show_rows($snapshot);
