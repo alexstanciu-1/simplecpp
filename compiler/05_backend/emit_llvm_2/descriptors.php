@@ -238,7 +238,6 @@ IR;
 	{
 		$descriptor = "%$step->descriptor";
 		$storage = '%' . ($step->storage ?? $step->descriptor);
-		$label = substr($id, 1);
 		$word = "$id.word";
 		$this->requirements->need('checked-word');
 		$text = "  $word = load i64, ptr %{$step->from->name}\n"
@@ -247,8 +246,15 @@ IR;
 			. "  $id.low = load i64, ptr $id.low.ptr\n  $id.high = load i64, ptr $id.high.ptr\n"
 			. "  $id.above = icmp sge i64 $word, $id.low\n  $id.below = icmp sle i64 $word, $id.high\n"
 			. "  $id.valid = and i1 $id.above, $id.below\n"
-			. $this->guard("$id.valid", 'integer_cast_out_of_range')
-			. self::integer_width_switch($storage, $id, $label);
+			. $this->guard("$id.valid", 'integer_cast_out_of_range');
+		return $text . self::store_element_word("%{$step->to->name}", $word, $storage, $id);
+	}
+
+	/** Store an accepted word in the exact physical width selected by its descriptor. */
+	private static function store_element_word(string $to, string $word, string $descriptor, string $id): string
+	{
+		$label = substr($id, 1);
+		$text = self::integer_width_switch($descriptor, $id, $label);
 		foreach (self::INTEGER_STRIDES as $bytes) {
 			$type = 'i' . ($bytes * 8);
 			$text .= "$label.$type:\n";
@@ -257,7 +263,7 @@ IR;
 				$value = "$id.$type.value";
 				$text .= "  $value = trunc i64 $word to $type\n";
 			}
-			$text .= "  store $type $value, ptr %{$step->to->name}, align 1\n  br label %$label.done\n";
+			$text .= "  store $type $value, ptr $to, align 1\n  br label %$label.done\n";
 		}
 		return $text . "$label.done:\n";
 	}
@@ -359,6 +365,10 @@ IR;
 			return "  $id.byte = load i8, ptr $from\n  $id.flag = zext i8 $id.byte to i64\n  store i64 $id.flag, ptr $to\n";
 		}
 		if ($step->action === element_action::widen) return self::widen_element($to, $from, "%$d", $id);
+		if ($step->action === element_action::truncate) {
+			$word = "$id.word";
+			return "  $word = load i64, ptr $from\n" . self::store_element_word($to, $word, "%$d", $id);
+		}
 		if ($step->action === element_action::checked) return $this->checked_element($step, $id);
 		if ($step->action === element_action::commit) return $this->commit_element($step->to, $step->from, $d, $id);
 		$op = match ($step->action) {

@@ -406,6 +406,36 @@ def installed_integer(check, build, work, module):
         ''', out='-1|255|4294967296', name=local)
         local_ir = bodies(work, local, 2)
         assert 'define i64 @fn_g.transfer(' in local_ir and 'define i64 @fn_g.relay(' in local_ir
+
+        arithmetic_source = '''
+            function restore_width<T>(T $a,T $b):int where T:Integer {
+                $compound T=$a;
+                $compound+=$b;
+                return ($a+$b)+100*(int)$compound;
+            }
+            function concrete_byte(byte $a,byte $b):int {
+                $compound byte=$a;
+                $compound+=$b;
+                return ($a+$b)+100*(int)$compound;
+            }
+            echo concrete_byte((byte)255,(byte)2);
+        '''
+        # Byte overflow distinguishes restoring T before the surrounding int calculation.
+        arithmetic_cases = [
+            ('int8', -5, -3), ('byte', 255, 1), ('int16', -1024, -1022),
+            ('uint16', 1024, 1026), ('int32', -65536, -65534),
+            ('uint32', 65536, 65538), ('int', 4294967296, 4294967298),
+        ]
+        arithmetic_output = '101'
+        for kind, operand, restored in arithmetic_cases:
+            arithmetic_source += f'echo "|",restore_width<{kind}>(({kind})({operand}),({kind})2);'
+            arithmetic_output += '|' + str(restored * 101)
+        name = 'local_integer_arithmetic'
+        check(arithmetic_source, out=arithmetic_output, name=name)
+        ir = ''.join(path.read_text() for path in (work/name/'gen').glob('llvm-*.ll'))
+        shared_arithmetic, = re.findall(r'^define [^\n]* @fn_g\.restore_width\([^\n]*\n(.*?)\n}', ir, re.M | re.S)
+        for width in (8, 16, 32, 64):
+            assert f'store i{width} ' in shared_arithmetic
     finally:
         module.clear()
         module.update(saved)
