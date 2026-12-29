@@ -1,0 +1,19 @@
+enum Captured:int {
+    case Zero = 0;
+    case Seen = -7;
+    case High = 4294967297;
+}
+async function observe_enum(Captured $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", enum_value($input), "|";
+    try {
+        return enum_value($input);
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", enum_value($input), "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_enum(Captured $input, bool $fail): int {
+    return await observe_enum($input, $fail);
+}

@@ -446,9 +446,11 @@ final class Function_Preparation
 					&& ((!in_array($parameter_type, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 						&& !$parameter_type instanceof type_nullable_int64 && !$parameter_type instanceof type_nullable_bool_t
 						&& !$parameter_type instanceof type_nullable_float64 && !$parameter_type instanceof type_nullable_string
-						&& !$parameter_type instanceof shared_record_type_definition)
+						&& !$parameter_type instanceof shared_record_type_definition
+						&& !($parameter_type instanceof enum_type_definition && $parameter_type->prepared()
+							&& $parameter_type->backing() === type_int64::instance()))
 						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, bool, float, string, nullable int, nullable bool, nullable float, nullable string, or shared record value parameter');
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, bool, float, string, nullable int, nullable bool, nullable float, nullable string, int-backed enum, or shared record value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');

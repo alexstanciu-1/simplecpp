@@ -1,0 +1,19 @@
+function later(Captured &$source, bool $fail, bool $abort):bool {
+    $source = Captured::High;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source = Captured::Seen;
+if ($kind >= 4) $source = Captured::High;
+elseif ($kind >= 2) $source = Captured::Zero;
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_enum($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_enum($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", enum_value($source), "|";
