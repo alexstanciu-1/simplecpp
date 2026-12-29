@@ -2762,6 +2762,11 @@ checked failure at the first permanent host error.
 [Delivery replay](/tmp/scpp-r2-alpha-r01-replay.E2IlsX1Z/cooperative-delivery-final.log) ·
 [Host wait replay](/tmp/scpp-r2-alpha-r01-replay.E2IlsX1Z/wait.log)
 
+The focused [worker replay](runtime_2_r04_retained_replay.md) on the same
+compiler and Core catalog matched the approved startup retry, after-join
+failure ordering, and read-only text rollback in active and sleep modes.
+The scoped host observer also passed with LeakSanitizer enabled.
+
 
 The relocated R05 workflow initially stopped on both `05affcf99` SDKs
 when it removed the canonical text receipt. The launcher rejected execution
@@ -2843,8 +2848,16 @@ program extracted four of seven verified archive members, while a literal
 control selecting the same archive extracted none. Both compiled four
 application LLVM units. The generated Runtime 2 text unit linked against
 libc independently, with no reverse imports from fields in either mode.
-The remaining migrated core and full per-profile native inventory require
-separate evidence.
+The report includes the static Core and Wide archive inventories. The
+remaining migrated core and representative native-service link maps
+require separate evidence.
+
+At `c8b76ce74`, the same [RT1 report](rt1_runtime_2_inventory.md) adds
+actual form and query member selection and reverse-import evidence. The
+direct and detached LLVM clients each selected two form and five query
+archive members. A literal control selected neither provider archive.
+All six executables linked only libc. The generated Runtime 2 collection
+and text objects had no reverse imports from either authored provider.
 
 
 ## Focused R02 installed executor replay
