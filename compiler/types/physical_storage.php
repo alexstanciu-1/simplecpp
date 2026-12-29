@@ -62,7 +62,7 @@ final class Physical_Storage
 		}
 		if ($type instanceof nullable_type_definition) {
 			$payload = $type->operand_payload();
-			if ($this->projection && $type === type_nullable_string::instance()) {
+			if ($type === type_nullable_string::instance() && ($this->projection || Generic_Policy::projected_locals())) {
 				$geometry = nullable_type_definition::reserved_layout('nullable_string');
 				return $geometry === null ? null : [$geometry['size'], $geometry['alignment']];
 			}

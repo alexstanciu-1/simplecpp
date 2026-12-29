@@ -360,6 +360,26 @@ def budget(ctx, row, profile):
     for mode in MODES:
         result.append(ctx.execute('missing-buffer-text', profile, mode, absent, [([], 1, b'', b'carrier_no_value\n')],
                                   reference=reference(ELEMENT / 'run.py')))
+    text_field = 'struct TextField {public ?string $value;}'
+    record_buffer = '''
+    $row TextField;
+    $row->value = "payload with a counted\\0byte and independent allocation";
+    $rows buffer<TextField,85>;
+    $rows->construct_next($row);
+    $row->value = null;
+    $rows->construct_next($row);
+    $rows->grow_to(86);
+    $before = $rows->read_initialized(0);
+    $after = $rows->read_initialized(1);
+    $rows->clear();
+    if ($before->value !== "payload with a counted\\0byte and independent allocation" || $after->value !== null) {return 1;}
+    echo "record";
+    '''
+    result.extend(success(ctx, profile, 'inline-record-with-nullable-text',
+                          {'main.phs': record_buffer, 'row.phs': text_field}, 'record', reference(original)))
+    oversized = text_field + ' $bad buffer<TextField,86>;'
+    result.extend(declarative(ctx, profile, 'oversized-record-with-nullable-text', oversized,
+                              'exceeds local storage budget', reference(original)))
     # Runtime 2's exact-root Exception field uses an eight-byte control slot.
     for i, element in enumerate(('mixed,86', 'dynamic,86,64', 'BoxedRow,86', 'Problem,256', 'Padded,86',
                                  'SharedSlots,64', 'buffer<byte,23,64>,86', 'byte,2044', 'byte,2040,64')):
