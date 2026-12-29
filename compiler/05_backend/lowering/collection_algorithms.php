@@ -135,15 +135,7 @@ trait Lowered_Collection_Algorithms
 			if ($scan->callback) {
 				$first = $scan->source !== $site->arguments[0];
 				$operand = $site->arguments[$first ? 0 : 1];
-				$capture = function () use ($scan, $operand) {
-					$this->locals[spl_object_id($scan->callback)] = match (true) {
-						$operand instanceof ast_callable_reference => $this->named_closure($operand),
-						$operand instanceof ast_lambda_expression => $this->closure($operand),
-						$operand->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($operand->local_binding())],
-						$operand->type_def() instanceof owned_callable_type => $this->owner_snapshot(builtin_drop::shared, $operand),
-						default => $this->callback_operand($operand),
-					};
-				};
+				$capture = fn() => $this->bind_transform_callback($scan->callback, $operand);
 				if ($first) $capture();
 				else $after = $capture;
 			}
@@ -187,6 +179,18 @@ trait Lowered_Collection_Algorithms
 			if ($scan->predicate) $this->function->instructions[] = $next;
 		}, $after);
 		return $scan->needle ? $this->function->load($out) : $out;
+	}
+
+	/** Select the callable once at its source evaluation position. */
+	private function bind_transform_callback(ast_produced_binding $binding, ast_expression $operand): void
+	{
+		$this->locals[spl_object_id($binding)] = match (true) {
+			$operand instanceof ast_callable_reference => $this->named_closure($operand),
+			$operand instanceof ast_lambda_expression => $this->closure($operand),
+			$operand->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($operand->local_binding())],
+			$operand->type_def() instanceof owned_callable_type => $this->owner_snapshot(builtin_drop::shared, $operand),
+			default => $this->callback_operand($operand),
+		};
 	}
 
 	/** A nested application table publishes each managed value into an owned iteration slot. */

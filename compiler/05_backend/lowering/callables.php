@@ -80,8 +80,8 @@ final class Lowered_Callables
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		foreach ($type->inputs as $i => $input) {
 			if ($closure && $input instanceof inline_box_type_definition
-				&& Library_Regex_Callback::signature_identity($type) === Library_Regex_Callback::BOXED
-				&& $site->root()->type_availability->allows_scoped_regex_callback($input)) {
+				&& (Type_Resolution::boxed_transform_callback($type) || (Library_Regex_Callback::signature_identity($type) === Library_Regex_Callback::BOXED
+					&& $site->root()->type_availability->allows_scoped_regex_callback($input)))) {
 				$types[$i] = $input->name;
 				$inputs[] = 'snapshot';
 				continue;
@@ -481,6 +481,8 @@ trait Lowered_Closures
 		$type = $expression->type_def();
 		$signature = $type->signature;
 		$scoped_regex = $expression->root()->type_availability->allows_scoped_regex_callback($signature->inputs[0] ?? null);
+		if (!$type->has_capture && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
+			&& Type_Resolution::boxed_transform_callback($signature)) return true;
 		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
 			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true, scoped_regex: $scoped_regex)) return false;
 		if ($scoped_regex && Library_Regex_Callback::signature_identity($signature) !== null) return true;
@@ -659,7 +661,8 @@ trait Lowered_Closures
 	{
 		$type = $binding->type_def()->signature;
 		$scan = $site->parent instanceof ast_call_expression ? $site->parent->runtime_binding() : null;
-		$collection_callback = $scan instanceof prepared_collection_scan && $scan->callback === $binding;
+		$collection_callback = ($scan instanceof prepared_collection_scan || $scan instanceof prepared_boxed_collection_transform)
+			&& $scan->callback === $binding;
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
 			if ($collection_callback || Lowered_Callables::synchronous_named($type, collections: true, owned: true,
 				scoped_regex: $site->root()->type_availability->allows_scoped_regex_callback($type->inputs[0] ?? null))) {
@@ -841,11 +844,18 @@ trait Lowered_Closures
 				$this->function->return_kind = scalar_return::result;
 			});
 			$this->function->return_kind = scalar_return::unreachable;
-		} elseif ($entry->string_result() || $entry->boxed_result()) {
+		} elseif ($entry->boxed_result()) {
+			$this->scoped(function () use ($e, $result_type) {
+				$this->function->return_value = $e->conversion === value_conversion::identity
+					? $this->box_operand($e->body) : $this->boxed_input($result_type, $e->body, $e->conversion);
+				$this->function->return_kind = scalar_return::result;
+			});
+			$this->function->return_kind = scalar_return::unreachable;
+		} elseif ($entry->string_result()) {
 			if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-			$this->scoped(function () use ($e, $entry) {
-				$this->function->return_value = $entry->boxed_result() ? $this->box_operand($e->body) : $this->string_operand($e->body);
-				$this->function->return_kind = $entry->boxed_result() ? scalar_return::result : scalar_return::string;
+			$this->scoped(function () use ($e) {
+				$this->function->return_value = $this->string_operand($e->body);
+				$this->function->return_kind = scalar_return::string;
 			});
 			$this->function->return_kind = scalar_return::unreachable;
 		} else {

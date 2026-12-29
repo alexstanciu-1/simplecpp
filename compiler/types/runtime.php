@@ -481,6 +481,18 @@ final class prepared_collection_scan extends runtime_function
 	}
 }
 
+/** A synchronous packed-box transform reuses the ordinary value and key cursor. */
+final class prepared_boxed_collection_transform extends runtime_function
+{
+	public function __construct(ast_call_expression $site, public private(set) ast_expression $source,
+		public private(set) ast_produced_binding $item, public private(set) ast_produced_binding $callback,
+		public private(set) ast_call_expression $invoke, public private(set) bool $filter)
+	{
+		parent::__construct($site->name, array_map(static fn($arg) => $arg->type_def(), $site->arguments),
+			$source->type_def(), '', '');
+	}
+}
+
 /** A standard fill factory delivers a guarded construction through the selected provider. */
 final class prepared_collection_factory extends runtime_function
 {

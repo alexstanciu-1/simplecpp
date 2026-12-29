@@ -66,6 +66,7 @@ final class Preparation
 	private ?ast_lambda_expression $enclosing_lambda = null;
 	/** A verified packed regex lambda can own ordinary local mixed slots. */
 	private bool $regex_box_locals = false;
+	private ?inline_box_type_definition $boxed_transform_locals = null;
 	private bool $borrows_receiver = false;
 	/** Conservative sum across lexical scopes; reset at every body preparation. */
 	private int $array_bytes /** uint32 */ = 0;
@@ -2346,6 +2347,11 @@ final class Preparation
 			$list_allowed = inline_box_type_definition::supports_positional_table($flavor);
 			$php_keyed = $flavor === flavor::php && inline_box_type_definition::has_private_materialized()
 				&& $syntax instanceof ast_keyed_collection_expression && $syntax->entries !== [];
+			if ($flavor === flavor::php && $type->name === 'dynamic' && inline_box_type_definition::has_private_packed_history()
+				&& $syntax instanceof ast_keyed_collection_expression && !$syntax->entries) {
+				$syntax->settle_collection($type);
+				return;
+			}
 			if ($php_keyed) {
 				foreach ($syntax->entries as $entry) {
 					if (!$entry->key instanceof ast_integer_expression && !$entry->key instanceof ast_string_expression) {
@@ -4877,7 +4883,11 @@ final class Preparation
 		$result = $lambda->result === null
 			? ($expected?->result ?? throw new diagnostic($lambda->source(), $lambda->byte_start(), 'Lambda requires an explicit result type without a callback context'))
 			: Type_Resolution::signature($lambda->result, $this->symbols, $function, $this->dependencies, true, $this->owner);
-		if (!Type_Resolution::callback_component($result) && !($transform_element !== null && $result instanceof record_type_definition)) {
+		$boxed_element = $transform_element ?? $expected?->inputs[0] ?? null;
+		$boxed_transform = $boxed_element instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
+			&& count($lambda->parameters) === 1 && !$lambda->returns_reference && $variadic === null
+			&& ($result === $boxed_element || $result === type_bool::instance());
+		if (!$boxed_transform && !Type_Resolution::callback_component($result) && !($transform_element !== null && $result instanceof record_type_definition)) {
 			throw new diagnostic($lambda->result->source(), $lambda->result->byte_start(), 'Lambda requires a supported result type');
 		}
 		$locals = [];
@@ -4902,7 +4912,10 @@ final class Preparation
 			if ($index !== $variadic && !Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
 				$regex_row = $result === type_string::instance() && count($lambda->parameters) === 1 && !$lambda->returns_reference
 					&& $parameter->mode === passing_mode::value && $lambda->root()->type_availability->allows_scoped_regex_callback($type);
-				if (!$regex_row) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
+				$boxed_parameter = $boxed_transform && $type === $boxed_element && $parameter->mode === passing_mode::value;
+				if (!$regex_row && !$boxed_parameter) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
+				}
 			}
 			$parameter->settle_type($type);
 			if ($index !== $variadic && ($optional || $parameter->default_value !== null)) {
@@ -4959,6 +4972,7 @@ final class Preparation
 			&& $modes === [] && !$lambda->returns_reference && $variadic === null
 			&& Library_Regex_Callback::row_identity($inputs[0]) === Library_Regex_Callback::BOXED
 			&& $lambda->root()->type_availability->allows_scoped_regex_callback($inputs[0]);
+		if ($boxed_transform) $scope->boxed_transform_locals = $boxed_element;
 		$scope->borrows_receiver = $lambda->explicit_receiver;
 		$origin = $lambda->returns_reference ? Function_Preparation::reference_return_origin($lambda, $result) : null;
 		$this->dependencies?->begin_lambda($this->owner, $lambda);
@@ -5916,7 +5930,8 @@ final class Preparation
 	{
 		if (!$type instanceof inline_box_type_definition) return;
 		$function = $this->owner->parent;
-		$boxed_lambda = $this->regex_box_locals && $type === type_registry::resolve('mixed');
+		$boxed_lambda = $type === $this->boxed_transform_locals
+			|| ($this->regex_box_locals && $type === type_registry::resolve('mixed'));
 		if ($function->is_async || generator_type_definition::produces($function)
 			|| ($this->enclosing_lambda !== null && !$boxed_lambda)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Inline boxed scalar storage requires a synchronous body without yields or callbacks');
@@ -6114,6 +6129,8 @@ final class Preparation
 		$this->value($source, $initializing);
 		$input = $source->type_def();
 		$filter = in_array($operation, [runtime_factory::array_filter, runtime_factory::collection_filter, runtime_factory::sequence_filter, runtime_factory::keyed_filter], true);
+		$boxed = $input instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
+			&& in_array($operation, [runtime_factory::array_filter, runtime_factory::collection_filter, runtime_factory::array_map, runtime_factory::collection_map], true);
 		$output = $input;
 		$roles = Collection_Roles::mask($input);
 		$family = $roles & Generic_Capabilities::ELEMENT_ACCESS;
@@ -6131,14 +6148,14 @@ final class Preparation
 			runtime_factory::sequence_filter => $input instanceof sequence_filter_source,
 			runtime_factory::keyed_filter => $input instanceof keyed_filter_source,
 		};
-		if (!$admitted) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
+		if (!$admitted && !$boxed) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
 		$element = $family ? $input->application->arguments[0] : $input->iteration_value_type();
 		// The PHP helpers on fixed bytes use the existing bounded scan and its installed result provider.
 		$fixed = $input instanceof fixed_array_type
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
-		if (Generic_Policy::projected_locals() && !$fixed_bytes) {
+		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
 			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
@@ -6148,11 +6165,12 @@ final class Preparation
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}
 		}
-		if ($operation === runtime_factory::array_filter && !$family && !$fixed_bytes) {
+		if ($operation === runtime_factory::array_filter && !$family && !$fixed_bytes && !$boxed) {
 			$output = $input->subset_result_type();
 			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
 		}
 		if ($implicit_filter) {
+			if ($boxed) throw new diagnostic($source->source(), $source->byte_start(), 'array_filter requires a callback for this element type');
 			if (!$element->supports_scalar_condition()) {
 				throw new diagnostic($source->source(), $source->byte_start(), 'array_filter requires a callback for this element type');
 			}
@@ -6177,10 +6195,11 @@ final class Preparation
 			|| $signature->input_mode(0) !== passing_mode::value || $signature->reference_origin !== null
 			|| ($type instanceof lambda_type_definition && $type->has_defaults)
 			|| (!$callback_first && !$filter && $input instanceof same_family_map_source && $signature->result !== $input)
+			|| ($boxed && !$filter && $signature->result !== $input)
 			|| $signature->result === type_void::instance() || ($filter && $signature->result !== type_bool::instance())) {
 			throw new diagnostic($callback->source(), $callback->byte_start(), 'Invalid callback signature for ' . $operation->name);
 		}
-		if (!$filter && Generic_Policy::projected_locals() && !self::runtime_scalar_transform_element($signature->result)) {
+		if (!$filter && !$boxed && Generic_Policy::projected_locals() && !self::runtime_scalar_transform_element($signature->result)) {
 			throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires a scalar collection result in Runtime 2');
 		}
 		if ($type instanceof lambda_type_definition) {
@@ -6193,7 +6212,7 @@ final class Preparation
 		} else {
 			$this->dependencies?->callable_site($this->owner, $call);
 		}
-		if (!$filter && !$family && !$fixed_bytes) {
+		if (!$filter && !$family && !$fixed_bytes && !$boxed) {
 			$output = $input->mapped_result_type($signature->result);
 			if (!($output instanceof entry_result_builder)) {
 				$message = $callback_first ? 'Unavailable mapped result builder for array_map' : 'Unavailable collection result for ' . $operation->name;
@@ -6201,11 +6220,33 @@ final class Preparation
 			}
 		}
 		$this->retain_member_place($source);
+		if ($boxed) {
+			$this->boxed_collection_transform($call, $source, $signature, $type, $filter);
+			return;
+		}
 		if ($family || $fixed) {
 			$this->standard_scan($call, $source, $operation, $signature, $filter);
 			return;
 		}
 		$call->settle_runtime(new collection_transform_function($operation, $input, $type, $output, $filter));
+	}
+
+	/** The packed cursor supplies one owned item; invocation uses the normal callable contract. */
+	private function boxed_collection_transform(ast_call_expression $site, ast_expression $source,
+		callback_type_definition $signature, type_definition $operand, bool $filter): void
+	{
+		$item = new ast_produced_binding('@item', $site->start, 0);
+		$item->attach($site);
+		$item->settle_type($source->type_def());
+		$ref = new ast_name_expression($item->short_name, $site->start, $site->end);
+		$ref->settle_local($item);
+		$invoke = new ast_call_expression($site->start, $site->end, '@transform', null, [$ref]);
+		$invoke->attach($site);
+		$callback = new ast_produced_binding('@callback', $site->start, 0);
+		$callback->attach($site);
+		$callback->settle_type($operand instanceof owned_callable_type ? $operand : $signature);
+		$invoke->settle_callable_call($callback, $signature, [value_conversion::identity]);
+		$site->settle_runtime(new prepared_boxed_collection_transform($site, $source, $item, $callback, $invoke, $filter));
 	}
 
 	/** The canonical Runtime 2 transform publishes normalized words or independently owned text. */

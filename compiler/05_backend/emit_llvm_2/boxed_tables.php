@@ -735,6 +735,22 @@ IR;
 				$mixed = (int)($source->type === 'mixed');
 				return "  $id.state = call i64 @boxed.clear(ptr $slot, i1 $mixed)\n"
 					. $this->private_boxed_check("$id.state", $id);
+			case 'boxed.insert_cursor_entry':
+				$this->private_boxed_tables();
+				$key = self::operand($step->arguments[1]->value);
+				$value = self::operand($step->arguments[2]->value);
+				$mixed = (int)($source->type === 'mixed');
+				$text_tag = type_registry::INLINE_BOXED_SCALARS['tags']['string'];
+				return "  $id.key = load %boxed.value, ptr $key\n"
+					. "  $id.tag = extractvalue %boxed.value $id.key, 0\n"
+					. "  $id.word = extractvalue %boxed.value $id.key, 1\n"
+					. "  $id.text = icmp eq i64 $id.tag, $text_tag\n"
+					. "  $id.owner = inttoptr i64 $id.word to ptr\n"
+					. "  $id.bytes = getelementptr %control, ptr $id.owner, i32 1\n"
+					. "  $id.text.pointer = select i1 $id.text, ptr $id.bytes, ptr null\n"
+					. "  $id.value = load %boxed.value, ptr $value\n"
+					. "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $id.text, i1 false, i1 false, i64 $id.word, ptr $id.text.pointer, %boxed.value $id.value)\n"
+					. $this->private_boxed_check("$id.state", $id);
 			case 'iteration_limit':
 				$this->private_boxed_tables();
 				$out = self::operand($step->result);

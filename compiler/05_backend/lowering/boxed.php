@@ -208,6 +208,64 @@ trait Lowered_Boxes
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
+	/** Build the result privately while visiting the selected receiver's initial range. */
+	private function boxed_transform(prepared_boxed_collection_transform $plan, ast_call_expression $site): scalar_place
+	{
+		$this->begin_flow();
+		$kind = self::box_kind($site->type_def()) ?? Scalar_Lowering::unsupported($site);
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($plan, $site, $kind, $out) {
+			$callback_first = $plan->source !== $site->arguments[0];
+			$operand = $site->arguments[$callback_first ? 0 : 1];
+			if ($callback_first) $this->bind_transform_callback($plan->callback, $operand);
+			$source = $plan->source instanceof ast_field_expression ? $this->collection_place($plan->source) : $this->box_operand($plan->source);
+			if (!$callback_first) $this->bind_transform_callback($plan->callback, $operand);
+			$this->function->define(scalar_opcode::box_container, [$out]);
+			$position = $this->function->place();
+			$this->function->store($position, 0);
+			$limit = $this->function->place();
+			$args = [new lowered_runtime_argument($kind->value, $source)];
+			$this->function->instructions[] = new lowered_runtime_call('iteration_limit', '', $args, $limit);
+			$item = $this->locals[spl_object_id($plan->item)] = $this->empty_box($kind);
+			$key = $this->empty_box(builtin_drop::mixed);
+			$args[] = new lowered_runtime_argument('int_ref', $position);
+			$args[] = new lowered_runtime_argument('int', $this->function->load($limit));
+			$args[] = new lowered_runtime_argument($kind->value . '_ref', $item);
+			$args[] = new lowered_runtime_argument('mixed_ref', $key);
+			$next = $this->label('next');
+			$visit = $this->label('visit');
+			$done = $this->label('exhausted');
+			$this->function->instructions[] = $next;
+			$ready = $this->function->place();
+			$this->function->instructions[] = new lowered_runtime_call('iteration_next', '', $args, $ready);
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($ready), 0, $visit, $done);
+			$this->function->instructions[] = $visit;
+			$this->scoped(function () use ($plan, $kind, $item, $out, $key) {
+				$skip = null;
+				$value = $item;
+				if ($plan->filter) {
+					$keep = $this->label('matched');
+					$skip = $this->label('rejected');
+					$this->condition($plan->invoke, $keep, $skip);
+					$this->function->instructions[] = $keep;
+				} else {
+					$value = $this->empty_box($kind);
+					$this->call($plan->invoke, $value);
+				}
+				$this->function->instructions[] = new lowered_runtime_call('boxed.insert_cursor_entry', '', [
+					new lowered_runtime_argument($out->type, $out),
+					new lowered_runtime_argument($key->type, $key),
+					new lowered_runtime_argument($value->type, $value),
+				], null);
+				if ($skip) $this->function->instructions[] = $skip;
+			});
+			$this->jump($next);
+			$this->function->instructions[] = $done;
+			unset($this->locals[spl_object_id($plan->callback)], $this->locals[spl_object_id($plan->item)]);
+		});
+		return $out;
+	}
+
 	/** Evaluate nonliteral values in source order and pass their snapshots to the keyed factory. */
 	private function keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $source): scalar_place
 	{
@@ -939,6 +997,9 @@ trait Lowered_Boxes
 			$this->scoped(fn() => $this->function->define(scalar_opcode::box_assign, [$slot, $this->checked_record_payload($operand)]));
 			return $slot;
 		}
+		if ($operand instanceof ast_call_expression && $operand->runtime_binding() instanceof prepared_boxed_collection_transform) {
+			return $this->call($operand);
+		}
 		if ($operand instanceof ast_call_expression && ($entry = $operand->runtime_binding()) instanceof prepared_mixed_arguments) {
 			return $this->mixed_entry_arguments($operand, $entry);
 		}
@@ -1044,7 +1105,8 @@ trait Lowered_Boxes
 				? $this->inline_keyed_box_literal($kind, $operand)
 				: $this->keyed_box_literal($kind, $operand);
 		}
-		$container = $operand instanceof ast_collection_expression;
+		$container = $operand instanceof ast_collection_expression
+			|| ($operand instanceof ast_keyed_collection_expression && !$operand->entries && $operand->type_def() instanceof inline_box_type_definition);
 		$binding = $operand instanceof ast_call_expression ? $this->runtime_binding($operand, $operand->type_def()) : null;
 		if ($container || $binding !== null) {
 			$slot = $this->function->place($kind->value);
@@ -1052,7 +1114,7 @@ trait Lowered_Boxes
 			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 			++$this->next_guard;
 			if ($container) {
-				foreach ($operand->elements as $i => $element) {
+				foreach ($operand->elements ?? [] as $i => $element) {
 					if (boxed_type_definition::integer_input($element->type_def())) $this->function->define(scalar_opcode::box_append, [$slot, $this->value($element)]);
 					else $this->scoped(fn() => $this->append_boxed_item($slot, $kind, $operand, $i));
 				}

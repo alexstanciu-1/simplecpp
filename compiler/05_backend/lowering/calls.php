@@ -314,6 +314,12 @@ trait Scalar_Calls
 		if (($scan = $site->runtime_binding()) instanceof prepared_collection_scan) {
 			return $this->standard_scan($site, $scan, $destination);
 		}
+		if (($transform = $site->runtime_binding()) instanceof prepared_boxed_collection_transform) {
+			$result = $this->boxed_transform($transform, $site);
+			if ($destination === null) return $result;
+			$this->function->define(scalar_opcode::box_assign, [$destination, $result]);
+			return $destination;
+		}
 		if (($factory = $site->runtime_binding()) instanceof prepared_collection_factory) {
 			if (!$destination) return $this->record_source($factory->construction);
 			$this->initialize_record($destination, $factory->construction);

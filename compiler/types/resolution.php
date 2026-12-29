@@ -210,6 +210,7 @@ final class Type_Resolution
 		$types = [];
 		$modes = [];
 		$variadic = null;
+		$boxed_part = null;
 		for ($part = $syntax->first_child; $part !== null; $part = $part->next_sibling) {
 			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === []);
 			if ($types !== [] && $type !== null) self::require_parameter($type, $part);
@@ -224,7 +225,10 @@ final class Type_Resolution
 					&& $part->next_sibling === null && !$part instanceof ast_callable_reference_component
 					&& !$syntax->first_child instanceof ast_callable_reference_component
 					&& $syntax->root()->type_availability->allows_scoped_regex_callback($type);
-				if (!$regex_row) throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
+				$boxed_row = $syntax->name === 'function' && $type instanceof inline_box_type_definition
+					&& inline_box_type_definition::has_private_packed_history();
+				if ($boxed_row && !$regex_row) $boxed_part = $part;
+				if (!$regex_row && !$boxed_row) throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
 			}
 			if ($part instanceof ast_callable_reference_component) {
 				if ($part->mode === passing_mode::readonly_reference && ($types === [] || $type === type_void::instance())) {
@@ -243,7 +247,21 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Reference return requires exactly one writable parameter of the return type');
 			}
 		}
-		return new callback_type_definition($result, $types, $modes, $origin, $variadic);
+		$signature = new callback_type_definition($result, $types, $modes, $origin, $variadic);
+		if ($boxed_part !== null && !self::boxed_transform_callback($signature)) {
+			throw new diagnostic($boxed_part->source(), $boxed_part->byte_start(), 'Unsupported callback signature component: ' . $boxed_part->spelling());
+		}
+		return $signature;
+	}
+
+	/** Packed transforms pass one independent boxed value and return a predicate or the same family. */
+	public static function boxed_transform_callback(callback_type_definition $type): bool
+	{
+		$input = $type->inputs[0] ?? null;
+		return inline_box_type_definition::has_private_packed_history() && $input instanceof inline_box_type_definition
+			&& $type->inputs === [$input] && $type->input_mode(0) === passing_mode::value
+			&& $type->variadic_slot === null && $type->reference_origin === null
+			&& ($type->result === type_bool::instance() || $type->result === $input);
 	}
 
 	/** A result protocol belongs to the return slot, never to an input slot. */
