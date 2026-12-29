@@ -29,6 +29,23 @@ provides its typed location to the finalizer across resume and early
 retirement. A broader capability would also need explicit approval
 for its admitted capture and cleanup shapes.
 
+### Owned text capture
+
+The joined compiler at `221b7843d` admits one by-value text capture for
+the existing direct scalar cursor. Common lowering publishes its
+24-byte text slot at offset 8 and a 32-byte frame. LLVM 2 acquires the
+capture before activation and releases it after terminal cleanup.
+The original C++-flavor `protected_cpp(string)` and matched PHP case
+pass independently in installed Wide Debug and Release. The installed
+[managed cursor qualifier](../../../runtime_2/qualification/managed_cursor/check.py)
+also checks unopened retirement, cross-unit consuming move, named and
+temporary early close, exhaustion and failed advance. A local allocation
+observer counted one allocation and matching release for heap text.
+Denying it preserved the caller's prior label and left no live tracked
+allocation. The unchanged full fixture now reaches `nested(int,string)`
+at `provider.phs:15`. Its multiple captures and persistent locals still
+need a typed frame and active cleanup qualification.
+
 ## Cooperative async delivery
 
 The installation selects cooperative publication
