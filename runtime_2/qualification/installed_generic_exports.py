@@ -60,6 +60,34 @@ def replay(launcher, app, archives):
         assert b'[libc.so.6]' in linked and b'libc++' not in linked and b'libstdc++' not in linked, linked
 
 
+def check_nullable_exception(launcher, work, archives):
+    fixture = Path(__file__).with_name('installed_generic_exception')
+    project = work / 'nullable-exception'
+    shutil.copytree(fixture, project)
+    write_manifest(project, 'nullable_exception_roundtrip', 'main.phs', {'pick': 'detached-pick'})
+    manifest_path = project / 'module.json'
+    manifest = json.loads(manifest_path.read_text())
+    manifest['sources'].append('relay.phs')
+    manifest_path.write_text(json.dumps(manifest))
+    expected = (
+        b'arg|incoming diagnostic longer than inline text',
+        b'arg|destination empty',
+        b'arg|replacement diagnostic from finally|previous diagnostic longer than inline text',
+        b'arg|later argument failed|previous diagnostic longer than inline text',
+    )
+    for mode, flags in (('debug', ()), ('release', ('--release',))):
+        executable = Path(run([launcher, 'build', project, *flags]).decode().strip())
+        for argc, output in enumerate(expected):
+            assert run([executable, *(['mode'] * argc)]) == output, (mode, argc)
+        generated = project / '.scpp' / mode / 'compiler/generated'
+        receipt = json.loads((generated / 'llvm-manifest.json').read_text())
+        assert archives <= set(map(Path, receipt['link_inputs'])), receipt
+        assert not any(receipt[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls')), receipt
+        ir = '\n'.join(unit.read_text() for unit in generated.glob('llvm-*.ll'))
+        assert '@physical.shared = private constant %physical {i64 8, i64 8,' in ir
+    print('Nullable Exception uses the 8-byte owner descriptor across the detached generic call.')
+
+
 def verify(sdk, work):
     script = (sdk / 'legacy_generics.sh').read_text()
     launcher = sdk / 'scpp'
@@ -111,6 +139,7 @@ def verify(sdk, work):
     executable = Path(run([launcher, 'build', app]).decode().strip())
     assert run([executable], code=42) == b''
     print(f'Source and detached Debug/Release, checked Integer admission, and warm recovery passed for {pin} and {relay_pin}.')
+    check_nullable_exception(launcher, work, base_archives)
 
 
 if __name__ == '__main__':

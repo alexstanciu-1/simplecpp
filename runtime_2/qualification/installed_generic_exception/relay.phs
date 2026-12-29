@@ -1,0 +1,5 @@
+function relay_exception(?Exception $input, bool $fail): ?Exception {
+    $saved ?Exception = Values\identity($input);
+    try { return $saved; }
+    finally { if ($fail) throw Exception::make("replacement diagnostic from finally"); }
+}

@@ -1,0 +1,15 @@
+function later_argument(bool $fail, bool $abort): bool {
+    echo "arg|";
+    if ($abort) throw Exception::make("later argument failed");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$source ?Exception = null;
+if ($mode !== 1) $source = Exception::make("incoming diagnostic longer than inline text");
+$prior ?Exception = Exception::make("previous diagnostic longer than inline text");
+try {
+    $prior = relay_exception($source, later_argument($mode === 2, $mode === 3));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+$source = null;
+if ($prior === null) echo "destination empty";
+else echo $prior->get_message();

@@ -229,7 +229,7 @@ final class Scalar_Lowering
 					&& ($p->mode !== passing_mode::value || ($source_snapshot && $type->required && $fn->reference_return_origin === null))) {
 					$derived_exception_inputs[$i] = true;
 				}
-				if ($source_snapshot && $type instanceof type_exception && !$type->nullable) $root_exception_inputs[$i] = true;
+				if ($source_snapshot && $type instanceof type_exception) $root_exception_inputs[$i] = true;
 			}
 			elseif ($type instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);
