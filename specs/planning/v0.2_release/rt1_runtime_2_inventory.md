@@ -467,3 +467,69 @@ SDK text unit. The ordinary builds contain no application C++ or fallback.
 
 [Exact staged RT1 inventory](/tmp/scpp-r2-composed-lock.KAMY6ZWN/rt1.json)
 · [Process link maps and manifests](/tmp/scpp-r2-composed-lock.KAMY6ZWN/process-link)
+
+## Core filesystem read link and reverse imports
+
+The fresh boxed Core stage at `c9fae7bb8546f9745b29be2139cbb96f31fc16cb`
+matched 342 staged compiler inputs at digest
+`7214084732880f5cd0b35b723100b06862f03bbd0a2a46865e7f1ff013140f85`.
+Its runtime catalog SHA-256 was
+`ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`.
+The qualifier copied the stage and parked the filesystem and canonical
+text publishers, authored source directories and loose filesystem producer
+objects. Both applications selected `runtime::filesystem` through the
+ordinary manifest.
+
+The unchanged [checked read fixture](../../../runtime_2/qualification/filesystem_read/main.phs)
+delivered 6,129 input bytes, including counted NULs, in Debug and Release.
+Its missing-file outcome preserved the prior string and reported
+`error:keep:fs_get: cannot open file|done|keep`. The control printed the
+same successful output as a literal with the same module selection.
+Every successful run had empty stderr.
+
+| Per build mode | Filesystem members extracted | Fields members extracted | LLVM compile jobs |
+| --- | ---: | ---: | ---: |
+| Checked file read | 1 of 17 | 0 of 7 | 7 |
+| Literal control | 0 of 17 | 0 of 7 | 7 |
+
+The filesystem publication is
+`6d3927eae5c9fa3d866d0335509437d7dee05b229a860f9c82cdd0415c24486b`,
+with archive
+`b59afbd6ac9522856d0515229d038aeccc93b773ea611e99b5fda7b269038c05`.
+Both applications pass this archive and the default fields archive on
+the linker command. The map attributes the single extraction to the
+application's import of `filesystem\read_bytes`. Member `d612e668`
+comes from [authored read wrappers](../../../runtime_2/filesystem/read.phs).
+It defines both the checked and false-sentinel read exports. It imports
+`fopen`, `fread`, `ferror`, `fclose`, `malloc`, `free`, `memchr`,
+`memcpy`, `_Exit`, and the SDK text provider's `append_text` symbol.
+Only the reading executable imports the four stdio functions. The
+read application's weak `root.error.finish` reference resolves to the
+same filesystem member. The weak `foreign.error.finish` remains
+unresolved. Both executed programs have libc as their only direct DSO.
+
+The six nonapplication objects comprise the generated SDK text unit,
+the authored hash and vector units, and three verified interface units.
+Their undefined symbol sets in either case contain only libc functions
+and have no intersection with the filesystem archive definitions.
+Linking these six objects with a minimal LLVM `main` and
+`--no-undefined`, without any installed archives, produced working
+libc-only executables in both modes. This isolates direct reverse imports
+for the generated Core support reached by this filesystem client.
+It leaves other filesystem members and other services outside the witness.
+
+The launcher manifests exclude application C++, native and support source
+entries, helper calls, bindings and fallback adapters. The Clang trace
+records only LLVM compile jobs. Replaying only the exact link with a GNU
+linker map reproduces all four launcher executables byte for byte.
+
+```bash
+install -d "$NEW_WORK"
+cp -a "$EXACT_CORE_SDK" "$NEW_WORK/core"
+cp "$LINK_DRIVER" "$NEW_WORK/link-read.py"
+XDEBUG_MODE=off python3 -B "$NEW_WORK/link-read.py" "$PWD"
+```
+
+[Link driver](/tmp/scpp-r2-rt1-core-filesystem-verified.bXhy8YkB/link-read.py) ·
+[Stage and symbol report](/tmp/scpp-r2-rt1-core-filesystem-verified.bXhy8YkB/report.json) ·
+[Link maps and compiler traces](/tmp/scpp-r2-rt1-core-filesystem-verified.bXhy8YkB/inspection)
