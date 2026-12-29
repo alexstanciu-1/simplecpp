@@ -267,6 +267,11 @@ static int prepared_overflow(struct scpp_mysqli_prepared_reader *reader, unsigne
     return 0;
 }
 
+static const char *prepared_inline_bytes(struct scpp_mysqli_prepared_column *column) {
+    column->bytes[column->length] = 0;
+    return column->bytes;
+}
+
 const char *scpp_mysqli_stmt_reader_bytes(int64_t token, int64_t index, int64_t *diagnostic, int64_t *length) {
     struct scpp_mysqli_prepared_reader *reader = prepared_reader(token);
     struct scpp_mysqli_prepared_column *column = &reader->columns[index];
@@ -274,9 +279,8 @@ const char *scpp_mysqli_stmt_reader_bytes(int64_t token, int64_t index, int64_t 
     *diagnostic = 0;
     *length = 0;
     if (count <= SCPP_MYSQLI_CELL_BYTES) {
-        column->bytes[count] = 0;
         *length = (int64_t)count;
-        return column->bytes;
+        return prepared_inline_bytes(column);
     }
     *diagnostic = prepared_overflow(reader, (unsigned int)index, &reader->overflow, &reader->overflow_capacity);
     if (*diagnostic) return "";
@@ -342,8 +346,7 @@ const char *scpp_mysqli_stmt_typed_string(int64_t token, int64_t index, int64_t 
     struct scpp_mysqli_prepared_column *column = &prepared_reader(token)->columns[index];
     *length = (int64_t)column->length;
     if (column->length > SCPP_MYSQLI_CELL_BYTES) return column->overflow;
-    column->bytes[column->length] = 0;
-    return column->bytes;
+    return prepared_inline_bytes(column);
 }
 
 int64_t scpp_mysqli_stmt_free_checked(int64_t token) { return mysql_stmt_free_result(statement(token)); }
@@ -449,10 +452,16 @@ int64_t scpp_mysqli_buffered_next(int64_t token) {
     return (int64_t)(uintptr_t)mysql_fetch_row(buffered_result(token));
 }
 
+/* A null pointer marks SQL NULL. A nonnull pointer with zero bytes marks an empty value. */
+static int64_t row_byte_count(const char *data, const unsigned long *lengths, int64_t index) {
+    return data ? (int64_t)lengths[index] : 0;
+}
+
 const char *scpp_mysqli_buffered_bytes(int64_t token, int64_t row, int64_t index, int64_t *is_null, int64_t *length) {
     const char *data = ((MYSQL_ROW)(uintptr_t)row)[index];
+    const unsigned long *lengths = data ? mysql_fetch_lengths(buffered_result(token)) : NULL;
     *is_null = data == NULL;
-    *length = data ? (int64_t)mysql_fetch_lengths(buffered_result(token))[index] : 0;
+    *length = row_byte_count(data, lengths, index);
     return data ? data : "";
 }
 
@@ -515,8 +524,9 @@ double scpp_mysqli_direct_float(int64_t token, int64_t index) { return direct_re
 
 const char *scpp_mysqli_direct_string(int64_t token, int64_t index, int64_t *length) {
     const struct scpp_mysqli_direct_reader *reader = direct_reader(token);
-    *length = (int64_t)reader->lengths[index];
-    return reader->row[index];
+    const char *data = reader->row[index];
+    *length = row_byte_count(data, reader->lengths, index);
+    return data;
 }
 
 /* The compiler supplies addresses of prepared caller slots, never addresses of text payloads. */
@@ -545,14 +555,21 @@ _Static_assert(sizeof(struct scpp_mysqli_slot) == 16 && offsetof(struct scpp_mys
     "mysqli private retained slot description");
 _Static_assert(sizeof(MYSQL_BIND) % _Alignof(uint64_t) == 0, "mysqli bind scratch alignment");
 
+static unsigned char scalar_code_kind(unsigned char code) {
+    switch (code) {
+    case 'i': case 'd': case 's': return code;
+    case 'b': return 's';
+    default: return 0;
+    }
+}
+
 int64_t scpp_mysqli_retained_stage(const char *types, int64_t pack, int64_t count, int64_t text_view) {
     const struct scpp_mysqli_slot *slots = (const struct scpp_mysqli_slot *)(uintptr_t)pack;
     bool mixed = false;
     for (int64_t i = 0; i < count; ++i) {
-        const unsigned char code = types[i];
+        const unsigned char expected = scalar_code_kind((unsigned char)types[i]);
         const uint64_t kind = slots[i].kind;
-        if ((code != 'i' && code != 'd' && code != 's' && code != 'b')
-            || (kind != 'm' && kind != (uint64_t)(code == 'b' ? 's' : code))) return -1;
+        if (!expected || (kind != 'm' && kind != expected)) return -1;
         mixed |= kind == 'm';
     }
     if ((uint64_t)count > (SIZE_MAX - sizeof(struct scpp_mysqli_retained)) / sizeof(*slots)) return 0;
@@ -576,17 +593,20 @@ static MYSQL_BIND *new_scalar_capture(size_t count) {
     return calloc(count, sizeof(MYSQL_BIND) + sizeof(uint64_t));
 }
 
-static bool bind_scalar(MYSQL_BIND *bind, unsigned char code, int64_t kind, uint64_t *bits, const char *data) {
+/* The descriptor borrows its scalar or counted text until synchronous execution completes. */
+static bool bind_scalar(MYSQL_BIND *bind, unsigned char code, unsigned char expected, int64_t kind,
+                        void *number, const char *data, unsigned long length) {
     if (kind == 'n') {
         bind->buffer_type = MYSQL_TYPE_NULL;
         return true;
     }
-    if (kind != (code == 'b' ? 's' : code)) return false;
-    if (code == 'i' || code == 'd') {
-        bind->buffer = bits;
-        bind->buffer_type = code == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
+    if (kind != expected) return false;
+    if (expected == 'i' || expected == 'd') {
+        bind->buffer = number;
+        bind->buffer_type = expected == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
     } else {
         bind->buffer = (void *)data;
+        bind->buffer_length = length;
         bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
     }
     return true;
@@ -602,16 +622,18 @@ int64_t scpp_mysqli_retained_capture(int64_t token) {
         const struct scpp_mysqli_slot *slot = &retained->slots[i];
         MYSQL_BIND *bind = &bindings[i];
         const unsigned char code = (unsigned char)slot->kind;
+        const unsigned char expected = scalar_code_kind(code);
         const char *data = NULL;
-        int64_t kind = code == 'b' ? 's' : code;
+        unsigned long length = 0;
+        int64_t kind = expected;
         if (slot->kind & scpp_mysqli_mixed_slot) {
-            kind = retained->views.mixed(slot->address, &bits[i], &data, &bind->buffer_length);
-        } else if (code == 'i' || code == 'd') {
+            kind = retained->views.mixed(slot->address, &bits[i], &data, &length);
+        } else if (expected == 'i' || expected == 'd') {
             memcpy(&bits[i], slot->address, sizeof(bits[i]));
         } else {
-            retained->views.text(slot->address, &data, &bind->buffer_length);
+            retained->views.text(slot->address, &data, &length);
         }
-        if (!bind_scalar(bind, code, kind, &bits[i], data)) {
+        if (!bind_scalar(bind, code, expected, kind, &bits[i], data, length)) {
             free(bindings);
             return -1;
         }
@@ -629,14 +651,16 @@ int64_t scpp_mysqli_values_capture(const char *types, int64_t count, const void 
     uint64_t *bits = (uint64_t *)(bindings + count);
     for (int64_t i = 0; i < count; ++i) {
         const unsigned char code = types[i];
-        if (code != 'i' && code != 'd' && code != 's' && code != 'b') {
+        const unsigned char expected = scalar_code_kind(code);
+        if (!expected) {
             free(bindings);
             return -2;
         }
         const char *data = NULL;
+        unsigned long length = 0;
         MYSQL_BIND *bind = &bindings[i];
-        const int64_t kind = row_view(rows, i, &bits[i], &data, &bind->buffer_length);
-        if (!bind_scalar(bind, code, kind, &bits[i], data)) {
+        const int64_t kind = row_view(rows, i, &bits[i], &data, &length);
+        if (!bind_scalar(bind, code, expected, kind, &bits[i], data, length)) {
             free(bindings);
             return -1;
         }
@@ -678,26 +702,20 @@ int64_t scpp_mysqli_id_slice_execute(int64_t token, int64_t ids, int64_t offset,
     }
     int64_t result = -1;
     for (int64_t i = 0; i < tail_count; ++i) {
+        static const unsigned char kinds[] = {
+            [scpp_mysqli_integer] = 'i', [scpp_mysqli_real] = 'd',
+            [scpp_mysqli_text] = 's', [scpp_mysqli_null] = 'n',
+        };
         MYSQL_BIND *bind = &bindings[count + i];
-        const char code = types[i];
+        const unsigned char code = types[i];
+        const unsigned char expected = scalar_code_kind(code);
         const struct scpp_mysqli_value *value = &values[i];
-        if (code != 'i' && code != 'd' && code != 's' && code != 'b') {
+        if (!expected) {
             result = -2;
             goto finished;
         }
-        if (value->kind == scpp_mysqli_null) {
-            bind->buffer_type = MYSQL_TYPE_NULL;
-        } else if (code == 'i' && value->kind == scpp_mysqli_integer) {
-            bind->buffer_type = MYSQL_TYPE_LONGLONG;
-            bind->buffer = (void *)&value->number.integer;
-        } else if (code == 'd' && value->kind == scpp_mysqli_real) {
-            bind->buffer_type = MYSQL_TYPE_DOUBLE;
-            bind->buffer = (void *)&value->number.real;
-        } else if ((code == 's' || code == 'b') && value->kind == scpp_mysqli_text) {
-            bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
-            bind->buffer = (void *)value->data;
-            bind->buffer_length = value->count;
-        } else {
+        if (value->kind >= sizeof(kinds) || !bind_scalar(bind, code, expected, kinds[value->kind],
+                                                       (void *)&value->number, value->data, value->count)) {
             goto finished;
         }
     }

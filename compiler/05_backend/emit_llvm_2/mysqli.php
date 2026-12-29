@@ -58,16 +58,28 @@ trait Llvm2_MySqli
 		]);
 	}
 
+	/** Borrow canonical text for a synchronous C call, with the terminator outside the count. */
+	private function mysqli_text_input(scalar_place $place, string $id, bool $counted = true): string
+	{
+		if ($place->type !== 'string') throw new \LogicException('Expected mysqli byte input');
+		$empty = $this->literal('');
+		$text = $this->view($place, $id)
+			. "  $id.empty = icmp eq i64 $id.size, 0\n"
+			. "  $id.ptr = select i1 $id.empty, ptr $empty, ptr $id.data\n";
+		if ($counted) {
+			$text .= "  $id.used = sub i64 $id.size, 1\n"
+				. "  $id.count = select i1 $id.empty, i64 0, i64 $id.used\n";
+		}
+		return $text;
+	}
+
 	private function mysqli_text_view(): string
 	{
 		$text_view = '@r2.mysqli.retained.text_view';
 		if (!isset($this->globals[$text_view])) {
-			$view = $this->view(new scalar_place('slot', 'string'), '%retained');
-			$empty = $this->literal('');
+			$view = $this->mysqli_text_input(new scalar_place('slot', 'string'), '%retained');
 			$this->globals[$text_view] = "define internal void $text_view(ptr %slot, ptr %data_out, ptr %length_out) {\n" . $view
-				. "  %empty = icmp eq i64 %retained.size, 0\n  %data = select i1 %empty, ptr $empty, ptr %retained.data\n"
-				. "  %used = sub i64 %retained.size, 1\n  %length = select i1 %empty, i64 0, i64 %used\n"
-				. "  store ptr %data, ptr %data_out\n  store i64 %length, ptr %length_out\n  ret void\n}\n";
+				. "  store ptr %retained.ptr, ptr %data_out\n  store i64 %retained.count, ptr %length_out\n  ret void\n}\n";
 		}
 		return $text_view;
 	}
@@ -145,12 +157,12 @@ entry:
 IR;
 		$capture = '@scpp_mysqli_values_capture';
 		$this->globals[$capture] ??= "declare i64 $capture(ptr, i64, ptr, ptr)\n";
-		$text = $this->view($types, "$id.codes")
+		$text = $this->mysqli_text_input($types, "$id.codes", counted: false)
 			. "  $id.table = load %boxed.value, ptr $values\n"
 			. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.table)\n"
 			. "  $id.payload = getelementptr %control, ptr $id.owner, i32 1\n"
 			. "  $id.rows = load ptr, ptr $id.payload\n"
-			. "  $id.captured = call i64 $capture(ptr $id.codes.data, i64 $count, ptr $id.rows, ptr $row)\n"
+			. "  $id.captured = call i64 $capture(ptr $id.codes.ptr, i64 $count, ptr $id.rows, ptr $row)\n"
 			. "  $id.allocated = icmp ne i64 $id.captured, 0\n";
 		return $text . $this->guard("$id.allocated", 'allocation_failed')
 			. "  store i64 $id.captured, ptr " . self::operand($step->result) . "\n";
@@ -186,26 +198,22 @@ IR;
 			$data = 'null';
 			$length = '0';
 			if ($argument->kind === 'string') {
-				if (!$argument->value instanceof scalar_place || $argument->value->type !== 'string') {
+				if (!$argument->value instanceof scalar_place) {
 					throw new \LogicException('Expected counted ID slice tail text');
 				}
-				$text .= $this->view($argument->value, $cell)
-					. "  $cell.empty = icmp eq i64 $cell.size, 0\n"
-					. "  $cell.bytes = select i1 $cell.empty, ptr " . $this->literal('') . ", ptr $cell.data\n"
-					. "  $cell.used = sub i64 $cell.size, 1\n"
-					. "  $cell.length = select i1 $cell.empty, i64 0, i64 $cell.used\n";
-				$data = "$cell.bytes";
-				$length = "$cell.length";
+				$text .= $this->mysqli_text_input($argument->value, $cell);
+				$data = "$cell.ptr";
+				$length = "$cell.count";
 			} elseif ($argument->kind !== 'null') {
 				$bits = self::operand($argument->value);
 			}
 			$text .= "  $cell.addr = getelementptr $shape, ptr $id.slots, i64 $i\n"
 				. "  $cell.kind = getelementptr $shape, ptr $cell.addr, i32 0, i32 0\n"
 				. "  $cell.bits = getelementptr $shape, ptr $cell.addr, i32 0, i32 1\n"
-				. "  $cell.ptr = getelementptr $shape, ptr $cell.addr, i32 0, i32 2\n"
-				. "  $cell.count = getelementptr $shape, ptr $cell.addr, i32 0, i32 3\n"
+				. "  $cell.ptr_addr = getelementptr $shape, ptr $cell.addr, i32 0, i32 2\n"
+				. "  $cell.length_addr = getelementptr $shape, ptr $cell.addr, i32 0, i32 3\n"
 				. "  store i64 $tag, ptr $cell.kind\n  store i64 $bits, ptr $cell.bits\n"
-				. "  store ptr $data, ptr $cell.ptr\n  store i64 $length, ptr $cell.count\n";
+				. "  store ptr $data, ptr $cell.ptr_addr\n  store i64 $length, ptr $cell.length_addr\n";
 		}
 		$text .= "  $id.data = ptrtoint ptr $id.ids.data to i64\n  $id.pack = ptrtoint ptr $id.slots to i64\n";
 		return $text . $this->mysqli_bridge_call($bridge, $step, $id, [
@@ -313,17 +321,14 @@ IR;
 		foreach ($step->arguments as $index => $argument) {
 			$value = $argument->value;
 			if ($argument->kind === 'string') {
-				if (!$value instanceof scalar_place || $value->type !== 'string') throw new \LogicException('Expected mysqli byte input');
+				if (!$value instanceof scalar_place) throw new \LogicException('Expected mysqli byte input');
 				$view = "$id.part$index";
-				$empty = $this->literal('');
-				$text .= $this->view($value, $view)
-					. "  $view.empty = icmp eq i64 $view.size, 0\n"
-					. "  $view.ptr = select i1 $view.empty, ptr $empty, ptr $view.data\n";
+				$counted_input = in_array($step->operation,
+					['mysqli.query', 'mysqli.stmt_prepare', 'mysqli.direct_send', 'mysqli.batch_column_text', 'mysqli.buffered_classify'], true);
+				$text .= $this->mysqli_text_input($value, $view, $counted_input);
 				$arguments[] = "ptr $view.ptr";
 				$types[] = 'ptr';
-				if (in_array($step->operation, ['mysqli.query', 'mysqli.stmt_prepare', 'mysqli.direct_send', 'mysqli.batch_column_text', 'mysqli.buffered_classify'], true)) {
-					$text .= "  $view.used = sub i64 $view.size, 1\n"
-						. "  $view.count = select i1 $view.empty, i64 0, i64 $view.used\n";
+				if ($counted_input) {
 					$arguments[] = "i64 $view.count";
 					$types[] = 'i64';
 				}
