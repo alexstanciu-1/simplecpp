@@ -75,7 +75,7 @@ def qualify(stage, work, preview):
                 prior = executable.read_bytes()
                 calls = project / 'calls.phs'
                 try:
-                    calls.write_text(owned.replace('function<mysqli_stmt()>', 'function<mysqli_stmt(mysqli_stmt)>'))
+                    calls.write_text(owned.replace('function<mysqli_stmt()>', 'function<mysqli_stmt(mysqli_stmt&)>'))
                     denied = run(stage / 'scpp', 'build', project, *flags, env=env)
                     assert denied.returncode == 1 and not denied.stdout, denied
                     assert b'Unsupported callback signature component: mysqli_stmt' in denied.stderr, denied

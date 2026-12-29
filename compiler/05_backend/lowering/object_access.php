@@ -57,7 +57,7 @@ trait Lowered_Object_Views
 	{
 		$target = $this->signatures[spl_object_id($method)];
 		$result = $method->return_type_def();
-		if ($result instanceof record_type_definition) $this->declarations->layout($result, $this->function);
+		if ($result instanceof record_type_definition) $this->declarations->layout($result, $this->function, $target->record_result);
 		$this->function->signatures[$target->name] = $target;
 		return $target;
 	}

@@ -1336,6 +1336,7 @@ final class Lowered_Declarations
 			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || carrier_storage::direct_name($type) !== null
 			|| ($type instanceof enum_type_definition && self::integer_enum($type))
 			|| Scalar_Function_Lowering::box_kind($type) !== null
+			|| (Library_Opaque_Record::has_single_owner_layout($type) && self::managed_record($type))
 			|| self::retained_owner($type) === builtin_drop::shared;
 	}
 
@@ -1349,6 +1350,7 @@ final class Lowered_Declarations
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| carrier_storage::direct_name($type) !== null
 			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null
+			|| (Library_Opaque_Record::has_single_owner_layout($type) && self::managed_record($type))
 			|| self::retained_owner($type) === builtin_drop::shared);
 	}
 

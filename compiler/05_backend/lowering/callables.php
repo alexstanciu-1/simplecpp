@@ -10,20 +10,18 @@ final class Lowered_Callables
 	public const string COLLECTION_READER = 'owned-collection-readers';
 	public const string SYNCHRONOUS_CALLBACK = 'synchronous-named-callbacks';
 
-	/** A zero-input owned callable returns its retained statement through the ordinary result slot. */
-	private static function statement_capture_signature(callback_type_definition $type): bool
-	{
-		return $type->inputs === [] && $type->reference_origin === null && $type->variadic_slot === null
-			&& Type_Resolution::mysqli_statement_callback_result($type->result);
-	}
-
-	/** Stage one by-value statement in the existing owned callable field layout. */
-	public static function owned_statement_capture(ast_lambda_expression $expression): bool
+	/** An owned environment can retain one verified record or one canonical vector of shared handles. */
+	public static function owned_managed_capture(ast_lambda_expression $expression): bool
 	{
 		$type = $expression->type_def();
-		return !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
-			&& self::statement_capture_signature($type->signature)
-			&& count($expression->captures) === 1 && $expression->captures[0]->type_def() === $type->signature->result;
+		if ($type->borrows_receiver || $type->has_borrow || $type->has_defaults
+			|| !Type_Resolution::managed_record_callback($type->signature) || count($expression->captures) !== 1) return false;
+		$capture = $expression->captures[0]->type_def();
+		if (Library_Opaque_Record::has_single_owner_layout($capture)) return true;
+		if (!$capture instanceof record_type_definition) return false;
+		$application = $capture->application;
+		return $application?->origin->standard_family === 'vector'
+			&& ($application->arguments[0] ?? null) instanceof shared_record_type_definition;
 	}
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
@@ -31,7 +29,7 @@ final class Lowered_Callables
 	{
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		if ($type->matches(callback_type_definition::byte_predicate())) return true;
-		if ($owned && self::statement_capture_signature($type)) return true;
+		if ($owned && Type_Resolution::managed_record_callback($type)) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
@@ -95,6 +93,7 @@ final class Lowered_Callables
 		$types = [];
 		$owners = [];
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
+		$managed_callback = $closure && Type_Resolution::managed_record_callback($type);
 		foreach ($type->inputs as $i => $input) {
 			if ($closure && $input instanceof inline_box_type_definition
 				&& (Type_Resolution::boxed_transform_callback($type) || (Library_Regex_Callback::signature_identity($type) === Library_Regex_Callback::BOXED
@@ -115,7 +114,7 @@ final class Lowered_Callables
 				$inputs[] = lowered_layout::carrier_layout_name($layout) ? 'value' : 'snapshot';
 				continue;
 			}
-			if (($local_closure || $pack_record || Lowered_Declarations::collection_record($input)) && $type->input_mode($i) === passing_mode::value
+			if (($local_closure || $pack_record || Lowered_Declarations::collection_record($input) || $managed_callback) && $type->input_mode($i) === passing_mode::value
 				&& Lowered_Declarations::managed_record($input)
 				&& $input->declaration->method('__destruct') === null) {
 				$types[$i] = 'r_' . Lowered_Declarations::symbol($input->name);
@@ -576,11 +575,11 @@ trait Lowered_Closures
 		$capture_free = $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
 		$word_mapper = $this->owned_word_mapper($e);
-		$statement_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
-			&& Lowered_Callables::owned_statement_capture($e);
+		$managed_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
+			&& Lowered_Callables::owned_managed_capture($e);
 		$regex_capture = $e->regex_capture_snapshot && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED);
 		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
-		elseif (!$capture_free && !$regex_capture && !$word_mapper && !$statement_capture) $this->requirements?->require_at('closures', $e);
+		elseif (!$capture_free && !$regex_capture && !$word_mapper && !$managed_capture) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
@@ -609,7 +608,7 @@ trait Lowered_Closures
 				$sequence_elements[$field] = $element->value;
 				continue;
 			}
-			if (Lowered_Declarations::collection_record($type) || $statement_capture) {
+			if (Lowered_Declarations::collection_record($type) || $managed_capture) {
 				$fields[$field] = $this->declarations->layout($type, $this->function, true)->name;
 				$records[$i] = $type;
 				continue;
@@ -626,8 +625,8 @@ trait Lowered_Closures
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records);
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage,
-			synchronous_named_callable: $collection_reader || $regex_capture || $word_mapper || $statement_capture);
-		$worker = new self($this->signatures, $this->declarations, requirements: $collection_reader || $regex_capture || $word_mapper || $statement_capture ? $this->requirements : null);
+			synchronous_named_callable: $collection_reader || $regex_capture || $word_mapper || $managed_capture);
+		$worker = new self($this->signatures, $this->declarations, requirements: $collection_reader || $regex_capture || $word_mapper || $managed_capture ? $this->requirements : null);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
 		$managed = $env->has_native_fields() || in_array('shared', $fields, true);

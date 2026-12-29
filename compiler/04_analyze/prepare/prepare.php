@@ -4887,9 +4887,9 @@ final class Preparation
 		$boxed_transform = $boxed_element instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
 			&& count($lambda->parameters) === 1 && !$lambda->returns_reference && $variadic === null
 			&& ($result === $boxed_element || $result === type_bool::instance());
-		$statement_callback = $expected !== null && $expected->inputs === [] && $expected->reference_origin === null
-			&& $expected->result === $result && !$lambda->returns_reference && Type_Resolution::mysqli_statement_callback_result($result);
-		if (!$boxed_transform && !$statement_callback && !Type_Resolution::callback_component($result)
+		$managed_callback = $expected !== null && $expected->result === $result
+			&& !$lambda->returns_reference && Type_Resolution::managed_record_callback($expected);
+		if (!$boxed_transform && !$managed_callback && !Type_Resolution::callback_component($result)
 			&& !($transform_element !== null && $result instanceof record_type_definition)) {
 			throw new diagnostic($lambda->result->source(), $lambda->result->byte_start(), 'Lambda requires a supported result type');
 		}
@@ -4916,7 +4916,9 @@ final class Preparation
 				$regex_row = $result === type_string::instance() && count($lambda->parameters) === 1 && !$lambda->returns_reference
 					&& $parameter->mode === passing_mode::value && $lambda->root()->type_availability->allows_scoped_regex_callback($type);
 				$boxed_parameter = $boxed_transform && $type === $boxed_element && $parameter->mode === passing_mode::value;
-				if (!$regex_row && !$boxed_parameter) {
+				$managed_parameter = $managed_callback && $type === $expected->inputs[$index]
+					&& $parameter->mode === $expected->input_mode($index);
+				if (!$regex_row && !$boxed_parameter && !$managed_parameter) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 				}
 			}

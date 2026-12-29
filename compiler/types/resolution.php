@@ -210,7 +210,7 @@ final class Type_Resolution
 		$types = [];
 		$modes = [];
 		$variadic = null;
-		$boxed_part = null;
+		$boxed_part = $owner_part = null;
 		for ($part = $syntax->first_child; $part !== null; $part = $part->next_sibling) {
 			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === []);
 			if ($types !== [] && $type !== null) self::require_parameter($type, $part);
@@ -227,10 +227,11 @@ final class Type_Resolution
 					&& $syntax->root()->type_availability->allows_scoped_regex_callback($type);
 				$boxed_row = $syntax->name === 'function' && $type instanceof inline_box_type_definition
 					&& inline_box_type_definition::has_private_packed_history();
-				$statement_result = $syntax->name === 'function' && $types === [] && $part->next_sibling === null
-					&& !$part instanceof ast_callable_reference_component && self::mysqli_statement_callback_result($type);
+				$owned_record = $syntax->name === 'function' && !$part instanceof ast_callable_reference_component
+					&& Library_Opaque_Record::has_single_owner_layout($type);
 				if ($boxed_row && !$regex_row) $boxed_part = $part;
-				if (!$regex_row && !$boxed_row && !$statement_result) {
+				if ($owned_record) $owner_part = $part;
+				if (!$regex_row && !$boxed_row && !$owned_record) {
 					throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
 				}
 			}
@@ -254,6 +255,9 @@ final class Type_Resolution
 		$signature = new callback_type_definition($result, $types, $modes, $origin, $variadic);
 		if ($boxed_part !== null && !self::boxed_transform_callback($signature)) {
 			throw new diagnostic($boxed_part->source(), $boxed_part->byte_start(), 'Unsupported callback signature component: ' . $boxed_part->spelling());
+		}
+		if ($owner_part !== null && !self::managed_record_callback($signature)) {
+			throw new diagnostic($owner_part->source(), $owner_part->byte_start(), 'Unsupported callback signature component: ' . $owner_part->spelling());
 		}
 		return $signature;
 	}
@@ -295,11 +299,19 @@ final class Type_Resolution
 			&& $application->arguments === [type_int64::instance(), type_string::instance()];
 	}
 
-	/** A verified installed statement carries the ordinary managed record result. */
-	public static function mysqli_statement_callback_result(?type_definition $type): bool
+	/** An owned callable can stage verified managed inputs and return one owned record slot. */
+	public static function managed_record_callback(callback_type_definition $type): bool
 	{
-		return $type instanceof record_type_definition && $type->declaration->archive_opaque
-			&& $type->declaration->archive_owner === 'runtime-mysqli' && $type->name === 'mysqli_stmt';
+		if ($type->reference_origin !== null || $type->variadic_slot !== null
+			|| !Library_Opaque_Record::has_single_owner_layout($type->result)) return false;
+		foreach ($type->inputs as $index => $input) {
+			$mode = $type->input_mode($index);
+			if ($mode === passing_mode::value && (Library_Opaque_Record::has_single_owner_layout($input)
+				|| in_array($input, [type_int64::instance(), type_bool::instance()], true))) continue;
+			if ($mode === passing_mode::readonly_reference && library_collection::authored($input)?->name === 'vector<int64>') continue;
+			return false;
+		}
+		return true;
 	}
 
 	/** Standard provider applications retain the published collection signature permissions. */

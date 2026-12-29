@@ -59,6 +59,13 @@ final class Library_Opaque_Record
 		return $owner === 'runtime-json-document' && $name === 'json_node' ? self::JSON_NODE_HEADER : ['storage'=>self::STORAGE];
 	}
 
+	/** Verified single-owner records use the ordinary managed record copy and release actions. */
+	public static function has_single_owner_layout(?type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && $type->declaration->archive_opaque
+			&& $type->declaration->archive_owner !== null && count($type->declaration->fields) === 1;
+	}
+
 	/** Reviewed installed opaque records whose zero state owns no provider resources. */
 	public static function has_inert_inline_default(record_type_definition $type): bool
 	{
