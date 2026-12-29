@@ -1428,7 +1428,9 @@ with the stored presence word. The joined packed SDK matches the pinned
 native traces for managed text and scalar-only records, including present
 replacement and clear. Seven overwrite and eleven vector-copy allocation
 denials per mode leave zero live blocks. The last vector-copy denial
-retires the first completed row and preserves the previous destination.
+preserves the previous destination. An instrumented native comparison
+shows one extra authored destructor in Runtime 2 during rollback of the
+unpublished first copy. That failure trace remains open.
 The unchanged optional-record collection fixture still needs the forward
 hash value descriptor and independent rollback and retirement ordering.
 [Nullable vector checks](../../../runtime_2/nullable_vector_checks.py)
