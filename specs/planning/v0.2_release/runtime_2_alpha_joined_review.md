@@ -1566,8 +1566,11 @@ scalar, nullable scalar, null-only and packed boxed roots. Joined Core
 and packed installed replays pass in their applicable modes. `5ff833e07`
 adds canonical typed vectors and hashes of scalar values, including fields
 of acyclic records. `3f55349ad` extends the visitor to acyclic inline data
-record elements. Shared-owner collection elements and recursive nominal
-shapes remain open.
+record elements. `39d4cebab` admits borrowed shared data-class elements
+through the same verified projections. `f1568d864` adds recursive direct
+application diagnostics. Repeated siblings expand independently and only
+active back-edges print the recursion marker. Recursive archive and
+checked-Result visitors remain open.
 [Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
 [Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
 
@@ -1643,6 +1646,34 @@ projection match native in installed Debug and Release. The worker's
 16 injected replacement and whole-copy failures keep the prior contents
 and iteration order, with zero live allocations. Nested owning fields
 remain gated.
+
+On `af534bb10`, General `json_encode_publication(mixed)` uses the ordinary
+boxed traversal and the verified shortest binary64 text role. The joined
+packed and cooperative SDK matches native preview and PHP formatting
+in Debug and Release, including a deterministic 128-value finite float
+sample and the unchanged publication witness's invalid key, invalid text
+and nonfinite failures. Each mode denied 63 allocations with zero live
+blocks. The caller saw its prior text in 34 of those failures per mode.
+The previous compact archive still runs under the new SDK. The combined
+JSON fixture reaches a separate inline field initialization gap for the
+document, diagnostic and pull reader.
+[JSON publication qualifier](../../../runtime_2/qualification/json_publication/check.py)
+
+On `219bbefdd`, a qualified by-value lexical regex renderer supplies its
+already evaluated captures to the existing owned archive binding.
+Installed Debug and Release preserve counted text, the original snapshots,
+and the prior output on callback failure. The untouched composite reaches
+its remaining direct call to a mixed-row closure with an integer reference
+capture.
+[Lexical renderer qualifier](../../../runtime_2/qualification/regex/lexical_callback/check.py)
+
+On `db5373012` and `f22a668dd`, whole-range assignment and selected
+conditional ranges use the existing two-word storage. Installed Debug and
+Release match the patched native compiler under both wait policies.
+Five selection cases cover evaluated-arm traces, a cross-unit return,
+a throwing match branch preserving the prior range, and a later invalid
+grant leaving the earlier writer undispatched.
+[Range selection qualifier](../../../runtime_2/qualification/workers_threaded/check_range_selection.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

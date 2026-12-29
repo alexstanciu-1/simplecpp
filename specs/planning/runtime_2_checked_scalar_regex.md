@@ -454,7 +454,7 @@ exporting the callable itself as a result.
 
 | Area | Remaining work |
 | --- | --- |
-| Replacement | Adapting a locally inferred renderer to the installed callback archive. The unchanged composite stops at the call that passes the inferred renderer to `regex_replace_callback`. |
+| Replacement | Direct invocation of a mixed-row lexical closure holding an integer reference capture. Installed `regex_replace_callback` already accepts a qualified by-value lexical renderer through its owned archive binding. |
 
 On `0e3f38f0e`, installed synchronous regex callbacks gained weak class and
 interface captures, including live, expired and throwing observations. On

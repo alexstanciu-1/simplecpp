@@ -62,8 +62,22 @@ data records borrow their verified element slots and stride. Focused
 vector with authored cleanup match native preview. Injected output failure
 runs caller cleanup without another element destructor. On `90789e082`,
 managed hash rows with counted text also have verified forward retirement
-and discard. Shared-owner collection elements and recursive nominal
-schemas remain gated.
+and discard.
+
+On `39d4cebab`, canonical vectors and hashes also borrow their verified
+shared data-class elements during direct observation. Installed Debug and
+Release preserve key order, counted bytes, repeated observations and
+exactly-once retirement. The legacy native diagnostic independently
+rejects this collection argument even though its storage witness runs.
+
+On `f1568d864`, direct recursive nominal observations in applications use a
+borrowed active owner path. A back-edge prints `*RECURSION*`. A sibling
+that refers to the same owner is observed independently after leaving the
+first path. The joined two-unit fixture matches native in Debug and
+Release. In the worker's injected output failures, both owners retire
+once, the caller's `finally` runs, and no allocations remain. Recursive
+diagnostics in detached library bodies and in checked Results remain open.
+[Recursive record witness](../../runtime_2/qualification/recursive_record_diagnostics/check.py)
 [Record collection witness](../../runtime_2/qualification/record_collection_diagnostics/check.py)
 
 [Direct record witness](../../runtime_2/qualification/direct_record_diagnostics/check.py)
