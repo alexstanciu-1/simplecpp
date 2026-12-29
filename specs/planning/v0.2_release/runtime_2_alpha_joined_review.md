@@ -3904,6 +3904,7 @@ It rejects the reduced live text cache and crashes while resolving the
 original live cache with a shared interface key. Retain the distinct
 published cache contract and qualify the complete original after repair.
 [Weak collection probes](/tmp/scpp-r2-p01-weak-hash.DutaNPkP/minimal-report.json)
+· [Expired stored observer and live cache controls](/tmp/scpp-r2-p01-weak-hash.DutaNPkP/source-policy-report.json)
 
 For the remaining originals, group the first diagnostics by the owning
 operation. Typed map and filter have three record-domain failures.
@@ -3915,6 +3916,22 @@ closures. Hash fields, sorted keys, virtual returns and weak caches have
 separate preparation or transport failures. Some cases may expose a
 second failure after the first is repaired. Keep the original witnesses
 intact throughout.
+
+The local integration pin `b45d0bef4998c6500293ff680d237f3be0505e4d`
+adds the exact authored Boolean hash borrow through virtual dispatch,
+the published Numeric `uint64` instance-field transport, and inert
+defaults for verified FastCGI handles and requests. The focused combined
+replay matched `hash_prices`, `method_reference_return` and
+`selector_widths` in Debug and Release. The installed FastCGI qualifier
+passed the unchanged module fixture and rejected the ungranted process
+handle while preserving the previous executable and manifest. Recovery
+matched a fresh build. Both stages carry the attested compiler inputs
+and the regenerated Numeric type. This is an extracted-stage focused
+replay. A fresh distribution and the complete dev002 replay are pending.
+[Combined stage attestation](/tmp/scpp-r2-p01-combined-wide.j6gaofug/attestation.json)
+· [Hash and method reference](/tmp/scpp-r2-p01-combined-wide.j6gaofug/p01-hash/report.json)
+· [Selector widths](/tmp/scpp-r2-p01-combined-wide.j6gaofug/p01-width/report.json)
+· [FastCGI](/tmp/scpp-r2-p01-combined-wide.j6gaofug/fcgi/report.json)
 
 The installed replay is terminal. The matched performance gate is held
 until a functional pin is ready for dev002. Production defaults,
