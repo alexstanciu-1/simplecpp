@@ -174,12 +174,16 @@ final class lowered_cursor_frame_plan
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
 		];
 		$owner_capture = $producer->contract->direct_owner_capture();
-		$pin = $producer->contract->borrowed_collection;
 		if ($owner_capture) {
 			$role = $producer->contract->capture_type === 'weak' ? 'weak_capture' : 'owned_capture';
 			$this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => $role];
 		}
-		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
+		$pin_offset = 16;
+		foreach ($producer->locals as $local) {
+			if (!$local instanceof generator_owner_slot || !$local->iteration_pin) continue;
+			$this->owners[$local->index] = count($this->slots);
+			$pin_offset = $this->append_slot('ptr', 'iteration_pin', $pin_offset);
+		}
 		if ($producer->contract->owned_word_capture) {
 			$this->captures[0] = 2;
 			$this->size = 16;
@@ -282,7 +286,7 @@ final class lowered_cursor_frame_plan
 		return match (true) {
 			$slot === null => 2,
 			$slot->parameter => $this->captures[$slot->index],
-			$slot instanceof generator_owner_slot => $slot->iteration_pin ? 3 : $this->owners[$slot->index],
+			$slot instanceof generator_owner_slot => $this->owners[$slot->index],
 			$slot instanceof generator_text_slot => $this->text[$slot->index],
 			default => $this->words[$slot->index],
 		};
@@ -2255,7 +2259,7 @@ final class lowered_generator
 		if (!$this->contract->collection_frame() || $this->contract->capture_types !== ['shared']
 			|| (!in_array($this->contract->key_type, [null, 'i64'], true) && !$this->boxed_text_key())
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true)
-			|| $this->owner_count() !== (int)$this->contract->borrowed_collection || $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if ($this->collection_pin($local)) continue;
@@ -2275,6 +2279,7 @@ final class lowered_generator
 				&& ($this->collection_word($step->value) || ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values
 					&& $step->value instanceof generator_boxed_limit))) continue;
 			if ($step instanceof generator_test && $this->collection_word($step->left) && $this->collection_word($step->right)) continue;
+			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume(false, $this->word_count())) continue;
 			if ($this->collection_word($step) || ($step instanceof generator_operation && $this->collection_operation($step))) continue;
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
@@ -2290,7 +2295,7 @@ final class lowered_generator
 	private function collection_pin(mixed $slot): bool
 	{
 		return $this->contract->borrowed_collection && $slot instanceof generator_owner_slot && !$slot->parameter
-			&& $slot->iteration_pin && $slot->kind === builtin_drop::shared && $slot->index === 0;
+			&& $slot->iteration_pin && $slot->kind === builtin_drop::shared && $slot->index < $this->owner_count();
 	}
 
 	private function collection_word_slot(mixed $value): bool
@@ -2305,6 +2310,7 @@ final class lowered_generator
 			|| ($this->contract->private_snapshot === cursor_snapshot_kind::boxed_values
 				&& $value instanceof generator_box_integer && !$value->assignment && !$value->temporary)
 			|| ($value instanceof generator_operation && !$value->signature->void && $this->collection_operation($value))
+			|| ($value instanceof generator_word_call && !$value->signature->void && $value->fits_scalar_resume(false, $this->word_count()))
 			|| ($value instanceof generator_word_binary && in_array($value->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
 				&& $this->collection_word($value->left) && $this->collection_word($value->right));
 	}

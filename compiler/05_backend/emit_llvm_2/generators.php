@@ -47,10 +47,9 @@ trait Llvm2_Generators
 				$index < 2 => 'i32',
 				($index === 2 || in_array($index, $plan->captures, true))
 					&& in_array($slot['role'], ['owned_capture', 'weak_capture'], true) => 'ptr',
-				$slot['role'] === 'owner_local' => 'ptr',
+				in_array($index, $plan->owners, true) && in_array($slot['role'], ['owner_local', 'iteration_pin'], true) => 'ptr',
 				in_array($index, $plan->captures, true) && in_array($slot['kind'], ['u8', 'f64'], true) => $slot['kind'],
 				in_array($slot['role'], ['owned_text_capture', 'text_local'], true) => 'string',
-				$index === 3 && $slot['role'] === 'iteration_pin' => 'ptr',
 				default => 'i64',
 			};
 			if ($slot['kind'] !== $kind || $slot['offset'] !== $offset) throw new \LogicException('Invalid scalar cursor slot');
@@ -267,9 +266,6 @@ IR;
 		if ($generator->contract->capture_type !== null && !$generator->contract->packed_typed_capture) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 		}
-		if ($generator->contract->borrowed_collection) {
-			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
-		}
 		$plan = $this->cursor_plan($name);
 		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_typed_capture
 			|| $generator->contract->shared_field_effects
@@ -329,7 +325,7 @@ IR;
 				}
 				if ($step instanceof generator_owner_write) {
 					$text .= $owner_writes ? $this->cursor_local_owner_write($step, $generator->contract, $id)
-						: $this->cursor_pin_receiver($name, $id, $step->activate);
+						: $this->cursor_pin_receiver($name, $id, $step->target, $step->activate);
 					continue;
 				}
 				if ($step instanceof generator_word_write) {
@@ -595,7 +591,7 @@ IR;
 			}
 			$place = match (true) {
 				$slot === null => '%input',
-				$slot instanceof generator_owner_slot && $slot->iteration_pin => '%iteration.pin',
+				$slot instanceof generator_owner_slot && $slot->iteration_pin => "%local.owner.$slot->index",
 				$slot instanceof generator_word_slot && !$slot->parameter => "%local.word.$slot->index",
 				default => $this->cursor_binding($slot, $name, "helper.$id.$index", $addresses),
 			};
@@ -689,7 +685,7 @@ IR;
 	}
 
 	/** Check and retain the selected shared receiver before activating its traversal cleanup. */
-	private function cursor_pin_receiver(string $name, string $id, int $active /** uint32 */): string
+	private function cursor_pin_receiver(string $name, string $id, generator_owner_slot $slot, int $active /** uint32 */): string
 	{
 		$this->ownership();
 		$error = self::diagnostic('ownership_empty_access');
@@ -699,7 +695,7 @@ IR;
 			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
 			. $this->cursor_advance_failed($name, $id)
 			. "pin.ok.$id:\n  call void @retain(ptr %pin.owner.$id)\n"
-			. "  store ptr %pin.owner.$id, ptr %iteration.pin\n  store i32 $active, ptr %active\n";
+			. "  store ptr %pin.owner.$id, ptr %local.owner.$slot->index\n  store i32 $active, ptr %active\n";
 	}
 
 	/** Resolve a frame owner without loading it before its prepared operation. */
