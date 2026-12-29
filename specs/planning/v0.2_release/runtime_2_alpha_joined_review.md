@@ -1948,15 +1948,42 @@ timeout, failed replacement with a live alias and last-owner retirement.
 The retirement and timeout observers each record one fork, signal and
 reap and closure of all four tracked descriptors. I/O checks preserve
 the prior destination on hard read and allocation failure and close the
-owner once.
+owner once. A composed replay at `174905ee9` also passes all three process
+outcomes and the explicit checked-cast controls in both installed modes.
 [Published process qualifier](../../../runtime_2/qualification/process_child/check_frozen.py)
+
+On `174905ee9`, class-owned JSON vectors can stage inline rows that contain
+nested authored cleanup. The composed relocated SDK passes row growth,
+late failure and pull-reader unwind, and all five unchanged JSON outcomes
+in Debug and Release. Both the composed replay and the worker's source
+pin `ecd5f85f1` pass 145 allocation denials per mode, preserving the prior
+value and releasing each completed row once with zero live allocations.
+Native preview rejects the exact nested-vector field, so this witness
+establishes Runtime 2 behavior only. Inline-root vectors and recursive authored
+cleanup still need their own lifetime qualification.
+[Nested JSON vector qualifier](../../../runtime_2/qualification/json_reader/nested_vector_check.py)
+
+The focused Webview replay on the relocated `8cb6efa3a` packed Wide SDK
+passes Webview-only and combined UI/Webview selection in Debug and Release
+on a private display. The installed qualifier verifies the Webview and
+default fields archives by digest and checks that every application unit
+uses LLVM without fallback. Each mode passes twelve ready-event delivery
+denials and twelve close denials, preserves the prior or queued event as
+expected, retires every view once, and leaves zero tracked allocations.
+[Installed Webview qualifier](../../../runtime_2/qualification/webview/check.py)
 
 The separate installed Numeric module fixture matches all 15 outcomes in
 both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
 still requires the preview-published `result_or_bool<string>` specialization
 at lines 129 and 225. Generalized results also exercises all three alternatives
-across a return. The type and its internal layout remain under review for
-Alpha. [Preview publication](../../../runtime/metadata/publication.json)
+across a return. Alpha uses the approved 24-byte, 8-byte-aligned string slot.
+Byte 23 reserves `0xff` for `false` and `0xfe` for `true`. A valid string
+tag denotes the payload, including an empty string. Lowering selects this
+layout from validated storage metadata. Carrier operations must exclude both
+Boolean tags before entering string copy, move or cleanup. Qualification
+covers cross-unit returns for all three states, inline and heap-backed text,
+and prior-destination preservation after a failed copy.
+[Preview publication](../../../runtime/metadata/publication.json)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
