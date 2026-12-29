@@ -1706,3 +1706,34 @@ on the composed stage. The report verifies the linked cooperative and
 worker archives from the newly published provider stage. Both SDK
 attestations remained unchanged after replay.
 [H03 report](/tmp/scpp-r2-owner-conditions-joined.gs_rv625/h03/report.json)
+
+### Cursor virtual dispatch with an addressable captured receiver
+
+The composed `0e31a447469d7a1eb802ca5fd1a65e98f1272d5a` compiler passed
+the method qualifier on Core and Wide in Debug and Release. The existing
+24-byte frame retains a narrowed shared alias across resumes. The
+ordinary helper protects the chosen virtual receiver before the
+by-reference argument can replace the capture. Nullsafe calls skip their
+arguments for an absent receiver. Selected-argument failure preserves the
+previous result and retires the held owners in order. The isolated
+`9ce6682a` matched six traces on both Preview backends, with LLVM
+verification, ASan, UBSan and LeakSanitizer passing. The composed Wide
+replay also passed the owner-condition and weak observer projection
+qualifiers. The unchanged ownership source reaches `frame_interface_values`
+at line 886 in both modes.
+[Composed replay](/tmp/scpp-r2-frame-method-joined.io3rqvii)
+· [Frozen comparisons and sanitizer results](/tmp/scpp-r2-h02-frame-method-values.Q1IYfypW)
+
+The R01 carrier and unwind replay on the prior `6ad912994` compiler
+passed all six fixtures and 37 nullable-place outcomes in each mode.
+[R01 artifacts](/tmp/scpp-r2-owner-conditions-joined.gs_rv625/r01-refreshed)
+
+The reusable E06 sanitizer helper reproduced the exact provider archive
+from the fresh `10ea0f0f2` replay before creating a separate instrumented
+archive. `physical_large` passed Debug and Release with address checks.
+The default leak phase returned unavailable in the WSL harness because
+LeakSanitizer could not attach. The helper also rejected the unmatched
+`physical` case before creating an instrumented output directory.
+[ASan results](/tmp/scpp-r2-frame-method-joined.io3rqvii/e06-asan/report.json)
+· [Leak-phase result](/tmp/scpp-r2-frame-method-joined.io3rqvii/e06-leak-default/report.json)
+· [Replay instructions](runtime_2_e06_sanitizer_audit.md)
