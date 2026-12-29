@@ -63,9 +63,13 @@ define internal void $name.retire(ptr %context, ptr %base, i64 %count) {
   call void $release(ptr %context, ptr %base, i64 %count, ptr $ops.drop)
   ret void
 }
+define internal void $name.discard(ptr %context, ptr %base, i64 %count) {
+  call void $release(ptr %context, ptr %base, i64 %count, ptr $ops.discard)
+  ret void
+}
 
 IR : '';
-		$rollback = $discard ? ", ptr $ops.discard" : '';
+		$rollback = $discard ? "$name.discard" : "$name.retire";
 		$this->globals[$name] = <<<IR
 {$retire}define internal void $release(ptr %context, ptr %base, i64 %count$policy) {
 entry:
@@ -97,7 +101,7 @@ copy:
   %next = add nuw i64 %i, 1
   br i1 %ok, label %test, label %rollback
 rollback:
-  call void $release(ptr %context, ptr %dst, i64 %i$rollback)
+  call void $rollback(ptr %context, ptr %dst, i64 %i)
   ret i1 false
 success:
   ret i1 true

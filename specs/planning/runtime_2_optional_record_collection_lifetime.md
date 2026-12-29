@@ -40,12 +40,23 @@ bodies have distinct link identities. The ordinary detached generic export
 profile rejects a generic body that creates and forwards an abstract hash
 value. No old detached export provides that guarded forwarding path.
 
-Whole-hash replacement under allocation denial remains a separate cleanup
-case. The focused Runtime 2 probe preserves the target's prior entries and
-insertion order. Two late failures still invoke authored cleanup on private
-staged members. Both matched native backends expose partially replaced
-storage on late allocation denial and may report a bounds failure from
-iteration in the finalizer. Those observations do not define the rollback
-contract. The ordinary archive service check uses a no-op authored destructor.
-An archive destructor that performs output encounters a separate recursion
-in the archive stdout cleanup emitter.
+Whole-hash replacement stages the four member buffers before changing the
+destination. The staged values buffer uses reverse physical discard after a
+later member acquisition fails. Published map values still retire in
+insertion order. The focused installed failure check denies each of the
+nine replacement acquisitions. Both modes show the prior z, y, x order in
+the finalizer, retry successfully with the hook disarmed, and retire the
+published destination during that retry. The private key and value copies
+leave zero live allocations and their rows produce no additional destructor
+trace.
+
+Both matched native backends reproduce the successful replacement trace.
+Under late allocation denial on the smaller native comparison, the
+destination can expose the new keys before all value and index members are
+ready. Its finalizer can then report a bounds failure while traversing the
+partially replaced destination. This native observation does not define the
+whole-hash rollback contract.
+
+The ordinary archive service check uses a no-op authored destructor. An
+archive destructor that performs output encounters a separate recursion in
+the archive stdout cleanup emitter.

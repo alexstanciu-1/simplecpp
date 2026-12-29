@@ -609,7 +609,8 @@ IR;
 					continue;
 				}
 				$ops = $this->buffer_ops($action->receiver->buffer);
-				$text .= "  call void $ops.drop(ptr %$action->name)\n";
+				$dispose = $action->unpublished_buffer ? 'discard' : 'drop';
+				$text .= "  call void $ops.$dispose(ptr %$action->name)\n";
 			} elseif ($action->destructor === inline_member_reset::shared) {
 				$text .= $this->reset_owner("%$action->name", $id);
 			} elseif ($action->destructor === inline_member_reset::weak || $action->destructor === builtin_drop::weak) {

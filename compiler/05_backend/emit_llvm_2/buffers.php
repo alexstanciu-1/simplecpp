@@ -21,6 +21,8 @@ trait Llvm2_Buffers
 		$name = $key === null ? "@dense.$header->name.$n" : "@bytes.$key";
 		if (isset($this->globals[$name])) return $name;
 		$ctx = $geometry = $load = '';
+		$dispose = "$name.drop";
+		$callback = $disposals = '';
 		if ($key === null) {
 			$ctx = 'ptr %desc, ';
 			$load = "  %stride = load i64, ptr %desc\n";
@@ -45,9 +47,24 @@ trait Llvm2_Buffers
 			$provider = compact_buffer::provider($key);
 			if (str_starts_with($provider, 'forward_')) {
 				$this->physical_descriptor("buffer_$provider");
-				$lifetime = '@element.' . $provider;
+				$dispose = "$name.dispose";
+				$callback = ', ptr %release';
+				$disposals = <<<IR
+define internal void $name.drop(ptr %p) {
+  call void $dispose(ptr %p, ptr @element.$provider.retire)
+  ret void
+}
+define internal void $name.discard(ptr %p) {
+  call void $dispose(ptr %p, ptr $lifetime.discard)
+  ret void
+}
+
+IR;
+				$release = '%release(ptr null, ';
+			} else {
+				$release = $lifetime ? $this->bound_call($lifetime, 'retire') : '';
 			}
-			$retire = !$lifetime ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void {$this->bound_call($lifetime, 'retire')}ptr %data, i64 %live)\n";
+			$retire = $release === '' ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void {$release}ptr %data, i64 %live)\n";
 			$tag = $layout['tag'];
 		}
 		$count = $header->counter(false);
@@ -106,7 +123,7 @@ define internal void $name.publish({$ctx}ptr %p, i64 %len) {
   store $word %value, ptr %s
   ret void
 }
-define internal void $name.drop({$ctx}ptr %p) {
+{$disposals}define internal void $dispose({$ctx}ptr %p$callback) {
   %v = call {ptr,i64,i64} $name.view({$ctx}ptr %p)
   %data = extractvalue {ptr,i64,i64} %v, 0
 {$retire}  %local = icmp eq ptr %data, %p

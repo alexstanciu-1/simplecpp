@@ -104,30 +104,33 @@ trait Lowered_Record_Values
 		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
 	}
 
-	private function record_layout_slot(lowered_layout $layout): scalar_place
+	private function record_layout_slot(lowered_layout $layout, bool $staged_copy = false): scalar_place
 	{
 		if ($layout->has_heap_only_subobjects()) throw new \RuntimeException("Inline record storage is unavailable for {$layout->name}'s owned subobjects");
 		$slot = $this->function->place($layout->name);
 		if ($layout->managed_value) $this->function->instructions[] = new lowered_record_begin($slot);
-		$this->begin_record_members($slot, $layout);
+		$this->begin_record_members($slot, $layout, staged_copy: $staged_copy);
 		return $slot;
 	}
 
 	/** Initialize managed member storage and register cleanup in construction order. */
-	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true): void
+	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true, bool $staged_copy = false): void
 	{
 		if ($layout->reserved_owner !== null) return;
 		foreach ($layout->fields as $field => $kind) {
 			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
 				$member = $this->function->field($slot, $field);
-				$this->begin_record_members($member, $nested, $initialize);
+				$this->begin_record_members($member, $nested, $initialize, $staged_copy);
 				if ($initialize && $nested->optional_payload !== null) $this->arm_optional_record($this->optional_record_parts($member));
 				continue;
 			}
 			if ($kind === 'sequence') {
 				$member = $this->function->field($slot, $field);
 				if ($initialize) $this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member);
+				$unpublished = $staged_copy && $member->buffer !== null
+					&& str_starts_with(compact_buffer::provider($member->buffer), 'forward_');
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member,
+					unpublished_buffer: $unpublished);
 				++$this->next_guard;
 				continue;
 			}
@@ -162,7 +165,7 @@ trait Lowered_Record_Values
 	/** Complete all throwing member copies before touching an existing destination. */
 	private function stage_record(scalar_place $source): scalar_place
 	{
-		$stage = $this->record_layout_slot($this->function->layouts[$source->type]);
+		$stage = $this->record_layout_slot($this->function->layouts[$source->type], staged_copy: true);
 		$this->copy_record($stage, $source, fresh: true);
 		return $stage;
 	}

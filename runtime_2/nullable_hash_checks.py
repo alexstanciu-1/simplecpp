@@ -79,6 +79,67 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         assert count==2,count
         return changed
 
+    name = 'hash_nullable_inline_authored_copy_rollback'
+    new_order = '3:a1,D1|n,b2,D2||'
+    final_drop = 'D1|D2|D1|D2|D9|D2|D1|'
+    case(name, '''
+        struct Point {
+            public int $id = 0;
+            public string $label = "";
+            public function __destruct() { echo "D",$this->id,"|"; }
+        }
+        function start_hash_copy():void {}
+        function finish_hash_copy():void {}
+        function report_map(const hash<?Point,string> &$items):void {
+            echo count($items),":";
+            foreach ($items as $key => $value) {
+                echo substr($key,0,1);
+                if ($value) { echo $value->id; }
+                echo ",";
+            }
+            echo "|";
+        }
+        $one Point;
+        $one->id=1;
+        $one->label="first heap-owned source value";
+        $two Point;
+        $two->id=2;
+        $two->label="second heap-owned source value";
+        $old Point;
+        $old->id=9;
+        $old->label="prior heap-owned destination value";
+        $rows hash<?Point,string>;
+        $rows["a long first source key stored in heap"]=$one;
+        $rows["n long absent source key value"] = null;
+        $rows["b long last source key value"]=$two;
+        $target hash<?Point,string>;
+        $target["z long leftmost destination key"] = $old;
+        $target["y long absent destination key"] = null;
+        $target["x long rightmost destination key"] = $old;
+        $completed = false;
+        try {
+            echo "armed|";
+            start_hash_copy();
+            $target = $rows;
+            $completed = true;
+        } finally {
+            finish_hash_copy();
+            echo "saved:";
+            report_map($target);
+            if (!$completed) {
+                echo "retry|";
+                $target = $rows;
+                report_map($target);
+            }
+        }
+        echo "final|";
+    ''', out='armed|D9|D9|saved:' + new_order + 'final|' + final_drop)
+    # Deny the last key copy, last value copy and last index allocation.
+    # The retry runs with the hook disarmed and retires only the old destination.
+    previous = 'armed|saved:3:z9,D9|y,x9,D9||retry|D9|D9|' + new_order + final_drop
+    for ordinal in (4, 7, 9):
+        verify_ir(name, 1, previous, 'allocation_failed\n', lambda ir: fail_copy(ir,ordinal))
+
     case('nullable_hash_zero', '''
         $none ?hash<int,byte> = null;$empty hash<int,byte>;
         $v ?hash<int,byte> = $empty;$copy ?hash<int,byte> = $v;$moved ?hash<int,byte> = move($copy);
