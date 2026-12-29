@@ -3541,6 +3541,49 @@ checksums. The fresh output and runner receipts remain tied to this
 product. Timing and promotion remain held pending full support
 qualification and callback coverage.
 
+### Focused shared callback repair at `52e484c3c`
+
+Fresh Core and Wide stages of
+`52e484c3c98ce57f139109c9625352f4eafb8825` matched all 24 focused
+G03 observations. The original `basic/callback/three` and its
+grouped program each retained one emitted shared body and zero
+concrete plans. Earlier snapshot, boxed required-owner and floating
+equality witnesses also matched in Debug and Release.
+[Fresh-stage replay](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/callback-g03/report.json)
+
+The private callback frame carries the concrete code pointer and its
+adapter. The adapter checks the tagged result before writing the flag
+or word at its prepared width. A successful false result commits. A
+thrown callback runs the caller's `finally` with its prior true
+result intact. The by-value owner case retires its argument once.
+LLVM verification passed the original individual and grouped
+programs. The adapter supports the six already-prepared conventions.
+The exact narrow-integer and floating callback probes retain their
+prior typed-signature denials.
+[Callback controls](/tmp/scpp-r2-shared-callback.yCuxQ9WF/controls/report.json)
+· [Original LLVM verification](/tmp/scpp-r2-shared-callback.yCuxQ9WF/original-ir.log)
+
+All 26 original E01 behavior observations matched. Their LLVM units
+and executables were byte-identical to the corresponding
+`b2a0195bf` builds, including the typed callback client. G05 passed
+all six detached export observations with unchanged stages.
+[E01 and G05 report](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/callback-e01-g05/report.json)
+
+The provisional Core and Wide packages reproduced byte-for-byte and
+passed strict checksum and receiver launcher checks. This pin is
+available for review. The active dev002 full run remains on
+`b2a0195bf` while the adjacent writable callback and capture-free
+callback checks are resolved.
+[Provisional handoff](/tmp/scpp-r2-r05-provisional-callback.vdEuTbgx/handoff)
+· [Receiver checks](/tmp/scpp-r2-r05-provisional-callback.vdEuTbgx/receiver.json)
+· [Original callback on both extracted profiles](/tmp/scpp-r2-r05-provisional-callback.vdEuTbgx/callback-receiver.json)
+
+A separate 17-case late sample on `b2a0195bf` matched all 34 original
+executions. It sampled nested traversal, managed replacement, cleanup,
+typed destinations, mixed table and buffer forwarding, and later
+argument positions. Its coverage remains focused.
+[Late-sample report](/tmp/scpp-r2-b2a-late-controls.DLXUTLqo/replay/report.json)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
