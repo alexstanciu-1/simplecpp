@@ -31,13 +31,13 @@ below keep the pins in their linked reports.
 | E04 | The installed Core replay passed all 30 observations at `454c263b4`, including the unchanged budget success fixture, physical boundaries and cross-unit layout recovery. The focused compact nullable-text buffer and detached receipt checks cover the new representation. | Replay on the frozen promotion candidate. See the [E04 qualification](../compiler_capabilities/e04_inline_budget_boundaries.md#joined-compact-buffer-and-detached-archive). |
 | E05 | The [focused installed replay](#published-e05-key-and-access-replay) passed the nested Element, HashKey and access witnesses, including the original managed sparse source cases. The separate detached receipt replay covers `SparseProbe<int,int>`. | Replay the row on the frozen promotion candidate. |
 | E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
-| H01 | [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) covers six exact checked carrier/unwind oracles and 37 nullable-place traces in both installed builds. [Numeric transport](../../../runtime_2/qualification/numeric_transport/check.py) covers the exact narrow/opaque cases. | Attach the remaining operator, peer and checked write cases from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). |
+| H01 | All 22 original observations passed on the [joined startup and carrier build](#owned-text-startup-and-yielded-field-snapshots), including checked write states and silent successful runs. The [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) cover additional nullable places and carrier unwind. | Repeat at the frozen release candidate. |
 | H02 | The same [installed carrier and place replay](../../../runtime_2/qualification/r01_fixtures.py), [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py), and [detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) cover cross-unit effects, aliasing, staged assignment and cleanup. | Attach the remaining global/record/owner cases and generated destination/alias states from the [horizontal source oracle](../../../compiler/tests/compiler_capabilities/release/horizontal.php). |
-| H03 | [Installed managed async](../../../runtime_2/qualification/authored_scheduler/check_installed.py) and [wait cancellation](../../../runtime_2/qualification/authored_scheduler/check_wait_modes.py) supply the 8 managed and 6 heap `result<string>` source modes replayed on staged Core with measured real waits. [Checked sparse traversal](../../../runtime_2/qualification/sparse/check_synchronous.py) and [worker batch](../../../runtime_2/qualification/workers_threaded/check_batch.py) separately qualify checked iteration and sleep/active worker admission and recovery. | Add same-profile Wide ordinary selection, generator abandonment/finally and transfer oracles from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). The worker qualifier activates a separate provider on a private SDK copy. |
-| H04 | The installed generic, Element and arity negatives above establish the corresponding diagnostic subsets. [Result diagnostics](../../../runtime_2/qualification/result_diagnostics/check.py) is an execution oracle and does not count as an invalid declaration test. | Extract and run the 18 source-denial expectations assembled by [horizontal.php](../../../compiler/tests/compiler_capabilities/release/horizontal.php) on Wide. Require the exact restricted declaration/context diagnostic and no executable. |
-| H05 | The original `cross-flavor` witness from [cross_source.py](../../../compiler/tests/compiler_capabilities/standard_collections/cross_source.py) ran on Wide Debug and Release and returned `11:1:0`. The C++-flavor `library.cpp` used an ordinary vector value/default and lowered to verified LLVM IR. The R05 standalone C++-flavor fixture also passed. | Attach the original mixed-source manifest and native reference outputs with exact SDK pins. Evidence covers the published subset. |
-| H06 | The same exact witness exercises the JS-flavor `table.js` hash parameter/default and PHP caller. The R05 standalone JS fixture also passed. | Attach the same mixed-source observation with the JS source unit and its LLVM digest recorded separately. |
-| H07 | The same exact witness exercises Python-flavor `read.py` with a typed vector parameter and PHP caller. The R05 standalone Python fixture also passed. | Attach the same mixed-source observation with the Python source unit and its LLVM digest recorded separately. |
+| H03 | All eight [original source observations](runtime_2_h03_suspension_gaps.md) pass on joined Wide. The independent installed [wait cancellation](../../../runtime_2/qualification/authored_scheduler/check_wait_modes.py) and [worker lifecycle](../../../runtime_2/qualification/workers_threaded/check_batch.py) qualifiers check suspension, checked wait failure, partial startup and retirement. | Attach both hosted lifecycle qualifications to the same frozen Wide pin as the original source observations. |
+| H04 | All 18 original declaration denials matched their source-located diagnostics and published no executable. Both legal nullable-integer return controls passed in each mode. [Joined observations](#two-owner-locals-behind-cursor-weak-views). | Repeat at the frozen release candidate. |
+| H05 | The [original cross-flavor program](#two-owner-locals-behind-cursor-weak-views) produces `11:1:0` in both modes. Its C++-flavor `library.cpp` unit uses a vector value and default and has a verified LLVM digest. | Repeat at the frozen release candidate. |
+| H06 | The same program exercises the JS-flavor `table.js` hash parameter and default and records its separate LLVM digest. | Repeat at the frozen release candidate. |
+| H07 | The same program exercises the Python-flavor `read.py` typed vector parameter and records its separate LLVM digest. | Repeat at the frozen release candidate. |
 | P01 | The [Wide smoke](../../../runtime_2/qualification/wide_selection/check.py) selects all twelve modules and companions, runs the regex callback and actually initializes GTK/WebKit. The boxed case calls JSON and query. [Core frozen](../../../runtime_2/qualification/core_frozen/check.py), [query](../../../runtime_2/qualification/query/check.py), and the [Wide queue note](runtime_2_r05_wide_queue.md) give additional installed module composition and recovery evidence. | Build a Runtime 2 report for the offline module integration corpus from [R03](r03_results.md) and attach hosted runs independently. Import census and desktop smoke do not execute every published operation. |
 
 G06 stays deferred and P02 experimental. Neither is a witness requirement.
@@ -1352,3 +1352,31 @@ digests across modes and link the verified Fields archive without
 application C++ or fallback.
 [H04 report](/tmp/scpp-r2-h04-exact.7fGKU7jY/latest-h04/report.json)
 · [H05–H07 per-source report](/tmp/scpp-r2-h05-h07-exact.tjvyQDqc/report.json)
+
+### Weak capture and local observer slots
+
+The composed `ac1b5b33ec2a098d038fab1bea184f47c0ee9412` compiler
+passed installed Core and Wide Debug and Release. The 40-byte frame
+reuses typed slots for the captured weak observer, two weak locals and
+one shared local. A temporary owner is released before its expired
+observer is yielded. Failure constructing another observer preserves
+the previously delivered value and runs the active finalizer. The
+isolated `964062b4b` comparison matched six traces on both Preview
+backends and passed LLVM verification, ASan, UBSan and LeakSanitizer,
+including an injected allocation failure. The composed Wide stage
+also repeated both prior owner-view and weak-delivery qualifiers in both
+modes. Both stages verified 342 input files. The unchanged ownership
+source now reaches `frame_unique_locals` at line 399 in both modes.
+[Composed replay](/tmp/scpp-r2-weak-locals-joined.s5xrga11)
+· [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-weak-locals.hkSM4P3a)
+
+### Capability freeze blockers refreshed on `5b8e081b8`
+
+The attested stages were unchanged after each focused replay. These
+cases remain in the capability workstream.
+
+| Row | Observed on the published candidate |
+| --- | --- |
+| E01 | 18 of 26 observations passed. The document collection assignment, callable Element declaration, active-case enum buffer read, and `Detail` exception buffer element still reject in both modes. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e01-refresh/report.json) |
+| E06 | 8 of 10 observations passed, including the 4,120-byte managed return. The original detached client calling `keep<?Wide>` fails in caller-side composed storage in both modes. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/e06-refresh/report.json) |
+| P01 | The pinned Regex-enabled Preview reference includes the owned-callback fixture. Both installed modes still reject its callback at line 158. This replay selects `regex_tables` alone. [Replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e/p01-regex-refresh/report.json) |
