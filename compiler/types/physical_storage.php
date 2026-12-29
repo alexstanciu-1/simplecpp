@@ -113,10 +113,12 @@ final class Physical_Storage
 	{
 		$record = $type->declaration;
 		if (!$record->is_restricted_union || !$type->supports_inline_layout() || $type->base() !== null
-			|| $type->polymorphic() || $record->methods !== [] || count($record->fields) !== 2) return null;
-		$arms = array_map(static fn(ast_instance_field $field): type_definition => $field->type_def(), $record->fields);
-		return in_array(type_int64::instance(), $arms, true) && in_array(type_bool::instance(), $arms, true)
-			? [16, 8] : null;
+			|| $type->polymorphic() || $record->methods !== [] || !$record->fields) return null;
+		foreach ($record->fields as $field) {
+			$arm = $field->type_def();
+			if ($arm !== type_bool::instance() && !type_registry::is_numeric_scalar($arm)) return null;
+		}
+		return [16, 8];
 	}
 
 	/** A standard collection of independent compact headers has a closed layout even with open elements.

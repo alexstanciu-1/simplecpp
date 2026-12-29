@@ -56,6 +56,11 @@ EXPECTED = {
         (1, b'11:2:11:2|7:7|7:7:7', b'replacement failed\n'),
         (1, b'11:2:11:2|', b'inactive_union_member\n'),
     ),
+    'hash_grants': (
+        (0, b'16:8|4:7:true|1:true', b''),
+        (1, b'37:37|99', b'Overlapping read and write segments\n'),
+        (1, b'37:37|99', b'Overlapping read and write segments\n'),
+    ),
     'grants': (
         (0, b'7', b''),
         (1, b'99', b'inactive_union_member\n'),
@@ -69,23 +74,23 @@ EXPECTED = {
 
 def qualify(sdk, work, pin, checkout, archive, clang):
     work.mkdir(parents=True)
-    storage = FIXTURE / 'scalar_union_storage'
-    cases = {
-        'storage': {source.name: source.read_text() for source in sorted(storage.glob('*.phs'))},
-        'grants': {'main.phs': CALLER, 'row.phs': ROW, 'worker.phs': WORKER},
-    }
+    cases = {'grants': {'main.phs': CALLER, 'row.phs': ROW, 'worker.phs': WORKER}}
+    for name in ('storage', 'hash_grants'):
+        directory = 'scalar_union_storage' if name == 'storage' else 'scalar_union_hash'
+        cases[name] = {source.name: source.read_text() for source in sorted((FIXTURE / directory).glob('*.phs'))}
     for name, sources in cases.items():
         app = work / name
         manifest = write_fixture(app, sources)
         native = native_build(checkout, archive, clang, manifest, work / ('native-' + name))
         for mode, flags in PROFILES:
-            if name == 'grants':
+            if name != 'storage':
                 program = installed_build(sdk, app, pin, mode, flags)
             else:
                 program = Path(run([sdk / 'scpp', 'build', app, *flags]).stdout.decode().strip())
             generated = app / '.scpp' / mode / 'compiler/generated'
             ir = b'\n'.join(filename.read_bytes() for filename in generated.glob('*.ll'))
-            assert b'%r_Row = type { i64, [1 x i64] }' in ir
+            record = b'Reading' if name == 'hash_grants' else b'Row'
+            assert b'%r_' + record + b' = type { i64, [1 x i64] }' in ir
             assert b'@physical.trivial.16.8 = private constant %physical {i64 16, i64 8,' in ir
             if name == 'grants':
                 assert b'getelementptr %r_Row, ptr %data, i64 %offset' in ir

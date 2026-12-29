@@ -44,13 +44,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 		if ($this->key !== null && (!$worker_pool || !in_array($this->key, [type_int64::instance(), type_string::instance()], true))) return false;
 		return self::caller_vector_element($this->element, $worker_pool)
 			|| ($worker_pool && (thread_access::transferable($this->element) || self::caller_payload_enum($this->element)
-				|| $this->caller_scalar_union()));
-	}
-
-	private function caller_scalar_union(): bool
-	{
-		return ($this->key === null || ($this->read_only && $this->key === type_int64::instance()))
-			&& thread_access::segment_element($this->element) && Element_Provider::scalar_union_slot($this->element) !== null;
+				|| (thread_access::segment_element($this->element) && Element_Provider::scalar_union_slot($this->element) !== null)));
 	}
 
 	public static function caller_vector_element(type_definition $element, bool $inline_records): bool

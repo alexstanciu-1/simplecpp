@@ -101,3 +101,13 @@ The qualifier verifies the emitted record and whole-slot descriptor, and
 checks that the launcher links the exact worker archive without application
 native sources or helper bindings. The detached worker archive receipt was
 `52e8c428ae7f7da4370361b158f382fbda2fc099202a58454f5cfe86155071a1`.
+
+The scalar proof now uses the existing numeric scalar registry and accepts
+Boolean alongside those numeric arms. The same one-word overlay also supports
+read and exclusive grants on the existing dense integer- and text-keyed hash
+providers. A cross-unit `uint8`/`float`/`bool` union confirms mixed-width slot
+layout, text-key traversal, and arm writes observed through the original
+hash. Overlapping aliases are rejected before writes to either key family,
+preserving both values and the prior result. The expanded qualifier matched
+48 installed/native outcomes across Debug, Release, active and sleep waits.
+Nested and multiword overlays still require physical storage coverage.
