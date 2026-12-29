@@ -1205,3 +1205,34 @@ old unique before the old shared owner. The unchanged ownership source
 reaches `packed_frame_text` at line 1012 in both composed installed builds.
 [Composed Core and Wide replay](/tmp/scpp-r2-packed-owner-joined.n3krCXhv)
 · [Frozen comparisons and counted faults](/tmp/scpp-r2-h02-packed-owner.JKu6hS0A)
+
+### Packed text captures and nullable-byte generated writes
+
+The composed `a14886d1b` Core and Wide stages passed the packed text
+qualifier in Debug and Release. The opener moves the staged canonical
+strings into the existing typed frame in written argument order. It
+preserves omitted defaults and delivers an independently owned text
+key. The isolated `b61de3543` run matched six frozen Preview traces
+and passed LLVM verification, ASan, UBSan and LeakSanitizer. Injected
+reassignment and key-copy failures preserved the last delivered pair,
+and staging failures left the frame uninitialized.
+
+The same freshly published compiler catalog admits
+`result<nullable<byte>>` through the existing nullable integer service
+and the existing compact byte payload. All 99 generated H01 cases
+matched their original oracle in each installed build. A separate
+two-unit Core witness preserved null, present zero, present 255 and
+the prior destination on error. Overall H01 passed 20 of 22
+observations. Its remaining two failures are the long namespace text
+global in the `owned_strings` fixture, one in each mode.
+
+At `44ac18b017306f5aaeda9f998bc60d79332bc620`, the composed Wide
+stage passed packed text delivery, guarded receiver scratch and all
+34 E04 observations. The untouched H02 source reaches
+`packed_frame_numeric` at line 1066 in both modes. The freshly
+installed threaded Core stage passed 72 mixed-width, all-word and
+scalar overlay comparisons to Preview in both build and wait modes.
+The staged compiler and catalog attestations cover 342 inputs per SDK.
+[Fresh H01 replay](/tmp/scpp-r2-packed-text-h01.DoctHjem/h01/report.json)
+· [Composed captures and R04 replay](/tmp/scpp-r2-h01-packed-overlay.l1pJqpPJ)
+· [Frozen packed text comparison](/tmp/scpp-r2-h02-packed-text.2PcGfFbq)

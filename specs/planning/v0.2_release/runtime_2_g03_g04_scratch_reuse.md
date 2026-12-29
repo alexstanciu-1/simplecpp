@@ -152,3 +152,15 @@ python3 -B runtime_2/qualification/support_replay.py "$WORK/selected" \
 [Exact selected replay](/tmp/scpp-r2-g03-managed-receiver.tMLmbcnx/final/replay/report.json)
 · [Frozen native logs](/tmp/scpp-r2-g03-managed-receiver.tMLmbcnx)
 · [Guarded failure artifacts](/tmp/scpp-r2-g03-managed-receiver.tMLmbcnx/final/receiver)
+
+## Composed guarded-result replay
+
+Installed Wide at `44ac18b017306f5aaeda9f998bc60d79332bc620`
+passed the original empty and live nullable-owner receivers in
+Debug and Release. The verified 2,024-byte reservation leaves the
+overlapping equality operands and overlapping result snapshots
+separate. Both injected second-copy failures preserved the caller's
+engaged result and released each owner once. The existing allocation
+and overlap qualifier also passed on the preceding `a14886d1b`
+freshly installed Wide compiler.
+[Composed guarded-result evidence](/tmp/scpp-r2-h01-packed-overlay.l1pJqpPJ/guarded-receiver)
