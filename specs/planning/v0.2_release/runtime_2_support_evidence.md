@@ -371,6 +371,26 @@ case exited 1. The builds used verified LLVM artifacts and linked libc.
 [Installed replay](/tmp/scpp-r2-h02-carriers.RL0nNErT/installed.log) ·
 [Assignment checks](/tmp/scpp-r2-h02-carriers.RL0nNErT/assignment.log)
 
+### Current capability blockers on `e22acb03a`
+
+The focused installed Core and Wide replays use 341 verified compiler inputs
+per SDK. Their inventories remained unchanged. The failures below still block
+the corresponding published rows.
+
+| Row | Exact witness | Debug and Release |
+| --- | --- | --- |
+| E01 | `documents.phs` | LLVM 2 rejects `collection_assign`. [Replay](/tmp/scpp-r2-alpha-e01-status.0a_41d5e/result.json) |
+| E06 | `physical` | Caller-side composed storage rejects `keep<?Wide>`. The other four original clients still pass, including the 4,120-byte managed return. [Replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/e06-status/report.json) |
+| P01 | `flow_guard.phs`, `selector_model` | The paired native builds pass. Installed builds reject the variadic Element and memberwise transfer respectively. [Replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/p01-status/report.json) |
+| P01 | `regex_tables` | Installed lowering rejects the closure role. The pinned preview reference lacks the Regex module for this witness, leaving its comparison open. [Replay](/tmp/scpp-r2-alpha-2da7.ou6lihz3/p01-status/report.json) |
+
+The unchanged H02 `owner_formation` fixture matched all four Alpha
+observations in each mode. The absent callable keeps stdout `ADD` and
+exit 1, with the approved `empty_owner` diagnostic in Runtime 2. The
+frozen preview retains `std::exception`. The installed replay records
+this exact case as a scoped diagnostic difference.
+[Installed H02 observations](/tmp/scpp-r2-h02-approved.ikxfeuq7/report.json)
+
 ### Focused H01 peer and numeric parity on `a2888372e`
 
 The installed Wide stage verified all 341 compiler and generator inputs

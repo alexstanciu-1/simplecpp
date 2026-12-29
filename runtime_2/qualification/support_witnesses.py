@@ -265,6 +265,18 @@ HORIZONTAL = {
 }
 
 
+def horizontal_observations(name, cases):
+    observations = one_output(cases['SUCCESS_OUTPUT'].get(name, b''))
+    approved_diagnostic = None
+    for count, output, error in cases['RUNTIME_FAILURES'].get(name, []):
+        if name == 'owner_formation' and (count, output, error) == (3, b'ADD', b'std::exception\n'):
+            # Alpha keeps the cleanup trace and the Runtime 2 empty-callable diagnostic.
+            approved_diagnostic = {'args': ['arg'] * count, 'preview': 'std::exception', 'runtime2': 'empty_owner'}
+            error = b'empty_owner\n'
+        observations.append((['arg'] * count, 1, output, error))
+    return observations, approved_diagnostic
+
+
 def horizontal(ctx, row, profile):
     results = []
     script = RELEASE / 'horizontal.php'
@@ -311,13 +323,15 @@ echo is_success(age(-1)), "|", is_success(age(0)), "|", is_success(age(1)),
         app = ctx.current / name
         app.mkdir()
         cases['stage_fixture'](name, app)
-        observations = one_output(cases['SUCCESS_OUTPUT'].get(name, b''))
-        observations.extend((['arg'] * i, 1, out, error) for i, out, error in cases['RUNTIME_FAILURES'].get(name, []))
+        observations, approved_diagnostic = horizontal_observations(name, cases)
         # These fixtures report semantic assertion failures as distinct entry return values.
         exit_status_oracle = name in ('integer_control', 'void_never')
         for mode in MODES:
-            results.append(ctx.execute(name, profile, mode, app, observations, reference=reference(RELEASE / 'horizontal.py'),
-                                       exit_status_oracle=exit_status_oracle))
+            result = ctx.execute(name, profile, mode, app, observations, reference=reference(RELEASE / 'horizontal.py'),
+                                 exit_status_oracle=exit_status_oracle)
+            if approved_diagnostic is not None:
+                result['approved_diagnostic'] = approved_diagnostic
+            results.append(result)
     extra = []
     if row == 'H03':
         extra.append('Independent hosted wait instrumentation and worker startup/retirement require their staged provider '
