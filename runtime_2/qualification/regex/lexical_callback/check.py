@@ -2,8 +2,10 @@
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 
@@ -28,9 +30,10 @@ def project(work, name, sources):
     return root
 
 
-def build(stage, project, profile, flags, pin, exports):
+def build(stage, project, profile, flags, pin, exports, expected=OUTPUT, timeout=10):
     check = boxed_match.check
-    result = check.invoke(stage / 'scpp', 'build', project, *flags)
+    result = subprocess.run([stage / 'scpp', 'build', project, *flags], capture_output=True,
+                            timeout=timeout, env={**os.environ, 'XDEBUG_MODE': 'off'})
     assert result.returncode == 0 and not result.stderr, result
     executable = Path(result.stdout.decode().strip())
     generated = project / '.scpp' / profile / 'compiler/generated'
@@ -53,7 +56,8 @@ def build(stage, project, profile, flags, pin, exports):
     assert dependencies.returncode == 0 and b'[libc.so.6]' in dependencies.stdout, dependencies
     assert b'libc++' not in dependencies.stdout and b'libstdc++' not in dependencies.stdout, dependencies
     run = check.invoke(executable)
-    assert (run.returncode, run.stdout, run.stderr) == (0, OUTPUT, b''), run
+    assert (run.returncode, run.stdout, run.stderr) == (0, expected, b''), run
+    return executable
 
 
 def qualify(stage, work):

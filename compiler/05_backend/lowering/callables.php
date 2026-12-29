@@ -293,7 +293,7 @@ trait Lowered_Closures
 		}
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
 			&& !$e->type_def()->borrows_receiver
-			&& ($e->regex_capture_snapshot || self::lexical_owner_slots($e->type_def(), $contract, $captures));
+			&& ($e->regex_capture_snapshot || self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
@@ -322,9 +322,20 @@ trait Lowered_Closures
 	/** Runtime 2 borrows lexical capture slots or receives staged by-value owner inputs.
 	 * @param list<int|string|scalar_place> $captures
 	 */
-	private static function lexical_owner_slots(lambda_type_definition $type, scalar_signature $contract, array $captures): bool
+	private static function lexical_owner_slots(ast_lambda_expression $e, scalar_signature $contract, array $captures): bool
 	{
-		if (!$type->has_borrow && Library_Regex_Callback::signature_identity($type->signature) === Library_Regex_Callback::BOXED) return true;
+		$type = $e->type_def();
+		if (Library_Regex_Callback::signature_identity($type->signature) === Library_Regex_Callback::BOXED) {
+			if (!$type->has_borrow) return true;
+			// A direct mixed-row renderer may borrow one original writable integer local.
+			return $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null
+				&& $e->parent->initializer === $e && count($e->captures) === 1
+				&& $contract->inputs === ['snapshot'] && $contract->parameter_types === ['mixed']
+				&& $e->captures[0]->by_reference && $e->captures[0]->type_def() === type_int64::instance()
+				&& $e->captures[0]->initializer->local_def() instanceof ast_local_declaration
+				&& Readonly_Access::readonly_origin($e->captures[0]) === null
+				&& $captures[0] instanceof scalar_place && $captures[0]->type === 'i64';
+		}
 		if (!$type->has_capture && $contract->return_origin === 0 && $contract->inputs === ['place']
 			&& isset($contract->owner_payloads[0])) return true;
 		if (!$type->has_capture && !$contract->void && $contract->owner_payloads !== []

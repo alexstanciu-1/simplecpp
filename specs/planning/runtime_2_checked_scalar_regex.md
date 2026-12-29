@@ -426,10 +426,18 @@ C++ and LLVM traces, including embedded NULs, on the packed regex pin
 `f563e932a0da25817c12352bcad97671a5ca6a4becbf559f38f3a370814bb1d4`
 and the stock regex pin
 `1ad10198d43408a67e368e88b9d46b658022f9bae4989e285a42f875a93ab7f1`.
-The frozen regex module advances past the inferred renderer to a
-separate directly invoked mixed-row closure with an integer reference
-capture. A disposable replay omitting that direct-borrow section
-completes in both installed modes.
+A direct mixed-row closure can borrow one writable integer local using
+the existing lexical address argument. The callee writes the original
+slot, including writes that precede an exception. Boxed row mutations
+remain private, and a thrown result preserves the caller's previous
+string. The same borrowed closure is still denied at an owned callable
+boundary.
+
+The focused `runtime_2/qualification/regex/lexical_callback/check_direct.py`
+compares the unchanged regex module's four modes in installed Debug and
+Release. The empty callable invocation prints `empty_owner` in Runtime 2
+and `std::exception` in the preview. The direct borrow witness also
+checks normal and exceptional outcomes and counts allocation cleanup.
 
 A PHP method can return a qualified regex callable whose environment
 captures a shared class or interface handle by value. Capturing a

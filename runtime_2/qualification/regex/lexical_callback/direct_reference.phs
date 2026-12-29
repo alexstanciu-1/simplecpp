@@ -1,0 +1,21 @@
+$visits int = 0;
+$render = function(mixed $row) use (&$visits): string {
+	$visits = $visits + 1;
+	$text string = (string)$row["text"];
+	$row["text"] = "private mutation";
+	if ((int)$row["fail"] === 1) { throw new Exception($text); }
+	return $text;
+};
+
+$good mixed = ["text" => "original heap text\0good", "fail" => 0];
+$bad mixed = ["text" => "throwing heap text\0bad", "fail" => 1];
+$visits = 7;
+$result = $render($good);
+echo $visits, ":", $result, "|";
+try {
+	try { $result = $render($bad); }
+	finally { echo $visits, ":", $result, "|"; }
+} catch (Exception $error) { echo $error->get_message(), "|"; }
+echo (string)$bad["text"], "|";
+$result = $render($good);
+echo $visits, ":", $result, ":", (string)$good["text"];

@@ -1,0 +1,10 @@
+function invalid(): function<string(mixed)> {
+	$visits int = 0;
+	$render = function(mixed $row) use (&$visits): string {
+		$visits = $visits + 1;
+		return (string)$row["text"];
+	};
+	return $render;
+}
+
+invalid();
