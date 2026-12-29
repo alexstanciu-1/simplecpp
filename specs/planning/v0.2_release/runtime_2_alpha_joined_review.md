@@ -7,7 +7,8 @@ committed worker code into one checkout before Alpha promotion review. The
 default compiler and runtime selection on the production branch still requires
 its own approval and qualification.
 
-[Optimized Alpha candidate](#optimized-alpha-candidate)
+[Alpha go/no-go](#alpha-go-no-go)
+· [Optimized product and qualification evidence](#optimized-candidate-functional-result)
 · [Prior frozen qualification and rollback evidence](#frozen-alpha-functional-qualification)
 
 | Area | Joined code | Qualification boundary |
@@ -4597,7 +4598,66 @@ a baseline for the frozen candidate's ordinary and nullable-vector
 control.
 [Matched guard-elision evidence](https://github.com/alexstanciu-1/simplecpp/blob/44e3184df0c8d50dcb3645712576f273d74dc6b9/specs/planning/runtime_optimizations/r2_nullable_append_guard_results.md)
 
-Qualify the pinned candidate with the full matrices, sanitizer and
-rollback checks, matched performance comparison, and switch and
-recovery rehearsal. Bring
-the resulting Alpha go/no-go to review before any production change.
+## Alpha go/no-go
+
+**Go for the Alpha candidate at `555d1f4a6c5a213015e428ca84e16c527238997e`.**
+The dedicated qualifier is `10732fcd9fbb2b1d13fcfbdbb9e4f5e591cfb46d`.
+The [functional record](#optimized-candidate-functional-result) identifies
+the two frozen archives and the exact installed results. Production
+defaults, production integration, and release publication remain on hold
+for separate approval.
+
+| Gate | Exact-candidate disposition |
+| --- | --- |
+| R01–R02 | Core and Wide ordinary installed launchers selected Runtime 2 and LLVM 2. Source and detached applications passed. Verified LLVM manifests and native link receipts showed zero application C++ or fallback. Both disposable switch rehearsals restored the Preview executable and manifest. |
+| R03 | All 19 support rows passed. G03 reproduced the reviewed descriptor fingerprint in both modes with 5,740 shared and zero concrete fallback plans per mode. G04 passed 116 denial and control observations and G05 passed all six detached export observations. |
+| R04 | All 992 default CTests passed. E01 and E06 passed with instrumentation. Active and sleep worker modes passed startup retry, ordered failure after join, allocation rollback and exactly-once cleanup. Retained edit and recovery passed. |
+| R05 | Both profiles passed relocated developer workflows and reproduced the frozen archives byte for byte. Hosted Curl, MariaDB and FastCGI, the desktop witness and retained frontend isolation passed. |
+| RT1 | Both installed inventories resolved all required native companions. Archive ownership and client links establish the retained library and OS boundaries. |
+
+There are no failing cases in the qualified support matrix. G06
+remains deferred and P02 experimental under the existing matrix.
+The approved [selector compatibility change](#alpha-selector-compatibility-decision)
+uses the Simple C++ catalog workflow for Alpha consumers.
+
+### Final matched performance
+
+The exact packaged Core benchmark used the qualified archive and
+independently pinned R2-15 reference `0e5033cc9`. Both CPU 8/24 idle
+checks passed. The pre-run and post-run receipts are byte-identical.
+They verify the candidate, qualifier, support report and both installed
+trees. The table shows arm medians and the paired percentage change.
+
+| Workload | Cold build, ms (R2-15 → Alpha) | Warm build, ms | Executable, bytes | Execution, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Integer vector | 457.09 → 543.79 (+19.82%) | 244.31 → 272.29 (+12.40%) | 17,000 → 25,264 (+48.61%) | 4.463 → 4.611 (+3.01%) |
+| Heap-text vector | 547.06 → 1,345.46 (+146.41%) | 245.47 → 272.49 (+11.23%) | 27,296 → 116,072 (+325.23%) | 12.132 → 12.130 (+0.29%) |
+| Long-text map | 587.34 → 1,398.85 (+135.82%) | 244.82 → 276.75 (+12.68%) | 31,672 → 120,928 (+281.81%) | 9.128 → 9.418 (+3.41%) |
+
+The compact append optimization recovered the material vector
+throughput regression. The final package measured 5.767 ns per
+element for plain vectors (+2.90% against the historical plain arm)
+and 5.627 ns for nullable vectors (+0.42% against the prior elided
+arm and −6.25% against the checked arm). Both loops inline append.
+Each arm made one allocation. The isolated presence checks measured
+1.428 ns with an explicit flag and 1.430 ns with the reserved value.
+
+All six workload allocation probes left zero live blocks. Integer and
+heap-text vectors retained their respective counts of 1 and 450,002.
+Long-text map allocations rose from 300,008 to 300,009. The focused
+allocation trace on the prior Alpha pin located the extra 27-byte
+heap-string request in setup. The selected profile retains embedded
+canonical text. The earlier opt-in archive demonstrated a separate way
+to reduce the cold-build and size cost. The remaining measured
+regressions are recorded under the user's Alpha acceptance for
+material costs that survive optimization.
+
+The final matched summary SHA-256 is
+`24c6b8befcd6fd2f8032a1c1e96a53436764dc820556ed8662aebe383fbbf890`.
+The benchmark evidence manifest SHA-256 is
+`e0d4589d1a01190448e68098f521f06f863d8c035d4514526eb5dd05f2ddcf97`.
+The functional evidence manifest SHA-256 is
+`495cef1cdae72d3354927874831bbd464a4533c6d0e0433058c5bb34cca45f48`.
+[Sealed benchmark evidence](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/vector-inlinehint-prototype/qualification-final/evidence/packaged-performance)
+· [Independent workload calculation](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/final-555d-text-performance.json)
+· [Independent vector calculation](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/final-555d-vector-performance.json)
