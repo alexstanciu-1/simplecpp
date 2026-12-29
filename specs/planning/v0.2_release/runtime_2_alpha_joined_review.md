@@ -1212,6 +1212,45 @@ The unchanged published MySQLi streaming fixture now passes in native,
 installed Debug and installed Release against the existing streaming pin.
 [Boxed conversion qualification](runtime_2_boxed_implicit_extraction.md)
 
+Through `525b97ea2`, the installed numeric stage uses verified unsigned
+word storage for `uint64` buffer and vector elements and for ordered hash
+keys and values. The published opaque-word fixture retains two distinct
+values above the signed limit across generic delivery, copying, removal,
+and reinsertion. Its expected output and 15 published arithmetic cases pass
+in Debug and Release with both stock and packed-history SDKs. The same run
+checks five narrow widths, text keys, module demand, and rejection of opaque
+arithmetic and `Integer` binding. A failed warm edit preserves the executable
+and manifest. Restoring the source reproduces the binary and matches a fresh
+build; the warmed manifest refreshes its input and inventory digests. The
+local native profile denies the full fixture at `vector<uint64>`. The full
+published numeric matrix remains open.
+[Numeric qualification](../../../runtime_2/qualification/numeric_transport/check.py)
+
+On `2bb61f977`, a relocated SDK qualifies sparse source selection after the
+publisher and seed are removed. A valid ordinary detached archive works as a
+path dependency and is denied at the sparse runtime alias. Debug and Release
+retain the prior executable and LLVM manifest, and source recovery reproduces
+both. The missing detached provider binding and required layout facts are
+recorded in the [sparse provider notes](../runtime_2_checked_sparse_cursors.md).
+
+On `ed0db2316`, ordinary installed LLVM 2 republication preserves pipe output
+order across a detached echo archive and relay. The pre-dispatch generation
+still links and can reorder output. Rebuild and distribute external legacy
+producers and their pinned relays through the qualified procedure. Incompatible
+and damaged inputs preserve the prior warm executable and recover with the
+exact prior package. [I/O republication evidence](runtime_2_r05_wide_queue.md#legacy-echo-archive-republication)
+
+The wrapped JSON array with shared records succeeds in installed Debug and
+Release. When decoding the third child fails, the first two children retire
+in reverse order and the destination retains its prior owner. The local
+preview PHS compiler denies the wrapped field. A callback linked to the
+preview native decoder supplies the matched lifetime and diagnostic trace.
+The focused installed probe reports zero live allocations after all 54
+allocation denials. Both launchers require a concrete record at the root of
+`json_decode_as<T>`. Inline elements with authored cleanup remain unqualified;
+the published path supplies no lifetime oracle for transferring or copying a
+completed inline element into its vector.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

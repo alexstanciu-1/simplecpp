@@ -37,6 +37,14 @@ rejections never count as successful executions. Inventory references include
 guards and annotations. Missing explicit mentions can still use a shared path.
 Use the separate integrated runner for sanitizers, libraries and incremental tests.
 
+The numeric transport check replays the cross-unit preview scalar fixture,
+five narrow-width arithmetic cases, and opaque `uint64` storage through the
+installed launcher. Use a staged SDK with target metadata and canonical text.
+
+```bash
+python3 -B "$q/numeric_transport/check.py" "$stage" "$work/numeric-transport"
+```
+
 Run the checked and numbered regex check in a fresh stage with canonical text
 published and the local PCRE2-8 development archive available. It publishes
 the provider, checks both ordinary launcher profiles and verifies recovery
