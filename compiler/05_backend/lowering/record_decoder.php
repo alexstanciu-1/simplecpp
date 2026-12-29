@@ -50,7 +50,7 @@ final class lowered_decode_field
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
 		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner,
 		public private(set) ?string $projection = null, public private(set) ?lowered_decode_buffer $buffer = null,
-		public private(set) ?string $bulk_reader = null)
+		public private(set) ?string $bulk_reader = null, public private(set) ?ast_collection_expression $sequence_default = null)
 	{
 		$this->name = $name;
 		$this->storage = $storage;
@@ -153,8 +153,11 @@ final class Record_Decode_Publication
 			} elseif ($reader === null || (!$list && !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true))) {
 				Scalar_Lowering::unsupported($field);
 			}
-			$default = null;
-			if (($initializer = $field->initializer) !== null
+			$default = $sequence_default = null;
+			$initializer = $field->initializer;
+			if ($immediate && $list && $initializer instanceof ast_collection_expression && $initializer->record_call !== null) {
+				$sequence_default = $initializer;
+			} elseif ($initializer !== null
 				&& !($nullable_owner && $initializer->type_def() === type_null::instance())) {
 				if ($initializer instanceof ast_string_expression && $field->conversion === value_conversion::identity) {
 					$default = $initializer->bytes();
@@ -176,7 +179,7 @@ final class Record_Decode_Publication
 			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
 				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer,
-				$contract?->sequences[$input::class] ?? null);
+				$contract?->sequences[$input::class] ?? null, $sequence_default);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}

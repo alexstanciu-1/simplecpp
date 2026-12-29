@@ -6518,13 +6518,22 @@ final class Preparation
 		return in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
 	}
 
+	/** Select the typed reader for an installed vector with a prepared construction default. */
+	private static function nominal_json_vector_default(ast_instance_field $field): bool
+	{
+		$initializer = $field->initializer;
+		$input = $field->storage_type();
+		return $initializer instanceof ast_collection_expression && $initializer->record_call !== null
+			&& (self::nominal_json_vector($input) || library_collection::authored($input)?->name === 'vector<bool_t>');
+	}
+
 	/** Identify records whose ownership or nested fields require tree decoding. */
 	private static function needs_json_tree(ast_record_declaration $record): bool
 	{
 		return $record->kind === record_kind::class_type || $record->method('__destruct') !== null || ($record->data_constructor !== null
 			&& array_any($record->data_constructor->parameters, static function ($field): bool {
 				$input = $field->storage_type();
-				return $input instanceof shared_record_type_definition
+				return self::nominal_json_vector_default($field) || $input instanceof shared_record_type_definition
 					|| ($input instanceof record_type_definition && !self::nominal_json_vector($input));
 			}));
 	}
@@ -6568,9 +6577,10 @@ final class Preparation
 			$input = $field->storage_type();
 			$list = $lists[$input->name] ?? null;
 			$leaf = $list?->element ?? $input;
-			if ($can_stream && $list !== null && $leaf === type_bool::instance() && $field->initializer === null
-				&& library_collection::authored($input)?->name === 'vector<bool_t>') {
-				// The typed step reader checks each Boolean before appending it to the staged vector.
+			if ($can_stream && $list !== null && (self::nominal_json_vector_default($field)
+				|| ($leaf === type_bool::instance() && $field->initializer === null
+					&& library_collection::authored($input)?->name === 'vector<bool_t>'))) {
+				// The typed reader checks each element and constructs explicit defaults for omitted fields.
 				$immediate = true;
 				continue;
 			}

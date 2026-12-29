@@ -94,7 +94,7 @@ trait Lowered_Json_Record_Steps
 			if (!$field->sequence && $field->reader !== null && $field->reader !== 'read_string') {
 				$this->function->store($values[$field->name], (int)($field->default ?? 0));
 			}
-			if ($field->required || (!$field->sequence && $field->reader === null && $input instanceof record_type_definition)) {
+			if ($field->required || $field->sequence_default !== null || (!$field->sequence && $field->reader === null && $input instanceof record_type_definition)) {
 				$seen[$index] = $this->function->place();
 				$this->function->store($seen[$index], 0);
 			}
@@ -123,7 +123,9 @@ trait Lowered_Json_Record_Steps
 		foreach ($seen as $ordinal => $test) {
 			$field = $schema->fields[$ordinal];
 			$this->short_selection($this->function->load($test), null, function () use ($source, $steps, $reader, $field, $inputs, $ordinal, $values, $error, $exit) {
-				if (!$field->required) {
+				if ($field->sequence_default !== null) {
+					$this->initialize_record_value($values[$field->name], $field->sequence_default);
+				} elseif (!$field->required) {
 					$slot = $values[$field->name];
 					$this->initialize_fields($slot instanceof lowered_optional_record ? $slot->payload : $slot, $inputs[$ordinal], []);
 					if ($slot instanceof lowered_optional_record) $this->function->store($slot->present, 1);
