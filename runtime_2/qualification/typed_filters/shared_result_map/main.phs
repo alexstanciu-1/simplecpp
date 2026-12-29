@@ -1,0 +1,41 @@
+if (cli_argc() > 1) {
+    $prior vector<MappedOwner> = [new MappedOwner(90)];
+    $watch = weak($prior[0]);
+    $words vector<int> = [1,2,3,4,5,6,7,8,9,10,11];
+    echo 'arm|';
+    try {
+        $prior = collection_map($words, mapped_owner(...));
+        echo 'commit|';
+    } finally {
+        echo 'state:', count($prior), ':', $prior[0]->n, ':', has_selected_owner($prior, $watch), '|';
+    }
+    return 0;
+}
+
+$empty vector<int>;
+if (count(sequence_map($empty, mapped_owner(...))) !== 0) { return 1; }
+$output = sequence_map(source_words(), mapped_owner(...));
+if (count($output) !== 3 || $output[0]->n !== 7 || $output[1]->n !== 0 || $output[2]->n !== 9) { return 2; }
+$watch = weak($output[0]);
+$second = weak($output[1]);
+$last = weak($output[2]);
+echo 'dense|';
+
+$other = collection_map(source_words(), MappedOwner::from_word(...));
+if (count($other) !== 3 || $other[0]->n !== 7 || $other[1]->n !== 0 || $other[2]->n !== 9 || $other[0] === $output[0]) { return 3; }
+$other->clear();
+if (!has_selected_owner($output, $watch)) { return 4; }
+echo 'fresh|';
+
+try {
+    $input vector<int> = [2,3,-4,5];
+    $output = collection_map($input, mapped_owner(...));
+    return 5;
+} catch (Exception $error) {
+    if ($error->get_message() !== 'mapped owner failed' || !has_selected_owner($output, $watch)
+        || count($output) !== 3 || $output[1]->n !== 0 || $output[2]->n !== 9) { return 6; }
+    echo 'preserved|';
+}
+$output->clear();
+if (lock($watch) !== null || lock($second) !== null || lock($last) !== null) { return 7; }
+echo 'expired|';
