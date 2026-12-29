@@ -1685,13 +1685,20 @@ final class Authored_Roles
 				const_reference_mask: 1, parameter_names: ['string'], synchronous_reader: true);
 			$operations['php:func:str_decrement'] = [$source, $decrement];
 		}
+		$html = $roles['php:func:htmlspecialchars'];
+		$has_html = array_any($html, static fn($name) => isset($package->exports['func:fields\\' . $name]));
+		if ($has_html) {
+			$source = new runtime_function('htmlspecialchars', [$text, $word, type_nullable_string::instance(), type_bool::instance()],
+				$text, 'fields.htmlspecialchars', '', required_parameters: 1, const_reference_mask: 5, synchronous_reader: true);
+			$operations['php:func:htmlspecialchars'] = [$source, $html];
+		}
 		$invalid = new \RuntimeException('Incompatible Runtime 2 fields exports');
 		$services = $package->services ?? [];
 		// Ordinary exports remain available through an explicit package import. Only the fixed table grants roles.
 		if ($package->records || array_any($package->exports, static fn($export) => !$export instanceof library_function)
 			|| !isset($package->providers['collections'])
 			|| !in_array('canonical-string', $services, true)
-			|| in_array('authored-root-throw', $services, true) !== ($decrement_export instanceof library_function)
+			|| in_array('authored-root-throw', $services, true) !== ($decrement_export instanceof library_function || $has_html)
 			|| ($decrement_export instanceof library_function && $decrement_export->parameter_names !== ['string'])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $key => [$source, $names]) {

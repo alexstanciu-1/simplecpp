@@ -37,7 +37,7 @@ try {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
 		$session->authorize_field_failures($session->entry->sources['fields.phs']);
-		$session->authorize_field_decrement($session->entry->sources['roles.phs']);
+		$session->authorize_field_value_error($session->entry->sources['roles.phs']);
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));

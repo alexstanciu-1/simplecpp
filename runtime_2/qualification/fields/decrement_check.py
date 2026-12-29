@@ -77,9 +77,9 @@ def qualify(stage, work, *preview):
     private = work / 'private'
     private.mkdir()
     write_json(private / 'module.json', dict(name='private_check', sources=['main.phs']))
-    (private / 'main.phs').write_text('throw runtime_fields_decrement_error("private");\n')
+    (private / 'main.phs').write_text('throw runtime_fields_value_error("private");\n')
     denial = run(launcher, 'build', private, code=1)
-    assert b'Unknown function: runtime_fields_decrement_error' in denial.stderr, denial
+    assert b'Unknown function: runtime_fields_value_error' in denial.stderr, denial
     for executable in preview:
         check_runtime(executable)
     print(f'PHP str_decrement passed on fields {pin} in Debug and Release.')
