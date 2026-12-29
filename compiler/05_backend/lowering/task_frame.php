@@ -12,6 +12,8 @@ final class lowered_task_frame_plan
 	public private(set) array $places = [];
 	/** @var array<int,string> */
 	public private(set) array $owned_inputs = [];
+	/** @var array<int,array{fields:array<int,string>,bytes:int}> */
+	public private(set) array $buffer_inputs = [];
 	/** @var array<string,lowered_projection> */
 	public private(set) array $projections = [];
 	/** @var array<int,array{resume:int,child:?int,cleanup:list<lowered_cleanup_local>}> */
@@ -33,14 +35,16 @@ final class lowered_task_frame_plan
 			['kind' => 'i32', 'offset' => 52, 'role' => 'active_cleanup'],
 		];
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
-		$vector_inputs = [];
+		$buffer_records = [];
 		foreach ($body->signature->inputs as $index => $mode) {
 			$type = $body->signature->parameter_types[$index] ?? null;
 			$record = $body->layouts[$type] ?? null;
-			if ($mode === 'snapshot' && $record?->managed_value && $record->physical_fields() === ['items' => ['i64', 32, 0]]) {
-				$this->places["p$index"] = $this->add_slot($type, 'owned_input', compact_buffer::bytes('i64'));
-				$this->owned_inputs[$index] = 'vector_int64';
-				$vector_inputs[$type] = true;
+			if ($mode === 'snapshot' && $record?->managed_value && ($fields = self::collection_fields($record)) !== []) {
+				$bytes = array_sum(array_map(compact_buffer::bytes(...), $fields));
+				$this->places["p$index"] = $this->add_slot($type, 'owned_input', $bytes);
+				$this->owned_inputs[$index] = 'buffer_record';
+				$this->buffer_inputs[$index] = ['fields' => $fields, 'bytes' => $bytes];
+				$buffer_records[$type] = $this->buffer_inputs[$index];
 				continue;
 			}
 			if ($mode !== ($type === 'nullable_string' ? 'snapshot' : 'value'))
@@ -65,8 +69,8 @@ final class lowered_task_frame_plan
 		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
-			if (isset($vector_inputs[$place->type])) {
-				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', compact_buffer::bytes('i64'));
+			if (isset($buffer_records[$place->type])) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', $buffer_records[$place->type]['bytes']);
 				continue;
 			}
 			if (isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$place->type])) {
@@ -101,8 +105,7 @@ final class lowered_task_frame_plan
 			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);
 		}
 		foreach ($body->instructions as $step) {
-			if ($step instanceof lowered_projection && isset($vector_inputs[$step->base->type], $this->places[$step->base->name])
-				&& $step->index === 0) {
+			if ($step instanceof lowered_projection && isset($buffer_records[$step->base->type]['fields'][$step->index], $this->places[$step->base->name])) {
 				// Recompute the inline buffer address on each activation and on cancellation.
 				$this->projections[$step->result->name] = $step;
 			}
@@ -117,6 +120,19 @@ final class lowered_task_frame_plan
 			];
 		}
 		$this->size = ($this->size + self::ALIGNMENT - 1) & -self::ALIGNMENT;
+	}
+
+	/** The installed vector and hash layouts use only complete compact buffer owners.
+	 * @return array<int,string> Buffer provider by physical field index.
+	 */
+	private static function collection_fields(lowered_layout $record): array
+	{
+		return match ($record->physical_fields()) {
+			['items' => ['i64', 32, 0]] => ['i64'],
+			['keys' => ['i64', 32, 0], 'values' => ['string', 32, 0],
+				'hashes' => ['i64', 32, 0], 'buckets' => ['i64', 32, 0]] => ['i64', 'string', 'i64', 'i64'],
+			default => [],
+		};
 	}
 
 	private function add_nullable_slot(string $kind, string $role, ?lowered_layout $layout): int

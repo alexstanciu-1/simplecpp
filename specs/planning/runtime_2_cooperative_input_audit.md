@@ -210,3 +210,34 @@ input without application C++ or fallback.
 python3 -B runtime_2/qualification/authored_scheduler/check_string_enum_inputs.py \
   "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
 ```
+
+## Owned integer-keyed text hash
+
+Joined baseline `e97ab17f2` rejects the installed `hash<string,int>`
+application at the general async parameter gate. The corrected preparation
+admits the verified nominal application through its ordinary by-value
+snapshot. The typed frame plan validates the four compact buffer owners
+and reuses their exact 64-byte layout. The snapshot stays caller-owned
+until frame allocation succeeds. The frame retires its owners in reverse
+field order, including their initialized text values. The same plan handles
+vector capture and recomputes relay staging addresses after suspension.
+
+The cross-unit fixture matches both native previews and installed LLVM 2
+Debug and Release. Ten ordinary cases per mode cover direct and relayed
+capture, later caller mutation and rebinding, prelaunch failure, frame-local
+growth from two to 42 entries, and a suspending finalizer that may replace
+the result. Counted NUL and present-empty text survive the initial snapshot.
+Eight injected wait failures per installed mode preserve the prior
+destination and leave zero counted live allocations. The direct and relayed
+allocation sweeps exercise 24 and 30 denials per installed mode, including
+root and child allocation, staged copies and hash growth. All end with zero
+counted live allocations. The 17 direct and 23 relayed denials that reach
+the caller's finalizer preserve the prior result and caller hash for that
+phase. LLVM verification covers transfer after allocation, field reset and
+retirement, and ordinary installed LLVM inputs without application C++.
+The existing owned integer vector qualifier remains green in both modes.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_hash_inputs.py \
+  "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
+```

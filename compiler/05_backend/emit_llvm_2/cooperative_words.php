@@ -102,14 +102,14 @@ IR;
 					. "  call void $ops.deliver(ptr %capture.$index, ptr %p$index)\n";
 				continue;
 			}
-			if ($kind === 'string' || $kind === 'vector_int64') {
+			if ($kind === 'string' || $kind === 'buffer_record') {
 				$slot = $plan->places["p$index"];
-				$key = $kind === 'vector_int64' ? 'i64' : $this->text_key();
-				$ops = $this->buffer_ops($key);
-				$bytes = compact_buffer::bytes($key);
+				$bytes = $kind === 'string' ? compact_buffer::bytes($this->text_key()) : $plan->buffer_inputs[$index]['bytes'];
 				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
 					. "  call void @llvm.memcpy.p0.p0.i64(ptr %capture.$index, ptr %p$index, i64 $bytes, i1 false)\n"
-					. "  call void $ops.init(ptr %p$index)\n";
+					. ($kind === 'string'
+						? '  call void ' . $this->text_ops() . ".init(ptr %p$index)\n"
+						: $this->word_frame_buffer_fields($index, false));
 				continue;
 			}
 			$slot = $plan->places["capture.$index"];
@@ -186,10 +186,11 @@ IR;
 		foreach (array_reverse($this->function->task_frame->owned_inputs, true) as $index => $kind) {
 			if (in_array($kind, ['shared', 'unique', 'weak'], true)) {
 				$inputs .= $this->reset_owner("%p$index", "%release.input.$index", weak: $kind === 'weak');
+			} elseif ($kind === 'buffer_record') {
+				$inputs .= $this->word_frame_buffer_fields($index, true);
 			} else {
 				$ops = match ($kind) {
 					'nullable_string' => $this->nullable_ops($kind),
-					'vector_int64' => $this->buffer_ops('i64'),
 					'string' => $this->text_ops(),
 				};
 				$inputs .= "  call void $ops.drop(ptr %p$index)\n";
@@ -200,6 +201,24 @@ IR;
 			. "  %failure = load i64, ptr %terminal\n"
 			. $this->discard('%failure')
 			. "  call void @scpp_r2_word_free(ptr %frame)\n  ret void\n}\n";
+	}
+
+	/** Initialize moved-from fields or retire frame-owned fields in reverse declaration order. */
+	private function word_frame_buffer_fields(int $index, bool $retire): string
+	{
+		$fields = $this->function->task_frame->buffer_inputs[$index]['fields'];
+		$record = $this->record_type($this->records[$this->function->signature->parameter_types[$index]]);
+		$operation = $retire ? 'drop' : 'init';
+		$text = '';
+		foreach ($retire ? array_reverse($fields, true) : $fields as $field => $key) {
+			$place = "%p$index";
+			if ($field !== 0) {
+				$place = "%capture.$index.field.$field";
+				$text .= "  $place = getelementptr $record, ptr %p$index, i32 0, i32 $field\n";
+			}
+			$text .= '  call void ' . $this->buffer_ops($key) . ".$operation(ptr $place)\n";
+		}
+		return $text;
 	}
 
 	private function word_frame_suspend(scalar_instruction $step, string $schedule): string
