@@ -127,7 +127,7 @@ final class Physical_Storage
 			&& $type->element_type === type_nullable_string::instance();
 	}
 
-	/** Scalar and inline integer record arms share a word-aligned payload after the tag.
+	/** Scalar and inline signed-word record arms share a word-aligned payload after the tag.
 	 * @return array{int,int}|null
 	 */
 	public static function scalar_union_overlay(record_type_definition $type): ?array
@@ -136,16 +136,18 @@ final class Physical_Storage
 		if (!$record->is_restricted_union || !$type->supports_inline_layout() || $type->base() !== null
 			|| $type->polymorphic() || $record->methods !== [] || !$record->fields) return null;
 		$bytes = 8;
-		$geometry = null;
 		foreach ($record->fields as $field) {
 			$arm = $field->type_def();
 			if ($arm === type_bool::instance() || type_registry::is_numeric_scalar($arm)) continue;
 			if (!$arm instanceof record_type_definition || !$arm->supports_inline_layout() || $arm->base() !== null
 				|| $arm->declaration->kind !== record_kind::structure || $arm->declaration->is_restricted_union
 				|| $arm->polymorphic() || $arm->declaration->methods !== [] || !$arm->declaration->fields
-				|| !array_all($arm->declaration->fields, static fn(ast_instance_field $member): bool => $member->type_def() === type_int64::instance())) return null;
-			$layout = ($geometry ??= new self())->record($arm);
+				|| !array_all($arm->declaration->fields, static fn(ast_instance_field $member): bool =>
+					in_array($member->type_def(), [type_int64::instance(), type_int16::instance()], true))) return null;
+			$offsets = [];
+			$layout = (new self())->record($arm, $offsets);
 			if ($layout === null || $layout[1] !== 8 || $layout[0] > Generic_Capabilities::FRAME_BYTES - 8) return null;
+			if (array_values($offsets) !== range(0, $layout[0] - 8, 8)) return null;
 			$bytes = max($bytes, $layout[0]);
 		}
 		return [8 + (($bytes + 7) & -8), 8];

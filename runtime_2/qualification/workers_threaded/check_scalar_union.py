@@ -75,6 +75,7 @@ EXPECTED = {
         (1, b'24:8:8|20:40|99', b'Overlapping read and write segments\n'),
     ),
 }
+EXPECTED['mixed_width_union'] = EXPECTED['multiword_union']
 
 
 def qualify(sdk, work, pin, checkout, archive, clang):
@@ -83,6 +84,10 @@ def qualify(sdk, work, pin, checkout, archive, clang):
     for name, directory in (('storage', 'scalar_union_storage'), ('hash_grants', 'scalar_union_hash'),
                             ('multiword_union', 'multiword_union')):
         cases[name] = {source.name: source.read_text() for source in sorted((FIXTURE / directory).glob('*.phs'))}
+    mixed_width = cases['multiword_union'].copy()
+    mixed_width['row.phs'] = mixed_width['row.phs'].replace('public int $left;', 'public int16 $left;')
+    mixed_width['main.phs'] = mixed_width['main.phs'].replace('$pair->left = 7;', '$pair->left = (int16)7;')
+    cases['mixed_width_union'] = mixed_width
     for name, sources in cases.items():
         app = work / name
         manifest = write_fixture(app, sources)
@@ -95,11 +100,14 @@ def qualify(sdk, work, pin, checkout, archive, clang):
             generated = app / '.scpp' / mode / 'compiler/generated'
             ir = b'\n'.join(filename.read_bytes() for filename in generated.glob('*.ll'))
             record = b'Reading' if name == 'hash_grants' else b'Row'
-            overlay_words = 2 if name == 'multiword_union' else 1
+            multiword = name in ('multiword_union', 'mixed_width_union')
+            overlay_words = 2 if multiword else 1
             stride = (overlay_words + 1) * 8
             assert b'%%r_%s = type { i64, [%d x i64] }' % (record, overlay_words) in ir
             assert b'@physical.trivial.%d.8 = private constant %%physical {i64 %d, i64 8,' % (stride, stride) in ir
-            if name in ('grants', 'multiword_union'):
+            if multiword:
+                assert b'%r_Pair = type { i64, i64 }' in ir
+            if name == 'grants' or multiword:
                 assert b'getelementptr %r_Row, ptr %data, i64 %offset' in ir
             for wait in ('active', 'sleep'):
                 for argc, expected in enumerate(EXPECTED[name]):
