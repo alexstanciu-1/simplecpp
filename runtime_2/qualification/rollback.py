@@ -65,7 +65,7 @@ define internal void @report_heap() {
 '''
 
 
-def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None, *, after_globals=False):
+def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None, *, after_globals=False, link_inputs=()):
     units = []
     entries = 0
     application_units = sorted((path/'gen').glob('llvm-*.ll'))
@@ -103,7 +103,7 @@ def compile_probe(path, dest, sanitize, provider_units=(), subject_argument=None
     wrapper.write_text(driver)
     exe = dest/'test'
     flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
-    subprocess.run(['clang','-Wno-override-module','-O1',*flags,*units,wrapper,'-o',exe],check=True)
+    subprocess.run(['clang','-Wno-override-module','-O1',*flags,*units,wrapper,*link_inputs,'-o',exe],check=True)
     return exe
 
 

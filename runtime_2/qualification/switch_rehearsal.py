@@ -74,11 +74,11 @@ def project(app):
     write_json(app / 'module.json', dict(name='switch-rehearsal', entry='main.phs', sources=SOURCES))
 
 
-def snapshot(app, profile):
+def snapshot(app, profile, *, executable=None):
     work = app / '.scpp' / profile / 'compiler'
     generated = work / 'generated'
     native = work / 'native'
-    binary = app / 'build' / profile / app.name
+    binary = executable if executable is not None else app / 'build' / profile / app.name
     units = sorted(generated.glob('*.ll'))
     objects = sorted(native.glob('llvm-objects/*.o'))
     assert units and objects, work

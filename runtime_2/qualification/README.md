@@ -303,3 +303,45 @@ separate libc-only link plans.
 ```bash
 python3 -B "$q/process_peak_rss/check.py" "$site" "$work/peak-rss"
 ```
+
+### E01 installed edit and allocation evidence
+
+First seal the ordinary E01 replay from the same product commit and the
+original Core and Wide stages. A partial exit is expected from this
+source-only route. Check that the selected E01 observations match, and keep
+its `report.json`, `report.sha256`, and build tree.
+
+```bash
+python3 -B "$q/support_replay.py" "$work/e01-original" \
+  --core "$core" --wide "$wide" --revision "$revision" --row E01
+```
+
+Record the replay SHA-256 separately and pass it with the original Core stage.
+Use a fresh output directory outside both trees.
+
+```bash
+python3 -B "$q/e01_qualification.py" "$work/e01-controls" \
+  --core "$core" --revision "$revision" --replay "$work/e01-original/report.json" \
+  --replay-sha256 "$replay_sha256"
+```
+
+The companion receipt distinguishes original source observations, the fixed,
+identity, retirement and cross-source budget edit checks, and instrumented
+copy and allocation checks. A failed warm edit compares bytes and mtimes of
+the ordinary executable, generated LLVM, native objects and build receipts.
+After correction, restored and fresh products are compared separately.
+
+The sanitizer check verifies the emitted LLVM, copies its units, and relinks
+with the same verified installed archive inputs. The archives remain ordinary
+unmodified link inputs. AddressSanitizer, UndefinedBehaviorSanitizer and leak
+checking run by default. The counter checks reached denials and zero
+outstanding allocations, and the focused vector assignment checks the prior
+destination when either of the final two acquisitions fails.
+
+Use `--case managed --mode debug --warm-group identity --sample` for a small
+local replay. If LeakSanitizer cannot attach on the host, the default invocation
+records `leak-check-unavailable`. An explicit `--no-leak-check` runs the other
+checks and retains partial status. The companion's `complete` field applies to
+its full selection. Preview provider corruption and other provider-specific
+declaration and code-shape oracles still have their own original replay. The
+ordinary support row is not promoted by a companion receipt.
