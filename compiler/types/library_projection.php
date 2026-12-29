@@ -13,6 +13,7 @@ final class library_projection_export
 	}
 }
 
+/** Derive and verify the closed nominal shape of a detached readonly projection. */
 final class Library_Projection
 {
 	public const string STORAGE = 'inline-readonly-projection-v1';
@@ -119,7 +120,11 @@ final class Library_Projection
 			'size'=>$geometry['size'], 'alignment'=>$geometry['alignment'], 'fields'=>$fields];
 	}
 
-	/** Only an ordered Seen/Value cell may carry the qualified nullable payloads. */
+	/** Only an ordered Seen/Value cell may carry the qualified nullable payloads.
+	 * @param array<string,array> $records
+	 * @param array<string,bool> $active
+	 * @return array{array,string}
+	 */
 	private static function presence_field(ast_record_declaration $record, ast_instance_field $field, nullable_type_definition $type,
 		string $module, string $collections, array &$records, array &$active): array
 	{

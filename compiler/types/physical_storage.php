@@ -11,9 +11,13 @@ final class Physical_Storage
 	/** PROPERTIES */
 	/** @var array<int,array{int,int}> Settled children within this query only. */
 	private array $records = [];
+	private bool $projection;
 
-	private function __construct(private bool $projection = false)
+	/** CONSTRUCTOR */
+	/** A published projection uses the target's reserved nullable-text field. */
+	private function __construct(bool $projection = false)
 	{
+		$this->projection = $projection;
 	}
 
 	/** METHODS */
