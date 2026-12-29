@@ -1,0 +1,64 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "mysql", 0, $cli[1]);
+$created = $db->query("CREATE TEMPORARY TABLE scpp_bulk (owner BIGINT PRIMARY KEY, amount DECIMAL(20,4), payload VARBINARY(256), weight DOUBLE) ENGINE=InnoDB");
+if ($db->errno !== 0 || is_success($created)) { return 61; }
+$insert mysqli_stmt = $db->prepare("INSERT INTO scpp_bulk VALUES (?,?,?,?)");
+$batch = new mysqli_batch();
+if ($insert->execute_batch($batch) || $insert->errno !== 1 || $insert->error !== "batch column count must match statement parameters") { return 62; }
+$owners vector<int> = [31,17,29];
+$amounts vector<string> = ["1234567890123456.7890","-0.0123","0"];
+$payloads vector<string> = ["a\0" . chr(255),"unused",""];
+$weights vector<float> = [1.25,2.5,-4.75];
+$alias = $batch;
+if (!$batch->add_ints($owners) || $insert->execute_batch($batch) || $insert->errno !== 1
+    || !$alias->add_strings($amounts) || !$batch->add_blobs($payloads) || !$alias->add_floats($weights)
+    || !$batch->set_null(2,1) || !$batch->set_null(3,1)) { return 63; }
+$owners->clear();
+$amounts[0] = "5";
+$payloads[0] = "different";
+$weights[2] = 0.0;
+if (!$db->begin_transaction()) { return 64; }
+$duplicate = $db->query("INSERT INTO scpp_bulk(owner) VALUES (17)");
+if ($db->errno !== 0 || is_success($duplicate)) { return 65; }
+if ($insert->execute_batch($batch) || $insert->errno !== 1062 || $db->errno !== 0 || $db->transaction_status()->available
+    || !$db->rollback()) { return 66; }
+if (!$db->begin_transaction() || !db_execute_batch($insert,$alias) || $insert->errno !== 0 || $insert->affected_rows !== 3
+    || $db->affected_rows !== 3 || !$db->transaction_status()->available || !$db->transaction_status()->in_transaction
+    || !$db->commit()) { return 67; }
+$alias->clear();
+$layout = new mysqli_layout("issd");
+$bulk mysqli_cursor = $db->open_typed_cursor("SELECT owner,CAST(amount AS CHAR),payload,weight FROM scpp_bulk ORDER BY owner", $layout);
+if ($bulk->advance() !== 1 || $bulk->get_int(0) !== 17 || $bulk->get_string(1) !== "-0.0123"
+    || !$bulk->is_null(2) || !$bulk->is_null(3)) { return 68; }
+if ($bulk->advance() !== 1 || $bulk->get_int(0) !== 29 || $bulk->is_null(2) || $bulk->get_string(2) !== ""
+    || $bulk->get_float(3) !== -4.75) { return 69; }
+if ($bulk->advance() !== 1 || $bulk->get_int(0) !== 31 || $bulk->get_string(1) !== "1234567890123456.7890"
+    || $bulk->get_string(2) !== ("a\0" . chr(255)) || $bulk->get_float(3) !== 1.25 || $bulk->advance() !== 0) { return 70; }
+
+$owners = [41];
+$amounts = ["5"];
+$payloads = ["row"];
+$weights = [-1.25];
+if (!$alias->add_ints($owners) || !$alias->add_strings($amounts) || !$alias->add_blobs($payloads)
+    || !$alias->add_floats($weights) || !$insert->execute_batch_row($batch,0) || $insert->affected_rows !== 1) { return 71; }
+$batch->clear();
+$single mysqli_cursor = $db->open_typed_cursor("SELECT owner,CAST(amount AS CHAR),payload,weight FROM scpp_bulk WHERE owner = 41",$layout);
+if ($single->advance() !== 1 || $single->get_int(0) !== 41 || $single->get_string(1) !== "5.0000"
+    || $single->get_string(2) !== "row" || $single->get_float(3) !== -1.25 || !$single->close()) { return 72; }
+echo "bulk|rollback|row|";
+
+$cached mysqli_stmt = $db->prepare("INSERT INTO scpp_bulk(owner) VALUES (?)");
+$id int = 78;
+if (!$cached->bind_param("i",$id)) { return 73; }
+$ids vector<int> = [81,82];
+if (!$batch->add_ints($ids) || !$cached->execute_batch($alias) || $cached->affected_rows !== 2) { return 74; }
+$id = 83;
+$alias->clear();
+if (!$cached->execute() || $cached->affected_rows !== 1) { return 75; }
+$ordinary mysqli_cursor = $db->open_typed_cursor("SELECT owner FROM scpp_bulk WHERE owner >= 80 ORDER BY owner",new mysqli_layout("i"));
+for ($i=81; $i<=83; ++$i) {
+    if ($ordinary->advance() !== 1 || $ordinary->get_int(0) !== $i) { return 76; }
+}
+if ($ordinary->advance() !== 0) { return 77; }
+$db->close();
+echo "scalar";

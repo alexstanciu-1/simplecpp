@@ -25,6 +25,10 @@ class MySqliBatchColumn {
         db_native_batch_stage($this->token, $row, $capture, $index);
     }
 
+    public function stage_bulk(int $capture, int $index): void {
+        db_native_batch_stage_bulk($this->token, $capture, $index);
+    }
+
     public function __destruct() { db_native_batch_column_drop($this->token); }
 }
 
@@ -90,6 +94,13 @@ class MySqliBatch {
         }
     }
 
+    public function stage_bulk(int $capture, int $columns): void {
+        for ($index = 0; $index < $columns; ++$index) {
+            $column = $this->columns[$index];
+            $column->stage_bulk($capture, $index);
+        }
+    }
+
     public function clear(): void {
         $this->columns->clear();
         $this->rows = 0;
@@ -142,4 +153,10 @@ export function db_batch_clear(const mysqli_batch &$batch): void {
 export function db_execute_batch_row(const mysqli_stmt &$stmt, const mysqli_batch &$batch, int $row): bool {
     $owner = mysqli_stmt::owner($stmt);
     return $owner !== null && $owner->execute_batch_row(mysqli_batch::owner($batch), $row);
+}
+
+
+export function db_execute_batch(const mysqli_stmt &$stmt, const mysqli_batch &$batch): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner !== null && $owner->execute_batch(mysqli_batch::owner($batch));
 }

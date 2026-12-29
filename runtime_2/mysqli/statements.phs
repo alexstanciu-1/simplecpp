@@ -105,10 +105,8 @@ class MySqliStatement {
     public function execute_batch_row(?MySqliBatch $batch, int $row): bool {
         $connection = $this->connection;
         if (!$this->ready() || $connection === null) { return false; }
-        $columns = $batch === null ? 0 : $batch->size();
-        if ($batch === null || $columns === 0 || $columns !== db_native_stmt_param_count($this->token)) {
-            return $this->fail(1, "batch column count must match statement parameters");
-        }
+        $columns = $this->batch_columns($batch);
+        if ($batch === null || $columns === 0) { return false; }
         if ($row < 0 || $row >= $batch->rows) { return $this->fail(1, "batch row out of range"); }
 
         $capture = db_native_batch_row_new($columns);
@@ -119,6 +117,42 @@ class MySqliStatement {
         } finally {
             db_native_bind_storage_drop($capture);
         }
+    }
+
+    public function execute_batch(?MySqliBatch $batch): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        $columns = $this->batch_columns($batch);
+        if ($batch === null || $columns === 0) { return false; }
+
+        $capture = db_native_batch_row_new($columns);
+        try {
+            $batch->stage_bulk($capture, $columns);
+            if (!$this->discard_rows($connection)) { return false; }
+            if (db_native_batch_array_size($this->token, $batch->rows) === 0) {
+                return $this->finish_execute($connection, 0);
+            }
+
+            $executed = 0;
+            $reset = 0;
+            try {
+                $executed = db_native_bound_execute($this->token, $capture);
+                if ($executed === 0) { $this->finish_execute($connection, 0); }
+            } finally {
+                $reset = db_native_batch_array_size($this->token, 0);
+            }
+            if ($reset === 0) { return $this->finish_execute($connection, 0); }
+            return $executed !== 0 && $this->finish_execute($connection, $executed);
+        } finally {
+            db_native_batch_bulk_drop($capture, $columns);
+        }
+    }
+
+    private function batch_columns(?MySqliBatch $batch): int {
+        $columns = $batch === null ? 0 : $batch->size();
+        if ($columns !== 0 && $columns === db_native_stmt_param_count($this->token)) { return $columns; }
+        $this->fail(1, "batch column count must match statement parameters");
+        return 0;
     }
 
     private function discard_rows(MySqliConnection $connection): bool {

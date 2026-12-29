@@ -833,11 +833,11 @@ final class Authored_Roles
 			ksort($records);
 			if (!in_array(Runtime_Requirements::MYSQLI_CURSOR, $package->services ?? [], true)) throw $invalid;
 		}
-		if ($count === 57) {
+		if ($count >= 57) {
 			$records['mysqli_batch'] = ['storage'=>Library_Opaque_Record::STORAGE];
 			ksort($records);
 		}
-		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47, 48, 49, 57], true)
+		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36, 46, 47, 48, 49, 57, 58], true)
 			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
 		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
 		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
@@ -909,7 +909,7 @@ final class Authored_Roles
 					aggregate_result_type_definition::of('result_or_false', $cursor), 7];
 			}
 		}
-		if ($count === 57) {
+		if ($count >= 57) {
 			$batch = Library_Opaque_Record::installed_type('mysqli_batch', $package->nominal_headers) ?? throw $invalid;
 			$truth = type_bool::instance();
 			$operations += [
@@ -922,6 +922,7 @@ final class Authored_Roles
 				'db_batch_clear'=>[[$batch], ['batch'], type_void::instance(), 1],
 				'db_execute_batch_row'=>[[$stmt, $batch, $word], ['stmt', 'batch', 'row'], $truth, 3],
 			];
+			if ($count === 58) $operations['db_execute_batch'] = [[$stmt, $batch], ['stmt', 'batch'], $truth, 3];
 		}
 		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {
 			$export = self::verified_export($package, $name, $inputs, $labels, $result, $reads, $invalid);

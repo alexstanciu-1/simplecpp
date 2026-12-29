@@ -798,6 +798,9 @@ final class type_availability
 			'batch_column_null'=>[[$word, $word], type_void::instance(), 0, 0],
 			'batch_row_new'=>[[$word], $word, 0, 0],
 			'batch_stage'=>[[$word, $word, $word, $word], type_void::instance(), 0, 0],
+			'batch_stage_bulk'=>[[$word, $word, $word], type_void::instance(), 0, 0],
+			'batch_bulk_drop'=>[[$word, $word], type_void::instance(), 0, 0],
+			'batch_array_size'=>[[$word, $word], $word, 0, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -847,7 +850,7 @@ final class type_availability
 			'mysqli_stmt' => match ($surface) {
 				'method' => match ($name) {
 					'execute', 'close', 'get_result', 'open_typed_cursor' => 'db_statement_' . $name,
-					'execute_batch_row' => 'db_execute_batch_row',
+					'execute_batch', 'execute_batch_row' => 'db_' . $name,
 					default => null,
 				},
 				'field' => match ($name) {

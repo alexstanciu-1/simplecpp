@@ -799,8 +799,9 @@ support prepared typed cursors after the caller releases the vector.
 The batch-row generation adds `mysqli_batch`, its typed column methods,
 `set_null` and `clear`, and `mysqli_stmt::execute_batch_row` with the
 matching general aliases. Columns retain snapshots of the input vectors.
-A selected row runs through ordinary prepared execution. Bulk
-`execute_batch` remains outstanding.
+A selected row runs through ordinary prepared execution. The bulk
+`execute_batch` role uses Connector/C array binding and restores scalar
+mode before releasing its temporary bind arrays.
 
 ## Public launcher proof
 

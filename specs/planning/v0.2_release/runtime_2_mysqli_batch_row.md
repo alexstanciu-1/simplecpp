@@ -56,5 +56,6 @@ Forced allocations in the column-copy path and the row descriptor
 path leave the previous batch and pending result usable, respectively.
 The column test counts release of the completed partial string copy.
 The previous ID-slice archive still runs its original fixture and denies
-batch construction. Packed boxed execution and the Connector/C
-`execute_batch` array-size and reset contract remain separate.
+batch construction. The [bulk follow-up](runtime_2_mysqli_batch_bulk.md)
+qualifies Connector/C array sizing and reset. Packed boxed execution
+remains separate.

@@ -1,0 +1,35 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "mysql", 0, $cli[2]);
+$created = $db->query("CREATE TEMPORARY TABLE scpp_bulk_fault (owner BIGINT PRIMARY KEY) ENGINE=InnoDB");
+if ($db->errno !== 0 || is_success($created)) { return 61; }
+$stmt mysqli_stmt = $db->prepare("INSERT INTO scpp_bulk_fault VALUES (?)");
+$id int = 29;
+$ids vector<int> = [17,19];
+$batch = new mysqli_batch();
+if (!$batch->add_ints($ids) || !$stmt->bind_param("i",$id)) { return 62; }
+$mode = $cli[1];
+try {
+    if ($stmt->execute_batch($batch)) { return 63; }
+    $expected int = 4901;
+    $message string = "forced array bind failure";
+    if ($mode === "execute") { $expected = 4902; $message = "forced array execute failure"; }
+    elseif ($mode === "bind-reset") { $expected = 4903; $message = "forced array reset reporting failure"; }
+    elseif ($mode === "enable") { $expected = 4904; $message = "forced array enable failure"; }
+    if ($stmt->errno !== $expected || $stmt->error !== $message || $db->errno !== 0 || $db->transaction_status()->available) {
+        return 64;
+    }
+    echo "diagnostic|";
+} finally {
+    if ($stmt->execute_batch($batch) && $stmt->errno === 0 && $stmt->affected_rows === 2) {
+        $batch->clear();
+        if ($stmt->execute() && $stmt->affected_rows === 1) {
+            $stored mysqli_cursor = $db->open_typed_cursor("SELECT owner FROM scpp_bulk_fault ORDER BY owner",new mysqli_layout("i"));
+            if ($stored->advance() === 1 && $stored->get_int(0) === 17
+                && $stored->advance() === 1 && $stored->get_int(0) === 19
+                && $stored->advance() === 1 && $stored->get_int(0) === 29 && $stored->advance() === 0) {
+                echo "retry|scalar";
+            }
+        }
+    }
+    $db->close();
+}

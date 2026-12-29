@@ -669,3 +669,54 @@ void scpp_mysqli_batch_stage(int64_t token, int64_t row, int64_t capture, int64_
     default: break;
     }
 }
+
+_Static_assert(_Generic(&mysql_stmt_attr_set, my_bool (*)(MYSQL_STMT *, enum enum_stmt_attr_type, const void *): 1, default: 0)
+    && STMT_ATTR_ARRAY_SIZE == 201 && STMT_INDICATOR_NONE == 0 && STMT_INDICATOR_NULL == 1,
+    "Connector/C array binding ABI");
+_Static_assert(sizeof(int64_t) == sizeof(double) && sizeof(void *) == sizeof(unsigned long), "Connector/C array cells");
+
+/* The capture owns the contiguous arrays, while their text pointers borrow the batch's snapshot. */
+int64_t scpp_mysqli_batch_stage_bulk(int64_t token, int64_t capture, int64_t index) {
+    const struct scpp_mysqli_batch_column *column = batch_column(token);
+    const size_t count = column->count;
+    const int text = batch_text(column);
+    const size_t stride = sizeof(int64_t) + (text ? sizeof(unsigned long) : 0);
+    if (count > SIZE_MAX / (stride + sizeof(char))) return 0;
+    void *storage = malloc(count * (stride + sizeof(char)));
+    if (!storage) return 0;
+
+    MYSQL_BIND *bind = &((MYSQL_BIND *)(uintptr_t)capture)[index];
+    bind->buffer = storage;
+    bind->buffer_type = column->type;
+    bind->u.indicator = (char *)storage + count * stride;
+    if (text) {
+        char **pointers = storage;
+        bind->length = (unsigned long *)(pointers + count);
+        bind->buffer_length = column->cells[0].length;
+        for (size_t row = 0; row < count; ++row) {
+            pointers[row] = column->cells[row].payload.text ? column->cells[row].payload.text : (char *)"";
+            bind->length[row] = column->cells[row].length;
+        }
+    } else if (column->type == MYSQL_TYPE_LONGLONG) {
+        int64_t *integers = storage;
+        for (size_t row = 0; row < count; ++row) integers[row] = column->cells[row].payload.integer;
+    } else {
+        double *reals = storage;
+        for (size_t row = 0; row < count; ++row) reals[row] = column->cells[row].payload.real;
+    }
+    for (size_t row = 0; row < count; ++row) {
+        bind->u.indicator[row] = column->cells[row].is_null ? STMT_INDICATOR_NULL : STMT_INDICATOR_NONE;
+    }
+    return 1;
+}
+
+void scpp_mysqli_batch_bulk_drop(int64_t capture, int64_t columns) {
+    MYSQL_BIND *bindings = (MYSQL_BIND *)(uintptr_t)capture;
+    for (int64_t i = 0; i < columns; ++i) free(bindings[i].buffer);
+    free(bindings);
+}
+
+int64_t scpp_mysqli_batch_array_size(int64_t token, int64_t rows) {
+    const unsigned int size = (unsigned int)rows;
+    return mysql_stmt_attr_set(statement(token), STMT_ATTR_ARRAY_SIZE, &size) == 0;
+}

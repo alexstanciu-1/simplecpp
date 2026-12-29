@@ -1,0 +1,22 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "mysql", 0, $cli[1]);
+$created = $db->query("CREATE TEMPORARY TABLE scpp_bulk_returning (id BIGINT AUTO_INCREMENT PRIMARY KEY, owner BIGINT UNIQUE) ENGINE=InnoDB");
+if ($db->errno !== 0 || is_success($created)) { return 61; }
+$step = $db->query("SET auto_increment_increment=3");
+if ($db->errno !== 0 || is_success($step)) { return 62; }
+$stmt mysqli_stmt = $db->prepare("INSERT INTO scpp_bulk_returning(owner) VALUES (?) RETURNING owner,id");
+$owners vector<int> = [81,80];
+$batch = new mysqli_batch();
+if (!$batch->add_ints($owners)) { return 63; }
+if (!$stmt->execute_batch($batch)) {
+    echo "returning-execute|", $stmt->errno, "|", $stmt->error;
+    return 0;
+}
+$batch->clear();
+$rows = $stmt->get_result();
+if (!is_success($rows)) {
+    echo "returning-read|", $stmt->errno, "|", $stmt->error;
+    return 0;
+}
+$stored mysqli_result = $rows;
+echo "returning|", $stored->num_rows;
