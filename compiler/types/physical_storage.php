@@ -12,6 +12,10 @@ final class Physical_Storage
 	/** @var array<int,array{int,int}> Settled children within this query only. */
 	private array $records = [];
 
+	private function __construct(private bool $projection = false)
+	{
+	}
+
 	/** METHODS */
 	/** Saturate rejected extents before multiplying, including nested owners. */
 	private function owner_bytes(buffer_type_definition $type): int
@@ -53,6 +57,10 @@ final class Physical_Storage
 		}
 		if ($type instanceof nullable_type_definition) {
 			$payload = $type->operand_payload();
+			if ($this->projection && $type === type_nullable_string::instance()) {
+				$geometry = nullable_type_definition::reserved_layout('nullable_string');
+				return $geometry === null ? null : [$geometry['size'], $geometry['alignment']];
+			}
 			if ($type instanceof published_collection_optional || $payload->scalar_kind() === value_kind::string) return [8, 8];
 			$width = $payload->integer_value_bits() === null ? 8 : self::integer_stride($payload);
 			return [2 * $width, $width];
@@ -143,7 +151,7 @@ final class Physical_Storage
 	public static function projection_geometry(record_type_definition $type): ?array
 	{
 		$offsets = [];
-		$layout = (new self())->record($type, $offsets);
+		$layout = (new self(projection: true))->record($type, $offsets);
 		if ($layout === null || $layout[0] > Generic_Capabilities::FRAME_BYTES) return null;
 		return ['size'=>$layout[0], 'alignment'=>$layout[1], 'offsets'=>$offsets];
 	}

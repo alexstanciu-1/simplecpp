@@ -16,7 +16,13 @@ final class library_projection_export
 final class Library_Projection
 {
 	public const string STORAGE = 'inline-readonly-projection-v1';
+	public const string PRESENCE_STORAGE = 'inline-readonly-projection-v2';
 	private const array SCALARS = ['int64'=>'int', 'bool_t'=>'bool', 'string'=>'string'];
+
+	public static function is_storage(mixed $storage): bool
+	{
+		return $storage === self::STORAGE || $storage === self::PRESENCE_STORAGE;
+	}
 
 	public static function prepare(ast_function_declaration $fn, bool $runtime_2, ?string $collections): ?library_projection_export
 	{
@@ -34,7 +40,7 @@ final class Library_Projection
 		self::describe($type, $module, $collections, $records, $active);
 		$name = 'result<' . $type->name . '>';
 		return new library_projection_export($name, $records,
-			self::symbol($module, $fn->name(), $name, $records, $collections));
+			self::symbol($module, $fn->name(), $name, $records[$type->name]['storage'], $records, $collections));
 	}
 
 	/** Rebuild the same row from settled consumer types, including the actual compact vector application. */
@@ -57,11 +63,12 @@ final class Library_Projection
 		if (isset($active[$name]) || $owner !== $module || (!$record->exported && $record->archive_projection_row === null)
 			|| $record->namespace !== null || !$record->is_data || $record->kind !== record_kind::structure
 			|| $record->generic_origin !== null || $record->base_reference !== null || $record->interface_references
-			|| $record->methods || $record->constants || $record->static_properties || $record->is_restricted_union || !$record->fields) {
+			|| $record->methods || $record->constants || $record->static_properties || $record->is_restricted_union) {
 			throw self::invalid($name);
 		}
 		$active[$name] = true;
 		$fields = [];
+		$presence = !$record->fields;
 		foreach ($record->fields as $field) {
 			if (!$field->is_readonly || $field->is_private || $field->is_protected || $field->is_private_set
 				|| $field->initializer !== null || $field->duplicate_element() !== null) throw self::invalid($name);
@@ -72,6 +79,10 @@ final class Library_Projection
 				type_string::instance() => ['string', 'owned-text'],
 				default => [null, null],
 			};
+			if ($field_type instanceof nullable_type_definition) {
+				[$storage, $lifetime] = self::presence_field($record, $field, $field_type, $module, $collections, $records, $active);
+				$presence = true;
+			}
 			if ($storage === null) {
 				if (!$field_type instanceof record_type_definition) throw self::invalid($name);
 				if ($field_type->application?->origin->standard_family === 'vector') {
@@ -87,6 +98,7 @@ final class Library_Projection
 						self::describe($element, $module, $collections, $records, $active);
 						$element_type = ['record'=>$element->name];
 						$geometry = $records[$element->name];
+						if ($geometry['storage'] !== self::STORAGE) throw self::invalid($name);
 					}
 					$storage = ['vector'=>$element_type, 'owner'=>'compact32', 'element_size'=>$geometry['size'],
 						'element_alignment'=>$geometry['alignment'], 'element_stride'=>$geometry['size']];
@@ -94,6 +106,7 @@ final class Library_Projection
 				} else {
 					self::describe($field_type, $module, $collections, $records, $active);
 					$storage = ['record'=>$field_type->name];
+					$presence = $presence || $records[$field_type->name]['storage'] === self::PRESENCE_STORAGE;
 					$lifetime = 'inline-record';
 				}
 			}
@@ -102,8 +115,25 @@ final class Library_Projection
 		$geometry = Physical_Storage::projection_geometry($type) ?? throw self::invalid($name);
 		foreach ($fields as &$field) $field['offset'] = $geometry['offsets'][$field['name']];
 		unset($field, $active[$name]);
-		$records[$name] = ['storage'=>self::STORAGE, 'identity'=>[$module, $name], 'collections'=>$collections,
+		$records[$name] = ['storage'=>$presence ? self::PRESENCE_STORAGE : self::STORAGE, 'identity'=>[$module, $name], 'collections'=>$collections,
 			'size'=>$geometry['size'], 'alignment'=>$geometry['alignment'], 'fields'=>$fields];
+	}
+
+	/** Only an ordered Seen/Value cell may carry the qualified nullable payloads. */
+	private static function presence_field(ast_record_declaration $record, ast_instance_field $field, nullable_type_definition $type,
+		string $module, string $collections, array &$records, array &$active): array
+	{
+		if (array_keys($record->fields) !== ['Seen', 'Value'] || $field->short_name !== 'Value'
+			|| $record->fields['Seen']->storage_type() !== type_bool::instance()) throw self::invalid($record->name());
+		if ($type->resolved_payload() === type_int64::instance()) return [['nullable'=>'int64'], 'nullable-scalar'];
+		if ($type === type_nullable_string::instance() && nullable_type_definition::reserved_layout('nullable_string') !== null) {
+			return [['nullable'=>'string'], 'nullable-owned-text'];
+		}
+		if (!$type instanceof nullable_record_type_definition || $type->payload_type->declaration->fields) {
+			throw self::invalid($record->name());
+		}
+		self::describe($type->payload_type, $module, $collections, $records, $active);
+		return [['nullable'=>['record'=>$type->payload_type->name]], 'nullable-inline-record'];
 	}
 
 	private static function invalid(string $name): \RuntimeException
@@ -111,10 +141,10 @@ final class Library_Projection
 		return new \RuntimeException("Invalid Runtime 2 readonly projection: $name");
 	}
 
-	private static function symbol(string $module, string $export, string $result, array $records, string $collections): string
+	private static function symbol(string $module, string $export, string $result, string $storage, array $records, string $collections): string
 	{
 		ksort($records, \SORT_STRING);
-		$contract = hash('sha256', json_encode([self::STORAGE, $module, $export, $result, $collections, $records], \JSON_THROW_ON_ERROR));
+		$contract = hash('sha256', json_encode([$storage, $module, $export, $result, $collections, $records], \JSON_THROW_ON_ERROR));
 		return library_function::identity($module, $export) . '_projection_' . $contract;
 	}
 
@@ -129,13 +159,14 @@ final class Library_Projection
 			if (array_keys($row) !== ['storage','identity','collections','size','alignment','fields']
 				|| $row['identity'] !== [$module, $name] || $row['collections'] !== $collections
 				|| !is_int($row['size']) || !is_int($row['alignment'])
-				|| !is_array($row['fields']) || !array_is_list($row['fields']) || !$row['fields']) throw self::invalid($name);
+				|| !is_array($row['fields']) || !array_is_list($row['fields'])
+				|| ($row['fields'] === [] && ($row['storage'] !== self::PRESENCE_STORAGE || $row['size'] !== 1 || $row['alignment'] !== 1))) throw self::invalid($name);
 			$fields = [];
 			foreach ($row['fields'] as $field) {
 				if (!is_array($field) || array_keys($field) !== ['name','type','offset','lifetime']
 					|| !is_string($field['name']) || isset($fields[$field['name']])
 					|| !is_int($field['offset']) || !is_string($field['lifetime'])) throw self::invalid($name);
-				$type = self::field_source($name, $field['type'], $records);
+				$type = self::field_source($name, $field['type'], $records, $row['storage'] === self::PRESENCE_STORAGE);
 				$key = Library_Record::identifier($field['name']);
 				$fields[$field['name']] = 'public readonly ' . $type . ' $' . $key . ';';
 			}
@@ -148,10 +179,17 @@ final class Library_Projection
 		return $headers;
 	}
 
-	private static function field_source(string $name, mixed $type, array $records): string
+	private static function field_source(string $name, mixed $type, array $records, bool $presence): string
 	{
 		if (is_string($type) && isset(self::SCALARS[$type])) return self::SCALARS[$type];
 		if (!is_array($type)) throw self::invalid($name);
+		if ($presence && array_keys($type) === ['nullable']) {
+			$payload = $type['nullable'];
+			if ($payload === 'int64' || $payload === 'string') return '?' . self::SCALARS[$payload];
+			if (is_array($payload) && array_keys($payload) === ['record'] && is_string($payload['record'])
+				&& ($records[$payload['record']]['fields'] ?? null) === []) return '?' . Library_Record::identifier($payload['record']);
+			throw self::invalid($name);
+		}
 		if (array_keys($type) === ['record'] && is_string($type['record']) && isset($records[$type['record']])) return Library_Record::identifier($type['record']);
 		if (array_keys($type) !== ['vector','owner','element_size','element_alignment','element_stride']
 			|| $type['owner'] !== 'compact32' || !is_int($type['element_size'])
@@ -178,7 +216,7 @@ final class Library_Projection
 			$closure = $active = [];
 			self::reachable($type[1], $records, $closure, $active);
 			$used += $closure;
-			$symbols[$name] = self::symbol($module, $name, $row['result'], $closure, $collections);
+			$symbols[$name] = self::symbol($module, $name, $row['result'], $closure[$type[1]]['storage'], $closure, $collections);
 		}
 		if (array_diff_key($records, $used)) throw self::invalid($module);
 		return $symbols;
@@ -192,7 +230,7 @@ final class Library_Projection
 		foreach ($records[$name]['fields'] as $field) {
 			$type = $field['type'];
 			if (!is_array($type)) continue;
-			$element = $type['vector'] ?? $type;
+			$element = $type['vector'] ?? $type['nullable'] ?? $type;
 			if (is_array($element)) self::reachable($element['record'], $records, $closure, $active);
 		}
 		unset($active[$name]);

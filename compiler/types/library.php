@@ -1211,7 +1211,7 @@ final class library_package
 				if (Library_Inline_Record::requires_collections($record) && !isset($meta['requires']['collections'])) {
 					throw new \RuntimeException("Missing Runtime 2 collection generation for $key");
 				}
-			} elseif (($record['storage'] ?? null) === Library_Projection::STORAGE) {
+			} elseif (Library_Projection::is_storage($record['storage'] ?? null)) {
 				$projections[$key] = $record;
 			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE
 				|| ($name === 'runtime-json-document' && $key === 'json_node' && $record === Library_Opaque_Record::JSON_NODE_HEADER)) {

@@ -1,0 +1,74 @@
+function append_invoice(const InvoiceProjection &$input, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    verify_invoice_presence($input);
+    $sink = new SelectorSink($prior, $root, $fail_at, false);
+    traverse_invoice($input, $sink);
+    return $sink->finish();
+}
+
+function seeded_invoice_batch(string $wire):SelectorBatch {
+    $projection InvoiceProjection = typed_invoice_projection($wire);
+    $empty SelectorBatch;
+    $batch = append_invoice($projection, $empty, 17, 0);
+    $sequence SelectorSequence = {Row:0, Field:"prior-only", Length:0};
+    $batch->Sequences[] = $sequence;
+    return $batch;
+}
+
+function append_invoice_wire(string $wire, const SelectorBatch &$batch, int $fail_at, bool $observe):SelectorBatch {
+    $input InvoiceProjection = typed_invoice_projection($wire);
+    if ($observe) echo "ARM|";
+    return append_invoice($input, $batch, 29, $fail_at);
+}
+
+function check_invoice(string $mode, string $wire):void {
+    $old string = "{\"Number\":\"heap-backed destination longer than inline\"}";
+    if ($mode === "decode" || $mode === "decode_alloc") {
+        $prior InvoiceProjection = typed_invoice_projection($old);
+        $error Exception;
+        $ok bool;
+        $observe = $mode === "decode_alloc";
+        try {
+            if ($observe) echo "ARM|";
+            take($prior, $error, $ok) = typed_invoice_projection($wire);
+            if ($observe) echo "GOT|";
+            if (!$ok) echo "error|", $error->get_message(), "|", $error->get_file(), "|", $error->get_line(), "|";
+            else echo "ok|";
+        } finally {
+            if ($observe) echo "FIN|";
+            verify_invoice_presence($prior);
+            if ($ok || $observe) echo encode_invoice($prior);
+            else echo $prior->Number->Value;
+        }
+        return;
+    }
+
+    if ($mode === "trace") {
+        $input InvoiceProjection = typed_invoice_projection($wire);
+        verify_invoice_presence($input);
+        $empty SelectorBatch;
+        $sink = new SelectorSink($empty, 0, 0, true);
+        traverse_invoice($input, $sink);
+        return;
+    }
+
+    $batch = seeded_invoice_batch($old);
+    $observe = $mode === "alloc" || $mode === "alloc_fail";
+    $fail_at = $mode === "fail" || $mode === "retry" || $mode === "alloc_fail" ? 2 : 0;
+    try {
+        $batch = append_invoice_wire($wire, $batch, $fail_at, $observe);
+        if ($observe) echo "GOT|";
+    } catch (Exception $failure) {
+        if ($observe) echo "GOT|";
+        echo $failure->get_message(), "\n";
+        if ($mode === "retry") {
+            dump_batch($batch);
+            $batch = append_invoice_wire($wire, $batch, 0, false);
+        }
+    } finally {
+        if ($observe) echo "FIN|";
+        dump_batch($batch);
+    }
+}
+
+$args = cli_arguments();
+check_invoice($args[1], $args[2]);

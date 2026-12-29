@@ -139,3 +139,63 @@ package schema. The verified descriptor and checked archive identity bind
 the presence, field layout and cleanup facts used for detached compilation.
 Qualification compares encode, traversal, and row binding with the native
 reference and checks failure preservation of the prior projection or batch.
+
+The compiled descriptor uses `inline-readonly-projection-v2`. Nullable
+fields occur in readonly `Seen, Value` records with a Boolean `Seen` and
+the canonical nullable integer, reserved counted text or guarded empty
+record payload. An example consumer reads `$invoice->Id->Seen` and then
+`$invoice->Id->Value`. The latter is `?int`. For the shallow owner,
+`$invoice->DeliveryNote->Value` is `?InvoiceDeliveryNoteProjection`.
+The decoder initializes nullable values to null and publishes a present
+value only after successfully reading its field. The detached qualifier
+checks that every unseen nullable value is null. A present empty child
+completes traversal with an object boundary and a child row, with no child
+cells or sequence entries. An explicit null produces a cell. Omission
+produces neither. Source IDs remain absent on the JSON projection.
+
+The record revision starts at the new cell or empty type and propagates
+through the closed inline shape. The export symbol hashes the root
+revision, ordered fields, reachable shapes and pinned collection
+generation using the existing archive binding. The package schema and
+checked inline result ABI retain their existing versions. Older readers
+reject the new row before linking. The readonly Customer v1 publication
+and primary archive regenerate byte-for-byte, and the original detached
+v1 artifact loads under the new compiler.
+
+The [Invoice qualifier](../../runtime_2/qualification/selector_customer/invoice_typed_check.py)
+compares the output of the unchanged native shallow decode and encode.
+It derives traversal and row expectations independently from that native
+decoded output, applying the row contract in selected field order. Native
+visitation of a defaulted source model does not retain wire omission.
+The installed authored traversal is executed directly, including
+retention of cells after the projection is released. The fixture starts
+with a prior populated row, heap cell and empty sequence sentinel. A
+failure at the new child entry leaves all three prior buffers untouched,
+and retry appends the same rows, parent links and cells as a clean call.
+`Items` and `RecipientIds` are outside the shallow selection, so neither
+appears even when supplied as an empty sequence.
+
+Both installed build modes match 12 native selected encodes and 12
+checked diagnostics. Checked errors preserve the previous projection.
+The native comparator reports an empty origin and line 0, while the
+installed reader retains its existing file and line. Each build mode
+injects 39 success-decode, 20 late-error decode, 24 successful row-append
+and 17 late row-error allocation failures. Every denial preserves the
+prior value and reports zero live tracked allocations. Same-layout field
+rename, reordered fields, changed cleanup kind and a zero-width empty
+record are rejected after correct interface re-pinning. Restoring the
+original pin recovers the exact warm executable and LLVM manifest.
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/invoice_typed_check.py \
+  "$relocated_sdk" "$new_work_dir" "$native_invoice_oracle" "$native_invoice_plan" \
+  "$original_detached_customer_v1"
+```
+
+The recorded packed SDK proof uses the existing JSON document and pull
+reader publications. Its selected Invoice interface is
+`0ac32825938fe800d3913edc88683f367763344af569ccdf237e3910ee5f361c`.
+The primary archive is
+`6d0a10d3db25997db597eab0f89a1846700f2e6b282c2e4758272857806e5c80`.
+Both build modes compile after removing the producer, model and selector
+sources with verified LLVM manifests and libc-only application linkage.

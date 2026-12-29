@@ -10,6 +10,7 @@ function dump_batch(const SelectorBatch &$batch):void {
         echo "C:", $cell->Row, ":", $cell->Index, ":", $cell->Field, ":", $cell->Kind, ":";
         if ($cell->Kind === "I") echo $cell->Word;
         elseif ($cell->Kind === "B") echo $cell->Flag;
+        elseif ($cell->Kind === "N") echo "null";
         else echo strlen($cell->Text), ":", $cell->Text;
         echo "\n";
     }

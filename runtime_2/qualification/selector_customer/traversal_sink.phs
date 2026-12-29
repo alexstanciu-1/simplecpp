@@ -81,6 +81,12 @@ class SelectorSink {
         $this->batch->Cells[] = $cell;
     }
 
+    public function null_value(string $field, int $index):void {
+        if ($this->trace) { echo "N:", $field, ":", $index, ":\n"; return; }
+        $cell SelectorCell = {Row:$this->current, Index:$index, Field:$field, Kind:"N"};
+        $this->batch->Cells[] = $cell;
+    }
+
     public function text(string $field, int $index, string $value):void {
         if ($this->trace) { echo "S:", $field, ":", $index, ":", strlen($value), ":", $value, "\n"; return; }
         $cell SelectorCell = {Row:$this->current, Index:$index, Field:$field, Kind:"S", Text:$value};
