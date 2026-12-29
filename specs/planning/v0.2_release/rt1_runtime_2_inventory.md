@@ -533,3 +533,77 @@ XDEBUG_MODE=off python3 -B "$NEW_WORK/link-read.py" "$PWD"
 [Link driver](/tmp/scpp-r2-rt1-core-filesystem-verified.bXhy8YkB/link-read.py) ·
 [Stage and symbol report](/tmp/scpp-r2-rt1-core-filesystem-verified.bXhy8YkB/report.json) ·
 [Link maps and compiler traces](/tmp/scpp-r2-rt1-core-filesystem-verified.bXhy8YkB/inspection)
+
+## Core boxed JSON link and reverse imports
+
+The packed Core stage at `29efd51d516bb671df1263b564f0b2021f5ddb82`
+matched 342 compiler inputs at digest
+`7214084732880f5cd0b35b723100b06862f03bbd0a2a46865e7f1ff013140f85`.
+Its runtime catalog SHA-256 was
+`ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`.
+The qualifier used a private copy with the JSON publisher, authored
+sources and loose producer objects parked. The canonical text publisher
+and authored source directory were also parked.
+
+The [round-trip fixture](/tmp/scpp-r2-rt1-core-json.p01vSdg4/main.phs)
+uses ordinary `runtime::json` selection, `json_decode_mixed` and
+`json_encode`. A malformed second decode preserves the first mixed
+value. The result retains a counted NUL through re-encoding and prints
+`{"n":0,"s":"A\u0000B","items":[false,7]}`. The literal control prints
+the same lines with the same manifest. Both modes return zero with empty
+stderr.
+
+| Per build mode | JSON members extracted | Fields members extracted | LLVM compile jobs |
+| --- | ---: | ---: | ---: |
+| Boxed round trip | 9 of 11 | 0 of 7 | 5 |
+| Literal control | 0 of 11 | 0 of 7 | 5 |
+
+The installed JSON publication is
+`134aa6eccd08d246a855a764b43eaee82e5e513c584ecf5341d62f2376b5f623`,
+with archive
+`c2d36d1bc4f7b8838155097fd84f9f42efdf34e04419aae7425b21e56c1866a3`.
+Both applications pass the JSON and ambient fields archives to the
+linker. The JSON application's direct imports first select
+`boxed_reader_mixed.phs` (`ad022146`) and `boxed_writer_mixed.phs`
+(`694af2c3`). These pull in the lexical, number and string units
+(`4bef74f1`, `116fd5a5`, `149bb50c`), publication text helpers
+(`33aae23f`), the scalar writer (`ef0677d8`), and the package's vector and
+hash specializations (`55fed746`, `0a0940cb`). The dynamic reader and writer
+members remain unselected. The JSON document and structural companions
+stay outside the application link plan.
+
+The extracted JSON members have ten forward imports of generated SDK
+text functions, including byte reading, append, integer formatting and
+JSON binary64 formatting. The selected mixed reader also imports
+`newlocale`, `strtod_l` and `freelocale` from libc. These are references
+in the selected object. The fixture uses integers and does not exercise
+the decimal parse branch. The JSON number C source used during publication
+is a compile-only ABI probe. The corresponding selected codec members come
+from authored source and the shared collection specializations. Both
+executables have libc as their only direct dynamic dependency.
+
+The four nonapplication objects comprise generated SDK text, vector,
+hash and the verified interface unit. Their undefined symbol sets in both
+the JSON application and the control contain only libc functions and have
+no intersection with definitions in the JSON archive. Linking those four
+objects with a minimal LLVM `main` and `--no-undefined`, without installed
+archives, produced working libc-only programs in both modes. This isolates
+generated Core reverse imports for the selected boxed codec. It leaves
+unselected codecs and other Core providers outside the witness.
+
+The application manifests exclude C++, native and support source entries,
+helper calls, bindings and fallback adapters. The recorded Clang compile
+jobs all use LLVM IR. Replaying only the exact link with a GNU linker map
+reproduces all four executables byte for byte.
+
+```bash
+install -d "$NEW_WORK"
+cp -a "$EXACT_CORE_SDK" "$NEW_WORK/core"
+cp "$WITNESS_SOURCE" "$NEW_WORK/main.phs"
+cp "$LINK_DRIVER" "$NEW_WORK/link-json.py"
+XDEBUG_MODE=off python3 -B "$NEW_WORK/link-json.py" "$PWD"
+```
+
+[Link driver](/tmp/scpp-r2-rt1-core-json.p01vSdg4/link-json.py) ·
+[Stage and symbol report](/tmp/scpp-r2-rt1-core-json.p01vSdg4/report.json) ·
+[Link maps and compiler traces](/tmp/scpp-r2-rt1-core-json.p01vSdg4/inspection)
