@@ -75,8 +75,9 @@ initialize:
 IR;
 		if ($s->direct_task_staging()) {
 			$slot = $plan->places['output.slot'];
+			$output = $s->record_result ? '%result' : '%out';
 			$text .= "  %output.slot = getelementptr $type, ptr %frame, i32 0, i32 $slot\n";
-			$text .= "  store ptr %out, ptr %output.slot\n";
+			$text .= "  store ptr $output, ptr %output.slot\n";
 		}
 		foreach ($s->inputs as $index => $mode) {
 			$slot = $plan->places["capture.$index"];
@@ -110,7 +111,10 @@ IR;
 			$text .= "  %$name = getelementptr $type, ptr %frame, i32 0, i32 $index\n";
 		}
 		if (!$resume) return $text;
-		if ($this->function->signature->direct_task_staging()) $text .= "  %out = load ptr, ptr %output.slot\n";
+		if ($this->function->signature->direct_task_staging()) {
+			$output = $this->function->signature->record_result ? '%result' : '%out';
+			$text .= "  $output = load ptr, ptr %output.slot\n";
+		}
 		foreach ($this->function->signature->inputs as $index => $mode) {
 			$text .= "  %p$index = load i64, ptr %capture.$index\n";
 		}
@@ -158,7 +162,7 @@ IR;
 	private function direct_word_task(scalar_signature $s): bool
 	{
 		return $s->async && (($s->output === 'i64' && !$s->task_slot)
-			|| (in_array($s->output, ['unique', 'string', 'nullable_string', 'result_int64', 'result_string'], true) && $s->direct_task_staging()));
+			|| (in_array($s->output, ['unique', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string'], true) && $s->direct_task_staging()));
 	}
 
 	/** The wait bridge retires frames before returning its private status 2. */

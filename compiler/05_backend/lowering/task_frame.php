@@ -44,16 +44,17 @@ final class lowered_task_frame_plan
 				'shared', 'unique', 'exception' => 'ptr',
 				'string' => 'text',
 				'nullable_string' => 'nullable_text',
-				'result_int64', 'result_string' => $place->type,
+				'ir_bool_text', 'result_int64', 'result_string' => $place->type,
 				default => throw new \RuntimeException("Private direct task has no typed frame slot for $place->type"),
 			};
 			$role = match ($place->type) {
 				'pending' => 'pending_failure',
-				'shared', 'unique', 'exception', 'string', 'nullable_string', 'result_int64', 'result_string' => 'owned_local',
+				'shared', 'unique', 'exception', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string' => 'owned_local',
 				default => 'local',
 			};
 			$bytes = match ($kind) {
 				'text', 'nullable_text' => lowered_slot_layout::TEXT_WORDS * 8,
+				'ir_bool_text' => carrier_storage::reserved_layout($kind)['size'],
 				'result_int64' => 16,
 				'result_string' => (1 + lowered_slot_layout::TEXT_WORDS) * 8,
 				default => 8,

@@ -293,7 +293,8 @@ final class Scalar_Lowering
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null);
 		$record_hash = Scalar_Function_Lowering::record_hash($result);
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
-		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_word || $storage === carrier_storage::result_text);
+		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && $output_plan?->aggregate !== 'ir_bool_text'
+			&& ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_word || $storage === carrier_storage::result_text);
 		$native_value_result = ($storage === carrier_storage::native_scalar || ($fn->is_async && Scalar_Function_Lowering::string_hash($result))
 			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
 			|| (Scalar_Function_Lowering::boxed_carrier($result) && $boxed_result === null) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result)
