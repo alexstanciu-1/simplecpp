@@ -202,6 +202,8 @@ def source_inputs(app):
 
 
 class Context:
+    artifacts = staticmethod(artifact_record)
+
     def __init__(self, args, work, stages, stage_reports):
         self.args = args
         self.work = work
@@ -334,6 +336,8 @@ def main():
     parser.add_argument('--wide', type=Path, required=True)
     parser.add_argument('--revision', required=True, help='candidate commit used to stage both SDKs')
     parser.add_argument('--row', action='append', help='run only this row (repeatable); report retains all rows')
+    parser.add_argument('--composition-case', action='append', metavar='REGEX',
+                        help='limit G03/G04 generated cases by suite/id (repeatable)')
     parser.add_argument('--timeout', type=int, default=120, help='seconds per individual command')
     parser.add_argument('--sanitize', action='store_true', help='also run instrumented variants in supported installed drivers')
     parser.add_argument('--display', help='prepared X11 display for optional Wide hosted smoke')
@@ -343,6 +347,10 @@ def main():
     parser.add_argument('--p01-reference', type=Path, help='P01 native capture generated against a pinned preview SDK')
     parser.add_argument('--p01-reference-sha256', help='independently recorded SHA-256 for the P01 capture')
     args = parser.parse_args()
+    try:
+        args.composition_case = [re.compile(pattern) for pattern in args.composition_case or []]
+    except re.error as error:
+        parser.error(str(error))
     if not __debug__ or args.timeout < 1:
         parser.error('Qualification requires enabled assertions and a positive timeout')
     os.chdir(ROOT)
@@ -381,7 +389,9 @@ def main():
         tools[name] = dict(path=shutil.which(name), version=lines[0] if not version.returncode and lines else None, log=log)
     report = dict(format='runtime-2-support-replay-v1', revision=revision, oracle_checkout=checkout,
                   table=digest(TABLE), sdks=sdk_records, rows=recorded, outside=outside, tools=tools,
-                  runner={name: digest(HERE / name) for name in ('support_replay.py', 'support_witnesses.py')},
+                  runner={name: digest(HERE / name) for name in ('support_replay.py', 'support_witnesses.py',
+                                                               'support_composition.py', 'composition_plan.php')},
+                  composition_filters=[pattern.pattern for pattern in args.composition_case],
                   hosted_requests=dict(display=args.display, services=args.service),
                   requested_variants=list(VARIANTS), requested_sanitizer=args.sanitize, qualification_passed=False)
     if 'P01' in selected:

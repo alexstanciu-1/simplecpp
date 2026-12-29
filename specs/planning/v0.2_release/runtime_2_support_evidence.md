@@ -129,14 +129,57 @@ records missing prerequisites explicitly. `--sanitize` enables the
 instrumented sparse source probe if that installation provides its verified
 source receipt. Sanitizer records apply only to that separate probe.
 
-The original generated G03/G04 projection matrix remains incomplete. The
-P01 adapter now accepts a pinned native capture and an explicit focused
-offline selection. The E06 route runs the original physical sources
+The full installed G03/G04 projection replay and P01 native differential
+controls remain incomplete. The P01 adapter accepts a pinned native capture
+and an explicit focused offline selection. The E06 route runs the original physical sources
 and verifies detached exports. Its allocation and scratch projections and
 instrumented lifetime comparison remain separate. Empty-output successes and
 an import census are retained as partial evidence. No full matrices were used
 for this index.
 
+
+### Generated G03/G04 launcher route
+
+The installed runner reads the [original composition generator](../../../compiler/tests/compiler_capabilities/unified_composition/matrix.php)
+with `--inventory`. The inventory has 4,486 positive cases, 32 diagnostic
+cases, and 572 grouped programs across 48 suites. The Runtime 2 adapter
+preserves each original source and manifest digest. In successful execution
+cases it adds an output marker on the success edge of the original check.
+The original checked failure programs keep their exact stdout, stderr and
+exit status. Positive controls for rejected cases come from the same
+original inventory. A focused selection executes a grouped program when
+all of its member cases are selected.
+
+The report distinguishes candidate build diagnostics, compiler crashes,
+failed execution and shared-body differences. It stores both the actual
+installed lowering plan and the verified application LLVM signature.
+`available_externally` optimizer bodies are recorded separately from
+source-owned definitions. The original common projection and destination
+oracles still apply. The old preview aggregate projection pin is a comparison
+point for a complete inventory. Record-provider projection differences need
+explicit review across the two physical ABIs.
+
+```bash
+python3 -B runtime_2/qualification/support_replay.py "$WORK/r2-composition" \
+  --core "$CORE" --wide "$WIDE" --revision "$REVISION" --row G03 --row G04 \
+  --composition-case '^basic/(assignment/.*|reject/element arithmetic)$' \
+  --composition-case '^destinations/(destCommit/int|rejectDestination/temporary)$'
+```
+
+A focused WSL run with candidate `e30b65e55` over the existing installed
+Wide catalog `b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`
+matched ten original positive cases and two grouped programs per variant.
+The ten cases produced fourteen source-owned shared LLVM definitions and
+zero local concrete implementations per variant. The original
+[method case generator](../../../compiler/tests/compiler_capabilities/unified_composition/methods.php#L12)
+case `methods/same/plus/int8` failed both builds with
+`runtime_2 unsupported element action truncate`. Three original promise
+denials and their positive controls matched in Debug and Release. G03 failed
+within this selection. G04 remains partial. The run did not republish the
+existing archives or run a sanitizer.
+[WSL report](/tmp/scpp-r2-g03-g04.bB4AcFwb/smoke-final/report.json) ·
+[Debug diagnostic](/tmp/scpp-r2-g03-g04.bB4AcFwb/smoke-final/logs/00047.err) ·
+[Release diagnostic](/tmp/scpp-r2-g03-g04.bB4AcFwb/smoke-final/logs/00048.err)
 
 ### Focused E06 replay on `a6d05c4b0`
 

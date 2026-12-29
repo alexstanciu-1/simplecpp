@@ -9,8 +9,6 @@ import shutil
 import subprocess
 import sys
 
-import replay
-
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -103,24 +101,8 @@ def arity(ctx, row, profile):
 
 
 def composition(ctx, row, profile):
-    if row == 'G04':
-        cases = [('missing-element', 'function no<T>(T $x):void where T:Copyable { $slots buffer<T>; }',
-                  r'must satisfy Element|Element requires'),
-                 ('unsupported-operator', 'function misuse<T>(T $x):int {return $x+1;}', r'Unsupported binary operands')]
-        results = []
-        for name, source, pattern in cases:
-            results.extend(declarative(ctx, profile, name, source, pattern, reference(ELEMENT / 'run.py'), regex=True))
-        return results, ['The 32 invalid promises and their neighboring cases in the generated Wide composition matrix '
-                         'still need an installed launcher route.']
-    names = {'module.unified_generics', 'module.unified_records', 'module.unified_composition'}
-    results = []
-    for row in replay.generic_clients():
-        if row['id'] not in names:
-            continue
-        folder = CAPS / row['id'].removeprefix('module.')
-        results.extend(success(ctx, profile, row['id'], row['files'], row['out'], reference(folder / 'module.json'), manifest=row['module']))
-    return results, ['The generated Wide matrix has a separate projection count and behavioral oracle. '
-                     'Blank-output original modules verify compilation and linkage only.']
+    from support_composition import replay_matrix
+    return replay_matrix(ctx, row, profile)
 
 
 def generic_exports(ctx, label, profile):
@@ -429,8 +411,8 @@ def differential(ctx, row, profile):
 ROUTES = {
     'G01': ('Original arity success, layout edits and warm/fresh LLVM equality', arity),
     'G02': ('Original arity, binder, identity and constraint denials and warm recovery', arity),
-    'G03': ('Original grouped generic applications and missing generated projection matrix', composition),
-    'G04': ('Original capability denial reductions and missing generated negative matrix', composition),
+    'G03': ('Original generated positive cases and installed shared projection evidence', composition),
+    'G04': ('Original generated invalid promises with positive controls', composition),
     'G05': ('Ordinary installed detached generic exports and remaining physical export matrix', library),
     'E01': ('Original Element copy, range, list and map groups', element_copy),
     'E02': ('Original buffer/vector/hash unique-owner Element denials', unique_element),

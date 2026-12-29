@@ -6,6 +6,7 @@ use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Lowering_Publicat
 
 require_once __DIR__.'/cases.php';
 require_once __DIR__.'/methods.php';
+require_once __DIR__.'/matrix_oracle.php';
 $suites = [
 	'basic' => [cases(), 372],
 	'methods' => [method_cases(), 301],
@@ -60,6 +61,10 @@ if (($argv[1] ?? '') === '--list') {
 	echo implode(' ',array_keys($suites)),"\n";
 	exit(0);
 }
+if (($argv[1] ?? '') === '--inventory') {
+	matrix_inventory($suites);
+	exit(0);
+}
 $compiler = $argv[2] ?? dirname(__DIR__,3);
 require_once "$compiler/boot.php";
 require_once "$compiler/05_backend/lowering/scalars.php";
@@ -78,7 +83,7 @@ if ($installed) {
 }
 $root = $argv[1];
 if (!is_dir($root)) mkdir($root,0777,true);
-$manifest = '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric","json"]}}}';
+$manifest = MATRIX_MANIFEST;
 file_put_contents("$root/module.json",$manifest);
 $verify = ($argv[3] ?? '') === '--verify';
 $counts = $rows = $groups = $unexpected = $providers = [];
@@ -90,8 +95,7 @@ foreach ($suite as $id=>$row) {
 	$expected = $test === null ? 'rejected' : 'shared';
 	if (!$installed && $key==='table_words' && preg_match('~/int(8|16),~',$id)) $expected='unpublished';
 	if (!$installed && in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
-	$body = $test === null ? '' : 'function check():bool {'.$setup.'return '.$test.';} if(!check()){return 1;}';
-	file_put_contents("$root/main.phs",PREAMBLE."\n$fn\n$body\nreturn 0;");
+	file_put_contents("$root/main.phs",matrix_source($row));
 	$stage = 'prepare';
 	$message = '';
 	try {
@@ -167,77 +171,25 @@ foreach ($suite as $id=>$row) {
 				}
 			}
 			$providers[] = $evidence;
-			$required = match ($family) {
-				'compareTransfer' => ['d0','d1','d2','entry_table0','eq1','stride1','table0'],
-				'readCompare','readBranch' => ['d0','d1','d2','eq1','stride1','table0'],
-				'keyAndWidth' => ['d0','d1','d2','read1','stride1','table0'],
-				'getLength','forwardCount','twoCounts' => [],
-				'bothReads','twoReads' => ['d0','d2','stride0','stride2'],
-				'secondRead' => ['d2','stride2'],
-				'compareThree','compareAnd','compareOr','compareForward','compareMixed' => ['d0','d1','d2','eq0','eq1','eq2'],
-				default => null,
-			};
-			if ($key === 'table_words' || $key === 'fixed_keys') {
-				$member=str_starts_with($family,'memberEntries_');
-				$operation=explode('_',$family)[1];
-				$table=$member?'table0':'table';
-				$required=[$table];
-				if (!in_array($operation,['count','has','remove'],true)) $required[]=$member?'d2':'d0';
-				if ($member && !in_array($operation,['alias','walk','snapshot'],true)) $required[]='d0';
-				if (!$member && in_array($operation,['forward','revisit'],true)) $required[]='d1';
-				if (in_array($operation,['insert','replace','walk','alias','revisit'],true)) $required[]='entry_'.$table;
-				sort($required);
-			}
-			if ($key === 'slot_delivery') $required=match ($family) {
-				'deliver_member'=>['d2','stride2'],
-				'deliver_field','deliver_forward'=>['d0','d2','read0','stride0'],
-				'deliver_append'=>['d0','d2','stride0'],
-				default=>['d0','stride0'],
-			};
-			if ($key === 'enum_wide' || $key === 'enum_mutations') $required=['d2','stride2'];
-			if (in_array($key,['destinations','live','integer_destinations','member_destinations','paired_destinations'],true)) {
-				$member=str_starts_with($family,'member_');
-				$operation=$member?substr($family,7):$family;
-				$first=$member?2:0;
-				$required=['d'.$first];
-				$slots=match ($operation) {
-					'destPrivate','destLocal'=>[],
-					'destAlias','destForward','destSnapshot','liveAlias','liveOld'=>[1=>$first],
-					'destReverse','destExchange','liveSwap'=>[0=>$first,1=>$first],
-					default=>[0=>$first],
-				};
-				if ($key==='paired_destinations') {
-					$slots=[0,$member?2:1];
-					$required=['d0','d'.$slots[1]];
-				}
-				if ($member && $operation==='destConditional') $required[]='dbool';
-				foreach ($slots as $index=>$binder) $required[]='slot'.$index;
-				if ($plan && ($plan->destinations??[])!==$slots) $unexpected[]="$id reordered destination binding";
-			}
-			if ($key === 'mixed_delivery') {
-				$member=str_starts_with($family,'project_');
-				$required=['d0',$member?'d2':'d1','slot0','table0'];
-				if ($plan && $plan->destinations!==[0=>$member?2:0]) $unexpected[]="$id field storage role";
+			$oracle = matrix_projection_oracle($key,$id);
+			$required = $oracle['required'];
+			if ($plan && $oracle['destinations'] !== null && $plan->destinations !== $oracle['destinations']) {
+				$unexpected[] = "$id " . ($key === 'mixed_delivery' ? 'field storage role' : 'reordered destination binding');
 			}
 			// Native table/entry policies and installed buffer projections have different physical ABIs.
 			// composition.py checks every installed projection set, including fixed words and forwarded slots.
 			$native = !$installed || !$plan?->record;
-			if ($native && $plan && $key === 'policies') {
+			if ($native && $plan && $oracle['entry_projections'] !== null) {
 				$entries = array_values(array_filter($names,static fn($name) => str_starts_with($name,'entry_')));
-				$wanted = match ($family) {
-					'policyCopy','policyVisit','policyRelay' => ['entry_table0'],
-					'policyReverse' => ['entry_table1'],
-					default => [],
-				};
-				if ($entries !== $wanted) $unexpected[]="$id entry projections ".implode(' ',$entries);
+				if ($entries !== $oracle['entry_projections']) $unexpected[]="$id entry projections ".implode(' ',$entries);
 			}
-			if ($native && $plan && ($key === 'policies' || $key === 'paired')) {
+			if ($native && $plan && $oracle['table_count'] !== null) {
 				$tables = array_filter($names,static fn($name) => str_starts_with($name,'table'));
-				if (count($tables) !== ($key === 'paired'?1:2)) $unexpected[] = "$id table policy count";
+				if (count($tables) !== $oracle['table_count']) $unexpected[] = "$id table policy count";
 			}
 			if ($native && $plan && $required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
 			$n = count($rows);
-			$groups[$family][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg|SignedTag|LargeTag|Destination|SignedDelivery)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id,$row[3] ?? null];
+			$groups[$family][] = matrix_group_case($row,$n,$id);
 		}
 	} catch (Throwable $e) {
 		$message = preg_replace('/\s+/',' ',$e->getMessage());
@@ -262,10 +214,7 @@ foreach (['results'=>$rows,'providers'=>$providers] as $report=>$lines) {
 foreach ($groups as $key=>$group) {
 	$dir="$root/".strtr($key,['*'=>'mul','%'=>'mod','+'=>'plus','-'=>'minus']);
 	if (!is_dir($dir)) mkdir($dir);
-	$source=PREAMBLE."\n";
-	foreach ($group as [$program,$n,$id]) $source.=$program."\n";
-	foreach ($group as [,$n,$id]) $source.='if(!check_'.$n.'()){echo "'.$id.'";return 1;}'."\n";
-	file_put_contents("$dir/main.phs",$source."return 0;");
+	file_put_contents("$dir/main.phs",matrix_group_source($group));
 	file_put_contents("$dir/module.json",$manifest);
 	if (is_array($group[0][3])) {
 		if (count($group) !== 1) throw new RuntimeException("A failing program requires its own executable");
