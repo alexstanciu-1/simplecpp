@@ -71,3 +71,20 @@ python3 -B runtime_2/qualification/support_replay.py "$WORK/composition" \
 These focused cases do not qualify the full 4,486 positive and 32
 diagnostic cases or the complete old projection fingerprint. The
 provider, descriptor format and Element admission contract are unchanged.
+
+## Composed Alpha replay
+
+At `6c355e8ef7b8add7ae369ace101546bdffba2353`, three original G03
+cases and one original G04 denial with its positive neighbor matched
+on installed Wide Debug and Release. The original `Duo::probe`
+and retained-overlap control passed with the expected LLVM backing.
+The composed sweep passed 102 allocation denials with zero observed
+live allocations. ASan and UBSan remained enabled with LeakSanitizer
+disabled for the counted probe.
+
+Core passed the full unchanged record application, including
+`composed.inc`, from source and detached archives in both modes. Both
+SDKs retained their catalogs and all 342 compiler inputs. The full
+G03 and G04 inventories remain a frozen candidate gate.
+[Composed selection](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/composition/report.json)
+· [Scratch allocation and overlap evidence](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/scratch)

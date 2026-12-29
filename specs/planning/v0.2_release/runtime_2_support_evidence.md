@@ -1148,3 +1148,27 @@ The unchanged H02 fixture reaches `frame_labels` at line 890 in both
 installed modes.
 [Composed Core and Wide evidence](/tmp/scpp-r2-key-argument-joined.cAnjLnAC)
 · [Frozen comparisons and fault replay](/tmp/scpp-r2-h02-key-argument.dR6vSonO)
+
+### Keyed text method results
+
+Installed Core and Wide Debug and Release at `cfe9be157` passed the
+keyed method-label replay. The producer preserves ordinary method
+dispatch and evaluates the key method before the value method. The
+composed `6c355e8ef` Wide replay also passed, along with the prior
+keyed unique handoff and pinned sparse regressions. The staged
+compiler and catalog inventories remained unchanged.
+
+The independent `85494654c` run matched six traces on both frozen
+preview backends. LLVM verification, ASan, UBSan and LeakSanitizer
+passed. Separate failures in key and value allocation preserved the
+caller pair and ordered retirement. The unchanged H02 source reaches
+`packed_frame_items` at line 945 in both installed modes.
+[Composed Wide replay](/tmp/scpp-r2-labels-scratch-composed.diqjmuZe/labels)
+· [Frozen comparison and allocation evidence](/tmp/scpp-r2-h02-keyed-labels.RfiY2bF2)
+
+At `5ac366ccd`, an installed P01 replay with the verified Regex-enabled
+Preview capture confirmed that `regex_tables` rejects at line 158 in
+both Wide modes with `Unavailable runtime service: closures`. The
+same input executes four verified paths in Preview. This is a
+confirmed owned callback build gap.
+[Paired Regex report](/tmp/scpp-r2-key-argument-joined.cAnjLnAC/p01-regex-paired/report.json)
