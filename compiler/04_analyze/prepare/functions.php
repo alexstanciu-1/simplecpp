@@ -495,7 +495,7 @@ final class Function_Preparation
 					$source_pack = $declaration->source()->flavor === flavor::php && !$declaration->exported
 						&& !$declaration->returns_reference && !$declaration->parent instanceof ast_method_owner
 						&& !$declaration->generic_parameters && !$declaration->generic_arguments
-						&& $parameter->mode === passing_mode::value && !$parameter->is_readonly_pack()
+						&& $parameter->mode === passing_mode::value
 						&& Type_Resolution::authored_int_pack($parameter_type);
 					if (!$source_pack) self::require_pack_type($parameter, $parameter_type);
 				}
