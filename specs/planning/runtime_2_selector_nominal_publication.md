@@ -18,15 +18,17 @@ for the imported signature and consumer. The existing managed field actions
 own copies, committed transfer and release. A record name alone cannot extend
 that contract to nested records or vectors of records.
 
-## Proposed first typed publication
+## Approved first typed publication
 
 - Publish the generated projection closure as readonly inline data structs.
   Use the selected library module and a stable, explicitly exported source
   name as each declaration key, with the verified interface hash identifying
-  its generation. The generated numeric suffixes can stay local to the
-  generator. Public names and their identity under regeneration need
-  agreement before defining them. Imported result and field types resolve
-  through the synthesized declaration for that exact key and generation.
+  its generation. The author supplies the public root and child names.
+  Generated numeric suffixes stay local to the generator. A change to the
+  projected shape changes the publication pin. Two shapes that must
+  coexist use distinct exported names. Imported result and field types
+  resolve through the synthesized declaration for that exact key and
+  generation.
 - Version a closed record descriptor with an ordered field list. Each
   field has its exact source name, readonly access and a semantic type
   reference. Start with canonical integer, Boolean and counted text,
@@ -50,7 +52,10 @@ that contract to nested records or vectors of records.
   and an untouched prior destination. Prove copy, move and final drop of
   nested projected rows, including vector growth and allocation failure.
   Preserve the interpretation of existing ordinary and inline-record pins.
-  A distinct descriptor revision should gate the new field kinds.
+  The new record storage discriminator is `inline-readonly-projection-v1`
+  within ordinary package schema 1. Change the discriminator revision when
+  its format or interpretation changes. Older readers must reject the new
+  descriptor before linking.
 - Keep the original `Customer` model private in that first typed slice.
   Exporting the encoder with `const Customer&` would expose full model
   identity, unselected fields and storage lifetime. It needs a separately
@@ -71,13 +76,18 @@ the ordered child closure within the same hashed interface as the endpoint
 whose result references the root. Consumer and producer independently
 derive the same integer geometry before trusting any of those fields.
 
-For the unchanged selector the closure must describe the root's
+For the unchanged selector the first endpoint returns
+`result<CustomerProjection>`. The closure describes the root's
 `Id, Address, Active, Codes, Towns` order, the inline
 `Address.City.Name` fields and the row projection for each Town. A detached
-consumer should read those fields directly, exercise stale dependencies and
-forged field order or geometry, and observe exactly-once heap release after
-the last projection owner retires. The selected encoder and decoder's
-existing ordinary fixture exports remain the control.
+consumer reads those fields directly after removal of publisher and model
+sources. Qualification covers deterministic regeneration, stable names
+under unrelated edits, a new pin after a projected shape changes, and
+re-pinned mismatched metadata. Rejections preserve the warm executable and
+LLVM manifest. Restoring the verified generation recovers the application.
+Checked decode and allocation failures preserve the previous destination
+and release completed fields and rows exactly once. The existing ordinary
+selected encoder and decoder exports serve as controls.
 
 This proposal makes no change to archive admission, selector syntax, the
 generation hook, or the native preview API.

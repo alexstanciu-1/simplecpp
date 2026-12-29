@@ -2788,8 +2788,10 @@ release inventories remain open.
   publication, typed projection access, encode, traversal, and row binding.
   Alpha approved enabling the existing manifest generator on library roots
   with pinned generation inputs and failed-edit recovery. The existing
-  selected decode and encode witnesses qualify subsets. The nominal typed
-  archive contract and any native bridge decision remain separate.
+  selected decode and encode witnesses qualify subsets. The approved first
+  typed archive returns `result<CustomerProjection>` with explicit exported
+  names and `inline-readonly-projection-v1` record descriptors in the
+  existing package schema. Detached typed qualification is in progress.
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. At `368792a74` the
   detached `SparseProbe<int,int>` archive passed the joined installed
