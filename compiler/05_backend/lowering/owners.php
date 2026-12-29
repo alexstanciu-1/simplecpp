@@ -618,13 +618,13 @@ trait Lowered_Owners
 			if ($private || $drop === null || $drop->needs_receiver() || array_any($record->methods,
 				static fn(ast_function_declaration $method): bool => $method->has_receiver() && !$method->is_destructor())) {
 				$layout ??= $this->declarations->layout($type, $this->function, true);
-				if ($layout->has_native_fields()) {
+				if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 					$this->initialize_owned_fields($slot, $type, $layout, $initialize);
 					return;
 				}
 				$initial = $this->function->place($layout->name);
 				$layout = $this->function->layouts[$initial->type];
-				if ($drop !== null || in_array('shared', $layout->fields, true)) $this->function->owned_layouts[$layout->name] = $layout;
+				if ($drop !== null) $this->function->owned_layouts[$layout->name] = $layout;
 				$this->initialize_fields($initial, $type, []);
 			}
 			$allocated = $this->allocated_type($record->definition);

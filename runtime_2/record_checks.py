@@ -179,6 +179,47 @@ def verify(case, verify_ir, inject):
     case('base_failed',base+'$c=new Derived(0,1);',1,'1','division_by_zero\n')
     case('derived_failed',base+'$c=new Derived(1,0);',1,'2B1','division_by_zero\n')
 
+    shared_fields = '''
+        struct Price {public function __destruct(){echo "quote|";}}
+        struct Ticket {
+            public static bool $fail=false;
+            public int $code=7;
+            public function __construct(){
+                if(Ticket::$fail){echo "guard|";throw new Exception("ticket failed");}
+            }
+        }
+        class Entity {public int $id=4;}
+        class Invoice extends Entity {
+            public shared<Price> $discount;
+            public shared<Price> $same;
+            public Ticket $ticket;
+            public ?int $credit;
+            public function __destruct(){echo "invoice ",$this->id,"|";}
+        }
+        function make_invoice():Invoice{return new Invoice();}
+        $invoice=make_invoice();
+        $invoice->id=41;
+        $invoice->credit=11;
+        $invoice->discount=new Price();
+        $invoice->same=$invoice->discount;
+    '''
+    replace = '''
+        try{$invoice=make_invoice();echo "commit|";}
+        catch(Exception $failure){echo $failure->get_message(),"|";}
+        finally{
+            echo "view ",$invoice->id,"|",$invoice->ticket->code,"|";
+            echo $invoice->discount===null ? "empty|" : "owned|";
+            echo $invoice->discount===$invoice->same ? "same|" : "different|";
+            echo $invoice->credit??0,"|";
+        }
+    '''
+    case('derived_default_shared_fields', shared_fields + replace,
+         out='invoice 41|quote|commit|view 4|7|empty|same|0|invoice 4|')
+    previous = 'view 41|7|owned|same|11|invoice 41|quote|'
+    verify_ir('derived_default_shared_fields', 1, previous, 'allocation_failed\n', lambda ir: inject(ir, 3))
+    case('derived_default_shared_field_rollback', shared_fields + 'Ticket::$fail=true;' + replace,
+         out='guard|ticket failed|' + previous)
+
 
 def cross_unit(check, helper):
     helper.write_text('struct Entry {public int $a=1;public int $b=2;}'
