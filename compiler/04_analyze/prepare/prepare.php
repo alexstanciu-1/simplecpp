@@ -4235,7 +4235,8 @@ final class Preparation
 				}
 				$borrows[] = $argument;
 			}
-			if ($alias !== null && $runtime->name() === 'preg_replace_callback' && $slot === 1
+			if ($alias !== null && $runtime->required_module === 'runtime-regex' && $slot === 1
+				&& in_array($runtime->name(), ['preg_replace_callback', 'regex_replace_callback'], true)
 				&& $type instanceof owned_callable_type && $argument instanceof ast_lambda_expression) {
 				self::prepare_regex_captures($argument);
 			}
