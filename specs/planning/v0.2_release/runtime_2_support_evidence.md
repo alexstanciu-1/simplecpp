@@ -2015,3 +2015,32 @@ both installed modes. Its omitted weak and shared arguments also pass
 in separate installed controls.
 [Frozen Preview report](/tmp/scpp-r2-h02-callable-audit.NbhTZV9J/native-report.json)
 · [Installed report](/tmp/scpp-r2-h02-callable-audit.NbhTZV9J/installed-report.json)
+
+### Writable unique reference and lexical factory in H02
+
+The named adapter and owned invocation reuse the origin-0 validator for
+the writable unique reference. LLVM 2 keeps the returned address in a
+private pointer spill and returns the original caller slot. The reference
+address itself carries no owning retain or release. A rebind through the
+alias changes only the original slot, and a throwing target preserves
+the prior state. The independent `15de38da4` witness matched both Preview
+backends and installed Debug and Release, with LLVM verification,
+ASan, UBSan and LeakSanitizer passing.
+[Reference comparison](/tmp/scpp-r2-h02-owned-unique-reference.7EQs8I3p)
+
+The capture-free zero-argument unique factory uses the existing lexical
+entry and tagged unique result. The independent `f36212004` witness
+matched both Preview backends, including omitted owner defaults, normal
+delivery, and failure followed by retry. The combined Core and Wide
+replay passed in Debug and Release. Failure before delivery retired the
+partial owner and preserved the prior destination through `finally`.
+[Factory comparison](/tmp/scpp-r2-h02-callable-audit.NbhTZV9J/factory-candidate)
+· [Combined factory replay](/tmp/scpp-r2-lexical-unique-factory-joined.j4l3udul/factory-replay)
+
+At `62fa2132e46c5db45d2d562d3c7ab0161b6b4894` the complete H02 row
+passed all 34 observations with unchanged SDK attestations. The exact
+original `owner_capture_lifetime` case contributed eight executions in
+each mode. Its successful output and all seven failure traces matched
+the frozen oracle, including exit status and diagnostics.
+[Complete H02 report](/tmp/scpp-r2-unique-reference-joined.o_x3wx7i/h02-row/report.json)
+· [Independent original ownership replay](/tmp/scpp-r2-h02-owned-unique-reference.7EQs8I3p/combined-runtime-evidence.json)
