@@ -272,9 +272,9 @@ IR;
 		}
 		$plan = $this->cursor_plan($name);
 		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_typed_capture;
-		if ($owner_writes && array_any($generator->states, static fn(array $state): bool =>
-			array_any($state, static fn(mixed $step): bool => ($step instanceof generator_owner_write
-				&& $step->activate === null || $step instanceof generator_owner_yield) && $step->source instanceof generator_operation))) {
+		if (array_any($generator->states, static fn(array $state): bool =>
+			array_any($state, static fn(mixed $step): bool => (($owner_writes && $step instanceof generator_owner_write
+				&& $step->activate === null) || $step instanceof generator_owner_yield) && $step->source instanceof generator_operation))) {
 			$text .= "  %owner.stage = alloca ptr, align 8\n";
 		}
 		foreach ($plan->owners as $slot => $field) {

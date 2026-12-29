@@ -1,0 +1,62 @@
+if (cli_argc() === 1) { return check_yielded_owner_selection(); }
+if (cli_argc() === 2) {
+    $absent ?ProbeFieldHolder;
+    $kept ?ProbeFieldOwner = new ProbeFieldOwner(8);
+    try {
+        foreach (observed_field($absent) as $item) { $kept = $item; return 2; }
+    } finally { echo "prior ", $kept->id, "|"; }
+    return 3;
+}
+$holder ?ProbeFieldHolder = new ProbeFieldHolder();
+$holder->item = new ProbeFieldOwner(1);
+if (cli_argc() === 3) {
+    $unused = observed_field($holder);
+    $holder = null;
+    echo "unopened|";
+    return 0;
+}
+$watch = weak($holder->item);
+$kept ?ProbeFieldOwner;
+if (cli_argc() === 4) {
+    $cursor = guarded_field($holder);
+    try {
+        foreach ($cursor as $item) {
+            $kept = $item;
+            $holder->item = null;
+            $holder = null;
+            echo "first ", $kept->id, "|";
+        }
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    finally { echo "kept ", $kept->id, "|"; }
+    foreach ($cursor as $item) { return 4; }
+    $kept = null;
+    if ($watch->is_empty() || lock($watch) !== null) { return 5; }
+    echo "expired|";
+    return 0;
+}
+{
+    $cursor = observed_field($holder);
+    $holder->item = new ProbeFieldOwner(2);
+    if ($watch->is_empty() || lock($watch) !== null) { return 6; }
+    $watch = weak($holder->item);
+    foreach ($cursor as $item) {
+        if (lock($watch) !== $item || $item->id !== 2) { return 7; }
+        $kept = $item;
+        $holder->item = null;
+        $holder = null;
+        echo "first ", $kept->id, "|";
+        break;
+    }
+    if (cli_argc() === 6) {
+        foreach ($cursor as $item) {
+            if ($item !== null) { return 8; }
+            echo "empty|";
+        }
+    }
+}
+if ($kept->id !== 2 || lock($watch) !== $kept) { return 9; }
+echo "kept ", $kept->id, "|";
+$kept = null;
+if ($watch->is_empty() || lock($watch) !== null) { return 10; }
+echo "expired|";
+return 0;

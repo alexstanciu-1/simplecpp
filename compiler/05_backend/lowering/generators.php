@@ -53,12 +53,14 @@ final class lowered_cursor_contract
 	public private(set) bool $weak_text_key;
 	/** Addressable, declaration-ordered owner, text and word capture slots. */
 	public private(set) bool $packed_typed_capture;
+	/** The sole shared capture supplies a nullable owner field. */
+	public private(set) bool $shared_field_yield;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false, bool $packed_typed_capture = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false, bool $packed_typed_capture = false, bool $shared_field_yield = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -82,6 +84,7 @@ final class lowered_cursor_contract
 		$this->temporary_text_field = $temporary_text_field;
 		$this->weak_text_key = $weak_text_key;
 		$this->packed_typed_capture = $packed_typed_capture;
+		$this->shared_field_yield = $shared_field_yield;
 	}
 
 	/** METHODS */
@@ -115,7 +118,7 @@ final class lowered_cursor_contract
 	/** Direct frame storage takes ownership of a staged strong or weak control pointer. */
 	public function direct_owner_capture(): bool
 	{
-		return $this->collection_frame() || $this->shared_yield || $this->owned_word_capture || $this->shared_lock_yield || $this->shared_text_fields
+		return $this->collection_frame() || $this->shared_yield || $this->shared_field_yield || $this->owned_word_capture || $this->shared_lock_yield || $this->shared_text_fields
 			|| $this->weak_text_key || ($this->weak_yield && $this->capture_type !== null);
 	}
 
@@ -814,7 +817,7 @@ final class lowered_generator
 		}
 		$text_projection = $this->contract->shared_text_fields || $this->contract->weak_text_key
 			|| ($this->contract->weak_yield && $this->contract->key_type === 'string');
-		$capture_field_read = ($this->contract->owned_word_capture || $text_projection)
+		$capture_field_read = ($this->contract->owned_word_capture || $this->contract->shared_field_yield || $text_projection)
 			&& $source instanceof ast_field_expression
 			&& ($source->type_def() === $this->yield_type || ($text_projection && $source->type_def() === type_string::instance()))
 			&& self::owner_field($source)
@@ -1485,7 +1488,7 @@ final class lowered_generator
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
-		if ($this->contract->shared_yield) return $this->fits_shared_capture_frame();
+		if ($this->contract->shared_yield || $this->contract->shared_field_yield) return $this->fits_shared_capture_frame();
 		if ($this->contract->shared_lock_yield) return $this->fits_shared_lock_frame();
 		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
 		if ($this->contract->shared_field_effects) return $this->fits_shared_field_frame();
@@ -1552,7 +1555,7 @@ final class lowered_generator
 		return $signature->parameter_types === [$step->slot->layout->name, ...array_fill(1, count($arguments) - 1, 'i64')];
 	}
 
-	/** Only yields of the captured handle itself have qualified direct owner delivery. */
+	/** Deliver the capture or an independently retained field snapshot. */
 	private function fits_shared_capture_frame(): bool
 	{
 		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'shared'
@@ -1562,8 +1565,13 @@ final class lowered_generator
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
-			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value
-				&& $step->source->slot === null && !$step->source->require) continue;
+			if ($step instanceof generator_owner_yield) {
+				$source = $step->source;
+				if ($this->contract->shared_yield && $source instanceof generator_owner_value
+					&& $source->slot === null && !$source->require) continue;
+				if ($source instanceof generator_operation && $source->capture_field_read && $source->signature->owner_result()
+					&& $source->signature->output === 'shared' && $this->borrows_shared_capture($source)) continue;
+			}
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
