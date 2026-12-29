@@ -561,7 +561,7 @@ def erased_slot_admission(case, build):
     build('class Item {public virtual function &update(int &$value):int {return $value;}}',
           reject='Method reference return requires a final non-overriding instance method')
     parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
-    for collection in ('vector<string>', 'vector<byte>', 'hash<int,string>'):
+    for collection in ('vector<byte>', 'hash<int,string>'):
         build(f'class Item {{public virtual function read({collection} $items):int {{return count($items);}}}}',
               reject=parameter_reject)
         build(f'interface Item {{public function read({collection} $items):int;}}', reject=parameter_reject)
@@ -569,7 +569,7 @@ def erased_slot_admission(case, build):
     build('class Item {public virtual function read(vector<int> &$items):int {return count($items);}}', reject=borrow_reject)
     build('interface Item {public function read(vector<int> &$items):int;}', reject=borrow_reject)
     result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
-    for collection in ('vector<string>', 'vector<byte>', 'hash<int,string>'):
+    for collection in ('vector<byte>', 'hash<int,string>'):
         build(f'class Item {{public virtual function list_items():{collection} {{$items {collection}; return $items;}}}}',
               reject=result_reject)
         build(f'interface Item {{public function list_items():{collection};}}', reject=result_reject)
@@ -741,6 +741,42 @@ def erased_slot_admission(case, build):
         try {$found=interface_read(new Concrete(),$original,-1);}
         catch (Exception $failure) {echo $failure->get_message(),":",$found[0],":",$original[0];}
     ''', out='Vvirtual result:42|Iinterface result:42:5')
+
+
+    text_snapshot_slots = (snapshot_slots.replace('vector<int>', 'vector<string>')
+                           .replace('$first+$tag', 'strlen($first)+$tag')
+                           .replace('$original[0]=91;', '$original[0]="later replacement";'))
+    case('erased_text_vector_snapshot', text_snapshot_slots + '''
+        $original vector<string>=["abcdefghijklmnopqrstuvwxyz\\0tail","second"];
+        $found=virtual_read(new Derived(),$original,7);
+        echo $found,":",$original[0],":",count($original),"|";
+        $original[0]="012345678901234567890123456789";
+        $found=interface_read(new Concrete(),$original,7);
+        echo $found,":",$original[0],":",count($original);
+    ''', out='G38:later replacement:2|G37:later replacement:2')
+
+    text_result_slots = (result_slots.replace('vector<int>', 'vector<string>')
+                         .replace('return [100];', 'return ["base"];')
+                         .replace('$items[0]+=2;', '$items[0]=$items[0]." modified";'))
+    text_setup = '''$original vector<string>=["abcdefghijklmnopqrstuvwxyz\\0tail","second"];'''
+    case('erased_text_vector_result', text_result_slots + text_setup + '''
+        $found=virtual_read(new Derived(),$original,1);
+        $found[0]="replacement";
+        echo $found[0],":",$original[0],"|";
+        $found=interface_read(new Concrete(),$original,1);
+        echo $found[0],":",$original[0],"|";
+        $found=virtual_read(new Derived(),$original,0);
+        echo count($found),":",count($original);
+    ''', out='Vreplacement:abcdefghijklmnopqrstuvwxyz\0tail|'
+                 'Iabcdefghijklmnopqrstuvwxyz\0tail modified:abcdefghijklmnopqrstuvwxyz\0tail|V0:2')
+    case('erased_text_vector_result_failure', text_result_slots + text_setup + '''
+        $found vector<string>=["preserved heap-backed destination abcdefghijklmnop"];
+        try {$found=virtual_read(new Derived(),$original,-1);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$found[0],"|";}
+        try {$found=interface_read(new Concrete(),$original,-1);}
+        catch (Exception $failure) {echo $failure->get_message(),":",$found[0],":",$original[0];}
+    ''', out='Vvirtual result:preserved heap-backed destination abcdefghijklmnop|'
+                 'Iinterface result:preserved heap-backed destination abcdefghijklmnop:abcdefghijklmnopqrstuvwxyz\0tail')
 
 
 def private_unique(case, build, module, app):
