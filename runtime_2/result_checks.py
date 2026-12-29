@@ -892,58 +892,73 @@ finally {echo "K",$existing[0];}
         config.write_bytes(original_config)
         source.unlink()
 
-def compact_scalar_vector_results(case, verify_ir, inject, work, module, build):
+def compact_collection_results(case, verify_ir, inject, work, module, build):
     import json
     config = work / 'config.json'
     original_config = config.read_bytes()
-    source = work / 'app/compact_scalar_vector_provider.phs'
+    source = work / 'app/compact_collection_provider.phs'
     original_module = module.copy()
     module.update(entry='main.phs', sources=['main.phs', source.name])
     config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
     try:
-        for scalar, value, replacement in (('byte', '(byte)255', '(byte)1'), ('bool', 'false', 'true'), ('float', '2.5', '7.25')):
+        vectors = (
+            ('vector_byte', 'vector<byte>', '0', '', '(byte)255', '(byte)1'),
+            ('vector_bool', 'vector<bool>', '0', '', 'false', 'true'),
+            ('vector_float', 'vector<float>', '0', '', '2.5', '7.25'),
+        )
+        values = (('int', '45', '87'), ('string', '"selected heap-backed hash text"', '"prior heap-backed hash text"'))
+        keys = (('int', '7'), ('string', '"heap-backed key that stays owned"'))
+        hashes = tuple(
+            (f'hash_{value_type}_{key_type}', f'hash<{value_type},{key_type}>', key, f'{key}=>', value, replacement)
+            for value_type, value, replacement in values for key_type, key in keys
+        )
+        for label, payload, index, input_key, value, replacement in vectors + hashes:
             for protocol, failure, check_alternate in (
                 ('result', 'new Exception("declined")', ''),
                 ('result_or_false', 'false_sentinel', ' || $miss !== false'),
-                ('result_or_bool', 'true_sentinel', ' || $miss !== true || select_scalar_vector(-2) !== false'),
+                ('result_or_bool', 'true_sentinel', ' || $miss !== true || select_compact_collection(-2) !== false'),
             ):
-                signature = f'{protocol}<vector<{scalar}>>'
+                signature = f'{protocol}<{payload}>'
                 alternate = '    if ($state < -1) return false_sentinel;\n' if protocol == 'result_or_bool' else ''
-                source.write_text(f'''function select_scalar_vector(int $state):{signature} {{
+                source.write_text(f'''function previous_compact_collection():{payload} {{
+    $prior {payload} = [{input_key}{replacement}];
+    return move($prior);
+}}
+function select_compact_collection(int $state):{signature} {{
 {alternate}    if ($state < 0) return {failure};
-    $values vector<{scalar}>;
-    if ($state > 0) $values=[{value}];
+    $values {payload};
+    if ($state > 0) $values=[{input_key}{value}];
     return move($values);
 }}
-function relay_scalar_vector(int $state, int $divisor):{signature} {{
-    try {{return select_scalar_vector($state);}}
+function relay_compact_collection(int $state, int $divisor):{signature} {{
+    try {{return select_compact_collection($state);}}
     finally {{echo 'F', 8/$divisor;}}
 }}
 ''')
-                name = f'compact_vector_{scalar}_{protocol}'
-                prior = f'$prior vector<{scalar}> = [{replacement}];'
+                name = f'compact_{label}_{protocol}'
+                prior = '$prior = previous_compact_collection();'
                 case(name, prior + f'''
-$miss {signature} = select_scalar_vector(-1);
+$miss {signature} = select_compact_collection(-1);
 if (is_success($miss){check_alternate}) return 1;
 if (take($prior)=$miss) return 2;
-if ($prior[0] !== {replacement}) return 3;
-if (!(take($prior)=select_scalar_vector(0))) return 4;
+if ($prior[{index}] !== {replacement}) return 3;
+if (!(take($prior)=select_compact_collection(0))) return 4;
 if (count($prior) !== 0) return 5;
-$r {signature} = relay_scalar_vector(1,2);
+$r {signature} = relay_compact_collection(1,2);
 if (!(take($first)=$r)) return 6;
 if (!(take($second)=$r)) return 7;
-$first[0] = {replacement};
-if ($second[0] !== {value}) return 8;
+$first[{index}] = {replacement};
+if ($second[{index}] !== {value}) return 8;
 echo 'ok';
 ''', out='F4ok')
-                retained = f"finally {{ echo 'K', $prior[0] === {replacement}; }}"
-                case(name + '_cancel', prior + 'try { take($prior)=relay_scalar_vector(1,0); }' + retained,
+                retained = f"finally {{ echo 'K', $prior[{index}] === {replacement}; }}"
+                case(name + '_cancel', prior + 'try { take($prior)=relay_compact_collection(1,0); }' + retained,
                      1, 'FKtrue', 'division_by_zero\n')
-                case(name + '_acquire', prior + '$stored=relay_scalar_vector(1,2);try { take($prior)=$stored; }' + retained,
+                case(name + '_acquire', prior + '$stored=relay_compact_collection(1,2);try { take($prior)=$stored; }' + retained,
                      out='F4Kfalse')
                 verify_ir(name + '_acquire', 1, 'F4Ktrue', 'allocation_failed\n', lambda ir: inject(ir, 1))
-        for scalar in ('byte', 'bool', 'float'):
-            signature = f'result<vector<{scalar}>>'
+        for _, payload, *_ in vectors + hashes:
+            signature = f'result<{payload}>'
             build(f'function unsupported({signature} $value):void {{}}',
                   reject=f'Unavailable runtime specialization: {signature}')
     finally:

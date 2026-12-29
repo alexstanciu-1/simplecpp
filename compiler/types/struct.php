@@ -604,20 +604,29 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->result_transport = $this->prepare_result_transport();
 	}
 
-	/** The compact scalar-vector payload can be acquired, staged, replaced and retired in an inline record. */
+	/** Select the compact collection record after proving the complete owner layout. */
 	private function prepare_result_transport(): ?source_result_transport
 	{
 		$origin = $this->application?->origin;
-		if ($origin?->standard_family !== 'vector' || $origin->root()->type_availability->source_collection !== 'vector'
+		$family = $origin?->standard_family;
+		if (!in_array($family, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $family
 			|| !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
 			|| !$this->supports_carrier_storage() || !$this->supports_value_copy() || !Value_Storage::can_replace($this->storage)) return null;
-		$element = $this->application->arguments[0];
-		$fields = $this->declaration->fields;
-		if (!in_array($element, [type_registry::integer(), type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)
-			|| count($fields) !== 1) return null;
-		$owner = reset($fields)->storage_type();
-		return $owner instanceof buffer_type_definition && $owner->element_type === $element && !$owner->wide && $owner->inline === 0
-			? source_result_transport::compact_record : null;
+		$word = type_registry::integer();
+		$text = type_string::instance();
+		[$value, $key] = $this->application->arguments + [1 => null];
+		if ($family === 'vector' && in_array($value, [$word, type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) {
+			$elements = [$value];
+		} elseif ($family === 'hash' && in_array($value, [$word, $text], true) && in_array($key, [$word, $text], true)) {
+			$elements = [$key, $value, $word, $word];
+		} else return null;
+		$fields = array_values($this->declaration->fields);
+		if (count($fields) !== count($elements)) return null;
+		foreach ($fields as $i => $field) {
+			$owner = $field->storage_type();
+			if (!$owner instanceof buffer_type_definition || $owner->element_type !== $elements[$i] || $owner->wide || $owner->inline !== 0) return null;
+		}
+		return source_result_transport::compact_record;
 	}
 
 	/** Read the completed physical selection without qualifying an archive or task boundary. */
