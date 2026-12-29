@@ -1666,10 +1666,11 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $name, $profile], JSON_THROW_ON_ERROR));
 	}
 
-	public function has_json_document_value(string $name): bool
+	/** Only verified opaque record headers contribute additional value cast names. */
+	public function installed_opaque_value(string $name): ?record_type_definition
 	{
-		return in_array($name, ['json_document', 'json_node'], true)
-			&& ($this->records[$name][0] ?? null) === 'runtime-json-document';
+		$type = Library_Opaque_Record::installed_type($name, $this->nominal_headers);
+		return $type !== null && ($this->records[$name][0] ?? null) === $type->declaration->archive_owner ? $type : null;
 	}
 
 	public function allows_type(string $module, string $name): bool

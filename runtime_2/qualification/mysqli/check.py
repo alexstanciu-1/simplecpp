@@ -22,6 +22,7 @@ parser.add_argument('--native-prepared-results', type=Path)
 parser.add_argument('--native-prepared-cells', type=Path)
 parser.add_argument('--native-prepared-allocation', type=Path)
 parser.add_argument('--native-typed-cursor', type=Path)
+parser.add_argument('--native-nominal-casts', type=Path)
 parser.add_argument('--native-cursor-diagnostics', type=Path)
 parser.add_argument('--native-cursor-allocation', type=Path)
 parser.add_argument('--native-direct-cursor', type=Path)
@@ -96,6 +97,7 @@ statement_allocation = app('mysqli statement allocation', (here/'statement_alloc
 prepared_results = app('mysqli prepared results', (here/'prepared_results.phs').read_text())
 prepared_allocation = app('mysqli prepared allocation', (here/'prepared_allocation.phs').read_text())
 typed_cursor = app('mysqli typed cursor', (here/'typed_cursor.phs').read_text())
+nominal_casts = app('mysqli nominal casts', (here/'nominal_casts.phs').read_text())
 cursor_allocation = app('mysqli cursor allocation', (here/'cursor_allocation.phs').read_text())
 cursor_diagnostics = app('mysqli cursor diagnostics', (here/'cursor_diagnostics.phs').read_text())
 direct_cursor = app('mysqli direct cursor', (here/'direct_cursor.phs').read_text(), sources=['main.phs', 'direct.phs'])
@@ -197,6 +199,13 @@ def transaction_run(exe, sock):
 def statement_run(exe, sock):
     trace = b'8 statements 8 statement closes 3 connection closes 0 allocation denials\n'
     assert run(exe, sock, stderr=trace, extra_env={'LD_PRELOAD':str(hook), 'SCPP_MYSQLI_STATEMENTS':'1'}) == b'prepare|reexecute|alias-close'
+
+
+def check_nominal_casts(exe, sock):
+    assert run(exe, sock) == b'17|2|2'
+    for mode in ('cursor', 'buffered'):
+        seen = subprocess.run([exe, sock, mode], cwd=work, env=env, capture_output=True, timeout=15)
+        assert (seen.returncode, seen.stdout, seen.stderr) == (1, b'17|2|3', b'carrier_no_value\n'), seen
 
 
 def prepared_denial(exe, sock, native=False):
@@ -315,6 +324,8 @@ try:
             check_direct_cursor(args.native_direct_cursor.resolve(), sock)
         if args.native_typed_cursor:
             assert run(args.native_typed_cursor.resolve(), sock) == cursor_trace
+        if args.native_nominal_casts:
+            check_nominal_casts(args.native_nominal_casts.resolve(), sock)
         if args.native_cursor_diagnostics:
             check_cursor_diagnostics(args.native_cursor_diagnostics.resolve(), sock)
         if args.native_cursor_allocation:
@@ -351,6 +362,7 @@ try:
             check_direct_cursor(build(direct_cursor, archive, mode), sock)
             check_direct_locale(build(direct_locale, archive, mode), sock)
             assert run(build(typed_cursor, archive, mode), sock) == cursor_trace
+            check_nominal_casts(build(nominal_casts, archive, mode), sock)
             check_cursor_diagnostics(build(cursor_diagnostics, archive, mode), sock)
             assert run(build(cursor_allocation, archive, mode), sock, code=1,
                        stderr=b'allocation_failed\n1 binds 1 drains 0 stores 1 allocation denials\n',
@@ -586,6 +598,10 @@ for name, text, failure, options in (
     ('unknown PHP member', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $stmt->open_cursor();',
      b'Unknown method', {}),
     ('private direct reader', 'db_native_direct_reader(1);', b'Unknown function: db_native_direct_reader', {}),
+    ('no opaque identity cast', 'function fail(const mysqli_cursor &$cursor): mysqli_cursor { return (mysqli_cursor)$cursor; }',
+     b'Cast to mysqli_cursor requires a checked result with the same opaque value', {}),
+    ('no opaque cross-type cast', 'function fail(const mysqli_stmt &$stmt): mysqli_cursor { return (mysqli_cursor)$stmt->get_result(); }',
+     b'Cast to mysqli_cursor requires a checked result with the same opaque value', {}),
     ('direct cursor missing layout', '$db = new mysqli(); $db->open_typed_cursor("SELECT 1");', b'Argument count mismatch', {}),
     ('deferred dynamic cursor advance', '$db = new mysqli(); $stmt mysqli_stmt = $db->prepare("SELECT 1"); $cursor mysqli_cursor = $stmt->open_typed_cursor(new mysqli_layout("i")); $row = 0; $cursor->next($row);',
      b'Unknown method', {}),

@@ -1,0 +1,42 @@
+function cast_cursor(const mysqli_stmt &$statement, const mysqli_layout &$layout, int &$calls): mysqli_cursor {
+    ++$calls;
+    return (mysqli_cursor)$statement->open_typed_cursor($layout);
+}
+
+function cast_buffered(const mysqli_stmt &$statement, int &$calls): mysqli_result {
+    ++$calls;
+    return (mysqli_result)$statement->get_result();
+}
+
+$args = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $args[1]);
+$rows mysqli_stmt = $db->prepare("SELECT 41 UNION ALL SELECT 42");
+$query mysqli_stmt = $db->prepare("SELECT 17 UNION ALL SELECT 19");
+$bad mysqli_stmt = $db->prepare("SELECT 0");
+$layout = new mysqli_layout("i");
+$calls = 0;
+if (!$rows->execute()) { return 11; }
+$buffered = cast_buffered($rows, $calls);
+$rows->close();
+if (!$query->execute()) { return 12; }
+$cursor = cast_cursor($query, $layout, $calls);
+if ($cursor->advance() !== 1) { return 13; }
+
+try {
+    try {
+        if (count($args) > 2) {
+            if ($args[2] === "cursor") {
+                $cursor = cast_cursor($bad, $layout, $calls);
+            } else {
+                $buffered = cast_buffered($bad, $calls);
+            }
+        }
+    } finally {
+        echo $cursor->get_int(0), "|", $buffered->num_rows, "|", $calls;
+        $cursor->close();
+        $bad->close();
+        $query->close();
+        $db->close();
+    }
+} catch (Exception $failure) { echo "|unexpected catch"; }
+return 0;
