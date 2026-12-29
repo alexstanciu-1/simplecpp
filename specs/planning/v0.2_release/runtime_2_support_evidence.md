@@ -1624,3 +1624,29 @@ generic record qualifiers also passed, including source and detached
 full 4,486-case G03, 32-case G04, and 572 grouped-program inventories
 remain part of the frozen replay.
 [Focused report](/tmp/scpp-r2-g03-g04-ready.am1Hpgav/replay/report.json)
+
+### By-reference numeric and Boolean cursor projections
+
+At `61a445cbc3aa91da193c5b8a8c32472ed42bbc57` the installed Core and
+Wide stages passed the projection qualifier in Debug and Release. The
+existing 16-byte scalar frame makes the captured word addressable to the
+ordinary helper. A yielded addition snapshots its left operand before
+the factory changes the word by reference. The helper projects the
+field and retires the temporary before returning to the cursor.
+
+The isolated `badd4c0a2` run matched both Preview backends, including
+the false condition and a failed second acquisition. LLVM verification
+and ASan, UBSan and LeakSanitizer passed. Injected allocation failure
+left the prior value at 16 after retiring the one completed temporary.
+The composed Wide stage repeated the captured-owner and fallible-call
+qualifiers. All 342 compiler inputs attest on both installed profiles.
+The unchanged H02 ownership source reaches `frame_unique_update` at
+line 633 in both modes.
+[Composed replay](/tmp/scpp-r2-frame-projection-joined.9yul_fo9)
+· [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-frame-projection.3amoZsUz)
+
+The same Wide stage matched the single three-module Preview capture for
+original `record_result_fields` and `parallel_numeric` cases. In each
+installed mode, eight JSON and eighteen Numeric traces matched. The
+focused P01 result remains partial for the full corpus and hosted cases.
+[Paired P01 result](/tmp/scpp-r2-frame-projection-joined.9yul_fo9/p01-json-numeric/report.json)
