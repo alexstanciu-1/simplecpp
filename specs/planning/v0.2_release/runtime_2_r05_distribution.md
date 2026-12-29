@@ -512,3 +512,43 @@ The final frozen archive still requires a fresh receiving-OS replay.
 [Desktop runner](/tmp/scpp-r2-desktop-0de.dlShjjU2/hosted.sh) ·
 [Hosted log](/tmp/scpp-r2-desktop-0de.dlShjjU2/hosted.log) ·
 [Desktop traces and artifacts](/tmp/scpp-r2-desktop-0de.dlShjjU2/artifacts.json)
+
+## Freeze preflight at `299851bb4`
+
+Private Core and Wide copies verified all 342 compiler inputs at
+`299851bb43f100f0c4755e377f49fe54d3471de4`, with compiler input digest
+`f7f617a0ba9e1e984ff676b254d097b73a0ad11fc3b1dbef7a7cd1b31b394a3f`.
+The static RT1 command verified package ancestry and seven distinct Core
+and 22 Wide archives. The five Wide notice and receipt files matched their
+pinned inputs, and the explicit PCRE2 producer receipt matched both local
+files. These copied stages provide preflight evidence for the commands.
+
+| Needed before running | Preflight finding and required setup |
+| --- | --- |
+| Frozen stages and packaging | Produce fresh Core and Wide from the same full commit and record each catalog and fundamentals digest. Select boxed and cooperative profiles and explicitly use `--threaded-workers` for the worker-qualified pair. The inspected copies have cooperative active and no worker publication. Wide needs the development inputs on the producer. Supply the verified `--pcre2-input=/absolute/input.json` before the optional trailing `--threaded-workers`, then use `distribution.py --require-notices`. |
+| RT1 and installed Wide host libraries | Plain WSL lacks `libwebkit2gtk-4.1.so.0`, `libjavascriptcoregtk-4.1.so.0` and `libjson-glib-1.0.so.0`. The existing isolated runtime dependency view resolved all twelve Wide companion roles and the Core math role using normal system paths. Use the same qualified runtime view for the WSL receiver. |
+| Hosted display | The desktop qualifier accepts a working authenticated X11 display or disposable Xvfb with `xauth`. The aggregate `support_replay.py --display` preflight also requires `xdpyinfo`. WSL currently lacks that executable, supplied by Ubuntu's `x11-utils`. The existing direct desktop run verified the authenticated display without that probe. |
+| Hosted services | Request the Curl, MySQLi and FastCGI fixtures explicitly. The current WSL host has the MariaDB server, initializer, admin and client tools and `cgi-fcgi`. The commands need permission to bind a private Unix socket or loopback address. Each service fixture has independent installed evidence. |
+| P01 native references | The full route reads one captured Preview reference and its independently supplied SHA-256. Prepare a single compatible capture for the required unpaired controls rather than combining captures with distinct SDK provenance. A focused `--p01-case` run omits supplemental module probes. Some of those probes use their own specialized fixtures for the final evidence. |
+
+The P01 route initially failed before compiling `sequence_assignment/batch.phs`
+because its work path treated part of the fixture ID as an uncreated parent
+directory. Replay now percent-encodes each offline fixture ID as a single
+path component and retains the original ID in the report. All 145 current
+IDs map to distinct reversible paths. `sequence_assignment/batch.phs` and
+`structured/loops.phs` built through installed LLVM 2 in Debug and Release
+and matched the verified native reference with SHA-256
+`753e247e2a1a0c6f00aaf796976ea279499a2061be57d38b18f3b950ccd0001e`.
+
+After the freeze, run the full R05 extraction and relocation replay, RT1
+inventory and selected link maps, and hosted checks with the exact archives
+under review. The final clean receiving OS install, executable and manifest
+rollback, and attachment digest verification still need the frozen assets.
+Public attachment remains subject to publication approval.
+
+[Static inputs and notices](/tmp/scpp-r2-preflight-299.qCjtjkw5/static-inputs.json) ·
+[Plain RT1 inventory](/tmp/scpp-r2-preflight-299.qCjtjkw5/inventory-plain.json) ·
+[Runtime view inventory](/tmp/scpp-r2-preflight-299.qCjtjkw5/inventory-runtime.json) ·
+[Host tool preflight](/tmp/scpp-r2-preflight-299.qCjtjkw5/tools.txt) ·
+[P01 before](/tmp/scpp-r2-preflight-299.qCjtjkw5/p01-runner-reproduction/report.json) ·
+[P01 paired replay](/tmp/scpp-r2-preflight-299.qCjtjkw5/p01-runner-fixed/report.json)
