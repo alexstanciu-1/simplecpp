@@ -188,14 +188,8 @@ def element_copy(ctx, row, profile):
     observations = []
     for name in groups:
         source = ELEMENT / (name + '.phs')
-        required = ('json',) if name == 'documents' else ()
-        if required and any(key not in ctx.stage_reports[profile]['packages'] for key in ('json-document', 'json-reader')):
-            observations.append(ctx.case(name, [profile], None, state='unavailable',
-                                         reason='The original document types require Wide document and pull-reader companions.',
-                                         reference=reference(source)))
-            continue
         app = ctx.app(name, {'main.phs': source.read_bytes()},
-                      dict(name='app', entry='main.phs', sources=['main.phs'], dependencies={'runtime': {'modules': list(required)}}))
+                      dict(name='app', entry='main.phs', general_api=True, sources=['main.phs']))
         for mode in MODES:
             observations.append(ctx.execute(name, profile, mode, app, one_output(special.get(name, name)),
                                             reference=reference(source)))
