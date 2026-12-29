@@ -53,6 +53,16 @@ final class Lowered_Callables
 				&& $type->input_mode(0) === passing_mode::value && Type_Resolution::authored_callback_collection($type->inputs[0]));
 	}
 
+	/** Two scalar values are already staged in source order before the tagged comparison. */
+	public static function synchronous_scalar_comparator(callback_type_definition $type): bool
+	{
+		$input = $type->inputs[0] ?? null;
+		return $type->result === type_int64::instance() && $type->inputs === [$input, $input]
+			&& in_array($input, [type_int64::instance(), type_string::instance()], true)
+			&& $type->input_mode(0) === passing_mode::value && $type->input_mode(1) === passing_mode::value
+			&& $type->reference_origin === null && $type->variadic_slot === null;
+	}
+
 	/** Borrow a single writable unique slot and return the same prepared origin. */
 	public static function synchronous_unique_reference(callback_type_definition $type): bool
 	{
@@ -709,7 +719,7 @@ trait Lowered_Closures
 		$capture_free_owner = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
 			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
 			&& ($this->owned_weak_predicate($type->signature) || $this->owned_unique_transfer($type->signature)
-				|| $this->owned_shared_comparator($type->signature));
+				|| $this->owned_shared_comparator($type->signature) || Lowered_Callables::synchronous_scalar_comparator($type->signature));
 		$capture_free = $capture_free_owner || $this->capture_free_collection_callable($e);
 		$collection_reader = $this->collection_reader_body($e);
 		$word_mapper = $this->owned_word_mapper($e);
@@ -826,6 +836,7 @@ trait Lowered_Closures
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
 			if ($collection_callback || $this->owned_boolean_query($type) || $this->owned_weak_predicate($type)
 				|| Lowered_Callables::synchronous_unique_reference($type)
+				|| Lowered_Callables::synchronous_scalar_comparator($type)
 				|| Lowered_Callables::synchronous_named($type, collections: true, owned: true,
 				scoped_regex: $site->root()->type_availability->allows_scoped_regex_callback($type->inputs[0] ?? null))) {
 				$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);

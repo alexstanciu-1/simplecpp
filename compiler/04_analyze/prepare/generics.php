@@ -203,6 +203,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return $result;
 		}
+		if ($type instanceof owned_callable_type
+			&& array_any([$type->signature->result, ...$type->signature->inputs], Generic_Capabilities::symbolic(...))) {
+			$signature = $this->substitute($binders, $type->signature, $symbols, $dependencies);
+			return $signature instanceof callback_type_definition ? new owned_callable_type($signature) : null;
+		}
 		if ($type instanceof callback_type_definition) {
 			$result = $this->substitute($binders, $type->result, $symbols, $dependencies);
 			if (!Type_Resolution::callback_component($result)) return null;
