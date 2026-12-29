@@ -68,6 +68,16 @@ diagnostics without activating the I/O module.
 python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
 ```
 
+The worker record parity check builds the published fixtures against a
+prepared native C++ checkout and runs the same cases through an ordinary
+installed SDK. It publishes the selected worker archive in a copy of the
+fresh stage and detaches its sources before building the consumers.
+
+```bash
+python3 -B "$q/workers_threaded/check_record_parity.py" "$stage" "$work/record-parity" \
+  --native-checkout "$native_checkout" --native-archive "$native_checkout/build/clang/libscpp_runtime.a"
+```
+
 Run the isolated sparse storage check with a fresh stage and canonical text
 published. The check prepares the existing `SparseProbe` provider body with
 private linkage, exercises tombstone traversal, reuse, checked reads, copy and
