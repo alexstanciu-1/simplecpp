@@ -31,6 +31,12 @@ try {
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
 	$facts = json_decode(readFile(__DIR__ . '/linux-x86_64.json'), true, flags: JSON_THROW_ON_ERROR);
+	foreach (['uint8' => 8, 'uint32' => 32] as $payload => $bits) {
+		$scalar = $metadata->types->$payload;
+		$target = $facts['fixed_integers'][$payload];
+		requireThat($scalar->signed === false && $scalar->bits === $bits && $target['signed'] === false
+			&& $target['digits'] === $bits, "Invalid unsigned result payload $payload");
+	}
 	// Kind order determines the bit positions used by ordinary preparation.
 	$kinds = [];
 	foreach (listValue(at($metadata, 'value_kinds')) as $row) {
@@ -60,7 +66,8 @@ try {
 		foreach ($payloads as $payload) {
 			$word = isset($metadata->types->$payload) ? $metadata->types->$payload->signed || $metadata->types->$payload->bits < 64
 				: in_array($payload, ['bool_t', 'float64'], true);
-			$sentinel_word = in_array($payload, ['int64', 'float64'], true) || ($family === 'result_or_false' && $payload === 'int32');
+			$sentinel_word = in_array($payload, ['int64', 'float64'], true)
+				|| ($family === 'result_or_false' && in_array($payload, ['int32', 'uint8', 'uint32'], true));
 			requireThat($word && ($family === 'nullable' || $sentinel_word), "Not a split carrier payload $payload");
 			$carriers[] = $families[$family] + [
 				'family' => $family, 'name' => $family . '_' . $payload, 'payload' => $payload, 'header' => '',
@@ -123,7 +130,7 @@ try {
 		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 	];
-	foreach (['int'=>'int64', 'int32'=>'int32', 'uint16'=>'uint16', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
+	foreach (['int'=>'int64', 'int32'=>'int32', 'uint8'=>'uint8', 'uint16'=>'uint16', 'uint32'=>'uint32', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
 		if (!in_array("authored-result-$name", $facts['services'], true)) continue;
 		$carriers[] = $families['result'] + [
 			'family' => 'result', 'name' => "result_$payload", 'payload' => $payload, 'header' => '',

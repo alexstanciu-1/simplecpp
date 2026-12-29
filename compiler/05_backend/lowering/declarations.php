@@ -68,6 +68,7 @@ final class lowered_layout
 		'ir_false_int64' => type_int64::class, 'ir_bool_sentinel_int64' => type_int64::class,
 		'ir_false_float64' => type_float64::class, 'ir_bool_sentinel_float64' => type_float64::class,
 		'ir_false_int32' => type_int32::class,
+		'ir_false_uint8' => type_uint8::class, 'ir_false_uint32' => type_uint32::class,
 	];
 
 	/** Native vector fields with nonthrowing move replacement in both emitters. */

@@ -1,0 +1,23 @@
+function checked_byte(int $value): result<byte> {
+    echo 'B';
+    if ($value === -1) { return new Exception('byte failed'); }
+    return (byte)$value;
+}
+
+function checked_word(int $value, Exception $error): result<uint32> {
+    echo 'W';
+    if ($value === -1) { return $error; }
+    return (uint32)$value;
+}
+
+function maybe_byte(int $value): result_or_false<byte> {
+    echo 'b';
+    if ($value === -1) { return false_sentinel; }
+    return (byte)$value;
+}
+
+function maybe_word(int $value): result_or_false<uint32> {
+    echo 'w';
+    if ($value === -1) { return false_sentinel; }
+    return (uint32)$value;
+}

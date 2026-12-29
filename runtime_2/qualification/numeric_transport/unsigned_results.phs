@@ -1,0 +1,52 @@
+$issue = new Exception('word failed');
+$mode = cli_argc();
+if ($mode === 2 || $mode === 3 || $mode === 4) {
+    $previous byte = (byte)31;
+    try {
+        if ($mode === 2) { take($previous) = checked_byte(256); }
+        if ($mode === 3) { take($previous) = maybe_byte(-2); }
+        if ($mode === 4) { $previous = (byte)(checked_byte(-1) + (byte)1); }
+    } finally { echo '|', (int)$previous; }
+    return 40;
+}
+if ($mode > 4) {
+    $previous uint32 = (uint32)4294967294;
+    try {
+        if ($mode === 5) { take($previous) = checked_word(4294967296, $issue); }
+        if ($mode === 6) { take($previous) = maybe_word(4294967296); }
+        if ($mode === 7) { $previous = (uint32)(maybe_word(-1) + (uint32)1); }
+    } finally { echo '|', (int)$previous; }
+    return 41;
+}
+
+$byte_result = checked_byte(255);
+$word_result = checked_word(4294967295, $issue);
+$byte_maybe = maybe_byte(255);
+$word_maybe = maybe_word(4294967295);
+if (($byte_result + (byte)1) !== (byte)0 || ($word_maybe + (uint32)1) !== (uint32)0) { return 11; }
+if (!is_success($byte_result) || !is_success($word_result) || !is_success($byte_maybe) || !is_success($word_maybe)) { return 12; }
+echo '|', (string)$byte_result, '|', (string)$word_result, '|', (string)$byte_maybe, '|', (string)$word_maybe;
+
+$held_byte byte = (byte)0;
+$held_word uint32 = (uint32)0;
+take($held_byte, $error, $ok) = $byte_result;
+if (!$ok || $error || $held_byte !== (byte)255) { return 13; }
+take($held_word, $error, $ok) = $word_result;
+if (!$ok || $error || $held_word !== (uint32)4294967295) { return 14; }
+take($held_word, $error, $ok) = checked_word(-1, $issue);
+if ($ok || !$error || $held_word !== (uint32)4294967295) { return 15; }
+echo '|', $error->get_message(), '|';
+
+$absent_byte = maybe_byte(-1);
+$absent_word = maybe_word(-1);
+if (take($held_byte) = $absent_byte) { return 16; }
+if (take($held_word) = $absent_word) { return 17; }
+if ($held_byte !== (byte)255 || $held_word !== (uint32)4294967295) { return 18; }
+echo '|', (string)$absent_byte, '|', (string)$absent_word, '|';
+$zero_byte = maybe_byte(0);
+$zero_word = maybe_word(0);
+if ($zero_byte === false || $zero_word === false || !is_success($zero_byte) || !is_success($zero_word)) { return 19; }
+take($held_byte) = $zero_byte;
+take($held_word) = $zero_word;
+if ($held_byte !== (byte)0 || $held_word !== (uint32)0) { return 20; }
+echo '|', (int)$held_byte, '|', (int)$held_word;

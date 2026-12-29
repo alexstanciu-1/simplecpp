@@ -163,7 +163,9 @@
       "result_or_false": [
         "int64",
         "float64",
-        "int32"
+        "int32",
+        "uint8",
+        "uint32"
       ],
       "result_or_bool": [
         "int64",

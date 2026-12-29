@@ -43,7 +43,9 @@ enum lowered_word_result: string
 {
 	case integer = 'result_int64';
 	case int32 = 'result_int32';
+	case uint8 = 'result_uint8';
 	case uint16 = 'result_uint16';
+	case uint32 = 'result_uint32';
 	case boolean = 'result_bool_t';
 	case floating = 'result_float64';
 
@@ -52,7 +54,9 @@ enum lowered_word_result: string
 		return match ($this) {
 			self::integer => type_int64::instance(),
 			self::int32 => type_int32::instance(),
+			self::uint8 => type_uint8::instance(),
 			self::uint16 => type_uint16::instance(),
+			self::uint32 => type_uint32::instance(),
 			self::boolean => type_bool::instance(),
 			self::floating => type_float64::instance(),
 		};
@@ -63,7 +67,9 @@ enum lowered_word_result: string
 		return match ($this) {
 			self::integer => 'authored-result-int',
 			self::int32 => 'authored-result-int32',
+			self::uint8 => 'authored-result-uint8',
 			self::uint16 => 'authored-result-uint16',
+			self::uint32 => 'authored-result-uint32',
 			self::boolean => 'authored-result-bool',
 			self::floating => 'authored-result-float',
 		};
@@ -77,7 +83,9 @@ enum lowered_word_result: string
 		if (!Generic_Policy::projected_locals()) return null;
 		return match ($payload) {
 			type_int32::instance() => self::int32,
+			type_uint8::instance() => self::uint8,
 			type_uint16::instance() => self::uint16,
+			type_uint32::instance() => self::uint32,
 			type_bool::instance() => self::boolean,
 			type_float64::instance() => self::floating,
 			default => null,
@@ -108,7 +116,8 @@ enum carrier_storage
 		if (lowered_word_result::of($type) !== null) return self::result_word;
 		if (Generic_Policy::projected_locals() && in_array($type->family, ['result_or_false', 'result_or_bool'], true)
 			&& ($type->payload_type === type_float64::instance()
-				|| ($type->family === 'result_or_false' && $type->payload_type === type_int32::instance()))) return self::split;
+				|| ($type->family === 'result_or_false' && in_array($type->payload_type,
+					[type_int32::instance(), type_uint8::instance(), type_uint32::instance()], true)))) return self::split;
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
 		static $storage = new \WeakMap();
@@ -165,7 +174,7 @@ enum carrier_storage
 			return $prefix . match ($payload->scalar_kind()) {
 				value_kind::boolean => 'bool',
 				value_kind::floating => 'float64',
-				default => $payload === type_int32::instance() ? 'int32' : 'int64',
+				default => Lowered_Declarations::subword_integer($payload) ? $payload->name : 'int64',
 			};
 		}
 		if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
@@ -401,6 +410,7 @@ trait Lowered_Carriers
 		}
 		$formatter = $target === type_string::instance() ? match ($payload_conversion) {
 			value_conversion::format_bool_t => 'bool',
+			value_conversion::format_uint8 => 'uint8',
 			value_conversion::format_int64 => 'int64',
 			value_conversion::format_float64 => 'binary64',
 			default => null,
@@ -419,9 +429,6 @@ trait Lowered_Carriers
 			$word = $this->carrier_word($operand, $source->nullable_present);
 			$nullable = $type instanceof nullable_type_definition;
 			$split_sentinel = $this->split_sentinel($type);
-			if ($nullable && $target === type_string::instance()) {
-				$formatter ??= $payload_conversion === value_conversion::format_uint8 ? 'uint8' : null;
-			}
 			if ($formatter !== null && ($nullable || $split_sentinel)) {
 				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
 				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
