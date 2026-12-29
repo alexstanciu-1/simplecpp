@@ -1102,6 +1102,11 @@ function save_job_root(bool $cancel):?Exception {
     }
 }
 function empty_root_return():?Exception {return null;}
+function relay_root_value(?Exception $value):?Exception {
+    $saved ?Exception=$value;
+    $value=null;
+    return $saved;
+}
 function require_root_return():Exception {
     return empty_root_return();
 }
@@ -1168,8 +1173,14 @@ finally {echo $job->failure->get_message();}
         assert 'declare i64 @fn_save_job_root(ptr %out, i64 %p0)' in ir
         assert 'call i64 @fn_save_job_root(ptr ' in ir
         assert 'define internal void @finish.r_JobRoot(ptr %self, i1 %armed)' in ir
-        build('function unsupported(?Exception $value):?Exception {return $value;} echo unsupported(null) === null;',
-              name='deny_root_member_general_parameter', reject='storage:exception')
+        case('root_nullable_value_parameter', '''
+echo relay_root_value(null)===null,":";
+$source ?Exception=make_root_failure();
+$held=relay_root_value($source);
+echo $source->get_message(),":";
+$source=null;
+echo $held->get_message();
+''', out='true:'+message+':'+message)
         build('function unsupported(?Exception &$value):void {} $value ?Exception=null; unsupported($value);',
               name='deny_root_member_reference_parameter', reject='storage:exception')
         library = work/'root_exception_archive'
