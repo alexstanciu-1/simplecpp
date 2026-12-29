@@ -41,6 +41,7 @@ final class lowered_task_frame_plan
 		];
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
 		$buffer_records = [];
+		$checked_records = [];
 		foreach ($body->signature->inputs as $index => $mode) {
 			$type = $body->signature->parameter_types[$index] ?? null;
 			$record = $body->layouts[$type] ?? null;
@@ -79,6 +80,16 @@ final class lowered_task_frame_plan
 		}
 		foreach ($body->places as $place) {
 			$record = $body->layouts[$place->type] ?? null;
+			if ($record?->checked_result_service === 'authored-result-nullable-int') {
+				$payload = $body->layouts['ir_nullable_int64'] ?? null;
+				if ($record->fields !== ['present' => 'i64', 'payload' => 'ir_nullable_int64', 'error' => 'exception']
+					|| $payload?->fields !== lowered_layout::scalar_carrier('ir_nullable_int64')->fields) {
+					throw new \LogicException('Unqualified cooperative checked nullable integer layout');
+				}
+				$this->places[$place->name] = $this->add_slot($place->type, 'owned_local', 32);
+				$checked_records[$place->name] = true;
+				continue;
+			}
 			if (isset($buffer_records[$place->type])) {
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', $buffer_records[$place->type]['bytes']);
 				continue;
@@ -119,9 +130,14 @@ final class lowered_task_frame_plan
 			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);
 		}
 		foreach ($body->instructions as $step) {
-			if ($step instanceof lowered_projection && isset($buffer_records[$step->base->type]['fields'][$step->index], $this->places[$step->base->name])) {
-				// Recompute the inline buffer address on each activation and on cancellation.
-				$this->projections[$step->result->name] = $step;
+			if ($step instanceof lowered_projection) {
+				if (isset($checked_records[$step->base->name])) {
+					// Resume and cancellation both address the saved result and its nested fields.
+					$this->projections[$step->result->name] = $step;
+					$checked_records[$step->result->name] = true;
+				} elseif (isset($buffer_records[$step->base->type]['fields'][$step->index], $this->places[$step->base->name])) {
+					$this->projections[$step->result->name] = $step;
+				}
 			}
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$operation = $edge?->step ?? $step;

@@ -217,18 +217,44 @@ def check_scalar_delivery(launcher, project, wait_probe, profile, flags, archive
         assert (result.stdout, result.stderr) == (outcomes[mode % 4], waits), (profile, mode, result)
 
 
+def check_checked_nullable_delivery(launcher, project, wait_probe, profile, flags, archive, pin):
+    native = installed_build(launcher, project, *flags)
+    check_manifest(project, profile, archive, pin, sdk=launcher.parent)
+    delay = b'clock_nanosleep:0.001000000\n'
+    relay_delay = b'clock_nanosleep:0.002000000\n'
+    outcomes = (
+        b'FRvalue|absent|12', b'FRvalue|present|0', b'FRvalue|present|-7',
+        b'FRfailedD1|present|91', b'FRD1caughtD2|present|91',
+        b'FRCAvalue|absent|12', b'FRCAvalue|present|0', b'FRCAvalue|present|-7',
+        b'FRCAfailedD1|present|91', b'FRD1CAcaughtD2|present|91',
+    )
+    for mode, output in enumerate(outcomes):
+        result = run(native, *(['mode'] * mode), env={
+            'LD_PRELOAD': str(wait_probe), 'SCPP_WAIT_MODE': 'real',
+        })
+        waits = delay * 2 + (relay_delay if mode >= 5 else b'')
+        assert (result.stdout, result.stderr) == (output, waits), (profile, mode, result)
+    absent = run(native, *(['mode'] * 10))
+    assert (absent.stdout, absent.stderr) == (b'true', b''), (profile, absent)
+    for mode, fault, prefix, waits in (
+        (3, 'first', b'', delay), (8, 'first', b'', delay),
+        (3, 'late', b'FD1', delay * 2), (8, 'late', b'FD1', delay * 2),
+        (8, 'third', b'FRCD1', delay * 2 + relay_delay),
+    ):
+        result = run(native, *(['mode'] * mode), env={
+            'LD_PRELOAD': str(wait_probe), 'SCPP_WAIT_MODE': fault,
+        })
+        expected = prefix + b'runtime_2 cooperative wait failed|present|91'
+        assert (result.stdout, result.stderr) == (expected, waits), (profile, mode, fault, result)
+
+
 def check_delivery(launcher, work, full, archive, pin):
     nullable_integer = work / 'nullable-int-result'
     shutil.copytree(ROOT / 'nullable_int_result', nullable_integer)
     scalars = work / 'scalar-results'
     shutil.copytree(ROOT / 'scalar_results', scalars)
-    unsupported = work / 'checked-nullable-result'
-    unsupported.mkdir()
-    (unsupported / 'module.json').write_text('''{"name":"checked-nullable-result","entry":"main.phs","sources":["main.phs"]}\n''')
-    (unsupported / 'main.phs').write_text('''async function absent():result<?int> { return null; }
-echo is_success(async_wait(absent()));
-''')
-    rejected(launcher, unsupported, b'Unpublished async result: result<nullable<int64>>')
+    checked_nullable = work / 'checked-nullable-result'
+    shutil.copytree(ROOT / 'checked_nullable_int_result', checked_nullable)
     wait_probe = work / 'scalar-result-waits.so'
     run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
         ROOT / 'wait_modes' / 'probe.c', '-ldl', '-o', wait_probe)
@@ -244,6 +270,7 @@ echo is_success(async_wait(absent()));
         check_text_delivery(launcher, work, profile, flags, archive, pin)
         check_nullable_integer_delivery(launcher, nullable_integer, wait_probe, profile, flags, archive, pin)
         check_scalar_delivery(launcher, scalars, wait_probe, profile, flags, archive, pin)
+        check_checked_nullable_delivery(launcher, checked_nullable, wait_probe, profile, flags, archive, pin)
         print(f'{profile}: installed scalar and managed delivery and suspending finally passed at {pin.strip()}.')
 
 

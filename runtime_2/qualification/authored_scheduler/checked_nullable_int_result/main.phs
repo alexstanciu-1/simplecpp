@@ -1,0 +1,29 @@
+async function relay_checked(int $mode):result<?int> {
+    try {
+        return await produce_checked($mode);
+    } finally {
+        echo "C";
+        await async_sleep_ms(2);
+        echo "A";
+    }
+}
+
+if (cli_argc() === 11) {
+    echo is_success(async_wait(absent()));
+    return 0;
+}
+
+$mode = (cli_argc() - 1) % 5;
+$destination ?int = 91;
+try {
+    $result = cli_argc() > 5 ? async_wait(relay_checked($mode)) : async_wait(produce_checked($mode));
+    take($destination, $error, $ok) = $result;
+    if ($ok) echo "value";
+    elseif ($error) echo "failed";
+} catch (CheckedFailure $failure) {
+    echo "caught";
+} catch (Exception $failure) {
+    echo $failure->get_message();
+} finally {
+    echo "|", $destination === null ? "absent" : "present", "|", $destination ?? 12;
+}

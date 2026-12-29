@@ -10,7 +10,8 @@ final class async_task_binding
 	private string $identity;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $identity, public private(set) bool $cooperative_split_scalar = false)
+	public function __construct(string $identity, public private(set) bool $cooperative_split_scalar = false,
+		public private(set) bool $cooperative_checked_nullable_int = false)
 	{
 		$this->identity = $identity;
 	}
@@ -98,8 +99,14 @@ trait composed_async_task
 	public function async_task(): ?async_task_binding
 	{
 		$payload = $this->payload_type->async_task();
-		// A split scalar's staging plan does not qualify its enclosing wrapper.
-		if ($payload === null || ($payload->cooperative_split_scalar && !type_registry::HAS_ASYNC_FRAMES)) return null;
+		if ($payload === null) return null;
+		if ($payload->cooperative_checked_nullable_int) return null;
+		if ($payload->cooperative_split_scalar && !type_registry::HAS_ASYNC_FRAMES) {
+			// Qualify the wrapper's owned error slot separately from its nullable payload.
+			if (!$this instanceof aggregate_result_type_definition || !$this->has_error_alternative()
+				|| !$this->payload_type instanceof type_nullable_int64) return null;
+			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_checked_nullable_int: true);
+		}
 		return $this->task_binding ??= new async_task_binding($this->concrete_identity());
 	}
 }

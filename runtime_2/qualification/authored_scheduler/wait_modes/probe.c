@@ -32,6 +32,7 @@ static int response(const char *endpoint, const struct timespec *request, struct
     }
     if (attempts == 1 && !strcmp(test, "first")) return EINVAL;
     if (attempts == 2 && (!strcmp(test, "mixed") || !strcmp(test, "late"))) return EINVAL;
+    if (attempts == 3 && !strcmp(test, "third")) return EINVAL;
     return 0;
 }
 

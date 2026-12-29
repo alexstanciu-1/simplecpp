@@ -1,0 +1,27 @@
+class CheckedMarker {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "D", $this->id; }
+}
+
+final class CheckedFailure extends Exception {
+    public readonly CheckedMarker $marker;
+    public function __construct(int $id) { $this->marker = new CheckedMarker($id); }
+}
+
+async function produce_checked(int $mode):result<?int> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 0) return null;
+        if ($mode === 1) return 0;
+        if ($mode === 2) return -7;
+        return new CheckedFailure(1);
+    } finally {
+        echo "F";
+        await async_sleep_ms(1);
+        echo "R";
+        if ($mode === 4) throw new CheckedFailure(2);
+    }
+}
+
+async function absent():result<?int> { return null; }
