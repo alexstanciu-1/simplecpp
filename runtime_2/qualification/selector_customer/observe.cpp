@@ -15,6 +15,15 @@ static void write_town(scpp::Encoder& out, const codec::internal::projection_0& 
     out.end_object();
 }
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "encode") {
+        auto model = scpp_scalar::decode_json_r_Customer(text(argv[2]));
+        if (!model.has_value()) return 4;
+        const auto* borrowed = static_cast<const codec::model*>(static_cast<const void*>(&model->value));
+        auto encoded = codec::encode_selected(borrowed);
+        if (!encoded.has_value()) return 5;
+        print(encoded.value());
+        return 0;
+    }
     if (argc != 2) return 2;
     auto projected = codec::decode_selected(text(argv[1]));
     if (!projected) {
