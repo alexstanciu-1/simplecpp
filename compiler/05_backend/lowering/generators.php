@@ -313,10 +313,11 @@ final class generator_operation implements generator_word
 	public private(set) bool $weak_lock_value;
 	public private(set) bool $capture_field_write;
 	public private(set) bool $moves_unique_capture;
+	public private(set) bool $selects_weak_owner;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments,
-		bool $capture_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false)
+		bool $capture_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false, bool $selects_weak_owner = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
@@ -324,6 +325,7 @@ final class generator_operation implements generator_word
 		$this->weak_lock_value = $weak_lock_value;
 		$this->capture_field_write = $capture_field_write;
 		$this->moves_unique_capture = $moves_unique_capture;
+		$this->selects_weak_owner = $selects_weak_owner;
 	}
 }
 
@@ -829,8 +831,10 @@ final class lowered_generator
 		$moves_unique_capture = $this->contract->owned_word_capture && $this->contract->key_type === 'string'
 			&& $capture?->type_def() instanceof unique_record_type_definition && $source instanceof ast_call_expression
 			&& $source->type_def() === type_int64::instance() && $this->moves_unique_capture($source, $capture);
+		$selects_weak_owner = $kind === builtin_drop::weak && $source instanceof ast_match_expression
+			&& $source->type_def() === $this->yield_type;
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
-			array_values($slots), $capture_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture);
+			array_values($slots), $capture_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner);
 	}
 
 	/** Check the prepared move against the target's by-value parameter and written operand order. */
@@ -1707,9 +1711,31 @@ final class lowered_generator
 		return true;
 	}
 
+	/** Ordinary match lowering reads and retains only the selected prepared operand. */
+	private function fits_packed_weak_selection_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['i64', 'weak', 'weak'] || $this->contract->key_type !== null
+			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
+			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
+				|| !$this->packed_capture_operation($local->operation, 'i64')) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_owner_yield && $step->source instanceof generator_operation
+				&& $step->source->selects_weak_owner && $step->source->signature->owner_result()
+				&& $this->packed_capture_operation($step->source, 'weak')) continue;
+			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
+				|| $step instanceof generator_jump || $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
 	/** Qualify operations borrowing the parameter slots of the existing packed frame. */
 	private function fits_packed_typed_frame(): bool
 	{
+		if ($this->contract->value_type === 'weak') return $this->fits_packed_weak_selection_frame();
 		if (!in_array($this->contract->key_type, [null, 'i64', 'string'], true) || $this->contract->value_type !== 'i64'
 			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;

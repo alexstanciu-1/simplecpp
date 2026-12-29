@@ -1,0 +1,55 @@
+$owner ?YieldedFieldOwner = new YieldedFieldOwner();
+$watch = weak($owner);
+$empty weak<YieldedFieldOwner>;
+if (cli_argc() === 1) {
+    $escaped weak<YieldedFieldOwner>;
+    foreach (frame_selected_observer(true, $watch, $empty) as $seen) {
+        if (lock($seen) !== $owner) { return 1; }
+        $escaped = $seen;
+        echo "live|";
+    }
+    foreach (frame_selected_observer(false, $watch, $empty) as $seen) {
+        if (!$seen->is_empty()) { return 2; }
+        echo "empty|";
+    }
+    $owner = null;
+    foreach (frame_selected_observer(true, $watch, $empty) as $seen) {
+        if ($seen->is_empty() || lock($seen) !== null || $escaped->is_empty() || lock($escaped) !== null) { return 3; }
+        echo "expired|";
+    }
+    return 0;
+}
+if (cli_argc() === 2) {
+    $other = new YieldedFieldOwner();
+    $cursor = frame_selected_observer(false, $watch, weak($other));
+    $owner = null;
+    foreach ($cursor as $seen) {
+        if (lock($seen) !== $other) { return 4; }
+        echo "fallback|";
+    }
+    return 0;
+}
+if (cli_argc() === 3) {
+    $unopened = guarded_observer(true, $watch, $empty);
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+$cursor = guarded_observer(cli_argc() !== 5, $watch, $empty);
+$saved = $watch;
+try {
+    foreach ($cursor as $seen) {
+        if (lock($seen) !== $owner) { return 5; }
+        $saved = $seen;
+        $owner = null;
+        echo "yield|";
+        if (cli_argc() === 6) { break; }
+    }
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+finally {
+    if (!$saved->is_empty()) { echo lock($saved) === null ? "expired|" : "live|"; }
+}
+if (cli_argc() !== 6) {
+    foreach ($cursor as $seen) { return 6; }
+}
+return 0;
