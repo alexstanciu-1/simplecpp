@@ -4286,6 +4286,19 @@ classifying the remaining deltas.
 · [Generated LLVM evidence](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-evidence.json)
 · [Historical recovery procedure](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/closure.md)
 
+P01 passed all 353 observations on the `b6ebe7b62` archives. All 290
+Debug and Release observations for the 145 original fixtures matched the
+verified Preview corpus, up from 228 on `9044e2864`. Its 63 other
+observations passed, including the hosted Curl, MariaDB and FastCGI
+cases in both modes and the Wide desktop witness. The terminal run also
+passed both E01 and E06 lifecycle gates and the installed frontend
+isolation check. The original controller status remains 1 with the two
+initial G01/G02 oracle failures, the retained Wide accounting failures,
+and G03's open projection reconciliation. The original terminal report
+SHA-256 is `ef0aef9a6d79bd964860fbf78d5b947336f2e0565cdaf8e40fbf721ba0bbe873`.
+[P01 aggregate and hosted statuses](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/p01-aggregate.txt)
+· [Original terminal status](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/live-monitor.log)
+
 ### Pruned weak-key review archives
 
 Product `acdc6fcee4dbb24af59fe94534dbe3c8f6b9fb2d` prepares the weak-key
