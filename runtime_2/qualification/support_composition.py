@@ -1,7 +1,9 @@
 """Replay the original generated G03/G04 matrix through an installed launcher."""
 
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from itertools import islice
 import json
 from pathlib import Path
 import re
@@ -268,6 +270,42 @@ def observe(ctx, profile, variant, case, app, original):
     return record
 
 
+def observe_case(ctx, profile, task, paired):
+    case, role, number = task
+    app, frozen = prepare(ctx, case, role, number)
+    if (name := identity(case)) in paired:
+        frozen['positive_neighbor'] = paired[name]
+    for mode in MODES:
+        yield observe(ctx, profile, mode, case, app, frozen)
+
+
+def observe_cases(ctx, profile, tasks, paired):
+    jobs = ctx.args.composition_jobs
+    if jobs == 1:
+        for task in tasks:
+            yield from observe_case(ctx, profile, task, paired)
+        return
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        def submit(number, task):
+            scope = ctx.command_scope(number)
+            return scope, pool.submit(list, observe_case(scope, profile, task, paired))
+
+        # Each worker owns a whole application through both modes. Keep both
+        # result files and the merged command index in original matrix order.
+        remaining = enumerate(tasks, 1)
+        pending = deque(submit(*item) for item in islice(remaining, jobs))
+        while pending:
+            scope, future = pending.popleft()
+            try:
+                records = future.result()
+            finally:
+                ctx.merge_commands(scope)
+            if (item := next(remaining, None)) is not None:
+                pending.append(submit(*item))
+            yield from records
+
+
 def replay_matrix(ctx, row, profile):
     all_cases, groups, pins = inventory(ctx)
     filters = ctx.args.composition_case
@@ -299,21 +337,19 @@ def replay_matrix(ctx, row, profile):
     with results_path.open('w') as stream, failures_path.open('w') as failures:
         individuals = [(all_cases[key], role, all_cases[key]['ordinal']) for key, role in by_role.items()]
         combined = [(group, 'original-group', ordinal) for ordinal, group in enumerate(covered_groups)]
-        for case, role, number in individuals + combined:
-            app, frozen = prepare(ctx, case, role, number)
-            if (name := identity(case)) in paired:
-                frozen['positive_neighbor'] = paired[name]
-            for mode in MODES:
-                record = observe(ctx, profile, mode, case, app, frozen)
-                stream.write(json.dumps(record, sort_keys=True) + '\n')
-                (group_counters if role == 'original-group' else counters)[mode][record['outcome']] += 1
-                if record['outcome'] not in ('matched', 'expected-rejection'):
-                    failures.write(json.dumps(record, sort_keys=True) + '\n')
-                if 'plan' in record and want_positive:
-                    n = len(record['plan']['plans'])
-                    c = len(record['plan']['concrete'])
-                    providers[mode].append([case['suite'], case['id'], str(n), str(c), ' '.join(record['primary_projections']), ''])
-                    summaries[mode].update(shared_plans=n, concrete_plans=c, emitted_shared=len(record['llvm_shared_definitions']))
+        for record in observe_cases(ctx, profile, individuals + combined, paired):
+            mode = record['variant']
+            stream.write(json.dumps(record, sort_keys=True) + '\n')
+            case_counters = group_counters if record['role'] == 'original-group' else counters
+            case_counters[mode][record['outcome']] += 1
+            if record['outcome'] not in ('matched', 'expected-rejection'):
+                failures.write(json.dumps(record, sort_keys=True) + '\n')
+            if 'plan' in record and want_positive:
+                suite, sample = record['case'].split('/', 1)
+                n = len(record['plan']['plans'])
+                c = len(record['plan']['concrete'])
+                providers[mode].append([suite, sample, str(n), str(c), ' '.join(record['primary_projections']), ''])
+                summaries[mode].update(shared_plans=n, concrete_plans=c, emitted_shared=len(record['llvm_shared_definitions']))
     result = []
     gaps = []
     if len(selected) != selection_total:

@@ -238,11 +238,25 @@ class Context:
         self.stages = stages
         self.stage_reports = stage_reports
         self.commands = 0
+        self.command_dir = work / 'logs'
+        self.command_index = work / 'commands.jsonl'
+
+    def command_scope(self, number):
+        scope = Context(self.args, self.work, self.stages, self.stage_reports)
+        scope.current = self.current
+        scope.command_dir = self.command_dir / self.current.name / f'{number:05d}'
+        scope.command_index = scope.command_dir / 'commands.jsonl'
+        return scope
+
+    def merge_commands(self, scope):
+        if scope.command_index.is_file():
+            with scope.command_index.open('rb') as source, self.command_index.open('ab') as target:
+                shutil.copyfileobj(source, target)
 
     def command(self, label, command, *, cwd=ROOT, timeout=None, environment=None):
         self.commands += 1
-        stem = self.work / 'logs' / f'{self.commands:05d}'
-        stem.parent.mkdir(exist_ok=True)
+        stem = self.command_dir / f'{self.commands:05d}'
+        stem.parent.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
         env = os.environ | {'XDEBUG_MODE': 'off'} | (environment or {})
         try:
@@ -257,7 +271,7 @@ class Context:
         record = dict(label=label, argv=list(map(str, command)), cwd=str(cwd), status=result.returncode,
                       elapsed=round(time.monotonic() - started, 3), log=str(stem.relative_to(self.work)),
                       stdout=hashlib.sha256(result.stdout).hexdigest(), stderr=hashlib.sha256(result.stderr).hexdigest())
-        with (self.work / 'commands.jsonl').open('a') as log:
+        with self.command_index.open('a') as log:
             log.write(json.dumps(record) + '\n')
         return result, record['log']
 
@@ -424,6 +438,8 @@ def main():
     parser.add_argument('--row', action='append', help='run only this row (repeatable); report retains all rows')
     parser.add_argument('--composition-case', action='append', metavar='REGEX',
                         help='limit G03/G04 generated cases by suite/id (repeatable)')
+    parser.add_argument('--composition-jobs', type=int, default=1, metavar='N',
+                        help='maximum concurrent G03/G04 cases (default: 1)')
     parser.add_argument('--timeout', type=int, default=120, help='seconds per individual command')
     parser.add_argument('--sanitize', action='store_true', help='also run instrumented variants in supported installed drivers')
     parser.add_argument('--display', help='prepared X11 display for optional Wide hosted smoke')
@@ -441,6 +457,8 @@ def main():
         parser.error(str(error))
     if not __debug__ or args.timeout < 1:
         parser.error('Qualification requires enabled assertions and a positive timeout')
+    if args.composition_jobs < 1:
+        parser.error('--composition-jobs must be positive')
     os.chdir(ROOT)
     rows, outside = support_rows()
     selected = set(args.row) if args.row else rows.keys()
@@ -489,6 +507,7 @@ def main():
                   runner={name: digest(HERE / name) for name in ('support_replay.py', 'support_witnesses.py',
                                                                'support_composition.py', 'composition_plan.php')},
                   composition_filters=[pattern.pattern for pattern in args.composition_case],
+                  composition_jobs=args.composition_jobs,
                   hosted_requests=dict(display=args.display, services=args.service),
                   requested_variants=list(VARIANTS), requested_sanitizer=args.sanitize, qualification_passed=False)
     if 'P01' in selected:
