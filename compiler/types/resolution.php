@@ -314,6 +314,20 @@ final class Type_Resolution
 			&& $application->arguments === [type_int64::instance(), type_string::instance()];
 	}
 
+	/** Ordinary readonly word callbacks borrow the caller's qualified collection slot. */
+	public static function authored_readonly_callback_collection(type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals()) return false;
+		if (self::authored_callback_hash($type)
+			|| in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
+		return self::authored_value_call_collection($type) && in_array($type->application->arguments, [
+			[type_uint8::instance()],
+			[type_string::instance(), type_string::instance()],
+			[type_int64::instance(), type_int64::instance()],
+			[type_int64::instance(), type_uint8::instance()],
+		], true);
+	}
+
 	/** An owned callable can stage verified managed inputs and return one owned record slot. */
 	public static function managed_record_callback(callback_type_definition $type): bool
 	{

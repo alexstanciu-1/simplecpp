@@ -60,6 +60,7 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         capture_free_vector_callables(case,build)
         inline_owned_vector_reader(case,build)
         readonly_collection_callables(case,build)
+        qualified_readonly_collection_callables(case,build)
         capture_free_text_vector_callables(case,build)
         managed_by_value_callables(case,build)
         caller_segments(case,verify_ir,inject,work,build)
@@ -459,6 +460,51 @@ finally { echo "H",count($items),"/",$result; }
           reject='read-only')
 
 
+def qualified_readonly_collection_callables(case, build):
+    shapes = (
+        ('integer_vector', 'vector<int>', '[1]'),
+        ('text_vector', 'vector<string>', '["long text retained by the caller abcdefghijklmnop"]'),
+        ('byte_vector', 'vector<byte>', '[(byte)252]'),
+        ('text_keyed_integers', 'hash<int,string>', '["long key retained by the caller abcdefghijklmnop"=>1]'),
+        ('text_keyed_text', 'hash<string,string>',
+         '["long key retained by the caller abcdefghijklmnop"=>"long text retained by the caller abcdefghijklmnop"]'),
+        ('integer_hash', 'hash<int,int>', '[4=>5]'),
+        ('byte_key_hash', 'hash<int,byte>', '[(byte)4=>5]'),
+    )
+    template = r'''function read_collection(const COLLECTION &$items):int {
+    if (count($items) === 0) throw Exception::make("empty borrowed collection");
+    return count($items);
+}
+function relay_readonly(callback<int,const COLLECTION&> $reader, const COLLECTION &$items):int {
+    return $reader($items);
+}
+$items COLLECTION = INITIAL;
+$alias =& $items;
+$named function<int(const COLLECTION&)> = read_collection(...);
+$lambda function<int(const COLLECTION&)> = fn(const &$items) => read_collection($items);
+echo relay_readonly(read_collection(...), $alias), $named($alias), $lambda($alias), "|";
+$alias->clear();
+$prior=99;
+try { $prior=relay_readonly(read_collection(...), $items); return 1; }
+catch (Exception $failure) { echo $failure->get_message(), ":", $prior, "|"; }
+try { $prior=$named($items); return 2; }
+catch (Exception $failure) { echo $failure->get_message(), ":", $prior, "|"; }
+try { $prior=$lambda($items); return 3; }
+catch (Exception $failure) { echo $failure->get_message(), ":", $prior, "|"; }
+$items=INITIAL;
+echo relay_readonly(read_collection(...), $alias), $named($alias), $lambda($alias);
+'''
+    expected = '111|' + 'empty borrowed collection:99|' * 3 + '111'
+    for name, collection, initial in shapes:
+        source = template.replace('COLLECTION', collection).replace('INITIAL', initial)
+        case(f'qualified_readonly_{name}_callables', source, out=expected)
+    build('function read(vector<byte> &$items):int {return count($items);}'
+          'function relay(callback<int,vector<byte>&> $reader, vector<byte> &$items):int {return $reader($items);}',
+          reject='Unsupported callback signature component: vector<byte>&')
+    build('$f function<int(const vector<float>&)>=fn(const &$items)=>count($items);',
+          reject='Unavailable runtime service: closures')
+
+
 def capture_free_text_vector_callables(case, build):
     setup = '''$original vector<string> = ["caller retains this long original string"];
 $answer="prior destination";
@@ -608,7 +654,7 @@ echo $named_text($original),"|",$lambda_text($original),"|",count($original);
              declarations + body.replace('COLLECTION', collection).replace('INITIAL', initial), out=expected)
     build('$f function<int(hash<string,string>)>=function(hash<string,string> $copy):int {return count($copy);};',
           reject='Unsupported callback signature component: hash<string,string>')
-    build('$f function<int(const vector<byte>&)>=function(const vector<byte> &$copy):int {return count($copy);};',
+    build('$f function<int(const vector<float>&)>=function(const vector<float> &$copy):int {return count($copy);};',
           reject='Unavailable runtime service: closures')
 
 

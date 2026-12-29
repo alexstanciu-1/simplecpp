@@ -31,13 +31,12 @@ final class Lowered_Callables
 		if ($type->matches(callback_type_definition::byte_predicate())) return true;
 		if ($owned && Type_Resolution::managed_record_callback($type)) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
+		$single_word_reader = $type->result === type_int64::instance() && count($type->inputs) === 1;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
 			if ($mode === passing_mode::readonly_reference && $collections
 				&& (Type_Resolution::authored_callback_hash($input)
-					|| ($owned && $type->result === type_int64::instance() && count($type->inputs) === 1
-						&& Generic_Policy::projected_locals()
-						&& in_array(library_collection::authored($input)?->name, ['vector<int64>', 'vector<string>'], true)))) continue;
+					|| ($single_word_reader && Type_Resolution::authored_readonly_callback_collection($input)))) continue;
 			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
 		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
@@ -508,8 +507,8 @@ trait Lowered_Closures
 			if (count($signature->inputs) !== 1) return false;
 			$input = $signature->inputs[0];
 			if ($signature->input_mode(0) === passing_mode::value) return Type_Resolution::authored_callback_collection($input);
-			$collection = library_collection::authored($input)?->name;
-			return in_array($collection, ['vector<int64>', 'vector<string>'], true) || Type_Resolution::authored_callback_hash($input);
+			return $signature->input_mode(0) === passing_mode::readonly_reference
+				&& Type_Resolution::authored_readonly_callback_collection($input);
 		}
 		if ($signature->result === type_string::instance()) {
 			return count($signature->inputs) === 1 && $signature->input_mode(0) === passing_mode::value
