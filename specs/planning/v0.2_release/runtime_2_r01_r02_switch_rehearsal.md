@@ -85,13 +85,41 @@ The isolated checkpoint lanes above preserve the exact warm artifacts.
 [Preview attestation](/tmp/scpp-r2-provider-switch.CUTcQZOz/preview-source-attestation.log) ·
 [Shared-directory control](/tmp/scpp-r2-provider-switch.CUTcQZOz/shared-output-observation.log)
 
-For replay, prepare `preview/sdk` and `runtime2/sdk` with the exact
-envelopes above. Copy the three PHS sources into each `application`
-directory. Write the same explicit manifest selecting those units.
-Start with neither application built and invoke
-`python3 -B checkpoint-switch.py "$NEW_WORK"`. The driver temporarily
-moves the candidate registry and restores it in normal failure handling.
-Use private SDK copies.
+## Replay from the repository
+
+The [rehearsal qualifier](../../../runtime_2/qualification/switch_rehearsal.py)
+takes two existing installed SDK roots and a fresh work directory outside
+both inputs. It verifies the preview selection and provider archive, the
+Runtime 2 compiler revision and installed catalog, and the exact generated
+Runtime 2 fundamentals receipt. It records both complete SDK tree fingerprints
+and runs the launchers from private copies. The incomplete-registry case
+changes only the private candidate copy, with restoration in failure handling.
+The qualifier compares the original source trees after the run. It creates
+each fixture project from the frozen source files in this checkout.
+
+```bash
+python3 -B runtime_2/qualification/switch_rehearsal.py "$NEW_WORK" \
+  --preview-sdk "$PREVIEW_SDK" \
+  --preview-pin ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127 \
+  --runtime2-sdk "$RUNTIME2_SDK" \
+  --runtime2-revision c8b76ce74547231b6ab5f8162f9686779419f6c8 \
+  --runtime2-profile wide \
+  --runtime2-catalog b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b \
+  --runtime2-fundamentals 1add21aced9d229de896ae465eb8baeb14c55f7a9a293587382c8d859224d6a2 \
+  --shared-directory-control
+```
+
+The catalog digest is the SHA-256 of `runtime_2/module.json`. The
+fundamentals digest is the SHA-256 of `compiler/generated/fundamentals.json`.
+Both are installation-relative paths. The profile argument states Core or
+Wide independently of the generated physical profile recorded in the
+fundamentals receipt. The optional shared-directory control measures the
+two ordinary launchers rebuilding in one disposable project. The switch
+rehearsal always keeps each checkpoint's project lane separate.
+
+Look in `identities.json` for selections and SDK fingerprints,
+`events.jsonl` for the public launcher calls, and `preservation.json` and
+the two artifact receipts for the executable and LLVM evidence.
 
 The released developer command currently chooses its backend from the
 selected launcher and keeps products under the ordinary project paths.
