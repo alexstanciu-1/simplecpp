@@ -27,14 +27,14 @@ def manifest(directory, **fields):
     (directory / 'module.json').write_text(json.dumps(fields))
 
 
-def qualified_archive(artifact):
+def qualified_archive(artifact, export_name='project_customer'):
     publication = json.loads((artifact / 'module.json').read_bytes())['publication']
     interface = (artifact / publication / 'interface.json').read_bytes()
     assert hashlib.sha256(interface).hexdigest() == publication
     declaration = json.loads(interface)
     name, = declaration['functions']
     export = declaration['functions'][name]
-    assert name == 'project_customer' and export['abi'] == 'ordinary-v2' and export['result'] == 'result<mixed>', export
+    assert name == export_name and export['abi'] == 'ordinary-v2' and export['result'] == 'result<mixed>', export
     assert export['parameters'] == [{'name': 'input', 'mode': 'readonly_reference', 'type': 'string'}], export
     archives = [artifact / publication / (name + '.a') for name in declaration['archives']]
     for archive in archives:

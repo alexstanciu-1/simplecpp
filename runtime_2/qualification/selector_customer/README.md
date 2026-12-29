@@ -50,3 +50,18 @@ The existing manifest `generator` mechanism already verifies declared inputs, an
 The scratch manifest publication is `cd9cf85a5ccad9e171f552210228c55896ad8a6143a067d3805afc1fc66ee6c8`, primary archive `d8411fc3021d8e60f8892db9b7485cc36386100ac528b698c184616147b591f4`. The edited selection publishes `ffeca68bfe016bfc33215e5f15594b12d63a8709d6b6b393c15e11ba1e10bf45`. The detached Wide SDK, comparator, reproduction directories and logs for this slice are in `/tmp/scpp-r2-selector-publication.bEeNKtzt`.
 
 Allowing the existing manifest generator on library roots is the shortest single-build integration. It requires a decision on library generator admission and an immutable installed generator/SDK receipt to cover compiler inputs in the fingerprint. A convenience SDK command that writes a normal library directory is another option with its own CLI contract. There is no need to change the selector expression or reserve the fixture export names for either path. General selected decode/encode publication and the typed nominal archive admission remain separate decisions.
+
+## Nullable shallow invoice projection
+
+The stock invoice qualifier already uses `InvoiceData::{*}` with its [prepared data model and nullable observations](../../../compiler/tests/selector_writer_invoice.py). The LLVM qualification uses the same source declarations, model split and selector to generate a library through the stock external pre-generation route. The generated decoder consumes a literal null only for a selected nullable field. Presence stays separate from the boxed value until the field is inserted into the owned projection. This preserves omitted keys, explicit NULL, present integer zero, empty and counted binary text, and a present but shallowly projected `DeliveryNote` object. The three scalar text fields and nullable integer use the same checked reader as the Customer selection. A known unselected subtree still follows the prior validated skip path.
+
+The native shallow invoice catalog and the installed preparation produced byte-identical plan `d92fc3a2b600008e5fcf6313968a1d56b8a1303a5fffb2f92a5286b0ea18db2d`. The installed ordinary `project_invoice_nullable(const string&): result<mixed>` publication is `27359ffb35d93707578512d759d3f57a9619b2e740abe43125a3edc423e382bf`, with primary archive `76f49409b4643fa2698527a371cdeca53543c9558d6d7657f92dcbb0615a38a5`. Both detached installed modes matched 10 selected outputs and 12 checked messages, offsets and paths, with the prior destination preserved. Checked diagnostics retain the existing pull-reader origin difference described above.
+
+Generate the native `writer.hpp` and `--native-model` bundle for the shallow selection using the same model split as the invoice qualifier. Compile `invoice_observe.cpp` against the generated bundle and the stock native JSON and core archives. Export the native plan with `plan.php` as above using that model and selection, then run:
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/invoice_check.py \
+  "$installed_sdk" "$new_work_dir" "$native_oracle" "$native_plan"
+```
+
+The matched native oracle, normalized plans, ordinary archive and exact compiler overlay of joined `55ebbb744` are in `/tmp/scpp-r2-selector-nullable.XwnNLvAh`. The actual generated Customer nominal return `typed_customer_projection(const string&): result<CustomerSelection0>` still gets `Unsupported export: typed_customer_projection` under stock publication. Nominal typed projection access stays local to the model library pending an ordinary record publication contract that verifies the type identity, active result and cleanup. The nullable witness adds no language or archive admission.
