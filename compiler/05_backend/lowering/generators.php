@@ -318,11 +318,12 @@ final class generator_operation implements generator_word
 	public private(set) bool $moves_unique_capture;
 	public private(set) bool $selects_weak_owner;
 	public private(set) bool $temporary_word_projection;
+	public private(set) bool $owner_condition;
 
 	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|generator_record_guard|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments,
 		bool $owner_field_read = false, bool $weak_lock_value = false, bool $capture_field_write = false, bool $moves_unique_capture = false, bool $selects_weak_owner = false,
-		bool $temporary_word_projection = false)
+		bool $temporary_word_projection = false, bool $owner_condition = false)
 	{
 		$this->signature = $signature;
 		$this->arguments = $arguments;
@@ -332,6 +333,7 @@ final class generator_operation implements generator_word
 		$this->moves_unique_capture = $moves_unique_capture;
 		$this->selects_weak_owner = $selects_weak_owner;
 		$this->temporary_word_projection = $temporary_word_projection;
+		$this->owner_condition = $owner_condition;
 	}
 }
 
@@ -825,9 +827,10 @@ final class lowered_generator
 			&& ($source->type_def() === $this->yield_type || ($text_projection && $source->type_def() === type_string::instance()))
 			&& self::owner_field($source)
 			&& ($this->reads_captured_receiver($source->receiver, $capture)
-				|| ($this->contract->capture_type === 'unique' && $source->receiver instanceof ast_name_expression
-					&& ($binding = $source->receiver->local_binding()) !== null
-					&& self::unique_frame_local($this->owner_slots[spl_object_id($binding)] ?? null)));
+				|| ($source->receiver instanceof ast_name_expression && ($binding = $source->receiver->local_binding()) !== null
+					&& ($local = $this->owner_slots[spl_object_id($binding)] ?? null) !== null
+					&& (($this->contract->capture_type === 'unique' && self::unique_frame_local($local))
+						|| ($this->contract->shared_field_effects && self::shared_frame_local($local)))));
 		$weak_lock_value = $this->contract->shared_lock_yield && $kind === builtin_drop::shared
 			&& $source instanceof ast_ownership_expression && $source->operation === 'lock'
 			&& $source->operand instanceof ast_name_expression && $source->operand->type_def() instanceof weak_record_type_definition;
@@ -851,8 +854,11 @@ final class lowered_generator
 			) && $this->moves_unique_capture($source, $capture);
 		$selects_weak_owner = $kind === builtin_drop::weak && $source instanceof ast_match_expression
 			&& $source->type_def() === $this->yield_type;
+		$owner_condition = $this->contract->shared_field_effects && $source instanceof ast_expression
+			&& $source->type_def() === type_bool::instance() && self::owner_condition($source);
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots),
-			array_values($slots), $owner_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner, $temporary_word_projection);
+			array_values($slots), $owner_field_read, $weak_lock_value, $capture_field_write, $moves_unique_capture, $selects_weak_owner,
+			$temporary_word_projection, $owner_condition);
 	}
 
 	/** Check the prepared move against the target's by-value parameter and written operand order. */
@@ -1754,8 +1760,9 @@ final class lowered_generator
 	private function fits_shared_field_frame(): bool
 	{
 		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'i64'
-			|| $this->contract->key_type !== null || $this->text_count() || $this->owner_count() || $this->has_handles()
+			|| $this->contract->key_type !== null || $this->text_count() || $this->has_handles()
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		if ($this->owner_count()) return $this->fits_shared_owner_conditions_frame();
 		foreach ($this->locals as $local) {
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
@@ -1767,6 +1774,44 @@ final class lowered_generator
 			if ($this->shared_field_word($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
 				|| $step instanceof generator_guard_activation || $step instanceof generator_jump || $step === generator_exit::complete) continue;
 			return false;
+		}
+		return true;
+	}
+
+	/** Preserve one shared alias and one condition word while testing the capture lazily. */
+	private function fits_shared_owner_conditions_frame(): bool
+	{
+		if ($this->owner_count() !== 1 || $this->word_count() !== 1 || count($this->locals) !== 1
+			|| !self::shared_frame_local($this->locals[0])) return false;
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_owner_write) {
+				if ($step->target === null && $step->source === null && $step->activate === null) continue;
+				if ($step->target === $this->locals[0] && $step->activate === 1 && $step->source instanceof generator_owner_value
+					&& $step->source->slot === null && !$step->source->require) continue;
+			}
+			if ($step instanceof generator_word_write && self::scalar_local_slot($step->slot)
+				&& $this->shared_owner_condition($step->value)) continue;
+			if ($step instanceof generator_test && $step->predicate === 'ne' && $step->right === 0
+				&& $this->shared_owner_condition($step->left)) continue;
+			if ($step instanceof generator_operation && $step->owner_field_read && !$step->signature->void
+				&& $step->signature->output === 'i64' && $step->signature->inputs === ['place']
+				&& $step->signature->parameter_types === ['shared']
+				&& ($step->arguments === [null] || $step->arguments === [$this->locals[0]])) continue;
+			if (is_int($step) || $step instanceof lowered_output || $step instanceof generator_jump
+				|| $step === generator_exit::complete) continue;
+			return false;
+		}
+		return true;
+	}
+
+	/** The ordinary boolean helper may address only the frame's capture, alias and condition word. */
+	private function shared_owner_condition(mixed $value): bool
+	{
+		if (!$value instanceof generator_operation || !$value->owner_condition || $value->signature->void
+			|| $value->signature->output !== 'i64' || !$value->arguments
+			|| $value->signature->inputs !== array_fill(0, count($value->arguments), 'place')) return false;
+		foreach ($value->arguments as $argument) {
+			if ($argument !== null && $argument !== $this->locals[0] && !self::scalar_local_slot($argument)) return false;
 		}
 		return true;
 	}
@@ -2252,6 +2297,11 @@ final class lowered_generator
 			else return false;
 		}
 		return $owner && $captured_word && $local_word;
+	}
+
+	private static function shared_frame_local(mixed $slot): bool
+	{
+		return $slot instanceof generator_owner_slot && !$slot->parameter && !$slot->iteration_pin && $slot->kind === builtin_drop::shared;
 	}
 
 	private static function unique_frame_local(mixed $slot): bool

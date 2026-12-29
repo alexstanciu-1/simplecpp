@@ -272,6 +272,7 @@ IR;
 		}
 		$plan = $this->cursor_plan($name);
 		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_typed_capture
+			|| $generator->contract->shared_field_effects
 			|| ($generator->contract->owned_word_capture && $generator->contract->capture_type === 'unique');
 		if (array_any($generator->states, static fn(array $state): bool =>
 			array_any($state, static fn(mixed $step): bool => (($owner_writes && $step instanceof generator_owner_write

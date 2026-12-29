@@ -1,0 +1,22 @@
+$source shared<FrameKeyFields> = null;
+if (cli_argc() !== 4) { $source = new FrameKeyFields(); }
+if (cli_argc() === 2) {
+    $cursor = frame_owner_conditions($source);
+    $source = null;
+    echo "unopened|";
+    return 0;
+}
+$prior = 17;
+try {
+    foreach (frame_owner_conditions($source) as $value) {
+        $prior = $value;
+        echo $value, "|";
+        $source = null;
+        if (cli_argc() === 3) { echo "break|"; break; }
+    }
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "prior ", $prior, "|";
+}
+return 0;
