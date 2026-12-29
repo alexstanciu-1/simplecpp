@@ -719,3 +719,22 @@ and the input attestations were unchanged after the runs.
 
 These focused passes are local WSL evidence. Promotion still requires
 replay at the frozen joined pin.
+
+### Fresh installation after `82a30ad47`
+
+Fresh Core and isolated Wide installs at joined compiler `684449c2f`
+matched 342 tracked inputs against replay pin `483791390`. Both selected
+target facts SHA-256
+`a4674f8ddccf87af60ed98221f7e99bbbe9098cea8c1aa89f3de6fb6ce0ddd08`.
+The E05 route passed all 42 published observations, and both SDK inventories
+stayed unchanged.
+
+The newly included text-record reset and clear cases matched in both
+modes, including the three neighboring denials. All six signed-record
+cursor cases also matched in both modes and their emitted LLVM verified.
+The installed scheduler qualifier passed the integer and Boolean vector
+captures with the existing allocation and wait-failure checks. The
+complete suspended-field-store fixture and its rollback controls passed on
+the fresh Wide install.
+[Fresh installs and focused logs](/tmp/scpp-r2-alpha-684.RHx9FeKo)
+· [E05 report](/tmp/scpp-r2-alpha-684.RHx9FeKo/e05-complete/report.json)
