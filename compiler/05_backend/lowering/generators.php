@@ -51,14 +51,14 @@ final class lowered_cursor_contract
 	public private(set) bool $temporary_text_field;
 	/** Lock the weak capture in a synchronous key helper. */
 	public private(set) bool $weak_text_key;
-	/** Addressable, declaration-ordered owner and word capture slots. */
-	public private(set) bool $packed_owner_words;
+	/** Addressable, declaration-ordered owner, text and word capture slots. */
+	public private(set) bool $packed_owner_capture;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false, bool $packed_owner_words = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false, bool $owned_word_capture = false, bool $shared_lock_yield = false, bool $shared_field_effects = false, bool $shared_text_fields = false, bool $temporary_text_field = false, bool $weak_text_key = false, bool $packed_owner_capture = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -81,7 +81,7 @@ final class lowered_cursor_contract
 		$this->shared_text_fields = $shared_text_fields;
 		$this->temporary_text_field = $temporary_text_field;
 		$this->weak_text_key = $weak_text_key;
-		$this->packed_owner_words = $packed_owner_words;
+		$this->packed_owner_capture = $packed_owner_capture;
 	}
 
 	/** METHODS */
@@ -190,7 +190,7 @@ final class lowered_cursor_frame_plan
 		} elseif ($producer->contract->shared_text_fields && $producer->text_count()) {
 			$this->text[0] = count($this->slots);
 			$this->size = $this->append_slot('string', 'text_local', 16);
-		} elseif ($producer->contract->owned_text_capture || $producer->contract->packed_owner_words) {
+		} elseif ($producer->contract->owned_text_capture || $producer->contract->packed_owner_capture) {
 			$offset = 8;
 			foreach ($producer->contract->capture_types as $index => $kind) {
 				$this->captures[$producer->contract->capture_offsets[$index]] = count($this->slots);
@@ -1489,7 +1489,7 @@ final class lowered_generator
 		if ($this->contract->weak_text_key) return $this->fits_weak_text_key_frame();
 		if ($this->contract->temporary_text_field) return $this->fits_temporary_text_projection();
 		if ($this->contract->owned_word_capture) return $this->fits_owned_word_capture_frame();
-		if ($this->contract->packed_owner_words) return $this->fits_packed_owner_word_frame();
+		if ($this->contract->packed_owner_capture) return $this->fits_packed_owner_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
 		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
@@ -1708,9 +1708,9 @@ final class lowered_generator
 	}
 
 	/** Qualify operations borrowing the parameter slots of the existing packed frame. */
-	private function fits_packed_owner_word_frame(): bool
+	private function fits_packed_owner_frame(): bool
 	{
-		if ($this->contract->key_type !== null || $this->contract->value_type !== 'i64'
+		if (!in_array($this->contract->key_type, [null, 'string'], true) || $this->contract->value_type !== 'i64'
 			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
@@ -1719,6 +1719,12 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($this->packed_capture_word($step)) continue;
+			if ($this->contract->key_type === 'string') {
+				if ($step instanceof generator_key && $step->value instanceof generator_string_value
+					&& $step->value->slot?->parameter) continue;
+				if ($step instanceof generator_text_write && $step->target->parameter && $step->activate === null
+					&& $step->value->slot?->parameter) continue;
+			}
 			if ($step instanceof generator_test && $this->packed_capture_word($step->left)
 				&& $this->packed_capture_word($step->right)) continue;
 			if ($step instanceof generator_owner_write && $step->target?->parameter && $step->activate === null

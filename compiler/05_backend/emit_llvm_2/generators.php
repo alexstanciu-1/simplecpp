@@ -95,7 +95,7 @@ trait Llvm2_Generators
 	}
 
 	/** Publish controlled captures after ordinary argument evaluation has succeeded. */
-	private function cursor_open_owned_words(lowered_cursor_open $step): string
+	private function cursor_open_owned_captures(lowered_cursor_open $step): string
 	{
 		$name = $step->frame->cursor_producer;
 		$contract = $step->contract;
@@ -120,6 +120,11 @@ trait Llvm2_Generators
 			}
 			if (!$operand instanceof scalar_place || $operand->type !== $kind || $operand->exact_owner?->direct) {
 				throw new \LogicException('Invalid controlled cursor owner');
+			}
+			if ($kind === 'string') {
+				$ops = $this->text_ops();
+				$text .= "  call void $ops.init(ptr $slot)\n" . $this->transfer($operand, $slot, true, "$slot.move");
+				continue;
 			}
 			$text .= "  $slot.value = load ptr, ptr $source\n  store ptr $slot.value, ptr $slot\n  store ptr null, ptr $source\n";
 		}
@@ -249,14 +254,14 @@ IR;
 			$ops = $this->text_ops();
 			$text .= "  %key.stage = alloca $key_slot, align 8\n  call void $ops.init(ptr %key.stage)\n";
 		}
-		if ($generator->contract->capture_type !== null && !$generator->contract->packed_owner_words) {
+		if ($generator->contract->capture_type !== null && !$generator->contract->packed_owner_capture) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 		}
 		if ($generator->contract->borrowed_collection) {
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 		}
 		$plan = $this->cursor_plan($name);
-		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_owner_words;
+		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_owner_capture;
 		if ($owner_writes && array_any($generator->states, static fn(array $state): bool =>
 			array_any($state, static fn(mixed $step): bool => ($step instanceof generator_owner_write
 				&& $step->activate === null || $step instanceof generator_owner_yield) && $step->source instanceof generator_operation))) {
@@ -634,6 +639,10 @@ IR;
 			$text .= $this->cursor_computed_value($step->value->operation, $name, "text.$id",
 				output: new scalar_place("text.local.$id", 'string'), rollback: $initialize ? "  call void $ops.drop(ptr $place)\n" : '');
 			return $text . ($initialize ? "  store i32 {$step->activate}, ptr %active\n" : '');
+		}
+		if ($step->activate === null && $step->value->slot !== null) {
+			if ($step->target === $step->value->slot) return '';
+			return $address . $this->cursor_text_copy($step->value, $name, "text.$id", "text.local.$id");
 		}
 		$bytes = $step->value->bytes ?? throw new \LogicException('Unqualified text local source');
 		return $address . "  call void $ops.init(ptr $place)\n"
