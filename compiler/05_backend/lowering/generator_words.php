@@ -362,6 +362,7 @@ trait Generator_Words
 		}
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;
+		if ($v instanceof generator_boxed_limit) return 'capture.' . $v->kind . '.limit';
 		if ($v instanceof generator_box_integer) return $v->kind . ($v->assignment ? '.assign.i64' : '.cast.i64');
 		if ($v instanceof generator_word_call) return 'call ' . $v->signature->name . '(' . implode(', ', array_map(self::dump_word(...), $v->arguments)) . ')';
 		return $v->op->value . '(' . self::dump_word($v->left) . ', ' . self::dump_word($v->right) . ')';

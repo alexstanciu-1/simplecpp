@@ -289,6 +289,7 @@ final class lowered_cleanup_local
 		if ($this->destructor instanceof native_destructor) return $this->receiver->type;
 		if ($this->destructor instanceof inline_member_reset) return 'reset.' . $this->destructor->value;
 		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
+		if ($this->destructor instanceof lowered_descriptor_drop) return 'descriptor.' . $this->destructor->descriptor;
 		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
 	}
 

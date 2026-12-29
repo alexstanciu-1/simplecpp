@@ -1236,6 +1236,10 @@ final class lowered_generator
 				elseif ($step === generator_vector_step::temporary_hash_key) $text .= "    yield.string iteration.key resume " . ($i+1) . "\n";
 				elseif ($step === generator_vector_step::start) $text .= "    start.vector\n";
 				elseif ($step instanceof generator_advance) $text .= '    ' . ($step->method === null ? 'next.vector' : 'call ' . $step->method->name) . " body " . ($i + 1) . " exhausted $step->exhausted\n";
+				elseif ($step instanceof generator_boxed_advance) {
+					$operation = 'next.' . $step->kind . ($step->keyed ? '.keyed' : '');
+					$text .= "    $operation({$step->position->name()}, {$step->limit->name()}) body {$step->body->state} exhausted {$step->end->state}\n";
+				}
 				elseif ($step instanceof generator_backedge) {
 					$text .= "    drop [" . implode(', ', array_splice($live, 0, count($step->drops))) . "] resume $step->target\n";
 				} elseif ($step instanceof generator_iteration_write) $text .= '    store.current ' . $step->slot->name() . "\n";

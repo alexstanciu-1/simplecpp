@@ -93,6 +93,9 @@ def qualify(stage, work, sanitize):
         (project / 'module.json').write_text(json.dumps({
             'name': name, 'general_api': True, 'sources': ['main.phs', 'producer.phs'],
         }))
+        if name == 'lifetime':
+            dump = run('php', HERE / 'dump.php', stage, project)
+            assert dump.returncode == 0 and not dump.stderr, dump
         for mode, flags in MODES:
             executable, generated = build(stage, project, mode, flags)
             observe(executable, expected)
