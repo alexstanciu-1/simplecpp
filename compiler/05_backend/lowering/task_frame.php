@@ -6,6 +6,10 @@ namespace scpp\compiler;
 /** Fixed storage and lexical retirement for the private direct word task. */
 final class lowered_task_frame_plan
 {
+	/** CONSTANTS */
+	public const int ALIGNMENT = 8;
+
+	/** PROPERTIES */
 	/** @var list<array{kind:string,offset:int,role:string}> */
 	public private(set) array $slots = [];
 	/** @var array<string,int> */
@@ -19,8 +23,9 @@ final class lowered_task_frame_plan
 	/** @var array<int,array{resume:int,child:?int,cleanup:list<lowered_cleanup_local>}> */
 	public private(set) array $suspensions = [];
 	public private(set) int $size = 56;
-	public const int ALIGNMENT = 8;
 
+	/** CONSTRUCTOR */
+	/** Assign task frame slots and record the cleanup required at suspension points. */
 	public function __construct(scalar_function $body)
 	{
 		// The first four fields match the existing scheduler's private terminal view.
@@ -131,19 +136,7 @@ final class lowered_task_frame_plan
 		$this->size = ($this->size + self::ALIGNMENT - 1) & -self::ALIGNMENT;
 	}
 
-	/** The installed vector and hash layouts use only complete compact buffer owners.
-	 * @return array<int,string> Buffer provider by physical field index.
-	 */
-	private static function collection_fields(lowered_layout $record): array
-	{
-		return match ($record->physical_fields()) {
-			['items' => ['i64', 32, 0]] => ['i64'],
-			['keys' => ['i64', 32, 0], 'values' => ['string', 32, 0],
-				'hashes' => ['i64', 32, 0], 'buckets' => ['i64', 32, 0]] => ['i64', 'string', 'i64', 'i64'],
-			default => [],
-		};
-	}
-
+	/** METHODS */
 	private function add_nullable_slot(string $kind, string $role, ?lowered_layout $layout): int
 	{
 		if ($layout?->fields !== lowered_layout::scalar_carrier($kind)->fields)
@@ -160,5 +153,19 @@ final class lowered_task_frame_plan
 		$this->slots[] = ['kind' => $kind, 'offset' => $this->size, 'role' => $role];
 		$this->size += $size;
 		return $index;
+	}
+
+	/** STATIC METHODS */
+	/** The installed vector and hash layouts use only complete compact buffer owners.
+	 * @return array<int,string> Buffer provider by physical field index.
+	 */
+	private static function collection_fields(lowered_layout $record): array
+	{
+		return match ($record->physical_fields()) {
+			['items' => ['i64', 32, 0]] => ['i64'],
+			['keys' => ['i64', 32, 0], 'values' => ['string', 32, 0],
+				'hashes' => ['i64', 32, 0], 'buckets' => ['i64', 32, 0]] => ['i64', 'string', 'i64', 'i64'],
+			default => [],
+		};
 	}
 }

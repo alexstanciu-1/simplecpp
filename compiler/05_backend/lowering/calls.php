@@ -268,7 +268,9 @@ trait Scalar_Calls
 				$this->requirements?->need('canonical-string');
 				$this->begin_flow();
 				$this->short_selection($this->optional_record_presence($stage), null,
-					function () use ($stage) { $this->function->instructions[] = new lowered_root_throw($stage->error, catchable: false); });
+					function () use ($stage) {
+						$this->function->instructions[] = new lowered_root_throw($stage->error, catchable: false);
+					});
 			}
 			if ($destination === null) return $this->function->load($stage->payload);
 			$this->transfer_success($destination, $stage, true, fresh: true);
@@ -1499,7 +1501,11 @@ trait Scalar_Calls
 		return $slot;
 	}
 
-	/** Normalize owned rule operands after source evaluation, using the verified archive readers. */
+	/**
+	 * Normalize owned rule operands after source evaluation, using the verified archive readers.
+	 * @param (scalar_place|int|string)[] $args Lowered arguments indexed by formal slot.
+	 * @param library_function[] $readers Installed readers for operands that need normalization.
+	 */
 	private function ordered_rule_arguments(array &$args, array $readers, library_function $writer): void
 	{
 		$args[3] ??= -1;

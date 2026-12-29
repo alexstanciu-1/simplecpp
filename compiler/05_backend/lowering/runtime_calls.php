@@ -367,6 +367,7 @@ trait Lowered_Runtime_Calls
 		return $fn;
 	}
 
+	/** Lower the prepared receiver and retained slot references for the installed mysqli call. */
 	private function mysqli_retained_call(borrowed_slot_function $binding, ast_call_expression $site,
 		?scalar_place $destination): lowered_runtime_call
 	{

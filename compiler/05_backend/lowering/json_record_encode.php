@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Emit the installed record visitor using the verified scalar encoders. */
 trait Lowered_Json_Record_Encode
 {
+	/** Publish record visitor bodies and a checked root encoder that owns the output text. */
 	private function json_record_encoder(ast_call_expression $site, record_encode_function $binding, scalar_place $destination): scalar_instruction
 	{
 		$active = new lowered_layout('r_json_encoding_ancestors', ['owners'=>'sequence'], managed_value: true,
@@ -94,6 +95,11 @@ trait Lowered_Json_Record_Encode
 		});
 	}
 
+	/**
+	 * Emit the value selected by the prepared shape, recursing through owned records and collections.
+	 * @param scalar_signature[] $entries Record visitors by lowered layout name.
+	 * @param scalar_signature[] $encoders Leaf encoders by lowered storage name.
+	 */
 	private function json_write_shape(lowered_structural_shape $shape, scalar_place $source, scalar_place $text,
 		scalar_place $ancestors, scalar_place $result, array $entries, array $encoders, lowered_label $failed): void
 	{
@@ -140,6 +146,7 @@ trait Lowered_Json_Record_Encode
 		$this->short_selection($written, null, fn() => $this->jump($failed));
 	}
 
+	/** Reject owner cycles and return the ancestor count to restore after the nested visit. */
 	private function json_enter_owner(scalar_place $owner, scalar_place $active, scalar_place $result, lowered_label $failed): string
 	{
 		$layout = 'buffer_shared';
@@ -179,6 +186,11 @@ trait Lowered_Json_Record_Encode
 		return $count;
 	}
 
+	/**
+	 * Traverse the vector in order and encode each element using the prepared shape.
+	 * @param scalar_signature[] $entries Record visitors by lowered layout name.
+	 * @param scalar_signature[] $encoders Leaf encoders by lowered storage name.
+	 */
 	private function json_write_vector(lowered_structural_shape $shape, scalar_place $source, scalar_place $text,
 		scalar_place $ancestors, scalar_place $result, array $entries, array $encoders, lowered_label $failed): void
 	{

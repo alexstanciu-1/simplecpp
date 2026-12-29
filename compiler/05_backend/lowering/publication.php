@@ -336,6 +336,7 @@ final class Lowering_Publication
 		return $symbol->body;
 	}
 
+	/** Finish shared destructor contracts before publishing their callable bodies. */
 	private function prepare_destructors(): void
 	{
 		foreach ($this->destructors as $name => [$path, $method]) {

@@ -387,6 +387,10 @@ trait Lowered_Optional_Records
 		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
 	}
 
+	/**
+	 * Project the staged collection storage for each reader pool.
+	 * @return array<string,array{scalar_place,buffer_type_definition}> Storage and buffer type by pool name.
+	 */
 	private function json_tree_pools(scalar_place $stage, record_type_definition $type): array
 	{
 		$pools = [];
@@ -396,7 +400,10 @@ trait Lowered_Optional_Records
 		return $pools;
 	}
 
-	/** Emit a private typed builder for each used schema and delivery mode. */
+	/**
+	 * Emit a private typed builder for each used schema and delivery mode.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 */
 	private function publish_json_tree_builders(record_decode_function $binding, array $schemas,
 		record_type_definition $stage_type, scalar_place $stage): json_tree_builders
 	{
@@ -446,7 +453,15 @@ trait Lowered_Optional_Records
 		return new json_tree_builders($entries, $stage);
 	}
 
-	/** Append a record's contiguous schema row before visiting its child types. */
+	/**
+	 * Append a record's contiguous schema row before visiting its child types.
+	 * @param structural_collection[] $lists Prepared sequence projections by source type name.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 * @param string[] $names Published field names in schema row order.
+	 * @param string[] $defaults Encoded defaults parallel to field names.
+	 * @param int[] $descriptors Contiguous field flags and child spans.
+	 * @param int[] $offsets First schema row by record type name.
+	 */
 	private function json_tree_schema(record_type_definition $type, array $lists, array $schemas,
 		array &$names, array &$defaults, array &$descriptors, array &$offsets): int
 	{
@@ -481,6 +496,12 @@ trait Lowered_Optional_Records
 		return $start;
 	}
 
+	/**
+	 * Construct a typed record or shared owner from one validated staging row.
+	 * @param structural_collection[] $lists Prepared sequence projections by source type name.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 * @param array<string,array{scalar_place,buffer_type_definition}> $pools Staged buffers by pool name.
+	 */
 	private function json_tree_value(record_type_definition $type, array $lists, array $schemas, array $pools,
 		int|string $row, bool $shared, ?json_tree_builders $builders): scalar_place
 	{
@@ -497,6 +518,13 @@ trait Lowered_Optional_Records
 		return $record;
 	}
 
+	/**
+	 * Recover constructor inputs from the stage and build nested values through the checked schemas.
+	 * @param structural_collection[] $lists Prepared sequence projections by source type name.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 * @param array<string,array{scalar_place,buffer_type_definition}> $pools Staged buffers by pool name.
+	 * @return (scalar_place|string)[] Prepared constructor inputs by field name.
+	 */
 	private function json_tree_fields(record_type_definition $type, array $lists, array $schemas, array $pools,
 		int|string $row, ?json_tree_builders $builders): array
 	{
@@ -584,7 +612,10 @@ trait Lowered_Optional_Records
 		return $this->json_copy_staged_vector($vector, $items, $begin, $count);
 	}
 
-	/** Copy a checked scalar span or rebuild its ordinary typed record elements. */
+	/**
+	 * Copy a checked scalar span or rebuild its ordinary typed record elements.
+	 * @param array{scalar_place,buffer_type_definition} $pool Staged storage and buffer type for the selected span.
+	 */
 	private function json_copy_staged_vector(record_type_definition $vector, array $pool,
 		int|string $begin, int|string $count, ?\Closure $record = null): scalar_place
 	{
@@ -704,6 +735,7 @@ trait Lowered_Optional_Records
 		});
 	}
 
+	/** Guard the allocated owner before initializing its fields and mark authored construction after success. */
 	private function initialize_decoded_owner(record_type_definition $type, \Closure $initialize): scalar_place
 	{
 		$layout = $this->declarations->layout($type, $this->function, true);

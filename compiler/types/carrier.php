@@ -388,16 +388,6 @@ trait writable_nullable_payload
 /** The inline optional owns the only ordinary carrier payload. */
 abstract class nullable_type_definition extends carrier_type_definition implements modified_value
 {
-	/** Read installed physical storage without requiring a refreshed reference SDK catalog.
-	 * @return array<string,mixed>|null
-	 */
-	public static function reserved_layout(string $slot): ?array
-	{
-		static $layouts;
-		$layouts ??= defined(type_registry::class . '::NULLABLE_STORAGE') ? type_registry::NULLABLE_STORAGE : [];
-		return $layouts[$slot] ?? null;
-	}
-
 	/** Require a state-preserving comparison. Checked extraction alone cannot prove identity. */
 	final public function supports_identity(flavor $flavor): bool
 	{
@@ -417,6 +407,16 @@ abstract class nullable_type_definition extends carrier_type_definition implemen
 	final public function operand_payload(): type_definition
 	{
 		return $this->resolved_payload();
+	}
+
+	/** Read installed physical storage without requiring a refreshed reference SDK catalog.
+	 * @return array<string,mixed>|null
+	 */
+	public static function reserved_layout(string $slot): ?array
+	{
+		static $layouts;
+		$layouts ??= defined(type_registry::class . '::NULLABLE_STORAGE') ? type_registry::NULLABLE_STORAGE : [];
+		return $layouts[$slot] ?? null;
 	}
 }
 
@@ -625,57 +625,13 @@ final class nullable_record_type_definition extends application_optional_type im
 	use composed_async_task;
 	use collection_specializations;
 
+	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct($payload);
 	}
 
-	/** Target-selected state for the authorized authored collection. @return array<string,mixed>|null */
-	public static function authored_reserved_owner(record_type_definition $type): ?array
-	{
-		$origin = $type->application?->origin;
-		$family = $origin?->standard_family;
-		if (!Generic_Policy::compact_buffers() || $family === null
-			|| $origin->root()->type_availability->source_collection !== $family) return null;
-		$layout = self::reserved_layout('nullable_' . $family);
-		return ($layout['payload'] ?? null) === $family ? $layout : null;
-	}
-
-	/** Check that the selected compact layout supports each argument's cleanup. */
-	public static function supports_reserved_owner(record_type_definition $type): bool
-	{
-		$arguments = $type->application?->arguments;
-		if ($arguments === null) return false;
-		$layout = self::authored_reserved_owner($type);
-		// In both canonical collections the first argument is the stored value.
-		if (($layout['shared_value'] ?? false) && ($arguments[0] ?? null) instanceof shared_record_type_definition) {
-			$arguments = array_slice($arguments, 1);
-		}
-		return array_all($arguments, self::reserved_owner_child(...));
-	}
-
-	/** Select physical storage after the element lifetime has been qualified. @return array<string,mixed>|null */
-	public static function reserved_owner(record_type_definition $type): ?array
-	{
-		$layout = self::authored_reserved_owner($type);
-		return $layout !== null && self::supports_reserved_owner($type) ? $layout : null;
-	}
-
-	/** The pilot qualifies recursive storage cleanup without authored or shared-release callbacks. */
-	private static function reserved_owner_child(type_definition $type): bool
-	{
-		if ($type instanceof buffer_type_definition) return self::reserved_owner_child($type->element_type);
-		if ($type instanceof generic_parameter_type || $type instanceof nullable_type_definition
-			|| $type instanceof record_handle_definition || $type instanceof owned_callable_type) return false;
-		if ($type instanceof record_type_definition) {
-			return $type->layout_ready() && $type->base() === null && !$type->declaration instanceof ast_payload_enum_declaration
-				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
-				&& array_all($type->declaration->fields, static fn(ast_instance_field $field) => self::reserved_owner_child($field->type_def()));
-		}
-		return $type->scalar_kind() === value_kind::string || $type->scalar_kind() === value_kind::boolean
-			|| $type->scalar_kind() === value_kind::floating || $type->integer_value_bits() !== null;
-	}
-
+	/** METHODS */
 	public function storage_facts(): int /** uint32 */
 	{
 		$facts = $this->payload_type->storage_facts();
@@ -721,6 +677,53 @@ final class nullable_record_type_definition extends application_optional_type im
 	{
 		return ($negated ? '!' : '') . $this->lower_cpp_presence($value);
 	}
+
+	/** STATIC METHODS */
+	/** Target-selected state for the authorized authored collection. @return array<string,mixed>|null */
+	public static function authored_reserved_owner(record_type_definition $type): ?array
+	{
+		$origin = $type->application?->origin;
+		$family = $origin?->standard_family;
+		if (!Generic_Policy::compact_buffers() || $family === null
+			|| $origin->root()->type_availability->source_collection !== $family) return null;
+		$layout = self::reserved_layout('nullable_' . $family);
+		return ($layout['payload'] ?? null) === $family ? $layout : null;
+	}
+
+	/** Check that the selected compact layout supports each argument's cleanup. */
+	public static function supports_reserved_owner(record_type_definition $type): bool
+	{
+		$arguments = $type->application?->arguments;
+		if ($arguments === null) return false;
+		$layout = self::authored_reserved_owner($type);
+		// In both canonical collections the first argument is the stored value.
+		if (($layout['shared_value'] ?? false) && ($arguments[0] ?? null) instanceof shared_record_type_definition) {
+			$arguments = array_slice($arguments, 1);
+		}
+		return array_all($arguments, self::reserved_owner_child(...));
+	}
+
+	/** Select physical storage after the element lifetime has been qualified. @return array<string,mixed>|null */
+	public static function reserved_owner(record_type_definition $type): ?array
+	{
+		$layout = self::authored_reserved_owner($type);
+		return $layout !== null && self::supports_reserved_owner($type) ? $layout : null;
+	}
+
+	/** The pilot qualifies recursive storage cleanup without authored or shared-release callbacks. */
+	private static function reserved_owner_child(type_definition $type): bool
+	{
+		if ($type instanceof buffer_type_definition) return self::reserved_owner_child($type->element_type);
+		if ($type instanceof generic_parameter_type || $type instanceof nullable_type_definition
+			|| $type instanceof record_handle_definition || $type instanceof owned_callable_type) return false;
+		if ($type instanceof record_type_definition) {
+			return $type->layout_ready() && $type->base() === null && !$type->declaration instanceof ast_payload_enum_declaration
+				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				&& array_all($type->declaration->fields, static fn(ast_instance_field $field) => self::reserved_owner_child($field->type_def()));
+		}
+		return $type->scalar_kind() === value_kind::string || $type->scalar_kind() === value_kind::boolean
+			|| $type->scalar_kind() === value_kind::floating || $type->integer_value_bits() !== null;
+	}
 }
 
 /** Caller-owned structured result with an inline payload and independent error storage. */
@@ -728,6 +731,13 @@ final class aggregate_result_type_definition extends result_type_definition
 {
 	use composed_async_task;
 
+	/** CONSTRUCTOR */
+	private function __construct(string $family, type_definition $payload)
+	{
+		parent::__construct($family, $payload);
+	}
+
+	/** METHODS */
 	/** The inline text sentinel uses the published scalar string protocols. */
 	public function has_reserved_text_alternatives(): bool
 	{
@@ -740,13 +750,6 @@ final class aggregate_result_type_definition extends result_type_definition
 		return $this->has_reserved_text_alternatives();
 	}
 
-	/** CONSTRUCTOR */
-	private function __construct(string $family, type_definition $payload)
-	{
-		parent::__construct($family, $payload);
-	}
-
-	/** METHODS */
 	public function supports_coalescing(): bool
 	{
 		return false;

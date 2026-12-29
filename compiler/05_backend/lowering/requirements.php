@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** One emitted source owns its uses. Origins are diagnostic only and never enter an archive identity. */
 final class Runtime_Requirements
 {
+	/** CONSTANTS */
 	public const string COOPERATIVE_WORDS = 'cooperative-word-frames';
 	public const string BINARY64_POWER = 'binary64-power';
 	public const string IO_STREAM = 'io-stream-owner-v1';
@@ -282,6 +283,7 @@ final class Runtime_Requirements
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
 	}
 
+	/** Record the boxed payload services needed by a supported checked result slot. */
 	private function authored_boxed_result(string $slot): bool
 	{
 		$service = match ($slot) {

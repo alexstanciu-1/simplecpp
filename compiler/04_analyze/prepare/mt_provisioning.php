@@ -186,6 +186,7 @@ final class Mt_Provisioning
 		if ($range->suspending_operands) self::reject($coordinates, 'Await the range before binding it to a segment');
 	}
 
+	/** Prepare integer local or literal bounds before admitting a segment range. */
 	private static function bounds(ast_call_expression $range, \Closure $prepare): void
 	{
 		foreach (array_slice($range->arguments, 1) as $bound) {

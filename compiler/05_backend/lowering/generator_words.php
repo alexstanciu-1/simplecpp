@@ -44,6 +44,7 @@ final class generator_boxed_advance
 	public private(set) generator_target $end;
 	public private(set) bool $keyed;
 
+	/** Bind cursor position and limit slots to the body and exhaustion continuations. */
 	public function __construct(string $kind, generator_word_slot $position, generator_word_slot $limit, generator_target $body,
 		generator_target $end, bool $keyed)
 	{

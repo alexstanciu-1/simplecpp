@@ -356,10 +356,10 @@ enum scalar_return: string
 /** The callee and its users share the same lowered positional signature. */
 final class scalar_signature
 {
+	/** PROPERTIES */
 	/** @var array<int,string> Producer identities for cursor parameters by position. */
 	public private(set) array $cursor_inputs = [];
 	public private(set) ?string $cursor_output = null;
-	/** PROPERTIES */
 	public private(set) string $name;
 	/** @var list<string> Value, writable place, readonly place, caller-owned native snapshot, or pack. */
 	public private(set) array $inputs;
@@ -451,6 +451,7 @@ final class scalar_signature
 	}
 
 	/** METHODS */
+	/** Bind fresh result construction to the supplied slot, cloning the projection before changing it. */
 	public function construct_into(scalar_place $place): void
 	{
 		if ($this->projected?->managed_output) {

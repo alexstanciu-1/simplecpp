@@ -96,7 +96,10 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify the ordinary exports behind the published pull reader methods. */
+	/**
+	 * Verify the ordinary exports behind the published pull reader methods.
+	 * @return array{array<string,array{runtime_function,library_function}>,?library_function,?library_function,?library_function,?library_function,array<string,library_function>} Reader bindings, optional cursor and tree exports, owner support and checked steps.
+	 */
 	public static function runtime_json_pull_reader(library_package $package): array
 	{
 		$module = 'runtime-json-reader';
@@ -174,7 +177,10 @@ final class Authored_Roles
 		return [$bindings, $cursor, $tree, $text_tree, $owners, $steps];
 	}
 
-	/** Verify the document handles, diagnostic output and both parse arities. */
+	/**
+	 * Verify the document handles, diagnostic output and both parse arities.
+	 * @return array<string,array{runtime_function,array<int,library_function>}> Source bindings and archive targets by arity, keyed by role.
+	 */
 	public static function runtime_json_document(library_package $package): array
 	{
 		$module = 'runtime-json-document';
@@ -274,7 +280,10 @@ final class Authored_Roles
 		return [$text, $primitive, $sequence];
 	}
 
-	/** Publish only the validated handle and synchronous stream entry points. */
+	/**
+	 * Publish only the validated handle and synchronous stream entry points.
+	 * @return array<string,array{runtime_function,array<int,library_function>}> Source bindings and archive targets by arity, keyed by role.
+	 */
 	public static function runtime_io(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 I/O stream exports');
@@ -681,7 +690,10 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-strtotime', synchronous_reader: true), $targets];
 	}
 
-	/** Bind the published UI operations to the selected desktop archive. */
+	/**
+	 * Bind the published UI operations to the selected desktop archive.
+	 * @return array<string,array{runtime_function,library_function}> Source and archive bindings by role.
+	 */
 	public static function runtime_ui(library_package $package, bool $webview = false): array
 	{
 		$invalid = new \RuntimeException($webview ? 'Incompatible Runtime 2 Webview exports' : 'Incompatible Runtime 2 GTK UI exports');
@@ -750,7 +762,10 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Qualify the exact FastCGI operations before exposing the general roles. */
+	/**
+	 * Qualify the exact FastCGI operations before exposing the general roles.
+	 * @return array<string,array{runtime_function,library_function}> Source and archive bindings by role.
+	 */
 	public static function runtime_fcgi(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 FastCGI exports');
@@ -789,7 +804,10 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify each generation's curl signatures before binding public roles. */
+	/**
+	 * Verify each generation's curl signatures before binding public roles.
+	 * @return array<string,array{runtime_function|runtime_overloads,array<int|string,library_function>,bool}> Source bindings, targets by arity or symbol and PHP visibility flags.
+	 */
 	public static function runtime_curl(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 curl lifecycle exports');
@@ -907,7 +925,10 @@ final class Authored_Roles
 	}
 
 
-	/** Verify the mysqli signatures before binding public SQL roles. */
+	/**
+	 * Verify the mysqli signatures before binding public SQL roles.
+	 * @return array<string,array{runtime_function,array<int,library_function>}> Source bindings and archive targets by arity, keyed by role.
+	 */
 	public static function runtime_mysqli(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 mysqli exports');
@@ -1058,7 +1079,11 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Require the exact ordinary operand layout behind an installed archive role. */
+	/**
+	 * Require the exact ordinary operand layout behind an installed archive role.
+	 * @param type_definition[] $inputs Canonical operand types in ABI order.
+	 * @param string[] $labels Exported parameter names in the same order.
+	 */
 	private static function verified_export(library_package $package, string $key, array $inputs, array $labels, type_definition $result,
 		int $references, \RuntimeException $invalid, int $writes = 0): library_function
 	{
@@ -1144,7 +1169,10 @@ final class Authored_Roles
 	}
 
 
-	/** Verify the four ordinary channel signatures before binding public spellings. */
+	/**
+	 * Verify the four ordinary channel signatures before binding public spellings.
+	 * @return array<string,array{runtime_function,array<int,library_function>,bool}> Source bindings, targets by arity and PHP visibility flags, keyed by role.
+	 */
 	private static function runtime_process_channel(library_package $package, \RuntimeException $invalid): array
 	{
 		$channel = Library_Opaque_Record::installed_type('process_channel', $package->nominal_headers) ?? throw $invalid;
@@ -1170,7 +1198,10 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify the fragment worker's nominal session and managed value result. */
+	/**
+	 * Verify the fragment worker's nominal session and managed value result.
+	 * @return array<string,array{runtime_function,array<int,library_function>,bool}> Source bindings, targets by arity and PHP visibility flags, keyed by role.
+	 */
 	private static function runtime_process_fragment(library_package $package, \RuntimeException $invalid): array
 	{
 		$session = Library_Opaque_Record::installed_type('fragment_session', $package->nominal_headers) ?? throw $invalid;
@@ -1193,7 +1224,10 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Apply the established opaque and managed-inline transports to the child roles. */
+	/**
+	 * Apply the established opaque and managed-inline transports to the child roles.
+	 * @return array<string,array{runtime_function,array<int,library_function>,bool}> Source bindings, targets by arity and PHP visibility flags, keyed by role.
+	 */
 	private static function runtime_managed_process(library_package $package, \RuntimeException $invalid): array
 	{
 		$handle = Library_Opaque_Record::installed_type('process_handle', $package->nominal_headers) ?? throw $invalid;
@@ -1493,7 +1527,10 @@ final class Authored_Roles
 		return [$bindings, $rules];
 	}
 
-	/** Verify the exact synchronous capture callback transport and expose the supported arities. */
+	/**
+	 * Verify the exact synchronous capture callback transport and expose the supported arities.
+	 * @return array{array<string,array{runtime_function,array<int,library_function>}>,array<string,library_function>} Public signatures and ordered writers keyed by source symbol.
+	 */
 	private static function runtime_regex_callbacks(library_package $package, int $count): array
 	{
 		$text = type_string::instance();
@@ -1574,7 +1611,10 @@ final class Authored_Roles
 		return [$bindings, $ordered];
 	}
 
-	/** Verify the ordered rule entry points and the two canonical hash readers. */
+	/**
+	 * Verify the ordered rule entry points and the two canonical hash readers.
+	 * @return array{array<string,array<string,array<string,library_function>>>,array<string,library_function>} Writers by operation, subject and replacement form, followed by collection readers keyed by type.
+	 */
 	private static function runtime_regex_rules(library_package $package, bool $boxed_selection): array
 	{
 		$text = type_string::instance();

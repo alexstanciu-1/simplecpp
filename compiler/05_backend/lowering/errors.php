@@ -58,6 +58,7 @@ enum root_result_error_operation
 	case read;
 }
 
+/** Check or extract the exact-root error from a checked aggregate. */
 final class lowered_root_result_error implements lowered_operation
 {
 	public function __construct(public private(set) root_result_error_operation $operation,

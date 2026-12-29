@@ -80,8 +80,10 @@ final class lowered_structural_record
 /** Freeze the diagnostic traversal contract with the operand and its actual lowered storage. */
 trait Lowered_Dumps
 {
-	/** Both native sinks consume the same borrowed source and ordered structural visitor.
+	/**
+	 * Both native sinks consume the same borrowed source and ordered structural visitor.
 	 * @param array<string,structural_collection> $lists
+	 * @param string[] $leaves Lowered encoder storage names keyed by source type.
 	 */
 	private function structural_export(ast_expression $source, scalar_place $out, string $encoder, string $header, array $lists = [], array $leaves = []): lowered_structural_export
 	{
@@ -148,10 +150,12 @@ trait Lowered_Dumps
 		});
 	}
 
-	/** Freeze recursive shapes by record identity, including cycles reached through owners.
+	/**
+	 * Freeze recursive shapes by record identity, including cycles reached through owners.
 	 * @param array<string,lowered_structural_record> $records
 	 * @param array<string,bool> $visited
 	 * @param array<string,structural_collection> $lists
+	 * @param string[] $leaves Lowered encoder storage names keyed by source type.
 	 */
 	private function structural_shape(type_definition $type, ast_expression $site, array &$records, array &$visited, array $lists = [], array $leaves = []): lowered_structural_shape
 	{

@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Complete typed child values between checked reader steps. */
 trait Lowered_Json_Record_Steps
 {
+	/** Lower checked reader steps and build typed entry points for the reachable record schemas. */
 	private function decode_json_record_steps(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
 		$types = [$binding->target->default_type()->name => $binding->target->default_type()];
@@ -63,7 +64,11 @@ trait Lowered_Json_Record_Steps
 		$this->function->instructions[] = $exit;
 	}
 
-	/** Input slots remain live in declaration order until publication or failure. */
+	/**
+	 * Input slots remain live in declaration order until publication or failure.
+	 * @param lowered_record_decoder[] $schemas Reader fields by record type name.
+	 * @param scalar_signature[] $builders Typed builders by delivery type name.
+	 */
 	private function read_json_record_steps(ast_call_expression $source, record_decode_function $binding, array $schemas,
 		array $builders, type_definition $delivery, scalar_place $reader, lowered_optional_record $destination, lowered_label $exit): void
 	{
@@ -142,6 +147,10 @@ trait Lowered_Json_Record_Steps
 		$this->publish_optional_record($destination, $record);
 	}
 
+	/**
+	 * Read the selected field and publish its scalar, child or sequence value.
+	 * @param scalar_signature[] $builders Typed builders by delivery type name.
+	 */
 	private function read_json_record_field(ast_call_expression $source, record_decode_function $binding, array $builders,
 		scalar_place $reader, lowered_decode_field $field, type_definition $input, scalar_place|lowered_optional_record $place, scalar_place $error,
 		lowered_label $exit): void
@@ -202,6 +211,7 @@ trait Lowered_Json_Record_Steps
 		}
 	}
 
+	/** Grow checked vector storage only when the next decoded element needs space. */
 	private function reserve_json_record_item(scalar_place $storage, string $layout): void
 	{
 		$count = $this->function->place();
@@ -228,6 +238,10 @@ trait Lowered_Json_Record_Steps
 		$this->function->instructions[] = new collection_leaf('buffer_spare', $storage, buffer: $layout);
 	}
 
+	/**
+	 * Use a typed builder and deliver the child only after it succeeds.
+	 * @param scalar_signature[] $builders Typed builders by delivery type name.
+	 */
 	private function read_json_child(ast_call_expression $source, array $builders, scalar_place $reader, type_definition $input,
 		scalar_place|lowered_optional_record $place, scalar_place $error, lowered_label $exit): void
 	{
@@ -245,7 +259,10 @@ trait Lowered_Json_Record_Steps
 		} else $this->copy_record($place, $result->payload, move_strings: true, transfer_members: true);
 	}
 
-	/** Preserve the archive's error and leave through the current typed cleanup region. */
+	/**
+	 * Preserve the archive's error and leave through the current typed cleanup region.
+	 * @param (scalar_place|int|string)[] $arguments Prepared operands in archive parameter order.
+	 */
 	private function json_record_step(ast_call_expression $source, library_function $step, array $arguments,
 		scalar_place $error, lowered_label $exit): scalar_place|string
 	{

@@ -378,6 +378,7 @@ final class Library_Exports
 		return $roots;
 	}
 
+	/** Check whether an installed endpoint or its parameter provider permits an exported void return. */
 	private static function allows_void(ast_function_declaration $fn, bool $runtime_2): bool
 	{
 		if (array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null)) return true;

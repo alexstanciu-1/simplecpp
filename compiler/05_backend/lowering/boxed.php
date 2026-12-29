@@ -1497,6 +1497,7 @@ trait Lowered_Boxes
 		return $out;
 	}
 
+	/** Lower a checked boxed extraction using its prepared conversion context. */
 	private function checked_box_extraction(scalar_place $out, scalar_place $source, value_kind $target, int $conversion): lowered_runtime_call
 	{
 		$context = match ($conversion) {

@@ -79,6 +79,10 @@ final class structured_unit
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
+	/**
+	 * @param array[]|null $primitives Installed physical primitive roles and symbol index.
+	 * @param string[]|null $services Verified provider bindings by service name.
+	 */
 	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null, ?array $services = null)
 	{
 		$this->requirements = new Runtime_Requirements($services);

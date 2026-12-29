@@ -49,6 +49,7 @@ enum lowered_word_result: string
 	case boolean = 'result_bool_t';
 	case floating = 'result_float64';
 
+	/** Return the canonical scalar type for the tagged result payload. */
 	public function payload(): type_definition
 	{
 		return match ($this) {
@@ -62,6 +63,7 @@ enum lowered_word_result: string
 		};
 	}
 
+	/** Name the authored provider service for this result payload. */
 	public function service(): string
 	{
 		return match ($this) {
@@ -75,6 +77,7 @@ enum lowered_word_result: string
 		};
 	}
 
+	/** Select a supported exact-word result layout under the active generic policy. */
 	public static function of(type_definition $type): ?self
 	{
 		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition || $type->family !== 'result') return null;
@@ -528,6 +531,7 @@ trait Lowered_Carriers
 		$this->function->instructions[] = new lowered_nullable_string_write($target, $value);
 	}
 
+	/** Borrow stable nullable text storage or materialize the operand in a fresh slot. */
 	private function nullable_string_operand(ast_expression $source): scalar_place
 	{
 		if (($selected = $this->selected_operand($source)) !== null) return $selected;

@@ -1466,6 +1466,7 @@ final class lowered_generator
 		return $value instanceof generator_word_slot && !$value->parameter && $value->index < $this->word_count() && $value->storage === 'i64';
 	}
 
+	/** Check that a collection cursor can evaluate the word within its private frame. */
 	private function collection_word(mixed $value): bool
 	{
 		return is_int($value) || $this->collection_word_slot($value)
@@ -1490,6 +1491,7 @@ final class lowered_generator
 		return true;
 	}
 
+	/** STATIC METHODS */
 	private static function scalar_local_slot(mixed $value): bool
 	{
 		return $value instanceof generator_word_slot && !$value->parameter && in_array($value->index, [0, 1], true) && $value->storage === 'i64';

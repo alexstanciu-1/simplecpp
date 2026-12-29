@@ -1594,39 +1594,6 @@ final class Preparation
 		$append->prove_receiver_presence();
 	}
 
-	/** Only normal completion of an adjacent checked reserve reaches the loop initialization. */
-	private static function reserve_before_append_loop(?ast_statement $previous, ast_for_statement $loop,
-		ast_local_declaration $local, record_type_definition $payload): bool
-	{
-		$call = $previous instanceof ast_call_statement ? $previous->value : null;
-		if ($call === null || $call->name !== 'reserve' || $call->interface_dispatch
-			|| $call->receiver_access !== record_access::checked_inline || !self::bound_vector_method($call, $payload)
-			|| !$call->receiver instanceof ast_name_expression || !$call->receiver->refers_to($local)
-			|| count($call->arguments) !== 1 || !self::append_loop_integer_input($call->arguments[0])
-			|| $call->conversion(0) !== value_conversion::identity) return false;
-		foreach ($loop->initializers as $initializer) {
-			if ($initializer::class !== ast_local_declaration::class || $initializer->type_def() !== type_registry::integer()
-				|| !self::append_loop_integer_input($initializer->initializer)
-				|| $initializer->initialization() !== value_conversion::identity) return false;
-		}
-		return true;
-	}
-
-	private static function bound_vector_method(ast_call_expression $call, record_type_definition $payload): bool
-	{
-		return $call->has_direct_signature() && ($method = $call->function_def()) instanceof generic_call_binding
-			&& $method->receiver === $payload && $method->generic_family->declaration()->short_name === $call->name;
-	}
-
-	/** Reading a canonical integer literal or lexical slot has no effects on owner storage. */
-	private static function append_loop_integer_input(?ast_expression $input): bool
-	{
-		if ($input === null) return false;
-		if ($input::class === ast_integer_expression::class) return $input->type_def() === type_registry::integer();
-		return $input::class === ast_name_expression::class
-			&& $input->local_binding()?->type_def() === type_registry::integer();
-	}
-
 	/** Establish a binding only after its initializer succeeds; collection grants no forward visibility. */
 	private function reserve_array_bytes(int $bytes /** uint32 */, ast_node $site): void
 	{
@@ -3787,45 +3754,6 @@ final class Preparation
 		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
-	/** A selected regex row can use a copyable environment in source locals and function results. */
-	private static function prepare_owned_regex_captures(ast_expression $value, type_definition $destination,
-		bool $requires_shared_capture = false): void
-	{
-		if (!$value instanceof ast_lambda_expression || !$destination instanceof owned_callable_type
-			|| $value->source()->flavor !== flavor::php) return;
-		$identity = Library_Regex_Callback::signature_identity($destination->signature);
-		if ($identity !== null && $value->root()->type_availability->has_php_regex_callback_row($identity)) {
-			self::prepare_regex_captures($value, $requires_shared_capture);
-		}
-	}
-
-	/** A concrete local already owns the snapshots established by its initializer. */
-	private static function lexical_regex_renderer(ast_expression $argument): ?ast_lambda_expression
-	{
-		$binding = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
-		return $binding instanceof ast_local_declaration && $binding->type_def() instanceof lambda_type_definition
-			&& $binding->initializer instanceof ast_lambda_expression ? $binding->initializer : null;
-	}
-
-	/** Mark the exact typed regex row with the qualified by-value capture fields. */
-	private static function prepare_regex_captures(ast_lambda_expression $lambda, bool $requires_shared_capture = false): void
-	{
-		$type = $lambda->type_def();
-		if ($type->has_borrow || Library_Regex_Callback::signature_identity($type->signature) === null) return;
-		$has_shared_capture = false;
-		foreach ($lambda->captures as $capture) {
-			if ($capture->by_reference) return;
-			$field = $capture->type_def();
-			if (in_array($field, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) continue;
-			if ((!$field instanceof shared_record_type_definition && !$field instanceof weak_record_type_definition)
-				|| $field->payload->exception_descendant()
-				|| !in_array($field->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true)) return;
-			$has_shared_capture = $has_shared_capture || $field instanceof shared_record_type_definition;
-		}
-		if ($requires_shared_capture && !$has_shared_capture) return;
-		$lambda->settle_regex_capture_snapshot();
-	}
-
 	/** Resolve a typed literal from its first entry and prepare every entry once. */
 	private function installed_regex_callback_table(ast_expression $argument): ?library_collection
 	{
@@ -3935,7 +3863,13 @@ final class Preparation
 			? $type : $text;
 	}
 
-	/** Prepare typed rule operands and select the installed writer for their normalized shape. */
+	/**
+	 * Prepare typed rule operands and select the installed writer for their normalized shape.
+	 * @param ast_expression[] $operands Operands in written order.
+	 * @param int[]|null $slots Formal argument slots for named operands.
+	 * @param array{array<string,library_function>,array<string,library_function>} $exports Writers by replacement form and readers by collection type.
+	 * @return array{?library_function,?array<int,runtime_function>,array<int,type_definition>,array<int,true>} Selected writer, projected readers, prepared operand types and visited operand positions.
+	 */
 	private function ordered_regex_rule_call(ast_call_expression $call, array $operands, ?array $slots, array $exports): array
 	{
 		[$writers, $readers] = $exports;
@@ -4407,6 +4341,7 @@ final class Preparation
 		return $this->decode_text_binding($call, $record->declaration, $contract, $type_site);
 	}
 
+	/** Select the installed JSON text reader that can construct the prepared schema. */
 	private function decode_text_binding(ast_call_expression $call, ast_record_declaration $record,
 		json_decoder_contract $contract, ast_node $type_site): runtime_function
 	{
@@ -4439,21 +4374,7 @@ final class Preparation
 		return $this->decode_binding($record, $contract, $type_site, false, $reader, $sequences);
 	}
 
-	private static function nominal_json_vector(type_definition $type): bool
-	{
-		return in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
-	}
-
-	private static function needs_json_tree(ast_record_declaration $record): bool
-	{
-		return $record->kind === record_kind::class_type || $record->method('__destruct') !== null || ($record->data_constructor !== null
-			&& array_any($record->data_constructor->parameters, static function ($field): bool {
-				$input = $field->storage_type();
-				return $input instanceof shared_record_type_definition
-					|| ($input instanceof record_type_definition && !self::nominal_json_vector($input));
-			}));
-	}
-
+	/** Validate and bind a JSON schema to the selected cursor, text or tree reader. */
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor,
 		?library_function $nominal_text = null, bool $sequences = false, bool $tree = false): runtime_function
 	{
@@ -4481,69 +4402,6 @@ final class Preparation
 			}
 		}
 		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences, $tree, $recursive, $immediate ? $steps : []);
-	}
-
-	/** Check recursive schema edges and select immediate construction for authored child lifetimes. */
-	private static function check_nominal_json_tree(record_type_definition $type, ast_node $site, array $lists,
-		array &$active, array &$validated, bool $owners, bool &$recursive, bool &$immediate, bool $can_stream, bool $root = false): void
-	{
-		if (isset($validated[$type->name])) return;
-		$node = $type->declaration;
-		$class = $owners && $node->kind === record_kind::class_type;
-		if (!$class && $node->kind !== record_kind::structure) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires a data record schema supported by the selected reader');
-		}
-		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
-		for ($part = $type; $part !== null; $part = $part->base()) {
-			if ((!$root || !$class) && $part->declaration->method('__destruct') !== null) {
-				// The step reader can transfer these validated scalar fields into the result without a source record move.
-				if (!$can_stream || ($root && !array_all($node->data_constructor->parameters,
-					static fn($field): bool => in_array($field->storage_type(), $leaves, true)))) {
-					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
-				}
-				$immediate = true;
-			}
-		}
-		if (isset($active[$type->name])) {
-			$recursive = true;
-			return;
-		}
-		$active[$type->name] = true;
-		$movable_root = $root && !$class && $type->supports_value_move() && Value_Storage::can_replace($type->storage_facts());
-		foreach ($node->data_constructor->parameters as $field) {
-			$input = $field->storage_type();
-			$list = $lists[$input->name] ?? null;
-			$leaf = $list?->element ?? $input;
-			if ($owners && $leaf instanceof shared_record_type_definition
-				&& ($list === null || ($leaf->required && $input->application?->origin->standard_family === 'vector'))
-				&& ($field->initializer === null || ($list === null && !$leaf->required && $field->initializer->type_def() === type_null::instance()))) {
-				self::check_nominal_json_tree($leaf->payload, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
-			} elseif ($leaf instanceof record_type_definition
-				&& ($list === null || $input->application?->origin->standard_family === 'vector')
-				&& $field->initializer === null) {
-				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
-					&& ((!$class && !$movable_root) || !$can_stream || !self::streamable_json_vector_record($leaf, $leaves))) {
-					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON decoding cannot stage inline authored cleanup in vector elements');
-				}
-				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
-			} elseif (!in_array($leaf, $leaves, true)
-				|| ($list !== null && (!self::nominal_json_vector($input) || $field->initializer !== null))) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported installed JSON tree field: ' . $type->name . '::$' . $field->short_name);
-			}
-		}
-		unset($active[$type->name]);
-		$validated[$type->name] = true;
-	}
-
-	/** Each inline member on the row must have typed JSON inputs and a composed range lifetime. @param list<type_definition> $leaves */
-	private static function streamable_json_vector_record(record_type_definition $type, array $leaves): bool
-	{
-		return Element_Provider::composed_record($type) && $type->declaration->data_constructor !== null
-			&& array_all($type->declaration->data_constructor->parameters, static function ($field) use ($leaves): bool {
-				$input = $field->storage_type();
-				return in_array($input, $leaves, true) || self::nominal_json_vector($input)
-					|| ($input instanceof record_type_definition && self::streamable_json_vector_record($input, $leaves));
-			});
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -5708,19 +5566,6 @@ final class Preparation
 		$this->element_contract?->owner_use($call->type_def());
 	}
 
-	/** Allow concrete source moves without supplying an erased descriptor or a generic record layout. */
-	private static function inline_mixed_move_binding(ast_function_declaration $template, type_definition $type, int $flags /** int64 */): bool
-	{
-		if (!$type instanceof inline_box_type_definition || !$type->supports_value_move() || $flags !== Generic_Capabilities::MOVE
-			|| $template instanceof library_generic || $template->parent instanceof ast_record_declaration || $template->exported
-			|| $template->is_async || $template->returns_reference || $template->variadic_slot() !== null
-			|| count($template->generic_arguments) !== 1) return false;
-		$binder = array_values($template->generic_arguments)[0];
-		$source = $template->parameters[0] ?? null;
-		return $source?->type_def() === $binder && $template->return_type_def() === $binder
-			&& array_all($template->parameters, static fn(ast_parameter_declaration $parameter) => $parameter->mode === passing_mode::value);
-	}
-
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
 	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** int64 */, flavor $flavor): void
 	{
@@ -6274,12 +6119,6 @@ final class Preparation
 		$site->settle_runtime(new prepared_boxed_collection_transform($site, $source, $item, $callback, $invoke, $filter));
 	}
 
-	/** The canonical Runtime 2 transform publishes normalized words or independently owned text. */
-	private static function runtime_scalar_transform_element(type_definition $type): bool
-	{
-		return type_registry::is_numeric_scalar($type) || in_array($type, [type_bool::instance(), type_string::instance()], true);
-	}
-
 	/** Keep the source syntax owned by its call. Traversal and insertion use ordinary bound provider methods. */
 	private function standard_scan(ast_call_expression $site, ast_expression $source, ?runtime_factory $operation,
 		?callback_type_definition $signature, bool $filter): void
@@ -6533,6 +6372,181 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Only normal completion of an adjacent checked reserve reaches the loop initialization. */
+	private static function reserve_before_append_loop(?ast_statement $previous, ast_for_statement $loop,
+		ast_local_declaration $local, record_type_definition $payload): bool
+	{
+		$call = $previous instanceof ast_call_statement ? $previous->value : null;
+		if ($call === null || $call->name !== 'reserve' || $call->interface_dispatch
+			|| $call->receiver_access !== record_access::checked_inline || !self::bound_vector_method($call, $payload)
+			|| !$call->receiver instanceof ast_name_expression || !$call->receiver->refers_to($local)
+			|| count($call->arguments) !== 1 || !self::append_loop_integer_input($call->arguments[0])
+			|| $call->conversion(0) !== value_conversion::identity) return false;
+		foreach ($loop->initializers as $initializer) {
+			if ($initializer::class !== ast_local_declaration::class || $initializer->type_def() !== type_registry::integer()
+				|| !self::append_loop_integer_input($initializer->initializer)
+				|| $initializer->initialization() !== value_conversion::identity) return false;
+		}
+		return true;
+	}
+
+	private static function bound_vector_method(ast_call_expression $call, record_type_definition $payload): bool
+	{
+		return $call->has_direct_signature() && ($method = $call->function_def()) instanceof generic_call_binding
+			&& $method->receiver === $payload && $method->generic_family->declaration()->short_name === $call->name;
+	}
+
+	/** Reading a canonical integer literal or lexical slot has no effects on owner storage. */
+	private static function append_loop_integer_input(?ast_expression $input): bool
+	{
+		if ($input === null) return false;
+		if ($input::class === ast_integer_expression::class) return $input->type_def() === type_registry::integer();
+		return $input::class === ast_name_expression::class
+			&& $input->local_binding()?->type_def() === type_registry::integer();
+	}
+
+	/** A selected regex row can use a copyable environment in source locals and function results. */
+	private static function prepare_owned_regex_captures(ast_expression $value, type_definition $destination,
+		bool $requires_shared_capture = false): void
+	{
+		if (!$value instanceof ast_lambda_expression || !$destination instanceof owned_callable_type
+			|| $value->source()->flavor !== flavor::php) return;
+		$identity = Library_Regex_Callback::signature_identity($destination->signature);
+		if ($identity !== null && $value->root()->type_availability->has_php_regex_callback_row($identity)) {
+			self::prepare_regex_captures($value, $requires_shared_capture);
+		}
+	}
+
+	/** A concrete local already owns the snapshots established by its initializer. */
+	private static function lexical_regex_renderer(ast_expression $argument): ?ast_lambda_expression
+	{
+		$binding = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+		return $binding instanceof ast_local_declaration && $binding->type_def() instanceof lambda_type_definition
+			&& $binding->initializer instanceof ast_lambda_expression ? $binding->initializer : null;
+	}
+
+	/** Mark the exact typed regex row with the qualified by-value capture fields. */
+	private static function prepare_regex_captures(ast_lambda_expression $lambda, bool $requires_shared_capture = false): void
+	{
+		$type = $lambda->type_def();
+		if ($type->has_borrow || Library_Regex_Callback::signature_identity($type->signature) === null) return;
+		$has_shared_capture = false;
+		foreach ($lambda->captures as $capture) {
+			if ($capture->by_reference) return;
+			$field = $capture->type_def();
+			if (in_array($field, [type_int64::instance(), type_bool::instance(), type_string::instance()], true)) continue;
+			if ((!$field instanceof shared_record_type_definition && !$field instanceof weak_record_type_definition)
+				|| $field->payload->exception_descendant()
+				|| !in_array($field->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true)) return;
+			$has_shared_capture = $has_shared_capture || $field instanceof shared_record_type_definition;
+		}
+		if ($requires_shared_capture && !$has_shared_capture) return;
+		$lambda->settle_regex_capture_snapshot();
+	}
+
+	private static function nominal_json_vector(type_definition $type): bool
+	{
+		return in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
+	}
+
+	/** Identify records whose ownership or nested fields require tree decoding. */
+	private static function needs_json_tree(ast_record_declaration $record): bool
+	{
+		return $record->kind === record_kind::class_type || $record->method('__destruct') !== null || ($record->data_constructor !== null
+			&& array_any($record->data_constructor->parameters, static function ($field): bool {
+				$input = $field->storage_type();
+				return $input instanceof shared_record_type_definition
+					|| ($input instanceof record_type_definition && !self::nominal_json_vector($input));
+			}));
+	}
+
+	/**
+	 * Check recursive schema edges and select immediate construction for authored child lifetimes.
+	 * @param structural_collection[] $lists Supported sequence projections by type.
+	 * @param bool[] $active Schema names on the current recursion path.
+	 * @param bool[] $validated Schema names already checked.
+	 */
+	private static function check_nominal_json_tree(record_type_definition $type, ast_node $site, array $lists,
+		array &$active, array &$validated, bool $owners, bool &$recursive, bool &$immediate, bool $can_stream, bool $root = false): void
+	{
+		if (isset($validated[$type->name])) return;
+		$node = $type->declaration;
+		$class = $owners && $node->kind === record_kind::class_type;
+		if (!$class && $node->kind !== record_kind::structure) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding requires a data record schema supported by the selected reader');
+		}
+		$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
+		for ($part = $type; $part !== null; $part = $part->base()) {
+			if ((!$root || !$class) && $part->declaration->method('__destruct') !== null) {
+				// The step reader can transfer these validated scalar fields into the result without a source record move.
+				if (!$can_stream || ($root && !array_all($node->data_constructor->parameters,
+					static fn($field): bool => in_array($field->storage_type(), $leaves, true)))) {
+					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON tree decoding cannot defer authored child cleanup');
+				}
+				$immediate = true;
+			}
+		}
+		if (isset($active[$type->name])) {
+			$recursive = true;
+			return;
+		}
+		$active[$type->name] = true;
+		$movable_root = $root && !$class && $type->supports_value_move() && Value_Storage::can_replace($type->storage_facts());
+		foreach ($node->data_constructor->parameters as $field) {
+			$input = $field->storage_type();
+			$list = $lists[$input->name] ?? null;
+			$leaf = $list?->element ?? $input;
+			if ($owners && $leaf instanceof shared_record_type_definition
+				&& ($list === null || ($leaf->required && $input->application?->origin->standard_family === 'vector'))
+				&& ($field->initializer === null || ($list === null && !$leaf->required && $field->initializer->type_def() === type_null::instance()))) {
+				self::check_nominal_json_tree($leaf->payload, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
+			} elseif ($leaf instanceof record_type_definition
+				&& ($list === null || $input->application?->origin->standard_family === 'vector')
+				&& $field->initializer === null) {
+				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+					&& ((!$class && !$movable_root) || !$can_stream || !self::streamable_json_vector_record($leaf, $leaves))) {
+					throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON decoding cannot stage inline authored cleanup in vector elements');
+				}
+				self::check_nominal_json_tree($leaf, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
+			} elseif (!in_array($leaf, $leaves, true)
+				|| ($list !== null && (!self::nominal_json_vector($input) || $field->initializer !== null))) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported installed JSON tree field: ' . $type->name . '::$' . $field->short_name);
+			}
+		}
+		unset($active[$type->name]);
+		$validated[$type->name] = true;
+	}
+
+	/** Each inline member on the row must have typed JSON inputs and a composed range lifetime. @param list<type_definition> $leaves */
+	private static function streamable_json_vector_record(record_type_definition $type, array $leaves): bool
+	{
+		return Element_Provider::composed_record($type) && $type->declaration->data_constructor !== null
+			&& array_all($type->declaration->data_constructor->parameters, static function ($field) use ($leaves): bool {
+				$input = $field->storage_type();
+				return in_array($input, $leaves, true) || self::nominal_json_vector($input)
+					|| ($input instanceof record_type_definition && self::streamable_json_vector_record($input, $leaves));
+			});
+	}
+
+	/** Allow concrete source moves without supplying an erased descriptor or a generic record layout. */
+	private static function inline_mixed_move_binding(ast_function_declaration $template, type_definition $type, int $flags /** int64 */): bool
+	{
+		if (!$type instanceof inline_box_type_definition || !$type->supports_value_move() || $flags !== Generic_Capabilities::MOVE
+			|| $template instanceof library_generic || $template->parent instanceof ast_record_declaration || $template->exported
+			|| $template->is_async || $template->returns_reference || $template->variadic_slot() !== null
+			|| count($template->generic_arguments) !== 1) return false;
+		$binder = array_values($template->generic_arguments)[0];
+		$source = $template->parameters[0] ?? null;
+		return $source?->type_def() === $binder && $template->return_type_def() === $binder
+			&& array_all($template->parameters, static fn(ast_parameter_declaration $parameter) => $parameter->mode === passing_mode::value);
+	}
+
+	/** The canonical Runtime 2 transform publishes normalized words or independently owned text. */
+	private static function runtime_scalar_transform_element(type_definition $type): bool
+	{
+		return type_registry::is_numeric_scalar($type) || in_array($type, [type_bool::instance(), type_string::instance()], true);
+	}
+
 	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
 	private static function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, callable $prepare): void
 	{
