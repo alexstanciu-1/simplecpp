@@ -304,6 +304,24 @@ separate libc-only link plans.
 python3 -B "$q/process_peak_rss/check.py" "$site" "$work/peak-rss"
 ```
 
+### Receive the reviewed Alpha archives
+
+Use the clean qualification checkout and an existing empty run directory
+for the SDK inputs. Supply the full product and qualification revisions
+and both archive hashes from the reviewed handoff.
+
+```bash
+python3 -B "$q/freeze_receivers.py" "$run" \
+  --product "$product" --qualifier-revision "$qualifier" \
+  --core "$core_archive" --core-sha256 "$core_sha256" \
+  --wide "$wide_archive" --wide-sha256 "$wide_sha256"
+```
+
+The receiver publishes both relocated SDKs and `stage-attestation.json`
+after checking the archive bytes, profile, compiler, authored inputs and
+release notices. Run the installed replay against
+`$run/installed/Core SDK/simplecpp` and `$run/installed/Wide SDK/simplecpp`.
+
 ### E01 installed edit and allocation evidence
 
 First seal the ordinary E01 replay from the same product commit and the
