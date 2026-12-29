@@ -74,3 +74,45 @@ The native JSON and core archives are
 and `5097b2a3c73cde12b9dd27b667d74a1f2b9ab81a86260936a5f2522d4b2f7642`.
 Replay artifacts and traces remain under
 `/tmp/scpp-r2-customer-traversal.2JwQzvch`.
+
+## Producer-local readonly source-ID reader
+
+The separate authored registered-Customer witness uses the same relationship
+and field order. Its Town is a shared owner with an inline readonly
+`TownRegistration` field. The registration's nullable integer is assigned
+by the producer independently of displayed values, array positions, row
+numbers or allocation addresses. The walk holds the original Town owner and
+calls an ordinary source-local `TownIdentityReader::read` with
+`const TownRegistration&` and the occurrence location. The reader borrows
+that field directly. It gets no shared handle or writable pointee access.
+The verified LLVM passes the original member address to the call and
+returns a nullable integer. Reader context contains only local counters
+and settings. No model reference or address escapes into the batch.
+
+The City and first Town element share one original owner and resolve to
+present zero in separate rows. The next Town has equal selected text and a
+different owner with ID 29. The final Town is unregistered and yields null.
+The fixture asserts equality and inequality of the actual owners and
+equality of their displayed text. The callback runs four times in the
+selected order, including both references to the original shared Town.
+The ordinary detached JSON Customer still has an absent source ID.
+
+The reader can throw on the fourth call, after part of the second batch
+has been prepared. The caller observes the first batch and can retry the
+second append with a new reader. After success, failure and retry, three
+authored Town destructors run before the batch is read. The row text
+remains owned, including its embedded NUL. Each installed mode injects all
+50 normal-path and 27 late-reader-throw allocation denials. Every denial
+preserves the prior rows, cells, and sequences and leaves zero live
+allocation blocks. A source rewrite attempting to mutate the registration
+through the reader's reference is rejected.
+
+```bash
+python3 -B runtime_2/qualification/selector_customer/identity_check.py \
+  "$installed_sdk" "$new_work_dir"
+```
+
+This reader, its model and its readonly registration view stay inside the
+authored producer. The projection archive and its metadata are unchanged.
+Selecting a configurable callback from a detached consumer remains a
+separate API and lifetime decision.

@@ -59,7 +59,7 @@ def qualify(sdk, artifact, native_checkout, native_model, plan, work):
     assert all(file.suffix in ('.a', '.json') for file in detached.rglob('*') if file.is_file())
     native = build_native(native_checkout, native_model, work)
     project = work / 'application'
-    authored = ['traversal_consumer.phs', 'traversal_sink.phs']
+    authored = ['traversal_consumer.phs', 'traversal_sink.phs', 'traversal_dump.phs']
     manifest(project, name='selector_traversal', entry=authored[0], general_api=True,
              sources=[*authored, 'walk.phs'], dependencies={meta['module']: {'path': str(detached)}})
     for source in authored:

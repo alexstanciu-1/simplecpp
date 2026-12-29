@@ -1,0 +1,76 @@
+global $retired_towns int = 0;
+
+data struct TownRegistration {
+    public readonly ?int $SourceId;
+}
+
+data class RegisteredTown {
+    public readonly string $Name;
+    public readonly TownRegistration $Registration;
+
+    public function __destruct() { ++\$retired_towns; }
+}
+data class RegisteredAddress {
+    public readonly RegisteredTown $City;
+}
+data class RegisteredCustomer {
+    public readonly int $Id;
+    public readonly RegisteredAddress $Address;
+    public readonly bool $Active;
+    public readonly vector<int> $Codes;
+    public readonly vector<RegisteredTown> $Towns;
+}
+
+class TownIdentityReader {
+    private int $calls = 0;
+    private int $fail_at;
+    private bool $trace;
+
+    public function __construct(int $fail_at, bool $trace) {
+        $this->fail_at = $fail_at;
+        $this->trace = $trace;
+    }
+
+    public function read(const TownRegistration &$registration, string $relationship, int $index):?int {
+        ++$this->calls;
+        $id = $registration->SourceId;
+        if ($this->trace) {
+            echo "K:", $this->calls, ":", $relationship, ":", $index, ":";
+            if ($id === null) echo "absent";
+            else echo $id;
+            echo "\n";
+        }
+        if ($this->calls === $this->fail_at) throw new Exception("identity rejected");
+        return $id;
+    }
+}
+
+function walk_registered_town(RegisteredTown $town, SelectorSink $sink, TownIdentityReader $reader, string $relationship, int $index):void {
+    $id = $reader->read($town->Registration, $relationship, $index);
+    $sink->begin_resolved_object($relationship, $index, "Town", $id);
+    $sink->text("Name", -1, $town->Name);
+    $sink->end_object();
+}
+
+function append_registered_customer(RegisteredCustomer $input, const SelectorBatch &$prior, int $root, int $fail_at, bool $trace):SelectorBatch {
+    $sink = new SelectorSink($prior, $root, 0, false);
+    $reader = new TownIdentityReader($fail_at, $trace);
+    $sink->begin_object("", -1, "Customer");
+    $sink->word("Id", -1, $input->Id);
+    $sink->begin_object("Address", -1, "Address");
+    walk_registered_town($input->Address->City, $sink, $reader, "City", -1);
+    $sink->end_object();
+    $sink->flag("Active", -1, $input->Active);
+    $sink->begin_sequence("Codes", count($input->Codes));
+    foreach ($input->Codes as $index => $code) {
+        $sink->word("Codes", $index, $code);
+    }
+    $sink->end_sequence();
+    $sink->begin_sequence("Towns", count($input->Towns));
+    foreach ($input->Towns as $index => $town) {
+        walk_registered_town($town, $sink, $reader, "Towns", $index);
+    }
+    $sink->end_sequence();
+    $sink->end_object();
+    return $sink->finish();
+}

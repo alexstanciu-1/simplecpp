@@ -1,18 +1,7 @@
-function dump_batch(const SelectorBatch &$batch):void {
-    foreach ($batch->Rows as $row) {
-        if ($row->SourceId !== null) throw new Exception("unexpected source ID");
-        echo "R:", $row->Root, ":", $row->Parent, ":", $row->Index, ":", $row->Relationship, ":", $row->Model, ":absent\n";
-    }
-    foreach ($batch->Cells as $cell) {
-        echo "C:", $cell->Row, ":", $cell->Index, ":", $cell->Field, ":", $cell->Kind, ":";
-        if ($cell->Kind === "I") echo $cell->Word;
-        elseif ($cell->Kind === "B") echo $cell->Flag;
-        else echo strlen($cell->Text), ":", $cell->Text;
-        echo "\n";
-    }
-    foreach ($batch->Sequences as $sequence) {
-        echo "L:", $sequence->Row, ":", $sequence->Field, ":", $sequence->Length, "\n";
-    }
+function append_customer_rows(const CustomerProjection &$input, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    $sink = new SelectorSink($prior, $root, $fail_at, false);
+    traverse_customer_0($input, $sink, "", -1);
+    return $sink->finish();
 }
 
 function visit_customer(string $mode, string $wire):SelectorBatch {

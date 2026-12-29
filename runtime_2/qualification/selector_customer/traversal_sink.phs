@@ -42,10 +42,14 @@ class SelectorSink {
     }
 
     public function begin_object(string $field, int $index, string $model):void {
+        $this->begin_resolved_object($field, $index, $model, null);
+    }
+
+    public function begin_resolved_object(string $field, int $index, string $model, ?int $source_id):void {
         if ($this->trace) { echo "O:", $field, ":", $index, ":", $model, "\n"; return; }
         ++$this->visits;
         if ($this->visits === $this->fail_at) throw new Exception("row rejected");
-        $row SelectorRow = {Root:$this->root, Parent:$this->current, Index:$index, Relationship:$field, Model:$model};
+        $row SelectorRow = {Root:$this->root, Parent:$this->current, Index:$index, Relationship:$field, Model:$model, SourceId:$source_id};
         $this->current = count($this->batch->Rows);
         $this->batch->Rows[] = $row;
     }
@@ -84,10 +88,4 @@ class SelectorSink {
     }
 
     public function finish():SelectorBatch { return $this->batch; }
-}
-
-function append_customer_rows(const CustomerProjection &$input, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
-    $sink = new SelectorSink($prior, $root, $fail_at, false);
-    traverse_customer_0($input, $sink, "", -1);
-    return $sink->finish();
 }

@@ -1,0 +1,19 @@
+function dump_batch(const SelectorBatch &$batch):void {
+    foreach ($batch->Rows as $row) {
+        echo "R:", $row->Root, ":", $row->Parent, ":", $row->Index, ":", $row->Relationship, ":", $row->Model, ":";
+        $source_id = $row->SourceId;
+        if ($source_id === null) echo "absent";
+        else echo $source_id;
+        echo "\n";
+    }
+    foreach ($batch->Cells as $cell) {
+        echo "C:", $cell->Row, ":", $cell->Index, ":", $cell->Field, ":", $cell->Kind, ":";
+        if ($cell->Kind === "I") echo $cell->Word;
+        elseif ($cell->Kind === "B") echo $cell->Flag;
+        else echo strlen($cell->Text), ":", $cell->Text;
+        echo "\n";
+    }
+    foreach ($batch->Sequences as $sequence) {
+        echo "L:", $sequence->Row, ":", $sequence->Field, ":", $sequence->Length, "\n";
+    }
+}

@@ -1,0 +1,44 @@
+function registered_fixture():RegisteredCustomer {
+    $shared_registration TownRegistration = {SourceId:0};
+    $distinct_registration TownRegistration = {SourceId:29};
+    $unregistered TownRegistration = {SourceId:null};
+    $display string = "equal counted town\0 shared name";
+    $shared RegisteredTown = {Name:$display, Registration:$shared_registration};
+    $distinct RegisteredTown = {Name:$display, Registration:$distinct_registration};
+    $absent RegisteredTown = {Name:$display, Registration:$unregistered};
+    $address RegisteredAddress = {City:$shared};
+    $towns vector<RegisteredTown> = [$shared, $distinct, $absent];
+    $city = $address->City;
+    $first = $towns[0];
+    $second = $towns[1];
+    if ($city !== $first || $first === $second || $first->Name !== $second->Name) {
+        throw new Exception("fixture ownership mismatch");
+    }
+    $customer RegisteredCustomer = {Id:8, Address:$address, Active:true, Codes:[4,0], Towns:move($towns)};
+    return $customer;
+}
+
+$args = cli_arguments();
+$mode string = $args[1];
+$observe = $mode === "alloc" || $mode === "alloc_fail";
+$fail = $mode === "fail" || $mode === "retry" || $mode === "alloc_fail";
+$batch SelectorBatch;
+try {
+    $source = registered_fixture();
+    $batch = append_registered_customer($source, $batch, 17, 0, false);
+    if ($mode !== "prior") {
+        try {
+            if ($observe) echo "ARM|";
+            $batch = append_registered_customer($source, $batch, 29, $fail ? 4 : 0, !$observe);
+            if ($observe) echo "GOT|";
+        } catch (Exception $failure) {
+            if ($observe) echo "GOT|";
+            echo $failure->get_message(), "\n";
+            if ($mode === "retry") $batch = append_registered_customer($source, $batch, 29, 0, true);
+        }
+    }
+} finally {
+    if ($observe) echo "FIN|";
+    echo "retired:", \$retired_towns, "\n";
+    dump_batch($batch);
+}
