@@ -3168,6 +3168,39 @@ also owns the remaining E06 and the two original Alpha P01 fixtures. The
 sister workstream completed the separate capability audit.
 [Derived-exception fix and rollback evidence](runtime_2_support_evidence.md#e01-derived-exception-buffer-storage-on-4c8dfa291)
 
+### E06 and the two original P01 failures at `c09bad7d7`
+
+Fresh ordinary Core and Wide SDKs verified all 342 compiler inputs at
+`1ef3d95d71de5be6bf304a5592ecdf0675ada4f7f8d69614a603c3038098ec9a`.
+Their stage receipts match after all three focused replays.
+
+- E06 observes all ten original Core cases across Debug and Release.
+  The `keep<?Wide>` caller uses the existing guarded managed record
+  descriptor and the published detached archive. On the isolated fix pin,
+  both detached and source-local clients passed. Sixteen injected
+  allocation failures preserved the destination, allowed retry and left
+  zero tracked blocks. The original managed caller passed ASan and
+  LeakSanitizer in both modes. [Combined E06 report](/tmp/scpp-r2-alpha-e06-p01.ohNCkpWe/replay-e06/report.json)
+  · [Isolated allocation replay](/tmp/scpp-r2-e06-wide-fix.1wx2md1N/check-fault.log)
+  · [Isolated sanitizer report](/tmp/scpp-r2-e06-wide-fix.1wx2md1N/physical-reviewed/report.json)
+- `regex_tables` matches all eight native Preview traces on installed
+  Wide. The escaping lambda retains `shared<RuleToken>` for the struct
+  payload through the existing snapshot. The isolated allocation denial
+  preserved the old callable and both owners retired exactly once.
+  Borrowed and unique captures remained rejected.
+  [Combined Regex report](/tmp/scpp-r2-alpha-e06-p01.ohNCkpWe/replay-regex/report.json)
+  · [Isolated Regex replay](/tmp/scpp-r2-p01-owned-struct.YSnD4WPF/p01/report.json)
+- `selector_model` matches the native Preview trace in both installed
+  Wide modes. Constructorless derived owners with shared members use
+  memberwise initialization. Isolated cross-unit constructor failure and
+  allocation denial preserve the prior owner and leave no live staged
+  allocations. [Combined selector report](/tmp/scpp-r2-alpha-e06-p01.ohNCkpWe/replay-selector/report.json)
+  · [Isolated lifetime replay](/tmp/scpp-r2-p01-selector-transfer-fix.2gUjdC8g/counts.log)
+
+Full P01 still requires the 145-case offline reference and hosted
+fixtures on the final candidate. The remaining known source failures on
+the combined pin are the E01 callable and managed enum fixtures.
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
