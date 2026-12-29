@@ -487,11 +487,10 @@ echo is_success(age(-1)), "|", is_success(age(0)), "|", is_success(age(1)),
             if approved_diagnostic is not None:
                 result['approved_diagnostic'] = approved_diagnostic
             results.append(result)
-    extra = []
     if row == 'H03':
-        extra.append('Independent hosted wait instrumentation and worker startup/retirement require their staged provider '
-                     'or reference setup. The original source fixture is routed without adding SDK modules.')
-    return results, extra
+        lifecycle, gaps = ctx.h03_lifecycle(profile)
+        return results + lifecycle, gaps
+    return results, []
 
 
 def flavor(ctx, row, profile):

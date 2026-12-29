@@ -1,5 +1,6 @@
 """Qualify the installed Runtime 2 compiler path for fixed worker batches."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -72,8 +73,8 @@ try {{
               'reuses idle workers and joins each thread once', flush=True)
 
 
-def check(stage, work):
-    stage = Path(shutil.copytree(stage, work / 'installation', symlinks=True))
+def check(stage, work, installed=False):
+    stage = Path(shutil.copytree(stage, work / 'installation', symlinks=not installed))
     app = work / 'consumer'
     app.mkdir()
     source = app / 'main.phs'
@@ -83,16 +84,28 @@ def check(stage, work):
     launch = ['php8.5', stage / 'scpp', 'run', app]
     success = 'mt_join(increment(segment($items,1,1)),increment(segment($alias,0,1)))'
     source.write_text(START + success + END + 'echo "|",$out[1];\n')
-    denied = run(launch, check=False)
-    assert denied.returncode and b'requires one job with one read-only vector segment' in denied.stderr, denied
-
-    generation = run(['php8.5', stage / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
-    package = stage / 'runtime_2/worker-probe' / generation
-    interface = json.loads((package / 'interface.json').read_text())
+    root = stage / 'runtime_2/worker-probe'
+    if installed:
+        catalog = json.loads((stage / 'runtime_2/module.json').read_text())
+        assert catalog['modules'].get('worker-probe') == 'worker-probe' and 'worker-probe' in catalog['defaults'], catalog
+        generation = json.loads((root / 'module.json').read_bytes())['publication']
+    else:
+        denied = run(launch, check=False)
+        assert denied.returncode and b'requires one job with one read-only vector segment' in denied.stderr, denied
+        generation = run(['php8.5', stage / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
+    assert re.fullmatch(r'[0-9a-f]{64}', generation), generation
+    package = root / generation
+    receipt = (package / 'interface.json').read_bytes()
+    assert hashlib.sha256(receipt).hexdigest() == generation, package
+    interface = json.loads(receipt)
     assert 'worker-batch-dispatch' in interface['services'] and len(interface['archives']) == 1
     assert list(interface['functions']) == ['runtime_workers\\worker_word_probe']
-    archive = package / (interface['archives'][0] + '.a')
-    (stage / 'workers').rename(work / 'removed-sources')
+    [archive_hash] = interface['archives']
+    assert re.fullmatch(r'[0-9a-f]{64}', archive_hash), archive_hash
+    archive = package / (archive_hash + '.a')
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive_hash, archive
+    if (stage / 'workers').exists():
+        (stage / 'workers').rename(work / 'removed-sources')
 
     for policy in ('sleep', 'active'):
         cases = [
@@ -161,11 +174,25 @@ $cap = VALUE;
     assert recovered.stdout == b'59|9|5' and not recovered.stderr, recovered
     print('invalid wait mode, no native fallback, missing archive rejection and warm recovery', flush=True)
     check_batch_reuse(launch, product, source, work)
+    if installed:
+        manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+        assert manifest['private_worker_pin'] == generation and installed_worker_links(stage, manifest)[0] == archive
+        print(f'Used installed worker publication {generation} and archive {archive_hash}.', flush=True)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
+    parser.add_argument('--installed-sdk', action='store_true', help='Use the already-selected worker archive')
+    parser.add_argument('--work', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='scpp-installed-worker-batch-') as name:
-        check(args.stage.resolve(), Path(name))
+    stage = args.stage.resolve()
+    if args.work:
+        work = args.work.resolve()
+        if work.is_relative_to(stage) or stage.is_relative_to(work):
+            parser.error('SDK and work must be separate trees')
+        work.mkdir()
+        check(stage, work, args.installed_sdk)
+    else:
+        with tempfile.TemporaryDirectory(prefix='scpp-installed-worker-batch-') as name:
+            check(stage, Path(name), args.installed_sdk)

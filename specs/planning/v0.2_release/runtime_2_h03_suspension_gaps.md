@@ -203,3 +203,57 @@ python3 -B runtime_2/qualification/authored_scheduler/check_wait_modes.py \
 
 [Original installed replay](/tmp/scpp-r2-h03-joined-replay.cUP3Hf2g/h03/report.json)
 · [Measured wait cases](/tmp/scpp-r2-h03-joined-replay.cUP3Hf2g/wait.log)
+
+## Optional exact-pin lifecycle evidence
+
+Supply the built Preview tree and a previously recorded SHA-256 to add
+the existing cooperative wait and threaded-worker lifecycle qualifiers
+to the H03 source replay. The recorded Preview identity covers the
+compiler and runtime trees, including generated public headers, and
+`build/clang/libscpp_runtime.a`. It can be taken from a qualified
+source export with a locally built archive. The wait qualifier also
+requires the existing native test toolchain, including PHP 8.5 and
+Clang 18 with libc++.
+
+Use the same installed Wide profile for the source and lifecycle
+routes. Stage it with the existing Wide, cooperative async and
+threaded-worker installer options. The replay verifies the active
+cooperative receipt and the default worker package receipt. It never
+publishes either provider. The worker qualifier copies the already
+activated installation before removing sources, damaging its archive,
+or restoring it. The wait qualifier uses the original SDK with
+separate build output. The report retains the SDK attestation before
+and after and verifies the actual linked archives for all five
+lifecycle executables.
+
+The wait observation covers Debug and Release. The worker lifecycle
+observation retains the original Debug harness and covers active and
+sleep waits, staged-grant preservation, a denied second worker start,
+retry, reuse, and joining each thread once. The existing standalone
+worker qualifier still tests stock denial and explicit activation.
+
+```sh
+# Compute and record this once from the trusted Preview input.
+PYTHONPATH=runtime_2/qualification python3 -B -c \
+  'from pathlib import Path; import sys; from support_replay import h03_preview_info; print(h03_preview_info(Path(sys.argv[1]).resolve())["sha256"])' "$PREVIEW"
+
+python3 -B runtime_2/qualification/support_replay.py "$WORK/h03" \
+  --core "$CORE" --wide "$WIDE" --revision "$REVISION" --row H03 \
+  --h03-preview "$PREVIEW" --h03-preview-sha256 "$PREVIEW_PIN"
+```
+
+With the selected lifecycle inputs, H03 passed the eight original
+source observations and both lifecycle qualifiers on the exact staged
+compiler from `5b8e081b895b257b41c8f88e8cf2b92396596c3f`. The two
+selected archives were cooperative `4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`
+and worker `0f3e951db8c47e25a6eda71a988034970a4934137c81401a4451aa0639ab226f`.
+The supplied Preview input pin was
+`2a1fc57db8ff5deb155c1ffc8e467e9d4901caebee23c84ebcab97fe796b7dee`.
+Without the optional Preview inputs the source-only report remains
+partial. A wrong pin or missing worker selection keeps the original
+source results and records unavailable lifecycle evidence before
+starting either qualifier.
+
+[Selected H03 replay](/tmp/scpp-r2-h03-lifecycle-route.oM7EU7X6/h03/report.json)
+· [Wrong Preview pin](/tmp/scpp-r2-h03-lifecycle-route.oM7EU7X6/bad-preview/report.json)
+· [Worker selection omitted](/tmp/scpp-r2-h03-lifecycle-route.oM7EU7X6/absent-worker/report.json)

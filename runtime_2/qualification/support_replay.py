@@ -34,6 +34,25 @@ def digest_value(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def h03_preview_info(preview):
+    """Pin the Preview compiler, runtime inputs and the archive used by the wait oracle."""
+    archive = preview / 'build/clang/libscpp_runtime.a'
+    if not (preview / 'compiler/tools/lowered_ir.php').is_file() or not (preview / 'runtime/generated/public').is_dir():
+        raise ValueError(f'Incomplete H03 Preview tree: {preview}')
+    for path in (preview / 'build', archive.parent, archive, preview / 'compiler', preview / 'runtime'):
+        if path.is_symlink():
+            raise ValueError(f'Symbolic link in H03 Preview inputs: {path}')
+    files = {str(archive.relative_to(preview)): digest(archive)}
+    for directory in (preview / 'compiler', preview / 'runtime'):
+        for path in directory.rglob('*'):
+            if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                raise ValueError(f'Unsupported H03 Preview input: {path}')
+            if path.is_file():
+                files[str(path.relative_to(preview))] = digest(path)
+    return dict(path=str(preview), sha256=digest_value(files), files=len(files),
+                archive=files[str(archive.relative_to(preview))])
+
+
 def write_json(path, value):
     temporary = path.with_suffix('.tmp')
     temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
@@ -324,6 +343,59 @@ class Context:
                          sanitizer=sanitizer if state == 'observed' else None,
                          evidence=str(report.relative_to(self.work)))
 
+    def h03_lifecycle(self, profile):
+        if self.args.h03_preview is None:
+            return [], ['Independent hosted wait instrumentation and worker startup/retirement require their staged provider '
+                        'or reference setup. The original source fixture is routed without adding SDK modules.']
+        sdk = self.stages[profile]
+        stage = self.stage_reports[profile]
+        worker = stage['packages'].get('worker-probe', {})
+        cooperative = stage['private'].get('cooperative')
+        if not cooperative or 'worker-probe' not in stage['defaults'] or not worker.get('publication') or len(worker['archives']) != 1:
+            return [self.case('lifecycle-inputs', [profile], None, state='unavailable',
+                              reason='H03 requires the installed cooperative and default threaded-worker archive receipts.')], []
+        try:
+            preview = h03_preview_info(self.args.h03_preview)
+        except (OSError, ValueError) as error:
+            return [self.case('lifecycle-inputs', [profile], None, state='unavailable', reason=str(error))], []
+        if preview['sha256'] != self.args.h03_preview_sha256:
+            return [self.case('lifecycle-inputs', [profile], None, state='unavailable', preview=preview,
+                              reason='H03 Preview input pin mismatch.', expected=self.args.h03_preview_sha256)], []
+
+        wait = self.current / 'cooperative-wait'
+        batch = self.current / 'worker-lifecycle'
+        archive = sdk / 'compiler/generated/private-cooperative' / cooperative['publication'] / (cooperative['archive'] + '.a')
+        worker_sdk = batch / 'installation'
+        worker_archive = worker_sdk / 'runtime_2/worker-probe' / worker['publication'] / (worker['archives'][0] + '.a')
+        executions = (
+            (wait, 'authored_scheduler/check_wait_modes.py', [self.args.h03_preview, sdk],
+             tuple((wait / fixture, mode, archive) for fixture in ('application', 'text') for mode in VARIANTS),
+             ['real and interrupted timer waits', 'checked wait failure, finalization and prior text preservation']),
+            (batch, 'workers_threaded/check_batch.py', [sdk, '--installed-sdk'],
+             ((batch / 'consumer', 'debug', worker_archive),),
+             ['active and sleep lifecycle', 'partial startup retry, worker reuse and exactly-once joins']),
+        )
+        observations = []
+        for work, script, args, builds, coverage in executions:
+            result, log = self.command(work.name, [sys.executable, '-Bu', HERE / script, *args, '--work', work])
+            state = 'observed' if result.returncode == 0 and result.stdout.strip() else 'failed'
+            artifacts = {}
+            if state == 'observed':
+                for app, mode, expected in builds:
+                    product = app / '.scpp' / mode / 'compiler/native/program'
+                    emitted = self.artifacts(app, product, mode)
+                    if emitted['link_archives'].get(str(expected)) != expected.stem:
+                        raise ValueError(f'H03 qualifier did not link the expected archive: {expected}')
+                    artifacts[app.name + '/' + mode] = emitted
+            observations.append(self.case(work.name, [profile], None, state=state, driver=script, log=log,
+                                          status=result.returncode, evidence=str(work.relative_to(self.work)),
+                                          observed_variants=sorted({mode for _, mode, _ in builds}) if artifacts else [],
+                                          coverage=coverage if artifacts else [], artifacts=artifacts, preview=preview))
+        if h03_preview_info(self.args.h03_preview) != preview:
+            observations.append(self.case('preview-invariance', [profile], None, state='failed',
+                                          reason='H03 Preview inputs changed during replay.'))
+        return observations, []
+
 
 def report_state(observations, gaps):
     states = {item['state'] for item in observations}
@@ -357,6 +429,8 @@ def main():
     parser.add_argument('--display', help='prepared X11 display for optional Wide hosted smoke')
     parser.add_argument('--service', action='append', default=[], choices=('curl', 'mysqli', 'fcgi'),
                         help='authorize the corresponding disposable local hosted fixture')
+    parser.add_argument('--h03-preview', type=Path, help='local built Preview input for H03 lifecycle evidence')
+    parser.add_argument('--h03-preview-sha256', help='independently recorded H03 Preview input digest')
     parser.add_argument('--p01-case', action='append', help='limit P01 to named original offline fixtures')
     parser.add_argument('--p01-reference', type=Path, help='P01 native capture generated against a pinned preview SDK')
     parser.add_argument('--p01-reference-sha256', help='independently recorded SHA-256 for the P01 capture')
@@ -376,6 +450,12 @@ def main():
         parser.error('Supply both the P01 native capture and its SHA-256')
     if (args.p01_case or args.p01_reference) and 'P01' not in selected:
         parser.error('P01 options require selecting P01')
+    if bool(args.h03_preview) != bool(args.h03_preview_sha256):
+        parser.error('Supply both the H03 Preview tree and its SHA-256')
+    if args.h03_preview is not None:
+        if 'H03' not in selected or not PIN.fullmatch(args.h03_preview_sha256):
+            parser.error('H03 options require selecting H03 and a hex SHA-256 digest')
+        args.h03_preview = args.h03_preview.resolve()
     revision = git('rev-parse', '--verify', args.revision + '^{commit}')
     checkout = git('rev-parse', 'HEAD')
     if subprocess.run(['git', 'merge-base', '--is-ancestor', revision, checkout]).returncode:
@@ -384,6 +464,9 @@ def main():
     stages = {'core': args.core.resolve(), 'wide': args.wide.resolve()}
     if any(work.is_relative_to(path) or path.is_relative_to(work) for path in stages.values()) or stages['core'] == stages['wide']:
         parser.error('Work and the two installed SDK inputs must be separate trees')
+    if args.h03_preview is not None and any(path.is_relative_to(args.h03_preview) or args.h03_preview.is_relative_to(path)
+                                            for path in (work, *stages.values())):
+        parser.error('The H03 Preview input must be separate from work and both SDKs')
     work.mkdir(parents=True)
     inputs = compiler_inputs(revision)
     object_format = git('rev-parse', '--show-object-format')
