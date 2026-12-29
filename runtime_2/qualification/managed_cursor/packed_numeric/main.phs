@@ -1,0 +1,62 @@
+if (cli_argc() === 1) { return check_packed_frame_numeric(); }
+if (cli_argc() === 2) {
+    $owner shared<PackedFrameItem> = new PackedFrameItem(21);
+    $prior int8 = -128;
+    $cursor = packed_numeric_extrema(owner: $owner, offset: $prior, low: (int16)32767, index: (int32)-2147483648,
+        bits: (byte)255, amount: (uint16)65535, high: (uint32)4294967295, weight: -0.0);
+    $owner = null;
+    foreach ($cursor as $key => $value) {
+        echo $key, ":", $value, "|";
+        break;
+    }
+    foreach ($cursor as $key => $value) {
+        echo $key, ":", $value, "|";
+        break;
+    }
+    foreach ($cursor as $key => $value) { echo $key, ":", $value, "|"; }
+    echo "caller ", (int)$prior, "|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $owner shared<PackedFrameItem> = new PackedFrameItem(22);
+    $cursor = packed_frame_overflow($owner, (int8)127);
+    $owner = null;
+    $prior = 0;
+    try {
+        foreach ($cursor as $value) {
+            echo $value, "|";
+            $prior = $value;
+        }
+    } finally { echo "prior ", $prior, "|"; }
+    return 1;
+}
+if (cli_argc() === 4) {
+    $tiny = -5e-324;
+    $large = 1e308;
+    $infinity = $large * $large;
+    $quiet = $infinity - $infinity;
+    foreach (binary64_frame($tiny) as $value) { echo "subnormal ", $value, "|"; }
+    foreach (binary64_frame(-0.0) as $value) { return 2; }
+    foreach (binary64_frame(0.0) as $value) { return 3; }
+    foreach (binary64_frame($quiet) as $value) { return 4; }
+    foreach (binary64_frame($infinity) as $value) { return 5; }
+    foreach (binary64_frame(-$infinity) as $value) { echo "infinity ", $value, "|"; }
+    echo "quiet|";
+    return 0;
+}
+if (cli_argc() === 5) {
+    $owner shared<PackedFrameItem> = new PackedFrameItem(23);
+    $unopened = packed_frame_numeric($owner, (int8)-128, (int16)-32768, (int32)2147483646,
+        (byte)255, (uint16)2, (uint32)4294967295);
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+$owner shared<PackedFrameItem> = new PackedFrameItem(24);
+$count = 0;
+foreach (packed_frame_numeric($owner, (int8)-128, (int16)-32768, (int32)2147483646,
+    (byte)0, (uint16)2, (uint32)4294967295) as $value) { ++$count; }
+foreach (packed_frame_numeric($owner, (int8)-128, (int16)-32768, (int32)2147483646,
+    (byte)255, (uint16)2, (uint32)4294967294) as $value) { ++$count; }
+echo "suppressed ", $count, "|";
+return $count;

@@ -48,6 +48,7 @@ trait Llvm2_Generators
 				($index === 2 || in_array($index, $plan->captures, true))
 					&& in_array($slot['role'], ['owned_capture', 'weak_capture'], true) => 'ptr',
 				$slot['role'] === 'owner_local' => 'ptr',
+				in_array($index, $plan->captures, true) && in_array($slot['kind'], ['u8', 'f64'], true) => $slot['kind'],
 				in_array($slot['role'], ['owned_text_capture', 'text_local'], true) => 'string',
 				$index === 3 && $slot['role'] === 'iteration_pin' => 'ptr',
 				default => 'i64',
@@ -67,10 +68,15 @@ trait Llvm2_Generators
 		return $name;
 	}
 
+	/** Keep binary64 bits in the ordinary word slot and use native byte storage for byte. */
 	private function cursor_slot_type(string $kind): string
 	{
 		if ($kind === 'string') return $this->buffer_type($this->text_key());
-		return str_starts_with($kind, 'r_') ? '%' . $kind : $kind;
+		return match ($kind) {
+			'u8' => 'i8',
+			'f64' => 'i64',
+			default => str_starts_with($kind, 'r_') ? '%' . $kind : $kind,
+		};
 	}
 
 	/** Capture staging is complete before the opener transfers any ownership. */
@@ -114,8 +120,12 @@ trait Llvm2_Generators
 			$slot = "$id.$index";
 			$source = self::operand($operand);
 			$text .= "  $slot = getelementptr $type, ptr $frame, i32 0, i32 $field\n";
-			if ($kind === 'i64') {
+			if ($kind === 'i64' || $kind === 'f64') {
 				$text .= "  store i64 $source, ptr $slot\n";
+				continue;
+			}
+			if ($kind === 'u8') {
+				$text .= "  $slot.byte = trunc i64 $source to i8\n  store i8 $slot.byte, ptr $slot\n";
 				continue;
 			}
 			if (!$operand instanceof scalar_place || $operand->type !== $kind || $operand->exact_owner?->direct) {
@@ -254,14 +264,14 @@ IR;
 			$ops = $this->text_ops();
 			$text .= "  %key.stage = alloca $key_slot, align 8\n  call void $ops.init(ptr %key.stage)\n";
 		}
-		if ($generator->contract->capture_type !== null && !$generator->contract->packed_owner_capture) {
+		if ($generator->contract->capture_type !== null && !$generator->contract->packed_typed_capture) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 		}
 		if ($generator->contract->borrowed_collection) {
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 		}
 		$plan = $this->cursor_plan($name);
-		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_owner_capture;
+		$owner_writes = $generator->contract->weak_yield || $generator->contract->shared_lock_yield || $generator->contract->packed_typed_capture;
 		if ($owner_writes && array_any($generator->states, static fn(array $state): bool =>
 			array_any($state, static fn(mixed $step): bool => ($step instanceof generator_owner_write
 				&& $step->activate === null || $step instanceof generator_owner_yield) && $step->source instanceof generator_operation))) {

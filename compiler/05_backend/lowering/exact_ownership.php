@@ -114,7 +114,7 @@ final class Exact_Ownership
 			} elseif ($this->private_unique && $step instanceof lowered_sequence_assignment) {
 				$this->boundary($step->destination);
 				$this->boundary($step->source);
-			} elseif ($step instanceof lowered_cursor_open && ($step->contract->owned_word_capture || $step->contract->packed_owner_capture)) {
+			} elseif ($step instanceof lowered_cursor_open && ($step->contract->owned_word_capture || $step->contract->packed_typed_capture)) {
 				// The frame only owns controlled handles. Other local groups remain private.
 				$this->boundary($step->capture);
 				foreach ($step->arguments as $capture) $this->boundary($capture);

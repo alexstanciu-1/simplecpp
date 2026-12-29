@@ -216,10 +216,10 @@ final class Lowering_Publication
 						$temporary_text_field = $capture === null && $yield_type === type_string::instance() && $type->iteration_key_type() === null
 							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $unit->requirements->provides('storage:unique');
-						$packed_owner_capture = $unit->requirements->provides('scalar-generator') && $yield_type === type_int64::instance()
-							&& self::packed_owner_capture($decl, $unit->requirements, $type->iteration_key_type());
+						$packed_typed_capture = $unit->requirements->provides('scalar-generator') && $yield_type === type_int64::instance()
+							&& self::packed_typed_capture($decl, $unit->requirements, $type->iteration_key_type());
 						$direct = $scalar_frame || $text_frame || $private_snapshot !== null || $borrowed_collection
-							|| $shared_yield || $weak_yield || $owned_word_capture || $shared_lock_yield || $shared_text_fields || $temporary_text_field || $weak_text_key || $packed_owner_capture;
+							|| $shared_yield || $weak_yield || $owned_word_capture || $shared_lock_yield || $shared_text_fields || $temporary_text_field || $weak_text_key || $packed_typed_capture;
 						$unit->requirements->require_at($direct ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
@@ -260,7 +260,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame, $shared_yield, $weak_yield, $owned_word_capture, $shared_lock_yield, $shared_field_effects, $shared_text_fields, $temporary_text_field, $weak_text_key, $packed_owner_capture);
+						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame, $shared_yield, $weak_yield, $owned_word_capture, $shared_lock_yield, $shared_field_effects, $shared_text_fields, $temporary_text_field, $weak_text_key, $packed_typed_capture);
 						$unit->symbols[$key] = new lowered_generator($contract, $unit->requirements->provides('scalar-generator'));
 						$this->generators[$key] = $decl;
 						continue;
@@ -585,8 +585,8 @@ final class Lowering_Publication
 	}
 
 	/** STATIC METHODS */
-	/** Select the qualified packed text, word and controlled-owner capture forms. */
-	private static function packed_owner_capture(ast_function_declaration $decl, Runtime_Requirements $requirements, ?type_definition $key): bool
+	/** Select the qualified packed scalar and managed capture forms. */
+	private static function packed_typed_capture(ast_function_declaration $decl, Runtime_Requirements $requirements, ?type_definition $key): bool
 	{
 		$shape = [];
 		foreach ($decl->parameters as $parameter) {
@@ -594,6 +594,9 @@ final class Lowering_Publication
 			$type = $parameter->type_def();
 			$shape[] = match (true) {
 				$type === type_int64::instance() => 'i64',
+				$type === type_float64::instance() => 'f64',
+				in_array($type, [type_int8::instance(), type_int16::instance(), type_int32::instance(),
+					type_uint8::instance(), type_uint16::instance(), type_uint32::instance()], true) => $type->name,
 				$type === type_bool::instance() => 'bool',
 				$type === type_string::instance() => 'string',
 				$type instanceof shared_record_type_definition && !$type->required && Scalar_Function_Lowering::error_type($type) === null => 'shared',
@@ -603,7 +606,9 @@ final class Lowering_Publication
 			};
 		}
 		return match ($key) {
-			null => in_array($shape, [['i64', 'shared', 'weak', 'unique', 'i64'], ['shared', 'i64', 'weak']], true),
+			null => in_array($shape, [['i64', 'shared', 'weak', 'unique', 'i64'], ['shared', 'i64', 'weak'], ['f64'],
+				['shared', 'int8']], true),
+			type_int64::instance() => $shape === ['shared', 'int8', 'int16', 'int32', 'uint8', 'uint16', 'uint32', 'f64'],
 			type_string::instance() => $requirements->provides('canonical-string') && $shape === ['string', 'shared', 'unique', 'string', 'bool'],
 			default => false,
 		};
