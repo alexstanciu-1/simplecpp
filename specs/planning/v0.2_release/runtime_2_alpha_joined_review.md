@@ -2464,7 +2464,7 @@ archive rejection and restoration passed at the same pin.
 
 | Simple C++ selector capability | Alpha evidence and remaining work |
 | --- | --- |
-| Catalog publication | The Customer witness uses ordinary installed archive publication and an internal qualification generator. Qualify the normal manifest generator lifecycle and artifact recovery with an unchanged selector source. |
+| Catalog publication | The ordinary library manifest hook generates the unchanged Customer selector and publishes a detached archive. The selected generator, SDK and source inputs are pinned. The installed witness checks warm reuse, edit, rejection and recovery. Typed nominal archive metadata remains open. |
 | Selected decode | Customer strings, integers, Boolean, objects and ordered arrays are covered. The shallow invoice witness adds omitted versus null scalar and singular owner fields. Other schema shapes and typed projection access remain open. |
 | Selected encode | Detached Customer encode matched three preview cases, including empty sequences, nested records, record order and embedded NUL. The typed encoder works inside the library. Nominal archive signatures and remaining shapes still need coverage. |
 | Typed traversal | Match selector order and occurrence identity for repeated owners. Qualify the Simple C++ callback and lifetime contract. |
@@ -2481,9 +2481,18 @@ The selected-encode qualification at `561260ef3` uses ordinary pre-generation
 and publication. Its joined relocation run matches native bytes in both
 modes at publication `a92e325a8e00315a6468c6f7c87cac6c31b2a33eded133787018038dc7b2777e`,
 primary archive `894591210f1610db8bd7de87ed4a6d4a950cd06891cdf2ff5e5077677fde90a4`.
-The existing manifest hook still rejects library roots. A separate scratch
-admission experiment passed reuse, selector edits, rollback and restoration.
-[Selected-encode qualification](../../../runtime_2/qualification/selector_customer/README.md)
+At `e1edf39be`, the ordinary library manifest hook accepts generated Simple
+C++ under the existing executable allowlist and declared-input model. The
+receipt binds the generator executable, compiler and selected SDK inputs,
+and generated source bytes. The joined relocated replay matches 27 decode
+and three encode cases per build mode by using only the ordinary catalog
+archive with producer sources removed. Generator and SDK changes invalidate
+reuse. An SDK change during generation or invalid selector edit preserves
+the warm generation and archive. Restoring the selector reproduces
+publication `cd9cf85a5ccad9e171f552210228c55896ad8a6143a067d3805afc1fc66ee6c8`
+and archive `d8411fc3021d8e60f8892db9b7485cc36386100ac528b698c184616147b591f4`.
+[Selected codec qualification](../../../runtime_2/qualification/selector_customer/README.md) ·
+[Nominal projection metadata proposal](../runtime_2_selector_nominal_publication.md)
 
 
 The shallow invoice qualifier at `2b2b5a7de` builds an ordinary detached
