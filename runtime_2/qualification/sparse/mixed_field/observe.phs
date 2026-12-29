@@ -1,0 +1,3 @@
+function matches(Cache &$cache, int $key, string $expected):bool {
+    return $cache->items->position($key) !== 0 && $cache->items->at($key) === $expected;
+}

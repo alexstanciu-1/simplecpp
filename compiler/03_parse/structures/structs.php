@@ -399,10 +399,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	{
 		if (Collection_Roles::is_sparse_cursor_provider($this) && $arguments !== [type_int64::instance(), type_int64::instance()]
 			&& !array_any($arguments, static fn(type_definition $type): bool => $type instanceof generic_parameter_type)) {
-			if ($this->installed || $arguments !== [type_string::instance(), type_string::instance()]) {
+			if ($this->installed || !in_array($arguments,
+				[[type_string::instance(), type_string::instance()], [type_string::instance(), type_int64::instance()]], true)) {
 				throw new diagnostic($this->source(), $this->byte_start(), $this->installed
 					? 'Sparse cursor provider requires integer key and value'
-					: 'Sparse source provider requires integer or text pairs');
+					: 'Sparse source provider does not publish this key and value layout');
 			}
 		}
 		$type = $this->specializations->resolve($this, $arguments);

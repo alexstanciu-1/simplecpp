@@ -155,7 +155,7 @@ def verify(stage, work, sanitize):
     for statement in (b'$view->iteration_capacity();', b'$view->remove(0);'):
         with replaced(walk, original.replace(b'foreach ($view', statement + b'\n        foreach ($view')):
             rejected(b'Cannot write through read-only reference: view')
-    for arguments in (b'bool,int', b'string,string'):
+    for arguments in (b'bool,int', b'string,string', b'string,int'):
         specialization = b'const SparseProbe<' + arguments + b'> &$view'
         with replaced(walk, original.replace(b'const SparseProbe<int,int> &$view', specialization)):
             rejected(b'Sparse cursor provider requires integer key and value')

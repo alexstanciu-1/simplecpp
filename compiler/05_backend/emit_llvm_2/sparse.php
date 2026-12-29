@@ -29,16 +29,17 @@ final class llvm2_sparse_scope
 		foreach ($records as $layout) foreach (array_keys($layout->sequence_elements) as $name) {
 			if (!$layout->sparse_field($name)) continue;
 			$entry = $records[$layout->buffer_slot($name)] ?? null;
-			$text_pair = !$archive && $entry?->fields === ['key'=>'string', 'value'=>'string'] && $entry->managed_value;
+			$managed_pair = !$archive && $entry?->managed_value && in_array($entry->fields,
+				[['key'=>'string', 'value'=>'string'], ['key'=>'i64', 'value'=>'string']], true);
 			$word_pair = $entry && array_values($entry->fields) === ['i64', 'i64'] && !$entry->managed_value;
-			if ((!$text_pair && !$word_pair) || $entry->provider || $entry->subobject_drops || $entry->union_words || $entry->active_cases) {
+			if ((!$managed_pair && !$word_pair) || $entry->provider || $entry->subobject_drops || $entry->union_words || $entry->active_cases) {
 				throw new \RuntimeException('Unqualified Runtime 2 sparse product');
 			}
-			$this->managed_rows = $this->managed_rows || $text_pair;
-			if (($archive || $text_pair) && ($name !== 'slots' || $layout->fields !== ['slots'=>'sequence', 'plan'=>'sequence']
+			$this->managed_rows = $this->managed_rows || $managed_pair;
+			if (($archive || $managed_pair) && ($name !== 'slots' || $layout->fields !== ['slots'=>'sequence', 'plan'=>'sequence']
 				|| $layout->sparse_field('plan') || $layout->buffer_slot('plan') !== 'i64' || $layout->subobject_drops
 				|| sequence_header::compact->size() !== 16 || ($archive && $entry->fields !== ['key'=>'i64', 'value'=>'i64']))) {
-				throw new \RuntimeException($archive ? 'Unqualified Runtime 2 sparse archive owner' : 'Unqualified Runtime 2 sparse text owner');
+				throw new \RuntimeException($archive ? 'Unqualified Runtime 2 sparse archive owner' : 'Unqualified Runtime 2 managed sparse source owner');
 			}
 			$verified = true;
 		}

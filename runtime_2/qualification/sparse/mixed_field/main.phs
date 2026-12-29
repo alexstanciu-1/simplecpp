@@ -1,0 +1,56 @@
+$mode = cli_argc() - 1;
+$original = "source:" . str_repeat("o", 75) . "\0original";
+$second = "source:" . str_repeat("s", 80) . "\0second";
+$prior = "destination:" . str_repeat("p", 70) . "\0prior";
+$source Cache;
+$ok = $source->items->put(17, $original);
+$ok = $source->items->put(23, $second);
+
+if ($mode === 0) {
+    if (exercise(17) !== 42) return 1;
+    $snapshot = $source;
+    $ok = $source->items->replace(17, $source->items->at(23));
+    $ok = $source->items->reserve(160);
+    if (!matches($source, 17, $second) || !matches($source, 23, $second)) return 3;
+    if (!matches($snapshot, 17, $original) || !matches($snapshot, 23, $second)) return 4;
+    $ok = $source->items->remove(17);
+    if ($source->items->position(17) !== 0 || !matches($source, 23, $second)) return 5;
+    $ok = $source->items->clear();
+    if ($source->items->position(23) !== 0 || !matches($snapshot, 17, $original)) return 6;
+    $ok = $snapshot->items->reset();
+    if ($snapshot->items->position(17) !== 0) return 7;
+    echo "matched|";
+    return 0;
+}
+
+if ($mode === 1) {
+    $destination Cache;
+    $ok = $destination->items->put(90, $prior);
+    try {
+        echo "field-copy|";
+        $destination = $source;
+        echo "committed|";
+    } finally {
+        echo matches($source, 17, $original) && matches($source, 23, $second) ? "source|" : "lost-source|";
+        if (matches($destination, 90, $prior)
+            && $destination->items->position(17) === 0 && $destination->items->position(23) === 0) echo "prior|";
+        elseif (matches($destination, 17, $original) && matches($destination, 23, $second)) echo "copy|";
+        else echo "wrong-destination|";
+    }
+    return 0;
+}
+
+if ($mode === 2) {
+    $before = $source->items->iteration_capacity();
+    try {
+        echo "field-grow|";
+        $ok = $source->items->reserve(160);
+        echo "committed|";
+    } finally {
+        echo matches($source, 17, $original) && matches($source, 23, $second) ? "source|" : "lost-source|";
+        echo $source->items->iteration_capacity() === $before ? "prior-capacity|" : "new-capacity|";
+    }
+    return 0;
+}
+
+return 9;

@@ -20,16 +20,21 @@ from support_replay import artifact_record
 
 
 REPORT = struct.Struct('@NNN')
-PHASES = (
+TEXT_PHASES = (
     (b'', b'matched|', b''),
     (b'insert|', b'insert|committed|original|inserted|', b'insert|original|absent|'),
     (b'copy|', b'copy|committed|source|copy|', b'copy|source|prior|'),
     (b'grow|', b'grow|committed|source|new-capacity|', b'grow|source|prior-capacity|'),
 )
+FIELD_PHASES = (
+    (b'', b'matched|', b''),
+    (b'field-copy|', b'field-copy|committed|source|copy|', b'field-copy|source|prior|'),
+    (b'field-grow|', b'field-grow|committed|source|new-capacity|', b'field-grow|source|prior-capacity|'),
+)
 
 
-def check_faults(program, allocation, mode):
-    prefix, success, preserved = PHASES[mode]
+def check_faults(program, allocation, mode, trace):
+    prefix, success, preserved = trace
     args = [program, *(['mode'] * mode)]
 
     def observe(deny):
@@ -41,8 +46,8 @@ def check_faults(program, allocation, mode):
     result, (calls, denied, live), stderr = observe(0)
     assert (result.returncode, result.stdout, stderr, denied, live) == (0, success, b'', 0, 0), result
     assert calls > 0, result
-    if mode == 0:
-        return
+    if not preserved:
+        return Counter()
 
     sizes = Counter()
     committed = prefix + b'committed|'
@@ -54,19 +59,29 @@ def check_faults(program, allocation, mode):
             sizes[width] += 1
         elif failed.stdout:
             assert failed.stdout.startswith(committed) and success.startswith(failed.stdout), failed
-    if mode == 1:
-        # Operand staging and insertion each acquire the two distinct heap texts.
-        assert sorted(sizes.values()) == [2, 2], sizes
-    elif mode == 2:
-        # The shallow owner headers are acquired before any field in either row.
-        assert sizes[31] and sizes[15 * 48] and sizes.total() >= 6, sizes
-    else:
-        # The plan chooses a 255-slot destination, including its separate control allocation.
-        assert sizes[271] and sizes[255 * 48], sizes
 
     retried, (_, retry_denied, retry_live), stderr = observe(0)
     assert (retried.returncode, retried.stdout, stderr, retry_denied, retry_live) == (0, success, b'', 0, 0), retried
-    print(f'case {mode}: {calls} denials, {sizes.total()} prior-state observations and successful rerun')
+    print(f'{prefix.decode().rstrip("|")}: {calls} denials, {sizes.total()} prior-state observations and successful rerun')
+    return sizes
+
+
+def check_program(stage, project, mode, flags, pin, stride):
+    program = build(stage, project, flags)
+    artifacts = artifact_record(project, program, mode)
+    generated = project / f'.scpp/{mode}/compiler/generated'
+    manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
+    assert manifest['private_sparse_cursor_pin'] == pin
+    imported = f'runtime-sparse-cursor/{pin}/table.phs'
+    provider = (generated / manifest['sources'][imported]).read_text()
+    assert 'call %member @sparse.member(' in provider and '@sparse.retire_rows(' in provider
+    units = [generated / filename for filename in manifest['sources'].values()]
+    descriptor = f'constant %physical {{i64 {stride}, i64 8, ptr @compound.acquire, ptr @compound.retire'
+    assert any(descriptor in unit.read_text() for unit in units), descriptor
+    for unit in units:
+        verified = invoke('opt-18', '-passes=verify', '-disable-output', unit)
+        assert verified.returncode == 0, verified
+    return program, artifacts['manifest']
 
 
 def verify(stage, work):
@@ -74,7 +89,11 @@ def verify(stage, work):
     _, pin = installed(stage)
     project = work / 'text-pairs'
     shutil.copytree(HERE / 'text_pairs', project)
-    source = (HERE.parents[2] / 'compiler/tests/compiler_capabilities/rt2/client.inc').read_text()
+    oracle = HERE.parents[2] / 'compiler/tests/compiler_capabilities/rt2'
+    field = work / 'mixed-field'
+    shutil.copytree(HERE / 'mixed_field', field)
+    shutil.copyfile(oracle / 'exercise.inc', field / 'exercise.phs')
+    source = (oracle / 'client.inc').read_text()
     original_marker = '$strings SparseProbe<string,string>;'
     original = work / 'original'
     original.mkdir()
@@ -89,30 +108,29 @@ def verify(stage, work):
     assert compiled.returncode == 0, compiled
 
     for mode, flags in PROFILES:
-        program = build(stage, project, flags)
-        artifacts = artifact_record(project, program, mode)
-        generated = project / f'.scpp/{mode}/compiler/generated'
-        manifest = json.loads((generated / 'llvm-manifest.json').read_bytes())
-        assert manifest['private_sparse_cursor_pin'] == pin
-        imported = f'runtime-sparse-cursor/{pin}/table.phs'
-        provider = (generated / manifest['sources'][imported]).read_text()
-        assert 'call %member @sparse.member(' in provider and '@sparse.retire_rows(' in provider
-        app_ir = (generated / manifest['sources']['sparse-text-pairs/main.phs']).read_text()
-        assert 'constant %physical {i64 48, i64 8, ptr @compound.acquire, ptr @compound.retire' in app_ir
-        for file in manifest['sources'].values():
-            verified = invoke('opt-18', '-passes=verify', '-disable-output', generated / file)
-            assert verified.returncode == 0, verified
-
+        program, manifest = check_program(stage, project, mode, flags, pin, 48)
         preceding = invoke(build(stage, original, flags))
         assert (preceding.returncode, preceding.stdout, preceding.stderr) == (0, b'verified', b''), preceding
-        for variant in range(len(PHASES)):
-            check_faults(program, allocation, variant)
-        print(f'{mode}: original and managed sparse witnesses passed at {pin}, manifest {artifacts["manifest"]}')
+        _, inserted, copied, grown = (check_faults(program, allocation, ordinal, trace)
+                                      for ordinal, trace in enumerate(TEXT_PHASES))
+        # Two field copies follow the two staged call operands on insertion.
+        assert sorted(inserted.values()) == [2, 2], inserted
+        assert copied[31] and copied[15 * 48] and copied.total() >= 6, copied
+        assert grown[271] and grown[255 * 48], grown
+        print(f'{mode}: original and managed sparse witnesses passed at {pin}, manifest {manifest}')
+
+        program, manifest = check_program(stage, field, mode, flags, pin, 32)
+        _, copied, grown = (check_faults(program, allocation, ordinal, trace)
+                            for ordinal, trace in enumerate(FIELD_PHASES))
+        assert copied[31] and copied[15 * 32] and copied.total() >= 4, copied
+        assert grown[271] and grown[255 * 32], grown
+        print(f'{mode}: original mixed sparse field and rollback passed at {pin}, manifest {manifest}')
 
     # A stock source provider still exposes checked traversal only for the verified integer pair.
-    (original / 'main.phs').write_text('$table SparseProbe<string,string>; foreach ($table as $value) echo $value;\n')
-    denied = invoke(stage / 'scpp', 'build', original)
-    assert denied.returncode == 1 and b'foreach' in denied.stderr.lower(), denied
+    for arguments in ('string,string', 'string,int'):
+        (original / 'main.phs').write_text(f'$table SparseProbe<{arguments}>; foreach ($table as $value) echo $value;\n')
+        denied = invoke(stage / 'scpp', 'build', original)
+        assert denied.returncode == 1 and b'foreach' in denied.stderr.lower(), denied
 
 
 if __name__ == '__main__':
