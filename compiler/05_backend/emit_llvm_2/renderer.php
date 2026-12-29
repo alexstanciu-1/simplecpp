@@ -346,6 +346,46 @@ final class Llvm2_Renderer
 		};
 	}
 
+	/** Reserve each qualified backing at the widest member's physical size.
+	 * @return array{string,array<string,true>,int} */
+	private function reusable_scratch(scalar_function $fn): array
+	{
+		$groups = [];
+		$record = $fn->signature->shared?->record;
+		foreach ($fn->scratch_backing as $name => $backing) {
+			$descriptor = $fn->forwarded_storage[$name] ?? null;
+			$slot = $record?->providers[$descriptor][0] ?? null;
+			if (!isset($record->limits[$slot]) || isset($fn->staged_storage[$name])) continue;
+			$groups[$backing][$name] = [$descriptor, max(Generic_Capabilities::SLOT_BYTES, $record->local_limit($slot))];
+		}
+		$text = '';
+		$reused = [];
+		$reserved = 0;
+		foreach ($groups as $backing => $members) {
+			if (count($members) < 2) continue;
+			$base = "%scratch.$backing";
+			$width = '0';
+			$descriptors = array_unique(array_column($members, 0));
+			foreach ($descriptors as $i => $descriptor) {
+				$id = "$base.$i";
+				$text .= "  $id.width = load i64, ptr %$descriptor, align 8\n";
+				if ($width === '0') $width = "$id.width";
+				else {
+					$text .= "  $id.wider = icmp ugt i64 $id.width, $width\n"
+						. "  $id.max = select i1 $id.wider, i64 $id.width, i64 $width\n";
+					$width = "$id.max";
+				}
+			}
+			$text .= "  $base = alloca i8, i64 $width, align 8\n";
+			foreach ($members as $name => $_) {
+				$text .= "  %$name = getelementptr i8, ptr $base, i64 0\n";
+				$reused[$name] = true;
+			}
+			$reserved += max(array_column($members, 1));
+		}
+		return [$text, $reused, $reserved];
+	}
+
 	/** Consume the structured control flow and its precomputed cleanup edges. */
 	private function body(scalar_function $fn, bool $visible = false, bool $internal = false): string
 	{
@@ -381,7 +421,9 @@ final class Llvm2_Renderer
 		}
 		$plan = $fn->signature->shared;
 		$record = $plan?->record;
-		$reserved = 0;
+		[$scratch, $reused, $reserved] = $this->reusable_scratch($fn);
+		if ($reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
+		$text .= $scratch;
 		$iteration_limit = null;
 		if ($record?->staged_iteration) {
 			$count = count($fn->staged_storage);
@@ -390,6 +432,7 @@ final class Llvm2_Renderer
 			$iteration_limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
 		}
 		foreach ($direct_task ? [] : $fn->places as $place) {
+			if (isset($reused[$place->name])) continue;
 			if ($layout = $fn->projected_storage[$place->name] ?? null) {
 				$type = $this->record_type($fn->layouts[$layout]);
 				$text .= "  %$place->name = alloca $type, align 8\n";

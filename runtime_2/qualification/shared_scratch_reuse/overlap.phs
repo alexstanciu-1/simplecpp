@@ -1,0 +1,14 @@
+data struct Pair<T> where T:Element,Equatable {
+    public T $left;
+    public T $right;
+
+    public function probe():bool {
+        return $this->compare($this->left, $this->right);
+    }
+
+    public function compare(T $left, T $right):bool {
+        return $left !== $right;
+    }
+}
+$pair Pair<string> = {left:"first allocated value for comparison",right:"second allocated value for comparison"};
+echo $pair->probe();

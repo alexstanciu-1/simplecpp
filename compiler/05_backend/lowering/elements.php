@@ -454,7 +454,11 @@ trait Lowered_Elements
 			return $this->sparse_slot($value);
 		}
 		if ($value instanceof ast_name_expression) return $this->reference($value);
-		if ($value instanceof ast_field_expression) return $this->copy_leaf($this->reference($value), $value->type_def());
+		if ($value instanceof ast_field_expression) {
+			$slot = $this->copy_leaf($this->reference($value), $value->type_def());
+			if ($value->receiver instanceof ast_this_expression) $this->function->allow_scratch_reuse($slot);
+			return $slot;
+		}
 		return $this->element_acquire($value);
 	}
 

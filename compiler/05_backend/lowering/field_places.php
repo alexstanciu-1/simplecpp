@@ -272,6 +272,10 @@ trait Lowered_Field_Places
 					&& $argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_produced_binding;
 				$ordered[$slot] = $borrow ? $this->reference($argument)
 					: $this->element_acquire($argument, forwarding: true, staged_iteration: $staged);
+				if (!$borrow && !$staged && $argument instanceof ast_field_expression
+					&& $argument->receiver instanceof ast_this_expression) {
+					$this->function->allow_scratch_reuse($ordered[$slot]);
+				}
 			}
 		}
 		if ($plan->record) {

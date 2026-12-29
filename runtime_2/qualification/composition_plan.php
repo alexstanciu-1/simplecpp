@@ -26,7 +26,9 @@ $result = $config->with_storage(static function () use ($config, $facts, $projec
 	$plans = [];
 	foreach ($unit->algorithms as $name=>$plan) {
 		$plans[$name] = ['symbol'=>'fn_'.$plan->tagged_link_name(), 'record'=>$plan->record !== null,
-			'ordered_projections'=>array_keys($plan->projections()), 'destinations'=>(object)$plan->destinations];
+			'ordered_projections'=>array_keys($plan->projections()), 'destinations'=>(object)$plan->destinations,
+			'scratch_places'=>$plan->record?->scratch_places,
+			'scratch_limits'=>(object)($plan->record?->limits ?? [])];
 	}
 	$routes = [];
 	foreach ($program->files as $key=>$file) {

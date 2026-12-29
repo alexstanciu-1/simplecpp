@@ -735,6 +735,10 @@ final class scalar_function
 	public array $forwarded_storage = [];
 	/** @var array<string,true> Independently acquired descriptor slots eligible for private overflow storage. */
 	public array $staged_storage = [];
+	/** @var array<string,true> Non-escaping element temporaries consumed within their cleanup region. */
+	public private(set) array $scoped_scratch = [];
+	/** @var array<string,string> Element slots assigned reusable backing by the cleanup planner. */
+	public array $scratch_backing = [];
 	/** @var array<string,string> Inactive projected outputs sized and aligned by their applied record layout. */
 	public private(set) array $projected_storage = [];
 	/** @var list<lowered_element|lowered_slot_input|lowered_buffer_range|append_window|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
@@ -787,6 +791,19 @@ final class scalar_function
 		$out = $this->place();
 		$this->instructions[] = new integer_quotient($left, $right, $out, $remainder);
 		return $this->load($out);
+	}
+
+	/** Only a single non-escaping copy can reuse storage from a retired guard. */
+	public function allow_scratch_reuse(scalar_place $slot): void
+	{
+		$last = array_key_last($this->instructions);
+		$guard = $this->instructions[$last] ?? null;
+		$copy = $this->instructions[$last - 1] ?? null;
+		if ($guard instanceof lowered_cleanup_local && $guard->receiver === $slot
+			&& $copy instanceof lowered_element && $copy->action === element_action::copy && $copy->to === $slot
+			&& isset($this->forwarded_storage[$slot->name]) && !isset($this->staged_storage[$slot->name])) {
+			$this->scoped_scratch[$slot->name] = true;
+		}
 	}
 
 	/** @param list<int|string|scalar_place> $arguments */

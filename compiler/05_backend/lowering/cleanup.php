@@ -457,6 +457,10 @@ final class Cleanup_Planner
 	private array $regions = [];
 	/** @var list<lowered_label> Innermost exceptional successor retains its enclosing scope. */
 	private array $handlers = [];
+	/** @var array<string,true> Eligibility from the bounded synchronous lowering operation. */
+	private array $scoped_scratch = [];
+	/** @var array<string,string> Backing place for each already visited scratch guard. */
+	private array $scratch_backing = [];
 
 	/** A transfer within the current region leaves all its guards live. */
 	private function destination(int $depth): ?lowered_live_guard
@@ -468,12 +472,30 @@ final class Cleanup_Planner
 	 * Publish an explicit return only when an outermost guard still needs that exit. */
 	public function finish(scalar_function $function): void
 	{
+		$this->scoped_scratch = $function->scoped_scratch;
 		$function->instructions = $this->body($function->instructions);
+		$function->scratch_backing = $this->scratch_backing;
 		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
 		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
 		$function->instructions[] = $this->body([$exit])[0];
 		$function->return_kind = scalar_return::unreachable;
 		unset($function->return_value);
+	}
+
+	/** A prior scratch slot is reusable only after its region's guards have retired. */
+	private function assign_scratch(string $name, ?lowered_live_guard $live): void
+	{
+		$busy = [];
+		for ($guard = $live; $guard !== null; $guard = $guard->previous) {
+			$backing = $this->scratch_backing[$guard->local->name] ?? null;
+			if ($backing !== null) $busy[$backing] = true;
+		}
+		foreach ($this->scratch_backing as $backing) {
+			if (isset($busy[$backing])) continue;
+			$this->scratch_backing[$name] = $backing;
+			return;
+		}
+		$this->scratch_backing[$name] = $name;
 	}
 
 	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
@@ -496,7 +518,10 @@ final class Cleanup_Planner
 				else array_pop($this->handlers);
 			}
 			elseif ($step instanceof lowered_region) $this->regions[] = $live;
-			elseif ($step instanceof lowered_cleanup_local) $this->live = new lowered_live_guard($step, $live);
+			elseif ($step instanceof lowered_cleanup_local) {
+				if ($this->regions && isset($this->scoped_scratch[$step->name])) $this->assign_scratch($step->name, $live);
+				$this->live = new lowered_live_guard($step, $live);
+			}
 			elseif ($step === lowered_scope::leave || $step instanceof lowered_scope_publish_record) {
 				if ($step instanceof lowered_scope_publish_record) {
 					$published_record = $step->record;
