@@ -1,0 +1,101 @@
+function relay(cursor<copy_observer> $source):cursor<copy_observer> { return move($source); }
+
+if (cli_argc() === 2) {
+    $owner shared<Observed> = new Observed();
+    $watch = weak($owner);
+    if (true) {
+        $unopened = copy_observer($watch);
+        weak_output();
+        echo "unopened|";
+    }
+    $cursor = copy_observer($watch);
+    $empty weak<Observed>;
+    $watch = $empty;
+    $retained weak<Observed>;
+    foreach ($cursor as $item) {
+        if (lock($item) !== $owner || $item->is_empty()) return 1;
+        $retained = $item;
+        echo "live|";
+        break;
+    }
+    $owner = null;
+    $moved = relay(move($cursor));
+    foreach ($moved as $item) {
+        if (lock($item) !== null || $item->is_empty()) return 2;
+        echo "|expired|";
+    }
+    foreach ($moved as $item) { return 3; }
+    if (lock($retained) !== null || $retained->is_empty()) return 4;
+    foreach (copy_observer() as $item) {
+        if (!$item->is_empty() || lock($item) !== null) return 5;
+        echo "empty|";
+    }
+    return 0;
+}
+if (cli_argc() === 3) {
+    $retained weak<Observed>;
+    $cursor = failing_output();
+    try {
+        foreach ($cursor as $item) {
+            if (lock($item) === null || $item->is_empty()) return 6;
+            $retained = $item;
+            echo "first|";
+        }
+    } catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo "caller finally|"; }
+    foreach ($cursor as $item) { return 7; }
+    if (lock($retained) !== null || $retained->is_empty()) return 8;
+    echo "expired";
+    return 0;
+}
+if (cli_argc() === 4) {
+    $owner shared<Observed> = new Observed();
+    $watch = weak($owner);
+    try { $unused = copy_observer(failed_capture()); }
+    catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo "caller finally|"; }
+    if ($watch->is_empty() || lock($watch) !== $owner) return 16;
+    echo "original|";
+    return 0;
+}
+$retained weak<Observed>;
+if (true) {
+    $cursor = weak_output();
+    foreach ($cursor as $item) {
+        if (lock($item) === null || $item->is_empty()) return 9;
+        $retained = $item;
+        echo "first|";
+        break;
+    }
+    if (lock($retained) === null) return 10;
+    foreach ($cursor as $item) {
+        if (lock($item) === null || $item->is_empty()) return 11;
+        echo "second|";
+    }
+    if (lock($retained) !== null || $retained->is_empty()) return 12;
+    echo "|done|";
+}
+if (lock($retained) !== null || $retained->is_empty()) return 13;
+if (true) {
+    $abandoned = weak_output();
+    foreach ($abandoned as $item) {
+        if (lock($item) === null || $item->is_empty()) return 14;
+        $retained = $item;
+        echo "break|";
+        break;
+    }
+}
+if (lock($retained) !== null || $retained->is_empty()) return 15;
+echo "|expired|";
+$reset = weak_reset();
+foreach ($reset as $item) {
+    if (lock($item) === null || $item->is_empty()) return 17;
+    $retained = $item;
+    echo "reset|";
+    break;
+}
+foreach ($reset as $item) {
+    if (!$item->is_empty() || lock($item) !== null || $retained->is_empty() || lock($retained) !== null) return 18;
+    echo "|empty";
+}
+return 0;

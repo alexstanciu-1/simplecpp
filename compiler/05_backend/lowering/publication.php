@@ -171,7 +171,10 @@ final class Lowering_Publication
 						$shared_yield = $unit->requirements->provides('scalar-generator') && $single_value
 							&& $capture_type instanceof shared_record_type_definition && $type->iteration_key_type() === null
 							&& $type->iteration_value_type() === $capture_type;
-						$direct = $scalar_frame || $text_frame || $private_snapshot !== null || $borrowed_collection || $shared_yield;
+						$weak_yield = $unit->requirements->provides('scalar-generator') && $type->iteration_key_type() === null
+							&& $type->iteration_value_type() instanceof weak_record_type_definition
+							&& ($capture === null || ($single_value && $capture_type === $type->iteration_value_type()));
+						$direct = $scalar_frame || $text_frame || $private_snapshot !== null || $borrowed_collection || $shared_yield || $weak_yield;
 						$unit->requirements->require_at($direct ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
@@ -212,7 +215,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame, $shared_yield);
+						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame, $shared_yield, $weak_yield);
 						$unit->symbols[$key] = new lowered_generator($contract, $unit->requirements->provides('scalar-generator'));
 						$this->generators[$key] = $decl;
 						continue;

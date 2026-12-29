@@ -817,7 +817,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_cursor_open) {
 			if ($step->contract->owned_text_capture && $step->arguments) return $this->cursor_open_mixed_capture($step);
 			$owner_capture = $step->contract->direct_owner_capture();
-			if ($step->arguments || !in_array($step->contract->capture_types, $owner_capture ? [['shared']] : [[], ['i64'], ['string']], true)) {
+			if ($step->arguments || !in_array($step->contract->capture_types, $owner_capture ? [['shared'], ['weak']] : [[], ['i64'], ['string']], true)) {
 				throw new \LogicException('Unsupported cursor capture');
 			}
 			if ($step->frame->cursor_producer !== $step->contract->name) throw new \LogicException('Mismatched cursor open plan');
@@ -835,7 +835,9 @@ final class Llvm2_Renderer
 					. $this->transfer($step->capture, $id, true, "$id.move");
 			}
 			if (!$owner_capture) return $open . "  store i64 $value, ptr $id\n";
-			if (!$step->capture instanceof scalar_place || $step->capture->type !== 'shared') throw new \LogicException('Invalid shared cursor capture');
+			if (!$step->capture instanceof scalar_place || $step->capture->type !== $step->contract->capture_type) {
+				throw new \LogicException('Invalid owned cursor capture');
+			}
 			return $open . "  $id.owner = load ptr, ptr $value\n  store ptr $id.owner, ptr $id\n  store ptr null, ptr $value\n";
 		}
 		if ($step instanceof lowered_cursor_move) {

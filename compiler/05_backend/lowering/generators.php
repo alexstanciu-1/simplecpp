@@ -37,12 +37,14 @@ final class lowered_cursor_contract
 	public private(set) bool $owned_text_capture;
 	/** The sole parameter and unkeyed yield share one exact shared owner type. */
 	public private(set) bool $shared_yield;
+	/** An unkeyed weak output borrows either a weak capture or the single strong frame local. */
+	public private(set) bool $weak_yield;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
 		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
-		bool $owned_text_capture = false, bool $shared_yield = false)
+		bool $owned_text_capture = false, bool $shared_yield = false, bool $weak_yield = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -58,6 +60,7 @@ final class lowered_cursor_contract
 		$this->borrowed_collection = $borrowed_collection;
 		$this->owned_text_capture = $owned_text_capture;
 		$this->shared_yield = $shared_yield;
+		$this->weak_yield = $weak_yield;
 	}
 
 	/** METHODS */
@@ -88,10 +91,10 @@ final class lowered_cursor_contract
 		return $this->private_snapshot !== null || $this->borrowed_collection;
 	}
 
-	/** Direct frame storage takes ownership of a staged shared control pointer. */
+	/** Direct frame storage takes ownership of a staged strong or weak control pointer. */
 	public function direct_owner_capture(): bool
 	{
-		return $this->collection_frame() || $this->shared_yield;
+		return $this->collection_frame() || $this->shared_yield || ($this->weak_yield && $this->capture_type === 'weak');
 	}
 
 	/** STATIC METHODS */
@@ -131,6 +134,8 @@ final class lowered_cursor_frame_plan
 	public private(set) array $text = [];
 	/** @var array<int,lowered_layout> Detached signed-word layouts by physical frame field. */
 	public private(set) array $records = [];
+	/** @var array<int,int> Suspended owner-local logical slot to physical field. */
+	public private(set) array $owners = [];
 
 	/** CONSTRUCTOR */
 	/** Publish qualified frame storage without retaining lowered bodies or AST bindings. */
@@ -144,7 +149,10 @@ final class lowered_cursor_frame_plan
 		];
 		$owner_capture = $producer->contract->direct_owner_capture();
 		$pin = $producer->contract->borrowed_collection;
-		if ($owner_capture) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
+		if ($owner_capture) {
+			$role = $producer->contract->capture_type === 'weak' ? 'weak_capture' : 'owned_capture';
+			$this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => $role];
+		}
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
 		if ($producer->contract->owned_text_capture) {
 			$offset = 8;
@@ -166,7 +174,7 @@ final class lowered_cursor_frame_plan
 			$captured_word = !$owner_capture && $producer->contract->capture_type === 'i64';
 			if ($captured_word) $this->slots[] = ['kind' => 'i64', 'offset' => 8, 'role' => 'capture'];
 			$words = $producer->word_count();
-			if (!$owner_capture && !$captured_word) $words = max(1, $words);
+			if (!$owner_capture && !$captured_word && !$producer->contract->weak_yield) $words = max(1, $words);
 			$role = $producer->word_count() ? 'local' : 'reserved';
 			$offset = (count($this->slots) - 1) * 8;
 			for ($i = 0; $i < $words; ++$i) {
@@ -179,6 +187,10 @@ final class lowered_cursor_frame_plan
 		foreach ($producer->locals as $slot => $local) {
 			$operation = $local instanceof generator_finalizer ? $local->operation : null;
 			$record_field = null;
+			if ($local instanceof generator_owner_slot && !$local->iteration_pin) {
+				$this->owners[$local->index] = count($this->slots);
+				$this->size = $this->append_slot('ptr', 'owner_local', $this->size);
+			}
 			if ($local instanceof generator_record_guard) {
 				$record_field = count($this->slots);
 				$layout = $local->layout;
@@ -189,7 +201,7 @@ final class lowered_cursor_frame_plan
 			$this->cleanup[] = [
 				'parent' => $producer->parents[$slot],
 				'kind' => match (true) {
-					$local instanceof generator_owner_slot => 'iteration_pin',
+					$local instanceof generator_owner_slot => $local->iteration_pin ? 'iteration_pin' : 'owner_drop',
 					$local instanceof generator_text_slot => 'text_drop',
 					$local instanceof generator_record_guard => 'record_drop',
 					$operation === null => 'destructor',
@@ -202,7 +214,7 @@ final class lowered_cursor_frame_plan
 					default => $operation?->signature->name ?? $local->record,
 				},
 				'fields' => match (true) {
-					$local instanceof generator_owner_slot => [3],
+					$local instanceof generator_owner_slot => [$this->binding_field($local)],
 					$local instanceof generator_text_slot => [$this->binding_field($local)],
 					$local instanceof generator_record_guard => [$record_field],
 					default => array_map($this->binding_field(...), $operation?->arguments ?? []),
@@ -223,7 +235,7 @@ final class lowered_cursor_frame_plan
 	{
 		return match (true) {
 			$slot === null => 2,
-			$slot instanceof generator_owner_slot => 3,
+			$slot instanceof generator_owner_slot => $slot->iteration_pin ? 3 : $this->owners[$slot->index],
 			$slot->parameter => $this->captures[$slot->index],
 			$slot instanceof generator_text_slot => $this->text[$slot->index],
 			default => $this->words[$slot->index],
@@ -1351,6 +1363,7 @@ final class lowered_generator
 	{
 		$captures = $this->contract->capture_types;
 		if ($this->contract->shared_yield) return $this->fits_shared_capture_frame();
+		if ($this->contract->weak_yield) return $this->fits_weak_yield_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
 		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
@@ -1421,6 +1434,37 @@ final class lowered_generator
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value
 				&& $step->source->slot === null && !$step->source->require) continue;
+			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
+				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
+
+	/** A copied weak capture or a weak view of one locally owned shared value. */
+	private function fits_weak_yield_frame(): bool
+	{
+		$captured = $this->contract->capture_types === ['weak'];
+		if ((!$captured && $this->contract->capture_types !== []) || $this->contract->value_type !== 'weak'
+			|| $this->contract->key_type !== null || $this->word_count() || $this->text_count() || $this->has_handles()
+			|| $this->owner_count() !== ($captured ? 0 : 1) || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$captured && $local instanceof generator_owner_slot && $local->kind === builtin_drop::shared && !$local->iteration_pin) continue;
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_owner_write && !$captured && $step->target instanceof generator_owner_slot
+				&& !$step->target->parameter && !$step->target->iteration_pin && $step->target->kind === builtin_drop::shared) {
+				if ($step->source === null) continue;
+				if ($step->activate !== null && ($this->locals[$step->activate - 1] ?? null) === $step->target
+					&& $step->source instanceof generator_operation && !$step->source->arguments
+					&& $step->source->signature->owner_result() && $step->source->signature->output === 'shared') continue;
+			}
+			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value && !$step->source->require) {
+				$slot = $step->source->slot;
+				if ($captured ? $slot === null : ($slot instanceof generator_owner_slot && $slot->kind === builtin_drop::shared
+					&& !$slot->parameter && !$slot->iteration_pin)) continue;
+			}
+			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume(false, 0)) continue;
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}

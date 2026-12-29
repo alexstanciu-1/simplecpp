@@ -1,0 +1,38 @@
+struct Observed {
+    public int $n = 9;
+    public function __destruct() { echo "D", $this->n; }
+}
+
+function weak_output():Iterator<weak<Observed>> {
+    echo "start|";
+    $source shared<Observed> = new Observed();
+    yield weak($source);
+    yield weak($source);
+}
+
+function copy_observer(weak<Observed> $watch = null):Iterator<weak<Observed>> {
+    yield $watch;
+    yield $watch;
+}
+
+function fail_advance():void { throw new Exception("advance"); }
+
+function failing_output():Iterator<weak<Observed>> {
+    $source shared<Observed> = new Observed();
+    try {
+        yield weak($source);
+        fail_advance();
+    } finally { echo "producer finally|"; }
+}
+
+function weak_reset():Iterator<weak<Observed>> {
+    $source shared<Observed> = new Observed();
+    yield weak($source);
+    $source = null;
+    yield weak($source);
+}
+
+function failed_capture():weak<Observed> {
+    $local shared<Observed> = new Observed();
+    throw new Exception("capture");
+}

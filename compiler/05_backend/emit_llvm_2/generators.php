@@ -45,7 +45,8 @@ trait Llvm2_Generators
 			}
 			$kind = match (true) {
 				$index < 2 => 'i32',
-				$index === 2 && $slot['role'] === 'owned_capture' => 'ptr',
+				$index === 2 && in_array($slot['role'], ['owned_capture', 'weak_capture'], true) => 'ptr',
+				$slot['role'] === 'owner_local' => 'ptr',
 				in_array($slot['role'], ['owned_text_capture', 'text_local'], true) => 'string',
 				$index === 3 && $slot['role'] === 'iteration_pin' => 'ptr',
 				default => 'i64',
@@ -147,11 +148,13 @@ IR;
 				$place = "%record.$index";
 				$cleanups .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n"
 					. "  call void $target(ptr $place)\n";
-			} elseif ($cleanup['kind'] === 'iteration_pin') {
+			} elseif (in_array($cleanup['kind'], ['iteration_pin', 'owner_drop'], true)) {
 				$field = $cleanup['fields'][0];
-				$place = "%pin.$index";
+				$pin = $cleanup['kind'] === 'iteration_pin';
+				$place = $pin ? "%pin.$index" : "%local.$index";
+				$drop = $pin ? "%pin.owner.$index" : "%owner.drop.$index";
 				$cleanups .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
-				$cleanups .= $this->reset_owner($place, "%pin.owner.$index");
+				$cleanups .= $this->reset_owner($place, $drop, weak: $cleanup['target'] === 'weak');
 			} elseif ($cleanup['kind'] === 'text_drop') {
 				$field = $cleanup['fields'][0];
 				$ops = $this->text_ops();
@@ -219,6 +222,9 @@ IR;
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 		}
 		$plan = $this->cursor_plan($name);
+		foreach ($plan->owners as $slot => $field) {
+			$text .= "  %local.owner.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
+		}
 		for ($slot = 0; $slot < $generator->word_count(); ++$slot) {
 			$field = $plan->words[$slot];
 			$text .= "  %local.word.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
@@ -262,7 +268,8 @@ IR;
 					continue;
 				}
 				if ($step instanceof generator_owner_write) {
-					$text .= $this->cursor_pin_receiver($name, $id, $step->activate);
+					$text .= $generator->contract->weak_yield ? $this->cursor_local_owner_write($step, $name, $id)
+						: $this->cursor_pin_receiver($name, $id, $step->activate);
 					continue;
 				}
 				if ($step instanceof generator_word_write) {
@@ -284,8 +291,10 @@ IR;
 					$text .= "  %test.$id = icmp $step->predicate i64 $left, $right\n"
 						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
 				} elseif ($step instanceof generator_owner_yield) {
-					$delivery = new lowered_owner_write(new scalar_place('out', 'shared'), owner_opcode::retain,
-						new scalar_place('input', 'shared'), null, false);
+					$slot = $step->source->slot;
+					$kind = $generator->contract->value_type;
+					$source = $slot === null ? new scalar_place('input', $kind) : new scalar_place("local.owner.$slot->index", $slot->kind->value);
+					$delivery = new lowered_owner_write(new scalar_place('out', $kind), owner_opcode::retain, $source, null, false);
 					$next = $i + 1;
 					$text .= $this->write_owner($delivery, "%yield.$id")
 						. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
@@ -575,13 +584,37 @@ IR;
 			. "  store ptr %pin.owner.$id, ptr %iteration.pin\n  store i32 $active, ptr %active\n";
 	}
 
+	/** A helper publishes a fresh local owner before the cursor activates its retirement. */
+	private function cursor_local_owner_write(generator_owner_write $step, string $name, string $id): string
+	{
+		$slot = new scalar_place("local.owner.{$step->target->index}", $step->target->kind->value);
+		if ($step->source === null) {
+			$write = new lowered_owner_write($slot, owner_opcode::empty, null, null, $step->activate !== null);
+			$text = $this->write_owner($write, "%owner.$id");
+		} else {
+			$signature = $step->source->signature;
+			$this->imports[$signature->name] = $signature;
+			$target = $this->function_address($signature);
+			$status = "%owner.$id";
+			$text = "  $status = call i64 $target(ptr %$slot->name)\n  $status.failed = icmp ne i64 $status, 0\n"
+				. "  br i1 $status.failed, label %owner.fail.$id, label %owner.ok.$id\nowner.fail.$id:\n"
+				. $this->cursor_fail($name, $id, $status) . "owner.ok.$id:\n";
+		}
+		return $text . ($step->activate === null ? '' : "  store i32 {$step->activate}, ptr %active\n");
+	}
+
 	/** Retire the capture after lexical drain. Clearing the slot makes later close harmless. */
 	private function cursor_capture_release(string $name): string
 	{
 		$roles = array_column($this->cursor_plan($name)->slots, 'role');
 		$index = array_search('owned_text_capture', $roles, true);
 		$owned_text = $index !== false;
-		if (!$owned_text && ($index = array_search('owned_capture', $roles, true)) === false) return '';
+		$weak = false;
+		if (!$owned_text && ($index = array_search('owned_capture', $roles, true)) === false) {
+			$index = array_search('weak_capture', $roles, true);
+			if ($index === false) return '';
+			$weak = true;
+		}
 		$key = "cursor-retire:$name";
 		if (!isset($this->globals[$key])) {
 			$type = $this->cursor_frame($name);
@@ -589,8 +622,7 @@ IR;
 				$ops = $this->text_ops();
 				$release = "  call void $ops.drop(ptr %slot)\n  call void $ops.init(ptr %slot)\n";
 			} else {
-				$this->ownership();
-				$release = "  %owner = load ptr, ptr %slot\n  store ptr null, ptr %slot\n  call void @release(ptr %owner)\n";
+				$release = $this->reset_owner('%slot', '%owner', weak: $weak);
 			}
 			$this->globals[$key] = <<<IR
 define internal void @cursor_retire_$name(ptr %frame) {
