@@ -42,6 +42,15 @@ function scan_bits(int $x):void {
     finally:
         unit.write_bytes(before)
 
+def mixed_authored_rows(case, root):
+    fixture = root/'hash_record_mixed.phs'
+    if not fixture.is_file():
+        fixture = root/'compiler/tests/fixtures/lowered_ir/hash_record_mixed/main.phs'
+    label = 'invoice-0123456789-abcdefghijklmno'
+    case('authored_hash_mixed_fields', fixture.read_text(),
+         out=f'D1|2{label}/7|D1D12{label}/7|9{label}!/8|D2D1D2RD1P7|D2P8|')
+
+
 def cursor_snapshot(case, work, module):
     """Retain checked key/value delivery when removals change the private map's extent."""
     source = work / 'app/hash_cursor_provider.phs'
