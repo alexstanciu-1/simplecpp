@@ -1606,6 +1606,17 @@ relocated ordinary library. Unrelated applications and libraries omit both
 query archives.
 [RT1 evidence](rt1_results.md#runtime-2-form-query-follow-up)
 
+On `5f973ebe1`, a PHP `Iterator<int>` producer on the packed profile can
+capture one required `mixed` or `dynamic` by value and traverse its values.
+The frame holds the captured owner through resume and cleanup. The focused
+installed cases agree with both native previews for mixed copy isolation,
+dynamic alias writes, failure retirement and the caller's prior output.
+All seven unchanged boxed delivery outcomes pass in Debug and Release.
+The worker's ASan/UBSan counted sweep denied 12 allocations with zero
+outstanding blocks. Keyed traversal and boxed reference captures still
+require implementation.
+[Boxed cursor qualifier](../../../runtime_2/qualification/boxed_cursor/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
