@@ -1,7 +1,6 @@
 """Qualify the activated Runtime 2 mysqli archive over a private Unix socket."""
 
 import argparse
-from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -9,7 +8,8 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import time
+
+from fixture import database
 
 here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
@@ -85,36 +85,6 @@ def build(project, archive=None, mode='debug'):
     if archive is not None:
         assert not any(term in run('nm', '-u', exe) for term in (b'__cxa_throw', b'__gxx_personality', b'_Z'))
     return exe
-
-
-@contextmanager
-def database():
-    sock = work/'fixture.sock'
-    data = work/'data'
-    install = subprocess.run(['mariadb-install-db', '--no-defaults', '--datadir='+str(data),
-                              '--auth-root-authentication-method=normal'], env=env | {'TMPDIR':str(work)},
-                             capture_output=True, timeout=15)
-    assert install.returncode == 0, install
-    options = ['--user=root'] if os.getuid() == 0 else []
-    with (work/'server.log').open('w') as log:
-        proc = subprocess.Popen(['mariadbd', '--no-defaults', '--datadir='+str(data), '--skip-networking',
-                                 '--general-log', '--general-log-file='+str(work/'commands.log'),
-                                 '--socket='+str(sock), '--pid-file='+str(work/'db.pid'), *options], stdout=log, stderr=log)
-        try:
-            for _ in range(120):
-                assert proc.poll() is None, (work/'server.log').read_text()
-                if sock.exists():
-                    probe = subprocess.run(['mariadb-admin','--no-defaults','--socket='+str(sock),'-uroot','ping'],
-                                           capture_output=True, timeout=2)
-                    if probe.returncode == 0:
-                        break
-                time.sleep(.05)
-            else:
-                raise RuntimeError('Private MariaDB did not start')
-            yield sock
-        finally:
-            proc.terminate()
-            proc.wait(timeout=8)
 
 
 project = app('mysqli public lifecycle')
@@ -324,7 +294,7 @@ def bulk_failures(executable, sock, native=False):
 sources = stage/'mysqli'
 moved = sources.rename(work/'detached authoring source')
 try:
-    with database() as sock:
+    with database(work, env) as sock:
         cursor_trace = b'streamed|drained|alias|range|multi|final|counted'
         retained_trace = b'current|binary|rollback|rebind|retry|closed'
         slice_trace = b'frozen|ordered|released|null|bounds|retry|receiver|diagnostics|retained'

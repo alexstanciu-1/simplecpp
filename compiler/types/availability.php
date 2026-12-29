@@ -830,6 +830,13 @@ final class type_availability
 			'transaction_status'=>[[$word], $word, 0, 0],
 			'query'=>[[$word, $text, $word], $word, 2, 4],
 			'num_rows'=>[[$word], $word, 0, 0],
+			'boxed_result_mode'=>[[], type_bool::instance(), 0, 0],
+			'boxed_real'=>[[$word], type_float64::instance(), 0, 0],
+			'buffered_width'=>[[$word], $word, 0, 0],
+			'buffered_type'=>[[$word, $word], $word, 0, 0],
+			'buffered_next'=>[[$word], $word, 0, 0],
+			'buffered_bytes'=>[[$word, $word, $word, $word], $text, 0, 8],
+			'buffered_classify'=>[[$word, $text, $word], $word, 2, 4],
 			'free_result'=>[[$word], type_void::instance(), 0, 0],
 			'stmt_init'=>[[$word], $word, 0, 0],
 			'stmt_prepare'=>[[$word, $text], $word, 2, 0],
@@ -966,6 +973,11 @@ final class type_availability
 				},
 				default => null,
 			},
+			'mysqli_result' => match ($surface) {
+				'method' => $name === 'fetch_row' ? 'db_fetch_row' : null,
+				'field' => $name === 'num_rows' ? 'db_result_num_rows' : null,
+				default => null,
+			},
 			default => match ($surface) {
 				'new' => match ($name) {
 					'mysqli' => 'db_handle',
@@ -978,7 +990,6 @@ final class type_availability
 				},
 				'field' => match ($name) {
 					'errno' => 'db_errno_code',
-					'num_rows' => 'db_result_num_rows',
 					'connect_errno', 'connect_error', 'errno_code', 'error', 'insert_id', 'affected_rows' => 'db_' . $name,
 					default => null,
 				},

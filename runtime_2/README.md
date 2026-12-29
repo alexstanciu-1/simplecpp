@@ -807,6 +807,14 @@ A selected row runs through ordinary prepared execution. The bulk
 `execute_batch` role uses Connector/C array binding and restores scalar
 mode before releasing its temporary bind arrays.
 
+On an explicitly selected materialized v5 SDK, the mysqli publisher also
+installs PHP `mysqli_result::fetch_row()` and general `db_fetch_row`.
+They return a packed `dynamic` row or boxed null at exhaustion. Query and
+prepared results capture typed cells and own their text bytes before delivery.
+Aliases advance one shared position, and fetched values survive connection
+and statement close. The [boxed row qualifier](qualification/mysqli/boxed_row/check.py)
+compares direct and prepared rows with the native preview.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

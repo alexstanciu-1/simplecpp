@@ -1,0 +1,22 @@
+export function db_fetch_row(const mysqli_result &$result): dynamic {
+    $owner = mysqli_result::owner($result);
+    if ($owner === null) { return null; }
+    $storage = $owner->prepared;
+    if ($storage === null) { return null; }
+    $index = $storage->claim_row();
+    if ($index < 0) { return null; }
+    $row dynamic = [];
+    $width = count($storage->columns);
+    $offset = $width * $index;
+    for ($i = 0; $i < $width; ++$i) {
+        $cell = $storage->cells[$offset + $i];
+        $value dynamic = null;
+        switch ($cell->boxed_kind) {
+            case 1: $value = $cell->boxed_bits; break;
+            case 2: $value = db_native_boxed_real($cell->boxed_bits); break;
+            case 3: $value = $cell->bytes; break;
+        }
+        $row[$i] = $value;
+    }
+    return $row;
+}

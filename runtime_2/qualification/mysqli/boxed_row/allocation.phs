@@ -1,0 +1,18 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "test", 0, $cli[1]);
+if ($db->connect_errno !== 0) { return 61; }
+$result mysqli_result = $db->query("SELECT 17 AS value UNION ALL SELECT 18");
+$alias = $result;
+$prior dynamic = "prior";
+$db->close();
+try {
+    $prior = $alias->fetch_row();
+    echo "unexpected";
+} finally {
+    echo (string)$prior, "|";
+    $next = db_fetch_row($result);
+    if (!is_array($next) || (int)$next[0] !== 18 || !is_null($alias->fetch_row())) {
+        throw new Exception("failed fetch did not advance exactly once");
+    }
+    echo (int)$next[0];
+}

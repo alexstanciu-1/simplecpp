@@ -150,12 +150,20 @@ trait Llvm2_MySqli
 
 	private function mysqli_connector(lowered_runtime_call $step, string $id): string
 	{
+		if ($step->operation === 'mysqli.boxed_result_mode' && !$step->arguments && $step->result?->type === 'i64') {
+			$enabled = (int)inline_box_type_definition::has_private_materialized();
+			return "  store i64 $enabled, ptr " . self::operand($step->result) . "\n";
+		}
+		if ($step->operation === 'mysqli.boxed_real' && array_column($step->arguments, 'kind') === ['int']
+			&& $step->result?->type === 'i64') {
+			return '  store i64 ' . self::operand($step->arguments[0]->value) . ', ptr ' . self::operand($step->result) . "\n";
+		}
 		[$inputs, $result] = match ($step->operation) {
 			'mysqli.init' => [[], 'i64'],
 			'mysqli.connect' => [['int', 'string', 'string', 'string', 'string', 'int', 'string'], 'i64'],
 			'mysqli.close', 'mysqli.free_result', 'mysqli.stmt_close', 'mysqli.stmt_free_result',
 			'mysqli.stmt_reader_close', 'mysqli.direct_dispose', 'mysqli.bind_storage_drop', 'mysqli.batch_column_drop' => [['int'], null],
-			'mysqli.errno', 'mysqli.insert_id', 'mysqli.affected_rows', 'mysqli.num_rows',
+			'mysqli.errno', 'mysqli.insert_id', 'mysqli.affected_rows', 'mysqli.num_rows', 'mysqli.buffered_width', 'mysqli.buffered_next',
 			'mysqli.begin_transaction', 'mysqli.commit', 'mysqli.rollback', 'mysqli.transaction_status',
 			'mysqli.stmt_init', 'mysqli.stmt_param_count', 'mysqli.stmt_execute', 'mysqli.stmt_errno',
 			'mysqli.stmt_insert_id', 'mysqli.stmt_affected_rows', 'mysqli.stmt_field_count',
@@ -163,7 +171,9 @@ trait Llvm2_MySqli
 			'mysqli.stmt_more_results', 'mysqli.stmt_next_result',
 			'mysqli.direct_reader', 'mysqli.direct_fields', 'mysqli.direct_more', 'mysqli.direct_next_result',
 			'mysqli.direct_clear', 'mysqli.retained_capture', 'mysqli.batch_row_new' => [['int'], 'i64'],
-			'mysqli.stmt_reader_type', 'mysqli.stmt_reader_null', 'mysqli.stmt_reader_real_bits' => [['int', 'int'], 'i64'],
+			'mysqli.stmt_reader_type', 'mysqli.stmt_reader_null', 'mysqli.stmt_reader_real_bits', 'mysqli.buffered_type' => [['int', 'int'], 'i64'],
+			'mysqli.buffered_bytes' => [['int', 'int', 'int', 'int_ref'], 'string'],
+			'mysqli.buffered_classify' => [['int', 'string', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader' => [['int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string', 'mysqli.direct_string' => [['int', 'int'], 'string'],
 			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.bound_execute',
@@ -203,7 +213,7 @@ trait Llvm2_MySqli
 					. "  $view.ptr = select i1 $view.empty, ptr $empty, ptr $view.data\n";
 				$arguments[] = "ptr $view.ptr";
 				$types[] = 'ptr';
-				if (in_array($step->operation, ['mysqli.query', 'mysqli.stmt_prepare', 'mysqli.direct_send', 'mysqli.batch_column_text'], true)) {
+				if (in_array($step->operation, ['mysqli.query', 'mysqli.stmt_prepare', 'mysqli.direct_send', 'mysqli.batch_column_text', 'mysqli.buffered_classify'], true)) {
 					$text .= "  $view.used = sub i64 $view.size, 1\n"
 						. "  $view.count = select i1 $view.empty, i64 0, i64 $view.used\n";
 					$arguments[] = "i64 $view.count";
@@ -215,7 +225,7 @@ trait Llvm2_MySqli
 				$arguments[] = "$type " . self::operand($value);
 			}
 		}
-		$counted = in_array($step->operation, ['mysqli.stmt_reader_name', 'mysqli.stmt_reader_bytes', 'mysqli.stmt_typed_string', 'mysqli.direct_string'], true);
+		$counted = in_array($step->operation, ['mysqli.stmt_reader_name', 'mysqli.stmt_reader_bytes', 'mysqli.stmt_typed_string', 'mysqli.direct_string', 'mysqli.buffered_bytes'], true);
 		if ($counted) {
 			$text .= "  $id.length.slot = alloca i64, align 8\n";
 			$types[] = 'ptr';

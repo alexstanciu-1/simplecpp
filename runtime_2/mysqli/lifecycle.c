@@ -422,6 +422,49 @@ static int direct_integer(const char *data, size_t length, int bit, int64_t *out
     return 1;
 }
 
+int64_t scpp_mysqli_buffered_width(int64_t token) { return mysql_num_fields(buffered_result(token)); }
+
+int64_t scpp_mysqli_buffered_type(int64_t token, int64_t index) {
+    return mysql_fetch_fields(buffered_result(token))[index].type;
+}
+
+int64_t scpp_mysqli_buffered_next(int64_t token) {
+    return (int64_t)(uintptr_t)mysql_fetch_row(buffered_result(token));
+}
+
+const char *scpp_mysqli_buffered_bytes(int64_t token, int64_t row, int64_t index, int64_t *is_null, int64_t *length) {
+    const char *data = ((MYSQL_ROW)(uintptr_t)row)[index];
+    *is_null = data == NULL;
+    *length = data ? (int64_t)mysql_fetch_lengths(buffered_result(token))[index] : 0;
+    return data ? data : "";
+}
+
+int64_t scpp_mysqli_buffered_classify(int64_t type, const char *bytes, size_t length, int64_t *bits) {
+    if (type == MYSQL_TYPE_BIT && length == 1) {
+        *bits = (unsigned char)bytes[0];
+        return 1;
+    }
+    switch (type) {
+        case MYSQL_TYPE_TINY: case MYSQL_TYPE_SHORT: case MYSQL_TYPE_LONG:
+        case MYSQL_TYPE_INT24: case MYSQL_TYPE_YEAR: case MYSQL_TYPE_LONGLONG:
+            if (direct_integer(bytes, length, 0, bits)) return 1;
+            break;
+        case MYSQL_TYPE_FLOAT: case MYSQL_TYPE_DOUBLE: case MYSQL_TYPE_DECIMAL: case MYSQL_TYPE_NEWDECIMAL: {
+            char *end;
+            errno = 0;
+            double number = strtod(bytes, &end);
+            if (!errno && end == bytes + length) {
+                memcpy(bits, &number, sizeof(number));
+                return 2;
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    return 3;
+}
+
 int64_t scpp_mysqli_direct_next(int64_t token, const char *codes, int64_t width) {
     struct scpp_mysqli_direct_reader *reader = direct_reader(token);
     reader->row = mysql_fetch_row(reader->result);

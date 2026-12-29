@@ -32,10 +32,11 @@ try {
 	$output = dirname($catalog) . '/mysqli';
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
+	$manifest = __DIR__ . '/mysqli/' . (inline_box_type_definition::has_private_materialized() ? 'module_boxed.json' : 'module.json');
 	$config->bind_sdk($facts, $prepared);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $host) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $host, $manifest) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		$session = $libraries->session(__DIR__ . '/mysqli/module.json', $work);
+		$session = $libraries->session($manifest, $work);
 		$session->type_availability->bind_runtime_mysqli_engine();
 		return $libraries->publish($session, $work, $prepared, mysqli_ir: $host->stdout);
 	});

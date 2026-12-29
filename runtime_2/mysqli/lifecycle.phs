@@ -145,8 +145,19 @@ class MySqliConnection {
             $this->update_metrics();
             if ($state === 1) { return true_sentinel; }
             $rows = new BufferedMySqliRows();
-            $rows->adopt($result);
-            $result = 0;
+            if (db_native_boxed_result_mode()) {
+                // Preview converts boxed cells while the query still owns the buffered result.
+                $snapshot = new PreparedMySqliRows();
+                $snapshot->capture_buffered($result);
+                if (db_native_errno($this->token) !== 0) {
+                    $this->host_failure();
+                    return false_sentinel;
+                }
+                $rows->adopt_prepared($snapshot);
+            } else {
+                $rows->adopt($result);
+                $result = 0;
+            }
             $this->affected_rows = $rows->count();
             $reply mysqli_result;
             $reply->adopt($rows);
