@@ -361,6 +361,8 @@ trait Lowered_Closures
 		}
 		if (!$type->has_capture && $contract->return_origin === 0 && $contract->inputs === ['place']
 			&& isset($contract->owner_payloads[0])) return true;
+		if (!$type->has_capture && !$contract->void && $contract->inputs === []
+			&& $contract->variadic === null && $contract->output === 'unique' && $contract->owner_result()) return true;
 		if (!$type->has_capture && !$contract->void && $contract->owner_payloads !== []
 			&& in_array($contract->output, ['i64', 'shared'], true) && Lowered_Callables::synchronous_named($type->signature)) return true;
 		if (!$contract->void && ($contract->output !== 'i64' || $contract->return_origin !== null)) return false;
