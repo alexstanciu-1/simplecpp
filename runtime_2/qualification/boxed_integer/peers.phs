@@ -1,0 +1,14 @@
+function rhs(int $value): int { echo "R"; return $value; }
+function late(mixed &$value): int { echo "B"; $value = 16; return 3; }
+$left mixed = 7;
+$right dynamic = 2;
+$w int16 = 3;
+$and = $left & $w;
+$or = $w | $right;
+$xor = $left ^ 2;
+echo $and, ":", $or, ":", $xor, ":", $left & late($left), ":", (int)$left, "|";
+$prior int = 71;
+try {
+    if (cli_argc() === 2) { $prior = $right << rhs(64); }
+    else { $prior = rhs(-8) >> $right; }
+} finally { echo $prior; }

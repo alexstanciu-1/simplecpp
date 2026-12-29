@@ -196,8 +196,9 @@ trait Llvm2_Inline_Boxes
 	/** Checked conversion accepts numeric peers where preparation permits them. */
 	private function private_boxed_extract(lowered_runtime_call $step, string $id, scalar_place $source): string
 	{
-		$context = $step->box_plan?->extraction;
-		$target = match ($step->box_plan?->kind) {
+		$complement = $step->operation === 'boxed.require-integer';
+		$context = $complement ? conversion_context::assignment : $step->box_plan?->extraction;
+		$target = match ($complement ? value_kind::integer : $step->box_plan?->kind) {
 			value_kind::integer => 'int64',
 			value_kind::floating => 'float64',
 			value_kind::string => 'string',
@@ -226,7 +227,8 @@ trait Llvm2_Inline_Boxes
 				. "  $id.real = sitofp i64 $id.word to double\n  $id.bits = bitcast double $id.real to i64\n"
 				. "  $id.result = select i1 $id.same, i64 $id.word, i64 $id.bits\n  store i64 $id.result, ptr $out\n";
 		}
-		$text .= $this->guard("$id.same", 'boxed_scalar_kind');
+		if ($complement) $this->requirements->need('boxed-integer-complement-v1');
+		$text .= $this->guard("$id.same", $complement ? 'boxed_expected_integer' : 'boxed_scalar_kind');
 		if ($target !== 'string') return $text . "  store i64 $id.word, ptr $out\n";
 		return $text . "  $id.owner = inttoptr i64 $id.word to ptr\n"
 			. "  $id.payload = getelementptr %control, ptr $id.owner, i32 1\n"

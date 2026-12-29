@@ -273,7 +273,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	/** Fixed scalar results are independent of the runtime family. */
-	private function boxed_result(binary_operator $operator): type_definition
+	protected function boxed_result(binary_operator $operator): type_definition
 	{
 		return match ($operator) {
 			binary_operator::equal, binary_operator::not_equal, binary_operator::less, binary_operator::less_equal,
@@ -705,7 +705,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function unary_result(unary_operator $operator): ?type_definition
 	{
-		return null;
+		return self::has_private_packed_history() ? parent::unary_result($operator) : null;
 	}
 
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
@@ -741,7 +741,16 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function prepare_binary(ast_binary_expression $value): void
 	{
-		if (self::has_private_packed_history() && $this->prepare_boxed_null_comparison($value)) return;
+		if (self::has_private_packed_history()) {
+			if ($this->prepare_boxed_null_comparison($value)) return;
+			$word = type_registry::integer();
+			$peer = $value->left->type_def() === $this ? $value->right->type_def() : $value->left->type_def();
+			if ($this->boxed_result($value->operator) === $word && ($peer === $this || self::integer_input($peer))
+				&& $word->calculation($value->operator, $word, $value->source()->flavor) === $word) {
+				$value->settle_binary($word, $this, result_kinds: value_kind::integer->value);
+				return;
+			}
+		}
 		throw new diagnostic($value->source(), $value->byte_start(), 'Boxed operators are unavailable in the inline scalar profile');
 	}
 

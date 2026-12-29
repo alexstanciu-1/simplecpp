@@ -28,6 +28,7 @@ final class Llvm2_Target
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services['buffer-element:u64'] = 'llvm';
+		if (inline_box_type_definition::has_private_packed_history()) $services['boxed-integer-complement-v1'] = 'llvm';
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
 		$services[Runtime_Requirements::FILE_LOCK] = 'llvm';
@@ -166,7 +167,9 @@ final class Llvm2_Target
 		if (inline_box_type_definition::has_private_materialized()) {
 			$codes += ['json_array_remove_requires_reindex'=>290, 'invalid_empty_operand'=>291, 'boxed_missing_key'=>292, 'packed_append_key_limit'=>293];
 		}
-		if (inline_box_type_definition::has_private_packed_history()) $codes['boxed_container_family_conversion'] = 313;
+		if (inline_box_type_definition::has_private_packed_history()) {
+			$codes += ['boxed_container_family_conversion'=>313, 'boxed_expected_integer'=>314];
+		}
 		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics()
 			+ self::io_stdio_output_diagnostic() + self::regex_preg_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {

@@ -1143,6 +1143,10 @@ trait Lowered_Boxes
 	{
 		$this->scoped(function () use ($expr, $out) {
 			$type = $expr->execution_type();
+			if ($type instanceof inline_box_type_definition && $expr->type_def() === type_registry::integer()) {
+				$this->boxed_integer_operation($expr, $type, $out);
+				return;
+			}
 			$params = $args = $names = [];
 			foreach (['left', 'right'] as $name) {
 				$source = $expr->$name;
@@ -1186,6 +1190,28 @@ trait Lowered_Boxes
 		});
 	}
 
+	/** Capture both operands before guarding their original tags. */
+	private function boxed_integer_operation(ast_binary_expression $expr, inline_box_type_definition $type, scalar_place $out): void
+	{
+		$left = $expr->left->type_def() === $type ? $this->boxed_input($type, $expr->left) : $this->value($expr->left);
+		$right = $expr->right->type_def() === $type ? $this->box_operand($expr->right) : $this->value($expr->right);
+		$word = type_registry::integer();
+		if ($left instanceof scalar_place) $left = $this->boxed_integer_payload($left, false);
+		if ($right instanceof scalar_place) $right = $this->boxed_integer_payload($right, false);
+		$this->function->store($out, $this->calculated_word($expr, $word, $word, $word, $left, $right));
+	}
+
+	/** Load an integer payload without coercing other stored kinds. */
+	private function boxed_integer_payload(scalar_place $box, bool $complement): string
+	{
+		$out = $this->function->place();
+		$step = $complement
+			? new lowered_runtime_call('boxed.require-integer', '', [new lowered_runtime_argument($box->type, $box)], $out)
+			: $this->checked_box_extraction($out, $box, value_kind::integer, value_conversion::unbox_assignment);
+		$this->function->instructions[] = $step;
+		return $this->function->load($out);
+	}
+
 	/** Check the boxed kind before computing the integer complement. */
 	private function boxed_complement(ast_expression $operand): string
 	{
@@ -1193,6 +1219,10 @@ trait Lowered_Boxes
 		$out = $this->function->place();
 		$this->scoped(function () use ($operand, $type, $out) {
 			$input = $this->box_operand($operand);
+			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()) {
+				$this->function->store($out, $this->function->define(scalar_opcode::bit_xor, [$this->boxed_integer_payload($input, true), -1]));
+				return;
+			}
 			$recipe = new cpp_inline_adapter('boxed_complement', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
 				type_int64::instance(), 'return ~input.get_integer();', false, headers: $type->cpp_headers());
 			$this->numeric_recipe($recipe, [new lowered_runtime_argument($input->type, $input)], $out);
