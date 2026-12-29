@@ -683,6 +683,7 @@ IR;
 		if ($step->operation === 'boxed.extract' || $step->operation === 'boxed.require-integer') {
 			return $this->private_boxed_extract($step, $id, $source);
 		}
+		if ($step->operation === 'boxed.equal') return $this->private_boxed_equality($step, $id);
 		if ($step->operation === 'boxed.cross_family') return $this->private_boxed_cross_family($step, $id, $source);
 		if ($step->operation === 'box_kind' && ($kind = $step->box_plan?->kind) !== null) {
 			if ($kind === value_kind::container && inline_box_type_definition::has_private_materialized()) {

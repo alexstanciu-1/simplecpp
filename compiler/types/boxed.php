@@ -759,6 +759,13 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			if ($this->prepare_boxed_null_comparison($value)) return;
 			$word = type_registry::integer();
 			$peer = $value->left->type_def() === $this ? $value->right->type_def() : $value->left->type_def();
+			if ($peer === $this && $value->source()->flavor !== flavor::python
+				&& in_array($value->operator, [binary_operator::equal, binary_operator::not_equal], true)
+				&& kind_support::pair(kind_support::expression($value->left), kind_support::expression($value->right),
+					type_registry::INLINE_BOXED_SCALARS['equality']['rows']) !== kind_support::unsupported) {
+				$value->settle_binary(type_bool::instance(), $this);
+				return;
+			}
 			if ($this->boxed_result($value->operator) === $word && ($peer === $this || self::integer_input($peer))
 				&& $word->calculation($value->operator, $word, $value->source()->flavor) === $word) {
 				$value->settle_binary($word, $this, result_kinds: value_kind::integer->value);

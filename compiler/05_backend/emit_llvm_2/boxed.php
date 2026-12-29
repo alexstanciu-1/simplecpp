@@ -54,6 +54,67 @@ trait Llvm2_Inline_Boxes
 			. "  store $type $id, ptr $a\n";
 	}
 
+	/** Test the prepared scalar pairs before writing a Boolean result. */
+	private function private_boxed_equality(lowered_runtime_call $step, string $id): string
+	{
+		$this->private_boxed_tables();
+		$a = self::operand($step->arguments[0]->value);
+		$b = self::operand($step->arguments[1]->value);
+		$out = self::operand($step->result);
+		$label = substr($id, 1);
+		$integer = type_registry::INLINE_BOXED_SCALARS['tags']['int64'];
+		$cases = '';
+		foreach (type_registry::INLINE_BOXED_SCALARS['equality']['cases'] as $pair => $action) {
+			$cases .= "    i64 $pair, label %$label.$action\n";
+		}
+		$text = $this->text_call('compare_bytes', ["$id.left.text", "$id.right.text"], "$label.text.order");
+		$equal = $step->box_plan->negate ? 0 : 1;
+		$different = 1 - $equal;
+		$invalid = $this->propagate(self::diagnostic('boxed_scalar_kind'));
+		return <<<IR
+  $id.left = load %boxed.value, ptr $a
+  $id.right = load %boxed.value, ptr $b
+  $id.left.tag = extractvalue %boxed.value $id.left, 0
+  $id.right.tag = extractvalue %boxed.value $id.right, 0
+  $id.left.word = extractvalue %boxed.value $id.left, 1
+  $id.right.word = extractvalue %boxed.value $id.right, 1
+  $id.high = shl i64 $id.left.tag, 8
+  $id.pair = or i64 $id.high, $id.right.tag
+  switch i64 $id.pair, label %$label.invalid [
+$cases  ]
+$label.invalid:
+$invalid$label.word:
+  $id.word.equal = icmp eq i64 $id.left.word, $id.right.word
+  br i1 $id.word.equal, label %$label.equal, label %$label.different
+$label.floating:
+  $id.left.int = icmp eq i64 $id.left.tag, $integer
+  $id.right.int = icmp eq i64 $id.right.tag, $integer
+  $id.left.converted = sitofp i64 $id.left.word to double
+  $id.right.converted = sitofp i64 $id.right.word to double
+  $id.left.float = bitcast i64 $id.left.word to double
+  $id.right.float = bitcast i64 $id.right.word to double
+  $id.left.number = select i1 $id.left.int, double $id.left.converted, double $id.left.float
+  $id.right.number = select i1 $id.right.int, double $id.right.converted, double $id.right.float
+  $id.float.equal = fcmp oeq double $id.left.number, $id.right.number
+  br i1 $id.float.equal, label %$label.equal, label %$label.different
+$label.string:
+  $id.left.owner = inttoptr i64 $id.left.word to ptr
+  $id.right.owner = inttoptr i64 $id.right.word to ptr
+  $id.left.text = getelementptr %control, ptr $id.left.owner, i32 1
+  $id.right.text = getelementptr %control, ptr $id.right.owner, i32 1
+$text  $id.text.equal = icmp eq i64 $id.text.order, 0
+  br i1 $id.text.equal, label %$label.equal, label %$label.different
+$label.equal:
+  br label %$label.done
+$label.different:
+  br label %$label.done
+$label.done:
+  $id.same = phi i64 [$equal, %$label.equal], [$different, %$label.different]
+  store i64 $id.same, ptr $out
+
+IR;
+	}
+
 	/** Dispatch the reached payload kinds to the existing scalar operations before write-back. */
 	private function private_boxed_calculation(lowered_inline_box_calculation $step, string $id): string
 	{

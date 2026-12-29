@@ -1197,6 +1197,15 @@ trait Lowered_Boxes
 				$this->boxed_integer_operation($expr, $type, $out);
 				return;
 			}
+			if ($type instanceof inline_box_type_definition && $expr->type_def() === type_bool::instance()
+				&& in_array($expr->operator, [binary_operator::equal, binary_operator::not_equal], true)) {
+				$left = $this->boxed_input($type, $expr->left);
+				$right = $this->box_operand($expr->right);
+				$this->function->instructions[] = new lowered_runtime_call('boxed.equal', '', [
+					new lowered_runtime_argument($type->name, $left), new lowered_runtime_argument($type->name, $right),
+				], $out, box_plan: new lowered_box_plan(negate: $expr->operator === binary_operator::not_equal));
+				return;
+			}
 			$params = $args = $names = [];
 			foreach (['left', 'right'] as $name) {
 				$source = $expr->$name;

@@ -48,6 +48,33 @@ function inlineBoxProfile(array $profile, array $definitions, array $conversions
     return $profile + ['domain' => $domain, 'casts' => $casts, 'text' => $text];
 }
 
+/** Project native same-family scalar equality to preparation masks and physical case labels. */
+function inlineBoxEquality(array $tags, array $definitions, array $promotions, array $binary, array $kinds): array {
+    $boxed = [];
+    foreach ($tags as $identity => $_) $boxed[$identity] = $definitions[$identity]['strategy'];
+    $bits = array_flip(array_keys($kinds));
+    $rows = $cases = [];
+    foreach ($tags as $left => $a) foreach ($tags as $right => $b) {
+        $decision = boxedScalarPair('equal', $left, $right, $promotions, $binary, $boxed);
+        if ($decision === null) continue;
+        $leftBit = 1 << $bits[$boxed[$left]];
+        $rightBit = 1 << $bits[$boxed[$right]];
+        $rows[$leftBit] = ($rows[$leftBit] ?? 0) | $rightBit;
+        if (isset($decision['constant'])) {
+            $action = $decision['constant'] ? 'equal' : 'different';
+        } else {
+            requireThat(!isset($decision['flavors']) && $decision['result'] === 'bool_t',
+                'Unqualified inline box equality result');
+            $action = $boxed[$decision['execution']];
+            requireThat(in_array($action, ['boolean', 'integer', 'floating', 'string'], true),
+                'Unqualified inline box equality execution');
+        }
+        // Each stored tag has an eight-bit domain, including table tags not present here.
+        $cases[($a << 8) | $b] = $action === 'boolean' || $action === 'integer' ? 'word' : $action;
+    }
+    return ['rows' => $rows, 'cases' => $cases];
+}
+
 /** Register the canonical identities only in a catalog that selected the inline scalar profile. */
 function renderInlineBoxTypes(array $families, array &$cases, bool $tables = false, bool $ownedText = false, bool $cardinality = false, bool $sourceKeys = false): string {
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n";
