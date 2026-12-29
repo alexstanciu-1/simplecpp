@@ -575,6 +575,13 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
 	}
 
+	/** The packed-history catalog also admits JavaScript keyed literals with literal keys. */
+	public static function supports_keyed_table(flavor $flavor): bool
+	{
+		return ($flavor === flavor::php && self::has_private_materialized())
+			|| ($flavor === flavor::js && self::has_private_packed_history());
+	}
+
 	public function supports_record_export(): bool
 	{
 		return self::has_private_packed_history();

@@ -1,0 +1,32 @@
+$argv = cli_arguments();
+if ($argv[1] === "ok") {
+    $mixed = keyed_mixed(0);
+    $dynamic = keyed_dynamic(0);
+    foreach ($mixed as $key => $value) {
+        echo is_int($key) ? "|I" : "|S", bin2hex((string)$key), ":", bin2hex((string)$value);
+    }
+    foreach ($dynamic as $key => $value) {
+        echo is_int($key) ? "|I" : "|S", bin2hex((string)$key), ":", (int)$value;
+    }
+    $copy = $mixed;
+    $alias = $dynamic;
+    $copy["left"] = 17;
+    $alias["left"] = 41;
+    echo "|", (int)$mixed["left"], ":", (int)$dynamic["left"];
+    return 0;
+}
+
+$old mixed = ["previous" => 73];
+$shared dynamic = ["previous" => 91];
+$outside = $shared;
+try {
+    if ($argv[1] === "duplicate-mixed") { $old = keyed_mixed(1); }
+    elseif ($argv[1] === "duplicate-dynamic") { $shared = keyed_dynamic(1); }
+    elseif ($argv[1] === "range") { $old = keyed_mixed(2); }
+    else { $old = keyed_mixed(3); }
+    echo "|published";
+} catch (Exception $error) {
+    echo "|caught:", $error->get_message();
+} finally {
+    echo "|", (int)$old["previous"], ":", (int)$shared["previous"], ":", (int)$outside["previous"];
+}
