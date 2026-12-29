@@ -1802,3 +1802,45 @@ observations. The two failures are the same `watch_later` closure in
 Debug and Release. All other source cases and the generated assignment
 and alias states passed. Both stage attestations remained unchanged.
 [H02 row report](/tmp/scpp-r2-frame-observer-states-joined.nfv1h8rv/h02-row/report.json)
+
+### Wide callback publication after the managed-call batch
+
+The fresh Wide installer at `896e85933` rejected the established Regex
+renderer field `function<string(vector<string>)>` during publication.
+The shared managed-call check introduced by `19290e566` also requires the
+compact layout policy. Regex publication previously admitted the canonical
+vector signature through its compiler-selected collection identity.
+`33780ab44` uses that existing check and the ordinary signed-key hash
+check alongside the newer managed value call path. The text-keyed text hash
+keeps its scoped Regex admission.
+
+Fresh Core and Wide installs at `33780ab44` passed and verified all 342
+compiler inputs with cooperative async and threaded workers selected.
+The new inline-filter qualifier passed Core Debug and Release, with 126
+counted allocation denials per mode, zero live blocks, and matching warm
+and fresh LLVM. Wide passed all four unchanged lexical Regex callback
+modes and the direct callback's 29 allocation denials. The composed
+`6dbb69658` stage still reproduces P01's separate owned Regex callback
+rejection in both modes. Its E01 and E06 counts remain 18 of 26 and 8 of
+10. Both stage attestations were unchanged after replay.
+[Failed installer log](/tmp/scpp-r2-capabilities-observer-joined.1511p3G7/wide-stage.log)
+· [Fresh corrected SDKs](/tmp/scpp-r2-capabilities-observer-fixed.tgyjPIrl)
+· [E01 and E06 report](/tmp/scpp-r2-weak-closure-joined.5wmj1f4l/e01-e06/report.json)
+· [P01 report](/tmp/scpp-r2-weak-closure-joined.5wmj1f4l/p01-regex/report.json)
+
+### Escaping Boolean closure with a weak capture
+
+The composed `6dbb69658b180fc26bba47b0e5981f225dd7c636` compiler
+passed `watch_later` in installed Core and Wide Debug and Release.
+The ordinary owned environment stores a retained weak handle and the
+ordinary tagged invocation pins the callable for the duration of the
+call. The closure distinguishes empty from expired and keeps its weak
+identity after the caller's copy is cleared. The isolated `2ef67464f`
+comparison matched five traces against both Preview backends, with
+LLVM verification, ASan, UBSan and LeakSanitizer passing. A denied
+replacement allocation preserves the prior callable, retires staged
+values, and leaves zero live allocations. The unchanged ownership source
+now reaches the separate stored callable with a by-value weak argument
+at line 90 in both installed modes.
+[Composed replay](/tmp/scpp-r2-weak-closure-joined.5wmj1f4l)
+· [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-watch-later.aCvh9MpE)
