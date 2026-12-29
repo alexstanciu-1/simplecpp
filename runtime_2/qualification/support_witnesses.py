@@ -339,7 +339,27 @@ def budget(ctx, row, profile):
     checked = original.read_text()
     result = success(ctx, profile, 'byte-at-limit', {'main.phs': '$slots buffer<byte,2043>; echo $slots->capacity();'},
                      '2043', reference(ELEMENT / 'run.py'))
-    result.extend(success(ctx, profile, 'original-budget-controls', {'main.phs': checked}, 'budget', reference(original)))
+    app = ctx.app('original-budget-controls', {'main.phs': checked})
+    expected_owners = (2048, 2048, 2048, 1024, 2048, 2024, 1032, 128, 144, 2048)
+    for mode in MODES:
+        observation = ctx.execute('original-budget-controls', profile, mode, app, one_output('budget'),
+                                  reference=reference(original))
+        if observation['state'] == 'observed':
+            generated = app / '.scpp' / mode / 'compiler/generated'
+            manifest = json.loads((generated / 'llvm-manifest.json').read_text())
+            unit = (generated / manifest['sources'][manifest['entry']]).read_text()
+            main = unit.split('define i32 @main(', 1)[1].split('\n}', 1)[0]
+            sizes = [8 * int(width) for width in re.findall(r'alloca \[(\d+) x i64\]', main)]
+            observation['expected_owner_bytes'] = expected_owners
+            observation['observed_alloca_bytes'] = sizes
+            if any(sizes.count(size) < expected_owners.count(size) for size in set(expected_owners)):
+                observation.update(state='failed', reason='Incorrect physical sizes in the original inline owner fixture')
+        result.append(observation)
+    absent = ctx.app('missing-buffer-text', {'main.phs': '$b buffer<?string,128>; $none ?string=null; '
+                                            '$b->construct_next($none); $s string=$b->read_initialized(0); echo $s; return 0;'})
+    for mode in MODES:
+        result.append(ctx.execute('missing-buffer-text', profile, mode, absent, [([], 1, b'', b'carrier_no_value\n')],
+                                  reference=reference(ELEMENT / 'run.py')))
     # Runtime 2's exact-root Exception field uses an eight-byte control slot.
     for i, element in enumerate(('mixed,86', 'dynamic,86,64', 'BoxedRow,86', 'Problem,256', 'Padded,86',
                                  'SharedSlots,64', 'buffer<byte,23,64>,86', 'byte,2044', 'byte,2040,64')):
@@ -360,8 +380,7 @@ def budget(ctx, row, profile):
                                  reference=reference(ELEMENT / 'run.py'), warm={executable: data['executable']}))
         (app / 'row.phs').write_text(positive)
         result.append(ctx.execute('layout-restored', profile, mode, app, one_output('854'), reference=reference(ELEMENT / 'run.py')))
-    return result, ['The preview driver also checks backing alloca sizes. The installed probes report actual admission '
-                    'and warm rollback but do not assert preview alloca spellings.']
+    return result, []
 
 
 HORIZONTAL = {
