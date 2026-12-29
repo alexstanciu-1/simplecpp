@@ -61,6 +61,16 @@ build with an explicitly bound target does not supply that entry. The
 translated native frontend has a separate development-only disposition
 in R01.
 
+## Approved daemon ownership
+
+Alpha binds the Runtime 2 analysis service to the installed SDK used by
+the existing private `compiler/main.php frontend` command. Each canonical
+installed Runtime 2 SDK path owns an independent app-local socket, lock,
+log, and retained dependency directory. The preview keeps its existing
+socket and protocol. The existing `frontend`, `status`, and `stop` actions
+operate on the service for the requesting SDK. Replacing an SDK at the same
+path retains the existing stop and restart workflow.
+
 ## Focused replay
 
 Use the stage's usual Wide host prerequisites, PHP 8.5 and a local Unix
