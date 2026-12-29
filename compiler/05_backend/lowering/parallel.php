@@ -160,7 +160,7 @@ trait Lowered_Parallel
 		$jobs = [];
 		$caller_segment = $batch->caller_vector_segment;
 		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call, caller_segment: $caller_segment);
-		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $batch->runtime_worker_batch && $workers === 0 ? 2 : $workers, threaded: $batch->runtime_worker_batch);
+		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers, threaded: $batch->runtime_worker_batch);
 	}
 
 	/** Evaluate a worker's arguments and add its descriptor to the batch. */

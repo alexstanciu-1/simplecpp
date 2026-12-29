@@ -355,7 +355,6 @@ IR;
 		$pair = '{ i64, i64 }';
 		$this->globals['r2.each.plan'] = <<<IR
 declare $pair $chunks(i64, i64, i64)
-declare i64 @r2.worker.online_count()
 
 define internal ptr @r2.each.advance(ptr %first, i64 %count) {
 entry:
@@ -578,9 +577,9 @@ IR;
   $id.caller = or i1 $id.caller.cap, $id.caller.size
   br i1 $id.caller, label %$label.serial, label %$label.plan
 $label.plan:
-  $id.online = call i64 @r2.worker.online_count()
-  $id.room = icmp sgt i64 $id.online, 2
-  $id.capacity = select i1 $id.room, i64 $id.online, i64 2
+
+IR;
+		$text .= $this->worker_pool_capacity($id) . <<<IR
   $id.has.limit = icmp ne i64 $workers, 0
   $id.under.limit = icmp ult i64 $workers, $id.capacity
   $id.clamp = and i1 $id.has.limit, $id.under.limit

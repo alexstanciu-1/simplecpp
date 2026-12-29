@@ -254,7 +254,12 @@ IR;
 		$label = substr($id, 1);
 		$jobs = array_map(static fn(int $i): string => "$id.job.$i", array_keys($calls));
 		if ($step->threaded) {
-			$text .= $this->threaded_batch_call($id, self::operand($step->workers), $calls, $jobs);
+			$workers = self::operand($step->workers);
+			if ($step->workers === 0) {
+				$text .= $this->worker_pool_capacity($id);
+				$workers = "$id.capacity";
+			}
+			$text .= $this->threaded_batch_call($id, $workers, $calls, $jobs);
 		} else {
 			foreach ($calls as $i => [$helper, $args]) {
 				$arguments = implode(', ', $args);
@@ -263,6 +268,14 @@ IR;
 		}
 		$text .= $this->caller_batch_delivery($jobs, $out, $id, $label);
 		return $text;
+	}
+
+	private function worker_pool_capacity(string $id): string
+	{
+		$this->globals['r2.worker.online_count'] = "declare i64 @r2.worker.online_count()\n";
+		return "  $id.online = call i64 @r2.worker.online_count()\n"
+			. "  $id.room = icmp sgt i64 $id.online, 2\n"
+			. "  $id.capacity = select i1 $id.room, i64 $id.online, i64 2\n";
 	}
 
 	/** The submit helper keeps reservation, all contexts and the job table inside one stack activation.
