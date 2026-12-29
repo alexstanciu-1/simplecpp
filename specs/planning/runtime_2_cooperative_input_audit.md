@@ -241,3 +241,42 @@ The existing owned integer vector qualifier remains green in both modes.
 python3 -B runtime_2/qualification/authored_scheduler/check_hash_inputs.py \
   "$installed_sdk" "$new_work_dir" --native "$preview_cpp" --native "$preview_llvm"
 ```
+
+## Packed mixed and dynamic inputs
+
+Joined baseline `dc0034aef` rejects both packed-box inputs in async
+preparation. The corrected gate admits owned inputs and lexical locals when
+the installed catalog selects the packed representation. The ordinary
+boxed call snapshot retains its owner before any later operand can change
+the source. Frame creation transfers that initialized slot only after
+allocation succeeds and clears the staging slot. Frame destruction retires
+the input with the ordinary boxed reset. Suspended local values follow
+the existing lexical cleanup plan. The scheduler ABI is unchanged.
+
+The cross-unit fixture matches both pinned native previews and installed
+LLVM 2 Debug and Release. Ten cases per family and mode cover direct and
+relayed calls, later argument mutation and rebinding, prelaunch failure,
+owned counted text across two waits, and a finalizer replacing the result.
+`mixed` retains the copied value and detaches on write. `dynamic` sees a
+write through the original alias and publishes frame writes to the same
+backing. Rebinding changes only that variable. Eight injected wait failures
+per family and mode preserve the prior destination, including cases with a
+committed shared write before the second wait.
+
+| Packed input | Direct allocation denials | Relayed allocation denials | Prior-result traces per mode |
+| --- | ---: | ---: | ---: |
+| `mixed` | 19 | 20 | 25 |
+| `dynamic` | 15 | 16 | 17 |
+
+Every denial leaves zero tracked live allocations. The LLVM verifier checks
+24-byte slot transfer after allocation, cleared staging, one input reset in
+each destroy entry, and no application C++ input. Both readonly borrowed
+inputs remain rejected. The integer-keyed text hash regression still passes.
+
+```bash
+python3 -B runtime_2/qualification/authored_scheduler/check_boxed_inputs.py \
+  "$installed_sdk" "$new_work_dir" mixed --native "$preview_cpp" --native "$preview_llvm"
+```
+
+Use `dynamic` with the equivalent dynamic-typed source and native binaries
+to replay the shared-alias cases.

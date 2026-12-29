@@ -47,6 +47,11 @@ final class lowered_task_frame_plan
 				$buffer_records[$type] = $this->buffer_inputs[$index];
 				continue;
 			}
+			if ($mode === 'snapshot' && isset(type_registry::BOXED_STORAGE[$type]) && inline_box_type_definition::has_private_packed_history()) {
+				$this->places["p$index"] = $this->add_slot($type, 'owned_input', type_registry::BOXED_STORAGE[$type]['size']);
+				$this->owned_inputs[$index] = $type;
+				continue;
+			}
 			if ($mode !== ($type === 'nullable_string' ? 'snapshot' : 'value'))
 				throw new \RuntimeException('Private direct task requires owned value parameters');
 			if (in_array($type, ['string', 'nullable_string'], true)
@@ -79,6 +84,10 @@ final class lowered_task_frame_plan
 			}
 			if ($record !== null && $record->fields && !array_diff($record->fields, ['i64', 'f64'])) {
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', count($record->fields) * 8);
+				continue;
+			}
+			if (isset(type_registry::BOXED_STORAGE[$place->type]) && inline_box_type_definition::has_private_packed_history()) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'owned_local', type_registry::BOXED_STORAGE[$place->type]['size']);
 				continue;
 			}
 			$kind = match ($place->type) {

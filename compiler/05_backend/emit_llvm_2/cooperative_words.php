@@ -45,6 +45,7 @@ IR;
 			$kind === 'nullable_text' => $this->nullable_type('nullable_string'),
 			$kind === 'result_int64' => '{i64, i64}',
 			$kind === 'result_string' => $this->text_result_type(),
+			isset(type_registry::BOXED_STORAGE[$kind]) => $this->inline_box_type($kind),
 			isset($this->records[$kind]) => $this->record_type($this->records[$kind]),
 			default => $kind,
 		};
@@ -100,6 +101,15 @@ IR;
 				$ops = $this->nullable_ops($kind);
 				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
 					. "  call void $ops.deliver(ptr %capture.$index, ptr %p$index)\n";
+				continue;
+			}
+			if (isset(type_registry::BOXED_STORAGE[$kind])) {
+				$slot = $plan->places["p$index"];
+				$box = $this->inline_box_type($kind);
+				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
+					. "  %owner.$index = load $box, ptr %p$index\n"
+					. "  store $box %owner.$index, ptr %capture.$index\n"
+					. "  store $box zeroinitializer, ptr %p$index\n";
 				continue;
 			}
 			if ($kind === 'string' || $kind === 'buffer_record') {
@@ -188,6 +198,9 @@ IR;
 				$inputs .= $this->reset_owner("%p$index", "%release.input.$index", weak: $kind === 'weak');
 			} elseif ($kind === 'buffer_record') {
 				$inputs .= $this->word_frame_buffer_fields($index, true);
+			} elseif (isset(type_registry::BOXED_STORAGE[$kind])) {
+				$this->private_boxed_tables();
+				$inputs .= "  call void @boxed.reset(ptr %p$index)\n";
 			} else {
 				$ops = match ($kind) {
 					'nullable_string' => $this->nullable_ops($kind),

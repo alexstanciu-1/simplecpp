@@ -5940,14 +5940,16 @@ final class Preparation
 		return $this->dependencies === null ? null : $this->owner;
 	}
 
-	/** An inline box may be live only in the qualified ordinary body transport. */
+	/** An inline box needs a qualified lexical or cooperative frame lifetime. */
 	private function require_inline_box_body(type_definition $type, ast_node $site): void
 	{
 		if (!$type instanceof inline_box_type_definition) return;
 		$function = $this->owner->parent;
 		$boxed_lambda = $type === $this->boxed_transform_locals
 			|| ($this->regex_box_locals && $type === type_registry::resolve('mixed'));
-		if ($function->is_async || generator_type_definition::produces($function)
+		$cooperative_box = $function->is_async && async_task_binding::cooperative_words()
+			&& inline_box_type_definition::has_private_packed_history();
+		if (($function->is_async && !$cooperative_box) || generator_type_definition::produces($function)
 			|| ($this->enclosing_lambda !== null && !$boxed_lambda)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Inline boxed scalar storage requires a synchronous body without yields or callbacks');
 		}

@@ -447,13 +447,16 @@ final class Function_Preparation
 						default => false,
 					};
 				$cooperative_record = $cooperative_task && $parameter_type instanceof record_type_definition
-				&& $parameter_type->supports_cooperative_word_parameter();
-			if ($declaration->is_async && ($parameter->mode !== passing_mode::value
-					|| (!$parameter_type->supports_async_parameter() && !$cooperative_collection && !$cooperative_record))) {
+					&& $parameter_type->supports_cooperative_word_parameter();
+				$cooperative_box = $cooperative_task && $parameter_type instanceof inline_box_type_definition
+					&& inline_box_type_definition::has_private_packed_history();
+				if ($declaration->is_async && ($parameter->mode !== passing_mode::value
+					|| (!$parameter_type->supports_async_parameter() && !$cooperative_collection && !$cooperative_record && !$cooperative_box))) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}
 				if ($cooperative_task
-					&& ((!$cooperative_collection && !$cooperative_record && !in_array($parameter_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
+					&& ((!$cooperative_collection && !$cooperative_record && !$cooperative_box
+						&& !in_array($parameter_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 						&& !$parameter_type instanceof type_nullable_int64 && !$parameter_type instanceof type_nullable_int16
 						&& !$parameter_type instanceof type_nullable_bool_t
 						&& !$parameter_type instanceof type_nullable_float64 && !$parameter_type instanceof type_nullable_string
@@ -462,7 +465,7 @@ final class Function_Preparation
 						&& !($parameter_type instanceof enum_type_definition && $parameter_type->prepared()
 							&& in_array($parameter_type->backing(), [type_int64::instance(), type_string::instance()], true)))
 						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable int16, nullable bool, nullable float, nullable string, int- or string-backed enum, shared record, unique record, weak record, flat scalar record, scalar payload enum, vector<int>, or hash<string,int> value parameter');
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable int16, nullable bool, nullable float, nullable string, int- or string-backed enum, shared record, unique record, weak record, flat scalar record, scalar payload enum, packed mixed or dynamic, vector<int>, or hash<string,int> value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
