@@ -483,11 +483,13 @@ final readonly class generator_field_end
 /** Read a literal, a frame string or a prepared string projection. */
 final class generator_string_value
 {
+	/** PROPERTIES */
 	public private(set) ?string $bytes;
 	public private(set) ?generator_text_slot $slot;
 	public private(set) ?generator_operation $operation;
 	public private(set) bool $temporary_unique_field;
 
+	/** CONSTRUCTOR */
 	public function __construct(?string $bytes, ?generator_text_slot $slot = null, ?generator_operation $operation = null,
 		bool $temporary_unique_field = false)
 	{
@@ -497,6 +499,7 @@ final class generator_string_value
 		$this->temporary_unique_field = $temporary_unique_field;
 	}
 
+	/** METHODS */
 	/** Describe this source in a lowered cursor dump. */
 	public function describe(): string
 	{
