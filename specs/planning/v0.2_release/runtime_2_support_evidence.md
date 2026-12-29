@@ -2211,3 +2211,32 @@ new fields.
 [Original allocation replay](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/original-qualification.json)
 · [Instrumented replay](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/original-sanitized.json)
 · [Replacement rollback](/tmp/scpp-r2-e01-document-fix.IlE1X7gM/replacement-qualification.json)
+
+### E01 derived exception buffer storage on `4c8dfa291`
+
+Runtime 2 uses the existing eight-byte strong-owner Element slot for
+required and nullable derived Exception handles. Preparation selects the
+same retain and retire provider as for root handles. The source type and
+dynamic exception identity remain available through generic copies, typed
+catches and ordinary field reads. Preview storage is unaffected by the
+Runtime 2 policy gate.
+
+The original `exceptions.phs` passed through freshly staged Core Debug
+and Release with trace `[D][D!`. The original checks required and nullable
+derived slots, growth, replacement, generic return, identity, typed catches
+and marker retirement. The focused E01 replay observed 22 of 26 cases.
+The original callable and managed enum fixtures still reject in both build
+modes. Both 342-input SDK attestations were unchanged after replay. The
+Wide copy carries the exact compiler changes over the prior staged packages.
+[Installed E01 report](/tmp/scpp-r2-e01-derived-fix.vK1VYTjv/e01/report.json)
+
+LLVM verification passed all four original units in each mode. All 25
+allocation denials per mode released every tracked allocation. ASan, UBSan
+and LeakSanitizer passed success and denials 1, 12 and 25. An oversized
+`buffer<Detail,256>` was rejected and preserved the warm executable,
+manifest and LLVM before recovery. Restoring the source recovered the
+same executable and all four LLVM units in each mode and matched fresh
+builds. Republishing the manifest updated its input and inventory digests.
+[Allocation replay](/tmp/scpp-r2-e01-derived-fix.vK1VYTjv/original-qualification.json)
+· [Instrumented replay](/tmp/scpp-r2-e01-derived-fix.vK1VYTjv/original-sanitized.json)
+· [Warm and fresh replay](/tmp/scpp-r2-e01-derived-fix.vK1VYTjv/warm-qualification.json)

@@ -3159,6 +3159,15 @@ enum range lifetimes, and derived exception buffer storage. E06 and the
 original Regex and selector cases in P01 remain open.
 [Document fix and rollback evidence](runtime_2_support_evidence.md#e01-document-builder-field-copy-on-3d5632130)
 
+### E01 update at `4c8dfa291`
+
+The original derived-exception fixture now passes installed Core Debug
+and Release. E01 has 22 of 26 observed outcomes. Callable storage and
+captures and managed enum range lifetimes remain open. This Alpha review
+also owns the remaining E06 and the two original Alpha P01 fixtures. The
+sister workstream completed the separate capability audit.
+[Derived-exception fix and rollback evidence](runtime_2_support_evidence.md#e01-derived-exception-buffer-storage-on-4c8dfa291)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
