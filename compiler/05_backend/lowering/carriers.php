@@ -417,19 +417,17 @@ trait Lowered_Carriers
 		if ($operand->storage === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_word($operand, $source->nullable_present);
-			if ($type instanceof nullable_type_definition && $input === type_int64::instance() && $target === type_string::instance()
-				&& $conversion === (value_conversion::EXTRACT | value_conversion::format_int64)) {
-				$this->function->instructions[] = new lowered_string_format($out, 'int64', $word);
-				return;
-			}
+			$nullable = $type instanceof nullable_type_definition;
 			$split_sentinel = $this->split_sentinel($type);
-			if ($split_sentinel && $formatter !== null) {
+			if ($nullable && $target === type_string::instance()) {
+				$formatter ??= $payload_conversion === value_conversion::format_uint8 ? 'uint8' : null;
+			}
+			if ($formatter !== null && ($nullable || $split_sentinel)) {
 				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
 				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
 				return;
 			}
-			$nullable_scalar = $type instanceof nullable_type_definition
-				&& ($input === type_int64::instance() || self::word_scalar($input));
+			$nullable_scalar = $nullable && ($input === type_int64::instance() || self::word_scalar($input));
 			if (($split_sentinel || $nullable_scalar)
 				&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
 				$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
