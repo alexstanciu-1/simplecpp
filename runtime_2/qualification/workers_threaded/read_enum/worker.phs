@@ -1,0 +1,14 @@
+enum Reading {
+    case Missing;
+    case Measured(int);
+    case Enabled(bool);
+}
+
+function read_count(read_segment<Reading> $values): int {
+    return count($values);
+}
+
+function mark(segment<int> $values): int {
+    $values[0] = 9;
+    return $values[0];
+}

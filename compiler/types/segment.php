@@ -42,7 +42,8 @@ final class segment_type extends type_definition implements python_index_read_ty
 	public function is_caller_grant(bool $worker_pool = false): bool
 	{
 		if ($this->key === null) {
-			return self::caller_vector_element($this->element, $worker_pool) || ($worker_pool && thread_access::transferable($this->element));
+			return self::caller_vector_element($this->element, $worker_pool)
+				|| ($worker_pool && (thread_access::transferable($this->element) || $this->caller_read_enum()));
 		}
 		if (!$worker_pool || !in_array($this->key, [type_int64::instance(), type_string::instance()], true)) return false;
 		return thread_access::transferable($this->element) || self::caller_vector_element($this->element, true);
@@ -52,6 +53,20 @@ final class segment_type extends type_definition implements python_index_read_ty
 	{
 		return $element === type_int64::instance()
 			|| ($inline_records && $element instanceof record_type_definition && self::caller_record($element));
+	}
+
+	/** Borrow a scalar-only payload enum from its existing canonical vector layout. */
+	private function caller_read_enum(): bool
+	{
+		$type = $this->element;
+		if (!$this->read_only || !$type instanceof record_type_definition || !$type->declaration instanceof ast_payload_enum_declaration
+			|| !thread_access::segment_element($type) || !Element_Provider::composed_record($type)) return false;
+		foreach ($type->declaration->variants as $variant) {
+			foreach ($variant->payloads as $payload) {
+				if (!thread_access::transferable($payload->type)) return false;
+			}
+		}
+		return true;
 	}
 
 	private static function caller_record(record_type_definition $type): bool
