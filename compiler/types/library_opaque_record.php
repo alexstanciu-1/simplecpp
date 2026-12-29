@@ -59,11 +59,15 @@ final class Library_Opaque_Record
 		return $owner === 'runtime-json-document' && $name === 'json_node' ? self::JSON_NODE_HEADER : ['storage'=>self::STORAGE];
 	}
 
-	/** The installed document and indexed node have inert defaults in their verified layouts. */
+	/** Reviewed installed opaque records whose zero state owns no provider resources. */
 	public static function has_inert_inline_default(record_type_definition $type): bool
 	{
-		return $type->declaration->archive_opaque && $type->declaration->archive_owner === 'runtime-json-document'
-			&& in_array($type->name, ['json_document', 'json_node'], true);
+		if (!$type->declaration->archive_opaque) return false;
+		return match ($type->declaration->archive_owner) {
+			'runtime-json-document' => in_array($type->name, ['json_document', 'json_node'], true),
+			'runtime-process' => $type->name === 'fragment_session',
+			default => false,
+		};
 	}
 
 	/** Reconstitute private storage with no published implementation type or members. */

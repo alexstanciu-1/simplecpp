@@ -1782,13 +1782,21 @@ final class type_availability
 		return $type !== null && ($this->records[$name][0] ?? null) === $type->declaration->archive_owner ? $type : null;
 	}
 
-	/** Only the installed filesystem role can admit a cast to its canonical inline stamp. */
-	public function installed_file_stamp(): ?record_type_definition
+	/** Only reviewed installed roles can admit checked casts to their own canonical inline result payloads. */
+	public function installed_checked_inline_payload(string $name): ?record_type_definition
 	{
-		$name = Library_Inline_Record::FILE_STAMP;
-		if (($this->records[$name] ?? null) !== ['runtime-filesystem', Library_Inline_Record::FILE_STAMP_HEADER]) return null;
+		$selection = match ($name) {
+			Library_Inline_Record::FILE_STAMP => ['runtime-filesystem', Library_Inline_Record::FILE_STAMP_HEADER,
+				$this->runtime_filesystem['fs_file_stamp'][0] ?? null],
+			Library_Inline_Record::PROCESS_OUTPUT => ['runtime-process', Library_Inline_Record::PROCESS_OUTPUT_HEADER,
+				$this->runtime_process_usage['process_result'][0] ?? null],
+			default => null,
+		};
+		if ($selection === null) return null;
+		[$owner, $header, $operation] = $selection;
+		if (($this->records[$name] ?? null) !== [$owner, $header]) return null;
 		$record = $this->nominal_headers[$name]->declaration_nodes[0] ?? null;
-		$result = ($this->runtime_filesystem['fs_file_stamp'][0] ?? null)?->return_type_def();
+		$result = $operation?->return_type_def();
 		return $record instanceof ast_record_declaration && $result instanceof aggregate_result_type_definition
 			&& $result->family === 'result' && $result->payload_type === $record->definition ? $record->definition : null;
 	}

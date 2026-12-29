@@ -1090,10 +1090,7 @@ final class Authored_Roles
 			array_push($services, Runtime_Requirements::PROCESS_CHILD, 'authored-result-record');
 			$records = [
 				'process_handle'=>['storage'=>Library_Opaque_Record::STORAGE],
-				'process_output'=>['storage'=>Library_Inline_Record::MANAGED_STORAGE, 'fields'=>[
-					['stdout_text', 'string'], ['stderr_text', 'string'], ['exit_code', 'int64'],
-					['signal', 'int64'], ['timed_out', 'bool_t'], ['stopped', 'bool_t'],
-				]],
+				Library_Inline_Record::PROCESS_OUTPUT=>Library_Inline_Record::PROCESS_OUTPUT_HEADER,
 			];
 		}
 		if ($exports >= 16) {

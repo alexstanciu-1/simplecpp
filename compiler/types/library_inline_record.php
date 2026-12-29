@@ -11,6 +11,11 @@ final class Library_Inline_Record
 	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
 	public const string FILE_STAMP = 'file_stamp';
 	public const array FILE_STAMP_HEADER = ['storage'=>self::STORAGE, 'fields'=>['mtime', 'size']];
+	public const string PROCESS_OUTPUT = 'process_output';
+	public const array PROCESS_OUTPUT_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
+		['stdout_text', 'string'], ['stderr_text', 'string'], ['exit_code', 'int64'],
+		['signal', 'int64'], ['timed_out', 'bool_t'], ['stopped', 'bool_t'],
+	]];
 	public const string PROCESS_FRAGMENT = 'function_fragment';
 	public const array PROCESS_FRAGMENT_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
 		['ok', 'bool_t'], ['parameters', 'vector<string>'], ['body_start', 'int64'], ['body_end', 'int64'],
