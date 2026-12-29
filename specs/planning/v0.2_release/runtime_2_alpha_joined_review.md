@@ -2984,7 +2984,7 @@ by this change.
   partial startup retry, worker-copy and after-join allocation rollback,
   and warm recovery matching a fresh build. The worker archive was unchanged.
   The prepared overlay now accepts direct integer-word record arms in
-  restricted unions. The joined Core worker-provider stage at `75fdd6ab6`
+  restricted unions. The joined Core worker-provider stage at `765116f2a`
   matched 60 native observations, including the 24-byte union's disjoint
   updates and rollback on inactive arms and overlapping grants under both
   wait policies. Managed arms and normal profile activation remain separate

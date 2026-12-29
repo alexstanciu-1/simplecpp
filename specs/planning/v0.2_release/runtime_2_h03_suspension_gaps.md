@@ -110,7 +110,7 @@ typed staging path with `?int`. The installed qualifier covers both waits,
 real suspension, sentinel and payload states, and a suspending finalizer
 that replaces a pending exit while preserving all prior destinations.
 
-Joined `e6191cca3` delivers `result<?int>` through the existing 32-byte
+Joined `ed4e1aebf` delivers `result<?int>` through the existing 32-byte
 checked carrier. Common lowering keeps the active success or error in a
 typed frame slot and addresses its owned exception field during cancellation.
 An ordinary failed result reaches the caller as a result. An exception

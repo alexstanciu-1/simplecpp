@@ -138,3 +138,9 @@ the supplied SDK before creating output.
 
 [Core receipt](/tmp/scpp-r2-r05-75fdd-core.2iexlnwp/package/distribution.json) ·
 [Wide receipt](/tmp/scpp-r2-r05-75fdd-wide.lccjso25/package/distribution.json)
+
+After the compiler cleanup commits were joined, both profiles repeated the
+same 43-call workflow at `765116f2a`. The archive hashes are recorded in the
+new receipts alongside the exact compiler and package identities.
+[Joined Core receipt](/tmp/scpp-r2-alpha-765.2j9qh5k8/package-core/distribution.json) ·
+[Joined Wide receipt](/tmp/scpp-r2-alpha-765.2j9qh5k8/package-wide/distribution.json)
