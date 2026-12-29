@@ -9,7 +9,7 @@ from check import FIXTURE, run
 
 ROOT = FIXTURE.parents[2]
 sys.path.insert(0, str(ROOT / 'compiler/tests'))
-from mt_segments_native import MAIN, MIXED_BATCH, sources_for
+from mt_segments_native import EXPECTED, MAIN, MIXED_BATCH, sources_for
 
 CASES = (
     ('parallel_segments', 47),
@@ -17,10 +17,14 @@ CASES = (
     ('point_relay', 1),
 )
 PROFILES = (('debug', []), ('release', ['--release']))
+PADDING = (
+    (0, b'012|ababaX|Xababa|abXaba|Xababa|X   |61005800610061|unchanged|', b''),
+    (1, b'prior', b'str_pad(): Argument #3 ($pad_string) must not be empty\n'),
+    (1, b'prior', b'str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH\n'),
+)
 
 
 def fixture(app, name):
-    app.mkdir()
     if name == 'point_relay':
         # Keep the published Point worker, its caller and relay unchanged.
         point_setup = MAIN.split('$out = dispatch', 1)[0]
@@ -31,16 +35,19 @@ def fixture(app, name):
             'worker.phs': relay,
             'point.phs': sources_for('php')['point.phs'],
         }
-        for filename, contents in sources.items():
-            (app / filename).write_text(contents)
     else:
         directory = ROOT / 'compiler/tests/fixtures/lowered_ir' / name
-        sources = sorted(source.name for source in directory.glob('*.phs'))
-        for filename in sources:
-            shutil.copyfile(directory / filename, app / filename)
+        sources = {source.name: source.read_text() for source in sorted(directory.glob('*.phs'))}
+    return write_fixture(app, sources)
+
+
+def write_fixture(app, sources):
+    app.mkdir()
+    for filename, contents in sources.items():
+        (app / filename).write_text(contents)
     manifest = app / 'module.json'
     manifest.write_text(json.dumps({
-        'name': name, 'entry': 'main.phs', 'sources': list(sources), 'general_api': True,
+        'name': app.name, 'entry': 'main.phs', 'sources': list(sources), 'general_api': True,
         'dependencies': {'runtime': {'modules': ['numeric']}},
     }))
     return manifest
@@ -74,12 +81,39 @@ def transcript(program, arguments, wait):
     return result.returncode, result.stdout, result.stderr
 
 
-def qualify(stage, work, checkout, archive, clang):
+def point_padding_parity(sdk, work, checkout, archive, clang, pin):
+    point = work / 'point_workers'
+    point_manifest = write_fixture(point, sources_for('php'))
+    point_native = native_build(checkout, archive, clang, point_manifest, work / 'native-point')
+    padding = work / 'padding'
+    padding_manifest = write_fixture(padding, {'main.phs': (FIXTURE / 'padding_compat.phs').read_text()})
+    padding_native = native_build(checkout, archive, clang, padding_manifest, work / 'native-padding')
+
+    for mode, flags in PROFILES:
+        point_program = installed_build(sdk, point, pin, mode, flags)
+        for wait in ('active', 'sleep'):
+            expected = transcript(point_native, [], wait)
+            actual = transcript(point_program, [], wait)
+            assert actual == expected == (0, EXPECTED, b''), (mode, wait, expected, actual)
+        padding_program = installed_build(sdk, padding, pin, mode, flags)
+        for count, published in enumerate(PADDING):
+            arguments = ['arg'] * count
+            expected = transcript(padding_native, arguments, 'sleep')
+            actual = transcript(padding_program, arguments, 'sleep')
+            assert actual == expected == published, (mode, count, published, expected, actual)
+    print(f'Point and PHP padding match native in both profiles with worker provider {pin}.')
+
+
+def qualify(stage, work, checkout, archive, clang, point_padding=False):
     work.mkdir(parents=True)
     sdk = Path(shutil.copytree(stage, work / 'relocated worker SDK', symlinks=True))
     run(['php8.5', sdk / 'publish_text.php'])
     pin = run(['php8.5', sdk / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
     (sdk / 'workers').rename(work / 'detached worker sources')
+
+    if point_padding:
+        point_padding_parity(sdk, work, checkout, archive, clang, pin)
+        return
 
     comparisons = 0
     for name, count in CASES:
@@ -110,6 +144,7 @@ if __name__ == '__main__':
     parser.add_argument('--native-checkout', type=Path, default=ROOT)
     parser.add_argument('--native-archive', type=Path, required=True)
     parser.add_argument('--clang', default='clang++')
+    parser.add_argument('--point-padding', action='store_true', help='Compare the full Point and PHP padding cases')
     args = parser.parse_args()
     qualify(args.stage.resolve(), args.work.resolve(), args.native_checkout.resolve(),
-            args.native_archive.resolve(), args.clang)
+            args.native_archive.resolve(), args.clang, args.point_padding)

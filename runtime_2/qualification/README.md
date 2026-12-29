@@ -78,6 +78,16 @@ python3 -B "$q/workers_threaded/check_record_parity.py" "$stage" "$work/record-p
   --native-checkout "$native_checkout" --native-archive "$native_checkout/build/clang/libscpp_runtime.a"
 ```
 
+Use the same qualifier with `--point-padding` to build the full published
+Point harness with both worker wait policies. It also checks the PHP padding
+constants, all three argument counts, binary fill, and the exact diagnostics
+and preserved destination for invalid padding in both installed profiles.
+
+```bash
+python3 -B "$q/workers_threaded/check_record_parity.py" "$stage" "$work/point-padding" \
+  --native-checkout "$native_checkout" --native-archive "$native_checkout/build/clang/libscpp_runtime.a" --point-padding
+```
+
 Run the isolated sparse storage check with a fresh stage and canonical text
 published. The check prepares the existing `SparseProbe` provider body with
 private linkage, exercises tombstone traversal, reuse, checked reads, copy and

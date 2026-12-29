@@ -1,0 +1,22 @@
+if (cli_argc() === 1) {
+    echo STR_PAD_LEFT, STR_PAD_RIGHT, STR_PAD_BOTH, "|";
+    echo str_pad("X", 6, "ab", STR_PAD_LEFT), "|";
+    echo str_pad("X", 6, "ab", STR_PAD_RIGHT), "|";
+    echo str_pad("X", 6, "ab", STR_PAD_BOTH), "|";
+    echo str_pad("X", 6, "ab"), "|", str_pad("X", 4), "|";
+    echo bin2hex(str_pad("X\0", 7, "a\0", STR_PAD_BOTH)), "|";
+    echo str_pad("unchanged", 2, "!"), "|";
+    return 0;
+}
+
+$out = "prior";
+try {
+    if (cli_argc() === 2) {
+        $out = str_pad("long", 1, "", STR_PAD_LEFT);
+    } else {
+        $out = str_pad("long", 1, ".", STR_PAD_BOTH + 1);
+    }
+} finally {
+    echo $out;
+}
+return 0;
