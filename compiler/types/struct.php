@@ -604,16 +604,17 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->result_transport = $this->prepare_result_transport();
 	}
 
-	/** The compact word-vector payload can be acquired, staged, replaced and retired in an inline record. */
+	/** The compact scalar-vector payload can be acquired, staged, replaced and retired in an inline record. */
 	private function prepare_result_transport(): ?source_result_transport
 	{
 		$origin = $this->application?->origin;
 		if ($origin?->standard_family !== 'vector' || $origin->root()->type_availability->source_collection !== 'vector'
 			|| !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
 			|| !$this->supports_carrier_storage() || !$this->supports_value_copy() || !Value_Storage::can_replace($this->storage)) return null;
-		$element = type_registry::integer();
+		$element = $this->application->arguments[0];
 		$fields = $this->declaration->fields;
-		if ($this->application->arguments !== [$element] || count($fields) !== 1) return null;
+		if (!in_array($element, [type_registry::integer(), type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)
+			|| count($fields) !== 1) return null;
 		$owner = reset($fields)->storage_type();
 		return $owner instanceof buffer_type_definition && $owner->element_type === $element && !$owner->wide && $owner->inline === 0
 			? source_result_transport::compact_record : null;

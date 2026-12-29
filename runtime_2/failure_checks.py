@@ -134,9 +134,10 @@ yes:
     checked_owner_results(case,verify_ir,inject,work,module,build)
     unique_results(case,verify_ir,inject,work,module,build)
     checked_vector_string_results(case,verify_ir,inject,work,module)
-    from result_checks import checked_vector_int_results, sentinel_vector_int_results
+    from result_checks import checked_vector_int_results, compact_scalar_vector_results, sentinel_vector_int_results
     checked_vector_int_results(case, verify_ir, inject, work, module, build)
     sentinel_vector_int_results(case, verify_ir, inject, work, module, build)
+    compact_scalar_vector_results(case, verify_ir, inject, work, module, build)
     sentinel_vector_string_results(case,work,module)
     nullable_record_sentinels(case,work,module)
     false_inline_record_sentinels(case,work,module)

@@ -801,8 +801,8 @@ try { take($existing)=$stored; }
 finally { echo "K",count($existing),"|",$existing[0]; }
 ''', out='SF4K3|0')
         verify_ir('authored_vector_int_acquire', 1, 'SF4K1|42', 'allocation_failed\n', lambda ir: inject(ir, 1))
-        build('function unsupported():result<vector<byte>> {return false;}',
-              reject='Unavailable runtime specialization: result<vector<byte>>')
+        build('struct Row { public int $id; } function unsupported():result<vector<Row>> {return false;}',
+              reject='Unavailable runtime specialization: result<vector<Row>>')
         for declaration in (
             'async function unsupported():result<vector<int>> {}',
             'function unsupported(result<vector<int>> $value):void {}',
@@ -891,6 +891,67 @@ finally {echo "K",$existing[0];}
         module.update(original_module)
         config.write_bytes(original_config)
         source.unlink()
+
+def compact_scalar_vector_results(case, verify_ir, inject, work, module, build):
+    import json
+    config = work / 'config.json'
+    original_config = config.read_bytes()
+    source = work / 'app/compact_scalar_vector_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
+    try:
+        for scalar, value, replacement in (('byte', '(byte)255', '(byte)1'), ('bool', 'false', 'true'), ('float', '2.5', '7.25')):
+            for protocol, failure, check_alternate in (
+                ('result', 'new Exception("declined")', ''),
+                ('result_or_false', 'false_sentinel', ' || $miss !== false'),
+                ('result_or_bool', 'true_sentinel', ' || $miss !== true || select_scalar_vector(-2) !== false'),
+            ):
+                signature = f'{protocol}<vector<{scalar}>>'
+                alternate = '    if ($state < -1) return false_sentinel;\n' if protocol == 'result_or_bool' else ''
+                source.write_text(f'''function select_scalar_vector(int $state):{signature} {{
+{alternate}    if ($state < 0) return {failure};
+    $values vector<{scalar}>;
+    if ($state > 0) $values=[{value}];
+    return move($values);
+}}
+function relay_scalar_vector(int $state, int $divisor):{signature} {{
+    try {{return select_scalar_vector($state);}}
+    finally {{echo 'F', 8/$divisor;}}
+}}
+''')
+                name = f'compact_vector_{scalar}_{protocol}'
+                prior = f'$prior vector<{scalar}> = [{replacement}];'
+                case(name, prior + f'''
+$miss {signature} = select_scalar_vector(-1);
+if (is_success($miss){check_alternate}) return 1;
+if (take($prior)=$miss) return 2;
+if ($prior[0] !== {replacement}) return 3;
+if (!(take($prior)=select_scalar_vector(0))) return 4;
+if (count($prior) !== 0) return 5;
+$r {signature} = relay_scalar_vector(1,2);
+if (!(take($first)=$r)) return 6;
+if (!(take($second)=$r)) return 7;
+$first[0] = {replacement};
+if ($second[0] !== {value}) return 8;
+echo 'ok';
+''', out='F4ok')
+                retained = f"finally {{ echo 'K', $prior[0] === {replacement}; }}"
+                case(name + '_cancel', prior + 'try { take($prior)=relay_scalar_vector(1,0); }' + retained,
+                     1, 'FKtrue', 'division_by_zero\n')
+                case(name + '_acquire', prior + '$stored=relay_scalar_vector(1,2);try { take($prior)=$stored; }' + retained,
+                     out='F4Kfalse')
+                verify_ir(name + '_acquire', 1, 'F4Ktrue', 'allocation_failed\n', lambda ir: inject(ir, 1))
+        for scalar in ('byte', 'bool', 'float'):
+            signature = f'result<vector<{scalar}>>'
+            build(f'function unsupported({signature} $value):void {{}}',
+                  reject=f'Unavailable runtime specialization: {signature}')
+    finally:
+        module.clear()
+        module.update(original_module)
+        config.write_bytes(original_config)
+        source.unlink()
+
 
 def sentinel_vector_string_results(case, work, module):
     import json
