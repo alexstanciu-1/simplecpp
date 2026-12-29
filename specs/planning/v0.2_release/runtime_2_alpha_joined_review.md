@@ -3023,10 +3023,12 @@ by this change.
   `a6d05c4b0`. Joined P01 and G03/G04 adapters now run focused subsets.
   The focused replay at `b79e7a0e0` matches the verified preview for
   `flow_guard` in both installed Wide modes. `selector_model` still
-  requires memberwise transfer, and `regex_tables` still rejects the
-  closure service. The latter case still needs a Regex-enabled preview
-  capture. At the same pin E01 passed 18 of 26 and E06 passed 8 of 10
-  observations. [Current focused evidence](runtime_2_support_evidence.md#focused-freeze-gate-refresh-at-b79e7a0e0)
+  requires memberwise transfer. For `regex_tables`, the Regex-enabled
+  Preview rebuilt from `e826418d3` supplies four verified traces. Both
+  installed Wide builds at `5ac366ccd` reject its owned callback.
+  At `b79e7a0e0` E01 passed 18 of 26 and E06 passed 8 of 10
+  observations. [Core and focused Wide evidence](runtime_2_support_evidence.md#focused-freeze-gate-refresh-at-b79e7a0e0)
+  · [Paired Regex report](/tmp/scpp-r2-key-argument-joined.cAnjLnAC/p01-regex-paired/report.json)
   The original G03
   `methods/same/plus/int8` case now passes both modes on that pin. The full
   G03/G04 evidence remains open. The installed Core replay at `246204393`
