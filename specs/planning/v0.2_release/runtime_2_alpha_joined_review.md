@@ -4290,14 +4290,18 @@ P01 passed all 353 observations on the `b6ebe7b62` archives. All 290
 Debug and Release observations for the 145 original fixtures matched the
 verified Preview corpus, up from 228 on `9044e2864`. Its 63 other
 observations passed, including the hosted Curl, MariaDB and FastCGI
-cases in both modes and the Wide desktop witness. The terminal run also
-passed both E01 and E06 lifecycle gates and the installed frontend
-isolation check. The original controller status remains 1 with the two
+cases in both modes and the Wide desktop witness. The terminal report
+records 16 passed rows, two failed rows and one partial row. E01 passed
+all 26 original instrumented mode observations with 1,800 allocation
+denials and 20 targeted copy denials. E06 passed all five instrumented
+witnesses in both modes. Installed frontend isolation passed. The
+original controller status remains 1 with the two
 initial G01/G02 oracle failures, the retained Wide accounting failures,
 and G03's open projection reconciliation. The original terminal report
 SHA-256 is `ef0aef9a6d79bd964860fbf78d5b947336f2e0565cdaf8e40fbf721ba0bbe873`.
 [P01 aggregate and hosted statuses](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/p01-aggregate.txt)
-· [Original terminal status](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/live-monitor.log)
+· [Original sealed report](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/terminal/installed-evidence/full-support/report.json)
+· [E01 qualification](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/terminal/installed-evidence/e01-lifecycle/report.json)
 
 ### Pruned weak-key review archives
 
