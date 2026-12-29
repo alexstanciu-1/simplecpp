@@ -168,6 +168,7 @@ try {
 	$authored_results = [];
 	foreach ([
 		'result<nullable<int64>>' => 'authored-result-nullable-int',
+		'result<nullable<uint8>>' => 'authored-result-nullable-int',
 		'result<nullable<bool_t>>' => 'authored-result-nullable-bool',
 		'result<nullable<float64>>' => 'authored-result-nullable-float',
 		'result<nullable<string>>' => 'authored-result-nullable-string',
