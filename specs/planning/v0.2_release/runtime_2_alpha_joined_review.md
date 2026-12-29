@@ -3514,6 +3514,33 @@ consumer observations with unchanged stages.
 [Managed return output](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-managed-result.log)
 · [E06 and G05 report](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-ownership/report.json)
 
+### Installed and distribution checks at `b2a0195bf`
+
+| Gate | Exact-pin evidence |
+| --- | --- |
+| R01/R02 | The disposable Core and Wide launches each passed 56 promotion and rollback commands across Debug and Release, including a shared-output control. Six additional warm denials per profile kept the existing artifacts intact while the private registry was withheld. Restoring it recovered both selections and their prior artifacts. [Core rollback](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-switch-core/warm-rejection.json) · [Wide rollback](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-switch-wide/warm-rejection.json) |
+| R04 | All eight installed H03 observations and both optional lifecycle paths passed. Worker startup retry, worker reuse, active and sleep waits, and exactly-once joins matched the earlier native evidence. The cooperative cleanup and wait outputs matched too. The ten E06 instrumented executions also passed with default LeakSanitizer and unchanged stages and detached package. [H03 report](/tmp/scpp-r2-b2a-h03.qdZy8FOL/h03/report.json) · [E06 large-value evidence](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-lsan-physical_large/report.json) |
+| R05 | Both checksummed Core and Wide archives reproduced byte-for-byte, and a damaged copy was rejected. Fresh WSL extractions in paths with spaces passed public version, check, build and run. The two retained frontends reused incremental inputs and stopping Core left Wide running. These focused results also verified the packaged notices and immutable inputs. [Archive checksums](/tmp/scpp-r2-r05-b2a.zsg2jPpo/handoff/simplecpp-runtime2-sdk-linux-x86_64-b2a0195bf.SHA256SUMS) · [Extracted receipt](/tmp/scpp-r2-r05-b2a.zsg2jPpo/receiver.json) · [Retained frontend](/tmp/scpp-r2-r05-b2a.zsg2jPpo/frontend.json) |
+| RT1 | Both SDKs attest all 342 compiler input files. Exactly three compiler files changed from `0ae4d6a1a`. The catalog, verified archive bytes, generated inputs and all resolved system companion files matched the preceding pin in the same isolated dependency view. The installed required-owner client and the unused JSON grant control both linked only LLVM application units and extracted no provider members. [Inventory comparison](/tmp/scpp-r2-rt1-combined.3vHxh2xB/comparison.json) · [LLVM link witnesses](/tmp/scpp-r2-rt1-combined.3vHxh2xB/paired/link-report.json) |
+
+### Open G03 shared callback invocation
+
+The stopped dev002 `0ae4d6a1a` run retained 1,466 complete G03 mode
+observations. The sole failing case was `basic/callback/three` in
+both modes. The failed compilation identified LLVM 2's missing
+`lowered_callback_invoke` emission. Exact Wide `b2a0195bf` also
+fails this original individual case and its original grouped program
+in Debug and Release. Typed synchronous callback input, result and
+failure transport belong to the existing shared generic contract.
+[Exact callback report](/tmp/scpp-r2-b2a0-dev002.sBQuLLYC/callback-control/report.json)
+
+Dev002 started an exclusive `b2a0195bf` run with the three-job
+runner and an unfiltered installed replay queued after the clean
+default build. The transferred Core and Wide archives passed their
+checksums. The fresh output and runner receipts remain tied to this
+product. Timing and promotion remain held pending full support
+qualification and callback coverage.
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
