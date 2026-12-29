@@ -11,7 +11,8 @@
         "batch_row.phs",
         "boxed_rows.phs",
         "boxed_retained.phs",
-        "boxed_execute.phs"
+        "boxed_execute.phs",
+        "boxed_stream.phs"
     ],
     "general_api": true
 }

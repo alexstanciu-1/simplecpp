@@ -48,6 +48,7 @@ final class Runtime_Requirements
 		'index'=>['typed cursor slot outside projection', 309],
 		'kind'=>['typed cursor slot has wrong type or is null', 310],
 		'locale'=>['cannot create numeric locale', 311],
+		'advance'=>['wrong cursor advance operation', 312],
 	];
 
 	/** PROPERTIES */

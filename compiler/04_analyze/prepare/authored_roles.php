@@ -879,7 +879,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 mysqli exports');
 		$records = ['mysqli'=>['storage'=>Library_Opaque_Record::STORAGE], 'mysqli_result'=>['storage'=>Library_Opaque_Record::STORAGE]];
 		$count = count($package->exports);
-		$mixed_slots = in_array($count, [61, 62], true) && inline_box_type_definition::has_private_packed_history();
+		$mixed_slots = in_array($count, [61, 62, 64], true) && inline_box_type_definition::has_private_packed_history();
 		$boxed_rows = $mixed_slots || (in_array($count, [59, 60], true) && inline_box_type_definition::has_private_materialized());
 		if ($count >= 35) $records['mysqli_stmt'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($count >= 28) $records[Library_Inline_Record::MYSQLI_STATUS] = Library_Inline_Record::MYSQLI_STATUS_HEADER;
@@ -943,7 +943,7 @@ final class Authored_Roles
 				'db_stmt_insert_id'=>[[$stmt], ['stmt'], $word, 1],
 				'db_stmt_affected_rows'=>[[$stmt], ['stmt'], $word, 1],
 			];
-			if ($count === 62) $operations['db_execute'] = [[$stmt, $text, library_value::dynamic_box->canonical(true)],
+			if ($count >= 62) $operations['db_execute'] = [[$stmt, $text, library_value::dynamic_box->canonical(true)],
 				['stmt', 'types', 'values'], type_bool::instance(), 3];
 			if ($count >= 36) $operations['db_statement_get_result'] = [[$stmt], ['stmt'],
 				aggregate_result_type_definition::of('result_or_false', $rows), 1];
@@ -964,7 +964,9 @@ final class Authored_Roles
 					'db_cursor_errno'=>[[$cursor], ['cursor'], $word, 1],
 					'db_cursor_error'=>[[$cursor], ['cursor'], $text, 1],
 				];
-				if ($count >= 47) $operations['db_open_typed_cursor'] = [[$db, $text, $layout], ['db', 'sql', 'layout'],
+				if ($count === 64) $operations['db_statement_open_cursor'] = [[$stmt], ['stmt'],
+				aggregate_result_type_definition::of('result_or_false', $cursor), 1];
+			if ($count >= 47) $operations['db_open_typed_cursor'] = [[$db, $text, $layout], ['db', 'sql', 'layout'],
 					aggregate_result_type_definition::of('result_or_false', $cursor), 7];
 			}
 		}
@@ -988,6 +990,14 @@ final class Authored_Roles
 			$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $reads,
 				receiver_method: true, retains_receiver: false, required_module: 'runtime-mysqli', synchronous_reader: true);
 			$bindings[$name] = [$source, [count($inputs)=>$export]];
+		}
+		if ($count === 64) {
+			$inputs = [$cursor, type_dynamic::instance()];
+			$export = self::verified_export($package, 'db_cursor_next', $inputs, ['cursor', 'row'], $word, 1, $invalid, writes: 2);
+			$source = new runtime_function('db_cursor_next', $inputs, $word, $export->symbol, '',
+				reference_mask: 2, const_reference_mask: 1, receiver_method: true, retains_receiver: false,
+				required_module: 'runtime-mysqli', synchronous_reader: true);
+			$bindings['db_cursor_next'] = [$source, [2=>$export]];
 		}
 		if ($count >= 48) {
 			if (!in_array(mysqli_retained_binding::SERVICE, $package->services ?? [], true)) throw $invalid;

@@ -282,7 +282,7 @@ IR;
 			'mysqli.stmt_reader_type', 'mysqli.stmt_reader_null', 'mysqli.stmt_reader_real_bits', 'mysqli.buffered_type' => [['int', 'int'], 'i64'],
 			'mysqli.buffered_bytes' => [['int', 'int', 'int', 'int_ref'], 'string'],
 			'mysqli.buffered_classify' => [['int', 'string', 'int_ref'], 'i64'],
-			'mysqli.stmt_reader' => [['int', 'int_ref'], 'i64'],
+			'mysqli.stmt_reader', 'mysqli.stmt_stream_reader' => [['int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string', 'mysqli.direct_string', 'mysqli.buffered_name' => [['int', 'int'], 'string'],
 			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.bound_execute',
 			'mysqli.batch_column_new', 'mysqli.batch_array_size' => [['int', 'int'], 'i64'],
@@ -365,7 +365,7 @@ IR;
 				. "  store i64 $id.result, ptr " . self::operand($output) . "\n";
 		}
 		$text .= "  $id.result = $call";
-		if ($step->operation === 'mysqli.stmt_reader' || $step->operation === 'mysqli.stmt_typed_reader') {
+		if (in_array($step->operation, ['mysqli.stmt_reader', 'mysqli.stmt_stream_reader', 'mysqli.stmt_typed_reader'], true)) {
 			$diagnostic = $step->arguments[array_key_last($step->arguments)]->value;
 			$text .= $this->mysqli_reader_allocation($id, $diagnostic);
 		}

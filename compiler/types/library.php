@@ -670,6 +670,9 @@ final class library_function extends runtime_function
 	{
 		$fn = $parameter->parent;
 		if ($parameter->mode === passing_mode::reference && $fn instanceof ast_function_declaration
+			&& self::mysqli_cursor_row_slot($owner, $fn->name(), 1, $runtime_2)
+			&& ($fn->parameters[1] ?? null) === $parameter && $parameter->type_def() === type_dynamic::instance()) return 'dynamic';
+		if ($parameter->mode === passing_mode::reference && $fn instanceof ast_function_declaration
 			&& Library_Inline_Record::json_parse_output($owner, $fn->name(), 1, $runtime_2)
 			&& ($fn->parameters[1] ?? null) === $parameter
 			&& Library_Inline_Record::json_parse_diagnostic($parameter->type_def()) !== null) return 'nullable<json_parse_error>';
@@ -843,6 +846,8 @@ final class library_function extends runtime_function
 			if ($type === null && $callback !== null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === $callback) {
 				$type = Library_Regex_Callback::installed($callback, $nominal);
 			}
+			if ($type === null && $opaque_abi && $mode === passing_mode::reference && ($slot['type'] ?? null) === 'dynamic'
+				&& self::mysqli_cursor_row_slot($module, $key, $index, $runtime_2)) $type = type_dynamic::instance();
 			if ($type === null && $opaque_abi && $mode === passing_mode::reference && ($slot['type'] ?? null) === 'nullable<json_parse_error>'
 				&& Library_Inline_Record::json_parse_output($module, $key, $index, $runtime_2)) {
 				$diagnostic = $nominal[Library_Inline_Record::JSON_PARSE_ERROR] ?? null;
@@ -873,6 +878,9 @@ final class library_function extends runtime_function
 		if ($result === library_value::floating && (!$has_opaque || array_keys($labels) !== ['cursor', 'index']
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('mysqli_cursor', $nominal), type_int64::instance()])) throw $invalid;
+		if (self::mysqli_cursor_row_slot($module, $key, 1, $runtime_2) && (!$has_opaque || $result !== library_value::word
+			|| array_keys($labels) !== ['cursor', 'row'] || $modes !== [passing_mode::readonly_reference, passing_mode::reference]
+			|| $parameters !== [Library_Opaque_Record::installed_type('mysqli_cursor', $nominal), type_dynamic::instance()])) throw $invalid;
 		if (self::mysqli_batch_float_slot($module, $key, 1, $runtime_2) && (!$has_opaque || $result !== library_value::boolean
 			|| array_keys($labels) !== ['batch', 'values'] || $modes !== [passing_mode::readonly_reference, passing_mode::readonly_reference]
 			|| $parameters !== [Library_Opaque_Record::installed_type('mysqli_batch', $nominal),
@@ -1012,6 +1020,13 @@ final class library_function extends runtime_function
 				&& $modes === [passing_mode::readonly_reference, passing_mode::value],
 			default => false,
 		};
+	}
+
+	/** Only the installed streaming cursor publishes a writable dynamic output. */
+	private static function mysqli_cursor_row_slot(?string $module, string $key, int $slot, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-mysqli' && $key === 'db_cursor_next' && $slot === 1
+			&& inline_box_type_definition::has_private_packed_history();
 	}
 
 	/** The batch float column is the qualified readonly float-vector archive input. */

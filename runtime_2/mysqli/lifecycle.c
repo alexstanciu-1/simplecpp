@@ -175,12 +175,12 @@ static struct scpp_mysqli_prepared_reader *new_prepared_reader(
     return reader;
 }
 
-int64_t scpp_mysqli_stmt_reader(int64_t token, int64_t *diagnostic) {
+static int64_t open_metadata_reader(int64_t token, int64_t *diagnostic, bool buffered) {
     MYSQL_STMT *stmt = statement(token);
     *diagnostic = 1;
     MYSQL_RES *meta = mysql_stmt_result_metadata(stmt);
     if (!meta) return 0;
-    if (mysql_stmt_store_result(stmt)) {
+    if (buffered && mysql_stmt_store_result(stmt)) {
         mysql_free_result(meta);
         return 0;
     }
@@ -211,6 +211,14 @@ int64_t scpp_mysqli_stmt_reader(int64_t token, int64_t *diagnostic) {
     }
     *diagnostic = 0;
     return (int64_t)(uintptr_t)reader;
+}
+
+int64_t scpp_mysqli_stmt_reader(int64_t token, int64_t *diagnostic) {
+    return open_metadata_reader(token, diagnostic, true);
+}
+
+int64_t scpp_mysqli_stmt_stream_reader(int64_t token, int64_t *diagnostic) {
+    return open_metadata_reader(token, diagnostic, false);
 }
 
 void scpp_mysqli_stmt_reader_close(int64_t token) { release_prepared_reader(prepared_reader(token)); }

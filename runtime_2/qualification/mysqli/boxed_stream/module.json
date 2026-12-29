@@ -1,0 +1,1 @@
+{"name":"mysqli_boxed_stream","sources":["main.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["mysqli"]}}}

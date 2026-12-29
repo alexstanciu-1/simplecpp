@@ -872,6 +872,7 @@ final class type_availability
 			'stmt_affected_rows'=>[[$word], $word, 0, 0],
 			'stmt_field_count'=>[[$word], $word, 0, 0],
 			'stmt_reader'=>[[$word, $word], $word, 0, 2],
+			'stmt_stream_reader'=>[[$word, $word], $word, 0, 2],
 			'stmt_reader_close'=>[[$word], type_void::instance(), 0, 0],
 			'stmt_reader_width'=>[[$word], $word, 0, 0],
 			'stmt_reader_next'=>[[$word], $word, 0, 0],
@@ -981,7 +982,7 @@ final class type_availability
 		$operation = match ($type->name) {
 			'mysqli_stmt' => match ($surface) {
 				'method' => match ($name) {
-					'execute', 'close', 'get_result', 'open_typed_cursor' => 'db_statement_' . $name,
+					'execute', 'close', 'get_result', 'open_typed_cursor', 'open_cursor' => 'db_statement_' . $name,
 					'execute_batch', 'execute_batch_row' => 'db_' . $name,
 					default => null,
 				},
@@ -994,7 +995,7 @@ final class type_availability
 			},
 			'mysqli_cursor' => match ($surface) {
 				'method' => match ($name) {
-					'advance', 'is_null', 'get_int', 'get_float', 'get_string', 'close' => 'db_cursor_' . $name,
+					'advance', 'next', 'is_null', 'get_int', 'get_float', 'get_string', 'close' => 'db_cursor_' . $name,
 					default => null,
 				},
 				'field' => match ($name) {
