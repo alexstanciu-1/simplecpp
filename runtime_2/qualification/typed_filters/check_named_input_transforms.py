@@ -152,10 +152,7 @@ def verify(sdk, work):
     compiled = run('clang', '-shared', '-fPIC', '-std=c17', '-Wall', '-Wextra', '-Werror',
                    HERE.parent / 'authored_scheduler/vector_inputs/allocation.c', '-o', probe)
     assert compiled.returncode == 0, compiled
-    plain = 'data struct Row { public int $n; } $v vector<Row> = [["n"=>1]]; '
     managed = 'data struct Row { public string $text; } $v vector<Row> = [["text"=>"owned"]]; '
-    reject(sdk, work / 'closed-record', plain + 'sequence_filter($v, fn(Row $row):bool => true);',
-           b'sequence_filter requires a canonical scalar vector or hash')
     reject(sdk, work / 'managed-record', managed + 'function keep(Row $row):bool { return true; } sequence_filter($v, keep(...));',
            b'sequence_filter requires a canonical scalar vector or hash')
     reject(sdk, work / 'integer-keyed-owners', 'class Item { public int $n; } '

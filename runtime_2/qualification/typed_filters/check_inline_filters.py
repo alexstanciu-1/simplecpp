@@ -107,9 +107,9 @@ def verify_denials(sdk, work):
            'class Node {public int $n = 1;} $items hash<Node,string> = ["key"=>new Node()]; '
            'keyed_filter($items,fn(Node $node):bool => $node->n>0);',
            b'keyed_filter requires a canonical scalar vector or hash')
-    reject(sdk, work / 'flat-record',
-           'data struct Row {public int $n;} $items vector<Row> = [["n"=>1]]; '
-           'sequence_filter($items,fn(Row $row):bool => $row->n>0);', sequence)
+    reject(sdk, work / 'escaping-borrow',
+           '$visits=0; $filter function<bool()> = function() use (&$visits):bool { $visits += 1; return $visits > 0; };',
+           b'Owned callable cannot erase a borrowed environment')
     reject(sdk, work / 'nullable-int',
            '$items vector<?int> = [null]; sequence_filter($items,fn(?int $word):bool => isset($word));', sequence)
     reject(sdk, work / 'implicit-receiver',

@@ -24,6 +24,13 @@ function record_filter():int {
     $input = record_input();
     $dense = sequence_filter($input, keep_record(...));
     if (count($dense) !== 2 || $dense[0]->n !== 2 || !$dense[0]->keep || $dense[1]->n !== 7 || $input[0]->n !== 2) return 2;
+    $visits int = 0;
+    $seen = sequence_filter($input, function(FilterRow $row) use (&$visits):bool {
+        $visits += 1;
+        return $row->keep;
+    });
+    if ($visits !== 3 || count($seen) !== 2 || $seen[1]->n !== 7) return 6;
+    if (count(sequence_filter($input, fn(FilterRow $row):bool => $row->keep)) !== 2) return 7;
     echo 'record dense|';
     $other = collection_filter($input, keep_record(...));
     $other[0] = ['n'=>42, 'keep'=>false];

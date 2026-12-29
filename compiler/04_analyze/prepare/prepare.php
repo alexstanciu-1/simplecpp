@@ -6043,7 +6043,7 @@ final class Preparation
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
-		$named_dense = $named_keyed = $dense_record_map = $named_int_map_input = $inline_filter_input = false;
+		$named_dense = $named_keyed = $dense_record_map = $named_int_map_input = $inline_filter_input = $lexical_record_filter = false;
 		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
@@ -6055,10 +6055,15 @@ final class Preparation
 				runtime_factory::sequence_map, runtime_factory::collection_map], true);
 			$named_keyed = $named && $standard === 'hash' && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::keyed_filter, runtime_factory::collection_map, runtime_factory::keyed_map], true);
-			$inline_filter = $filter && $callback instanceof ast_lambda_expression && $callback->captures === []
+			$lexical_filter = $filter && $callback instanceof ast_lambda_expression
 				&& !$callback->explicit_receiver && !generator_type_definition::produces($this->owner->parent);
+			$inline_filter = $lexical_filter && $callback->captures === [];
 			$inline_dense = $inline_filter && $standard === 'vector'
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
+			$lexical_record_filter = $lexical_filter && $standard === 'vector'
+				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true)
+				&& self::runtime_scalar_transform_record($element)
+				&& !($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
 			$inline_keyed = $inline_filter && $standard === 'hash'
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::keyed_filter], true);
 			$identity_key = ($named_keyed || $inline_keyed) && $key !== null && self::runtime_required_class_transform_element($key)
@@ -6068,7 +6073,7 @@ final class Preparation
 			$qualified_input = ($named_dense && (self::runtime_dense_transform_element($element)
 					|| ($filter && self::runtime_scalar_transform_record($element))))
 				|| ($named_keyed && $key === type_string::instance() && self::runtime_required_class_transform_element($element))
-				|| $inline_filter_input;
+				|| $inline_filter_input || $lexical_record_filter;
 			$named_int_map_input = !$filter && ($qualified_input || $identity_key);
 			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
 				|| (!$identity_key && $key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
@@ -6130,6 +6135,12 @@ final class Preparation
 		if ($type instanceof lambda_type_definition) {
 			if ($inline_filter_input && $type->borrows_receiver) {
 				throw new diagnostic($callback->source(), $callback->byte_start(), 'This collection filter requires a capture-free predicate in Runtime 2');
+			}
+			// Direct record predicates use the caller's lexical word and borrowed owner slots.
+			if ($lexical_record_filter && ($type->borrows_receiver || !array_all($callback->captures,
+				static fn(ast_closure_capture $capture): bool => $capture->type_def() === type_int64::instance()
+					|| ($capture->by_reference && $capture->type_def() instanceof shared_record_type_definition)))) {
+				throw new diagnostic($callback->source(), $callback->byte_start(), 'Unsupported lexical capture in this record filter');
 			}
 			$lambda = $callback instanceof ast_name_expression ? $callback->local_binding()?->initializer : $callback;
 			if ($lambda instanceof ast_lambda_expression) {
