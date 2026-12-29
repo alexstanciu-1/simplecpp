@@ -49,10 +49,10 @@ observed stops on the selected installation.
 
 | Published surface | Observed stop |
 | --- | --- |
-| Other direct boxed arithmetic and comparisons | Same-family scalar equality and boxed integer operators pass. Addition, ordering and the remaining direct operator rows still need separate replay. |
-| Dynamic member and storage variants | Computed indexed compounds and updates pass through local and instance-field storage. Named member compounds and named static storage still need focused qualification. |
+| Remaining direct boxed operators | Same-family equality, ordering, numeric arithmetic and integer bitwise operators pass. The PHP concatenation expression and remaining operator rows still need separate replay. |
+| Dynamic member and storage variants | Computed indexed compounds and updates pass through local and instance-field storage. Named static default-null declarations, reads and whole-value assignment pass. Computed static writes and named member compounds still need focused qualification. |
 | Nested and record-valued vector-to-box casts | Require separate element publication. Explicit canonical scalar-vector casts and PHP positional literals are qualified below. |
-| Initialized boxed static property and dynamic namespace global | Unsupported storage types |
+| Non-null boxed static initializer and dynamic namespace global | The existing preparation gates deny these forms. |
 
 Full frozen semantic, performance, and failure qualification remain promotion
 gates.
@@ -241,6 +241,41 @@ changes rebuild the consumer. Invalid key types and missing source leave
 the previous program and LLVM manifest intact, and restoration matches a
 fresh build. Numeric updates reuse the existing checked boxed calculation
 and leave slot geometry unchanged.
+
+## Boxed ordering and direct arithmetic
+
+The packed-history SDK uses the generated scalar policy for both checked
+comparison and arithmetic. Numeric ordering promotes int/float pairs, and
+text ordering compares complete counted bytes. The installed
+[ordering qualifier](../../runtime_2/qualification/boxed_ordering/check.py)
+replays 288 native tag pairs in Debug and Release, including unchanged
+prior destinations on a failed check. The 144-case equality replay also
+passes on the joined candidate.
+
+The [arithmetic qualifier](../../runtime_2/qualification/boxed_arithmetic/check.py)
+checks the six direct numeric operators and the counted text addition
+published in Simple C++ and JavaScript. Lowering snapshots an effectful
+left operand before the RHS, borrows plain text from its stable slot, and
+uses the same checked int64 and binary64 calculations as indexed updates.
+Direct expressions publish the promoted numeric kind. Compound updates
+retain the separate same-kind write-back check. The installed runs cover
+six native outcomes including exact wrong-kind, divide and remainder
+errors. PHP, Simple C++ and JavaScript warm edits change the output,
+source removal is rejected without replacing the prior build, and
+restoration matches a fresh build. The tested applications use LLVM 2
+without generated application C++ or native adapters.
+
+## Named static dynamic slots
+
+A named PHP `static dynamic` declaration with an omitted or null initializer
+publishes a single inert box. Separate source units import that same slot.
+Whole-value assignment publishes only after its RHS succeeds. The defining
+unit retires the final box at process exit. The
+[static qualifier](../../runtime_2/qualification/boxed_json/static_check.py)
+uses native and installed Debug and Release. It verifies dedicated LLVM
+storage, exactly one retirement, recovery after a rejected source edit,
+and 28 allocation denials with zero live blocks after retirement. The
+prior materialized profile still rejects the declaration.
 
 ## PHP positional lists and canonical vector casts
 

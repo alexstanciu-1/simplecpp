@@ -1348,6 +1348,22 @@ NaN, counted text, RHS rebinding and prior destination through failure.
 The worker's focused AddressSanitizer and LeakSanitizer checks pass.
 [Equality qualifier](../../../runtime_2/qualification/boxed_equality/check.py)
 
+Through `bd69feaff`, the combined packed-history SDK passes the existing
+144 equality cases, 288 ordering tag pairs, and six new numeric and
+counted-text arithmetic outcomes in both installed modes. Calculations
+preserve left-to-right effects, arithmetic promotes to the reached scalar
+kind, and failed checks preserve the previous destination. The existing
+computed update replay also passes after the shared calculation change.
+[Boxed operator evidence](../runtime_2_boxed_sdk_installation.md#boxed-ordering-and-direct-arithmetic)
+
+The same joined revision publishes one default-null named `static dynamic`
+slot. Reads and whole-value assignments agree with native across three
+source units. The installed ASan, UBSan and LeakSanitizer replay reports
+zero live blocks on normal exit and all 28 allocation denials after the
+defining unit's retirement. Sixteen reached denials preserve the previously
+published value. Computed static mutations remain a separate slice.
+[Static slot evidence](../runtime_2_boxed_sdk_installation.md#named-static-dynamic-slots)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
