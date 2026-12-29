@@ -2813,6 +2813,15 @@ affected release gate replay still need exact-candidate evidence.
 [Form qualifier](../../../runtime_2/qualification/form_query/check.py) ·
 [Query qualifier](../../../runtime_2/qualification/query/check.py)
 
+At `1e6095413`, the focused [RT1 fields archive inventory](rt1_runtime_2_inventory.md)
+matched its PHP comparison in Debug and Release. The installed fields
+program extracted four of seven verified archive members, while a literal
+control selecting the same archive extracted none. Both compiled four
+application LLVM units. The generated Runtime 2 text unit linked against
+libc independently, with no reverse imports from fields in either mode.
+The remaining migrated core and full per-profile native inventory require
+separate evidence.
+
 
 ## Focused R02 installed executor replay
 
