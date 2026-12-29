@@ -473,3 +473,42 @@ and `49b9a324794f2e8640aec09eb264857da99cd4752375b6ec29770d63995645a1`.
 These are local candidate artifacts for the reviewed pin.
 [Core receipt](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/package-core/distribution.json)
 · [Wide receipt](/tmp/scpp-r2-bounds-notices-rebased.Q5NuNJGL/package-wide/distribution.json)
+
+### Hosted desktop replay from the `0de41e4d1` Wide archive
+
+The Wide SDK at `0de41e4d1162db2248e1e8b5f6e975d86b0ae034` verified 342
+compiler inputs at digest
+`9a2256a99850b76c6ba1e4d38c5c0e0c36dea0d969665c84e456f29b5dad745c`.
+The local `--require-notices` pack passed all 43 extracted R05 calls and
+verified five notice or receipt files. Two packs produced identical bytes.
+The 2,844,801-byte Wide archive SHA-256 was
+`8c2a72fdea360a355f315b7e078030f0b7e102d4318b221c4c14b2abc32514c7`.
+
+The [unchanged Wide qualifier](../../../runtime_2/qualification/wide_selection/check.py)
+ran from that extraction in the isolated WSL runtime dependency view.
+Its authenticated private Xvfb display passed `XOpenDisplay` and
+`gtk_init_check`. GTK, WebKitGTK, JavaScriptCoreGTK, JSON-GLib and GIO Unix
+`pkg-config` metadata and `fcgiapp.h` were absent. Clang resolved the
+installed versioned library companions on normal system paths. The test
+network namespace had only loopback and no routes.
+
+Original and boxed each passed in Debug and Release. The original trace
+was `wide selection verified`. The boxed trace was
+`symbol=A+B|{"symbol":"C+D"}|{"ready":true}|wide selection verified`.
+All four runs observed `webview_ready`. Xvfb reported only the expected
+libEGL warnings about unavailable accelerated rendering. Each build emitted
+39 LLVM inputs. The original linked 17 SDK archives and boxed linked 18.
+The manifests showed zero application C++ input, support source or fallback
+adapters. The four ELFs had direct GTK, WebKitGTK, JavaScriptCoreGTK,
+JSON-GLib, GLib, GObject, GIO and libc dependencies. The release executable
+and LLVM manifest digests are recorded in the artifact receipt. The extracted
+SDK matched the packaged payload after the desktop builds and runs.
+
+This replay qualifies the local Wide archive on the isolated WSL view.
+The final frozen archive still requires a fresh receiving-OS replay.
+
+[Local Wide archive](/tmp/scpp-r2-desktop-0de.dlShjjU2/package/simplecpp.tar.gz) ·
+[Distribution receipt](/tmp/scpp-r2-desktop-0de.dlShjjU2/package/distribution.json) ·
+[Desktop runner](/tmp/scpp-r2-desktop-0de.dlShjjU2/hosted.sh) ·
+[Hosted log](/tmp/scpp-r2-desktop-0de.dlShjjU2/hosted.log) ·
+[Desktop traces and artifacts](/tmp/scpp-r2-desktop-0de.dlShjjU2/artifacts.json)
