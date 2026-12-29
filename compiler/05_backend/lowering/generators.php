@@ -1608,13 +1608,6 @@ final class lowered_generator
 		return true;
 	}
 
-	private static function shared_text_read(?generator_operation $operation): bool
-	{
-		return $operation !== null && $operation->capture_field_read && $operation->signature->void
-			&& $operation->arguments === [null] && $operation->signature->inputs === ['place', 'place']
-			&& $operation->signature->parameter_types === ['string', 'shared'];
-	}
-
 	private function shared_field_word(mixed $value): bool
 	{
 		return is_int($value) || $this->collection_word_slot($value) || ($value instanceof generator_operation
@@ -1811,6 +1804,13 @@ final class lowered_generator
 		return $source instanceof generator_operation && $source->weak_lock_value && $source->signature->owner_result()
 			&& $source->signature->output === 'shared' && $source->signature->inputs === ['place']
 			&& $source->signature->parameter_types === ['weak'] && ($source->arguments === [null] || $source->arguments === [$saved]);
+	}
+
+	private static function shared_text_read(?generator_operation $operation): bool
+	{
+		return $operation !== null && $operation->capture_field_read && $operation->signature->void
+			&& $operation->arguments === [null] && $operation->signature->inputs === ['place', 'place']
+			&& $operation->signature->parameter_types === ['string', 'shared'];
 	}
 
 	private static function weak_yield_local(mixed $slot): bool
