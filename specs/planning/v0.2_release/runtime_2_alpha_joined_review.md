@@ -2992,8 +2992,13 @@ by this change.
   restricted unions. The joined Core worker-provider stage at `765116f2a`
   matched 60 native observations, including the 24-byte union's disjoint
   updates and rollback on inactive arms and overlapping grants under both
-  wait policies. Managed arms and normal profile activation remain separate
-  work. [Multiword worker overlay proof](../runtime_2_worker_multiword_overlay.md)
+  wait policies. Managed arms remain separate work.
+  [Multiword worker overlay proof](../runtime_2_worker_multiword_overlay.md)
+  The Alpha installer offers `--threaded-workers` for Core and Wide. LLVM 2
+  adds and verifies the worker archive when a lowered unit requires it.
+  The worker-free application and its ordinary source library dependency
+  continue to run even when the selected worker archive is damaged.
+  [Worker SDK behavior](runtime_2_worker_sdk_activation.md)
 - Attach exact installed evidence to all required rows in the
   [support evidence index](runtime_2_support_evidence.md). The installed
   runner routes all 19 rows and retains missing evidence explicitly. Focused
