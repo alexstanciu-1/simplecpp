@@ -703,7 +703,9 @@ final class nullable_record_type_definition extends application_optional_type im
 		if ($arguments === null) return false;
 		$layout = self::authored_reserved_owner($type);
 		// In both canonical collections the first argument is the stored value.
-		if (($layout['shared_value'] ?? false) && ($arguments[0] ?? null) instanceof shared_record_type_definition) {
+		$value = $arguments[0] ?? null;
+		if ((($layout['shared_value'] ?? false) && $value instanceof shared_record_type_definition)
+			|| ($layout !== null && self::qualified_scalar_value($value))) {
 			$arguments = array_slice($arguments, 1);
 		}
 		return array_all($arguments, self::reserved_owner_child(...));
@@ -714,6 +716,20 @@ final class nullable_record_type_definition extends application_optional_type im
 	{
 		$layout = self::authored_reserved_owner($type);
 		return $layout !== null && self::supports_reserved_owner($type) ? $layout : null;
+	}
+
+	/** A qualified scalar or nominal slot retains its own lifetime inside the reserved owner. */
+	private static function qualified_scalar_value(?type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals() || $type === null) return false;
+		$optional = $type instanceof nullable_type_definition;
+		$payload = $optional ? $type->operand_payload() : $type;
+		$known = $payload instanceof enum_type_definition
+			? $payload->prepared() && $payload->backing()->integer_fits_int64()
+			: $optional && ($payload === type_string::instance() || $payload === type_bool::instance()
+				|| (type_registry::is_numeric_scalar($payload)
+					&& ($payload->scalar_kind() === value_kind::floating || $payload->integer_fits_int64())));
+		return $known && Element_Provider::range($type);
 	}
 
 	/** The pilot qualifies recursive storage cleanup without authored or shared-release callbacks. */

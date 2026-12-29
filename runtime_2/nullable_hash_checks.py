@@ -115,6 +115,135 @@ def verify_reserved_int_hash_range(case, build, verify_rollback):
               reject='Unavailable experimental buffer layout')
 
 
+def verify_reserved_scalar_children(case, build, verify_rollback):
+    heap = 'heap copy with counted\0bytes'
+    case('nullable_scalar_collection_children', r'''
+        enum Word:int {case Zero=0; case Other=7;}
+        enum Tiny:byte {case Zero=0; case Other=7;}
+        struct Geometry {
+            public ?vector<?int> $vector;
+            public ?hash<?string,string> $hash;
+        }
+        echo layout_sizeof(Geometry), ":", layout_field_sizeof(Geometry,vector), ":",
+            layout_field_sizeof(Geometry,hash), "|";
+        $geometry Geometry;
+        $empty vector<?int>;
+        $geometry->vector = $empty;
+        echo isset($geometry->vector), ":", count($geometry->vector), ":", isset($geometry->hash), "|";
+
+        $numbers vector<?int> = [null, 0, 7];
+        $slot ?vector<?int> = $numbers;
+        $copy ?vector<?int> = move($slot);
+        $slot = null;
+        $copy[2] = null;
+        echo isset($slot), ":", isset($copy[0]), ":", isset($copy[1]), ":", $copy[1]??8, ":",
+            isset($copy[2]), ":", $numbers[2]??0, "|";
+        $number_map hash<?int,string> = ["none"=>null, "zero"=>0];
+        $optional_numbers ?hash<?int,string> = $number_map;
+        echo isset($optional_numbers["none"]), ":", isset($optional_numbers["zero"]), ":",
+            $optional_numbers["zero"]??8, "|";
+
+        $texts vector<?string> = [null, "", "heap copy with counted\0bytes"];
+        $optional_texts ?vector<?string> = $texts;
+        $optional_texts[2] = "changed";
+        echo isset($optional_texts[0]), ":", isset($optional_texts[1]), ":",
+            strlen($optional_texts[1]??"z"), ":", $texts[2]??"bad", "|";
+        $text_map hash<?string,string> = ["none"=>null, "empty"=>"", "heap"=>"heap copy with counted\0bytes"];
+        $optional_map ?hash<?string,string> = $text_map;
+        $optional_map["heap"] = null;
+        echo isset($optional_map["none"]), ":", isset($optional_map["empty"]), ":",
+            strlen($optional_map["empty"]??"z"), ":", $text_map["heap"]??"bad", "|";
+
+        $words vector<Word> = [Word::Zero, Word::Other];
+        $optional_words ?vector<Word> = $words;
+        $tiny_map hash<Tiny,string> = ["zero"=>Tiny::Zero, "other"=>Tiny::Other];
+        $optional_labels ?hash<Tiny,string> = $tiny_map;
+        echo $optional_words[0]===Word::Zero, ":", $optional_words[1]===Word::Other, ":",
+            $optional_labels["zero"]===Tiny::Zero, ":", $optional_labels["other"]===Tiny::Other;
+    ''', out=f'80:16:64|true:0:false|false:false:true:0:false:7|false:true:0|false:true:0:{heap}|false:true:0:{heap}|true:true:true:true')
+
+    case('nullable_narrow_collection_children', r'''
+        enum Tiny:byte {case Zero=0; case Seven=7;}
+        $flags vector<?bool> = [null, false, true];
+        $fractions vector<?float> = [null, 0.0, 7.5];
+        $bytes vector<?byte> = [null, (byte)0, (byte)255];
+        $labels vector<?Tiny> = [null, Tiny::Zero, Tiny::Seven];
+        $optional_flags ?vector<?bool> = $flags;
+        $optional_fractions ?vector<?float> = $fractions;
+        $optional_bytes ?vector<?byte> = $bytes;
+        $optional_labels ?vector<?Tiny> = $labels;
+        echo isset($optional_flags[0]), ":", isset($optional_flags[1]), ":", $optional_flags[1]??true, ":",
+            $optional_flags[2]??false, "|";
+        echo isset($optional_fractions[0]), ":", isset($optional_fractions[1]), ":",
+            $optional_fractions[1]??8.0, ":", $optional_fractions[2]??0.0, "|";
+        echo isset($optional_bytes[0]), ":", isset($optional_bytes[1]), ":",
+            (int)($optional_bytes[1]??(byte)8), ":", (int)($optional_bytes[2]??(byte)0), "|";
+        echo isset($optional_labels[0]), ":", isset($optional_labels[1]), ":",
+            ($optional_labels[1]??Tiny::Seven)===Tiny::Zero, ":", ($optional_labels[2]??Tiny::Zero)===Tiny::Seven, "|";
+
+        $flag_map hash<?bool,string> = ["none"=>null, "false"=>false];
+        $fraction_map hash<?float,string> = ["none"=>null, "zero"=>0.0];
+        $byte_map hash<?byte,string> = ["none"=>null, "zero"=>(byte)0];
+        $label_map hash<?Tiny,string> = ["none"=>null, "zero"=>Tiny::Zero];
+        $optional_flag_map ?hash<?bool,string> = $flag_map;
+        $optional_fraction_map ?hash<?float,string> = $fraction_map;
+        $optional_byte_map ?hash<?byte,string> = $byte_map;
+        $optional_label_map ?hash<?Tiny,string> = $label_map;
+        echo isset($optional_flag_map["none"]), ":", isset($optional_flag_map["false"]), ":",
+            $optional_flag_map["false"]??true, "|";
+        echo isset($optional_fraction_map["none"]), ":", isset($optional_fraction_map["zero"]), ":",
+            $optional_fraction_map["zero"]??8.0, "|";
+        echo isset($optional_byte_map["none"]), ":", isset($optional_byte_map["zero"]), ":",
+            (int)($optional_byte_map["zero"]??(byte)8), "|";
+        echo isset($optional_label_map["none"]), ":", isset($optional_label_map["zero"]), ":",
+            ($optional_label_map["zero"]??Tiny::Seven)===Tiny::Zero;
+    ''', out='false:true:false:true|false:true:0:7.5|false:true:0:255|false:true:true:true|false:true:false|false:true:0|false:true:0|false:true:true')
+
+    for shape, keys in (
+        ('vector<?string>', ('0', '1', '2')),
+        ('hash<?string,string>', ('"none"', '"first"', '"last"')),
+    ):
+        family = shape.split('<', 1)[0]
+        none, first, last = keys
+        source = '''
+        $prior @shape@ = @prior@;
+        $next @shape@ = @next@;
+        $target ?@shape@ = $prior;
+        $source ?@shape@ = $next;
+        echo "armed|";
+        try {
+            $target = $source;
+        } finally {
+            echo count($target), ":", isset($target[@none@]), ":", $target[@first@]??"-",
+                ":", $source[@last@]??"-";
+        }
+        '''
+        if family == 'vector':
+            prior = '[null, "original heap text stays available"]'
+            incoming = '[null, "replacement first heap text", "replacement last heap text"]'
+            acquisitions = (19, 20, 21)
+        else:
+            prior = f'[{none}=>null, {first}=>"original heap text stays available"]'
+            incoming = f'[{none}=>null, {first}=>"replacement first heap text", {last}=>"replacement last heap text"]'
+            acquisitions = (32, 33, 34, 35, 36, 37)
+        for marker, value in (('shape', shape), ('none', none), ('first', first),
+                              ('last', last), ('prior', prior), ('next', incoming)):
+            source = source.replace(f'@{marker}@', value)
+        name = f'nullable_scalar_{family}_replace'
+        success = 'armed|3:false:replacement first heap text:replacement last heap text'
+        previous = 'armed|2:false:original heap text stays available:replacement last heap text'
+        case(name, source, out=success)
+        # Deny each allocation in the replacement owner and its live text elements.
+        verify_rollback(name, acquisitions, previous, success)
+
+    build('class Key {} $owner ?hash<int,Key> = null;',
+          reject='Nullable hash element lifetime is outside the compact pilot')
+    build('struct Field {public string $text;} $owner ?vector<?Field> = null;',
+          reject='Nullable vector element lifetime is outside the compact pilot')
+    build('$rows vector<?hash<?int,string>>; echo count($rows);',
+          reject='Unavailable experimental buffer layout')
+
+
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root,work)
     case('nullable_hash_ternary_context', '''
@@ -319,7 +448,6 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         verify_ir('nullable_hash_nested',1,'1|old value that requires its own heap storage|2|managed alpha requires its own heap storage',
                   'allocation_failed\n',lambda ir:fail_copy(ir,ordinal))
     build('$v vector<?hash<int,byte>>;echo $v->size();',reject='Unavailable experimental buffer layout')
-    build('$v ?hash<?string,string> = null;echo isset($v);',reject='Nullable hash element lifetime is outside the compact pilot')
     build('class Item{} $v ?hash<weak<Item>,int> = null;',
           reject='Nullable hash element lifetime is outside the compact pilot')
     case('nullable_hash_readonly_slot', '''

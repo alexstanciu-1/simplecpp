@@ -89,9 +89,10 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         maps(case,verify_ir,inject,work,root,build,check)
         from hash_checks import mixed_authored_rows
         mixed_authored_rows(case, root)
-        from nullable_hash_checks import verify as nullable_hashes, verify_reserved_int_hash_range
+        from nullable_hash_checks import verify as nullable_hashes, verify_reserved_int_hash_range, verify_reserved_scalar_children
         nullable_hashes(case,verify_ir,inject,work,root,module,check,build)
         verify_reserved_int_hash_range(case, build, verify_rollback)
+        verify_reserved_scalar_children(case, build, verify_rollback)
         copied_text(case,verify_ir,inject,build)
         for group in (places,walks,reads):
             group(case,work,root,build,check)
