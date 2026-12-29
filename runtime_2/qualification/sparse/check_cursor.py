@@ -86,7 +86,7 @@ function unqualified_rows(SparseProbe<bool,int> $table): Iterator<int> {
     foreach ($table as $value) {yield 0;}
 }
 ''')
-    reject('cursor', 'element-denied', b'Sparse cursor provider requires integer key and value')
+    reject('cursor', 'element-denied', b'table.phs:2:1: Sparse source provider does not publish this key and value layout')
     (app / 'producer.phs').write_text(producer.replace('finally {echo "O";}', 'finally {echo "E";}', 1))
     changed, edit = build('cursor', 'edited')
     assert changed.returncode == 0, changed.stderr
