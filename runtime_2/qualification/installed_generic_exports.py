@@ -36,7 +36,7 @@ def publish(launcher, project, detached):
     interface = (detached / pin / 'interface.json').read_bytes()
     assert hashlib.sha256(interface).hexdigest() == pin
     contract = json.loads(interface)
-    for key, export in contract['functions'].items():
+    for key, export in (contract['functions'] or {}).items():
         abi = export['abi']
         assert (abi['version'], abi['return'], abi['destination']) == (2, 'tagged-i64', 'fresh-trailing-pointer'), key
     archives = {detached / pin / (digest + '.a') for digest in contract['archives']}

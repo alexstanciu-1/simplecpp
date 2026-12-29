@@ -1,0 +1,13 @@
+$rows Box<string>;
+$rows[] = "original heap text longer than the inline limit";
+$saved = $rows;
+$rows[0] = $rows[0];
+$rows[0] = "replacement heap text longer than the inline limit";
+if (cli_argc() > 1) {
+    try {
+        $rows[1] = "rejected heap text longer than the inline limit";
+    } finally {
+        echo "bounds|", count($rows), "|", $rows[0], "|", $saved[0];
+    }
+}
+echo count($rows), "|", $rows[0], "|", $saved[0];

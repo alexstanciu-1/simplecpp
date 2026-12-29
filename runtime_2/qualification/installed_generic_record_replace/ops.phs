@@ -1,0 +1,10 @@
+export data struct Box<T> implements List<T>, Appendable<T>, IndexReplaceable<T,int> {
+    private buffer<T> $items;
+    public function append(T $x):void {
+        $this->items->grow_to($this->items->initialized_count()+1);
+        $this->items->construct_next($x);
+    }
+    public function at(int $i):T {return $this->items->read_initialized($i);}
+    public function replace(int $i,T $v):void {$this->items->replace_initialized($i,$v);}
+    public function size():int {return $this->items->initialized_count();}
+}

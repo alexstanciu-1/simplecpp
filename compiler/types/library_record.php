@@ -117,6 +117,8 @@ final class Library_Record
 				['int', [], [], false] => [],
 				[$binder, [['int', 'value']], [], false] => $element + ['dword'=>['word', 'element']] + $member,
 				['void', [[$binder, 'value']], ['insert'=>true], true] => $element + $member + ['transfer0'=>[0, 'transfer']],
+				['void', [['int', 'value'], [$binder, 'value']], ['replace'=>true], true]
+					=> $element + ['dword'=>['word', 'element']] + $member + ['transfer0'=>[0, 'transfer']],
 				default => null,
 			};
 			if (($api['collection'] ?? null) !== 'vector' || $api['snapshots'] !== 0
