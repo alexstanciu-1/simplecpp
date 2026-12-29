@@ -1771,9 +1771,14 @@ final class lowered_generator
 			'u8' => $captures === ['shared'],
 			default => false,
 		};
-		if (!$supported || $this->contract->key_type !== null || $this->locals || $this->word_count() || $this->owner_count()
-			|| $this->text_count() || $this->has_handles() || count($this->states) > 0x7FFFFFFF) return false;
+		if (!$supported || $this->contract->key_type !== null || $this->word_count() || $this->owner_count()
+			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if ($captures !== ['shared'] || !$local instanceof lowered_destructor || $local->needs_receiver()) return false;
+		}
 		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($captures === ['shared'] && ($step instanceof generator_guard_activation || $step instanceof generator_jump)) continue;
+			if ($captures === ['shared'] && $step instanceof generator_call_statement && $step->call->fits_scalar_resume(false, 0)) continue;
 			if ($step instanceof generator_operation && $step->owner_field_read && !$step->signature->void
 				&& $step->signature->inputs === ['place'] && $step->signature->parameter_types === [$captures[0]]) continue;
 			if ($captures === ['shared'] && $this->contract->value_type === 'i64'
@@ -1811,6 +1816,7 @@ final class lowered_generator
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_word_write && $this->collection_word_slot($step->slot) && $this->shared_field_word($step->value)) continue;
 			if ($step instanceof generator_test && $this->shared_field_word($step->left) && $this->shared_field_word($step->right)) continue;
+			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume(false, $this->word_count())) continue;
 			if ($step instanceof generator_operation && $step->signature->void && $step->capture_field_write
 				&& $this->borrows_shared_capture($step)) continue;
 			if ($step instanceof generator_operation && $step->captured_method && !$step->signature->void
