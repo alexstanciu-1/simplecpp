@@ -511,7 +511,9 @@ trait Lowered_Records
 				$transfer = Lowered_Declarations::collection_record($nested) || ($nested->supports_value_move()
 					&& !$this->function->layouts[$place->type]->subobject_drops && !isset($this->declarations->destructors[$nested->name]));
 				$this->copy_record($place, $values[$field->short_name], true, transfer_members: $transfer, heap: $heap, arm_inline_fields: $arm_inline_fields);
-			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
+			} elseif ($completed instanceof scalar_place && $field->type_def() instanceof record_type_definition) {
+				$this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $completed, heap: $heap);
+			} elseif ($completed !== null) $this->function->store($place, $completed);
 			elseif ($field->initializer instanceof ast_collection_literal && $field->initializer->record_call) {
 				$this->populate_record($place, $field->initializer->record_call);
 				$this->complete_subobject($base, $field->short_name, $field->type_def(), $place, $heap, $arm_inline_fields);
