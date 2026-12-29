@@ -31,6 +31,12 @@ final class Lowered_Callables
 		if ($type->matches(callback_type_definition::byte_predicate())) return true;
 		if ($owned && Type_Resolution::managed_record_callback($type)) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
+		// A vector predicate uses the same readonly slot as a word reader. Boolean delivery uses the tagged word result.
+		if (!$owned && $collections && $type->result === type_bool::instance() && count($type->inputs) === 1
+			&& $type->input_mode(0) === passing_mode::readonly_reference
+			&& ($input = $type->inputs[0]) instanceof record_type_definition
+			&& $input->application?->origin->standard_family === 'vector'
+			&& Type_Resolution::authored_readonly_callback_collection($input)) return true;
 		$single_word_reader = $type->result === type_int64::instance() && count($type->inputs) === 1;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
