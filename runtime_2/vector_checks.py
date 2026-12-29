@@ -82,6 +82,10 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         live_hash_cursor(case, work, module)
         keys(case,work,root,build)
         maps(case,verify_ir,inject,work,root,build,check)
+        mixed_row = root/'compiler/tests/fixtures/lowered_ir/hash_record_mixed/main.phs'
+        label = 'invoice-0123456789-abcdefghijklmno'
+        case('authored_hash_mixed_fields', mixed_row.read_text(),
+             out=f'D1|2{label}/7|D1D12{label}/7|9{label}!/8|D2D1D2RD1P7|D2P8|')
         from nullable_hash_checks import verify as nullable_hashes
         nullable_hashes(case,verify_ir,inject,work,root,module,check,build)
         copied_text(case,verify_ir,inject,build)

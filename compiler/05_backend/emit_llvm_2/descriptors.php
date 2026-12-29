@@ -58,7 +58,7 @@ trait Llvm2_Descriptors
 			$retire = $this->bound_call($life, 'retire');
 			$discard = "call void $life.discard(ptr null, ptr %base, i64 %count)";
 		} elseif ($record?->range_source !== null && isset($this->function->destructors[$slot])
-			&& !array_diff($record->fields, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'nullable_string'])) {
+			&& $this->supports_authored_forward_fields($record)) {
 			$this->requirements->need(Runtime_Requirements::AUTHORED_HASH_RANGE);
 			$ordinary = $this->physical_descriptor("element_$slot");
 			$retire = $this->bound_call($ordinary, 'retire');
@@ -98,6 +98,22 @@ IR;
 		$this->globals["$name.companion"] = "$name.companion = private constant {ptr} {ptr $stem.discard_one}\n";
 		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr $life.acquire, ptr $stem.retire, ptr $life.replace, i1 false, ptr $name.companion, i64 0}\n";
 		return $name;
+	}
+
+	/** The discard callback bypasses only the row's destructor. Its fields must be ordinary lifetimes. */
+	private function supports_authored_forward_fields(lowered_layout $record): bool
+	{
+		$direct = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'nullable_string', 'shared'];
+		foreach ($record->physical_fields() as [$child, $mode, $guard]) {
+			if ($mode !== lowered_layout::DIRECT_FIELD) return false;
+			if (in_array($child, $direct, true)) continue;
+			if (!$record->composed_range || $guard) return false;
+			// The installed vector is an inline provider record over one compact integer buffer.
+			$vector = $this->records[$child] ?? null;
+			if (!$vector || $vector->range_source !== null || !$vector->composed_range
+				|| array_values($vector->physical_fields()) !== [['i64', 32, 0]]) return false;
+		}
+		return true;
 	}
 
 	/** Failed acquisition owns only fields. Replacement keeps the destination live until commit. */
