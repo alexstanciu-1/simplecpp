@@ -1804,6 +1804,8 @@ final class lowered_generator
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		if ($this->owner_count()) return $this->fits_shared_owner_local_frame();
 		foreach ($this->locals as $local) {
+			// Receiver-free guards only need the active cleanup entry already in the frame.
+			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
