@@ -657,3 +657,54 @@ clients. The final receiving-OS replay is separate.
 [Link driver](/tmp/scpp-r2-rt1-timelib-0de.zw2ACpE2/link-timelib.py) ·
 [Artifact, symbol and behavior report](/tmp/scpp-r2-rt1-timelib-0de.zw2ACpE2/report.json) ·
 [Link maps and compiler traces](/tmp/scpp-r2-rt1-timelib-0de.zw2ACpE2/inspection)
+
+## Combined capability stage refresh
+
+The ordinary combined Wide installation at
+`10ea0f0f2fbc3ab2dcd8a729f159b173b92cd579` attests all 342 compiler
+inputs at the docs-only follow-up `ab6f3567eb5b0cba2df373c9caff0509c6cbea6d`.
+The staged compiler digest is
+`fb5b2fbe6e631463704ec59222eae76965614730fd03607a9569b515943c63d3`.
+The static inventory compared it with the installed `6de2b4b57` Wide
+stage. It checked the new package and archive pins against the installed
+interfaces and confirmed their published symbols. The three changed
+packages retain their previous target, function-to-symbol mapping,
+record names, services, and collection generation.
+
+| Package | Prior → current publication | Prior → current authored archive | Members | Published functions |
+| --- | --- | --- | ---: | ---: |
+| MySQLi | `7ea8fd60…` → `08d2f21e…` | `27d48892…` → `0d47a416…` | 14 | 64 |
+| Regex | `e62b2f51…` → `fd522cf8…` | `f9858e4a…` → `89bd2175…` | 35 | 283 |
+| Worker probe | `b2d6a18c…` → `f771a8b7…` | `0f3e951d…` → `4ee0fd10…` | 8 | 1 |
+
+Across the republished archives, the 44 MySQLi Connector/C references,
+11 authored Regex PCRE2 references, and 11 worker pthread references
+retained the same symbol sets. The Connector/C role still resolves
+`libmariadb.so.3`. The PCRE2-8 companion has the same 27 members and archive
+pin `5ed0d1c223f4f367a492fa0b4a2afa105ec9752d44f9575504a6c49ecf048f6a`.
+The independently selected cooperative archive also retains pin
+`4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+[Exact package receipts and role imports](/tmp/scpp-r2-rt1-combined.Ga8GHHze/receipts.json)
+
+The unchanged Regex match-status fixture and identical-manifest literal
+control each printed `verified` with empty stderr in Debug and Release.
+The ordinary launcher selected LLVM 2 in a private relocated copy with
+Regex authoring sources, publisher, and loose provider build parked. Each
+application compiled six LLVM IR units. Linker maps show that the Regex
+client draws one authored provider member and 18 static PCRE2 members in
+each mode. The literal control draws zero archive members. Neither client
+draws a fields member, though fields, Regex, and PCRE2 are linker inputs
+for both. The client IR calls the authored Regex export. That provider
+member references six PCRE2 C ABI entries. The engine's external
+references are libc and POSIX services, and generated SDK support has
+no provider or engine reverse imports. The four application manifests
+and captured compile commands show no application C++, native or
+support source compilation, or fallback. Libc is the sole direct
+dynamic dependency for all four applications.
+[Ordinary launcher replay](/tmp/scpp-r2-rt1-combined.Ga8GHHze/replay.log) ·
+[Member, symbol, and import attribution](/tmp/scpp-r2-rt1-combined.Ga8GHHze/attribution.log)
+
+This replay refreshes actual link selection for the changed Regex
+publication. MySQLi and worker results here cover static receipts and
+native role verification. Their earlier hosted and selected-link
+witnesses retain their original revision pins.
