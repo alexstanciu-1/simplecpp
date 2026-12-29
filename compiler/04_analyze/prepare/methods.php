@@ -63,7 +63,7 @@ final class Method_Preparation
 		if (!Generic_Policy::projected_locals() || $method->is_static || !$method->has_virtual_dispatch()) return;
 		$result = $method->return_type_def();
 		if (self::unpublished_collection_slot($result)
-			&& ($method->is_async || $method->returns_reference || !Type_Resolution::authored_dispatch_record($result))) {
+			&& ($method->is_async || $method->returns_reference || !Type_Resolution::authored_value_call_collection($result))) {
 			$site = $method->return_type_reference ?? $method;
 			throw new diagnostic($site->source(), $site->byte_start(),
 				'Runtime 2 virtual and interface collection results require a published transport');

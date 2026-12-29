@@ -61,6 +61,7 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         inline_owned_vector_reader(case,build)
         readonly_collection_callables(case,build)
         capture_free_text_vector_callables(case,build)
+        managed_by_value_callables(case,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -555,9 +556,57 @@ finally { echo "K",$answer,"|",$original[0]; }
         try {$answer=$cancel($original);}
         catch (Exception $failure) {echo $failure->get_message(),":",$answer,"|",$original[0],":",count($original);}
     ''', out='text result cancelled:prior heap-backed destination abcdefghijklmnop|17:2')
-    build('$f function<string(vector<byte>)>=function(vector<byte> $copy):string {return (string)$copy[0];};',
-          reject='Unsupported callback signature component: vector<byte>')
+    build('$f function<string(vector<bool>)>=function(vector<bool> $copy):string {return (string)count($copy);};',
+          reject='Unsupported callback signature component: vector<bool>')
     build('$f function<string(const vector<int>&)>=function(const vector<int> &$copy):string {return (string)$copy[0];};',
+          reject='Unavailable runtime service: closures')
+
+
+def managed_by_value_callables(case, build):
+    shapes = [
+        ('byte_vector', 'vector<byte>', '[(byte)252]'),
+        ('float_vector', 'vector<float>', '[4.5]'),
+        ('byte_value_hash', 'hash<byte,string>', '["a heap-backed key abcdefghijklmnop"=>(byte)252]'),
+        ('integer_hash', 'hash<int,int>', '[4=>5]'),
+        ('byte_key_hash', 'hash<int,byte>', '[(byte)4=>5]'),
+        ('integer_key_hash', 'hash<string,int>', '[4=>"a heap-backed value abcdefghijklmnop"]'),
+        ('text_record_vector', 'vector<Row>', '[$row]'),
+    ]
+    body = r'''function word(COLLECTION $copy):int {$n=count($copy);$copy->clear();return $n;}
+function identity(COLLECTION $copy):COLLECTION {return move($copy);}
+function text(COLLECTION $copy):string {
+    $n=count($copy);$copy->clear();return "long owning callback text abcdefghijklmnop\0".(string)$n;
+}
+function through_word(callback<int,COLLECTION> $call, const COLLECTION &$value):int {return $call($value);}
+function through_identity(callback<COLLECTION,COLLECTION> $call, const COLLECTION &$value):COLLECTION {return $call($value);}
+$original COLLECTION=INITIAL;
+$named_word function<int(COLLECTION)>=word(...);
+$lambda_word function<int(COLLECTION)>=function(COLLECTION $copy):int {$n=count($copy);$copy->clear();return $n;};
+echo through_word(word(...),$original),$named_word($original),$lambda_word($original),count($original),"|";
+$named_identity function<COLLECTION(COLLECTION)>=identity(...);
+$lambda_identity function<COLLECTION(COLLECTION)>=function(COLLECTION $copy):COLLECTION {return move($copy);};
+$a=through_identity(identity(...),$original);
+$b=$named_identity($original);
+$c=$lambda_identity($original);
+echo count($a),count($b),count($c),"|";
+$a->clear();$b->clear();$c->clear();
+$named_text function<string(COLLECTION)>=text(...);
+$lambda_text function<string(COLLECTION)>=function(COLLECTION $copy):string {
+    $n=count($copy);$copy->clear();return "long owning callback text abcdefghijklmnop\0".(string)$n;
+};
+echo $named_text($original),"|",$lambda_text($original),"|",count($original);
+'''
+    expected = '1111|111|long owning callback text abcdefghijklmnop\0' '1|long owning callback text abcdefghijklmnop\0' '1|1'
+    for name, collection, initial in shapes:
+        declarations = ''
+        if name == 'text_record_vector':
+            declarations = ('struct Row {public int $n; public string $text;}'
+                            '$row Row; $row->n=4; $row->text="original heap-backed row text abcdefghijklmnop";')
+        case(f'owned_and_borrowed_{name}_transport',
+             declarations + body.replace('COLLECTION', collection).replace('INITIAL', initial), out=expected)
+    build('$f function<int(hash<string,string>)>=function(hash<string,string> $copy):int {return count($copy);};',
+          reject='Unsupported callback signature component: hash<string,string>')
+    build('$f function<int(const vector<byte>&)>=function(const vector<byte> &$copy):int {return count($copy);};',
           reject='Unavailable runtime service: closures')
 
 

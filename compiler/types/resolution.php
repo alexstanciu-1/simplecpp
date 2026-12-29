@@ -292,12 +292,11 @@ final class Type_Resolution
 		}
 	}
 
-	/** Runtime 2 named transport reuses verified canonical collection applications. */
+	/** Share the managed call proof and retain the regex contract for text-map signatures. */
 	public static function authored_callback_collection(?type_definition $type): bool
 	{
-		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
-		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
-		return self::authored_callback_hash($type);
+		return $type !== null && self::authored_value_call_collection($type)
+			&& library_collection::authored($type)?->name !== 'hash<string,string>';
 	}
 
 	/** The qualified word hash keeps its compiler-selected source origin. */
@@ -412,8 +411,8 @@ final class Type_Resolution
 		return self::collection($kind, $element, $arguments[1] ?? null);
 	}
 
-	/** Qualified compact collections use ordinary managed record slots through erased dispatch. */
-	public static function authored_dispatch_record(type_definition $type): bool
+	/** Qualified compact collections use ordinary managed record call slots. */
+	public static function authored_value_call_collection(type_definition $type): bool
 	{
 		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
 			|| !$type->supports_value_copy() || ($type->storage_facts() & Value_Storage::MANAGED) === 0) return false;
@@ -434,11 +433,11 @@ final class Type_Resolution
 		if ($family !== 'vector') return false;
 		$element = $arguments[0];
 		return in_array($element, [type_int64::instance(), type_string::instance(), type_uint8::instance(), type_float64::instance()], true)
-			|| self::authored_dispatch_vector_record($element);
+			|| self::authored_value_call_vector_record($element);
 	}
 
 	/** The qualified text row uses the provider's ordinary composed copy and drop. */
-	private static function authored_dispatch_vector_record(type_definition $element): bool
+	private static function authored_value_call_vector_record(type_definition $element): bool
 	{
 		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
 			|| $element->declaration->method('__construct') || $element->declaration->method('__destruct')
@@ -464,7 +463,7 @@ final class Type_Resolution
 		$method = $parameter->parent;
 		return $method instanceof ast_function_declaration && !$method->is_async && !$method->returns_reference
 			&& $parameter->mode === passing_mode::value && !$parameter->type_reference instanceof ast_variadic_type_reference
-			&& self::authored_dispatch_record($parameter->type_def());
+			&& self::authored_value_call_collection($parameter->type_def());
 	}
 
 	/** Read source admission from the active publication. Preserve the applied record identity for storage. */

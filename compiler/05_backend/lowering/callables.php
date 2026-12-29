@@ -507,6 +507,7 @@ trait Lowered_Closures
 		if ($signature->result === type_int64::instance()) {
 			if (count($signature->inputs) !== 1) return false;
 			$input = $signature->inputs[0];
+			if ($signature->input_mode(0) === passing_mode::value) return Type_Resolution::authored_callback_collection($input);
 			$collection = library_collection::authored($input)?->name;
 			return in_array($collection, ['vector<int64>', 'vector<string>'], true) || Type_Resolution::authored_callback_hash($input);
 		}
