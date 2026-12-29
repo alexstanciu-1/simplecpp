@@ -33,6 +33,8 @@ try {
 		Authored_Roles::runtime_datetime(library_package::load($utc, 'runtime-datetime-utc', $utc_generation, Llvm2_Target::abi()));
 		$output = "$catalog/datetime-date";
 	}
+	$notice = @file_get_contents(__DIR__ . '/datetime/timelib/LICENSE.rst');
+	if ($notice === false || $notice === '') throw new \RuntimeException('Missing bundled timelib license notice');
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$date_ir = [];
@@ -57,6 +59,7 @@ try {
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load($output, 'runtime-datetime-date', $generation, Llvm2_Target::abi());
 	Authored_Roles::runtime_datetime_date($package);
+	Library_Build::write("$output/$generation/LICENSE.timelib.rst", $notice);
 	if ($activate) {
 		$runtime['modules']['datetime-date'] = 'datetime-date';
 		Library_Build::write($manifest, json_encode($runtime, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
