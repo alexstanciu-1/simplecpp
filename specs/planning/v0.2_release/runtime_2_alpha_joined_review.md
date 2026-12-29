@@ -2062,6 +2062,17 @@ makes permanent wait failure catchable, runs caller `finally`, and releases
 staged checked text on canceled delivery.
 [Compact async qualifier](../../../runtime_2/qualification/bool_text/check_async.py)
 
+On `24d4a601a`, cooperative frames also accept owned string arguments.
+Caller lowering snapshots the argument at its written position. Successful
+frame allocation transfers the snapshot into typed capture storage. Frame
+retirement releases it on normal completion, replacement exception or
+host-wait cancellation. The joined Debug and Release replay matches native
+for direct and relayed calls with an embedded NUL, a later mutating argument,
+and mutation of the captured parameter. Both modes also pass application
+sanitization and leak detection on the four ordinary outcomes and two
+canceled waits.
+[Owned async text qualifier](../../../runtime_2/qualification/authored_scheduler/check_text_inputs.py)
+
 On `04cd18da5`, ordinary atomic SDK installation publishes the validated
 sparse cursor source. Applications select it through `runtime::sparse-cursor`.
 The relocated packed and stock/cooperative profiles verify private and
@@ -2161,6 +2172,15 @@ fixture also recovers from a rejected edit and matches a fresh build.
 [Replacement qualifier](../../../runtime_2/qualification/record_vector_copy/replacement_check.py) ·
 [Assignment qualifier](../../../runtime_2/qualification/record_vector_copy/assignment_check.py)
 
+On `7e14983e0`, a privately copied inner vector passed to the List element
+operation discards its temporary element storage. Published elements and
+ordinary source locals still retire. The unchanged `record_vectors` and
+`record_vector_drop_order` fixtures and the direct-result, literal, named
+value and ordinary-local controls match both native previews in Debug and
+Release. The composed SDK passes 28 ASan, UBSan and LeakSanitizer allocation
+denials per mode, including all six late denials that preserve the prior
+element and match the retry trace with zero tracked live allocations.
+
 At `9337f976a`, 56 additional installed/native comparisons pass on unchanged
 parallel segment, numeric, release-worker and shared generic sources under
 both wait policies. Managed-element grant denials agree for the tested
@@ -2176,7 +2196,8 @@ proposed LLVM 2 bridge will be reviewed before implementation. Ordinary
 `json_decode_as` takes a concrete data record. Both targets reject a vector
 as the root type and accept the supported vector fields within records.
 [Published native selector catalog](../../selector_writers.md) ·
-[Native selected-decode failure evidence](../runtime_2_json_selected_decode_native_failures.md)
+[Native selected-decode failure evidence](../runtime_2_json_selected_decode_native_failures.md) ·
+[Native model compatibility options](../runtime_2_json_selector_native_model_compatibility.md)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
