@@ -809,6 +809,15 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
+	/** A required authored data-class value uses the same checked shared-owner result. */
+	public static function authored_checked_class(type_definition $type): bool
+	{
+		return $type instanceof shared_record_type_definition && $type->required
+			&& $type->payload->declaration->kind === record_kind::class_type && $type->payload->declaration->is_data
+			&& $type->payload->application === null && !$type->payload->exception_descendant()
+			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
+	}
+
 	/** Source-only unique results deliver a general owner through the tagged aggregate. */
 	public static function authored_unique(string $family, type_definition $type): bool
 	{
