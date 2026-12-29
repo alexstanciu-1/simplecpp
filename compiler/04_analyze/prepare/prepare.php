@@ -6043,7 +6043,7 @@ final class Preparation
 			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		$fixed_bytes = Generic_Policy::projected_locals() && $fixed && $element === type_uint8::instance()
 			&& ($operation === runtime_factory::array_filter || $callback_first);
-		$named_dense = $named_keyed = $named_int_map_input = $inline_filter_input = false;
+		$named_dense = $named_keyed = $named_record_map = $named_int_map_input = $inline_filter_input = false;
 		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
@@ -6051,6 +6051,7 @@ final class Preparation
 			$named = $callback instanceof ast_callable_reference;
 			$named_dense = $named && $standard === 'vector' && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::sequence_filter, runtime_factory::collection_map, runtime_factory::sequence_map], true);
+			$named_record_map = $named && $standard === 'vector' && ($named_dense || $callback_first);
 			$named_keyed = $named && $standard === 'hash' && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::keyed_filter, runtime_factory::collection_map, runtime_factory::keyed_map], true);
 			$inline_filter = $filter && $callback instanceof ast_lambda_expression && $callback->captures === []
@@ -6063,7 +6064,8 @@ final class Preparation
 				&& $element === type_int64::instance();
 			$inline_filter_input = ($inline_dense && self::runtime_dense_transform_element($element, inline_filter: true))
 				|| ($inline_keyed && $identity_key);
-			$qualified_input = ($named_dense && self::runtime_dense_transform_element($element))
+			$qualified_input = ($named_dense && (self::runtime_dense_transform_element($element)
+					|| ($filter && self::runtime_scalar_transform_record($element))))
 				|| ($named_keyed && $key === type_string::instance() && self::runtime_required_class_transform_element($element))
 				|| $inline_filter_input;
 			$named_int_map_input = !$filter && ($qualified_input || $identity_key);
@@ -6116,7 +6118,8 @@ final class Preparation
 			// The existing append and keyed builders can own the ordinary return carriers admitted here.
 			$named_map_result = $element === type_int64::instance() && (($named_dense && $result === type_nullable_int64::instance())
 				|| (($named_dense || ($named_keyed && $key === type_string::instance())) && self::runtime_required_class_transform_element($result)));
-			if (!$named_map_result) {
+			$record_result = $named_record_map && $element === type_int64::instance() && self::runtime_scalar_transform_record($result);
+			if (!$named_map_result && !$record_result) {
 				throw new diagnostic($callback->source(), $callback->byte_start(), $operation->name . ' requires a scalar collection result in Runtime 2');
 			}
 		}
@@ -6684,6 +6687,15 @@ final class Preparation
 		if (!($type->storage_facts() & Value_Storage::MANAGED)) return !$inline_filter && Element_Provider::fixed_slot($type);
 		$fields = array_map(static fn(ast_instance_field $field): type_definition => $field->storage_type(), $type->declaration->fields);
 		return count($fields) === 2 && in_array(type_int64::instance(), $fields, true) && in_array(type_string::instance(), $fields, true);
+	}
+
+	/** Use the existing record copy and cleanup plan for values with scalar fields. */
+	private static function runtime_scalar_transform_record(type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && $type->declaration->kind === record_kind::structure
+			&& Element_Provider::composed_record($type) && Element_Provider::range($type)
+			&& array_all($type->declaration->fields, static fn(ast_instance_field $field): bool =>
+				type_registry::is_numeric_scalar($field->storage_type()) || $field->storage_type() === type_bool::instance());
 	}
 
 	/** The named call and collection range share the required class handle lifetime. */
