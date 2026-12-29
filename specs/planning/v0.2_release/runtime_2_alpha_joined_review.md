@@ -2723,6 +2723,54 @@ observations and zero counted live allocations. Leak detection is disabled
 in this WSL run.
 [Installed heap staging qualifier](../../../runtime_2/qualification/installed_generic_heap/check.py)
 
+
+## Focused RT1 fields, form, and query archive replay
+
+The corrected Wide SDK at compiler `3038b78c232d94bce22050ea78b14adf0e47b0c2`
+passed a two-unit authored library from source and again from its detached
+archive after the library and provider sources were removed. Both build
+modes match the PHP reference for `explode` and `implode`, form parsing,
+query encoding of counted NUL bytes, and a CSV row with an empty field.
+The ordinary application manifests contain four LLVM IR units, no native or
+support sources, bindings or fallback adapters. The executable depends only
+on libc. Damaging the detached archive rejects the warm build and preserves
+its executable. Restoring the exact bytes reproduces the executable digest
+in both modes.
+
+| Provider | Publication | Archive |
+| --- | --- | --- |
+| Fields | `991bf6b75ea28c6955e552b028993988051cbfe79dc2f0f0f69669519c0a4227` | `57d32da9c34c998e8abe0f63d54b8971fb81f557ad51d72c7509ee1e3d09485e` |
+| Form | `fc61973c55644192f570b6a06b83a712921551b7b87f03c1cad36180b85ac8f2` | `02f400a42ef3c054a93be5ac5f3745319666a9eafafa54c433ef4d16df769105` |
+| Query | `2d17e334082dd9e00d036804435113b457dfde8c1bfed9858dadc7549f040f31` | `6eefc5a6db089fcae25e9e5ffdf88828eee4fc367e67f4c8dd4e25e98fb34f7e` |
+
+Form also passes 21 PHP reference comparisons and three prior-destination
+cases in both modes. Its allocation observer passes 67 denials per mode with
+zero counted live blocks and 63 prior-destination observations. The packed
+query fixtures match the native standard and advanced outputs and verify that
+unused query archives are omitted. These are installed RT1 witnesses. The
+full per-profile native inventory, migrated-core reverse-import audit, and
+affected release gate replay still need exact-candidate evidence.
+[Form qualifier](../../../runtime_2/qualification/form_query/check.py) ·
+[Query qualifier](../../../runtime_2/qualification/query/check.py)
+
+## Remaining Alpha gates
+
+- Complete the agreed Simple C++ selector catalog path, including ordinary
+  publication, typed projection access, encode, traversal, and row binding.
+  The existing selected decode and encode witnesses qualify subsets.
+  The native bridge decision remains separate.
+- Close required capability and provider gaps against the preview matrix.
+  The broader capability audit is still in progress. The checked sparse
+  receipt covers the source provider. Detached sparse archives and general
+  managed worker layouts still need qualification or a scope decision.
+- Attach exact installed evidence to all required rows in the
+  [support evidence index](runtime_2_support_evidence.md). Hosted Wide
+  smoke passes. Clean-host dependency discovery and deployment remain open.
+- Freeze a single candidate for the full release replay, including retained
+  frontend artifacts, the RT1 native inventory, reliability and sanitizer
+  runs, performance dispositions, and switch and rollback rehearsal. The
+  production switch and release remain separate approvals.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
