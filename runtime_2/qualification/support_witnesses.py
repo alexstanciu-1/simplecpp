@@ -645,8 +645,7 @@ def differential(ctx, row, profile):
         service_driver.stage(service, app)
         for mode in MODES:
             try:
-                _, artifacts = ctx.build(service, profile, mode, app)
-                product = app / 'build' / mode / json.loads((app / 'module.json').read_text())['name']
+                product, artifacts = ctx.build(service, profile, mode, app)
                 service_driver.verify(service, product, ctx.current)
                 results.append(ctx.case(service, [profile], mode, state='observed', artifacts=artifacts,
                                         reference=reference(STANDARD / 'service_clients.py'),
