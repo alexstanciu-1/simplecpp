@@ -344,6 +344,11 @@ xvfb-run -a -s '-screen 0 1280x720x24 -nolisten tcp' bash -c \
   --e01-lifecycle-work "$evidence/e01-lifecycle" --e06-sanitizer-work "$evidence/e06-sanitizer"
 ```
 
+G03 records the exact projection inventory matched in each mode. The frozen
+Preview pin and the reviewed Runtime 2 pin both require the complete per-case
+inventory. Review any new fingerprint against the recovered Preview inventory
+and the emitted LLVM before qualifying it.
+
 Keep the final sealed report, both companion receipts, and the observation
 and command logs. The matched benchmark preflight consumes the full
 passing support report together with the default, installed and frontend

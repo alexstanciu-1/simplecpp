@@ -4272,19 +4272,30 @@ installed export checks. The archived and current projection rows must
 be reconciled before closing the aggregate gate.
 [Complete case ledger and report](/tmp/scpp-r2-b6ebe-dev002.f0evBl3N/evidence/composition-complete/SHA256SUMS)
 
-Against a diagnostic splice of the older Runtime 2 evidence, 1,068
-current cases per mode add only the `dbool` projection. These are the
-cases with a word layout, word stride and hash projection together.
-The installed LLVM shows the canonical one-byte descriptor forwarded
-through RuntimeHash lookup or insertion to its private `$ordered`
-argument. The 80 older Boolean projection roles are retained in the
-comparison. Accounting for the added operand still leaves an older
-fingerprint difference. Recover the complete `bfde0c70e` Preview LLVM
-standard-provider inventory and require the frozen SHA-256 before
-classifying the remaining deltas.
-[Projection census](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-census.json)
-· [Generated LLVM evidence](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-evidence.json)
-· [Historical recovery procedure](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/closure.md)
+The recovered Preview replay used source `bfde0c70e` and the LLVM
+standard SDK. Its 4,486 per-case rows reproduced the frozen fingerprint
+`5712c6dfca8adbef149989299f509d897049b11a3e73011d3648e1e2cf64a5b7`.
+The case-by-case comparison found the same changes in both build modes.
+Every case retained its shared and concrete plan counts and fallback status.
+
+- In 1,068 cases RuntimeHash forwards the canonical one-byte Boolean
+  descriptor to its private `$ordered` operand. The other 80 original
+  Boolean projections remain in their original roles.
+- In 36 two-binder and 35 three-binder cases, Runtime 2's private
+  record-style convention passes descriptors in declaration order.
+  Preview passes only the arithmetic type's descriptor in slot zero.
+  Runtime 2 uses slot one or two for that same type, and checked
+  arithmetic reads the original type's bounds from that slot.
+  The published Integer export convention keeps its existing layout.
+
+The G03 qualifier retains the Preview fingerprint and recognizes the
+separately reviewed Runtime 2 fingerprint for this exact inventory.
+Any other fingerprint still leaves the gate open. Both modes also
+require their full execution and sharing checks. The sealed
+`b6ebe7b62` report retains its original qualifier and outcome.
+[Recovered Preview census](/tmp/scpp-r03c-historical-dev002.5zEXcTYJ/evidence/census/report.json)
+· [Per-case comparison](/tmp/scpp-r2-alpha-report-review.H7UH2GQo/full-g03-delta.json)
+· [Generated RuntimeHash LLVM evidence](/tmp/scpp-r2-g03-projection-audit.HxAwK7wO/dbool-evidence.json)
 
 P01 passed all 353 observations on the `b6ebe7b62` archives. All 290
 Debug and Release observations for the 145 original fixtures matched the

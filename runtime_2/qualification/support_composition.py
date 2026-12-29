@@ -17,6 +17,14 @@ FROZEN_COMPOSITION = ROOT / 'compiler/tests/compiler_capabilities/release/compos
 REFERENCE = str(MATRIX.relative_to(ROOT))
 MODES = ('debug', 'release')
 PREVIEW_PROJECTION_PIN = '5712c6dfca8adbef149989299f509d897049b11a3e73011d3648e1e2cf64a5b7'
+# Reviewed against the exact Preview inventory, row for row. The only
+# changes are RuntimeHash's dbool projection and private Integer binder
+# descriptor positions. See the Alpha joined review for the evidence.
+RUNTIME2_PROJECTION_PIN = 'd1d0524c0fea942dce7dbe83fda3d4cbc742e96aff26cda8b58d808b406ea951'
+PROJECTION_INVENTORIES = {
+    PREVIEW_PROJECTION_PIN: 'frozen-preview',
+    RUNTIME2_PROJECTION_PIN: 'reviewed-runtime2',
+}
 COUNTS = {'positive': 4486, 'diagnostic': 32, 'suites': 48, 'groups': 572, 'shared': 5740}
 SOURCE_DIAGNOSTIC = re.compile(rb'^.+\.phs:\d+:\d+: (.*)$')
 SHARED_DEFINITION = re.compile(r'^define ([^\n@]*)@(fn_g\.[\w.$]+)\(([^\n()]*)\)[^\n]*\{', re.MULTILINE)
@@ -357,14 +365,16 @@ def replay_matrix(ctx, row, profile):
     for mode in MODES:
         failed = (set(counters[mode]) | set(group_counters[mode])) - {'matched', 'expected-rejection'}
         projection_hash = None
+        projection_inventory = None
         if want_positive and providers[mode]:
             projection_hash = digest(''.join('|'.join(line) + '\n' for line in sorted(providers[mode])).encode())
             if len(providers[mode]) == COUNTS['positive'] and not failed:
                 if summaries[mode]['shared_plans'] != COUNTS['shared']:
                     failed.add('shared-count-mismatch')
-                if projection_hash != PREVIEW_PROJECTION_PIN:
-                    gaps.append(f'{mode}: actual projection inventory differs from the frozen preview pin. '
-                                'Review provider-specific projection differences before claiming full parity.')
+                projection_inventory = PROJECTION_INVENTORIES.get(projection_hash)
+                if projection_inventory is None:
+                    gaps.append(f'{mode}: actual projection inventory differs from the frozen Preview '
+                                'and reviewed Runtime 2 inventories. Review the per-case differences.')
         result.append(ctx.case('original-generated-composition', [profile], mode, state='failed' if failed else 'observed',
                                reference=REFERENCE, inventory=pins, catalog=sdk['catalog'], fundamentals=sdk['fundamentals'],
                                requested_cases=len(selected), positive_neighbors=len(set(paired.values())),
@@ -372,7 +382,9 @@ def replay_matrix(ctx, row, profile):
                                complete_original_groups=len(covered_groups),
                                failure_classes=sorted(failed), shared=dict(summaries[mode]),
                                observed_projection_sha256=projection_hash, projection_rows=len(providers[mode]),
+                               matched_projection_inventory=projection_inventory,
                                preview_projection_sha256=PREVIEW_PROJECTION_PIN,
+                               reviewed_runtime2_projection_sha256=RUNTIME2_PROJECTION_PIN,
                                preview_shared_plans=COUNTS['shared'],
                                cases=str(results_path.relative_to(ctx.work)), misfits=str(failures_path.relative_to(ctx.work))))
     return result, gaps
