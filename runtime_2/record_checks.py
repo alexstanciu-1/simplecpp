@@ -556,7 +556,7 @@ def erased_slot_admission(case, build):
     build('class Item {public virtual function &update(int &$value):int {return $value;}}',
           reject='Method reference return requires a final non-overriding instance method')
     parameter_reject = 'Runtime 2 virtual and interface collection parameters require a published transport'
-    for collection in ('vector<byte>', 'hash<string,string>'):
+    for collection in ('vector<bool>', 'hash<byte,int>'):
         build(f'class Item {{public virtual function read({collection} $items):int {{return count($items);}}}}',
               reject=parameter_reject)
         build(f'interface Item {{public function read({collection} $items):int;}}', reject=parameter_reject)
@@ -566,7 +566,7 @@ def erased_slot_admission(case, build):
               reject=borrow_reject)
         build(f'interface Item {{public function read({collection} &$items):int;}}', reject=borrow_reject)
     result_reject = 'Runtime 2 virtual and interface collection results require a published transport'
-    for collection in ('vector<byte>', 'hash<string,string>'):
+    for collection in ('vector<bool>', 'hash<byte,int>'):
         build(f'class Item {{public virtual function list_items():{collection} {{$items {collection}; return $items;}}}}',
               reject=result_reject)
         build(f'interface Item {{public function list_items():{collection};}}', reject=result_reject)
@@ -845,6 +845,51 @@ def erased_slot_admission(case, build):
         try {$found=interface_read(new Concrete(),$original,-1);}
         catch (Exception $failure) {echo $failure->get_message(),":",$found["key"],":",$original["key"];}
     ''', out='Vvirtual result:42|Iinterface result:42:5')
+
+
+    additional_shapes = [
+        ('byte_vector', 'vector<byte>', '0', '(byte)4', '(byte)252', '4', '252'),
+        ('float_vector', 'vector<float>', '0', '4.5', '8.25', '4.5', '8.25'),
+        ('text_hash', 'hash<string,string>', '"a heap-backed key abcdefghijklmnop"',
+         '"original heap-backed text abcdefghijklmnop"', '"replacement heap-backed text abcdefghijklmnop"',
+         'original heap-backed text abcdefghijklmnop', 'replacement heap-backed text abcdefghijklmnop'),
+        ('byte_value_hash', 'hash<byte,string>', '"a heap-backed key abcdefghijklmnop"', '(byte)4', '(byte)252', '4', '252'),
+        ('integer_hash', 'hash<int,int>', '4', '5', '8', '5', '8'),
+        ('byte_key_hash', 'hash<int,byte>', '(byte)4', '5', '8', '5', '8'),
+        ('integer_key_hash', 'hash<string,int>', '4', '"original heap-backed text abcdefghijklmnop"',
+         '"replacement heap-backed text abcdefghijklmnop"',
+         'original heap-backed text abcdefghijklmnop', 'replacement heap-backed text abcdefghijklmnop'),
+        ('text_record_vector', 'vector<Row>', '0', '$first', '$second',
+         '4:original heap-backed row text abcdefghijklmnop', '8:replacement heap-backed row text abcdefghijklmnop'),
+    ]
+    for name, collection, key, initial, changed, expected_initial, expected_changed in additional_shapes:
+        declarations = ''
+        setup = ''
+        field = f'(string)$items[{key}]'
+        assign = f'$items[{key}]={changed};'
+        if name == 'text_record_vector':
+            declarations = 'struct Row {public int $n; public string $text;}'
+            setup = '$first Row; $first->n=4; $first->text="original heap-backed row text abcdefghijklmnop";'
+            field = '(string)$items[0]->n.":".$items[0]->text'
+            assign = ('$second Row; $second->n=8; $second->text="replacement heap-backed row text abcdefghijklmnop"; '
+                      '$items[0]=$second;')
+        init = f'[{key}=>{initial}]' if collection.startswith('hash') else f'[{initial}]'
+        transported = (result_slots.replace('vector<int>', collection)
+                       .replace('return [100];', f'$empty {collection}; return move($empty);')
+                       .replace('$items[0]+=2;', assign))
+        display = f'function describe(const {collection} &$items):string {{return {field};}}'
+        case(f'erased_{name}_transport', declarations + transported + display + setup + f'''
+            $original {collection}={init};
+            $found=virtual_read(new Derived(),$original,1);
+            echo describe($found),"|";
+            $found=interface_read(new Concrete(),$original,1);
+            echo describe($found),":",describe($original),"|";
+            try {{$found=virtual_read(new Derived(),$original,-1);}}
+            catch (Exception $failure) {{echo $failure->get_message(),":",describe($found),"|";}}
+            try {{$found=interface_read(new Concrete(),$original,-1);}}
+            catch (Exception $failure) {{echo $failure->get_message(),":",describe($found),":",describe($original);}}
+        ''', out=(f'V{expected_initial}|I{expected_changed}:{expected_initial}|'
+                   f'Vvirtual result:{expected_changed}|Iinterface result:{expected_changed}:{expected_initial}'))
 
 
 def private_unique(case, build, module, app):

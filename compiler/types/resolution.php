@@ -415,10 +415,37 @@ final class Type_Resolution
 	/** Qualified compact collections use ordinary managed record slots through erased dispatch. */
 	public static function authored_dispatch_record(type_definition $type): bool
 	{
-		return Generic_Policy::projected_locals() && Generic_Policy::compact_buffers()
-			&& $type instanceof record_type_definition && $type->supports_value_copy()
-			&& ($type->storage_facts() & Value_Storage::MANAGED) !== 0
-			&& in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>', 'hash<int64,string>'], true);
+		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
+			|| !$type->supports_value_copy() || ($type->storage_facts() & Value_Storage::MANAGED) === 0) return false;
+		$application = $type->application;
+		$family = $application?->origin->standard_family;
+		if ($family === null || $application->origin->root()->type_availability->source_collection !== $family) return false;
+		$arguments = $application->arguments;
+		if ($family === 'hash') {
+			return in_array($arguments, [
+				[type_int64::instance(), type_string::instance()],
+				[type_string::instance(), type_string::instance()],
+				[type_uint8::instance(), type_string::instance()],
+				[type_int64::instance(), type_int64::instance()],
+				[type_int64::instance(), type_uint8::instance()],
+				[type_string::instance(), type_int64::instance()],
+			], true);
+		}
+		if ($family !== 'vector') return false;
+		$element = $arguments[0];
+		return in_array($element, [type_int64::instance(), type_string::instance(), type_uint8::instance(), type_float64::instance()], true)
+			|| self::authored_dispatch_vector_record($element);
+	}
+
+	/** The qualified text row uses the provider's ordinary composed copy and drop. */
+	private static function authored_dispatch_vector_record(type_definition $element): bool
+	{
+		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
+			|| $element->declaration->method('__construct') || $element->declaration->method('__destruct')
+			|| !Element_Provider::composed_record($element)) return false;
+		$fields = array_values($element->declaration->fields);
+		return count($fields) === 2 && $fields[0]->storage_type() === type_int64::instance()
+			&& $fields[1]->storage_type() === type_string::instance();
 	}
 
 	/** These synchronous writable parameters already use ordinary caller-owned scalar places. */
