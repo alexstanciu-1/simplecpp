@@ -244,6 +244,91 @@ def verify_reserved_scalar_children(case, build, verify_rollback):
           reject='Unavailable experimental buffer layout')
 
 
+def verify_reentrant_hash_replacement(case, verify_rollback):
+    declarations = '''
+class Key {
+    public int $id;
+    public weak<Slot> $slot;
+    public bool $refill;
+
+    public function __construct(int $id) {$this->id = $id;}
+    public function __destruct() {
+        echo "D", $this->id, "|";
+        $owner = lock($this->slot);
+        if ($owner !== null && $this->refill) {
+            echo isset($owner->data), "|";
+            if (isset($owner->data)) {echo count($owner->data), "|";}
+            $added = new Key(2);
+            $fresh hash<Key,string> = ["added"=>$added];
+            $owner->data = move($fresh);
+            echo "refill|";
+        }
+    }
+}
+class Slot {public ?hash<Key,string> $data;}
+
+function make(Slot $owner):hash<Key,string> {
+    $dying = new Key(1);
+    $dying->slot = weak($owner);
+    $dying->refill = true;
+    $result hash<Key,string> = ["dying"=>$dying];
+    return $result;
+}
+'''
+    setup = '''
+$owner = new Slot();
+$first = make($owner);
+$owner->data = move($first);
+'''
+    for name, staged, incoming in (
+        ('payload', '', '$second'),
+        ('wrapped', '$wrapped ?hash<Key,string> = $second;', '$wrapped'),
+    ):
+        case(f'nullable_hash_reentrant_move_{name}', declarations + setup + f'''
+$second hash<Key,string>;
+{staged}
+$alias = $owner;
+echo "replace|";
+$alias->data = move({incoming});
+echo "done|", count($owner->data), ":", $owner->data["added"]->id, "|";
+''', out='replace|D1|true|0|refill|done|1:2|D2|')
+
+    copy_case = 'nullable_hash_reentrant_copy'
+    copied = 'replace|D1|true|1|refill|saved|1:true:false|done|2|D3|D2|'
+    case(copy_case, declarations + setup + '''
+$incoming = new Key(3);
+$second hash<Key,string> = ["incoming"=>$incoming];
+$wrapped ?hash<Key,string> = $second;
+echo "replace|";
+try {
+    $owner->data = $wrapped;
+} finally {
+    echo "saved|", count($owner->data), ":", isset($owner->data["added"]), ":", isset($owner->data["dying"]), "|";
+}
+echo "done|", $owner->data["added"]->id, "|";
+''', out=copied)
+    # Copy failures precede publication and leave the old value in the field.
+    verify_rollback(copy_case, (16, 17, 18, 19), 'replace|saved|1:false:true|D3|D1|', copied)
+
+    case('nullable_hash_reentrant_clear', declarations + setup + '''
+echo "clear|";
+$owner->data = null;
+echo "done|", count($owner->data), ":", $owner->data["added"]->id, "|";
+''', out='clear|D1|false|refill|done|1:2|D2|')
+
+    case('nullable_hash_reentrant_self', declarations + '''
+$object = new Key(5);
+$source hash<Key,string> = ["item"=>$object];
+$target ?hash<Key,string> = move($source);
+echo "same|";
+$target = $target;
+$target = move($target);
+echo count($target), ":", $target["item"]->id, "|";
+$target = null;
+echo isset($target), "|";
+''', out='same|1:5|false|D5|')
+
+
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root,work)
     case('nullable_hash_ternary_context', '''

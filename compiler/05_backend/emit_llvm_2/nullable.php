@@ -140,7 +140,12 @@ IR;
 			$rollback = '';
 		}
 		$retire = $drop('%slot') . ($after_drop === '' ? "  call void $name.init(ptr %slot)\n" : '');
-		$take = '';
+		$move = <<<IR
+  call void $name.drop(ptr %dst)
+  call void $name.deliver(ptr %dst, ptr %src)
+
+IR;
+		$commit = $take = '';
 		if ($profile !== null) {
 			$drop_old = $drop('%old');
 			$retire = <<<IR
@@ -149,11 +154,41 @@ IR;
   call void $name.init(ptr %slot)
 $drop_old
 IR;
-			$take = <<<IR
-define internal void $name.take(ptr %dst, ptr %src) {
+			$take_body = <<<IR
   call void $name.drop(ptr %dst)
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
-{$reset_source}  ret void
+$reset_source
+IR;
+			if ($profile === 'nullable_hash') {
+				// Final strong release can write to the destination after the replacement is visible.
+				$commit = <<<IR
+define internal void $name.commit(ptr %dst, ptr %src, i1 %wrapped) {
+  %same = icmp eq ptr %dst, %src
+  br i1 %same, label %done, label %transfer
+transfer:
+  %old = alloca $type, align $align
+  call void @llvm.memcpy.p0.p0.i64(ptr %old, ptr %dst, i64 $size, i1 false)
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
+  br i1 %wrapped, label %absent, label %empty
+absent:
+  call void $name.init(ptr %src)
+  br label %retire
+empty:
+{$reset_source}  br label %retire
+retire:
+  call void $name.drop(ptr %old)
+  br label %done
+done:
+  ret void
+}
+
+IR;
+				$move = "  call void $name.commit(ptr %dst, ptr %src, i1 true)\n";
+				$take_body = "  call void $name.commit(ptr %dst, ptr %src, i1 false)\n";
+			}
+			$take = <<<IR
+define internal void $name.take(ptr %dst, ptr %src) {
+{$take_body}  ret void
 }
 IR;
 			$take .= "\n";
@@ -182,13 +217,11 @@ define internal void $name.move(ptr %dst, ptr %src) {
   %same = icmp eq ptr %dst, %src
   br i1 %same, label %done, label %transfer
 transfer:
-  call void $name.drop(ptr %dst)
-  call void $name.deliver(ptr %dst, ptr %src)
-  br label %done
+{$move}  br label %done
 done:
   ret void
 }
-{$take}define internal i1 $name.wrap(ptr %dst, ptr %src) {
+{$commit}{$take}define internal i1 $name.wrap(ptr %dst, ptr %src) {
   %same = icmp eq ptr %dst, %src
   br i1 %same, label %done, label %stage
 stage:
