@@ -41,6 +41,10 @@ trait Llvm2_Descriptors
 					$args[] = 'ptr ' . $this->bound_delivery($s, $id, $descriptor);
 					continue;
 				}
+				if ($kind === generic_projection::transfer) {
+					$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->buffer_delivery($id)));
+					continue;
+				}
 				$limit = $plan->record?->limits[$slot] ?? null;
 				if ($limit && !$s->forwarded && $kind === generic_projection::element) {
 					[, $key] = explode('_', $id, 2);

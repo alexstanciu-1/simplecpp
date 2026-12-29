@@ -415,6 +415,66 @@ IR;
 		return $this->ordinary_buffer_leaf($step, $id);
 	}
 
+	/** Move the prepared private parameter while leaving its moved-from shell live. */
+	private function buffer_delivery(string $projection): string
+	{
+		$slot = substr($projection, strlen('buffer_'));
+		$name = "@buffer.delivery.$slot";
+		if (isset($this->globals[$name])) return $name;
+		$reset = $this->buffer_delivery_reset($slot, '%src');
+		if ($reset === null || $reset === '') return 'null';
+		$layout = $this->physical_descriptor($projection);
+		$width = $this->geometry($slot)->stride;
+		$this->compound_ops();
+		$move = "@buffer.deliver.$slot";
+		// Older LLVM 2 callers passed the ordinary, positive-stride descriptor.
+		// A zero stride marks a private delivery entry without repurposing that descriptor.
+		$this->globals[$name] = <<<IR
+$name = private constant {i64,ptr} {i64 0, ptr $move}
+define internal void $move(ptr %dst, ptr %src, i1 %replace) {
+entry:
+  %same = icmp eq ptr %dst, %src
+  br i1 %same, label %done, label %select
+select:
+  br i1 %replace, label %release, label %move
+release:
+  call void @compound.release_members(ptr $layout, ptr %dst, i1 false)
+  br label %move
+move:
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $width, i1 false)
+{$reset}  br label %done
+done:
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
+	/** Keep scalar fields and reset only transferred owners with known empty representations. */
+	private function buffer_delivery_reset(string $slot, string $source): ?string
+	{
+		if ($slot === 'string') return '  call void ' . $this->text_ops() . ".init(ptr $source)\n";
+		if ($slot === 'shared' || $slot === 'weak') return "  store ptr null, ptr $source\n";
+		if (in_array($slot, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true)) return '';
+		$record = $this->records[$slot] ?? null;
+		if (!$record || $record->active_cases || $record->optional_payload !== null || $record->scalar_union_slot !== null || $record->union_words
+			|| $record->provider || $record->owned_base || $record->has_heap_only_subobjects()) return null;
+		$type = $this->record_type($record);
+		$text = '';
+		foreach ($record->physical_fields() as $field => [$kind, , $guard]) {
+			if ($guard || $record->sparse_field($field)) return null;
+			$index = $record->indices[$field];
+			$member = "$source.$index";
+			$key = $record->buffer_slot($field);
+			$reset = $key === null ? $this->buffer_delivery_reset($kind, $member)
+				: '  call void ' . $this->buffer_ops($key) . ".init(ptr $member)\n";
+			if ($reset === null) return null;
+			if ($reset !== '') $text .= "  $member = getelementptr $type, ptr $source, i32 0, i32 $index\n" . $reset;
+		}
+		return $text;
+	}
+
 	/** Emit operations against the buffer owner’s ordinary element layout. */
 	private function ordinary_buffer_leaf(collection_leaf $step, string $id): string
 	{
@@ -497,8 +557,21 @@ IR;
 					if ($d) $v .= self::callback($step->buffer, $id, $op);
 					$call = $d ? "$id.fn(ptr $d, " : $this->bound_call($lifetime, $op);
 					$count = $step->op === 'append' ? ', i64 1' : '';
-					return $v . "  $id.copied = call i1 {$call}ptr $id.addr, ptr %{$step->input->name}$count)\n"
-						. $this->guard("$id.copied", 'allocation_failed') . $after;
+					$copy = "  $id.copied = call i1 {$call}ptr $id.addr, ptr %{$step->input->name}$count)\n"
+						. $this->guard("$id.copied", 'allocation_failed');
+					if ($step->delivery === null) return $v . $copy . $after;
+					$label = substr($id, 1);
+					$replace = $step->op === 'replace' ? 'true' : 'false';
+					$deliver = '%' . $step->delivery;
+					return $v . "  $id.has.delivery = icmp ne ptr $deliver, null\n"
+						. "  br i1 $id.has.delivery, label %$label.check, label %$label.copy\n$label.check:\n"
+						. "  $id.delivery.stride = load i64, ptr $deliver\n  $id.move = icmp eq i64 $id.delivery.stride, 0\n"
+						. "  br i1 $id.move, label %$label.deliver, label %$label.copy\n$label.deliver:\n"
+						. "  $id.delivery.slot = getelementptr {i64,ptr}, ptr $deliver, i32 0, i32 1\n"
+						. "  $id.delivery.fn = load ptr, ptr $id.delivery.slot\n"
+						. "  call void $id.delivery.fn(ptr $id.addr, ptr %{$step->input->name}, i1 $replace)\n"
+						. "  br label %$label.publish\n$label.copy:\n" . $copy
+						. "  br label %$label.publish\n$label.publish:\n" . $after;
 				}
 				return $v . "  $id.item = load i$bits, ptr %{$step->input->name}\n  store i$bits $id.item, ptr $id.addr\n" . $after;
 			case 'truncate':
