@@ -6130,7 +6130,12 @@ final class Preparation
 		};
 		if (!$admitted) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
 		$element = $family ? $input->application->arguments[0] : $input->iteration_value_type();
-		if (Generic_Policy::projected_locals()) {
+		// The PHP helpers on fixed bytes use the existing bounded scan and its installed result provider.
+		$fixed = $input instanceof fixed_array_type
+			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
+		$fixed_bytes = $fixed && $element === type_uint8::instance()
+			&& ($operation === runtime_factory::array_filter || $callback_first);
+		if (Generic_Policy::projected_locals() && !$fixed_bytes) {
 			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
 			$standard = $origin?->standard_family;
 			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
@@ -6140,13 +6145,10 @@ final class Preparation
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}
 		}
-		if ($operation === runtime_factory::array_filter && !$family) {
+		if ($operation === runtime_factory::array_filter && !$family && !$fixed_bytes) {
 			$output = $input->subset_result_type();
 			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
 		}
-		// Fixed bytes retain their provider's result permission. Only the installed result storage changes.
-		$fixed = $input instanceof fixed_array_type
-			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		if ($implicit_filter) {
 			if (!$element->supports_scalar_condition()) {
 				throw new diagnostic($source->source(), $source->byte_start(), 'array_filter requires a callback for this element type');
@@ -6188,7 +6190,7 @@ final class Preparation
 		} else {
 			$this->dependencies?->callable_site($this->owner, $call);
 		}
-		if (!$filter && !$family) {
+		if (!$filter && !$family && !$fixed_bytes) {
 			$output = $input->mapped_result_type($signature->result);
 			if (!($output instanceof entry_result_builder)) {
 				$message = $callback_first ? 'Unavailable mapped result builder for array_map' : 'Unavailable collection result for ' . $operation->name;

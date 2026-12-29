@@ -226,8 +226,36 @@ echo "ok";
         $dense = sequence_filter($floats,fn(float $v):bool => $v > 0.0);
         echo count($dense), ":", $dense[0];
     ''',out='1:true|3:true|1:1.25')
-    build('$values fixed_array<byte,1>=[2]; echo count(array_filter($values));',
-          reject='array_filter requires a canonical scalar vector or hash in Runtime 2')
+    case('authored_fixed_byte_transforms', '''
+        class ByteRows {public fixed_array<fixed_array<byte,2>,2> $rows;}
+        function row_index(int &$selections):int {$selections += 1; return 1;}
+        $grid = new ByteRows();
+        $grid->rows[1][1] = 201;
+        $calls int = 0;
+        $selections int = 0;
+        $labels = array_map(fn(byte $item):string => (int)$item === 0 ? "" : "a long\\0label from the old row",
+            $grid->rows[row_index($selections)]);
+        $result = array_filter($grid->rows[row_index($selections)], function(byte $item) use (&$grid, &$calls):bool {
+            $calls += 1;
+            if ($calls === 1) {$grid = new ByteRows();}
+            return (int)$item !== 0;
+        });
+        $rollback fixed_array<byte,2> = [2,4];
+        try {
+            $result = array_filter($rollback, function(byte $item):bool {
+                if ((int)$item === 4) {throw Exception::make("stop");}
+                return true;
+            });
+            return 1;
+        } catch (Exception $error) {if ($error->get_message() !== "stop") {return 2;}}
+        $empty fixed_array<byte,0> = [];
+        $absent function<string(byte)>;
+        echo $selections, ":", $calls, ":", count($labels), ":", strlen($labels[0]), ":", strlen($labels[1]), ":",
+            count($result), ":", (int)$result[1], ":", (int)$grid->rows[1][1], ":",
+            count(array_map($absent,$empty)), ":", count(array_filter($empty));
+    ''',out='2:2:2:0:29:1:201:0:0:0')
+    build('$values fixed_array<byte,1>=[2]; echo count(sequence_filter($values,fn(byte $x):bool => true));',
+          reject='Unsupported collection for sequence_filter')
 
 
 def synchronous_vector_callbacks(case, work, module, build):
