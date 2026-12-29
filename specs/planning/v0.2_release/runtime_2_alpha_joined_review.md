@@ -3486,6 +3486,34 @@ receipts. The same projection hash was produced in both modes.
 [Serial and parallel parity](/tmp/scpp-r2-composition-parallel.QvlC2jzC/final/parity.json)
 · [Reproduction and checkpoint scope](/tmp/scpp-r2-composition-parallel.QvlC2jzC/REPLAY.md)
 
+### Combined G03 repair candidate at `b2a0195bf`
+
+Fresh Core and Wide stages verify against the exact product
+`b2a0195bfd3d9c21c606e806fcb7d41edf4a5215`. The filtered replay used
+the parallel runner at `dc282f76d`. G03 matched 90 observations across
+40 original individuals and five original groups, each in Debug and
+Release. G04 matched 12 expected rejections and 12 positive
+observations. The filtered results leave both full matrix rows open.
+[Combined G03/G04 report](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-focus/report.json)
+
+Live direct and forwarded required-owner reads commit the delivered
+owner. Empty required reads return status 1 with
+`ownership_empty_access`, bypass the source catch, run `finally`
+and leave the prior owner live. Forwarded ordinary delivery also
+preserves heap text across source rebinding. The private callback uses
+the existing tagged status and ordinary lifetime descriptor. Detached
+formats and generic hash-key admission retain their existing contract.
+[Forwarding and installed artifact checks](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-forward/candidate.json)
+
+The 48-byte managed field witness exercises the shared return path
+with counted heap text in both modes. A synthetic checked B delivery
+failure preserves the old result after A is staged, runs `finally`
+and releases all 12 counted allocations. E06 matched all ten ordinary
+ownership observations. G05 passed all six detached publication and
+consumer observations with unchanged stages.
+[Managed return output](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-managed-result.log)
+· [E06 and G05 report](/tmp/scpp-r2-alpha-scratch-join.576j3Rcu/combined-ownership/report.json)
+
 ### Evidence required after choosing the freeze candidate
 
 Once those source cases pass, choose one exact candidate and retain the
