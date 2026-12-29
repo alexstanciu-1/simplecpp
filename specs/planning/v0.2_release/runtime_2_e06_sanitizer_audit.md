@@ -82,10 +82,9 @@ failure path and does not need that retry. No dev002 commands ran
 during this audit.
 
 The unchanged `physical` caller still requires the separate
-`keep<?Wide>` layout repair. The exact installed sanitizer adapter
-remains to be qualified for that caller and for `physical_checked`,
-`physical_replace`, and `physical_budget`. The existing narrower
-heap and detached-boxed probes do not cover those original callers.
+`keep<?Wide>` layout repair. The installed sanitizer helper still needs an ordinary replay for
+that caller. The reviewed runs below cover the other original
+clients.
 
 [Exact installed and instrumented report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/proof3/report.json)
 · [Disposable replay script](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/check_large.py)
@@ -153,3 +152,30 @@ ran for this replay.
 [Ordinary replay](/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/e01-e06/report.json)
 · [Standard sandbox report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-current-default/report.json)
 · [Reviewed default report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-current-reviewed/report.json)
+
+The same reviewed default command passed the other three ordinary
+clients on this exact replay in Debug and Release. Run it from the
+helper checkout with a new work directory for each client:
+
+```sh
+REPLAY=/tmp/scpp-r2-h02-capabilities-joined.VNDxJnN0/e01-e06/report.json
+for case in physical_checked physical_replace physical_budget; do
+    python3 -B runtime_2/qualification/e06_sanitizer.py "$REPLAY" "$WORK/$case" --case "$case" || exit
+done
+```
+
+| Client | Application oracle in each mode | Provider symbols with address checks |
+| --- | --- | --- |
+| `physical_checked` | Status 1, 49-byte stdout, `integer_cast_out_of_range` followed by a newline on stderr | `copy_ref`, `plus_ten`, `select_middle` |
+| `physical_replace` | Status 0, 100-byte stdout, empty stderr | `keep` |
+| `physical_budget` | Status 0, 39-byte stdout, empty stderr | `deep_copy`, `keep` |
+
+All six runs used the pinned primary archive and instrumented copy
+recorded above. The helper verified each client's ordinary link inputs
+and replaced the primary archive only in the instrumented relink.
+The SDK and ordinary package passed the before-and-after checks.
+No dev002 commands ran.
+
+[Checked report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-reviewed-physical_checked/report.json)
+· [Replacement report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-reviewed-physical_replace/report.json)
+· [Budget report](/tmp/scpp-r2-e06-sanitizer-audit.IY1gLFkn/h02-reviewed-physical_budget/report.json)
