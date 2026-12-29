@@ -1324,3 +1324,31 @@ worker lifecycle evidence is from an earlier candidate. Attach these
 paths to the same frozen pin during qualification.
 [H03 source report](/tmp/scpp-r2-h03-joined-replay.cUP3Hf2g/h03/report.json)
 · [H03 follow-up evidence](runtime_2_h03_suspension_gaps.md)
+
+### Two owner locals behind cursor weak views
+
+The composed `d65bc9b53` compiler passed the two-owner view qualifier
+on Core and Wide in Debug and Release. The Wide stage also passed the
+weak-cursor warm denial and recovery control and repeated literal-key
+replay. A third owner slot supplies the denial control. Both stage
+receipts verify 342 compiler inputs with identical runtime catalog and
+publication data to their preceding stages.
+
+The isolated `19ccb4bc9` compiler matched six traces on both frozen
+Preview backends and passed LLVM verification, ASan, UBSan and
+LeakSanitizer. Failure on the first owner constructor enters no lexical
+cleanup. Failure on the second preserves the first delivered observer,
+runs the active finalizer, and retires only the live first owner.
+The unchanged H02 ownership source reaches `frame_weak_locals` at
+line 352 in both composed installed modes.
+[Composed replay](/tmp/scpp-r2-owner-views-joined.2k_k_d5e)
+· [Frozen comparisons and allocation denial](/tmp/scpp-r2-h02-owner-views.qe2eCwV4)
+
+On public `65fc5afb4`, H04 matched all 18 declaration denials and both
+legal nullable-integer return controls in each Wide build mode. The
+single unchanged H05–H07 cross-flavor program returned `11:1:0` in both
+modes. Its four application source units have identical per-unit LLVM
+digests across modes and link the verified Fields archive without
+application C++ or fallback.
+[H04 report](/tmp/scpp-r2-h04-exact.7fGKU7jY/latest-h04/report.json)
+· [H05–H07 per-source report](/tmp/scpp-r2-h05-h07-exact.tjvyQDqc/report.json)
