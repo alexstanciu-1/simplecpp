@@ -513,8 +513,10 @@ final class Preparation
 					Readonly_Access::write($root, true);
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
-				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
-					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table append requires a separate provider');
+				$inline_box_append = $type instanceof inline_box_type_definition && inline_box_type_definition::has_private_materialized()
+					&& $this->inline_box_write_place($prepared_root ?? $statement->receiver);
+				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables() && !$inline_box_append) {
+					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table append requires a qualified local or instance-field path');
 				}
 				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
 				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
@@ -528,7 +530,7 @@ final class Preparation
 					$key->attach($statement);
 					$this->collection_call($statement, $statement->receiver, 'put', [$key, $statement->value]);
 				} else {
-					if (!($type instanceof appendable_collection_type)) {
+					if (!($type instanceof appendable_collection_type) && !$inline_box_append) {
 						throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
 					}
 					$this->collection_element($statement->value, $type->write_type(), null);

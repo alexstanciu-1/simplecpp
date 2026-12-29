@@ -41,7 +41,7 @@ final class lowered_inline_keyed_box implements lowered_operation
 final class lowered_inline_box_path
 {
 	/**
-	 * @param list<scalar_place|int|string> $keys Ordered parent keys followed by the leaf key.
+	 * @param list<scalar_place|int|string> $keys Ordered parent keys, followed by a leaf key for indexed access.
 	 * @param list<scalar_place> $children One cleanup-armed snapshot for each parent key.
 	 */
 	public function __construct(public private(set) scalar_place $root, public private(set) array $keys,
@@ -64,11 +64,11 @@ final class lowered_inline_box_path_read implements lowered_operation
 	}
 }
 
-/** Commit one plain assignment or a compound whose saved leaf must still exist. */
+/** Commit an assignment, checked compound, or append through the current path. */
 final class lowered_inline_box_path_store implements lowered_operation
 {
 	public function __construct(public private(set) lowered_inline_box_path $path, public private(set) scalar_place $value,
-		public private(set) bool $require_leaf = false)
+		public private(set) bool $require_leaf = false, public private(set) bool $append = false)
 	{
 	}
 
@@ -459,7 +459,8 @@ trait Lowered_Boxes
 			else Scalar_Lowering::unsupported($receiver);
 			$receiver = $receiver->receiver;
 		}
-		if ($type instanceof inline_box_type_definition && ($site::class === ast_index_assignment::class
+		$append = $site instanceof ast_append_statement;
+		if ($type instanceof inline_box_type_definition && ($site::class === ast_index_assignment::class || $append
 			|| ($site instanceof ast_index_compound && ($site->box_calculation !== null || $site->operator === binary_operator::coalesce)))) {
 			$saved = [];
 			foreach (array_reverse($keys) as $key) {
@@ -481,8 +482,8 @@ trait Lowered_Boxes
 				$text = $site->box_calculation->text ? $this->string_literal_slot('') : null;
 				$this->function->instructions[] = new lowered_inline_box_calculation($site->box_calculation, $previous, $right, $value, $text);
 			} else $value = $this->boxed_input($type, $site->value, $site->conversion());
-			$path = $this->inline_box_path($place, $saved, $kind);
-			$this->function->instructions[] = new lowered_inline_box_path_store($path, $value, $compound);
+			$path = $this->inline_box_path($place, $saved, $kind, $append);
+			$this->function->instructions[] = new lowered_inline_box_path_store($path, $value, $compound, append: $append);
 			return;
 		}
 		$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
@@ -558,10 +559,11 @@ trait Lowered_Boxes
 	}
 
 	/** Reserve only private snapshots needed by the reached read or write. @param list<scalar_place|int|string> $keys */
-	private function inline_box_path(scalar_place $place, array $keys, builtin_drop $kind): lowered_inline_box_path
+	private function inline_box_path(scalar_place $place, array $keys, builtin_drop $kind, bool $append = false): lowered_inline_box_path
 	{
 		$children = [];
-		for ($i = 1; $i < count($keys); ++$i) $children[] = $this->empty_box($kind);
+		$parents = count($keys) - (int)!$append;
+		for ($i = 0; $i < $parents; ++$i) $children[] = $this->empty_box($kind);
 		return new lowered_inline_box_path($place, $keys, $children);
 	}
 

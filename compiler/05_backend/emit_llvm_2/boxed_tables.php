@@ -94,7 +94,7 @@ IR;
 				$operand = self::operand($value);
 				$input = $value instanceof scalar_place ? "  $id.value = load %boxed.value, ptr $operand\n"
 					: "  $id.value = insertvalue %boxed.value {i64 {$tags['int64']}, i64 0, i64 0}, i64 $operand, 1\n";
-				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 false, $key_args, %boxed.value $id.value)\n"
+				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 false, i1 false, $key_args, %boxed.value $id.value)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case scalar_opcode::box_size:
 				$this->private_boxed_tables();
@@ -148,16 +148,16 @@ IR;
 			$text_key = (int)($key instanceof scalar_place);
 			$operand = self::operand($value);
 			$inserts .= "  $row.value = load %boxed.value, ptr $operand\n"
-				. "  $row.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 true, $key_args, %boxed.value $row.value)\n"
+				. "  $row.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 true, i1 false, $key_args, %boxed.value $row.value)\n"
 				. $this->private_boxed_check("$row.state", $row);
 		}
 		return $text . $this->private_boxed_container($slot, count($step->entries), "$id.table") . $inserts;
 	}
 
 	/** Select the same prepared path for snapshot and write-back.
-	 * @return array{string,string,string,bool,list<string>}
+	 * @return array{string,string,?string,bool,list<string>}
 	 */
-	private function private_boxed_path_address(lowered_inline_box_path $path, string $id, bool $publish): array
+	private function private_boxed_path_address(lowered_inline_box_path $path, string $id, bool $publish, bool $append = false): array
 	{
 		$this->private_boxed_tables();
 		$parent = self::operand($path->root);
@@ -165,7 +165,7 @@ IR;
 		$text = '';
 		$updates = [];
 		$keys = $path->keys;
-		$leaf = array_pop($keys);
+		$leaf = $append ? null : array_pop($keys);
 		foreach ($keys as $i => $key) {
 			$row = "$id.parent.$i";
 			$child = self::operand($path->children[$i]);
@@ -177,6 +177,7 @@ IR;
 			}
 			$parent = $child;
 		}
+		if ($append) return [$text, $parent, null, false, $updates];
 		[$normalize, $key_args] = $this->private_boxed_key($leaf, "$id.leaf");
 		return [$text . $normalize, $parent, $key_args, $leaf instanceof scalar_place, $updates];
 	}
@@ -223,11 +224,83 @@ IR;
 	/** Descend again after RHS completion. Mixed publishes private copies back from the leaf. */
 	private function private_boxed_path_store(lowered_inline_box_path_store $step, string $id): string
 	{
-		[$text, $parent, $key, $text_key, $updates] = $this->private_boxed_path_address($step->path, $id, true);
-		if ($step->require_leaf) $text .= $this->private_boxed_require($parent, $key, "$id.recheck");
-		return $text . $this->private_boxed_path_publish($parent, $key, $text_key,
-			self::operand($step->value), (int)($step->path->root->type === 'mixed'), "$id.leaf")
-			. implode('', array_reverse($updates));
+		[$text, $parent, $key, $text_key, $updates] = $this->private_boxed_path_address($step->path, $id, true, $step->append);
+		$mixed = (int)($step->path->root->type === 'mixed');
+		$value = self::operand($step->value);
+		if ($step->append) $text .= $this->private_boxed_path_append($parent, $value, $mixed, "$id.leaf");
+		else {
+			if ($step->require_leaf) $text .= $this->private_boxed_require($parent, $key, "$id.recheck");
+			$text .= $this->private_boxed_path_publish($parent, $key, $text_key, $value, $mixed, "$id.leaf");
+		}
+		return $text . implode('', array_reverse($updates));
+	}
+
+	/** Derive the new key from the reached post-RHS table, then reuse checked insertion. */
+	private function private_boxed_path_append(string $parent, string $value, int $mixed /** uint8 */, string $id): string
+	{
+		$this->private_boxed_append_helper();
+		return "  $id.value = load %boxed.value, ptr $value\n"
+			. "  $id.state = call i64 @boxed.append(ptr $parent, i1 $mixed, %boxed.value $id.value)\n"
+			. $this->private_boxed_check("$id.state", $id);
+	}
+
+	/** Packed tables use their dense length. Materialized tables inspect live integer rows only. */
+	private function private_boxed_append_helper(): void
+	{
+		if (isset($this->globals['boxed.append'])) return;
+		$marker = $this->owner_key('boxed_table', 'materialized');
+		$limit = self::diagnostic('packed_append_key_limit');
+		$this->globals['boxed.append'] = <<<IR
+define internal i64 @boxed.append(ptr %slot, i1 %mixed, %boxed.value %value) {
+entry:
+  %current = load %boxed.value, ptr %slot
+  %owner = call ptr @boxed.table.owner(%boxed.value %current)
+  %empty = icmp eq ptr %owner, null
+  br i1 %empty, label %prepare, label %select
+select:
+  %table = getelementptr %control, ptr %owner, i32 1
+  %size.slot = getelementptr %boxed.table, ptr %table, i32 0, i32 1
+  %size = load i64, ptr %size.slot
+  %shape = extractvalue %boxed.value %current, 2
+  %array = icmp eq i64 %shape, 1
+  %ordinary = icmp eq i64 %shape, 0
+  %marked = call i1 @owner.includes(ptr %owner, ptr $marker)
+  %packed = xor i1 %marked, true
+  %dense.ordinary = and i1 %ordinary, %packed
+  %dense = or i1 %array, %dense.ordinary
+  br i1 %dense, label %prepare, label %open
+open:
+  %rows = load ptr, ptr %table
+  br label %test
+test:
+  %i = phi i64 [0, %open], [%advance, %visit]
+  %next.key = phi i64 [0, %open], [%next, %visit]
+  %end = icmp eq i64 %i, %size
+  br i1 %end, label %prepare, label %visit
+visit:
+  %row = getelementptr %boxed.row, ptr %rows, i64 %i
+  %encoded = load i64, ptr %row
+  %text = trunc i64 %encoded to i1
+  %integer = xor i1 %text, true
+  %index = lshr i64 %encoded, 1
+  %candidate = add nuw i64 %index, 1
+  %greater = icmp ugt i64 %candidate, %next.key
+  %replace = and i1 %greater, %integer
+  %next = select i1 %replace, i64 %candidate, i64 %next.key
+  %advance = add nuw i64 %i, 1
+  br label %test
+prepare:
+  %key = phi i64 [0, %entry], [%size, %select], [%next.key, %test]
+  %allowed = icmp ule i64 %key, 2147483647
+  br i1 %allowed, label %append, label %exhausted
+append:
+  %state = call i64 @boxed.set(ptr %slot, i1 %mixed, i1 false, i1 false, i1 true, i64 %key, ptr null, %boxed.value %value)
+  ret i64 %state
+exhausted:
+  ret i64 $limit
+}
+
+IR;
 	}
 
 	/** Each reached intermediate must be a container, including the root of a nested path. */
@@ -270,7 +343,7 @@ IR;
 	{
 		$text_key = (int)$text;
 		return "  $id.value = load %boxed.value, ptr $value\n"
-			. "  $id.state = call i64 @boxed.set(ptr $parent, i1 $mixed, i1 $text_key, i1 false, $key_args, %boxed.value $id.value)\n"
+			. "  $id.state = call i64 @boxed.set(ptr $parent, i1 $mixed, i1 $text_key, i1 false, i1 false, $key_args, %boxed.value $id.value)\n"
 			. $this->private_boxed_check("$id.state", $id);
 	}
 
@@ -988,7 +1061,7 @@ done:
 }
 
 ; Return an existing Runtime 2 failure word or commit with no fallible operation left.
-define internal i64 @boxed.set(ptr %slot, i1 %mixed, i1 %text.key, i1 %initial, i64 %key, ptr %text, %boxed.value %value) {
+define internal i64 @boxed.set(ptr %slot, i1 %mixed, i1 %text.key, i1 %initial, i1 %fresh.append, i64 %key, ptr %text, %boxed.value %value) {
   %old = load %boxed.value, ptr %slot
   %shape = extractvalue %boxed.value %old, 2
   %indexed = icmp ule i64 %key, 2147483647
@@ -1013,7 +1086,12 @@ lookup:
   %old.rows = load ptr, ptr %old.table
   %old.size = load i64, ptr %old.size.slot
   %old.cap = load i64, ptr %old.cap.slot
-  %found = call i64 @boxed.find(ptr %old.rows, i64 %old.size, i64 %key, ptr %text)
+  br i1 %fresh.append, label %selected.key, label %find.key
+find.key:
+  %located = call i64 @boxed.find(ptr %old.rows, i64 %old.size, i64 %key, ptr %text)
+  br label %selected.key
+selected.key:
+  %found = phi i64 [%old.size, %lookup], [%located, %find.key]
   %missing = icmp eq i64 %found, %old.size
   %duplicate = xor i1 %missing, true
   %invalid = and i1 %initial, %duplicate

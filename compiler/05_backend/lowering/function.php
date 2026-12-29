@@ -655,7 +655,8 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_append_statement && self::box_kind($statement->receiver->type_def()) !== null) {
 				$receiver = $statement->receiver;
-				if ($receiver instanceof ast_name_expression && $statement->value->type_def() === type_int64::instance()) {
+				if (!$receiver->type_def() instanceof inline_box_type_definition && $receiver instanceof ast_name_expression
+					&& $statement->value->type_def() === type_int64::instance()) {
 					$this->function->define(scalar_opcode::box_append, [$this->reference($receiver), $this->value($statement->value)]);
 				} else $this->scoped(fn() => $this->box_path_write($statement, $receiver, $receiver, null));
 				continue;

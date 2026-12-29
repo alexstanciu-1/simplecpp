@@ -1,0 +1,30 @@
+class Boxes {
+    public mixed $rows;
+    public int $id;
+    public function __construct(mixed $rows,int $id) { $this->rows=$rows; $this->id=$id; }
+    public function __destruct() { echo "D",$this->id; }
+}
+function select_key(Boxes &$cursor,Boxes $next):string {
+    echo "K";
+    $cursor=$next;
+    return "group";
+}
+function change_rows(Boxes $old,string &$name):int {
+    echo "R";
+    $old->rows=["group"=>["field"=>71,10=>8]];
+    $name="other";
+    return 17;
+}
+function choose_group(string &$name):string { echo "K"; return $name; }
+function replace_binding(mixed &$current,string &$name):int {
+    echo "R";
+    $current=["group"=>[4=>60]];
+    $name="other";
+    return 11;
+}
+function replace_direct(mixed &$current):int {
+    echo "R";
+    $current=[3=>60];
+    return 11;
+}
+function rhs():int { echo "R"; return 8; }

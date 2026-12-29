@@ -110,8 +110,6 @@ def qualify(preview, work, sanitize):
 
     prior = app(work, 'earlier-nested-local', '$root mixed=[]; $root["group"]=[]; $root["group"]["leaf"]=7;', {})
     denies(previous, prior, b'Private boxed table writes require')
-    denied = app(work, 'append-local-denied', '$root mixed=["group"=>["leaf"=>1]]; $root["group"][]=1;', {})
-    denies(sdk, denied, b'Private boxed table append requires a separate provider')
     peer = project/'peer.cpp'
     original = peer.read_text()
     peer.write_text(original.replace('return 7;', 'return 8;'))
@@ -121,7 +119,7 @@ def qualify(preview, work, sanitize):
     peer.write_text(original)
     observe(sdk, project, SUCCESS)
     observe(sdk, client(work,'fresh-indexed-local-client'), SUCCESS)
-    print('Warm recovery, prior publication pins and append rejection verified.', flush=True)
+    print('Warm recovery and prior publication pins verified.', flush=True)
     allocations(sdk, work, sanitize)
 
 

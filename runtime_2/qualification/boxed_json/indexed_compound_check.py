@@ -125,8 +125,6 @@ def qualify(preview, work, sanitize):
 
     prior = app(work,'prior-compound','$row mixed=[]; $row["leaf"]=1; $row["leaf"]+=1;',{})
     denies(previous,prior,b'Private boxed table compounds require')
-    denied = app(work,'append-denial','$row mixed=["group"=>["leaf"=>1]]; $row["group"][]=2;',{})
-    denies(sdk,denied,b'Private boxed table append requires a separate provider')
     peer = eager/'peer.cpp'
     original = peer.read_text()
     peer.write_text(original.replace('"right"','"edited"'))
@@ -136,7 +134,7 @@ def qualify(preview, work, sanitize):
     peer.write_text(original)
     observe(sdk,eager,SUCCESS)
     observe(sdk,client(work,'fresh-eager-compounds','main.phs',peers),SUCCESS)
-    print('Warm recovery, prior pins and append denial verified.', flush=True)
+    print('Warm recovery and prior pins verified.', flush=True)
     allocations(sdk,work,sanitize)
 
 
