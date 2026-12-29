@@ -2791,9 +2791,17 @@ release inventories remain open.
   selected decode and encode witnesses qualify subsets. The nominal typed
   archive contract and any native bridge decision remain separate.
 - Close required capability and provider gaps against the preview matrix.
-  The broader capability audit is still in progress. The checked sparse
-  receipt covers the source provider. The approved detached
-  `SparseProbe<int,int>` slice awaits joined source-free qualification.
+  The broader capability audit is still in progress. At `368792a74` the
+  detached `SparseProbe<int,int>` archive passed the joined installed
+  Debug and Release replay after removal of provider sources and publisher.
+  Nine synchronous and four generator traces per mode covered private
+  snapshots and borrowed alias mutation. Re-pinned incompatible receipts
+  preserved both warm executables and LLVM manifests. Restoring generation
+  `6b9ff41f528d50faa4027d9d9c0224b1f2965ae613eb45504e257dde3f2c1035`
+  recovered the original executables and emitted artifact identities.
+  The archive qualifier used the staged Core catalog without the optional
+  default worker probe archive. ASan and UBSan passed 12 counted allocation
+  denials per mode, with LeakSanitizer disabled.
   The read-only `vector<string>` worker slice at `1317ca6fc` passed the
   installed focused checker in Debug and Release with active and sleep
   waits. It exercised overlapping borrows, independent worker-local copies,

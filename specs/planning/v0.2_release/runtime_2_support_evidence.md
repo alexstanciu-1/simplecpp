@@ -67,6 +67,15 @@ arity builds verified the emitted LLVM file digests, selected fields archive
 `57d32da9c34c998e8abe0f63d54b8971fb81f557ad51d72c7509ee1e3d09485e`,
 and empty native inputs, bindings and fallback adapters.
 
+The focused G01 and G02 WSL preflight at `31afaefb8` also ran the ten
+arity revisions through the ordinary Core launcher in Debug and Release.
+Field reorder and restoration matched fresh emitted LLVM. All seven
+invalid revisions, including the late Integer constraint and type-identity
+cases, produced their expected diagnostics without changing the saved
+executable or manifest. The probe and log are under
+`/tmp/scpp-r2-alpha-focused.9qAGzgmR/`. This evidence predates the frozen
+release candidate and still needs attachment to the stage-aware report.
+
 ## Offline and hosted evidence
 
 - Run and diagnostic compilation, detached/provider integrity, fields,
