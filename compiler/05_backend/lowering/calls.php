@@ -537,11 +537,11 @@ trait Scalar_Calls
 			return $this->direct_delivery($site, $signature, $destination, null);
 		}
 		if ($callee instanceof generic_call_binding) {
+			if (!$destination && ($owner = Lowered_Declarations::sequence_handle($site->type_def()))) return $this->owner_snapshot($owner, $site);
 			if ($callee->receiver) {
 				$this->declarations->require_generic_layout($callee->receiver);
 				return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, $callee->generic_family->declaration());
 			}
-			if (!$destination && ($owner = Lowered_Declarations::sequence_handle($site->type_def()))) return $this->owner_snapshot($owner, $site);
 			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);
 		}
 		if ($callee instanceof collection_membership_function && $callee->parameters[1] instanceof fixed_array_type) {

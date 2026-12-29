@@ -1,0 +1,28 @@
+struct Tracked {
+    public int $id;
+    public function __destruct() { echo "D", $this->id, "|"; }
+}
+
+function inspect_get(bool $empty_input): void {
+    $prior shared<Tracked> = new Tracked();
+    $prior->id = 1;
+    if ($empty_input) {
+        $empty Box<shared<Tracked>>;
+        try {
+            $prior = $empty->get();
+        } finally {
+            echo "empty|", $prior->id, "|";
+        }
+    }
+    {
+        $item shared<Tracked> = new Tracked();
+        $item->id = 2;
+        $rows Box<shared<Tracked>>;
+        $rows->append($item);
+        $rows->get();
+        $rows->at(0);
+        echo "discard|";
+        $prior = $rows->get();
+    }
+    echo "held|", $prior->id, "|";
+}
