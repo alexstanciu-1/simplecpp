@@ -1621,11 +1621,18 @@ trait Scalar_Calls
 			$this->function->signatures[$target->name] = $target;
 			return new scalar_place($target->name, 'function');
 		} elseif ($operand instanceof ast_lambda_expression || $operand->type_def() instanceof lambda_type_definition && $operand instanceof ast_name_expression) {
-			if ($contract?->synchronous_named_callback && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK)
-				&& !$operand->type_def()->signature->matches(callback_type_definition::byte_predicate())) {
+			$type = $operand->type_def();
+			$signature = $type->signature;
+			$typed_target = $contract?->synchronous_named_callback && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK);
+			$inline_word_target = $typed_target && $operand instanceof ast_lambda_expression && !$type->has_capture
+				&& !$type->has_defaults && !$type->borrows_receiver && $signature->result === type_int64::instance()
+				&& $signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value
+				&& $signature->reference_origin === null && $signature->variadic_slot === null;
+			if ($typed_target && !$inline_word_target && !$signature->matches(callback_type_definition::byte_predicate())) {
 				throw new diagnostic($operand->source(), $operand->byte_start(), 'Runtime 2 typed callbacks require a named synchronous target');
 			}
-			$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand, bound_shared_callback: $bound_shared)
+			$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand,
+				bound_pointer_callback: $bound_shared || $inline_word_target)
 				: $this->locals[spl_object_id($operand->local_binding())];
 			if (!$closure instanceof lowered_closure || $closure->captures) Scalar_Lowering::unsupported($operand);
 			return new scalar_place($closure->entry->name, 'function');
