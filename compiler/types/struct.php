@@ -617,16 +617,19 @@ final class record_type_definition extends inheritable_type_definition implement
 		$byte = type_uint8::instance();
 		$scalars = [$word, $byte, type_bool::instance(), type_float64::instance()];
 		[$value, $key] = $this->application->arguments + [1 => null];
+		$compound_value = $value instanceof self && self::compact_result_record_element($value, $family);
 		if ($family === 'vector') {
-			if (!in_array($value, $scalars, true)) return null;
+			if (!in_array($value, $scalars, true) && !$compound_value) return null;
 			$elements = [$value];
 		}
 		else {
 			$qualified = match ($key) {
 				$word => in_array($value, [$word, $text], true),
-				$text => $value === $text || in_array($value, $scalars, true),
+				$text => $value === $text || in_array($value, $scalars, true) || $compound_value
+					|| ($value === type_nullable_string::instance() && Element_Provider::range($value)),
 				$byte, type_int16::instance() => $value === $text,
-				default => false,
+				default => $value === $text && $key instanceof shared_record_type_definition
+					&& $key->has_hash_policy() && Element_Provider::range($key),
 			};
 			if (!$qualified) return null;
 			$elements = [$key, $value, $word, $word];
@@ -1250,6 +1253,26 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** STATIC METHODS */
+	/** Qualified children use a plain word or a recursively acquired compact vector owner. */
+	private static function compact_result_record_element(self $type, string $family): bool
+	{
+		$fields = $type->declaration->fields;
+		if (count($fields) !== 1 || !Element_Provider::composed_record($type) || !$type->supports_carrier_storage()
+			|| !$type->supports_value_copy() || !Value_Storage::can_replace($type->storage_facts())) return false;
+		$word = type_registry::integer();
+		$storage = current($fields)->storage_type();
+		$application = $type->application;
+		if ($application === null) {
+			return $type->declaration->kind === record_kind::structure && $storage === $word
+				&& !($type->storage_facts() & Value_Storage::AUTHORED_DROP);
+		}
+		if ($application->origin->standard_family !== 'vector' || !$storage instanceof buffer_type_definition
+			|| $storage->wide || $storage->inline !== 0) return false;
+		$element = $application->arguments[0];
+		return $storage->element_type === $element
+			&& ($element === type_string::instance() || ($family === 'vector' && $element === $word));
+	}
+
 	/** Walk prepared inline storage, including fields inherited by a nested payload. */
 	private static function trivial_union_payload(?type_definition $type): bool
 	{

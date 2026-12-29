@@ -996,6 +996,117 @@ echo 'ok';
         source.unlink()
 
 
+def compact_composed_collection_results(case, verify_ir, inject, work, module, build):
+    import json
+    config = work / 'config.json'
+    original_config = config.read_bytes()
+    source = work / 'app/compact_composed_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    config.write_text(json.dumps(dict(json.loads(original_config), runtime_sources=['collections'])))
+    cell = 'struct Cell {public int $id;}'
+    owner = 'class KeyNode {public int $id; public function __construct(int $id) {$this->id=$id;}}'
+    row_value = '$cell Cell; $cell->id=$n; return $cell;'
+    text = 'if ($n===1) return "selected long owned text"; return "prior long owned text";'
+    nested_text = ('if ($n===1) {$v vector<string>=["selected long owned text"]; return $v;} '
+                   '$v vector<string>=["prior long owned text"]; return $v;')
+    shapes = (
+        ('vector_row', 'vector<Cell>', 'Cell', cell, 'int', '0',
+         row_value, '$value->id', 1, 2, '[$key]=composed_sample(2)'),
+        ('vector_words', 'vector<vector<int>>', 'vector<int>', '', 'int', '0',
+         '$v vector<int>=[$n]; return $v;', '$value[0]', 1, 2, '[$key][0]=2'),
+        ('vector_texts', 'vector<vector<string>>', 'vector<string>', '', 'int', '0',
+         nested_text, 'strlen($value[0])', 24, 21, '[$key][0]="changed"'),
+        ('hash_row', 'hash<Cell,string>', 'Cell', cell, 'string', '"long retained hash key"',
+         row_value, '$value->id', 1, 2, '[$key]=composed_sample(2)'),
+        ('hash_texts', 'hash<vector<string>,string>', 'vector<string>', '', 'string', '"long retained hash key"',
+         nested_text, 'strlen($value[0])', 24, 21, '[$key][0]="changed"'),
+        ('hash_optional', 'hash<nullable<string>,string>', 'nullable<string>', '', 'string', '"long retained hash key"',
+         'if ($n===1) return "selected long owned text"; return null;',
+         'strlen($value ?? "")', 24, 0, '[$key]=null'),
+        ('hash_identity', 'hash<string,KeyNode>', 'string', owner, 'KeyNode', 'new KeyNode(7)',
+         text, 'strlen($value)', 24, 21, '[$key]="changed"'),
+    )
+    try:
+        for label, payload, value_type, declarations, key_type, key, sample, view, chosen, old, edit in shapes:
+            input_key = '$key=>' if payload.startswith('hash<') else ''
+            for protocol, failure, sentinel in (
+                ('result', 'new Exception("declined")', ''),
+                ('result_or_false', 'false_sentinel', ' || $miss !== false'),
+                ('result_or_bool', 'true_sentinel', ' || $miss !== true || choose_compact_composed($key,-2) !== false'),
+            ):
+                signature = f'{protocol}<{payload}>'
+                alternate = '    if ($state < -1) return false_sentinel;\n' if protocol == 'result_or_bool' else ''
+                source.write_text(f'''{declarations}
+function make_composed_key():{key_type} {{return {key};}}
+function composed_sample(int $n):{value_type} {{{sample}}}
+function observe_composed({value_type} $value):int {{return {view};}}
+function prior_compact_composed({key_type} $key):{payload} {{
+    $values {payload} = [{input_key}composed_sample(2)];
+    return move($values);
+}}
+function choose_compact_composed({key_type} $key, int $state):{signature} {{
+{alternate}    if ($state < 0) return {failure};
+    $values {payload};
+    if ($state > 0) $values=[{input_key}composed_sample(1)];
+    return $values;
+}}
+function relay_compact_composed({key_type} $key, int $divisor):{signature} {{
+    try {{return choose_compact_composed($key,1);}}
+    finally {{echo 'F', 8/$divisor;}}
+}}
+''')
+                name = f'composed_result_{label}_{protocol}'
+                prior = '$key=make_composed_key();$prior=prior_compact_composed($key);'
+                case(name, prior + f'''
+$miss {signature} = choose_compact_composed($key,-1);
+if (is_success($miss){sentinel}) return 1;
+if (take($prior)=$miss) return 2;
+if (observe_composed($prior[$key]) !== {old}) return 3;
+if (!(take($prior)=choose_compact_composed($key,0))) return 4;
+if (count($prior) !== 0) return 5;
+$stored {signature} = relay_compact_composed($key,2);
+if (!(take($first)=$stored)) return 6;
+if (!(take($second)=$stored)) return 7;
+$first{edit};
+if (observe_composed($second[$key]) !== {chosen}) return 8;
+echo 'ok';
+''', out='F4ok')
+                retained = f"finally {{ echo 'K', observe_composed($prior[$key]) === {old}; }}"
+                case(name + '_cancel', prior + 'try { take($prior)=relay_compact_composed($key,0); }' + retained,
+                     1, 'FKtrue', 'division_by_zero\n')
+                case(name + '_acquire', prior + '$stored=relay_compact_composed($key,2);try { take($prior)=$stored; }' + retained,
+                     out='F4Kfalse')
+                verify_ir(name + '_acquire', 1, 'F4Ktrue', 'allocation_failed\n', lambda ir: inject(ir, 1))
+                if label == 'hash_identity':
+                    with source.open('a') as provider:
+                        provider.write(f'''
+function materialize_identity(weak<KeyNode> &$watch):{payload} {{
+    $key=make_composed_key();
+    $watch=weak($key);
+    $stored {signature}=choose_compact_composed($key,1);
+    $rows {payload};
+    take($rows)=$stored;
+    return move($rows);
+}}
+''')
+                    case(name + '_retained_key', '''
+$watch weak<KeyNode>;
+$rows=materialize_identity($watch);
+echo lock($watch)!==null,"|";
+foreach ($rows as $key=>$value) {echo $key->id,":",observe_composed($value),"|";break;}
+$rows->clear();
+echo lock($watch)===null;
+''', out='true|7:24|true')
+        denied = 'result<hash<nullable<string>,string>>'
+        build(f'function unsupported({denied} $value):void {{}}', reject=f'Unavailable runtime specialization: {denied}')
+    finally:
+        module.clear()
+        module.update(original_module)
+        config.write_bytes(original_config)
+        source.unlink()
+
+
 def sentinel_vector_string_results(case, work, module):
     import json
     config = work/'config.json'
