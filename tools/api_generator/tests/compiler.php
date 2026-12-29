@@ -93,11 +93,11 @@ requireThat(str_contains($files['types/registry.php'], '$candidates = $minimum <
     'Compact enum candidates must follow the generated integer inventory');
 $peerCarriers = unserialize($originalExportMetadata)->carriers;
 unset($peerCarriers->peer_equality->operators->equal);
-$strictPeers = compilerPeerEquality($peerCarriers, [], [], []);
+$strictPeers = compilerPeerEquality($peerCarriers, [], []);
 requireThat(!str_contains($strictPeers, 'binary_operator::equal') && str_contains($strictPeers, 'binary_operator::identical'),
     'Removing ordinary equality must preserve only the strict peer binding');
 $peerCarriers->operand_participation->families = ['nullable', 'result_or_false'];
-$restrictedPeers = compilerPeerEquality($peerCarriers, [], [], []);
+$restrictedPeers = compilerPeerEquality($peerCarriers, [], []);
 requireThat(str_contains($strictPeers, 'return $type->operand_payload();') && !str_contains($strictPeers, '$type->family, ['),
     'Full participation should project the canonical operand without filtering families');
 requireThat(str_contains($restrictedPeers, "!in_array(\$type->family, ['nullable', 'result_or_false'], true)")
