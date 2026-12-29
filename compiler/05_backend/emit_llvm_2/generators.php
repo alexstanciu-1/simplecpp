@@ -283,6 +283,12 @@ IR;
 					$right = $this->cursor_local_word($step->right, $name, "right.$id", $text);
 					$text .= "  %test.$id = icmp $step->predicate i64 $left, $right\n"
 						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
+				} elseif ($step instanceof generator_owner_yield) {
+					$delivery = new lowered_owner_write(new scalar_place('out', 'shared'), owner_opcode::retain,
+						new scalar_place('input', 'shared'), null, false);
+					$next = $i + 1;
+					$text .= $this->write_owner($delivery, "%yield.$id")
+						. "  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
 					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);

@@ -1,0 +1,25 @@
+struct CapturedOwner {
+    public int $n = 9;
+    public function __destruct() { echo "D", $this->n; }
+}
+
+function shared_output(shared<CapturedOwner> $source):Iterator<shared<CapturedOwner>> {
+    echo "start|";
+    try {
+        yield $source;
+        yield $source;
+    } finally { echo "finish|"; }
+}
+
+function failed_capture():shared<CapturedOwner> {
+    $local shared<CapturedOwner> = new CapturedOwner();
+    $local->n = 7;
+    echo "capture|";
+    throw new Exception("capture failed");
+}
+
+function fresh_capture():shared<CapturedOwner> {
+    $local shared<CapturedOwner> = new CapturedOwner();
+    $local->n = 17;
+    return $local;
+}

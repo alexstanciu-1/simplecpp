@@ -35,11 +35,14 @@ final class lowered_cursor_contract
 	public private(set) bool $borrowed_collection;
 	/** The text parameter occupies canonical inline text storage in the direct frame. */
 	public private(set) bool $owned_text_capture;
+	/** The sole parameter and unkeyed yield share one exact shared owner type. */
+	public private(set) bool $shared_yield;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
-		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false, bool $owned_text_capture = false)
+		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false,
+		bool $owned_text_capture = false, bool $shared_yield = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -54,6 +57,7 @@ final class lowered_cursor_contract
 		$this->private_snapshot = $private_snapshot;
 		$this->borrowed_collection = $borrowed_collection;
 		$this->owned_text_capture = $owned_text_capture;
+		$this->shared_yield = $shared_yield;
 	}
 
 	/** METHODS */
@@ -82,6 +86,12 @@ final class lowered_cursor_contract
 	public function collection_frame(): bool
 	{
 		return $this->private_snapshot !== null || $this->borrowed_collection;
+	}
+
+	/** Direct frame storage takes ownership of a staged shared control pointer. */
+	public function direct_owner_capture(): bool
+	{
+		return $this->collection_frame() || $this->shared_yield;
 	}
 
 	/** STATIC METHODS */
@@ -132,9 +142,9 @@ final class lowered_cursor_frame_plan
 			['kind' => 'i32', 'offset' => 0, 'role' => 'resume'],
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
 		];
-		$collection = $producer->contract->collection_frame();
+		$owner_capture = $producer->contract->direct_owner_capture();
 		$pin = $producer->contract->borrowed_collection;
-		if ($collection) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
+		if ($owner_capture) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
 		if ($producer->contract->owned_text_capture) {
 			$offset = 8;
@@ -153,10 +163,10 @@ final class lowered_cursor_frame_plan
 			}
 			$this->size = $offset;
 		} else {
-			$captured_word = !$collection && $producer->contract->capture_type === 'i64';
+			$captured_word = !$owner_capture && $producer->contract->capture_type === 'i64';
 			if ($captured_word) $this->slots[] = ['kind' => 'i64', 'offset' => 8, 'role' => 'capture'];
 			$words = $producer->word_count();
-			if (!$collection && !$captured_word) $words = max(1, $words);
+			if (!$owner_capture && !$captured_word) $words = max(1, $words);
 			$role = $producer->word_count() ? 'local' : 'reserved';
 			$offset = (count($this->slots) - 1) * 8;
 			for ($i = 0; $i < $words; ++$i) {
@@ -1340,6 +1350,7 @@ final class lowered_generator
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
+		if ($this->contract->shared_yield) return $this->fits_shared_capture_frame();
 		if ($this->contract->owned_text_capture && $captures === ['i64', 'string']) return $this->fits_mixed_capture_frame();
 		$captured_word_local = $captures === ['i64'] && $this->contract->value_type === 'i64' && $this->word_count() === 1;
 		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
@@ -1396,6 +1407,24 @@ final class lowered_generator
 			return false;
 		}
 		return $signature->parameter_types === [$step->slot->layout->name, ...array_fill(1, count($arguments) - 1, 'i64')];
+	}
+
+	/** Only yields of the captured handle itself have qualified direct owner delivery. */
+	private function fits_shared_capture_frame(): bool
+	{
+		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'shared'
+			|| $this->contract->key_type !== null || $this->word_count() || $this->owner_count() || $this->text_count()
+			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value
+				&& $step->source->slot === null && !$step->source->require) continue;
+			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
+				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
 	}
 
 	/** One word and one text capture, each with at most one suspended local of its kind. */

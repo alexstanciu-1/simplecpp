@@ -1,0 +1,57 @@
+function relay(cursor<shared_output> $source):cursor<shared_output> { return move($source); }
+
+$source shared<CapturedOwner> = new CapturedOwner();
+$watch = weak($source);
+if (cli_argc() === 2) {
+    if (true) {
+        $cursor = shared_output($source);
+        $source = null;
+        if (lock($watch) === null) return 1;
+        echo "unopened|";
+    }
+    if (lock($watch) !== null || $watch->is_empty()) return 2;
+    echo "|expired";
+    return 0;
+}
+if (cli_argc() === 3) {
+    try { $unused = shared_output(failed_capture()); }
+    catch (Exception $failure) { echo "|caught ", $failure->get_message(); }
+    finally { echo "|caller finally"; }
+    return 0;
+}
+if (cli_argc() === 4) {
+    $source = null;
+    try {
+        $cursor = shared_output(fresh_capture());
+        foreach ($cursor as $item) { echo $item->n, "|"; }
+    } finally { echo "|caller finally"; }
+    return 0;
+}
+$persist shared<CapturedOwner>;
+$cursor = shared_output($source);
+$source = new CapturedOwner();
+$source->n = 8;
+if (lock($watch) === null) return 3;
+echo "held|";
+foreach ($cursor as $item) {
+    $persist = $item;
+    $item->n = 10;
+    echo $item->n, "|";
+    break;
+}
+$moved = relay(move($cursor));
+foreach ($moved as $item) {
+    if ($item !== $persist || $item->n !== 10 || $source->n !== 8) return 4;
+    echo $item->n, "|";
+}
+foreach ($moved as $item) { return 5; }
+if (lock($watch) === null || $persist->n !== 10) return 6;
+echo "completed|";
+$persist = null;
+if (lock($watch) !== null || $watch->is_empty()) return 7;
+echo "|expired|";
+foreach (shared_output(null) as $item) {
+    if ($item !== null) return 8;
+    echo "null|";
+}
+return 0;
