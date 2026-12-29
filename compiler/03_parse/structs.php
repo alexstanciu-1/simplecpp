@@ -235,7 +235,7 @@ final class Record_Syntax
 		$fields = [];
 		$private_section = false;
 		$protected_section = false;
-		while (!$c->is($close)) {
+		while (!$c->at_end() && !$c->is($close)) {
 			if ($python && $c->keyword('pass')) {
 				$c->take_keyword('pass');
 				$c->take(token_kind::newline, 'NEWLINE');
@@ -335,19 +335,23 @@ final class Record_Syntax
 				$members[] = Constant_Syntax::read($parser, $visibility, owner: $name);
 				continue;
 			}
-			$readonly = !$python && $c->tokens->text_at($c->position()) === 'readonly';
+			$readonly = !$python && !$c->at_end() && $c->tokens->text_at($c->position()) === 'readonly';
 			if ($readonly) {
 				$c->take($c->is(token_kind::keyword) ? token_kind::keyword : token_kind::identifier, 'readonly');
 				if ($static) throw new diagnostic($c->tokens->source, $c->offset(), 'Readonly static properties are deferred');
 			}
+			if ($c->at_end()) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected record member');
 			$constructor = match ($flavor) {
-				flavor::php => $c->keyword('function') && $c->tokens->text_at($c->position() + 1) === '__construct',
+				flavor::php => $c->keyword('function') && $c->next_is(token_kind::identifier)
+					&& $c->tokens->text_at($c->position() + 1) === '__construct',
 				flavor::cpp => $c->tokens->text_at($c->position()) === ($origin_name ?? $name) && $c->next_is(token_kind::lparen),
 				flavor::js => $c->tokens->text_at($c->position()) === 'constructor' && $c->next_is(token_kind::lparen),
-				flavor::python => $c->keyword('def') && $c->tokens->text_at($c->position() + 1) === '__init__',
+				flavor::python => $c->keyword('def') && $c->next_is(token_kind::identifier)
+					&& $c->tokens->text_at($c->position() + 1) === '__init__',
 			};
 			$destructor = match ($flavor) {
-				flavor::php => $c->keyword('function') && $c->tokens->text_at($c->position() + 1) === '__destruct',
+				flavor::php => $c->keyword('function') && $c->next_is(token_kind::identifier)
+					&& $c->tokens->text_at($c->position() + 1) === '__destruct',
 				flavor::cpp => $c->tokens->text_at($c->position()) === '~',
 				flavor::js => $c->tokens->text_at($c->position()) === 'destructor' && $c->next_is(token_kind::lparen),
 				flavor::python => false,
@@ -463,7 +467,7 @@ final class Record_Syntax
 	private static function modifiers(Syntax_Cursor $c, array &$modifiers /** array<string,uint32> */, bool $attributes): void
 	{
 		$python = $c->tokens->source->flavor === flavor::python;
-		while (true) {
+		while (!$c->at_end()) {
 			$at = $c->position();
 			if ($python) {
 				if (!$attributes || !$c->is(token_kind::at_sign)) return;

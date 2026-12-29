@@ -1181,9 +1181,9 @@ final class Parser
 			if (!$this->cursor->is(token_kind::rparen)) $this->cursor->take(token_kind::comma, ', after self');
 		}
 		$parameters = [];
-		while (!$this->cursor->is(token_kind::rparen)) {
+		while (!$this->cursor->at_end() && !$this->cursor->is(token_kind::rparen)) {
 			if ($constructor && $this->cursor->tokens->source->flavor === flavor::php
-				&& !$this->cursor->at_end() && in_array($this->cursor->tokens->text_at($this->cursor->position()), ['public', 'protected', 'private', 'readonly'], true)) {
+				&& in_array($this->cursor->tokens->text_at($this->cursor->position()), ['public', 'protected', 'private', 'readonly'], true)) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(),
 					'Declare the field in the class body and assign it from a typed constructor parameter');
 			}
@@ -1458,9 +1458,9 @@ final class Parser
 			$word = 'nullable';
 			$child = $this->type_reference();
 		} else {
-			$word = $this->cursor->tokens->text_at($this->cursor->position());
-			if ($this->cursor->is(token_kind::keyword)
-				&& (($word === 'weak') || ($word === 'function' && $this->cursor->tokens->source->flavor === flavor::php) || (type_registry::resolve($word) !== null) || ($allow_void && $word === 'void'))) {
+			$word = $this->cursor->is(token_kind::keyword) ? $this->cursor->tokens->text_at($this->cursor->position()) : null;
+			if ($word !== null && (($word === 'weak') || ($word === 'function' && $this->cursor->tokens->source->flavor === flavor::php)
+				|| (type_registry::resolve($word) !== null) || ($allow_void && $word === 'void'))) {
 				$this->cursor->take_keyword($word);
 			} else {
 				$word = $this->cursor->tokens->source->flavor === flavor::php
