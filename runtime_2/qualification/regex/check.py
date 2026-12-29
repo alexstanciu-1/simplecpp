@@ -864,7 +864,7 @@ def verify(stage, work):
         reject(b'regex_pcre2_repeat_names')
     with replaced(main, b'$captures hash<string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
-    with replaced(main, b'$captures hash<?string,string>; preg_match("/a/", "a", $captures); return 0;\n'):
+    with replaced(main, b'$captures hash<?string,int>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_named("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match_named')
@@ -875,6 +875,8 @@ def verify(stage, work):
     with replaced(main, b'$captures vector<hash<string,int>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<string,string>; preg_match_all("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures vector<vector<?string>>; preg_match_all("/a/", "a", $captures); return 0;\n'):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'$captures hash<vector<string>,string>; preg_match_all_named_columns("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match_all_named_columns')
