@@ -492,6 +492,51 @@ unset($again);
 try { $text=$alias(9); }
 finally { echo "K",$text; }
 ''', 1, 'BFKoriginal output', 'sequence_index_out_of_range\n')
+        map_pair = '''function make_reader():function<string(int)> {
+    $labels vector<string>=["a heap-backed label abcdefghijklmnop:"];
+    $details MAP_TYPE=[MAP_KEY=>MAP_VALUE];
+    echo "B";
+    $reader function<string(int)>=function(int $i) use ($details,$labels):string {
+        return $labels[$i].(string)$details[MAP_KEY];
+    };
+    echo "E";
+    $labels[0]="replaced";
+    $details[MAP_KEY]=MAP_REPLACEMENT;
+    $labels->clear();
+    $details->clear();
+    echo "F";
+    return $reader;
+}
+'''
+        map_cases = [
+            ('integer_value', 'hash<int,string>', '"a long heap-backed key abcdefghijklmnop"', '81', '42', '81', range(14, 22)),
+            ('byte_value', 'hash<byte,string>', '"a long heap-backed key abcdefghijklmnop"', '(byte)252', '(byte)42', '252', range(14, 22)),
+            ('integer_key', 'hash<string,int>', '4', '"saved heap-backed text abcdefghijklmnop"', '"replaced"',
+             'saved heap-backed text abcdefghijklmnop', range(11, 19)),
+        ]
+        for kind, map_type, key, value, replacement, expected, acquisitions in map_cases:
+            source.write_text(map_pair.replace('MAP_TYPE', map_type).replace('MAP_KEY', key)
+                              .replace('MAP_VALUE', value).replace('MAP_REPLACEMENT', replacement))
+            name = f'escaping_{kind}_hash_reader'
+            success = f'BEFa heap-backed label abcdefghijklmnop:{expected}'
+            case(name, setup + '''$again=$alias;
+unset($alias);
+echo $again(0);
+unset($again);
+''', out=success)
+            # The B-to-E interval covers only environment allocation and snapshot copies.
+            verify_rollback(name, acquisitions, 'B', success)
+            case(name + '_failure', setup + '''
+try { $text=$alias(9); }
+finally { echo "K",$text; }
+''', 1, 'BEFKoriginal output', 'sequence_index_out_of_range\n')
+        build('$labels vector<string>=["value:"]; $details hash<byte,int>=[4=>(byte)252]; '
+              '$reader function<string(int)>=fn($i)=>$labels[$i].(string)$details[4];',
+              reject='Unavailable runtime service: closures')
+        build('$labels vector<string>=["value:"]; $details hash<byte,string>=["a"=>(byte)252]; '
+              '$reader function<string(int)>=function(int $i) use (&$details,$labels):string '
+              '{return $labels[$i].(string)$details["a"];};',
+              reject='Owned callable cannot erase a borrowed environment')
         source.write_text('''function make_reader():function<string(int)> {
     $labels vector<int>=[17,-36];
     echo "B";

@@ -538,16 +538,7 @@ trait Lowered_Closures
 		$kinds = [];
 		foreach ($e->captures as $capture) {
 			if ($capture->by_reference) return false;
-			$capture_type = $capture->type_def();
-			$application = $capture_type instanceof record_type_definition ? $capture_type->application : null;
-			if (Generic_Policy::compact_buffers() && $application?->origin->standard_family === 'vector'
-				&& $application->origin->root()->type_availability->source_collection === 'vector'
-				&& $application->arguments === [type_uint8::instance()] && Lowered_Declarations::managed_record($capture_type)
-				&& $capture_type->supports_value_copy()) {
-				$kinds[] = 'vector<uint8>';
-				continue;
-			}
-			$kinds[] = library_collection::authored($capture_type)?->name;
+			$kinds[] = self::collection_reader_capture_kind($capture->type_def());
 		}
 		sort($kinds);
 		return in_array($kinds, [
@@ -555,9 +546,27 @@ trait Lowered_Closures
 			['vector<string>'],
 			['vector<uint8>'],
 			['hash<string,string>', 'vector<string>'],
+			['hash<int64,string>', 'vector<string>'],
+			['hash<string,int64>', 'vector<string>'],
+			['hash<uint8,string>', 'vector<string>'],
 			['hash<string,string>', 'vector<uint8>'],
 			['hash<string,string>', 'vector<int64>'],
 		], true);
+	}
+
+	/** Recognize compact byte-bearing captures without broadening published collection signatures. */
+	private static function collection_reader_capture_kind(type_definition $type): ?string
+	{
+		if (($collection = library_collection::authored($type)) !== null) return $collection->name;
+		$application = $type instanceof record_type_definition ? $type->application : null;
+		$family = $application?->origin->standard_family;
+		if ($family === null || $application->origin->root()->type_availability->source_collection !== $family
+			|| !Generic_Policy::compact_buffers() || !Lowered_Declarations::managed_record($type) || !$type->supports_value_copy()) return null;
+		return match (true) {
+			$family === 'vector' && $application->arguments === [type_uint8::instance()] => 'vector<uint8>',
+			$family === 'hash' && $application->arguments === [type_uint8::instance(), type_string::instance()] => 'hash<uint8,string>',
+			default => null,
+		};
 	}
 
 	/** Erase an inferred renderer without rereading the locals from which it captured. */
