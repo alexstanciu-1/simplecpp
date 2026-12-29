@@ -1894,3 +1894,51 @@ pinned lifecycle qualifiers. Both reports verified unchanged Core and
 Wide stages.
 [G05 report](/tmp/scpp-r2-weak-predicate-current.z9rubznm/g05-current/report.json)
 · [H03 report](/tmp/scpp-r2-weak-predicate-current.z9rubznm/h03-current/report.json)
+
+### First owned callback failure in the original P01 Regex fixture
+
+The installed Wide stage at `c46471a54aac7a056c4f4bc5faa89c3a95cd8d3e`
+attested all 342 compiler inputs at digest
+`2754115d4cdf12770a4fb744eca722a85f0984ab58835bf16c73f5329bd16444`
+before and after this focused replay. It selects Regex publication
+`fd522cf8abdf30bcc0cdf36f64778c339777cbb6f48fbdafbe101718c8803983`.
+The ordinary Debug and Release builds of the unchanged `regex_tables`
+source and manifest stop at `main.phs:158:12`, on the returned lambda in
+`owned_rule()`, with `Unavailable runtime service: closures`.
+
+| Scratch reduction | Installed Debug and Release |
+| --- | --- |
+| Capture-free factory with the same numbered-row signature and ordered Regex table | Builds and prints `held`. |
+| Exact original `RuleToken` and `owned_rule()` with a one-entry Regex table | The returned lambda gives the same `closures` diagnostic at line 7. |
+| Exact original factory and direct callable invocation without Regex selection | Same factory diagnostic. |
+| The original `new RuleToken()` passed to an ordinary `shared<RuleToken>` parameter | Prints `7\|D`, including authored retirement. |
+| Escaping factory and one-entry Regex table with only `struct RuleToken` changed to `class RuleToken` | Prints `heldD`, including retirement after the table releases the owner. |
+
+The prepared original capture has type `shared<RuleToken>`, is by value,
+and has a retained shared slot. Its underlying declaration kind is
+`structure`. Its callback identity is the published numbered row
+`function<string(vector<string>)>`, with a by-value vector snapshot and
+string result. The ordinary Regex table export takes a readonly table,
+readonly subject, word limit and flags, and a writable count. The capture-free
+control actually calls this `ordinary-v2` export and emits a tagged callback
+entry with output, row and environment addresses. Its application manifest
+contains no C++ or fallback. The installed Regex table also invokes the
+class-capture comparator through the existing transport.
+[Installed export source](../../../runtime_2/regex/callback_table.phs:74)
+
+Preparation leaves `regex_capture_snapshot` unset for the struct. The same
+prepared owner kind and callback signature with a class payload set the
+snapshot fact. The current snapshot check admits shared or weak class
+and interface payloads. The struct therefore reaches the ordinary owned
+closure fallback's `closures` service check before environment emission.
+This identifies the first limitation on the unchanged fixture. The
+separate table copy, mutation, and retained extraction checks remain
+part of the required original replay.
+[Snapshot preparation](../../../compiler/04_analyze/prepare/prepare.php:6523) ·
+[Owned closure admission](../../../compiler/05_backend/lowering/callables.php:629)
+
+[Attested Wide stage](/tmp/scpp-r2-regex-owned.kS7YqisH/attestation.json) ·
+[Ordinary launcher reductions](/tmp/scpp-r2-regex-owned.kS7YqisH/reduction.json) ·
+[Prepared struct capture](/tmp/scpp-r2-regex-owned.kS7YqisH/prepared-shared-escape-with-regex.json) ·
+[Prepared class capture](/tmp/scpp-r2-regex-owned.kS7YqisH/prepared-class-escape-with-regex.json) ·
+[Class control replay](/tmp/scpp-r2-regex-owned.kS7YqisH/class-probe/report.json)
