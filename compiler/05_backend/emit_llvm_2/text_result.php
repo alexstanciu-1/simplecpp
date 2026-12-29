@@ -13,6 +13,7 @@ trait Llvm2_Text_Result
 		return '%r2.result.string';
 	}
 
+	/** Map the prepared result slot to its physical LLVM type. */
 	private function indirect_result_type(string $slot): string
 	{
 		if ($slot === 'result_string') return $this->text_result_type();
@@ -23,6 +24,7 @@ trait Llvm2_Text_Result
 		return "%$name";
 	}
 
+	/** Select ownership operations for the prepared indirect result storage. */
 	private function indirect_result_ops(string $slot): string
 	{
 		$family = substr($slot, strlen('result_'));
@@ -130,6 +132,7 @@ IR;
 		return $name;
 	}
 
+	/** Dispatch the prepared indirect result transfers to their matching storage operations. */
 	private function indirect_result_instruction(scalar_instruction $step, string $id): ?string
 	{
 		$args = $step->arguments;

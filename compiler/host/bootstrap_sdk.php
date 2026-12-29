@@ -19,7 +19,11 @@ final class Bootstrap_Sdk
 		return $text ? [...self::FILES, 'sdk_text.h', 'string.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'] : self::FILES;
 	}
 
-	/** @param array<string,string> $files @return array<string,mixed> */
+	/**
+	 * @param string[] $files File digests indexed by installed path.
+	 * @param string[] $symbols Archive names indexed by published symbol.
+	 * @return mixed[] Bootstrap interface fields indexed by name.
+	 */
 	public static function description(array $files, bool $text, array $symbols): array
 	{
 		$api = ['schema'=>2, 'profile'=>'scalar-bootstrap', 'module'=>'runtime', 'target'=>library_package::target(),
@@ -36,8 +40,10 @@ final class Bootstrap_Sdk
 		return $api;
 	}
 
-	/** Resolve only the pinned provider's resources. Symbol visibility does not grant source permissions.
-	 * @return array<string,string>
+	/**
+	 * Resolve only the pinned provider's resources. Symbol visibility does not grant source permissions.
+	 * @param mixed[] $api Bootstrap interface with its files, symbols and resource roles.
+	 * @return string[] Installed resources indexed by role or symbol.
 	 */
 	public static function services(array $api): array
 	{

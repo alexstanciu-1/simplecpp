@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Marshal canonical bytes and descriptors into Linux Unix stream operations. */
 trait Llvm2_Io_Unix
 {
+	/** Select the qualified Unix stream role and its checked host argument and output handling. */
 	private function io_unix(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('io.unix_'));

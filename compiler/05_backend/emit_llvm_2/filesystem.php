@@ -66,6 +66,7 @@ trait Llvm2_Filesystem
 			'ptr ' . self::operand($path) . ', ptr ' . self::operand($data), $result, $id);
 	}
 
+	/** Publish the checked text-write helper that closes the host stream on completion or failure. */
 	private function filesystem_write_helper(): void
 	{
 		$this->filesystem_path_helper();
@@ -130,6 +131,7 @@ IR;
 			. $this->propagate($delivery->state($id)) . "$label.ok:\n  store $type $id, ptr " . self::operand($result) . "\n";
 	}
 
+	/** Read file size or modification time through the qualified helper and deliver a checked word. */
 	private function filesystem_measure(lowered_runtime_call $step, string $id): string
 	{
 		$path = $step->arguments[0]->value;
@@ -270,7 +272,10 @@ IR;
 			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
 	}
 
-	/** Keep the platform stat object in the helper's stack frame. */
+	/**
+	 * Keep the platform stat object in the helper's stack frame.
+	 * @param int[] $layout Qualified Linux stat geometry and mode constants indexed by field.
+	 */
 	private function filesystem_status_helper(array $layout): void
 	{
 		$this->filesystem_lookup_helper($layout);
@@ -426,7 +431,10 @@ failed:
 IR;
 	}
 
-	/** Reject NUL paths before observing one host status object. */
+	/**
+	 * Reject NUL paths before observing one host status object.
+	 * @param int[] $layout Qualified Linux stat geometry and directory selector indexed by field.
+	 */
 	private function filesystem_lookup_helper(array $layout): void
 	{
 		if (isset($this->globals['filesystem.lookup'])) return;

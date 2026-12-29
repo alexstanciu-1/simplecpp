@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Materialize command-line arguments and environment lookups through the qualified host entry ABI. */
 trait Llvm2_Entry
 {
 	/** Snapshot startup-owned bytes into the lowered canonical text sequence. */
@@ -19,6 +20,7 @@ trait Llvm2_Entry
 			. $this->propagate($id) . "$label.ok:\n";
 	}
 
+	/** Copy host arguments into owned text in a compact buffer, unwinding the completed prefix on failure. */
 	private function entry_arguments_helper(string $helper, string $buffer): void
 	{
 		$this->globals['argc'] ??= "@r2.argc = external hidden global i32\n";
@@ -108,6 +110,7 @@ IR;
 			. $this->propagate($id) . "$label.ok:\n";
 	}
 
+	/** Copy a found environment value into the optional owner and clear that owner when the name is absent. */
 	private function entry_environment_helper(): void
 	{
 		$this->c_string_view();

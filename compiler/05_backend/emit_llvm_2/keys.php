@@ -89,6 +89,7 @@ $exit:
 IR;
 	}
 
+	/** Bind word fingerprinting to the published provider and deliver the exact integer result. */
 	private function published_word_fingerprint(lowered_runtime_call $step, string $id): string
 	{
 		$this->requirements->need('numeric-word-fingerprint');

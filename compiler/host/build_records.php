@@ -57,38 +57,6 @@ final class native_toolchain_configuration
 	}
 
 	/** METHODS */
-	public static function scalar_target(array $config, bool $default_collections = false): self
-	{
-		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
-		$sources = $config['runtime_sources'] ?? [];
-		if (!in_array($sources, [[], ['collections'], ['collections', 'fields']], true)) throw new \RuntimeException('Unknown runtime_2 source package');
-		$text_archive = array_key_exists('runtime_text_archive', $config) ? $config['runtime_text_archive'] : false;
-		if (!is_bool($text_archive)) throw new \RuntimeException('Expected boolean runtime_text_archive');
-		unset($config['runtime_provider'], $config['runtime_sources'], $config['runtime_text_archive']);
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'cache', 'jobs', 'ninja'])) {
-			throw new \RuntimeException('Unexpected runtime_2 build inputs');
-		}
-		$result = self::from_fields($config);
-		if (!preg_match('/^clang(-[0-9]+)?$/D', basename($result->cxx))
-			|| array_diff($result->flags, ['-O0','-O1','-O2','-O3','-Os','-Oz','-g','-g0'])) {
-			throw new \RuntimeException('Expected a plain Clang IR driver and optimization or debug flags');
-		}
-		$result->llvm_independent = true;
-		$result->runtime_2 = true;
-		$result->runtime_sources = $sources;
-		$result->runtime_2_default_collections = $default_collections;
-		$result->runtime_text_archive = $text_archive && $result->flags === ['-O1'];
-		return $result;
-	}
-
-	/** Compile the private authored text provider with one ELF section per function and data item. */
-	public static function runtime_text_publisher(): self
-	{
-		$config = self::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']]);
-		$config->flags = [...$config->flags, '-ffunction-sections', '-fdata-sections'];
-		return $config;
-	}
-
 	/** One physical convention for the entire dependency walk, including failed builds. */
 	public function with_storage(\Closure $compile): mixed
 	{
@@ -124,6 +92,42 @@ final class native_toolchain_configuration
 	}
 
 	/** STATIC METHODS */
+	/**
+	 * Validate the Runtime 2 driver inputs and select its per-build physical profile.
+	 * @param mixed[] $config Decoded runtime toolchain options indexed by field.
+	 */
+	public static function scalar_target(array $config, bool $default_collections = false): self
+	{
+		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
+		$sources = $config['runtime_sources'] ?? [];
+		if (!in_array($sources, [[], ['collections'], ['collections', 'fields']], true)) throw new \RuntimeException('Unknown runtime_2 source package');
+		$text_archive = array_key_exists('runtime_text_archive', $config) ? $config['runtime_text_archive'] : false;
+		if (!is_bool($text_archive)) throw new \RuntimeException('Expected boolean runtime_text_archive');
+		unset($config['runtime_provider'], $config['runtime_sources'], $config['runtime_text_archive']);
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'cache', 'jobs', 'ninja'])) {
+			throw new \RuntimeException('Unexpected runtime_2 build inputs');
+		}
+		$result = self::from_fields($config);
+		if (!preg_match('/^clang(-[0-9]+)?$/D', basename($result->cxx))
+			|| array_diff($result->flags, ['-O0','-O1','-O2','-O3','-Os','-Oz','-g','-g0'])) {
+			throw new \RuntimeException('Expected a plain Clang IR driver and optimization or debug flags');
+		}
+		$result->llvm_independent = true;
+		$result->runtime_2 = true;
+		$result->runtime_sources = $sources;
+		$result->runtime_2_default_collections = $default_collections;
+		$result->runtime_text_archive = $text_archive && $result->flags === ['-O1'];
+		return $result;
+	}
+
+	/** Compile the private authored text provider with one ELF section per function and data item. */
+	public static function runtime_text_publisher(): self
+	{
+		$config = self::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']]);
+		$config->flags = [...$config->flags, '-ffunction-sections', '-fdata-sections'];
+		return $config;
+	}
+
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{

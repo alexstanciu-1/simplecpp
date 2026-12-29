@@ -91,6 +91,7 @@ final class Llvm2_Return
 		return new self($void ? null : $payload);
 	}
 
+	/** Select physical return storage from the prepared signature and optional direct record layout. */
 	public static function layout(scalar_signature $s, ?string $direct_record = null): self
 	{
 		if ($s->shared) return self::direct(true);

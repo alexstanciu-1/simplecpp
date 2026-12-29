@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Physical PCRE2 handle lifetime and offset snapshots for the authored match loop. */
 trait Llvm2_Regex_Repeat
 {
+	/** Prepare the selected repeated match call and check the published PCRE2 result convention. */
 	private function regex_repeat(lowered_runtime_call $step, string $id): string
 	{
 		$shape = match ($step->operation) {
@@ -173,6 +174,7 @@ IR;
 		return $name;
 	}
 
+	/** Advance repeated matching with the qualified empty-match progress rules. */
 	private function regex_repeat_next_helper(): string
 	{
 		$name = '@regex.pcre2.repeat.next';

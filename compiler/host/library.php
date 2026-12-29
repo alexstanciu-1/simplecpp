@@ -188,6 +188,7 @@ final class Library_Build
 		return $session;
 	}
 
+	/** Validate the implicit structural JSON package before binding it into the compilation session. */
 	private function preflight_json_structural(Module_Loader $loader, compilation_session $session): void
 	{
 		try {
@@ -220,8 +221,10 @@ final class Library_Build
 		return $this->built[$path];
 	}
 
-	/** @param array<string,string> $date_ir Private C units compiled to LLVM by the date publisher.
+	/**
+	 * @param array<string,string> $date_ir Private C units compiled to LLVM by the date publisher.
 	 * @param array<string,string> $strtotime_ir Private C units compiled to LLVM by the strtotime publisher.
+	 * @param string[] $curl_ir Private LLVM text indexed by curl publisher unit name.
 	 * @return array<string,mixed>
 	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,

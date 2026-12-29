@@ -296,6 +296,7 @@ IR;
 		return $name;
 	}
 
+	/** Write the nullable text member through the selected presence and ownership operation. */
 	private function nullable_write(lowered_nullable_string_write $step, string $id): string
 	{
 		$ops = $this->nullable_ops($step->destination->type);
@@ -306,6 +307,7 @@ IR;
 			. $this->guard("$id.ok", 'allocation_failed');
 	}
 
+	/** Route prepared nullable operations to their matching physical helper. */
 	private function nullable_instruction(scalar_instruction $step, string $id): ?string
 	{
 		$index = $step->op === scalar_opcode::result_copy_payload ? 1 : 0;

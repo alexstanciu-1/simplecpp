@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Marshal opaque WebKit tokens and canonical byte operands at the qualified host boundary. */
 trait Llvm2_Webview
 {
+	/** Lower a qualified WebView companion role through its prepared native signature. */
 	private function webview_host(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('webview.'));
@@ -24,7 +25,11 @@ trait Llvm2_Webview
 			'event_uri', 'event_message', 'event_command', 'event_payload' => [['token'], 'text'],
 			default => throw new \LogicException('Unknown Runtime 2 Webview host operation'),
 		};
-		$type = match ($kind) { 'token'=>'i64', 'text', 'owned_text'=>'string', default=>$kind };
+		$type = match ($kind) {
+			'token'=>'i64',
+			'text', 'owned_text'=>'string',
+			default=>$kind
+		};
 		$out = $step->result;
 		if (count($shape) !== count($step->arguments) || $out?->type !== $type) {
 			throw new \LogicException('Unqualified Runtime 2 Webview boundary: ' . $role);
@@ -64,7 +69,11 @@ trait Llvm2_Webview
 			}
 		}
 		$name = $role === 'attach' ? 'scpp_webview_host_attach_ui' : "scpp_webview_host_$role";
-		$native = match ($kind) { 'token', 'text', 'owned_text'=>'ptr', null=>'void', default=>$kind };
+		$native = match ($kind) {
+			'token', 'text', 'owned_text'=>'ptr',
+			null=>'void',
+			default=>$kind
+		};
 		$this->globals[$name] = "declare $native @$name(" . implode(', ', $types) . ")\n";
 		$call = "call $native @$name(" . implode(', ', $inputs) . ")\n";
 		if ($out === null) return $text . "  $call";

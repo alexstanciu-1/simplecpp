@@ -44,6 +44,7 @@ trait Llvm2_Parallel
 		return $partition;
 	}
 
+	/** Bounds-check the caller's segment before reading or writing a word. */
 	private function caller_segment_access(scalar_instruction $step, string $id): string
 	{
 		$view = self::CALLER_SEGMENT;
@@ -86,6 +87,7 @@ trait Llvm2_Parallel
 		return $this->caller_segment_record($name);
 	}
 
+	/** Require a qualified scalar or inert tagged layout before emitting a segment record. */
 	private function caller_segment_record(string $name): string
 	{
 		$layout = $this->records[$name] ?? null;
@@ -98,6 +100,7 @@ trait Llvm2_Parallel
 		return $this->record_type($layout);
 	}
 
+	/** Match the prepared segment grant against the canonical element layout and stride. */
 	private function caller_grant_element(scalar_place $owner, int|string|lowered_hash_grant|null $stride, int $kind, bool $read): string|lowered_hash_grant
 	{
 		if ($stride instanceof lowered_hash_grant) return $stride;
@@ -152,6 +155,7 @@ IR;
 		return $this->caller_hash_item_address($segment, $position, $id, "$id.item", $key) . "  $id = load i64, ptr $id.item\n";
 	}
 
+	/** Address a key or value in the borrowed hash segment using its physical stride. */
 	private function caller_hash_item_address(string $segment, string $position, string $id, string $target, bool $key = false, string $kind = 'i64'): string
 	{
 		$view = self::CALLER_HASH_SEGMENT;
@@ -352,6 +356,7 @@ IR;
 		return $text;
 	}
 
+	/** Select the worker wait mode from the environment, defaulting to sleep for serial execution. */
 	private function threaded_wait_mode(string $id, string $workers): string
 	{
 		Llvm2_Target::worker_host();
@@ -392,6 +397,7 @@ IR;
 			. $this->checked("$id.wait.valid", 'SCPP_MT_WAIT must be sleep or active');
 	}
 
+	/** Map worker startup failures to the qualified diagnostics before continuing. */
 	private function threaded_start_status(string $id): string
 	{
 		$facts = Llvm2_Target::facts()['worker_startup_status'];
@@ -407,7 +413,11 @@ IR;
 			. $this->checked("$id.started", 'Private worker startup failed');
 	}
 
-	/** The thunk owns only its assigned result slot and borrows the caller's staged arguments. */
+	/**
+	 * The thunk owns only its assigned result slot and borrows the caller's staged arguments.
+	 * @param string[] $arguments Typed LLVM operands borrowed from the caller, in parameter order.
+	 * @return array{string,string} Thunk name and context layout.
+	 */
 	private function threaded_job(string $thunk, string $pair, string $worker, array $arguments): array
 	{
 		$fields = [$pair];

@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Keep the Linux shell's ordinary stdout pipe inside the trusted process provider. */
 trait Llvm2_Process_Shell
 {
+	/** Lower the qualified shell role through the checked pipe helper and deliver its result. */
 	private function process_shell(lowered_runtime_call $step, string $id): string
 	{
 		$argument = $step->arguments[0] ?? null;

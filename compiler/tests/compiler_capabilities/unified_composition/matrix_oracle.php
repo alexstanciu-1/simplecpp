@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 const MATRIX_MANIFEST = '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric","json"]}}}';
 
-/** The individual source also used by matrix.php when checking preview preparation and emission. */
+/**
+ * The individual source also used by matrix.php when checking preview preparation and emission.
+ * @param array{string,string,?string,3?:string|array{string,string}} $row Matrix program and expected outcome.
+ */
 function matrix_source(array $row): string
 {
 	[$fn,$setup,$test] = $row;
@@ -12,7 +15,11 @@ function matrix_source(array $row): string
 	return PREAMBLE."\n$fn\n$body\nreturn 0;";
 }
 
-/** Preserve the original family program and each check's observable failure ID. */
+/**
+ * Preserve the original family program and each check's observable failure ID.
+ * @param array{string,string,string,3?:string|array{string,string}} $row Positive matrix program and expected outcome.
+ * @return array{string,int,string,string|array{string,string}|null} Program, ordinal, case ID and expected outcome.
+ */
 function matrix_group_case(array $row, int $ordinal, string $id): array
 {
 	[$fn,$setup,$test] = $row;
@@ -21,6 +28,7 @@ function matrix_group_case(array $row, int $ordinal, string $id): array
 	return [$program,$ordinal,$id,$row[3] ?? null];
 }
 
+/** @param list<array{string,int,string,mixed}> $group Programs with ordinals, IDs and expectations. */
 function matrix_group_source(array $group): string
 {
 	$source = PREAMBLE."\n";
@@ -29,7 +37,10 @@ function matrix_group_source(array $group): string
 	return $source."return 0;";
 }
 
-/** Source-specific checks shared by the preview matrix and the installed Runtime 2 evidence reader. */
+/**
+ * Source-specific checks shared by the preview matrix and the installed Runtime 2 evidence reader.
+ * @return array{required:?list<string>,destinations:?array<int,int>,entry_projections:?list<string>,table_count:?int}
+ */
 function matrix_projection_oracle(string $key, string $id): array
 {
 	$family = explode('/',$id)[0];
@@ -91,11 +102,18 @@ function matrix_projection_oracle(string $key, string $id): array
 		'policyReverse' => ['entry_table1'],
 		default => [],
 	};
-	$table_count = match ($key) {'paired' => 1, 'policies' => 2, default => null};
+	$table_count = match ($key) {
+		'paired' => 1,
+		'policies' => 2,
+		default => null
+	};
 	return ['required'=>$required,'destinations'=>$destinations,'entry_projections'=>$entry_projections,'table_count'=>$table_count];
 }
 
-/** Export the original fixtures and independent expectations without building either preview emitter. */
+/**
+ * Export the original fixtures and independent expectations without building either preview emitter.
+ * @param array<string,array{array<string,array>,int}> $suites Case rows and expected counts keyed by suite.
+ */
 function matrix_inventory(array $suites): void
 {
 	foreach ($suites as $key=>[$suite,$total]) {

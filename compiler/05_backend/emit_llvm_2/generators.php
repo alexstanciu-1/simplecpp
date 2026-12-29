@@ -353,6 +353,7 @@ IR;
 			. "  %box.slot.$id = getelementptr $type, ptr %box.payload.$id, i32 0, i32 {$layout->indices[$field]}\n";
 	}
 
+	/** Advance the boxed cursor with its staged value and optional key slots. */
 	private function cursor_boxed_advance(generator_boxed_advance $step, string $name, string $id): string
 	{
 		$key = $step->keyed ? "%box.slot.$id.key" : 'null';
@@ -385,6 +386,7 @@ IR;
 			. "  br label %key.done.$id\nkey.done.$id:\n";
 	}
 
+	/** Retire the staged text key before draining the cursor after a failed advance. */
 	private function cursor_fail(string $name, string $id, string $status): string
 	{
 		$drop = '';

@@ -131,7 +131,10 @@ failed:
 IR;
 	}
 
-	/** Keep memory bounded and retry interrupted transfers without replaying written bytes. */
+	/**
+	 * Keep memory bounded and retry interrupted transfers without replaying written bytes.
+	 * @param int[] $facts Qualified descriptor read and error facts indexed by field.
+	 */
 	private function filesystem_copy_bytes(array $facts): void
 	{
 		$read = $this->external('filesystem_snapshot_read');

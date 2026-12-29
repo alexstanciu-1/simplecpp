@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Keep libc stream tokens within the trusted authored provider. */
 trait Llvm2_Io_Stream_Owner
 {
+	/** Lower qualified owned-stream operations using the provider's handle and result conventions. */
 	private function io_stream_owner(lowered_runtime_call $step, string $id): string
 	{
 		if (($step->declaration[0] ?? null) === Runtime_Requirements::IO_STDIO) {

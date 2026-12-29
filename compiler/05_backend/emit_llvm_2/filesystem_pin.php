@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Qualify descriptor and stat operations. The authored provider owns every acquired descriptor. */
 trait Llvm2_Filesystem_Pin
 {
+	/** Translate the private lock operations into host calls while preserving the explicit errno convention. */
 	private function filesystem_lock(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('filesystem.lock_'));
@@ -57,6 +58,7 @@ trait Llvm2_Filesystem_Pin
 			. "  store i64 $id.error, ptr $out\n  br label %$label.done\n$label.done:\n";
 	}
 
+	/** Dispatch descriptor open, close and observation through the checked pin operations. */
 	private function filesystem_pin(lowered_runtime_call $step, string $id): string
 	{
 		$facts = Llvm2_Target::filesystem_snapshot();
@@ -90,6 +92,11 @@ trait Llvm2_Filesystem_Pin
 		return $this->filesystem_pin_text($role, $arguments, $out, $id, $errno);
 	}
 
+	/**
+	 * Read descriptor or path identity into temporary stat storage before publishing the qualified fields.
+	 * @param (scalar_place|string|int)[] $arguments Prepared host operands in parameter order.
+	 * @param int[] $facts Validated stat and descriptor geometry indexed by field.
+	 */
 	private function filesystem_pin_stat(string $role, mixed $first, array $arguments, string $out, string $id, array $facts, string $errno): string
 	{
 		$host = $this->external("filesystem_snapshot_$role");
@@ -135,6 +142,10 @@ $label.done:
 IR;
 	}
 
+	/**
+	 * Call the matching pinned-text helper and propagate its tagged failure.
+	 * @param (scalar_place|string|int)[] $arguments Prepared host operands in parameter order.
+	 */
 	private function filesystem_pin_text(string $role, array $arguments, string $out, string $id, string $errno): string
 	{
 		$name = 'filesystem.pin_' . $role;
@@ -149,6 +160,7 @@ IR;
 			. $this->propagate("$id.state") . "$label.ok:\n";
 	}
 
+	/** Build the pinned-text adapter with the qualified host signature and owned output handling. */
 	private function filesystem_pin_text_helper(string $role, string $errno): string
 	{
 		$id = '%pin';

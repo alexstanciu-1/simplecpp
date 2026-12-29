@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Project opaque request pointers and byte ranges at the qualified C boundary. */
 trait Llvm2_Fcgi
 {
+	/** Lower a qualified FastCGI companion role with its checked output and handle convention. */
 	private function fcgi(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('fcgi.'));
@@ -41,7 +42,11 @@ trait Llvm2_Fcgi
 		foreach ($modes as $index => $mode) {
 			$argument = $step->arguments[$index];
 			$value = $argument->value;
-			$kind = match ($mode) { 'token'=>'int', 'cstr', 'bytes'=>'string', default=>$mode };
+			$kind = match ($mode) {
+				'token'=>'int',
+				'cstr', 'bytes'=>'string',
+				default=>$mode
+			};
 			if ($argument->kind !== $kind) throw new \LogicException('Invalid FastCGI host operand');
 			if ($role === 'body' && $index === 1) continue;
 			if ($kind === 'string') {

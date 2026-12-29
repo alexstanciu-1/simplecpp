@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Project opaque GTK window storage and canonical title bytes to the private adapter. */
 trait Llvm2_Ui
 {
+	/** Lower the GTK companion role using its qualified handle, argument and result conventions. */
 	private function ui_gtk(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('ui.'));

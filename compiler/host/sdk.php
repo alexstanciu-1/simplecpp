@@ -432,6 +432,7 @@ final class Installed_Sdk
 		return realpath($base);
 	}
 
+	/** @return string[]|null Bootstrap resource paths keyed by role, or null for other profiles. */
 	public static function services(string $dir): ?array
 	{
 		$api = self::interface_data($dir);

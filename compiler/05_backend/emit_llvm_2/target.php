@@ -9,8 +9,30 @@ require_once __DIR__ . '/sparse_provider.php';
 /** The pilot has one compiler-owned physical contract. A project cannot supply its own bindings. */
 final class Llvm2_Target
 {
+	/** CONSTANTS */
+	/** The optional math companion uses the target's binary64 C ABI. */
+	public const array NUMERIC_POWER_EXTERNAL = ['float_power'=>['pow', 'double', ['double', 'double']]];
+
+	/** Installer-owned system DSO plans indexed by private emitted bundle markers. */
+	public const array SYSTEM_COMPANIONS = [
+		'runtime_numeric_power_math' => [Runtime_Requirements::BINARY64_POWER, null, 'numeric_power_math', 'libm.so.6', 'numeric power system math'],
+		'runtime_strtotime_math' => ['datetime-strtotime-companion', 'runtime-datetime-strtotime', 'datetime_strtotime_math', 'libm.so.6', 'strtotime system math'],
+		'runtime_ui_gtk' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gtk3_library', 'libgtk-3.so.0', 'GTK 3'],
+		'runtime_ui_gobject' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gobject_library', 'libgobject-2.0.so.0', 'GObject'],
+		'runtime_ui_glib' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_glib_library', 'libglib-2.0.so.0', 'GLib'],
+		'runtime_webview_webkit' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_webkit_library', 'libwebkit2gtk-4.1.so.0', 'Webview webkit'],
+		'runtime_webview_jsc' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_jsc_library', 'libjavascriptcoregtk-4.1.so.0', 'Webview jsc'],
+		'runtime_webview_json' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_json_library', 'libjson-glib-1.0.so.0', 'Webview json'],
+		'runtime_webview_gio' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_gio_library', 'libgio-2.0.so.0', 'Webview gio'],
+		'runtime_fcgi_library' => [Runtime_Requirements::FCGI_HOST, 'runtime-fcgi', 'fcgi_library', 'libfcgi.so.0', 'FastCGI'],
+		'runtime_curl_library' => ['curl-lifecycle-companion', 'runtime-curl', 'curl_lifecycle_library', 'libcurl.so.4', 'curl lifecycle'],
+		'runtime_mysqli_library' => ['mysqli-connector-companion', 'runtime-mysqli', 'mysqli_connector_library', 'libmariadb.so.3', 'mysqli Connector/C'],
+	];
+
+	/** STATIC PROPERTIES */
 	private static ?string $text_generation = null;
 
+	/** STATIC METHODS */
 	/** Validate the selected target against the compiler catalog. @return array<string,mixed> */
 	public static function facts(?string $path = null): array
 	{
@@ -111,7 +133,10 @@ final class Llvm2_Target
 			&& ($role['output'] ?? null) === 'i64';
 	}
 
-	/** Keep the I/O-only tagged errors independent of the Core target and value ABI. */
+	/**
+	 * Keep the I/O-only tagged errors independent of the Core target and value ABI.
+	 * @return int[] Tagged status codes indexed by diagnostic text.
+	 */
 	public static function io_stream_diagnostics(): array
 	{
 		$facts = self::facts();
@@ -152,7 +177,10 @@ final class Llvm2_Target
 		return $codes;
 	}
 
-	/** Additional libc signatures qualified by the file stream publisher's C probe. */
+	/**
+	 * Additional libc signatures qualified by the file stream publisher's C probe.
+	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
+	 */
 	public static function io_stream_external(): array
 	{
 		return [
@@ -177,17 +205,22 @@ final class Llvm2_Target
 		return ['stdin'=>['stdin', 'ptr', 8], 'stdout'=>['stdout', 'ptr', 8], 'stderr'=>['stderr', 'ptr', 8]];
 	}
 
+	/** @return int[] Tagged status codes indexed by diagnostic text. */
 	public static function io_stdio_output_diagnostic(): array
 	{
 		return ['echo: stdout write failed'=>262];
 	}
 
+	/** @return array[] Qualified formatting signatures keyed by role, with the symbol, return type and argument types. */
 	public static function io_stdio_external(): array
 	{
 		return ['stdout_format_word'=>['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]];
 	}
 
-	/** The isolated table profile's raw mutation guards cannot escape into the v3 ABI. */
+	/**
+	 * The isolated table profile's raw mutation guards cannot escape into the v3 ABI.
+	 * @return int[] Tagged status codes indexed by diagnostic text.
+	 */
 	public static function boxed_json_diagnostics(): array
 	{
 		if (!inline_box_type_definition::has_private_json_probe()) return [];
@@ -207,6 +240,10 @@ final class Llvm2_Target
 		return $codes;
 	}
 
+	/**
+	 * Reserve Unix stream codes outside the existing runtime diagnostics.
+	 * @return int[] Tagged status codes indexed by diagnostic text.
+	 */
 	public static function io_unix_diagnostics(): array
 	{
 		$codes = ['Invalid Unix stream timeout'=>296, 'Cannot set Unix stream timeout'=>297, 'Cannot write service message'=>298];
@@ -218,7 +255,10 @@ final class Llvm2_Target
 		return $codes;
 	}
 
-	/** Preserve the preview cursor's static diagnostics without publishing a new exception type. */
+	/**
+	 * Preserve the preview cursor's static diagnostics without publishing a new exception type.
+	 * @return int[] Tagged status codes indexed by diagnostic text.
+	 */
 	public static function mysqli_cursor_diagnostics(): array
 	{
 		$codes = [];
@@ -331,25 +371,6 @@ final class Llvm2_Target
 		return $facts;
 	}
 
-	/** The optional math companion uses the target's binary64 C ABI. */
-	public const array NUMERIC_POWER_EXTERNAL = ['float_power'=>['pow', 'double', ['double', 'double']]];
-
-	/** Installer-owned system DSO plans indexed by private emitted bundle markers. */
-	public const array SYSTEM_COMPANIONS = [
-		'runtime_numeric_power_math' => [Runtime_Requirements::BINARY64_POWER, null, 'numeric_power_math', 'libm.so.6', 'numeric power system math'],
-		'runtime_strtotime_math' => ['datetime-strtotime-companion', 'runtime-datetime-strtotime', 'datetime_strtotime_math', 'libm.so.6', 'strtotime system math'],
-		'runtime_ui_gtk' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gtk3_library', 'libgtk-3.so.0', 'GTK 3'],
-		'runtime_ui_gobject' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_gobject_library', 'libgobject-2.0.so.0', 'GObject'],
-		'runtime_ui_glib' => [Runtime_Requirements::UI_GTK, 'runtime-ui', 'ui_glib_library', 'libglib-2.0.so.0', 'GLib'],
-		'runtime_webview_webkit' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_webkit_library', 'libwebkit2gtk-4.1.so.0', 'Webview webkit'],
-		'runtime_webview_jsc' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_jsc_library', 'libjavascriptcoregtk-4.1.so.0', 'Webview jsc'],
-		'runtime_webview_json' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_json_library', 'libjson-glib-1.0.so.0', 'Webview json'],
-		'runtime_webview_gio' => [Runtime_Requirements::WEBVIEW_HOST, 'runtime-ui', 'webview_gio_library', 'libgio-2.0.so.0', 'Webview gio'],
-		'runtime_fcgi_library' => [Runtime_Requirements::FCGI_HOST, 'runtime-fcgi', 'fcgi_library', 'libfcgi.so.0', 'FastCGI'],
-		'runtime_curl_library' => ['curl-lifecycle-companion', 'runtime-curl', 'curl_lifecycle_library', 'libcurl.so.4', 'curl lifecycle'],
-		'runtime_mysqli_library' => ['mysqli-connector-companion', 'runtime-mysqli', 'mysqli_connector_library', 'libmariadb.so.3', 'mysqli Connector/C'],
-	];
-
 	public static function strtotime_math_library(string $driver, string $directory): string
 	{
 		return self::system_companion('runtime_strtotime_math', $driver, $directory);
@@ -417,7 +438,10 @@ final class Llvm2_Target
 		return self::datetime_utc();
 	}
 
-	/** Extend the existing local geometry by the field qualified in the datetime publisher's C probe. */
+	/**
+	 * Extend the existing local geometry by the field qualified in the datetime publisher's C probe.
+	 * @return array{time_t_bytes:int,time_t_alignment:int,time_t_signed:bool,tm_bytes:int,tm_alignment:int,tm_offsets:array<string,int>,tm_isdst_offset:int}
+	 */
 	public static function datetime_mktime(): array
 	{
 		return self::datetime_local() + ['tm_isdst_offset' => 32];
@@ -511,7 +535,10 @@ final class Llvm2_Target
 		return $layout;
 	}
 
-	/** Qualify the fixed Linux popen mode with the existing counted stdio readers. */
+	/**
+	 * Qualify the fixed Linux popen mode with the existing counted stdio readers.
+	 * @return array{target:string,mode:string,chunk_bytes:int,external:array<string,array{string,string,list<string>}>}
+	 */
 	public static function process_shell(): array
 	{
 		$target = self::facts();
@@ -568,7 +595,10 @@ final class Llvm2_Target
 		return $status;
 	}
 
-	/** Match the descriptor, identity and signed read contract tested by the publisher. */
+	/**
+	 * Match the descriptor, identity and signed read contract tested by the publisher.
+	 * @return int[] Checked snapshot and stat facts indexed by field.
+	 */
 	public static function filesystem_snapshot(): array
 	{
 		$facts = self::facts();
@@ -589,7 +619,10 @@ final class Llvm2_Target
 		return $snapshot + self::filesystem_status();
 	}
 
-	/** Supplemental Linux signatures checked by the pin publisher. */
+	/**
+	 * Supplemental Linux signatures checked by the pin publisher.
+	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
+	 */
 	public static function filesystem_pin_external(): array
 	{
 		return [
@@ -599,13 +632,19 @@ final class Llvm2_Target
 		];
 	}
 
-	/** Supplemental Linux signatures checked by the lock publisher. */
+	/**
+	 * Supplemental Linux signatures checked by the lock publisher.
+	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
+	 */
 	public static function filesystem_lock_external(): array
 	{
 		return ['lock_flock'=>['flock', 'i32', ['i32', 'i32']], 'lock_getpid'=>['getpid', 'i32', []]];
 	}
 
-	/** Verify the descriptor operations used after copy has compared both physical identities. */
+	/**
+	 * Verify the descriptor operations used after copy has compared both physical identities.
+	 * @return int[] Checked copy and snapshot facts indexed by field.
+	 */
 	public static function filesystem_copy(): array
 	{
 		$facts = self::facts();
@@ -631,7 +670,10 @@ final class Llvm2_Target
 		return self::filesystem_snapshot()['open_close_on_exec'];
 	}
 
-	/** Validate the Linux timestamp update and append-only creation boundary. */
+	/**
+	 * Validate the Linux timestamp update and append-only creation boundary.
+	 * @return int[] Checked touch, snapshot and clock facts indexed by field.
+	 */
 	public static function filesystem_touch(): array
 	{
 		$facts = self::facts();
@@ -658,6 +700,7 @@ final class Llvm2_Target
 		return $mutation['mkdir_mode'];
 	}
 
+	/** Bind the target digest to the selected boxed storage contract. */
 	public static function abi(): string
 	{
 		$target = hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');

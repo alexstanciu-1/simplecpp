@@ -781,6 +781,7 @@ final class Llvm2_Renderer
 		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
 	}
 
+	/** Select signed or unsigned formatting and route the result through the active stdout backend. */
 	private function print_word(string $a, bool $unsigned = false, bool $cleanup = false): string
 	{
 		$this->requirements->need($unsigned ? 'unsigned-integer-output' : 'integer-output');

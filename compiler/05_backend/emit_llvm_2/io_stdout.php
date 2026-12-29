@@ -20,6 +20,7 @@ trait Llvm2_Io_Stdout
 			. '  call ' . $this->external('write') . "(i32 2, ptr $id.data, i64 %$size)\n";
 	}
 
+	/** Lower a checked write against the selected stdout backend. */
 	private function io_stdout_write(lowered_runtime_call $step, string $id): string
 	{
 		$data = $step->arguments[0]->value;
@@ -41,6 +42,7 @@ trait Llvm2_Io_Stdout
 			. ($cleanup ? $this->cleanup_output_guard($id, substr($id, 1)) : $this->output_guard($id));
 	}
 
+	/** Format one integer into bounded storage and pass the produced bytes to the stdout writer. */
 	private function stdout_word_helper(): void
 	{
 		$this->output_helper();
@@ -92,6 +94,7 @@ IR;
 		$this->globals['r2.stdout.word'] = "define hidden i64 @r2.stdout.word(ptr %format, i64 %word) {\n$body}\n";
 	}
 
+	/** Forward writes through the selected archive adapter and preserve the caller's cleanup path. */
 	private function archive_stdout_call(string $kind, string $arguments, string $id, bool $cleanup = false): string
 	{
 		$this->requirements->need(Runtime_Requirements::ARCHIVE_STDOUT, 'echo');
@@ -129,6 +132,7 @@ IR;
 		return $this->load_std_stream($declaration, $id);
 	}
 
+	/** @param array{string,string,int} $declaration Host global name, LLVM type and alignment. */
 	private function load_std_stream(array $declaration, string $id): string
 	{
 		[$stdout, $type, $alignment] = $declaration;
@@ -150,6 +154,7 @@ define internal i64 @stdout.write(ptr %file, ptr %bytes, i64 %size) {
 IR;
 	}
 
+	/** Publish the selected stdout writing helper and its checked stream behavior. */
 	private function io_stdout_writer(): void
 	{
 		$this->stdout_byte_writer();

@@ -13,6 +13,7 @@ trait Llvm2_Root_Error
 		return '%r2.root.error';
 	}
 
+	/** Publish the exact-root diagnostic lifetime operations and checked release support. */
 	private function root_error_ops(): void
 	{
 		if (isset($this->globals['root.error.make'])) return;
@@ -193,6 +194,7 @@ IR;
 		return '{ ' . $this->root_error_type() . ', ' . $this->record_type($layout) . ' }';
 	}
 
+	/** Resolve the inherited diagnostic fields on the prepared derived owner. */
 	private function derived_error_fields(lowered_exception_fields $step, string $id): string
 	{
 		$this->ownership();
@@ -254,6 +256,7 @@ IR;
 		return $descriptor;
 	}
 
+	/** Allocate the derived owner and initialize the exact-root diagnostic fields before construction. */
 	private function allocate_derived_error(lowered_derived_exception $step, string $id): string
 	{
 		$this->root_error_ops();
@@ -287,6 +290,7 @@ IR;
 			. "  $old = load ptr, ptr $dst\n  store ptr $owner, ptr $dst\n  call void @release(ptr $old)\n";
 	}
 
+	/** Retain and route the exact-root error through the checked throw path. */
 	private function throw_root_error(lowered_root_throw $step): string
 	{
 		$slot = self::operand($step->owner);
@@ -305,6 +309,7 @@ IR;
 			. self::pack_owner("$id.state", $owner, true) . $this->propagate("$id.state");
 	}
 
+	/** Guard access to a present result error and retain it when a destination is requested. */
 	private function root_result_error(lowered_root_result_error $step): string
 	{
 		$error = self::operand($step->error);
@@ -351,6 +356,7 @@ $label.join:
 IR;
 	}
 
+	/** Dispatch prepared root error lifetime and access instructions. */
 	private function root_error_instruction(scalar_instruction $step, string $id): ?string
 	{
 		$args = $step->arguments;
@@ -386,6 +392,7 @@ IR;
 		}
 	}
 
+	/** Read the selected diagnostic member after validating access to the exact-root owner. */
 	private function read_root_error(scalar_opcode $op, string $a, string $b, string $id, string $tmp): string
 	{
 		$type = $this->root_error_type();

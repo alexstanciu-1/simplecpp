@@ -29,6 +29,7 @@ trait Llvm2_Word_Result
 			. self::word_result_owner("$id.state", "$id.owner") . "  call void @release(ptr $id.owner)\n";
 	}
 
+	/** Dispatch prepared word result operations through the tagged storage layout. */
 	private function word_result_instruction(scalar_instruction $step, string $id): ?string
 	{
 		$args = $step->arguments;

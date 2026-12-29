@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Reserve one exclusively created file and own its pathname until result publication. */
 trait Llvm2_Filesystem_Stage
 {
+	/** Emit the private stage adapter for creating a temporary file and publishing its owned name. */
 	private function filesystem_stage_helper(): void
 	{
 		$flags = Llvm2_Target::filesystem_stage_flags();

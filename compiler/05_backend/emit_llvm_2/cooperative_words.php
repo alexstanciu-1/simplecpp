@@ -38,6 +38,7 @@ IR;
 		return '%r2.task.frame.' . $this->function->signature->name;
 	}
 
+	/** Map the prepared capture kind to its physical field type in the cooperative frame. */
 	private function word_frame_storage_type(string $kind): string
 	{
 		return match (true) {
@@ -275,6 +276,7 @@ IR;
 		return "  $id.wait = call i64 @word.wait.error(i64 $state)\n";
 	}
 
+	/** Resume immediately for a ready timer or schedule the qualified operation with its saved frame. */
 	private function word_frame_operation(scalar_instruction $step): string
 	{
 		if (!$this->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS)) {

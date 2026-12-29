@@ -25,6 +25,7 @@ final class Library_Projection
 		return $storage === self::STORAGE || $storage === self::PRESENCE_STORAGE;
 	}
 
+	/** Prepare the checked projection export from its settled record closure and collection pin. */
 	public static function prepare(ast_function_declaration $fn, bool $runtime_2, ?string $collections): ?library_projection_export
 	{
 		$module = $fn->root()->type_availability->library;
@@ -54,6 +55,11 @@ final class Library_Projection
 		if ($records[$record->name()] !== $row) throw self::invalid($record->name());
 	}
 
+	/**
+	 * Collect each owned record once after validating its fields and referenced layouts.
+	 * @param array[] $records Completed record rows keyed by nominal name.
+	 * @param true[] $active Nominal names on the current description path.
+	 */
 	private static function describe(record_type_definition $type, string $module, string $collections,
 		array &$records, array &$active): void
 	{
@@ -162,6 +168,7 @@ final class Library_Projection
 		return new \RuntimeException("Invalid Runtime 2 readonly projection: $name");
 	}
 
+	/** @param array[] $records Projection closure indexed by nominal name. */
 	private static function symbol(string $module, string $export, string $result, string $storage, array $records, string $collections): string
 	{
 		ksort($records, \SORT_STRING);
@@ -169,7 +176,11 @@ final class Library_Projection
 		return library_function::identity($module, $export) . '_projection_' . $contract;
 	}
 
-	/** Parse one declaration for each row in the verified generation. The prepared types rederive its physical facts. */
+	/**
+	 * Parse one declaration for each row in the verified generation. The prepared types rederive its physical facts.
+	 * @param array[] $records Archived rows to validate and reconstruct.
+	 * @return ast_file_node[] Source units indexed by nominal record name.
+	 */
 	public static function read(string $module, string $generation, array $records, mixed $collections): array
 	{
 		$headers = [];
@@ -200,6 +211,10 @@ final class Library_Projection
 		return $headers;
 	}
 
+	/**
+	 * Translate validated field metadata to source syntax for the consumer declaration.
+	 * @param array[] $records Archive rows used to resolve nominal field references.
+	 */
 	private static function field_source(string $name, mixed $type, array $records, bool $presence): string
 	{
 		if (is_string($type) && isset(self::SCALARS[$type])) return self::SCALARS[$type];
@@ -223,7 +238,12 @@ final class Library_Projection
 		throw self::invalid($name);
 	}
 
-	/** Bind the closed projection shape and collection generation to every actual projected export. */
+	/**
+	 * Bind the closed projection shape and collection generation to every actual projected export.
+	 * @param mixed[] $functions Archive entries to check for projected callable descriptions, keyed by export name.
+	 * @param array[] $records Archived projection rows indexed by nominal name.
+	 * @return string[] Bound symbol names indexed by export name.
+	 */
 	public static function export_symbols(string $module, array $functions, array $records, mixed $collections): array
 	{
 		$symbols = $used = [];
@@ -244,6 +264,12 @@ final class Library_Projection
 		return $symbols;
 	}
 
+	/**
+	 * Collect the transitive record closure and reject cycles in the archive descriptions.
+	 * @param array[] $records Available record rows keyed by nominal name.
+	 * @param array[] $closure Validated reachable rows keyed by nominal name.
+	 * @param true[] $active Nominal names on the current traversal path.
+	 */
 	private static function reachable(string $name, array $records, array &$closure, array &$active): void
 	{
 		if (isset($closure[$name])) return;
@@ -266,7 +292,10 @@ final class Library_Projection
 		return strlen($header) === 60 && substr($header, 58) === "`\n" && ctype_digit($bytes) ? (int)$bytes : null;
 	}
 
-	/** Read only the GNU 32-bit symbol index and the referenced ELF member headers. */
+	/**
+	 * Read only the GNU 32-bit symbol index and the referenced ELF member headers.
+	 * @param string[] $symbols Required archive symbols indexed by export name.
+	 */
 	public static function verify_archive(string $path, array $symbols): void
 	{
 		if ($symbols === []) return;

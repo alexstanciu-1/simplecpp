@@ -233,6 +233,7 @@ failure:
 IR;
 	}
 
+	/** Select the sampled clock, scale and rounding policy from the prepared operation. */
 	private function datetime_clock(lowered_runtime_call $step, string $id): string
 	{
 		$layout = Llvm2_Target::datetime_clock();
@@ -258,7 +259,10 @@ IR;
 			. "  store i64 $id, ptr $output\n";
 	}
 
-	/** One clock sample, followed by checked conversion from normalized seconds and nanoseconds. */
+	/**
+	 * One clock sample, followed by checked conversion from normalized seconds and nanoseconds.
+	 * @param int[] $layout Verified clock and timespec facts indexed by field.
+	 */
 	private function datetime_clock_helper(array $layout): void
 	{
 		$this->datetime_clock_reader($layout);
@@ -308,6 +312,7 @@ failure:
 IR;
 	}
 
+	/** Lower one qualified sleep chunk to the host helper and store its completion flag. */
 	private function datetime_sleep_chunk(lowered_runtime_call $step, string $id): string
 	{
 		$milliseconds = $step->arguments[0] ?? null;
@@ -323,7 +328,10 @@ IR;
 			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
 	}
 
-	/** Restart an interrupted relative sleep with the host's validated remainder. */
+	/**
+	 * Restart an interrupted relative sleep with the host's validated remainder.
+	 * @param int[] $layout Verified clock and timespec facts indexed by field.
+	 */
 	private function datetime_sleep_helper(array $layout): void
 	{
 		$host = $this->external('datetime_clock_nanosleep');

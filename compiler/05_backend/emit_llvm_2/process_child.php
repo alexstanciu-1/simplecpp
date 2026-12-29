@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Fixed scalar/byte projection for the private Linux child ABI. */
 trait Llvm2_Process_Child
 {
+	/** Dispatch the qualified child process roles with their native handles and result slots. */
 	private function process_child(lowered_runtime_call $step, string $id): string
 	{
 		$bindings = match ($step->operation) {
@@ -102,7 +103,10 @@ trait Llvm2_Process_Child
 		return $text . "  store i64 $id.result, ptr " . self::operand($out) . "\n";
 	}
 
-	/** Copy a completed host capture and release its staging allocation on both paths. */
+	/**
+	 * Copy a completed host capture and release its staging allocation on both paths.
+	 * @param array{string,string,string} $input Rendered child, stream selector and error operands.
+	 */
 	private function process_child_capture(scalar_place $out, string $id, array $input): string
 	{
 		$ops = $this->text_ops();

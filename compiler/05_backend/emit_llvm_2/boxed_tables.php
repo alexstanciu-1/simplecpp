@@ -781,6 +781,7 @@ IR;
 			. $this->propagate($state) . "$label.ok:\n";
 	}
 
+	/** Normalize the key before reporting membership or removing an entry from the materialized table. */
 	private function private_boxed_keyed_boolean(lowered_runtime_call $step, string $id): string
 	{
 		if (!inline_box_type_definition::has_private_materialized()) throw new \LogicException('Expected the materialized-table proof profile');
@@ -806,6 +807,7 @@ IR;
 		return $checked . "  $id.value = extractvalue {i64,i64} $id.answer, 1\n  store i64 $id.value, ptr $out\n";
 	}
 
+	/** Publish the private table helpers with the selected key, ownership and failure operations. */
 	private function private_boxed_tables(): void
 	{
 		if (isset($this->globals['boxed.tables'])) return;

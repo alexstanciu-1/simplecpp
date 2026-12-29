@@ -59,6 +59,7 @@ trait Llvm2_Ownership
 		return "  store i64 ptrtoint (ptr getelementptr ($offset) to i64), ptr " . self::operand($step->result) . "\n";
 	}
 
+	/** Declare the shared ownership operations and their target-specific physical support. */
 	private function ownership(): void
 	{
 		if (isset($this->globals['control'])) return;
@@ -225,6 +226,7 @@ IR;
 		return $name;
 	}
 
+	/** Resolve a prepared interface slot on the host owner and extract its addressable value. */
 	private function interface_lookup(lowered_interface_lookup $step, string $id): string
 	{
 		$this->ownership();
@@ -299,6 +301,7 @@ miss:
 IR;
 	}
 
+	/** Enforce the prepared owner access rule before exposing the selected payload address. */
 	private function typed_owner_access(lowered_object_access $step, string $id): string
 	{
 		$this->owner_membership();
@@ -647,6 +650,7 @@ IR;
 		return $text;
 	}
 
+	/** Keep the returned owner live across cleanup by transferring a unique slot or retaining a shared or weak slot. */
 	private function deliver_owner(string $slot): string
 	{
 		$weak = $this->function->signature->output === 'weak';

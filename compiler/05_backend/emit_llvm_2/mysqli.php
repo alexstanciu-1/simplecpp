@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Project the trusted Connector/C calls through their fixed scalar and counted-byte boundary. */
 trait Llvm2_MySqli
 {
+	/** Use the prepared cursor predicate to emit the matching static diagnostic on failure. */
 	private function mysqli_cursor_check(lowered_runtime_call $step, string $id): string
 	{
 		$role = substr($step->operation, strlen('mysqli.cursor_require_'));
@@ -73,6 +74,7 @@ trait Llvm2_MySqli
 		return $text;
 	}
 
+	/** Publish the borrowed counted-text view used by the mysqli bridge. */
 	private function mysqli_text_view(): string
 	{
 		$text_view = '@r2.mysqli.retained.text_view';
@@ -251,6 +253,7 @@ IR;
 	}
 
 
+	/** Lower the connector's prepared role with its matching native parameters and result storage. */
 	private function mysqli_connector(lowered_runtime_call $step, string $id): string
 	{
 		if ($step->operation === 'mysqli.values_capture') return $this->mysqli_values_capture($step, $id);
@@ -311,7 +314,11 @@ IR;
 			'mysqli.query' => [['int', 'string', 'int_ref'], 'i64'],
 		};
 		$output = $step->result;
-		$storage = match ($result) {'double'=>'i64', 'checked_void'=>null, default=>$result};
+		$storage = match ($result) {
+			'double'=>'i64',
+			'checked_void'=>null,
+			default=>$result
+		};
 		if (array_column($step->arguments, 'kind') !== $inputs || $output?->type !== $storage) {
 			throw new \LogicException('Invalid Runtime 2 mysqli host signature');
 		}
@@ -344,7 +351,12 @@ IR;
 			$types[] = 'ptr';
 			$arguments[] = "ptr $id.length.slot";
 		}
-		$type = match ($result) {'string' => 'ptr', 'checked_void' => 'i64', null => 'void', default => $result};
+		$type = match ($result) {
+			'string' => 'ptr',
+			'checked_void' => 'i64',
+			null => 'void',
+			default => $result
+		};
 		$this->globals[$name] = "declare $type @$name(" . implode(', ', $types) . ")\n";
 		$call = "call $type @$name(" . implode(', ', $arguments) . ")\n";
 		if ($result === 'checked_void') {

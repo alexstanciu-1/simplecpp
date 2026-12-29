@@ -19,7 +19,10 @@ IR;
 		return '%r2.each';
 	}
 
-	/** The common lowering gives each batch an SSA temporary. Materialize its LLVM 2 storage once. */
+	/**
+	 * The common lowering gives each batch an SSA temporary. Materialize its LLVM 2 storage once.
+	 * @param object[] $instructions Prepared operations, structured regions and cleanup edges.
+	 */
 	private function each_batch_places(array $instructions): string
 	{
 		$text = '';
@@ -103,6 +106,7 @@ IR;
 			. "  call void @r2.each.append(ptr $id.head, ptr $id.tail, ptr $id)\n";
 	}
 
+	/** Validate the worker limit before appending a new entry to the batch. */
 	private function each_batch_entry(lowered_batch_entry $step): string
 	{
 		$id = '%each.entry.' . $this->next++;
@@ -171,6 +175,7 @@ IR;
 			. "  $id.valid = icmp ne ptr $id, null\n" . $this->guard("$id.valid", 'allocation_failed');
 	}
 
+	/** Stage one worker thunk, its grants and value arguments in the batch job slot. */
 	private function each_batch_snapshot(lowered_parallel_join $step): string
 	{
 		if (count($step->jobs) !== 1) throw new \LogicException('Expected one staged job');
@@ -481,6 +486,7 @@ exit:
 IR;
 	}
 
+	/** Emit helpers to select the first reported failure and collect successful job results. */
 	private function each_batch_results(?string $buffer): string
 	{
 		$pair = '{ i64, i64 }';
@@ -540,6 +546,7 @@ IR;
 		return $name;
 	}
 
+	/** Collect the worker outcomes and release the batch storage before forwarding a failure. */
 	private function each_batch_finish(lowered_batch_finish $step): string
 	{
 		$id = '%each.finish.' . $this->next++;

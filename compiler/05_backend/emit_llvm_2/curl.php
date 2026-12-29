@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** The lifecycle provider keeps the libcurl process initialization and error messages private. */
 trait Llvm2_Curl
 {
+	/** Bind the prepared curl lifecycle role to the host companion with its declared result convention. */
 	private function curl_lifecycle(lowered_runtime_call $step, string $id): string
 	{
 		$argument = $step->arguments[0] ?? null;

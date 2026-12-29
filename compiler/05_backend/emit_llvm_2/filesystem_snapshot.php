@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Check and read one Linux descriptor under the trusted snapshot role. */
 trait Llvm2_Filesystem_Snapshot
 {
+	/** Materialize the path snapshot adapter with checked descriptor ownership and verified stat fields. */
 	private function filesystem_snapshot_helper(): void
 	{
 		$layout = Llvm2_Target::filesystem_snapshot();

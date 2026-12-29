@@ -20,6 +20,7 @@ trait Llvm2_Composition
 		$this->globals['descriptor'] = "%physical = type {i64,i64,ptr,ptr,ptr,i1,ptr,i64}\n%member = type {i64,ptr,i1}\n";
 	}
 
+	/** Check the services required by the leaf slot and by each enclosing dense owner. */
 	private function supports_slot(string $slot): bool
 	{
 		while (($child = compact_buffer::dense_child($slot)) !== null) {
