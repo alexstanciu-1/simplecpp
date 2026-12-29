@@ -48,6 +48,8 @@ final class compilation_session
 	private ?source_unit $field_functions = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
+	/** @var array<string,library_package> Verified direct and default archive packages by name. */
+	private array $library_packages = [];
 	/** A verified installed companion can contribute archives only when nominal decoding is emitted. */
 	public private(set) ?library_package $implicit_json_structural = null;
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
@@ -105,12 +107,33 @@ final class compilation_session
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers @param array<string,array> $records */
-	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = [], array $services = [], array $nominal_headers = []): void
+	/** Configure the verified library closure for preparation.
+	 * @param array<string,library_function|library_generic> $imports
+	 * @param array<string,string> $providers
+	 * @param array<string,array> $records
+	 * @param array<string,list<string>|null> $services
+	 * @param array<string,ast_file_node> $nominal_headers
+	 * @param array<string,library_package> $packages
+	 */
+	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = [], array $services = [], array $nominal_headers = [], array $packages = []): void
 	{
 		$this->library_providers = $providers;
+		$this->library_packages = $packages;
 		$this->library_services = $services;
 		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records, $nominal_headers);
+	}
+
+	/** Preserve every transitive pin still required by an included archive.
+	 * @param array<string,true> $omitted
+	 * @return array<string,string>
+	 */
+	public function library_providers_without(array $omitted): array
+	{
+		if (!$omitted) return $this->library_providers;
+		$providers = [];
+		foreach (array_diff_key($this->library_packages, $omitted) as $package) $providers += $package->providers;
+		ksort($providers);
+		return $providers;
 	}
 
 	/** Keep reused source trees and installed signatures on the same nominal declaration generation. */

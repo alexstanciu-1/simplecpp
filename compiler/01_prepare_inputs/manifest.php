@@ -107,8 +107,8 @@ final class Module_Loader
 			$defaults = $this->strings($document['defaults'] ?? [], 'defaults');
 			$this->runtime_fields_selected = (!$library || $entry !== 'runtime-fields') && in_array('fields', $defaults, true);
 			$this->runtime_workers_selected = !$library && in_array('worker-probe', $defaults, true);
-			$this->runtime_form_selected = !$library && in_array('form', $defaults, true);
-			$this->runtime_query_selected = !$library && in_array('query', $defaults, true);
+			$this->runtime_form_selected = $entry !== 'runtime-form' && in_array('form', $defaults, true);
+			$this->runtime_query_selected = $entry !== Library_Query::MODULE && in_array('query', $defaults, true);
 			if ($this->runtime_fields_selected || $this->runtime_form_selected
 				|| $this->runtime_query_selected || $this->runtime_workers_selected) {
 				if ($this->register($catalog, $document) !== 'runtime') {
@@ -118,10 +118,14 @@ final class Module_Loader
 					$runtime = $catalog;
 				} else {
 					// Source libraries inherit Core text collection operations from the selected SDK.
-					if (($this->documents[$catalog]->modules['fields'] ?? null) !== 'fields') {
-						throw new \RuntimeException('Expected an installed Runtime 2 fields archive');
+					foreach (['fields'=>$this->runtime_fields_selected, 'form'=>$this->runtime_form_selected,
+						'query'=>$this->runtime_query_selected] as $alias => $selected) {
+						if (!$selected) continue;
+						if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias) {
+							throw new \RuntimeException("Expected an installed Runtime 2 $alias archive");
+						}
+						$this->read($this->manifest_path(dirname($catalog) . '/' . $alias));
 					}
-					$this->read($this->manifest_path(dirname($catalog) . '/fields'));
 				}
 			}
 		}
@@ -220,7 +224,7 @@ final class Module_Loader
 			}
 			ksort($providers);
 			$session->configure_library($library ? $entry : null, $imports, $providers, $records,
-				array_map(static fn(library_package $package) => $package->services, $this->packages), $nominal_headers);
+				array_map(static fn(library_package $package) => $package->services, $this->packages), $nominal_headers, $this->packages);
 			if ($this->standard_collections) $session->type_availability->bind_standard_collections($this->standard_collections, $explicit);
 		}
 		if (isset($app['generator'])) {

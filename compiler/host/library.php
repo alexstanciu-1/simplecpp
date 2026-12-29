@@ -314,7 +314,18 @@ final class Library_Build
 			$objects = [];
 			$bytes_emitted = 0;
 			$requirements = [];
-			foreach ($session->library_services as $uses) {
+			$library_services = $session->library_services;
+			$dependencies = $session->entry->dependencies;
+			$omitted = [];
+			foreach (['runtime-form'=>'uses_runtime_form', Library_Query::MODULE=>'uses_runtime_query'] as $name => $use) {
+				$selected = $name === 'runtime-form' ? $session->type_availability->has_runtime_form()
+					: $session->type_availability->has_runtime_query();
+				if ($selected && !array_any($units, static fn(structured_unit $unit): bool => $unit->requirements->$use)) {
+					$omitted[$name] = true;
+					unset($library_services[$name], $dependencies[$name]);
+				}
+			}
+			foreach ($library_services as $uses) {
 				foreach ($uses ?? [] as $role) $requirements[$role] = true;
 			}
 			$needs_support = $this->llvm && $records && !$session->runtime_2;
@@ -386,7 +397,7 @@ final class Library_Build
 				}
 			}
 			if (array_any($exports, library_value::uses_boxed_values(...))) $requirements[library_value::BOXED_SERVICE] = true;
-			$requires = $session->library_providers;
+			$requires = $session->library_providers_without($omitted);
 			$structural = $session->implicit_json_structural;
 			if ($structural !== null && array_any($units, static fn(structured_unit $unit): bool => $unit->requirements->uses_json_structural)) {
 				$requires += $structural->providers;
@@ -397,7 +408,7 @@ final class Library_Build
 			sort($services, SORT_STRING);
 			$rebuilt = $this->archive($dir, $objects);
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
-			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
+			foreach ($dependencies as $dependency) array_push($files, ...$dependency->artifacts);
 			if ($structural !== null) array_push($files, ...$structural->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
 			if ($needs_support && !$this->config->bootstrap) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';

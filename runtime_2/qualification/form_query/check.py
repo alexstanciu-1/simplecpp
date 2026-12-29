@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -49,6 +50,49 @@ def build(sdk, path, mode, archive, *, linked=True):
     return Path(result.stdout.decode().strip()), generated
 
 
+
+def library(sdk, path, source, flags):
+    path.mkdir()
+    (path/'module.json').write_text(json.dumps(dict(name=path.name, kind='library', sources=['ops.phs'])))
+    (path/'ops.phs').write_text(source)
+    result = run(sdk/'scpp', 'build', *flags, path, check=True)
+    package = Path(result.stdout.decode().strip())
+    generation = json.loads((package/'module.json').read_text())['publication']
+    interface = json.loads((package/generation/'interface.json').read_text())
+    return package, interface
+
+
+def detached_library(sdk, path, archive, mode):
+    path.mkdir()
+    flags = ['--release'] if mode == 'release' else []
+    plain = 'export function version(): int { return 7; }'
+    _, interface = library(sdk, path/'plain_lib', plain, flags)
+    roles = {'runtime-form', 'runtime-query'}
+    assert roles.isdisjoint(interface['requires']) and 'form-stderr-warning-v1' not in interface['services'], interface
+    package, interface = library(sdk, path/'form_lib', """
+export function recode(const string &$input): string {
+    $out mixed=[];
+    parse_str($input,$out);
+    return http_build_query($out);
+}
+""", flags)
+    assert roles <= interface['requires'].keys(), interface
+    detached = path/'package'
+    shutil.copytree(package, detached)
+    (path/'form_lib').rename(path/'parked')
+    client = app(path/'client', '$query="a%5Bx%5D=long+value&b=one+two"; echo recode($query);', provider='')
+    manifest = client/'module.json'
+    data = json.loads(manifest.read_text())
+    data['dependencies'] = {'form_lib': {'path': str(detached)}}
+    manifest.write_text(json.dumps(data))
+    executable, generated = build(sdk, client, mode, archive, linked=False)
+    receipt = json.loads((generated/'llvm-manifest.json').read_text())
+    assert any(path.startswith(str(detached)) for path in receipt['link_inputs']), receipt
+    result = run(executable, check=True)
+    assert (result.stdout, result.stderr) == (b'a%5Bx%5D=long+value&b=one+two', b''), result
+    print(f'{mode} detached source library retains both verified providers.', flush=True)
+
+
 def check(sdk, work, sanitize):
     archive_root = sdk/'runtime_2/form'
     generation = archive_root/json.loads((archive_root/'module.json').read_text())['publication']
@@ -73,6 +117,7 @@ def check(sdk, work, sanitize):
     for mode in ('debug', 'release'):
         executable, _ = build(sdk, plain, mode, archive, linked=False)
         assert run(executable, check=True).stdout == b'plain'
+        detached_library(sdk, work/('detached-'+mode), archive, mode)
     for name, source in (
         ('dynamic', '$out dynamic=[]; parse_str("a=1",$out);'),
         ('temporary', 'parse_str("a=1",[]);'),
