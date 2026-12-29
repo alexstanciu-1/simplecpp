@@ -183,8 +183,22 @@ final class Element_Provider
 					&& $key->required && $key->has_hash_policy()),
 			default => false,
 		};
-		if (!$qualified || !$type->layout_ready() || $type->declaration->method('__destruct') !== null
-			|| !self::composed_record($type)) return false;
+		return $qualified && self::compact_reset_owner($type, $family);
+	}
+
+	/** Qualify compact vector and text-keyed hash elements with callback-free retirement. */
+	public static function callback_free_collection_reset(record_type_definition $type): bool
+	{
+		$family = $type->application?->origin->standard_family;
+		$arguments = $type->application?->arguments;
+		return ($family === 'vector' || ($family === 'hash' && $arguments[1] === type_string::instance()))
+			&& self::compact_reset_owner($type, $family) && self::callback_free_reset_element($arguments[0]);
+	}
+
+	/** An empty collection has one defaulted compact buffer for each physical field. */
+	private static function compact_reset_owner(record_type_definition $type, string $family): bool
+	{
+		if (!$type->layout_ready() || $type->declaration->method('__destruct') !== null || !self::composed_record($type)) return false;
 		$fields = $type->declaration->fields;
 		return count($fields) === ($family === 'vector' ? 1 : 4)
 			&& array_all($fields, static function (ast_instance_field $field): bool {
@@ -192,6 +206,29 @@ final class Element_Provider
 				return $field->initializer === null && $owner instanceof buffer_type_definition
 					&& !$owner->wide && $owner->inline === 0;
 			});
+	}
+
+	/** Retain the proven scalar, nullable, record and nested vector lifetime paths. */
+	private static function callback_free_reset_element(type_definition $type): bool
+	{
+		if ($type instanceof nullable_type_definition) {
+			return $type->supports_collection_copy() && self::range($type)
+				&& self::callback_free_reset_element($type->operand_payload());
+		}
+		if ($type instanceof record_type_definition) {
+			$family = $type->application?->origin->standard_family;
+			if ($family !== null) {
+				return $family === 'vector' && self::compact_reset_owner($type, $family)
+					&& in_array($type->application->arguments, [[type_registry::integer()], [type_string::instance()]], true);
+			}
+			return $type->layout_ready() && self::composed_record($type)
+				&& !$type->declaration instanceof ast_payload_enum_declaration
+				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				&& array_all($type->declaration->fields,
+					static fn(ast_instance_field $field): bool => self::callback_free_reset_element($field->storage_type()));
+		}
+		return ($type->scalar_kind() !== null || ($type instanceof enum_type_definition && $type->backing()->integer_fits_int64()))
+			&& self::range($type);
 	}
 
 	/** Called while publishing the record's Element bit. Query settled children only.

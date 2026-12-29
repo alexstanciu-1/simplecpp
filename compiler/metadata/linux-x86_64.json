@@ -280,6 +280,7 @@
     "default-reset-scalar-hash",
     "default-reset-authored-text-record",
     "default-reset-authored-shared-collection",
+    "default-reset-authored-composed-collection",
     "storage:i8",
     "storage:u8",
     "storage:i16",

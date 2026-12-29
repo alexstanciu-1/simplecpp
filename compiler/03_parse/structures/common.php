@@ -486,6 +486,11 @@ final class ast_clean_statement extends ast_reset_statement
 				|| (defined(type_registry::class . '::AUTHORED_TEXT_RECORD_RESET') && type_registry::AUTHORED_TEXT_RECORD_RESET
 					&& ($family === 'vector' || ($family === 'hash' && $application->arguments[1] === type_string::instance()))
 					&& Element_Provider::text_record_reset($application->arguments[0])));
+		if (!$authored && $authored_collection && defined(type_registry::class . '::AUTHORED_COMPOSED_COLLECTION_RESET')
+			&& type_registry::AUTHORED_COMPOSED_COLLECTION_RESET && Element_Provider::callback_free_collection_reset($type)) {
+			$this->settle_reset($local, reset_intent::restore_collection_before_release);
+			return;
+		}
 		if (!$authored && !$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}

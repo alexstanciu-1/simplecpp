@@ -1,4 +1,4 @@
-"""Whole-owner reset for qualified text-bearing records and shared elements."""
+"""Whole-owner reset for qualified authored collections."""
 ROW = '''
 struct Row {
     public int $id;
@@ -72,10 +72,7 @@ def verify(case, build):
     case('text_record_hash_reset', ROW + HASH, out=hash_output)
     case('text_record_hash_clear', ROW + HASH.replace('clean($slot)', '$slot->clear()'), out=hash_output)
 
-    build('struct Plain { public int $value; } $values vector<Plain>; clean($values);',
-          reject='Cannot clean storage of type vector<Plain>')
-    build('struct MaybeText { public ?string $value; } $values vector<MaybeText>; clean($values);',
-          reject='Cannot clean storage of type vector<MaybeText>')
+    verify_composed(case)
     build(ROW + '$values hash<Row,int>; clean($values);',
           reject='Cannot clean storage of type hash<Row, int64>')
     verify_shared(case)
@@ -133,3 +130,45 @@ echo "done";
         for marker, replacement in (('shape', shape), ('insert', insert), ('refill', refill), ('observe', observe)):
             program = program.replace(f'@{marker}@', replacement)
         case(f'{name}_reset_publication', program, out='reset|D1|empty:0|alias:1|new:2|alias:0|kept:1:2|D2|done')
+
+
+def verify_composed(case):
+    values = (
+        ('record', 'Plain', 'data struct Plain { public int $value; }',
+         '{value:3}', '{value:7}', '$item->value === 3', '$item->value === 7'),
+        ('optional_field', 'Row', 'data struct Row { public ?string $text; }',
+         '{text:"old heap-backed text field"}', '{text:"fresh heap-backed text field"}',
+         '$item->text === "old heap-backed text field"', '$item->text === "fresh heap-backed text field"'),
+        ('enum', 'Flag', 'enum Flag:int { case One=1; case Two=2; }',
+         'Flag::One', 'Flag::Two', '$item === Flag::One', '$item === Flag::Two'),
+        ('optional_int', '?int', '', '7', 'null', '$item === 7', '$item === null'),
+        ('optional_text', '?string', '', '"old heap-backed optional text"', 'null',
+         '$item === "old heap-backed optional text"', '$item === null'),
+        ('nested_vector', 'vector<int>', '', '[5]', '[7]', '$item[0] === 5', '$item[0] === 7'),
+        ('nested_text_vector', 'vector<string>', '', '["retained heap-backed nested text"]',
+         '["replacement heap-backed nested text"]', '$item[0] === "retained heap-backed nested text"',
+         '$item[0] === "replacement heap-backed nested text"'),
+    )
+    for name, element, declaration, original, replacement, original_matches, replacement_matches in values:
+        for family, key_prefix, index in (('vector', '', '0'), ('hash', '"long retained hash key"=>', '"long retained hash key"')):
+            collection = f'vector<{element}>' if family == 'vector' else f'hash<{element},string>'
+            reserve = '$items->reserve(9);' if family == 'vector' else ''
+            check_capacity = 'if ($items->capacity() !== 0) return 3;' if family == 'vector' else ''
+            case(f'composed_{family}_{name}_reset', f'''
+{declaration}
+function original():{element} {{ return {original}; }}
+function replacement():{element} {{ return {replacement}; }}
+function keeps_original({element} $item):bool {{ return {original_matches}; }}
+function has_replacement({element} $item):bool {{ return {replacement_matches}; }}
+$items {collection} = [{key_prefix}original()];
+{reserve}
+$kept = $items;
+$alias = &$items;
+clean($alias);
+if (count($items) !== 0 || !keeps_original($kept[{index}])) return 1;
+{check_capacity}
+clean($alias);
+$items = [{key_prefix}replacement()];
+if (count($items) !== 1 || !has_replacement($alias[{index}]) || !keeps_original($kept[{index}])) return 2;
+echo 'ok';
+''', out='ok')

@@ -53,6 +53,7 @@ final class type_registry
 	public const bool AUTHORED_SCALAR_HASH_RESET = @authored_scalar_hash_reset@;
 	public const bool AUTHORED_TEXT_RECORD_RESET = @authored_text_record_reset@;
 	public const bool AUTHORED_SHARED_COLLECTION_RESET = @authored_shared_collection_reset@;
+	public const bool AUTHORED_COMPOSED_COLLECTION_RESET = @authored_composed_collection_reset@;
 	public const bool AUTHORED_OWNER_RESULTS = @authored_owner_results@;
 	public const bool AUTHORED_UNIQUE_RESULTS = @authored_unique_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
