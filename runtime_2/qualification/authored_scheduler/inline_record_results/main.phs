@@ -1,0 +1,45 @@
+async function relay_receipt(int $mode):DeliveryReceipt {
+    try {
+        return await make_receipt($mode);
+    } finally {
+        echo "C|";
+        await async_sleep_ms(2);
+        echo "A|";
+        if ($mode === 2) throw new Exception("relay");
+    }
+}
+
+async function relay_plain(bool $fail):P {
+    try {
+        return await plain();
+    } finally {
+        await async_sleep_ms(2);
+        if ($fail) throw new Exception("rollback");
+    }
+}
+
+$scenario = cli_argc() - 1;
+if ($scenario === 6) {
+    $word = async_wait(plain());
+    $managed = async_wait(rec());
+    $box = async_wait(boxed());
+    $named = async_wait(finalize(false));
+    echo $word->n, ":", $managed->n, $managed->s, ":", $box->n, ":", $named->s;
+    return 0;
+}
+if ($scenario === 7) {
+    $word = async_wait(relay_plain(false));
+    $prior P;
+    $prior->n = 42;
+    try { $prior = async_wait(relay_plain(true)); }
+    catch (Exception $failure) { echo $word->n, "|", $failure->get_message(), "|", $prior->n, "|"; }
+    return 0;
+}
+$mode = $scenario % 3;
+$destination DeliveryReceipt = new DeliveryReceipt(90);
+$destination->text = "prior:" . str_repeat("y", 40);
+try {
+    if ($scenario >= 3) $destination = async_wait(relay_receipt($mode));
+    else $destination = async_wait(make_receipt($mode));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo $destination->id, ":", $destination->text, "|";

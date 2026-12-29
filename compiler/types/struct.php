@@ -1052,6 +1052,18 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->declaration->fields !== [];
 	}
 
+	/** Direct cooperative results use ordinary inline fields and their lexical cleanup. */
+	public function supports_cooperative_inline_result(): bool
+	{
+		$record = $this->declaration;
+		if ($this->application !== null || $this->base() !== null || $this->polymorphic() || $record->is_restricted_union
+			|| $record instanceof ast_payload_enum_declaration || $this->needs_construction_control()
+			|| !in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) return false;
+		$fields = [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()];
+		return array_all($record->fields, static fn(ast_instance_field $field): bool => in_array($field->storage_type(), $fields, true))
+			&& $this->supports_async_storage();
+	}
+
 	/** Ordinary inline records are present. Standard collections retain their source condition contract. */
 	public function prepare_condition(ast_expression $value): void
 	{

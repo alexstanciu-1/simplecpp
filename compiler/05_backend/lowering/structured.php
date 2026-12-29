@@ -20,6 +20,23 @@ class lowered_slot_layout
 	}
 
 	/** STATIC METHODS */
+	/** Compose the frame slot from the same words and canonical text used by the inline layout. */
+	public static function cooperative_record(array $fields): self
+	{
+		$size = 0;
+		$alignment = 1;
+		foreach ($fields as $field) {
+			[$stride, $align] = match ($field) {
+				'i64', 'f64' => [8, 8],
+				'string' => [self::TEXT_STRIDE, self::TEXT_ALIGNMENT],
+				default => throw new \LogicException("Unqualified cooperative record field $field"),
+			};
+			$alignment = max($alignment, $align);
+			$size = (($size + $align - 1) & -$align) + $stride;
+		}
+		return new self(max(1, ($size + $alignment - 1) & -$alignment), $alignment);
+	}
+
 	protected static function width(string $word): int
 	{
 		return intdiv((int)substr($word, 1), 8);

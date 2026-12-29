@@ -298,6 +298,15 @@ trait Lowered_Record_Values
 		$this->copy_record($slot, $value, move_strings: $consume, transfer_members: $consume);
 	}
 
+	/** Both managed and cooperative record producers write to designated storage. */
+	private function constructs_record_result(ast_call_expression $source): bool
+	{
+		if (Lowered_Declarations::managed_record($source->type_def())) return true;
+		$callee = $source->has_direct_signature() ? $source->implementation() : null;
+		return $callee instanceof ast_function_declaration && $callee->is_async
+			&& ($this->published_direct_signature($source)?->staged_task_record ?? false);
+	}
+
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source, bool $fresh = false): void
 	{
@@ -341,7 +350,7 @@ trait Lowered_Record_Values
 				|| $source->implementation() instanceof library_function
 				|| self::fresh_collection_result($source)
 				|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))))) {
-			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+			if ($this->constructs_record_result($source)) $this->call($source, $slot);
 			else $this->function->store($slot, $this->call($source));
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source->constructs_inline_record() || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
@@ -411,7 +420,7 @@ trait Lowered_Record_Values
 		}
 		elseif ($source instanceof ast_call_expression) {
 			$this->scoped(function () use ($source, $slot) {
-				if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+				if ($this->constructs_record_result($source)) $this->call($source, $slot);
 				else $this->function->store($slot, $this->call($source));
 			});
 		}

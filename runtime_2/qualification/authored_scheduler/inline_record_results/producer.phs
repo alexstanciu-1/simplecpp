@@ -1,0 +1,40 @@
+struct R { public int $n = 7; public string $s = "x"; }
+struct P { public int $n = 6; }
+async function plain():P { $p P; return $p; }
+async function rec():R { $r R; return $r; }
+class Box { public int $n = 9; }
+async function boxed():value<Box> { $x value<Box>; return $x; }
+struct Receipt {
+    public string $s = "P";
+    public function __destruct() { echo "R"; }
+}
+async function receipt():Receipt { $r Receipt; return $r; }
+async function finalize(bool $fail):Receipt {
+    try { return await receipt(); }
+    finally {
+        await async_sleep_ms(1);
+        if ($fail) { throw new Exception("rollback"); }
+    }
+}
+
+struct DeliveryReceipt {
+    public int $id;
+    public string $text;
+    public function __construct(int $id) {
+        $this->id = $id;
+        $this->text = "returned:" . str_repeat("x", 40);
+    }
+    public function __destruct() { echo "D", $this->id, "|"; }
+}
+
+async function make_receipt(int $mode):DeliveryReceipt {
+    await async_sleep_ms(1);
+    try {
+        return new DeliveryReceipt(7);
+    } finally {
+        echo "F|";
+        await async_sleep_ms(1);
+        echo "R|";
+        if ($mode === 1) throw new Exception("producer");
+    }
+}

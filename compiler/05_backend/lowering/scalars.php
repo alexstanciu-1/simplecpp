@@ -339,7 +339,9 @@ final class Scalar_Lowering
 		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || $result instanceof native_module_value || $storage === carrier_storage::split
 			|| $vector_result !== null || Scalar_Function_Lowering::word_hash_storage($result) !== null || Scalar_Function_Lowering::string_hash($result)
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
-		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
+		$task = $fn->is_async ? $return->async_task() : null;
+		$inline_task_record = $task?->cooperative_inline_record ?? false;
+		$record_result = $optional_record || $cursor_result || $inline_task_record || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);
 		$worker_pool = $fn->root()->type_availability->runtime_worker_batch;
 		$segments = array_filter(array_map(static fn($param) => $param->type_def(), $fn->parameters),
@@ -349,14 +351,13 @@ final class Scalar_Lowering
 			&& array_all($segments, static fn(segment_type $segment): bool => $segment->is_caller_grant($worker_pool));
 		$root_exception_result = Generic_Policy::projected_locals() && $result instanceof type_exception && !$fn->is_async
 			&& !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
-		$task = $fn->is_async ? $return->async_task() : null;
 		$staged_task_scalar = $task?->cooperative_split_scalar ?? false;
 		if ($staged_task_scalar && !lowered_layout::carrier_layout_name($output)) {
 			throw new \LogicException('Expected a split scalar layout for a staged task result');
 		}
-		$staged_task_record = $task?->cooperative_checked_nullable_int ?? false;
-		if ($staged_task_record && (!$optional_record || !$record_result)) {
-			throw new \LogicException('Expected a checked aggregate layout for a staged task result');
+		$staged_task_record = $inline_task_record || ($task?->cooperative_checked_nullable_int ?? false);
+		if ($staged_task_record && (!$task_slot || !$record_result || (!$optional_record && !$result instanceof record_type_definition))) {
+			throw new \LogicException('Expected a typed aggregate layout for a staged task result');
 		}
 		$staged_task_owner = $task?->cooperative_shared_or_weak ?? false;
 		if ($staged_task_owner && (!$task_slot || !in_array($output, ['shared', 'weak'], true))) {

@@ -135,6 +135,7 @@ final class lowered_layout
 	 * @param ?string $aggregate_transport_service Capability for the prepared aggregate transfer.
 	 * @param ?string $sentinel_result_service Capability for an aggregate using an ordinary alternative word.
 	 * @param ?lowered_slot_layout $scalar_union_slot Prepared whole-slot geometry for the qualified scalar overlay.
+	 * @param ?lowered_slot_layout $cooperative_record_slot Whole-slot geometry of a qualified direct inline task value.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -145,7 +146,8 @@ final class lowered_layout
 		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_reserved_element = false,
 		public private(set) bool $nullable_inline_element = false, public private(set) ?string $checked_result_service = null,
 		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null,
-		public private(set) ?string $sentinel_result_service = null, public private(set) ?lowered_slot_layout $scalar_union_slot = null)
+		public private(set) ?string $sentinel_result_service = null, public private(set) ?lowered_slot_layout $scalar_union_slot = null,
+		public private(set) ?lowered_slot_layout $cooperative_record_slot = null)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -1046,13 +1048,15 @@ final class Lowered_Declarations
 				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: $words,
 				scalar_union_slot: $overlay === null ? null : new lowered_slot_layout(...$overlay));
 		}
+		$cooperative_slot = async_task_binding::cooperative_words() && $type->supports_cooperative_inline_result()
+			? lowered_slot_layout::cooperative_record($fields) : null;
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
 			composed_range: ($fields === [] || $managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
 			provider: library_value::provider($type),
 			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null,
-			root_exception_fields: $root_exception_fields);
+			root_exception_fields: $root_exception_fields, cooperative_record_slot: $cooperative_slot);
 	}
 
 	/** STATIC METHODS */
