@@ -201,6 +201,62 @@ contains the manifest and archive evidence for the eight successful observations
 [Debug diagnostic](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/logs/00005.err) ·
 [Release diagnostic](/tmp/scpp-r2-installed-support-runner.sN5tEEW2/physical-smoke/logs/00006.err)
 
+### Core shared exports and the nullable physical projection on `246204393`
+
+The ordinary Core launcher replayed the detached leaf and relay for G05 in
+Debug and Release. The E06 route independently published the five exports from
+[`physical.py`](../../../compiler/tests/compiler_capabilities/release/physical.py)
+and retired the provider sources before building the five original consumers.
+The runner verified that both supplied SDK inventories matched
+`2462043939a63e42b6cec6f4da0883ceeb6f7a9b` and remained unchanged. The Core
+catalog was `ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`.
+The physical package was
+`358e9527e91aedb1935a43aa39b84bb9b351df0fd0475f1169ab023725f4376c`,
+with provider archive
+`99e8b2ccbb779e0cf7e980e422fd9ed813f5fe923b1f69a75aad06962e916845.a`.
+
+| Original consumer | Debug and Release | Direct calls to verified archive symbols in app LLVM, per mode |
+| --- | --- | --- |
+| `physical_checked` | Matched preview stdout, overflow diagnostic, exit status, and finalizer output | `copy_ref` once, `plus_ten` twice, `select_middle` once |
+| `physical_replace` | Matched replacement and clear output | `keep` once |
+| `physical_budget` | Matched the 85-slot managed buffer observation | `keep` twice, `deep_copy` once |
+| `physical_large` | Matched the 4,120-byte managed return observation | `keep` twice, `deep_copy` once |
+| `physical` | Both builds stopped at `Unsupported composed storage ir_optional_record_Wide` | No executable |
+
+The manifest for each passing build selected the same provider archive. Its
+export symbols were defined once in the archive and declared and called by the
+app; the app IR defined none of them. The manifests recorded empty native source,
+support source and adapter inventories. These observations cover all five
+shared entries and include provider-independent ABI projections for readonly
+borrows, checked Integer operands, different argument binders, and managed
+destinations. The runtime comparisons use the existing preview expectations;
+this replay did not rebuild the native preview or rerun its sanitizer matrix.
+
+A reduced detached `keep<?Wide>($maybe)` failed at the same diagnostic in both
+modes. Replacing just that call with a typed local nullable copy made the original
+larger consumer print `wide|fail|caught|drop7|end` in both modes. Standalone
+local nullable copy and detached `keep<Wide>` controls both preserved the same
+heap-backed value including its embedded NUL. The remaining case requires a
+composed Element descriptor for the optional inline record, guarded because
+its payload contains managed fields. The diagnostic comes from caller-side
+composed storage geometry. Existing provider pin and ordinary shared body
+publication succeeded. Closing that case requires proving the descriptor's
+active payload copy and retirement behavior through the unchanged consumer.
+The modified consumer is an isolation control only.
+
+```sh
+XDEBUG_MODE=off python3 -B runtime_2/qualification/support_replay.py \
+  /tmp/scpp-r2-g05-physical-replay \
+  --core /tmp/scpp-r2-alpha-current-core.U0WYEdWE/sdk \
+  --wide /tmp/scpp-r2-retained-joined.ATRlfzSL/sdk \
+  --revision 2462043939a63e42b6cec6f4da0883ceeb6f7a9b \
+  --row G05 --row E06 --timeout 30
+```
+
+[Replay report](/tmp/scpp-r2-g05-physical.SBkdUiIj/selected/report.json) ·
+[Shared call audit](/tmp/scpp-r2-g05-physical.SBkdUiIj/shared-calls.py) ·
+[Nullable isolation controls](/tmp/scpp-r2-g05-physical.SBkdUiIj/full-without-optional-export/main.phs)
+
 ### Focused E01 replay on `a6d05c4b0`
 
 The original Core [documents.phs](../../../compiler/tests/compiler_capabilities/standard_collections/documents.phs)
