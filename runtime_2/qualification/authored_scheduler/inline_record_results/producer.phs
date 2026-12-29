@@ -38,3 +38,19 @@ async function make_receipt(int $mode):DeliveryReceipt {
         if ($mode === 1) throw new Exception("producer");
     }
 }
+
+struct EmptyReceipt {
+    public function __destruct() { echo "E|"; }
+}
+
+async function make_empty(bool $fail):EmptyReceipt {
+    $value EmptyReceipt;
+    await async_sleep_ms(1);
+    try {
+        return $value;
+    } finally {
+        echo "empty-finally|";
+        await async_sleep_ms(1);
+        if ($fail) throw new Exception("rollback");
+    }
+}

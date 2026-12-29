@@ -327,6 +327,11 @@ def check_inline_record_delivery(launcher, project, wait_probe, allocations, pro
         observe(mode, output, delay * 2 + (relay_delay if mode >= 3 else b''))
     observe(6, b'R6:7x:9:PR', delay)
     observe(7, b'6|rollback|42|', relay_delay * 2)
+    observe(8, b'1:1|empty-finally|E|accepted|E|standalone|E|', delay * 2)
+    observe(9, b'1:1|empty-finally|E|E|rollback|standalone|E|', delay * 2)
+    empty_wait_failed = b'runtime_2 cooperative wait failed|standalone|E|'
+    observe(8, b'1:1|E|' + empty_wait_failed, delay, 'first')
+    observe(8, b'1:1|empty-finally|E|E|' + empty_wait_failed, delay * 2, 'late')
     wait_failed = b'runtime_2 cooperative wait failed|' + prior
     for mode in (0, 3):
         observe(mode, wait_failed, delay, 'first')

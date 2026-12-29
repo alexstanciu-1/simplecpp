@@ -62,14 +62,26 @@ trait Lowered_Records
 			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer, fresh: true));
 			$this->complete_record($type, $place, $local->initializer->constructs_inline_record());
 			return;
-		} elseif ($record->fields || $record->base_reference !== null || $type->constructor() !== null || $drop === null) {
+		}
+		$init = $local->initializer;
+		$producer = $this->awaited_operand($init);
+		$task_initializer = $producer instanceof ast_call_expression && $producer->type_def() === $type
+			&& $this->stages_record_result($producer);
+		// A staged empty value still needs its addressable byte and normal completion guard.
+		$signature = $this->function->signature;
+		$task_result_local = $signature->staged_task_record
+			&& ($signature->output === 'r_' . Lowered_Declarations::symbol($record->name())
+				|| $this->optional_record_result?->optional_payload === $type->name);
+		if ($record->fields || $record->base_reference !== null || $type->constructor() !== null || $drop === null
+			|| $task_result_local || $task_initializer) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
 			if ($layout->has_heap_only_subobjects()) Scalar_Lowering::unsupported($local);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
 			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
-			$init = $local->initializer;
 			if (self::plain_record_lookup($init)) {
 				$this->coalesce_hash_record($place, $init);
+			} elseif ($task_initializer) {
+				$this->scoped(fn() => $this->call($producer, $place));
 			} else $this->initialize_record($place, $init);
 		} else {
 			if (!$local->initializer->constructs_inline_record()) Scalar_Lowering::unsupported($local);

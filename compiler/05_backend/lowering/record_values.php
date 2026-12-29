@@ -301,7 +301,12 @@ trait Lowered_Record_Values
 	/** Both managed and cooperative record producers write to designated storage. */
 	private function constructs_record_result(ast_call_expression $source): bool
 	{
-		if (Lowered_Declarations::managed_record($source->type_def())) return true;
+		return Lowered_Declarations::managed_record($source->type_def()) || $this->stages_record_result($source);
+	}
+
+	/** Read the prepared direct task result convention. */
+	private function stages_record_result(ast_call_expression $source): bool
+	{
 		$callee = $source->has_direct_signature() ? $source->implementation() : null;
 		return $callee instanceof ast_function_declaration && $callee->is_async
 			&& ($this->published_direct_signature($source)?->staged_task_record ?? false);

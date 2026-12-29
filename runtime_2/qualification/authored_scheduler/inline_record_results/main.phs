@@ -35,6 +35,18 @@ if ($scenario === 7) {
     catch (Exception $failure) { echo $word->n, "|", $failure->get_message(), "|", $prior->n, "|"; }
     return 0;
 }
+if ($scenario === 8 || $scenario === 9) {
+    echo layout_sizeof(EmptyReceipt), ":", layout_alignof(EmptyReceipt), "|";
+    try {
+        $empty = async_wait(make_empty($scenario === 9));
+        echo "accepted|";
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    {
+        $standalone EmptyReceipt;
+        echo "standalone|";
+    }
+    return 0;
+}
 $mode = $scenario % 3;
 $destination DeliveryReceipt = new DeliveryReceipt(90);
 $destination->text = "prior:" . str_repeat("y", 40);
