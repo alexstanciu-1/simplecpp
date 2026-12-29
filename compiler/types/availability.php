@@ -704,8 +704,8 @@ final class type_availability
 			'func:curl_lifecycle_failure' => new runtime_function('curl_lifecycle_failure', [$text],
 				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
 			'func:curl_capture_run' => new runtime_function('curl_capture_run',
-				[$text, $text, $text, $text, $word, $word, $word, $word, $word, $word], $word, 'curl.capture_run', '',
-				const_reference_mask: 15, synchronous_reader: true, service_name: $service),
+				[$text, $text, $text, $text, $text, $word, $word, $word, $word, $word, $word], $word, 'curl.capture_run', '',
+				const_reference_mask: 31, synchronous_reader: true, service_name: $service),
 			'func:curl_capture_word' => new runtime_function('curl_capture_word', [$word, $word], $word, 'curl.capture_word', '',
 				service_name: $service),
 			'func:curl_capture_text' => new runtime_function('curl_capture_text', [$word, $word], $text, 'curl.capture_text', '',
@@ -1750,7 +1750,7 @@ final class type_availability
 		if ($curl !== null) {
 			if ($source === $curl[0]) return $curl[1][$arity] ?? null;
 			if ($curl[0] instanceof runtime_overloads && $arity === 3
-				&& $source === ($curl[0]->by_arity[$arity][$source->parameters[2]::class] ?? null)) return $curl[1][$source->symbol];
+				&& $source === $curl[0]->variant($source->parameters[2], $curl[0]->by_arity[$arity])) return $curl[1][$source->symbol];
 		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
@@ -1994,6 +1994,7 @@ final class type_availability
 			$value = match ($key) {
 				'const:CURLOPT_URL' => 1,
 				'const:CURLOPT_RETURNTRANSFER' => 2,
+				'const:CURLOPT_HTTPHEADER' => isset($this->runtime_curl['curl_setopt'][0]->list_context) ? 3 : null,
 				'const:CURLOPT_POST' => 4,
 				'const:CURLOPT_POSTFIELDS' => 5,
 				'const:CURLOPT_CUSTOMREQUEST' => 6,

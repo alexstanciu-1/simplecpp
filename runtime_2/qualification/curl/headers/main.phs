@@ -1,0 +1,45 @@
+$argv = cli_arguments();
+$handle curl_handle = curl_request_init($argv[1]);
+$alias = $handle;
+$headers vector<string> = ["X-Curl-Proof-Z: first", "", "X-Curl-Proof-A: second", "X-Curl-Proof-Z: third"];
+if (!is_success(curl_request_setopt($handle, CURLOPT_HTTPHEADER, $headers))) { return 61; }
+$headers[0] = "X-Curl-Proof-Z: modified";
+$headers = [];
+
+if ($argv[2] === "fault") {
+    $failure = curl_request_exec($alias);
+    if (is_success($failure) || $failure->error()->get_message() !== "curl header allocation failed"
+        || curl_request_errno($handle) !== 27 || curl_error($handle) !== "curl header allocation failed") { return 62; }
+    echo "partial|";
+}
+
+$initial curl_response = curl_request_exec($alias);
+if ($initial->body !== "Z:first|A:second|Z:third" || curl_errno($handle) !== 0 || curl_error($handle) !== "") { return 63; }
+echo $initial->body, "\n";
+
+$bad vector<string> = ["X-Curl-Proof-A: uncommitted", "X-Curl-Proof-Z: bad\0suffix"];
+$rejected = curl_request_setopt($alias, CURLOPT_HTTPHEADER, $bad);
+if (is_success($rejected) || $rejected->error()->get_message() !== "curl header contains NUL"
+    || curl_errno($handle) !== 43 || curl_error($handle) !== "curl header contains NUL") { return 64; }
+if (curl_setopt($alias, CURLOPT_URL, $headers) || curl_errno($handle) !== 43
+    || curl_error($handle) !== "invalid handle or header option") { return 65; }
+$preserved curl_response = curl_request_exec($handle);
+if ($preserved->body !== $initial->body || curl_errno($alias) !== 0) { return 66; }
+echo "rollback|";
+
+if (!curl_setopt($alias, CURLOPT_HTTPHEADER, ["X-Curl-Proof-A: replacement"])) { return 67; }
+$replacement string = curl_exec($handle);
+if ($replacement !== "A:replacement") { return 68; }
+echo $replacement, "\n";
+
+if (!curl_setopt($handle, CURLOPT_HTTPHEADER, [])) { return 69; }
+$cleared string = curl_exec($alias);
+if ($cleared !== "none") { return 70; }
+if (!curl_setopt($handle, CURLOPT_HTTPHEADER, ["X-Curl-Proof-Z: discarded"]) || !curl_reset($alias)) { return 71; }
+if (!curl_setopt($handle, CURLOPT_URL, $argv[1])) { return 72; }
+$reset string = curl_exec($handle);
+if ($reset !== "none") { return 73; }
+if (!curl_close($alias) || curl_setopt($handle, CURLOPT_HTTPHEADER, $headers)
+    || curl_errno($handle) !== 43 || curl_error($alias) !== "invalid handle or header option"
+    || $initial->body !== "Z:first|A:second|Z:third") { return 74; }
+echo "clear|reset|close";

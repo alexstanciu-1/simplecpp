@@ -84,6 +84,9 @@ if options:
     results |= dict(option_text='result<bool_t>', option_integer='result<bool_t>', option_boolean='result<bool_t>',
                     option_php_text='bool', option_php_integer='bool', option_php_boolean='bool',
                     diagnostic_code='int64', diagnostic_text='string')
+headers = 'option_headers' in meta['functions']
+if headers:
+    results |= dict(option_headers='result<bool_t>', option_php_headers='bool')
 if transfer:
     results['lifecycle_execute'] = 'result<curl_response>'
 if 'lifecycle_php_execute' in meta['functions']:
@@ -112,8 +115,9 @@ try:
         hook = Path(interposer)/'capture.so'
         execute('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
         hook_env = {'LD_PRELOAD':str(hook)}
-        # Pin the physical owner for both lifecycle layouts. The library type remains opaque.
-        track_env = hook_env | {'SCOPED_CURL_OWNER_BYTES':'344' if transfer else ('208' if options else '56')}
+        # Pin the provider allocation targeted by the interposer.
+        owner_bytes = 368 if headers else (344 if transfer else (208 if options else 56))
+        track_env = hook_env | {'SCOPED_CURL_OWNER_BYTES':str(owner_bytes)}
         if native is not None:
             assert execute(native, 'witness') == witness
             assert execute(native, 'witness', extra_env=hook_env, stderr=b'global\n') == witness
@@ -217,11 +221,14 @@ echo "detached";
 ''', dependency={'runtime-curl':{'path':str(relocated)}})
 assert execute(launch, 'run', detached_app) == b'detached'
 if options:
-    execute(launch, 'check', project('header-constant-denied', 'echo CURLOPT_HTTPHEADER;', ('curl',)),
-            expected=1, stderr=b'CURLOPT_HTTPHEADER')
-    execute(launch, 'check', project('header-overload-denied',
-            '$handle curl_handle=curl_init(); $headers vector<string> = ["header"]; curl_setopt($handle, 3, $headers);', ('curl',)),
-            expected=1, stderr=b'Unsupported argument type for curl_setopt')
+    if headers:
+        assert execute(launch, 'run', project('header-constant', 'echo CURLOPT_HTTPHEADER;', ('curl',))) == b'3'
+    else:
+        execute(launch, 'check', project('header-constant-denied', 'echo CURLOPT_HTTPHEADER;', ('curl',)),
+                expected=1, stderr=b'CURLOPT_HTTPHEADER')
+        execute(launch, 'check', project('header-overload-denied',
+                '$handle curl_handle=curl_init(); $headers vector<string> = ["header"]; curl_setopt($handle, 3, $headers);', ('curl',)),
+                expected=1, stderr=b'Unsupported argument type for curl_setopt')
     old_manifest = package/'module.json'
     selected = old_manifest.read_bytes()
     if args.prior_lifecycle:

@@ -942,6 +942,11 @@ Successful updates clear the diagnostics. Failed validation preserves the
 previous option and records the error on the shared handle. The supported
 `CURLOPT_*` constants follow the published forms and values.
 
+Both `setopt` surfaces accept `vector<string>` for `CURLOPT_HTTPHEADER`.
+The provider copies the validated rows in order. An empty vector clears
+the option. A failed replacement preserves the previous list. A transfer
+stages a temporary libcurl list and releases it after easy-handle cleanup.
+
 The cumulative archive also delivers `curl_request_exec(handle)` as a
 checked `curl_response`. The response owns the body, received header lines,
 effective URL and content type alongside the numeric transfer fields.
@@ -962,8 +967,8 @@ retain their bytes. PHP `curl_strerror(code)` reads the qualified libcurl
 message and returns `Unknown error` outside the installed header's code range.
 
 The verified archive selects the system `libcurl.so.4` through the same
-fixed linker policy as the strtotime math library. Request header vectors,
-boxed options and info queries are separate publication slices.
+fixed linker policy as the strtotime math library. Boxed options and info
+queries are separate publication slices.
 
 Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
 a fresh staged SDK and a new work directory. Its optional native executable
@@ -975,3 +980,5 @@ Use `runtime_2/qualification/curl/transfer/check.py` for the detached
 transfer fixture, host failure and rollback checks. The default fixture
 uses local files. Select `--loopback` to also exercise HTTP status,
 redirects and binary request bodies on a local server.
+The focused `runtime_2/qualification/curl/headers/check.py` compares header
+order, replacement, clearing and allocation rollback with the native preview.

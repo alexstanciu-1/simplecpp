@@ -12,6 +12,8 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&curl_easy_cleanup), void
 _Static_assert(__builtin_types_compatible_p(__typeof__(&curl_easy_perform), CURLcode (*)(CURL *)), "curl_easy_perform");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&curl_easy_setopt), CURLcode (*)(CURL *, CURLoption, ...)), "curl_easy_setopt");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&curl_easy_getinfo), CURLcode (*)(CURL *, CURLINFO, ...)), "curl_easy_getinfo");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&curl_slist_append), struct curl_slist *(*)(struct curl_slist *, const char *)), "curl_slist_append");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&curl_slist_free_all), void (*)(struct curl_slist *)), "curl_slist_free_all");
 
 struct curl_bytes {
     char *data;
@@ -70,8 +72,8 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&receive_body), curl_writ
 _Static_assert(__builtin_types_compatible_p(__typeof__(&receive_header), curl_write_callback), "curl header callback");
 
 struct scpp_curl_capture *scpp_curl_capture_run(const char *url, const char *method, const char *agent,
-    const char *postfields, int64_t body_bytes, int64_t post, int64_t timeout, int64_t connect_timeout,
-    int64_t follow, int64_t verify_peer, int64_t verify_host) {
+    const char *postfields, int64_t body_bytes, const char *header_lines, int64_t header_bytes,
+    int64_t post, int64_t timeout, int64_t connect_timeout, int64_t follow, int64_t verify_peer, int64_t verify_host) {
     struct scpp_curl_capture *capture = calloc(1, sizeof(*capture));
     if (!capture) return NULL;
     CURL *easy = curl_easy_init();
@@ -82,6 +84,7 @@ struct scpp_curl_capture *scpp_curl_capture_run(const char *url, const char *met
     }
 
     CURLcode code = CURLE_OK;
+    struct curl_slist *request_headers = NULL;
 #define SET(option, value) do { if (code == CURLE_OK) code = curl_easy_setopt(easy, option, value); } while (0)
     SET(CURLOPT_URL, url);
     SET(CURLOPT_ERRORBUFFER, capture->diagnostic);
@@ -98,6 +101,24 @@ struct scpp_curl_capture *scpp_curl_capture_run(const char *url, const char *met
         SET(CURLOPT_POSTFIELDS, postfields);
     }
     if (*method) SET(CURLOPT_CUSTOMREQUEST, method);
+    for (int64_t offset = 0; offset < header_bytes;) {
+        const char *line = header_lines + offset;
+        const char *end = memchr(line, 0, (size_t)(header_bytes - offset));
+        if (!end) {
+            capture->result = CURLE_BAD_FUNCTION_ARGUMENT;
+            capture->error = "invalid framed curl headers";
+            goto cleanup;
+        }
+        struct curl_slist *next = curl_slist_append(request_headers, line);
+        if (!next) {
+            capture->result = CURLE_OUT_OF_MEMORY;
+            capture->error = "curl header allocation failed";
+            goto cleanup;
+        }
+        request_headers = next;
+        offset += end - line + 1;
+    }
+    if (request_headers) SET(CURLOPT_HTTPHEADER, request_headers);
     SET(CURLOPT_WRITEFUNCTION, receive_body);
     SET(CURLOPT_WRITEDATA, capture);
     SET(CURLOPT_HEADERFUNCTION, receive_header);
@@ -134,7 +155,9 @@ struct scpp_curl_capture *scpp_curl_capture_run(const char *url, const char *met
         capture->redirects = redirects;
         capture->total_ms = (int64_t)(seconds * 1000);
     }
+cleanup:
     curl_easy_cleanup(easy);
+    curl_slist_free_all(request_headers);
     return capture;
 }
 

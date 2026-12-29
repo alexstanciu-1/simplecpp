@@ -749,7 +749,7 @@ final class Authored_Roles
 				['request_size', 'int64'], ['redirect_count', 'int64'],
 			]];
 		}
-		if ($handle === null || !in_array($exports, [6, 14, 15, 16, 18], true)
+		if ($handle === null || !in_array($exports, [6, 14, 15, 16, 18, 20], true)
 			|| $package->records !== $records || array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
 		$bool = type_bool::instance();
@@ -780,19 +780,22 @@ final class Authored_Roles
 
 		$integer = type_int64::instance();
 		$checked = type_registry::specialize('result', $bool);
+		$headers = $exports === 20 ? library_collection::for_identity('vector<string>') : null;
+		$options = ['text'=>$text, 'integer'=>$integer, 'boolean'=>$bool];
+		if ($headers !== null) $options['headers'] = $headers;
 		foreach (['curl_request_setopt'=>['option_', $checked, false], 'curl_setopt'=>['option_php_', $bool, true]]
 			as $name => [$prefix, $result, $php]) {
 			$variants = $targets = [];
-			foreach (['text'=>$text, 'integer'=>$integer, 'boolean'=>$bool] as $suffix => $type) {
+			foreach ($options as $suffix => $type) {
 				$inputs = [$handle, $integer, $type];
-				$mask = $type === $text ? 5 : 1;
+				$mask = $type === $text || $type === $headers ? 5 : 1;
 				$export = self::verified_export($package, $prefix . $suffix, $inputs, ['handle', 'option', 'value'], $result, $mask, $invalid);
 				$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $mask,
 					required_module: 'runtime-curl', synchronous_reader: true);
-				$variants[$type::class] = $source;
+				$variants[$type === $headers ? $headers->name : $type::class] = $source;
 				$targets[$export->symbol] = $export;
 			}
-			$bindings[$name] = [new runtime_overloads([3=>$variants], 2, required_module: 'runtime-curl'), $targets, $php];
+			$bindings[$name] = [new runtime_overloads([3=>$variants], 2, list_context: $headers, required_module: 'runtime-curl'), $targets, $php];
 		}
 		foreach (['errno'=>['diagnostic_code', $integer], 'error'=>['diagnostic_text', $text]] as $suffix => [$key, $result]) {
 			$export = self::verified_export($package, $key, [$handle], ['handle'], $result, 1, $invalid);
@@ -817,7 +820,7 @@ final class Authored_Roles
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings['curl_exec'] = [$source, [1=>$export], true];
 		}
-		if ($exports === 18) {
+		if ($exports >= 18) {
 			foreach ([
 				'curl_reset'=>['lifecycle_php_reset', [$handle], ['handle'], $bool, 1],
 				'curl_strerror'=>['lifecycle_php_strerror', [$integer], ['code'], $text, 0],

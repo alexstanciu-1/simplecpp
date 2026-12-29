@@ -5,7 +5,8 @@ int scpp_curl_lifecycle_global_init(void);
 
 int main(void) {
     if (scpp_curl_lifecycle_global_init() != CURLE_OK || curl_easy_strerror(CURLE_FAILED_INIT) == NULL) return 1;
-    struct scpp_curl_capture *snapshot = scpp_curl_capture_run("", "", "", "", 0, 0, 0, 0, 0, 1, 2);
+    const char headers[] = "X-Probe: yes";
+    struct scpp_curl_capture *snapshot = scpp_curl_capture_run("", "", "", "", 0, headers, sizeof(headers), 0, 0, 0, 0, 1, 2);
     if (!snapshot) return 2;
     size_t bytes = 0;
     (void)scpp_curl_capture_text(snapshot, 0, &bytes);

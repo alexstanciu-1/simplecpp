@@ -217,7 +217,10 @@ class runtime_overloads implements published_runtime_call
 	/** Select the final published overload for the prepared type. @param array<string,runtime_function> $variants */
 	public function variant(type_definition $source, array $variants): ?runtime_function
 	{
-		return $variants[$source::class] ?? null;
+		$binding = $variants[$source::class] ?? null;
+		if ($binding !== null || !$this->list_context instanceof library_collection) return $binding;
+		$collection = $source instanceof library_collection ? $source : library_collection::authored($source);
+		return $collection === null ? null : ($variants[$collection->name] ?? null);
 	}
 
 	protected function payload_selector(type_definition $payload): type_definition

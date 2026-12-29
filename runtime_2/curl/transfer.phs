@@ -14,8 +14,8 @@ class CurlTransferCapture {
     private int $token = 0;
 
     public function capture(const string &$url, const string &$method, const string &$agent, const string &$body,
-        int $post, int $timeout, int $connect, int $follow, int $verify_peer, int $verify_host): void {
-        $this->token = curl_capture_run($url, $method, $agent, $body, $post, $timeout, $connect, $follow, $verify_peer, $verify_host);
+        const string &$headers, int $post, int $timeout, int $connect, int $follow, int $verify_peer, int $verify_host): void {
+        $this->token = curl_capture_run($url, $method, $agent, $body, $headers, $post, $timeout, $connect, $follow, $verify_peer, $verify_host);
     }
 
     public function __destruct() {

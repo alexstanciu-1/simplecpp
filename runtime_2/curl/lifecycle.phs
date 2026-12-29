@@ -4,6 +4,7 @@ class CurlLifecycleState {
     public private(set) string $method = "";
     public private(set) string $agent = "simplecpp-curl/1.0";
     public private(set) ?string $postfields;
+    private string $request_headers = "";
     public private(set) int $timeout = 0;
     public private(set) int $connect_timeout = 0;
     public private(set) bool $post = false;
@@ -44,7 +45,8 @@ class CurlLifecycleState {
         $method = $this->method;
         $agent = $this->agent;
         $body = $this->postfields ?? "";
-        $capture->capture($url, $method, $agent, $body,
+        $headers = $this->request_headers;
+        $capture->capture($url, $method, $agent, $body, $headers,
             $this->post || $this->postfields !== null ? 1 : 0, $this->timeout, $this->connect_timeout,
             $this->follow ? 1 : 0, $this->verify_peer ? 1 : 0, $this->verify_host);
         $status = $capture->word(0);
@@ -80,6 +82,19 @@ class CurlLifecycleState {
         return true;
     }
 
+    public function set_headers(int $option, const vector<string> &$values): result<bool> {
+        if ($this->closed || $option !== 3) { return $this->invalid("invalid handle or header option"); }
+        $staged = text_builder_create();
+        foreach ($values as $line) {
+            if (str_contains($line, "\0")) { return $this->invalid("curl header contains NUL"); }
+            text_builder_append_string($staged, $line);
+            text_builder_append_string($staged, "\0");
+        }
+        $this->request_headers = text_builder_take_string($staged);
+        $this->clear_error();
+        return true;
+    }
+
     public function set_integer(int $option, int $value): result<bool> {
         if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
         if ($option === 2) {
@@ -104,6 +119,7 @@ class CurlLifecycleState {
         $this->method = "";
         $this->agent = "simplecpp-curl/1.0";
         $this->postfields = null;
+        $this->request_headers = "";
         $this->timeout = 0;
         $this->connect_timeout = 0;
         $this->post = false;
@@ -195,6 +211,12 @@ export function option_boolean(const curl_handle &$handle, int $option, bool $va
     return option_integer($handle, $option, $value ? 1 : 0);
 }
 
+export function option_headers(const curl_handle &$handle, int $option, const vector<string> &$value): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid handle or header option"); }
+    return $state->set_headers($option, $value);
+}
+
 export function option_php_text(const curl_handle &$handle, int $option, const string &$value): bool {
     return is_success(option_text($handle, $option, $value));
 }
@@ -205,6 +227,10 @@ export function option_php_integer(const curl_handle &$handle, int $option, int 
 
 export function option_php_boolean(const curl_handle &$handle, int $option, bool $value): bool {
     return is_success(option_boolean($handle, $option, $value));
+}
+
+export function option_php_headers(const curl_handle &$handle, int $option, const vector<string> &$value): bool {
+    return is_success(option_headers($handle, $option, $value));
 }
 
 export function diagnostic_code(const curl_handle &$handle): int {

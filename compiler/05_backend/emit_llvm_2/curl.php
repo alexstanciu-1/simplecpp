@@ -38,7 +38,7 @@ trait Llvm2_Curl
 	private function curl_capture(lowered_runtime_call $step, string $id): string
 	{
 		$shape = match ($step->operation) {
-			'curl.capture_run' => [10, 'i64'],
+			'curl.capture_run' => [11, 'i64'],
 			'curl.capture_word' => [2, 'i64'],
 			'curl.capture_text' => [2, 'string'],
 			'curl.capture_drop' => [1, null],
@@ -48,19 +48,21 @@ trait Llvm2_Curl
 		$operation = 'scpp_' . str_replace('.', '_', $step->operation);
 		$args = $step->arguments;
 		if ($step->operation === 'curl.capture_run') {
-			$this->globals[$operation] = "declare ptr @$operation(ptr, ptr, ptr, ptr, i64, i64, i64, i64, i64, i64, i64)\n";
+			$this->globals[$operation] = "declare ptr @$operation(ptr, ptr, ptr, ptr, i64, ptr, i64, i64, i64, i64, i64, i64, i64)\n";
 			$reads = '';
 			$inputs = [];
-			foreach (array_slice($args, 0, 4) as $slot => $argument) {
+			foreach (array_slice($args, 0, 5) as $slot => $argument) {
 				if (!$argument->value instanceof scalar_place || $argument->value->type !== 'string') {
 					throw new \LogicException('Invalid curl capture text operand');
 				}
 				$reads .= $this->view($argument->value, "$id.text$slot");
 				$inputs[] = "ptr $id.text{$slot}.data";
+				if ($slot >= 3) {
+					$reads .= "  $id.text{$slot}.bytes = sub i64 $id.text{$slot}.size, 1\n";
+					$inputs[] = "i64 $id.text{$slot}.bytes";
+				}
 			}
-			$reads .= "  $id.body_bytes = sub i64 $id.text3.size, 1\n";
-			$inputs[] = "i64 $id.body_bytes";
-			foreach (array_slice($args, 4) as $argument) {
+			foreach (array_slice($args, 5) as $argument) {
 				if ($argument->kind !== 'int') throw new \LogicException('Invalid curl capture word operand');
 				$inputs[] = 'i64 ' . self::operand($argument->value);
 			}
