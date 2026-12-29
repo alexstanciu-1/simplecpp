@@ -54,6 +54,7 @@ final class Llvm2_Target
 		// Unsigned words reuse the published checked-result layout.
 		$services['authored-result-uint8'] = 'llvm';
 		$services['authored-result-uint32'] = 'llvm';
+		if (self::has_compact_inline_text()) $services[Runtime_Requirements::COMPACT_INLINE_TEXT] = 'llvm';
 		if (self::has_word_formatter(Library_Query::FLOAT_FORMAT, 'format_query_binary64')) $services[Library_Query::FLOAT_FORMAT] = 'llvm';
 		if (self::has_word_formatter(Runtime_Requirements::JSON_PUBLICATION_FLOAT, 'format_json_publication_binary64')) {
 			$services[Runtime_Requirements::JSON_PUBLICATION_FLOAT] = 'llvm';
@@ -118,6 +119,24 @@ final class Llvm2_Target
 			$services[Runtime_Requirements::BOXED_FAMILY_CONVERSION] = 'llvm';
 		}
 		return $services;
+	}
+
+	/** Verify both closed codec entries against the installed sealed text provider. */
+	private static function has_compact_inline_text(): bool
+	{
+		try {
+			$text = self::text();
+		} catch (\RuntimeException) {
+			return false;
+		}
+		foreach (['compact_buffer_text_pack', 'compact_buffer_text_unpack'] as $name) {
+			$symbol = 'r2.' . library_function::identity('sdktext', $name, false);
+			$role = ['name'=>$symbol, 'inputs'=>['place', 'view'], 'void'=>true, 'output'=>'i64'];
+			if (($text['roles'][$name] ?? null) !== $role
+				|| !is_string($text['ir'] ?? null)
+				|| !str_contains($text['ir'], "define i64 @$symbol(ptr %p0, ptr %p1) {")) return false;
+		}
+		return true;
 	}
 
 	/** Verify optional numeric text roles against the installation's sealed generation. */

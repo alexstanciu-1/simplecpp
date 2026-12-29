@@ -522,6 +522,9 @@ IR;
 	{
 		$name = '@inline.buffer.text.codec';
 		if (isset($this->globals[$name])) return $name;
+		$service = Runtime_Requirements::COMPACT_INLINE_TEXT;
+		if (!$this->requirements->provides($service)) throw new \RuntimeException("Unavailable runtime service: $service");
+		$this->requirements->need($service);
 		$this->globals[$name] = "$name = private constant {ptr,ptr} {ptr $name.pack, ptr $name.unpack}\n";
 		$nullable = $this->nullable_ops('nullable_string');
 		$payload = $this->buffer_ops($this->text_key());
