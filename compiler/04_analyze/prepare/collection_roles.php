@@ -61,8 +61,13 @@ final class Collection_Roles
 		foreach ($target?->parameters ?? [] as $parameter) {
 			$actual[] = $parameter->mode === passing_mode::reference || $parameter->default_value ? null : $parameter->type_reference->spelling();
 		}
-		if (!$target || $target->generic_parameters || $actual !== array_map(static fn($t) => is_int($t) ? $args[$t] : $t, $signature))
+		// Primitive aliases resolve to one type. A binder still has to name the adoption's exact argument.
+		$canonical = static fn(?string $type): type_definition|string|null => $type === null || isset($family->generic_parameters[$type])
+			? $type : (type_registry::resolve($type) ?? $type);
+		$expected = array_map(static fn($type) => $canonical(is_int($type) ? $args[$type] : $type), $signature);
+		if (!$target || $target->generic_parameters || array_map($canonical, $actual) !== $expected) {
 			throw new diagnostic($family->source(), $family->byte_start(), "Invalid or missing $name method: $method");
+		}
 	}
 
 	/** Validate the selected source before granting direct access to private storage. */
