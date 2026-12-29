@@ -80,3 +80,24 @@ this note.
 [Checked field lowering](../../compiler/05_backend/lowering/scalar_ir.php:827) ·
 [Fixed batch admission](../../compiler/05_backend/emit_llvm_2/parallel.php:196) ·
 [Repeated batch admission](../../compiler/05_backend/emit_llvm_2/parallel_each.php:288)
+
+## Installed qualifier
+
+Common lowering carries the prepared slot geometry. LLVM 2 emits one trivial
+16-byte descriptor for the tag and overlay, and both buffers and joined
+workers use that geometry. The change qualifies dense vector grants in both
+access modes and read grants over integer-keyed hashes. The ordinary union
+field projection still checks the active member and publishes a new tag on
+successful assignment.
+
+`runtime_2/qualification/workers_threaded/check_scalar_union.py` compared 36
+outcomes against native preview using installed Debug and Release with active
+and sleep waits. The cross-unit cases cover vector and hash copy and growth,
+replacement and failure, unset and inactive members, a write to the second
+vector slot, an integer-keyed hash traversal, out-of-bounds grant admission,
+and a rejected overlapping reader and writer. Failure preserves the prior
+batch result. The overlap case also checks that the original arm survives.
+The qualifier verifies the emitted record and whole-slot descriptor, and
+checks that the launcher links the exact worker archive without application
+native sources or helper bindings. The detached worker archive receipt was
+`52e8c428ae7f7da4370361b158f382fbda2fc099202a58454f5cfe86155071a1`.

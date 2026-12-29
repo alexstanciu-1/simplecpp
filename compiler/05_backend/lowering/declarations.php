@@ -134,6 +134,7 @@ final class lowered_layout
 	 * @param array<string,true> $root_exception_fields Exact-root owner members in ordinary source records.
 	 * @param ?string $aggregate_transport_service Capability for the prepared aggregate transfer.
 	 * @param ?string $sentinel_result_service Capability for an aggregate using an ordinary alternative word.
+	 * @param ?lowered_slot_layout $scalar_union_slot Prepared whole-slot geometry for the qualified scalar overlay.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -144,7 +145,7 @@ final class lowered_layout
 		public private(set) ?string $reserved_owner = null, public private(set) bool $nullable_vector_element = false,
 		public private(set) bool $nullable_inline_element = false, public private(set) ?string $checked_result_service = null,
 		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null,
-		public private(set) ?string $sentinel_result_service = null)
+		public private(set) ?string $sentinel_result_service = null, public private(set) ?lowered_slot_layout $scalar_union_slot = null)
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -1038,8 +1039,12 @@ final class Lowered_Declarations
 		if ($record->is_restricted_union) {
 			$bytes = 0;
 			foreach ($fields as $kind) $bytes = max($bytes, self::union_storage_size($kind, $layouts)[0]);
+			$words = max(1, intdiv($bytes + 7, 8));
+			$overlay = Element_Provider::scalar_union_slot($type);
+			if ($overlay !== null && $overlay !== [8 * (1 + $words), 8]) throw new \LogicException('Scalar union overlay layout mismatch');
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: max(1, intdiv($bytes + 7, 8)));
+				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: $words,
+				scalar_union_slot: $overlay === null ? null : new lowered_slot_layout(...$overlay));
 		}
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,

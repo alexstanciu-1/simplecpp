@@ -88,6 +88,7 @@ trait Llvm2_Parallel
 	private function caller_segment_record(string $name): string
 	{
 		$layout = $this->records[$name] ?? null;
+		if ($layout?->scalar_union_slot !== null) return $this->record_type($layout);
 		if (!$layout || $layout->union_words || !$layout->scalar_fields_only($this->records, allow_empty: true)
 			|| ($layout->active_cases && ($layout->managed_value || !$layout->composed_range
 				|| ($layout->fields['case_tag'] ?? null) !== 'i64'))) {

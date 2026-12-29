@@ -89,6 +89,7 @@ final class Physical_Storage
 			}
 			return $this->records[$key] = [array_sum($widths), 8];
 		}
+		if (($overlay = self::scalar_union_overlay($type)) !== null) return $this->records[$key] = $overlay;
 		$alignment = 1;
 		$bytes = 0;
 		foreach ($record->fields as $field) {
@@ -105,6 +106,19 @@ final class Physical_Storage
 	}
 
 	/** STATIC METHODS */
+	/** The qualified overlay has one tag word and one shared scalar word.
+	 * @return array{int,int}|null
+	 */
+	public static function scalar_union_overlay(record_type_definition $type): ?array
+	{
+		$record = $type->declaration;
+		if (!$record->is_restricted_union || !$type->supports_inline_layout() || $type->base() !== null
+			|| $type->polymorphic() || $record->methods !== [] || count($record->fields) !== 2) return null;
+		$arms = array_map(static fn(ast_instance_field $field): type_definition => $field->type_def(), $record->fields);
+		return in_array(type_int64::instance(), $arms, true) && in_array(type_bool::instance(), $arms, true)
+			? [16, 8] : null;
+	}
+
 	/** A standard collection of independent compact headers has a closed layout even with open elements.
 	 * @return array<string,int>|null */
 	public static function owner_offsets(type_definition $type, ?int &$width = null): ?array

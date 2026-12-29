@@ -1,0 +1,8 @@
+union Row { public int $n; public bool $ok; }
+
+function swap_arm(bool $stop): Row {
+    if ($stop) throw new Exception("replacement failed");
+    $row = new Row();
+    $row->ok = true;
+    return $row;
+}

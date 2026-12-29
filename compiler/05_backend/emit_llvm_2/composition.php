@@ -37,6 +37,10 @@ trait Llvm2_Composition
 		if (isset($this->dimensions[$slot])) return $this->dimensions[$slot];
 		$r = $slot === 'string_parts_builder' ? $this->parts_builder_layout() : ($this->records[$slot] ?? null);
 		if (!$r) return new lowered_element_layout($slot);
+		if ($r->scalar_union_slot !== null) {
+			$this->record_type($r);
+			return $this->dimensions[$slot] = $r->scalar_union_slot;
+		}
 		if ($r->nullable_vector_element) {
 			$this->record_type($r);
 			return $this->dimensions[$slot] = $this->geometry($r->fields['payload']);

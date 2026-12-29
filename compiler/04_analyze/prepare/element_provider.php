@@ -159,6 +159,15 @@ final class Element_Provider
 		return true;
 	}
 
+	/** A scalar overlay has one opaque lifetime across both active arms and the unset state.
+	 * @return array{int,int}|null
+	 */
+	public static function scalar_union_slot(type_definition $type): ?array
+	{
+		return Generic_Policy::compact_buffers() && $type instanceof record_type_definition
+			&& Generic_Capabilities::supports_element($type) ? Physical_Storage::scalar_union_overlay($type) : null;
+	}
+
 	/** A compact owner needs a complete element lifetime independent of its own address. */
 	public static function range(type_definition $type): bool
 	{
@@ -179,7 +188,7 @@ final class Element_Provider
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['alignment'] <= 8 && Generic_Capabilities::supports_element($type);
 		}
-		if (self::composed_record($type)) return true;
+		if (self::composed_record($type) || self::scalar_union_slot($type) !== null) return true;
 		if ($type instanceof nullable_type_definition) {
 			if (!$type->supports_collection_copy()) return false;
 			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;

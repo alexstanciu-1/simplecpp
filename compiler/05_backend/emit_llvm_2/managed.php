@@ -35,7 +35,7 @@ IR;
 	/** One range lifetime per physical child, independent of the enclosing header policy. */
 	private function element_ops(string $slot): ?string
 	{
-		if (compact_buffer::trivial($slot)) return null;
+		if (compact_buffer::trivial($slot) || ($this->records[$slot]->scalar_union_slot ?? null) !== null) return null;
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
 		if (self::boxed_element_slot($slot)) return $this->boxed_element_ops();
@@ -125,7 +125,7 @@ IR;
 	{
 		$slot = compact_buffer::child($key);
 		$lifetime = $this->element_ops($slot);
-		if (!$lifetime) return $this->byte_copy($ops, (new lowered_element_layout($slot))->stride);
+		if (!$lifetime) return $this->byte_copy($ops, $this->geometry($slot)->stride);
 		$provider = compact_buffer::provider($key);
 		$record = $this->records[$slot] ?? null;
 		if (str_starts_with($provider, 'forward_') && !$record?->nullable_inline_element) {

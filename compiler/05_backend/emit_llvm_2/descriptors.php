@@ -160,7 +160,7 @@ IR;
 		if ($forward) return $this->forward_descriptor($slot, $layout);
 		$owner = compact_buffer::nested_owner($slot);
 		$record = $this->records[$slot] ?? null;
-		if (($record && !$record->nullable_element()) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
+		if (($record && !$record->nullable_element() && $record->scalar_union_slot === null) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
 		}
 		$this->requirements->need($owner === null && !$record && !self::boxed_element_slot($slot) ? "buffer-element:$slot" : 'composed-elements');
@@ -196,7 +196,7 @@ define internal i1 $life.replace(ptr %context, ptr %dst, ptr %src) {
 
 IR;
 		}
-		$trivial = compact_buffer::trivial($slot) ? 'true' : 'false';
+		$trivial = compact_buffer::trivial($slot) || $record?->scalar_union_slot !== null ? 'true' : 'false';
 		$prefix = "%physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial, ptr null, i64 0}";
 		$value = $integer ? "{%physical, i64, i64} { $prefix, i64 $layout->low, i64 $layout->high }" : $prefix;
 		$this->globals[$name] = "$name = private constant $value\n";
