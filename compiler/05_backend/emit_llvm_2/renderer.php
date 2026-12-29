@@ -785,9 +785,9 @@ final class Llvm2_Renderer
 			return $this->balanced_segment_range($step);
 		}
 		if ($step instanceof lowered_segment_slot) return $this->caller_segment_slot($step);
-		if ($step instanceof lowered_segment_value_slot && $this->function->signature->caller_vector_segment && $step->slot->type === 'i64') {
+		if ($step instanceof lowered_segment_value_slot && $this->function->signature->caller_vector_segment) {
 			$id = self::operand($step->slot);
-			return $this->caller_hash_item_address(self::operand($step->segment), self::operand($step->position), $id, $id);
+			return $this->caller_hash_item_address(self::operand($step->segment), self::operand($step->position), $id, $id, $step->key, $step->slot->type);
 		}
 		if ($step instanceof lowered_batch_create) return $this->each_batch_create($step);
 		if ($step instanceof lowered_batch_entry) return $this->each_batch_entry($step);

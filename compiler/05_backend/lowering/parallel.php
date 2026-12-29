@@ -17,9 +17,10 @@ final readonly class lowered_segment_slot implements lowered_operation
 }
 
 /** An admitted writable hash grant exposes the live value until the next cursor advance. */
-final readonly class lowered_segment_value_slot implements lowered_operation
+final class lowered_segment_value_slot implements lowered_operation
 {
-	public function __construct(public scalar_place $segment, public string $position, public scalar_place $slot, public bool $readonly = false)
+	public function __construct(public private(set) scalar_place $segment, public private(set) string $position,
+		public private(set) scalar_place $slot, public private(set) bool $readonly = false, public private(set) bool $key = false)
 	{
 	}
 
@@ -33,7 +34,7 @@ final readonly class lowered_segment_value_slot implements lowered_operation
 final class lowered_hash_grant
 {
 	public function __construct(public private(set) lowered_layout $layout,
-		public private(set) int $values, public private(set) int $keys)
+		public private(set) string $values, public private(set) string $keys)
 	{
 	}
 }
@@ -220,12 +221,15 @@ trait Lowered_Parallel
 			[$offset, $length] = $this->segment_bounds($grant);
 			if (($projection = $grant->segment_projection) !== null) {
 				$layout = $this->function->layouts[$vector->type];
-				if ($layout->buffer_slot($projection->values) !== 'i64' || $layout->buffer_slot($projection->keys) !== 'i64'
+				$value = $segment->element instanceof record_type_definition
+					? $this->sequence_type($segment->element->buffer_type()) : compact_buffer::slot($segment->element);
+				$key = compact_buffer::slot($segment->key);
+				if ($layout->buffer_slot($projection->values) !== $value || $layout->buffer_slot($projection->keys) !== $key
 					|| $layout->sparse_field($projection->keys) || $layout->sparse_field($projection->values)) {
-					throw new \LogicException('Expected dense integer hash segment buffers');
+					throw new \LogicException('Expected verified dense hash segment buffers');
 				}
-				$kind = 1;
-				$record = new lowered_hash_grant($layout, $layout->indices[$projection->values], $layout->indices[$projection->keys]);
+				$kind = $projection->text_key ? 2 : 1;
+				$record = new lowered_hash_grant($layout, $projection->values, $projection->keys);
 			} elseif ($type instanceof record_type_definition) {
 				// Keep the owner address until every bound has been evaluated. The
 				// provider resolves the live backing and checks all overlaps at join.
@@ -282,8 +286,13 @@ trait Lowered_Parallel
 			$cursor = $this->function->load($position);
 			$key = $s->keys_only ? $s->value : $s->key;
 			if ($key !== null && $type->key === type_string::instance()) {
-				$slot = $this->locals[spl_object_id($key)] = $this->string_literal_slot('');
-				$this->function->define(scalar_opcode::segment_string_key, [$slot, $table, $cursor]);
+				if ($this->function->signature->caller_vector_segment) {
+					$slot = $this->locals[spl_object_id($key)] = $this->function->temporary_place('string');
+					$this->function->instructions[] = new lowered_segment_value_slot($table, $cursor, $slot, readonly: true, key: true);
+				} else {
+					$slot = $this->locals[spl_object_id($key)] = $this->string_literal_slot('');
+					$this->function->define(scalar_opcode::segment_string_key, [$slot, $table, $cursor]);
+				}
 			} elseif ($key !== null) $this->initialize($key, $this->function->define(scalar_opcode::segment_key, [$table, $cursor]));
 			if (!$s->keys_only) {
 				if ($type->read_only && $type->element === type_int64::instance()) $this->initialize($s->value, $this->function->define(scalar_opcode::segment_value, [$table, $cursor]));

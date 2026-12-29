@@ -78,8 +78,8 @@ def check(stage, work):
          b'Segment requires isolated inline elements'),
         ('struct R {public int $x;} function f(read_segment<R> $r):int{$r[0]->x=7;return 0;}',
          b'Cannot write through a read-only segment'),
-        ('struct R {public int $x;} function f(read_hash_segment<R,int> $r):int{return 0;}',
-         b'Caller job requires a supported vector or integer hash segment'),
+        ('struct R {public int $x;} function f(read_hash_segment<R,bool> $r):int{return 0;}',
+         b'Hash segment keys must be int or string'),
     ):
         source.write_text(text)
         result = run(build, check=False)

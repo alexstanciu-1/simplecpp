@@ -1,8 +1,12 @@
+$mode = cli_argc() - 1;
+if ($mode >= 6) {
+    run_record_hash($mode - 6);
+    return 0;
+}
 $rows hash<int,int> = [4=>1, 2=>2, 8=>3, 5=>4];
 $removed = $rows->remove(2);
 $rows[2] = 9;
 $alias = &$rows;
-$mode = cli_argc() - 1;
 $results vector<int> = [777, 888];
 if ($mode === 0) {
     $results = mt_join(read_keys(segment($rows, 0, 1)), change_values(segment($alias, 1, 3)));

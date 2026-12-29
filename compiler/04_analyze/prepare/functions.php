@@ -385,7 +385,7 @@ final class Function_Preparation
 					$record_grants = $declaration->root()->type_availability->runtime_worker_batch;
 					if ($caller_segment && !$parameter_type->is_caller_grant($record_grants)) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), $record_grants
-							? 'Caller job requires a supported vector or integer hash segment'
+							? 'Caller job requires a supported vector or hash segment'
 							: 'Caller job requires a vector segment of int');
 					}
 				} elseif ($parameter->type_reference->name === 'callback_view' && $parameter->type_reference->first_child !== null) {

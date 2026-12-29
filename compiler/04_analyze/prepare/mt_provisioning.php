@@ -82,7 +82,7 @@ final class Mt_Provisioning
 				$segment = $worker->parameters[0]->type_def();
 				$record_grants = $batch->root()->type_availability->runtime_worker_batch;
 				if (count($worker->parameters) !== 1 || !$segment instanceof segment_type || !$segment->is_caller_grant($record_grants)) {
-					self::reject($launch, $record_grants ? 'Named caller job requires one supported vector or integer hash segment'
+					self::reject($launch, $record_grants ? 'Named caller job requires one supported vector or hash segment'
 						: 'Named caller job requires one vector segment of int');
 				}
 				if (!$fixed_caller_batch && !$threaded_batch && !$segment->read_only) {
@@ -129,10 +129,10 @@ final class Mt_Provisioning
 			$type = $element ? new segment_type($element, $read_only, $key) : null;
 			$projection = $key !== null ? Preparation::structural_collection($container, $owner) : null;
 			if ($type === null || !$type->is_caller_grant($record_grants)
-				|| ($key !== null && ($projection?->keys === null || $projection->element !== $element || $projection->text_key))
+				|| ($key !== null && ($projection?->keys === null || $projection->element !== $element || $projection->text_key !== ($key === type_string::instance())))
 				|| $owner::class !== ast_name_expression::class || $owner->local_binding() === null
 				|| ast_writable_element::origin($owner->local_binding()) !== null) {
-				self::reject($owner, $record_grants ? 'Caller job requires a local vector or integer hash with a verified segment layout'
+				self::reject($owner, $record_grants ? 'Caller job requires a local vector or hash with a verified segment layout'
 					: 'Caller job requires a segment of a local vector<int>');
 			}
 			if ($expected instanceof segment_type && ($expected->element !== $element || $expected->key !== $key)) {

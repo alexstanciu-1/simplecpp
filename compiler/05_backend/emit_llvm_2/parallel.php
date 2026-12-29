@@ -104,13 +104,13 @@ trait Llvm2_Parallel
 		}
 		$record = $this->record_type($element->layout);
 		$name = '@segment.hash.view.' . $element->layout->name;
-		$ops = $this->buffer_ops('i64');
-		$view = "$ops.view";
+		$ops = $this->buffer_ops($element->layout->buffer_slot($element->values));
+		$values = $element->layout->indices[$element->values];
 		$this->globals[$name] = <<<IR
 define internal {ptr,i64,i64} $name(ptr %owner) {
 entry:
-  %values = getelementptr $record, ptr %owner, i32 0, i32 $element->values
-  %view = call {ptr,i64,i64} $view(ptr %values)
+  %values = getelementptr $record, ptr %owner, i32 0, i32 $values
+  %view = call {ptr,i64,i64} $ops.view(ptr %values)
   %result = insertvalue {ptr,i64,i64} %view, ptr %owner, 0
   ret {ptr,i64,i64} %result
 }
@@ -136,13 +136,14 @@ IR;
 		return $this->caller_hash_item_address($segment, $position, $id, "$id.item", $key) . "  $id = load i64, ptr $id.item\n";
 	}
 
-	private function caller_hash_item_address(string $segment, string $position, string $id, string $target, bool $key = false): string
+	private function caller_hash_item_address(string $segment, string $position, string $id, string $target, bool $key = false, string $kind = 'i64'): string
 	{
 		$view = self::CALLER_HASH_SEGMENT;
+		$stride = $this->geometry($kind)->stride;
 		$field = $key ? 2 : 0;
 		return "  $id.addr = getelementptr $view, ptr $segment, i32 0, i32 $field\n"
 			. "  $id.base = load ptr, ptr $id.addr\n  $id.index = sub i64 $position, 1\n"
-			. "  $target = getelementptr i64, ptr $id.base, i64 $id.index\n";
+			. "  $target = getelementptr [$stride x i8], ptr $id.base, i64 $id.index\n";
 	}
 
 	/** The grant first borrows the current owner after all offsets and scalar values have been evaluated. */
@@ -434,15 +435,18 @@ IR;
 	{
 		$shape = self::CALLER_HASH_SEGMENT;
 		$record = $this->record_type($element->layout);
-		$ops = $this->buffer_ops('i64');
-		$view = "$ops.view";
 		$text = "  %view$suffix = alloca $shape, align 8\n";
 		foreach (['values'=>0, 'keys'=>2] as $column => $field) {
 			$prefix = "%$column$suffix";
-			$text .= "  $prefix.owner = getelementptr $record, ptr %data$suffix, i32 0, i32 {$element->$column}\n"
-				. "  $prefix.view = call {ptr,i64,i64} $view(ptr $prefix.owner)\n"
+			$member = $element->$column;
+			$index = $element->layout->indices[$member];
+			$buffer = $element->layout->buffer_slot($member);
+			$ops = $this->buffer_ops($buffer);
+			$stride = $this->geometry(compact_buffer::child($buffer))->stride;
+			$text .= "  $prefix.owner = getelementptr $record, ptr %data$suffix, i32 0, i32 $index\n"
+				. "  $prefix.view = call {ptr,i64,i64} $ops.view(ptr $prefix.owner)\n"
 				. "  $prefix.base = extractvalue {ptr,i64,i64} $prefix.view, 0\n"
-				. "  $prefix.start = getelementptr i64, ptr $prefix.base, i64 %offset$suffix\n"
+				. "  $prefix.start = getelementptr [$stride x i8], ptr $prefix.base, i64 %offset$suffix\n"
 				. "  $prefix.target = getelementptr $shape, ptr %view$suffix, i32 0, i32 $field\n"
 				. "  store ptr $prefix.start, ptr $prefix.target\n";
 		}

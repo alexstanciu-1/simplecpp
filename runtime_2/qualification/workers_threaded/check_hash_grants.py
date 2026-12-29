@@ -1,4 +1,4 @@
-"""Check joined reads and writes over canonical insertion-ordered integer hashes."""
+"""Check joined reads and writes over canonical insertion-ordered hashes."""
 
 import argparse
 import json
@@ -16,6 +16,9 @@ CASES = (
     (1, b'777:888|1', b'Segment bounds\n'),
     (0, b'16:20|11:9:11', b''),
     (0, b'0:31|11:9:11', b''),
+    (0, b'1:329|22:17', b''),
+    (1, b'91:92|17:17', b'Overlapping read and write segments\n'),
+    (0, b'2:1|22:17', b''),
 )
 
 
@@ -56,7 +59,7 @@ def qualify(stage, work, native):
         linked = run(['readelf', '-d', binary]).stdout
         assert re.findall(rb'\(NEEDED\).*?\[(.*?)\]', linked) == [b'libc.so.6'], linked
         verify(binary)
-    print(f'Integer hash grants verified in both modes and wait policies with {pin}.')
+    print(f'Hash grants verified in both modes and wait policies with {pin}.')
 
 
 if __name__ == '__main__':
