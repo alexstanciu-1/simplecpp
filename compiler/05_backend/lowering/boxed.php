@@ -816,6 +816,11 @@ trait Lowered_Boxes
 			$this->call($operand, $slot);
 			return $slot;
 		}
+		if ($operand::class === ast_collection_expression::class && $operand->elements
+			&& $operand->type_def() instanceof inline_box_type_definition
+			&& inline_box_type_definition::has_cpp_js_tables($operand->source()->flavor)) {
+			return $this->positional_box_literal($kind, $operand);
+		}
 		if ($operand instanceof ast_keyed_collection_expression && $operand->entries && $operand->source()->flavor !== flavor::python) {
 			return $this->keyed_box_literal($kind, $operand);
 		}
@@ -842,6 +847,24 @@ trait Lowered_Boxes
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $value);
 		++$this->next_guard;
 		return $value;
+	}
+
+	/** Finish the element snapshots before constructing the fresh positional table. */
+	private function positional_box_literal(builtin_drop $kind, ast_collection_expression $literal): scalar_place
+	{
+		$target = $literal->type_def();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($target, $out, $literal) {
+			$values = [];
+			foreach ($literal->elements as $i => $element) {
+				$values[] = $this->boxed_input($target, $element, $literal->element_conversion($i));
+			}
+			$this->function->define(scalar_opcode::box_container, [$out, count($values)]);
+			foreach ($values as $i => $value) {
+				$this->function->define(scalar_opcode::box_set_index, [$out, $i, $value]);
+			}
+		});
+		return $out;
 	}
 
 	/** Read the literal key before formatting, preserving missing and stored-null as distinct states. */

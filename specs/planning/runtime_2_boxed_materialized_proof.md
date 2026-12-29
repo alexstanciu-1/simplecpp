@@ -59,7 +59,7 @@ The replay began at `7b94e8d39`. The table records the first remaining stops aft
 
 | Published coverage | Installed materialized stop |
 | --- | --- |
-| `boxes.py` boxed method fixture for C++ and JS | Contextual empty boxed literals still require PHP flavor. Isolated C++ and JS bracket reads reach a separate PHP-only indexing guard. C++ and JS typed method calls on boxes provided by another source unit pass. |
+| `boxes.py` boxed method fixture for C++ and JS | The replay originally stopped at positional literals and bracket keys. Those now pass in opt-in v5. The unchanged full method fixtures first reject `clear` on mixed in both flavors. |
 | `boxes.py` full boxed workload | After admission of the six kind predicates, the unchanged predicate prefix reaches the missing PHP `cli_args()` alias. The larger workload also includes boxed arithmetic, structured casts and callbacks. |
 | `boxed_operations.py` and `boxed_conversions.py` | Binary boxed operators are rejected. The conversion workload first rejects checked boxed extraction to `int16`. |
 | `boxed_policies.phs` | Coalescing assignment stops at the simple indexed assignment restriction. |
@@ -86,3 +86,13 @@ The native PHP kind requires a value with a published kind. A bare nullable or R
 The installed Debug and Release witness compares four complete traces with native preview, including three `carrier_no_value` exits. The source fixture and sanitizer harness are `runtime_2/qualification/boxed_json/kinds/` and `runtime_2/qualification/boxed_json/kind_check.py`. Prior v4 and materialized v5 retain their exact boxed JSON package pins.
 
 The unchanged published predicate prefix reaches `cli_args()`, which still lacks its boxed CLI publication. A direct static vector still lacks the kind observation in this installation, and a nonempty boxed literal reaches the existing standalone literal restriction. These are separate admission gaps. The general non-PHP dynamic overload and bare carrier predicates are denied by native preview. Advancing either would change the published language surface.
+
+## C++ and JS positional tables
+
+Materialized v5 admits positional boxed lists and exact integer or string bracket keys for the C++ and JS source flavors. C++ retains contextual typing. JS retains its ordinary inferred dynamic family. The fresh literal gathers each prepared element once in source order before obtaining the table and row storage. It inserts the snapshots using existing boxed slot ownership and the dense keys implied by the literal. Nested same-family positional lists use the same path. An indexed write uses the existing checked named-slot operation.
+
+The matching native witness covers mixed detachment, dynamic shared writes, encoded string keys, missing-key tests, and key expressions that rebind a local. A direct lookup follows the replacement local after the key expression. A prior lookup in a nested chain keeps its selected child across the next key effect. Plain writes evaluate the RHS before the key in the qualified preview path. A rejected key preserves the original destination and runs its finally. The two installed Debug and Release flavors reproduce all three native traces with no native link inputs. The earlier published cast-and-nested-index witness prints `21` and exits 8 in both flavors.
+
+Each ASan, LSan, and UBSan allocation witness denies four acquisitions. The two replacement failures occur after all three element evaluations and preserve the original table through finally. All eight failures leave zero live blocks. V4 and V5 retain their exact JSON publication pins and there is no new carrier layout.
+
+The changes cover positional literals. Nonempty keyed and object literals still need their separate duplicate-key publication. The full C++ and JS method witnesses now reach the existing `clear` admission gap. The standalone append statement and nested stores are separate lowering gaps. The installed witness is `runtime_2/qualification/boxed_json/positional_check.py`.

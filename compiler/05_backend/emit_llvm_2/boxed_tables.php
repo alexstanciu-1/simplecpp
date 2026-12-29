@@ -30,7 +30,8 @@ trait Llvm2_Private_Boxed_Tables
 					. "  store %boxed.value $id.value, ptr $slot\n";
 			case scalar_opcode::box_container:
 				$this->private_boxed_tables();
-				return "  $id = call ptr @boxed.new(i64 0)\n  $id.ok = icmp ne ptr $id, null\n"
+				$capacity = $step->arguments[1] ?? 0;
+				return "  $id = call ptr @boxed.new(i64 $capacity)\n  $id.ok = icmp ne ptr $id, null\n"
 					. $this->guard("$id.ok", 'allocation_failed')
 					. "  call void @boxed.publish(ptr $slot, ptr $id, i64 0)\n";
 			case scalar_opcode::box_set:

@@ -2288,9 +2288,14 @@ final class Preparation
 				? $syntax->lexical_root()->tokens->tokens[$syntax->start]->kind === token_kind::lbrace : $flavor === flavor::js;
 			$type = type_registry::resolve($dynamic ? 'dynamic' : 'mixed');
 		}
-		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
-			&& ($flavor !== flavor::php || !$syntax instanceof ast_collection_expression || $syntax::class !== ast_collection_expression::class || $syntax->elements)) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private boxed table literals require an empty PHP-flavor collection');
+		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
+			$positional = $syntax::class === ast_collection_expression::class;
+			$cpp_js = inline_box_type_definition::has_cpp_js_tables($flavor);
+			if (!$positional || (!$cpp_js && ($flavor !== flavor::php || $syntax->elements))) {
+				$message = $cpp_js ? 'Private boxed table literals require a positional collection'
+					: 'Private boxed table literals require an empty PHP-flavor collection';
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), $message);
+			}
 		}
 		if ($type instanceof boxed_type_definition && !$type->supports_box_literals()) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Boxed literal requires a container provider');
@@ -6153,7 +6158,8 @@ final class Preparation
 			$syntax->settle_collection($type);
 			return;
 		}
-		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)) {
+		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)
+			&& !($type instanceof inline_box_type_definition && inline_box_type_definition::has_cpp_js_tables($syntax->source()->flavor))) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Populated literal requires a sequence-initializable destination');
 		}
 		$destination = $type->write_type();

@@ -533,6 +533,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return type_registry::INLINE_BOXED_SCALARS['private_materialized'] ?? false;
 	}
 
+	public static function has_cpp_js_tables(flavor $flavor): bool
+	{
+		return self::has_private_materialized() && in_array($flavor, [flavor::cpp, flavor::js], true);
+	}
+
 	public static function has_private_json_probe(): bool
 	{
 		return type_registry::INLINE_BOXED_SCALARS['private_json_probe'] ?? false;
@@ -607,6 +612,10 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	public function prepare_key(ast_expression $key): void
 	{
 		if (!self::has_private_tables()) throw new diagnostic($key->source(), $key->byte_start(), 'Boxed indexing requires a container provider');
+		if (self::has_cpp_js_tables($key->source()->flavor)) {
+			parent::prepare_key($key);
+			return;
+		}
 		$type = $key->type_def();
 		if ($key->source()->flavor === flavor::php
 			&& ($type === type_int64::instance() || (self::has_private_string_keys() && $type === type_string::instance()))) return;
