@@ -96,5 +96,39 @@ opt-in v4 launcher in both modes.
 | Reader archive with generated decode | `5e871a87c1082f116a7eba10533a9a6a2a30aebc0401692b032a60cafc0fcf14` |
 | Document publication | `56b7e9603ce29a5e94a9059c69cc38f63217dd0cb7bc80f7531046f826b7900b` |
 
-Nested record fields, record lists, class owners, remaining scalar kinds,
-and the frozen consumer matrix remain open.
+## Nested inline data structs
+
+The paired tree exports stage inline data structs and vectors of those
+structs for both `Record::decode(reader)` and `json_decode_as<Record>(text)`.
+A nested record uses the same authored cursor as the surrounding document.
+A vector of records stages a contiguous run of row indices after reading
+its children, even when those children append their own vectors. Common
+lowering resolves the prepared field types and fills ordinary record and
+vector storage after the reader succeeds. Both exports retain the same
+checked result and stage layout as the flat decoder.
+
+The two-unit witness exercises omitted and present nested defaults, multiple
+managed record elements with their own integer vectors, embedded NUL,
+cursor continuation, and exact diagnostics for bad fields, missing inputs,
+unknown names, duplicate names and trailing content. A failed cursor
+decode runs `finally` with the previous record still in place. A failed
+checked text decode preserves the previous destination and returns the
+reader's diagnostic. The warm replay edits a child default in the producer
+unit and checks that the generated cursor caller observes the new default.
+
+The joined Debug and Release replay used detached archives and matched the
+native witness. The same launcher replayed the initial reader and document
+pair and the prior flat decoder before restoring the new reader. The opt-in
+v4 check exercised its flat checked text provider alongside the new cursor
+and tree exports. The reader archive bytes match in stock and v4. All 310
+allocation denials in the tree witness left zero live blocks. A separate
+failure probe verified retirement of the staged data and diagnostic after
+unwinding.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Reader publication with the tree exports | `0bebd4edb7365ab524a193bfbc09052b4bfedcd78890880912432ae4df6c77a1` |
+| Reader archive with the tree exports | `06e8be4eaf31c84cd58a2062b4c33e46f221f62108e9b0cd1372ba4ede12ca64` |
+
+Shared and nullable class owners, recursive schemas, additional scalar
+kinds and the frozen consumer matrix remain open.

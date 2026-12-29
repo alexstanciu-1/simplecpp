@@ -775,6 +775,38 @@ preservation. The 184-export publication is
 `da744355e9a621dca1d945d68a5180b3fb1e5593a7fc521dd4ed2257b40019d8`.
 [Regex evidence](../runtime_2_checked_scalar_regex.md)
 
+On `7f5b4738e`, boxed v5 admits instance fields through the existing
+24-byte storage. Joined Debug and Release matched native preview for
+whole-field access, copy-on-write mixed fields and shared dynamic fields.
+All 22 allocation denials retired their owners. PHP boxed keyed literals
+(`cb82531f3`) matched eight native traces and preserved the old value
+across 19 allocation denials. Earlier v4 and v5 JSON pins and warm rebuilds
+passed. Indexed field writes and ordinary profile activation remain open.
+[Boxed evidence](../runtime_2_boxed_materialized_proof.md)
+
+On `09c7613da`, PHP and general curl `setopt` support the published
+`CURLOPT_HTTPHEADER` vector. The joined installer and native preview
+matched header order, duplicates, replacement and clearing. After a
+partial host allocation failure the fixture observed cleanup and reuse
+of the previous option on retry. The installed staging-denial witness
+also preserved the previous option. An earlier exact scalar archive
+still serves its previous client.
+[Curl header evidence](runtime_2_curl_header_options.md)
+
+On `f47d4b58c`, checked general curl reset uses the same reset as PHP.
+The cross-unit witness covers cleared headers and diagnostics through aliases,
+a retained detached response, and failure on a closed owner. A private
+probe verifies invalidation of the cached transfer information. Earlier
+archives still supply the operations in their original role sets.
+[Curl reset evidence](runtime_2_curl_general_reset.md)
+
+On `b10648838`, the installed JSON reader supplies checked text and
+started-cursor decoding for nested inline data structs and vectors of those
+structs. Managed child fields, failed replacement and continued cursor
+traversal match the native two-unit witness. All 310 allocation denials
+retired their owners. Common lowering fills the existing layouts. Class owners and recursive schemas remain open.
+[Reader evidence](../runtime_2_json_pull_reader.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
