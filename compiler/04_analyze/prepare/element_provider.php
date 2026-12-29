@@ -299,7 +299,7 @@ final class Element_Provider
 				return ' needs presence-aware range lifetime';
 			}
 		} elseif ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration
-			&& ($type->storage_facts() & Value_Storage::MANAGED) && self::tagged_text_empty_case($type) === null) {
+			&& ($type->storage_facts() & Value_Storage::MANAGED) && !self::composed_record($type)) {
 			return ' needs active-case range lifetime';
 		}
 		return '';

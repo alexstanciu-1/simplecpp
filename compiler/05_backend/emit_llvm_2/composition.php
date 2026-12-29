@@ -58,7 +58,7 @@ trait Llvm2_Composition
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
 		$guarded = $r->optional_payload !== null && !$r->nullable_inline_element
 			&& !($this->records[$r->fields['payload']] ?? null)?->scalar_fields_only($this->records);
-		if ($r->provider || ($r->active_cases && !$r->inert_words() && $r->tagged_text_empty_case === null) || $guarded || $r->union_words
+		if ($r->provider || ($r->active_cases && !$r->inert_words() && !$r->tagged_range()) || $guarded || $r->union_words
 			|| $r->has_heap_only_subobjects() || $r->owned_base || isset($this->visiting[$slot])
 			|| ($r->range_source !== null && !isset($this->function->destructors[$slot]))) {
 			throw new \RuntimeException("Unsupported composed storage $slot");
@@ -135,6 +135,97 @@ trait Llvm2_Composition
 		if ($count) $this->globals[$table] = "$table = private constant [$count x %member] [" . implode(', ', $fields) . "]\n";
 		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr @compound.replace, i1 false, ptr $table, i64 $count}\n";
 		return $name;
+	}
+
+	/** Bind each tag to existing compound operations over only that case's prepared fields. */
+	private function tagged_composite(lowered_layout $record, lowered_slot_layout $layout): string
+	{
+		$name = "@physical.$record->name";
+		if (isset($this->globals[$name])) return $name;
+		$this->descriptor_types();
+		$this->compound_ops();
+		$type = $this->record_type($record);
+		$tag = $record->indices['case_tag'];
+		$rows = [];
+		$tag_field = $this->tagged_member($type, $tag, 'i64');
+		foreach ($record->active_cases as $field => $tags) {
+			$member = $this->tagged_member($type, $record->indices[$field], $record->fields[$field]);
+			foreach ($tags as $case) $rows[$case][] = $member;
+		}
+		$this->tagged_case_descriptor("$name.empty", $layout, [$tag_field]);
+		$dispatch = '';
+		$cases = '';
+		foreach ($rows as $case => $members) {
+			$this->tagged_case_descriptor("$name.case.$case", $layout, [$tag_field, ...$members]);
+			$dispatch .= " i64 $case, label %case.$case";
+			$cases .= "case.$case:\n  ret ptr $name.case.$case\n";
+		}
+		$life = "@tagged.$record->name";
+		$this->operations_by_descriptor[$name] = $life;
+		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr @compound.replace, i1 false, ptr null, i64 0}\n";
+		$this->globals[$life] = <<<IR
+define internal ptr $life.case(ptr %row) {
+  %slot = getelementptr $type, ptr %row, i32 0, i32 $tag
+  %tag = load i64, ptr %slot
+  switch i64 %tag, label %empty [$dispatch ]
+empty:
+  ret ptr $name.empty
+$cases}
+define internal void $life.retire(ptr %ctx, ptr %base, i64 %count) {
+entry:
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %drop]
+  %done = icmp eq i64 %left, 0
+  br i1 %done, label %return, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %row = getelementptr [$layout->stride x i8], ptr %base, i64 %i
+  %case = call ptr $life.case(ptr %row)
+  call void @compound.retire(ptr %case, ptr %row, i64 1)
+  br label %test
+return:
+  ret void
+}
+define internal i1 $life.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %copy]
+  %done = icmp eq i64 %i, %count
+  br i1 %done, label %return, label %copy
+copy:
+  %from = getelementptr [$layout->stride x i8], ptr %src, i64 %i
+  %to = getelementptr [$layout->stride x i8], ptr %dst, i64 %i
+  %case = call ptr $life.case(ptr %from)
+  %ok = call i1 @compound.acquire(ptr %case, ptr %to, ptr %from, i64 1)
+  %next = add nuw i64 %i, 1
+  br i1 %ok, label %test, label %rollback
+rollback:
+  call void $life.retire(ptr %ctx, ptr %dst, i64 %i)
+  ret i1 false
+return:
+  ret i1 true
+}
+
+IR;
+		return $name;
+	}
+
+	/** The case descriptor stores offsets in the complete enum slot. */
+	private function tagged_member(string $type, int $index, string $kind): string
+	{
+		$child = $this->physical_descriptor("element_$kind");
+		$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 $index) to i64)";
+		return "%member { i64 $offset, ptr $child, i1 false }";
+	}
+
+	/** Reuse ordinary compound acquisition and rollback within one active alternative. @param string[] $fields */
+	private function tagged_case_descriptor(string $name, lowered_slot_layout $layout, array $fields): void
+	{
+		$count = count($fields);
+		$this->globals["$name.fields"] = "$name.fields = private constant [$count x %member] [" . implode(', ', $fields) . "]\n";
+		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr @compound.acquire, ptr @compound.retire, ptr @compound.replace, i1 false, ptr $name.fields, i64 $count}\n";
 	}
 
 	/** Allocate only when the reached acquisition cannot use its reserved stack slot. */

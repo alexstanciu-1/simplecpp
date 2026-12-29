@@ -225,6 +225,12 @@ final class lowered_layout
 		return $this->active_cases && !$this->managed_value;
 	}
 
+	/** A managed range selects the lifetime of the fields carried by the active tag. */
+	public function tagged_range(): bool
+	{
+		return $this->active_cases !== [] && $this->managed_value && $this->composed_range;
+	}
+
 	/** Only ordinary fields have a default lifetime to end before fresh construction. */
 	public function end_default(string $field): bool
 	{

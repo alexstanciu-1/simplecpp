@@ -161,6 +161,7 @@ IR;
 		if ($forward) return $this->forward_descriptor($slot, $layout);
 		$owner = compact_buffer::nested_owner($slot);
 		$record = $this->records[$slot] ?? null;
+		if ($record?->tagged_range() && $record->tagged_text_empty_case === null) return $this->tagged_composite($record, $layout);
 		if (($record && !$record->nullable_element() && $record->scalar_union_slot === null
 			&& $record->tagged_text_empty_case === null) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
