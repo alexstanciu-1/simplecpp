@@ -105,6 +105,63 @@ IR;
 		return "  $id = call i64 $name(ptr %$input->name)\n  store i64 $id, ptr %$result->name\n";
 	}
 
+	/** Equatable uses value identity for floats and reads nullable payloads only when both are present. */
+	private function value_equality(string $id): string
+	{
+		$kind = substr($id, strlen('equal_'));
+		$nullable = lowered_layout::nullable_word_name($kind);
+		if (!$nullable && $kind !== 'f64') return $this->key_operation($id);
+		$name = "@physical.$id";
+		if (isset($this->globals[$name])) return $name;
+		$body = "define internal i64 $name(ptr %a, ptr %b) nounwind {\nentry:\n";
+		$left = '%a';
+		$right = '%b';
+		$payload = 'i64';
+		if ($nullable) {
+			$layout = lowered_layout::scalar_carrier($kind);
+			$record = $this->record_type($layout);
+			$state = $this->member_type($layout, 'present');
+			$payload = $this->member_type($layout, 'payload');
+			$present = $layout->indices['present'];
+			$field = $layout->indices['payload'];
+			$body .= <<<IR
+  %a.state = getelementptr $record, ptr %a, i32 0, i32 $present
+  %b.state = getelementptr $record, ptr %b, i32 0, i32 $present
+  %a.raw = load $state, ptr %a.state, align 1
+  %b.raw = load $state, ptr %b.state, align 1
+  %a.present = icmp ne $state %a.raw, 0
+  %b.present = icmp ne $state %b.raw, 0
+  %same = icmp eq i1 %a.present, %b.present
+  br i1 %same, label %same.state, label %different
+different:
+  ret i64 0
+same.state:
+  br i1 %a.present, label %compare, label %absent
+absent:
+  ret i64 1
+compare:
+  %a.payload = getelementptr $record, ptr %a, i32 0, i32 $field
+  %b.payload = getelementptr $record, ptr %b, i32 0, i32 $field
+
+IR;
+			$left = '%a.payload';
+			$right = '%b.payload';
+		}
+		$floating = $kind === 'f64' || lowered_layout::SPLIT_PAYLOADS[$kind] === type_float64::class;
+		if ($floating) $payload = 'double';
+		$compare = $floating ? 'fcmp oeq' : 'icmp eq';
+		$this->globals[$name] = $body . <<<IR
+  %x = load $payload, ptr $left, align 1
+  %y = load $payload, ptr $right, align 1
+  %equal = $compare $payload %x, %y
+  %result = zext i1 %equal to i64
+  ret i64 %result
+}
+
+IR;
+		return $name;
+	}
+
 	/** One function per demanded physical operation, independent of the mapped value. */
 	private function key_operation(string $id): string
 	{

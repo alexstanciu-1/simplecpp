@@ -141,7 +141,8 @@ IR;
 	{
 		if ($id === 'inline_codec_text') return $this->compact_text_codec();
 		if ($this->trusted_sparse && $id === 'key_equal_word') return $this->key_operation('equal_word');
-		if (str_starts_with($id, 'key_hash_') || str_starts_with($id, 'equal_')) return $this->key_operation($id);
+		if (str_starts_with($id, 'key_hash_')) return $this->key_operation($id);
+		if (str_starts_with($id, 'equal_')) return $this->value_equality($id);
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
 		$forward = $role === 'buffer' && str_starts_with($slot, 'forward_');
 		if ($forward) $slot = substr($slot, 8);
