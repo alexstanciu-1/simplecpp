@@ -2317,13 +2317,26 @@ inputs recovers it. Both detached application link receipts select the
 expected archives and use LLVM without application C++ or fallback.
 [Installed generic export qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
 
-A separate six-case slice of the preview Element compile matrix accepts
-`json_document`, `json_pull_reader`, callable values and two managed hash
-shapes. The `?Exception` case still fails storage admission even without a
-generic call. A scratch private parameter admission probe reaches the
-separate missing `element_exception` descriptor for the generic call. The
-ordinary required `Exception` control still compiles. This is a parity gap
-and the full Element and dev002 replays remain pending.
+A six-case slice of the preview Element compile matrix identified a private
+`?Exception` parameter and detached generic gap. `55246183b` admits its
+by-value snapshot and reuses the 8-byte strong owner descriptor when the
+caller binds its Element capability. Four cross-unit cases match both native
+previews and installed Debug and Release. They verify present and absent
+delivery, a finalizer replacing a pending error value, and a later argument
+failure preserving the previous output. ASan and UBSan passed 11 allocation
+denials per installed mode with zero tracked live blocks. Leak detection
+was disabled. The full Element and dev002 replays remain pending.
+[Installed generic export qualifier](../../../runtime_2/qualification/installed_generic_exports.py)
+
+`ebebeea80` admits int-backed nominal enum values as cooperative task
+inputs. The existing `i64` call and capture preserve signed and
+larger-than-32-bit values. The relocated boxed SDK matches native C++ and
+native LLVM 1 across 14 cases in each build, including direct and relayed
+real suspension and preservation of the prior destination on failure.
+Nullable float still passes in both modes. The scheduler archive remains
+`4dd88109f44af6ab7689a844c77db8f90418111056c5750af7f98ea8d28eb806`.
+[Enum input qualifier](../../../runtime_2/qualification/authored_scheduler/check_enum_inputs.py)
+
 
 ## Alpha selector compatibility decision
 
@@ -2354,7 +2367,7 @@ archive rejection and restoration passed at the same pin.
 | --- | --- |
 | Catalog publication | The Customer witness uses ordinary installed archive publication and an internal qualification generator. Qualify the normal manifest generator lifecycle and artifact recovery with an unchanged selector source. |
 | Selected decode | Customer strings, integers, Boolean, objects and ordered arrays are covered. Qualify other schema shapes, nullable selected fields and typed projection access. |
-| Selected encode | Match generated selection order, absent values, empty sequences and checked failure on authored Simple C++ models. |
+| Selected encode | Detached Customer encode matched three preview cases, including empty sequences, nested records, record order and embedded NUL. The typed encoder works inside the library. Nominal archive signatures and remaining shapes still need coverage. |
 | Typed traversal | Match selector order and occurrence identity for repeated owners. Qualify the Simple C++ callback and lifetime contract. |
 | Row binding | Match parent and element indices, retained scalar values and rollback of rows, cells and sequences on failure. |
 
@@ -2363,6 +2376,28 @@ Ordinary
 vector as the root type and accept supported vector fields within records.
 [Preview selector catalog](../../selector_writers.md) ·
 [Preview selected-decode failure evidence](../runtime_2_json_selected_decode_native_failures.md)
+
+
+The selected-encode qualification at `561260ef3` uses ordinary pre-generation
+and publication. Its joined relocation run matches native bytes in both
+modes at publication `a92e325a8e00315a6468c6f7c87cac6c31b2a33eded133787018038dc7b2777e`,
+primary archive `894591210f1610db8bd7de87ed4a6d4a950cd06891cdf2ff5e5077677fde90a4`.
+The existing manifest hook still rejects library roots. A separate scratch
+admission experiment passed reuse, selector edits, rollback and restoration.
+[Selected-encode qualification](../../../runtime_2/qualification/selector_customer/README.md)
+
+## Filesystem and MySQLi consolidation
+
+The approved batch reuses the existing C ABI projections and canonical
+owned storage without changing published signatures or physical ABI.
+Filesystem scan copies each bounded `readdir` name before the next read
+and sorts by unsigned bytes using authored readonly comparisons and moves.
+Qualification compares native behavior, directory close and rollback,
+allocation count and peak bytes. MySQLi qualification covers field reads
+with NULL, empty and counted NUL data, immediate typed and boxed parameter
+bind lifetime and presence, and retained `bind_param` slot reassignment,
+repeated capture, failure and release. Separate WSL worker lanes own the
+implementations and focused checks.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
