@@ -547,8 +547,8 @@ final class Library_Build
 			$facts ??= $config->sdk . '/native-layout/facts.json';
 		}
 		$config->bind_sdk($facts, $output . '/dependencies');
-		return $config->with_storage(static function () use ($config, $path, $output, $facts, $llvm, $visit): mixed {
-			$loader = new self($config, $facts, $output . '/dependencies', $llvm, installed_library_fields: $config->runtime_2);
+		return $config->with_storage(static function () use ($config, $path, $output, $facts, $llvm, $visit, $runtime_2): mixed {
+			$loader = new self($config, $facts, $output . '/dependencies', $llvm, installed_library_fields: $runtime_2);
 			return $visit($loader->session($path, $output));
 		});
 	}
