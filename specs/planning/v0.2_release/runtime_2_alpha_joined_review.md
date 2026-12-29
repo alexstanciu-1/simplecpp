@@ -4424,10 +4424,56 @@ isolation passed after the installed replay.
 
 ## Performance dispositions for the freeze
 
+### Matched performance on the frozen candidate
+
+The dev002 run used Core product `acdc6fcee`, the sealed functional
+report, and R2-15 reference `0e5033cc9`. Clang 18.1.3 ran with `-O1`
+on CPU 8 of the Ryzen 9 5950X. The idle guard checked CPU 8 and
+its sibling CPU 24 before each measurement group. Each workload used
+five rotated cold and warm pairs and 12 paired execution samples.
+The build and execution columns below show the arm medians. The
+percentages use the median of the matched candidate-to-reference ratios.
+
+| Workload | Cold build, ms (R2-15 → Alpha) | Warm build, ms | Executable, bytes | Execution, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Integer vector | 451.77 → 549.81 (+22.4%) | 245.64 → 273.59 (+12.9%) | 17,000 → 25,440 (+49.6%) | 4.526 → 9.782 (+117.7%) |
+| Heap-text vector | 556.73 → 1,351.76 (+141.4%) | 248.03 → 277.39 (+11.2%) | 27,296 → 116,216 (+325.8%) | 12.421 → 12.715 (+2.6%) |
+| Long-text map | 620.04 → 1,429.11 (+133.6%) | 246.54 → 273.30 (+13.1%) | 31,672 → 120,928 (+281.8%) | 9.151 → 9.452 (+3.2%) |
+
+Integer vector and heap-text vector allocation counts were unchanged at
+one and 450,002, respectively. The long-text map rose from 300,008 to
+300,009, with zero blocks left live in either arm. A separate WSL
+allocation trace placed the extra 27-byte heap-string copy in map setup.
+Each measured lookup still used three allocations in both arms. The
+earlier opt-in text archive reduced prior text build and executable
+costs. The frozen default Core arm embeds the text runtime.
+
+The 36-pair nullable sweep measured 5.651 ns per element on the original
+plain checkpoint, 11.082 on frozen plain, and 11.228 on frozen nullable.
+That is a paired 95.85% increase for ordinary vectors and a further
+1.38% for nullable vectors. Each arm made one allocation. Isolated
+reserved and explicit-flag presence checks measured 1.443 and 1.441 ns.
+The nullable arm uses the 16-byte layout. The receipts retain the
+prior elided and checked controls.
+[Sealed benchmark evidence](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/matched-performance)
+· [Map setup allocation trace](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/map-setup-callers.tcq61tiw/report.json)
+
+In the native Alpha loop, each element append calls the shared provider.
+R2-15 and the original ordinary vector checkpoint inline it. Clang
+reports that the estimated cost went from 210 to 320 against a threshold
+of 225. The larger provider body retains integer width conversion and
+buffer transfer branches. Applying an inline hint to the copied Alpha
+application callsite lets Clang fold those branches for its constant
+descriptor and removes the native call. The control still produces
+`499999500000`.
+[Exact code and compiler remarks](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/evidence/vector-code-audit)
+
+### Earlier optimization controls
+
 The user accepted material regressions that survive optimization, with
 the measured costs retained for review. The earlier opt-in Runtime 2
-comparisons establish the workloads and reference. The frozen Alpha
-package still needs its own matched measurements.
+comparisons establish the workloads and reference. The pinned control
+above records the selected Alpha package.
 
 The matched dev002 run for `eb1d3e46a` against R2-15 `0e5033cc9` used
 Clang 18.1.3, `-O1`, five rotated cold and warm pairs and 12 paired
