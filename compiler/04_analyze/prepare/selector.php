@@ -31,9 +31,10 @@ final class prepared_selector_node
 }
 
 /** Bind a selector to a prepared record schema. Occurrences sharing a prefix point to one output node.
+ * Projected vectors are opt-in for internal preparation. The native catalog still requires native sequence storage.
  * @return list<prepared_selector_node>
  */
-function selected_fields(ast_file_node $schema, ast_field_selector $selector): array /** list<prepared_selector_node> */
+function selected_fields(ast_file_node $schema, ast_field_selector $selector, bool $projected_vectors = false): array /** list<prepared_selector_node> */
 {
 	$record = $schema->declarations[$selector->root()->type_key($selector->name)] ?? null;
 	if (!($record instanceof ast_record_declaration)) {
@@ -46,10 +47,10 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector): a
 		$name = $selector->root()->tokens->text_at($occurrence->token);
 		$offset = $selector->root()->byte_at($occurrence->token);
 		if ($name === '*' || $name === '**') {
-			selector_expand($nodes, $parent, $selector, $offset, $name === '**', []);
+			selector_expand($nodes, $parent, $selector, $offset, $name === '**', [], $projected_vectors);
 			continue;
 		}
-		$id = $owners[$i] = selector_child($nodes, $parent, $name, $selector, $offset);
+		$id = $owners[$i] = selector_child($nodes, $parent, $name, $selector, $offset, $projected_vectors);
 		if ($occurrence->explicit) $nodes[$id]->explicit = true;
 	}
 	foreach (array_slice($nodes, 1) as $node) {
@@ -65,10 +66,20 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector): a
 	return $ordered;
 }
 
+/** Resolve an element through either the native sequence or the field's verified vector provider. */
+function selector_sequence_element(ast_instance_field $field, bool $projected_vectors): ?type_definition
+{
+	$storage = $field->type_def();
+	if ($storage instanceof native_sequence_type) return $storage->write_type();
+	if (!$projected_vectors || !$storage instanceof record_type_definition
+		|| $storage->application?->origin->standard_family !== 'vector') return null;
+	return Preparation::structural_collection($storage, $field)?->element;
+}
+
 /** Resolve an occurrence once, whether it came from a wildcard or a named path.
  * @param list<prepared_selector_node> $nodes
  */
-function selector_child(array &$nodes /** list<prepared_selector_node> */, int $parent, string $name, ast_field_selector $selector, int $offset): int
+function selector_child(array &$nodes /** list<prepared_selector_node> */, int $parent, string $name, ast_field_selector $selector, int $offset, bool $projected_vectors): int
 {
 	if (isset($nodes[$parent]->children[$name])) return $nodes[$parent]->children[$name];
 	$owner = $nodes[$parent]->type;
@@ -77,7 +88,7 @@ function selector_child(array &$nodes /** list<prepared_selector_node> */, int $
 		throw new diagnostic($selector->source(), $offset, "No selectable public field $name on {$owner->name}");
 	}
 	$storage = $field->type_def();
-	$type = $storage instanceof native_sequence_type ? $storage->write_type() : $storage;
+	$type = selector_sequence_element($field, $projected_vectors) ?? $storage;
 	$handle = $type instanceof shared_record_type_definition ? $type : null;
 	$id = count($nodes);
 	$nodes[$parent]->children[$name] = $id;
@@ -89,7 +100,7 @@ function selector_child(array &$nodes /** list<prepared_selector_node> */, int $
  * @param list<prepared_selector_node> $nodes
  * @param array<string,bool> $active
  */
-function selector_expand(array &$nodes /** list<prepared_selector_node> */, int $parent, ast_field_selector $selector, int $offset, bool $recursive, array $active /** array<string,bool> */): void
+function selector_expand(array &$nodes /** list<prepared_selector_node> */, int $parent, ast_field_selector $selector, int $offset, bool $recursive, array $active /** array<string,bool> */, bool $projected_vectors): void
 {
 	$model = $nodes[$parent]->type;
 	if (!$model instanceof record_type_definition || !$model->declaration->is_data) {
@@ -100,14 +111,14 @@ function selector_expand(array &$nodes /** list<prepared_selector_node> */, int 
 	foreach (selector_fields_in_order($model) as $name => $field) {
 		if ($field->is_private || $field->is_protected) continue;
 		$type = $field->type_def();
-		if ($type instanceof native_sequence_type) {
+		if (($element = selector_sequence_element($field, $projected_vectors)) !== null) {
 			if (!$recursive) continue;
-			$type = $type->write_type();
+			$type = $element;
 		}
 		if ($type instanceof weak_record_type_definition) continue;
-		$id = selector_child($nodes, $parent, $name, $selector, $offset);
+		$id = selector_child($nodes, $parent, $name, $selector, $offset, $projected_vectors);
 		if ($recursive && $nodes[$id]->type instanceof record_type_definition) {
-			selector_expand($nodes, $id, $selector, $offset, true, $active);
+			selector_expand($nodes, $id, $selector, $offset, true, $active, $projected_vectors);
 		}
 	}
 }

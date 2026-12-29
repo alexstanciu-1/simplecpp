@@ -1,0 +1,32 @@
+function skip_projection_value(const json_pull_reader &$reader): result<bool> {
+    $kind_result = $reader->kind();
+    if (!is_success($kind_result)) return $kind_result->error();
+    $kind string = $kind_result;
+    if ($kind === "array" || $kind === "object") {
+        $object = $kind === "object";
+        $begin = $object ? $reader->begin_object() : $reader->begin_array();
+        if (!is_success($begin)) return $begin->error();
+        while (true) {
+            $next = $object ? $reader->next_property() : $reader->next_element();
+            if (!is_success($next)) return $next->error();
+            $more bool = $next;
+            if (!$more) return true;
+            $child = skip_projection_value($reader);
+            if (!is_success($child)) return $child->error();
+        }
+    }
+    if ($kind === "string") {
+        $result = $reader->read_string();
+        if (!is_success($result)) return $result->error();
+    } elseif ($kind === "boolean") {
+        $result_bool = $reader->read_boolean();
+        if (!is_success($result_bool)) return $result_bool->error();
+    } elseif ($kind === "number") {
+        $result_number = $reader->read_number();
+        if (!is_success($result_number)) return $result_number->error();
+    } else {
+        $result_null = $reader->read_null();
+        if (!is_success($result_null)) return $result_null->error();
+    }
+    return true;
+}
