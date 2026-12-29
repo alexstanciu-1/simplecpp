@@ -1,0 +1,98 @@
+# E04 inline buffer budget boundaries
+
+Doc Status: planning
+
+The joined `cfb3663eab0533c27d1a7a9518bfd1fb59eb1196` compiler matches
+all 342 inputs in the tested copy of the E04 Core stage. The
+[original budget fixture](../../../compiler/tests/compiler_capabilities/element_eligibility/budget.phs)
+first stops at `buffer<Problem,127>`. The original Core and Wide report
+also records early range denials on the `Problem,128` and `SharedSlots,64`
+oversize controls.
+
+## Exact behavior
+
+The frozen C++ and LLVM 1 builds both printed `budget` from the unchanged
+fixture. Their verified SDK pins were
+`ce2bb5992f1ff75bb6a727765ec0e49c38e893575455b04cd77713894c65d127`
+and `d49180b53847fa421af059c8258e143721850823b96cb21890d44a08e82a1924`.
+
+| Reduced declaration | Frozen C++ and LLVM 1 | Installed Core |
+| --- | --- | --- |
+| `buffer<Problem,127>` | Capacity 127 | Missing buffer layout for Problem |
+| `buffer<Problem,128>` | Exceeds local storage budget | Missing buffer layout for Problem |
+| `buffer<SharedSlots,63>` | Capacity 63 | Needs active-case range lifetime |
+| `buffer<SharedSlots,64>` | Exceeds local storage budget | Needs active-case range lifetime |
+
+Both frozen backends also matched reduced live operations for each element
+at extent two. The Exception record retained the prior message through
+inline-to-heap growth and kept both messages across replacement, erase and
+reset. The enum retained two heap-backed strings across the same operations,
+including a transition between cases that share one payload position.
+The installed compiler rejects both at buffer admission. Ordinary Runtime 2
+local copy and replacement work for both types.
+
+## Prepared evidence and missing operations
+
+- **Problem.** The record and its exact-root `Exception` field both
+  have semantic Element admission. The field has no installed range
+  provider. `Element_Provider::record_lifetime` therefore declines the
+  record before its inline extent is charged. The installed native-storage
+  registry has no `exception` entry. Ordinary LLVM 2 record lowering
+  marks the root field and emits a controlled pointer, including its
+  acquire and release paths. `layout_sizeof`, `layout_alignof` and
+  `layout_field_sizeof` observe 8, 8 and 8 on Runtime 2 and 16, 8 and
+  16 on frozen LLVM 1. The frozen two-word control/view handle gives
+  owners of 2040 and 2056 bytes at 127 and 128. The existing Runtime 2
+  pointer stride would give 1024 and 1032 bytes at those counts. With
+  that stride, 255 is the exact fit and 256 exceeds the limit.
+- **SharedSlots.** Both targets observe a 32-byte slot aligned to
+  eight bytes. The two string cases share one 24-byte payload position
+  and the tag occupies eight bytes. This gives owners of 2024 and 2056
+  bytes at 63 and 64. Prepared semantic Element and per-child lifetime
+  facts are present. `Element_Provider::missing_range_lifetime` still
+  rejects the managed payload enum. LLVM 2's `geometry` rejects a
+  managed `active_cases` layout, and its ordinary compound descriptor
+  visits every physical field. The lowered tag and active field map
+  already exists. The native range plan uses it through `range_entries`.
+- **Nullable text behind the first stops.** A disposable copy of the
+  original fixture with only Problem and SharedSlots removed reaches
+  `Buffer layout mismatch` at `emit_llvm_2/buffers.php:66`. The
+  reduced `buffer<?string,128>` reaches the same assertion. Preparation
+  charges the old eight-byte carrier, allowing a 1032-byte owner. The
+  installed reserved nullable text slot actually has stride 24,
+  alignment eight and an absent tag at byte 23. Emission requires
+  3080 bytes. Even extent two reserves 24 bytes in preparation and
+  requires 56 in emission. With the installed stride, 85 exactly fills
+  2048 bytes and 86 requires 2072. The other seven reduced capacity
+  declarations from the original fixture ran on installed Core.
+
+## Smallest implementation path
+
+The first geometry-compatible slice is SharedSlots. Admit only the
+managed case shape whose prepared tag map and child operations are
+complete. Keep the 32-byte layout and existing physical descriptor width.
+Select dedicated acquire, retire and replacement callbacks for the
+qualified tag shape. Acquire only the active children, unwind the completed
+prefix on a later failure, and stage the incoming case before dropping the
+old one. Preserve the existing relocation transfer and keep inactive fields
+out of all lifetime walks. Verify native-matched 63/64, live same-slot case
+changes, the no-payload case, present empty text, failure on acquisition or
+growth, and retry after failure. Coordinate this shared range work with E01 and E06.
+
+Problem needs a separately qualified exact-root element descriptor and
+ordinary buffer transfer using the current root pointer lifetime, or a new
+storage choice if the frozen capacity ceiling must remain. Nullable text
+can use one consistent 24-byte layout to replace the late assertion with
+correct admission, but that cannot deliver the frozen 128-slot success.
+Preserving both frozen capacity outcomes would require verified physical
+storage choices that preserve their budget boundaries, including an
+eight-byte nullable-text representation. Do not silently charge one stride
+and emit another. The [buffer contract](../../buffer_storage.md#dense-storage)
+requires actual stride and shared preparation and lowering evidence.
+Resolve the two target-layout differences with the coordinator before
+changing representations, generic projections or the release oracle.
+Neither a narrow SharedSlots slice nor a diagnostic correction alone closes
+the unchanged E04 row.
+
+[Original joined E04 report](/tmp/scpp-r2-alpha-joined-d038.pRfMPuao/element-boundaries/report.json) ·
+[Reduced native and installed results, commands and prepared facts](/tmp/scpp-r2-e04-inline-budget.xudPQ1Nl)
