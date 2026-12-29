@@ -8,13 +8,7 @@ final class callback_type_definition extends type_definition implements referenc
 {
 	use stored_value_type;
 
-	/** The ordinary byte search callback receives one byte as an integer and returns a Boolean. */
-	public static function byte_predicate(): self
-	{
-		static $signature = null;
-		return $signature ??= new self(type_bool::instance(), [type_int64::instance()]);
-	}
-
+	/** CONSTRUCTOR */
 	/**
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.
@@ -28,6 +22,7 @@ final class callback_type_definition extends type_definition implements referenc
 		parent::__construct('callback<' . $name . '>');
 	}
 
+	/** METHODS */
 	public function cycle_return_target(): ?statement_return_target
 	{
 		return null;
@@ -115,6 +110,14 @@ final class callback_type_definition extends type_definition implements referenc
 		if (!$matches) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Callback target signature mismatch: ' . $site->name . ' requires ' . $this->name);
 		}
+	}
+
+	/** STATIC METHODS */
+	/** The ordinary byte search callback receives one byte as an integer and returns a Boolean. */
+	public static function byte_predicate(): self
+	{
+		static $signature = null;
+		return $signature ??= new self(type_bool::instance(), [type_int64::instance()]);
 	}
 }
 

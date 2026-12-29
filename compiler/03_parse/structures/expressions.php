@@ -660,6 +660,7 @@ final class ast_cast_expression extends ast_expression
 		return $this->conversion ?? throw new \LogicException('Cast conversion is not settled');
 	}
 
+	/** Clear conversions and collection projections so the cast can be prepared again. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();

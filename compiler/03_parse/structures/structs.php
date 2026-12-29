@@ -254,6 +254,7 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 		$this->exported = true;
 	}
 
+	/** @param array<string,mixed>|null $row Verified interface row for the provider projection. */
 	public function mark_archive_projection(?array $row = null): void
 	{
 		$this->archive_projection = true;
@@ -554,7 +555,7 @@ final class ast_new_expression extends ast_construction_expression
 	/** PREP FACTS */
 	/** Prepared fact: selected native factory, cleared when the constructor is rebound. */
 	public private(set) ?runtime_function $runtime_factory = null;
-	/** Prepared ordinary archive call borrowing the written constructor arguments. */
+	/** Prepared fact: ordinary archive call borrowing the written constructor arguments. */
 	public private(set) ?ast_archive_call $archive_factory = null;
 
 	/** CONSTRUCTOR */
@@ -653,7 +654,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public ?ast_storage_root $key_write_root = null;
 	/** Prepared fact: native field copy-out selected by the installed module. */
 	public private(set) ?string $collection_output = null;
-	/** Prepared read of a provider property through its ordinary archive role. */
+	/** Prepared fact: provider property read through the ordinary archive role. */
 	public private(set) ?ast_archive_call $archive_read = null;
 	/** Prepared fact: nominal base used for layout projection. */
 	public private(set) ?record_type_definition $field_record = null;

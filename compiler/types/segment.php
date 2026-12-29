@@ -27,12 +27,14 @@ final class segment_type extends type_definition implements python_index_read_ty
 {
 	use stored_value_type;
 
+	/** CONSTRUCTOR */
 	public function __construct(public private(set) type_definition $element, public private(set) bool $read_only, public private(set) ?type_definition $key = null)
 	{
 		$family = ($read_only ? 'read_' : '') . ($key === null ? 'segment' : 'hash_segment');
 		parent::__construct($family . '<' . $element->name . ($key === null ? '' : ',' . $key->name) . '>');
 	}
 
+	/** METHODS */
 	public function cpp_type(): string
 	{
 		return 'scpp::mt::segment';
@@ -51,38 +53,6 @@ final class segment_type extends type_definition implements python_index_read_ty
 		return self::caller_vector_element($this->element, $worker_pool)
 			|| ($worker_pool && ($this->reads_vector_text() || thread_access::transferable($this->element) || self::caller_payload_enum($this->element)
 				|| (thread_access::segment_element($this->element) && Element_Provider::scalar_union_slot($this->element) !== null)));
-	}
-
-	public static function caller_vector_element(type_definition $element, bool $inline_records): bool
-	{
-		return $element === type_int64::instance()
-			|| ($inline_records && $element instanceof record_type_definition && self::caller_record($element));
-	}
-
-	/** Borrow a scalar-only payload enum from its existing canonical layout. */
-	private static function caller_payload_enum(type_definition $type): bool
-	{
-		if (!$type instanceof record_type_definition || !$type->declaration instanceof ast_payload_enum_declaration
-			|| !thread_access::segment_element($type) || !Element_Provider::composed_record($type)) return false;
-		foreach ($type->declaration->variants as $variant) {
-			foreach ($variant->payloads as $payload) {
-				if (!thread_access::transferable($payload->type)) return false;
-			}
-		}
-		return true;
-	}
-
-	private static function caller_record(record_type_definition $type): bool
-	{
-		$record = $type->declaration;
-		return $record->kind === record_kind::structure && !$record instanceof ast_payload_enum_declaration
-			&& !$record->is_restricted_union && $type->base() === null && $type->supports_inline_layout()
-			&& $record->methods === [] && ($record->fields !== [] || Element_Provider::composed_record($type))
-			&& array_all($record->fields, static function (ast_instance_field $field): bool {
-				$child = $field->type_def();
-				return $child instanceof record_type_definition ? self::caller_record($child)
-					: $child instanceof type_definition && $child !== type_uint64::instance() && thread_access::transferable($child);
-			});
 	}
 
 	/** @return string[] */
@@ -138,6 +108,40 @@ final class segment_type extends type_definition implements python_index_read_ty
 	{
 		$length = '(' . $receiver . ').count()';
 		return $operation === collection_cardinality::count ? $length : '(' . $length . ' == 0)';
+	}
+
+	/** STATIC METHODS */
+	public static function caller_vector_element(type_definition $element, bool $inline_records): bool
+	{
+		return $element === type_int64::instance()
+			|| ($inline_records && $element instanceof record_type_definition && self::caller_record($element));
+	}
+
+	/** Borrow a scalar-only payload enum from its existing canonical layout. */
+	private static function caller_payload_enum(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || !$type->declaration instanceof ast_payload_enum_declaration
+			|| !thread_access::segment_element($type) || !Element_Provider::composed_record($type)) return false;
+		foreach ($type->declaration->variants as $variant) {
+			foreach ($variant->payloads as $payload) {
+				if (!thread_access::transferable($payload->type)) return false;
+			}
+		}
+		return true;
+	}
+
+	/** Require closed inline record storage whose fields can cross the caller segment boundary. */
+	private static function caller_record(record_type_definition $type): bool
+	{
+		$record = $type->declaration;
+		return $record->kind === record_kind::structure && !$record instanceof ast_payload_enum_declaration
+			&& !$record->is_restricted_union && $type->base() === null && $type->supports_inline_layout()
+			&& $record->methods === [] && ($record->fields !== [] || Element_Provider::composed_record($type))
+			&& array_all($record->fields, static function (ast_instance_field $field): bool {
+				$child = $field->type_def();
+				return $child instanceof record_type_definition ? self::caller_record($child)
+					: $child instanceof type_definition && $child !== type_uint64::instance() && thread_access::transferable($child);
+			});
 	}
 }
 

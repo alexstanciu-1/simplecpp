@@ -111,7 +111,9 @@ final class Source_Generator
 		return $installed[$name] ?? null;
 	}
 
-	/** Identify the installed preparation code, target facts and verified SDK selection. */
+	/** Identify the installed preparation code, target facts and verified SDK selection.
+	 * @param string[][] $selected Manifest digests and optional archive pins by dependency name.
+	 */
 	public static function sdk_identity(array $selected, ?string $facts, ?string $abi, ?string $collections): string
 	{
 		$compiler = dirname(__DIR__);
@@ -151,7 +153,9 @@ final class Source_Generator
 		return $files;
 	}
 
-	/** Verify the declared output inventory again before using a cached receipt. */
+	/** Verify the declared output inventory again before using a cached receipt.
+	 * @param string[] $outputs Expected digest by output path.
+	 */
 	private static function intact(string $root, mixed $patterns, array $outputs /** array<string,string> */): bool
 	{
 		if (realpath($root) !== $root) return false;

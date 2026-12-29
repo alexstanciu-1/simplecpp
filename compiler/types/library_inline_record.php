@@ -135,7 +135,9 @@ final class Library_Inline_Record
 		return $identity === 'vector<string>' || ($sequence && $identity === 'vector<int64>') ? $identity : null;
 	}
 
-	/** Use an ordered list because field order determines the lowered record layout. */
+	/** Use an ordered list because field order determines the lowered record layout.
+	 * @return array{storage:string,fields:list<string>|list<array{string,string|null}>}
+	 */
 	public static function header(ast_record_declaration $record): array
 	{
 		$availability = $record->root()->type_availability;
@@ -150,6 +152,7 @@ final class Library_Inline_Record
 		return ['storage'=>self::MANAGED_STORAGE, 'fields'=>$fields];
 	}
 
+	/** @param array<string,mixed> $row Verified nominal record interface. */
 	public static function requires_collections(array $row): bool
 	{
 		return Library_Projection::is_storage($row['storage'] ?? null)
@@ -186,7 +189,9 @@ final class Library_Inline_Record
 			|| ($module === 'runtime-json-reader' && $name === self::JSON_CURSOR_STAGE);
 	}
 
-	/** Materialize one type shared by the imported signature and consumer symbol publication. */
+	/** Materialize one type shared by the imported signature and consumer symbol publication.
+	 * @param array<string,mixed> $row Published nominal record interface.
+	 */
 	public static function read(string $module, string $name, array $row): ast_file_node
 	{
 		$invalid = new \RuntimeException("Invalid Runtime 2 inline record interface: $name");

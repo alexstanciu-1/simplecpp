@@ -46,6 +46,7 @@ final class Library_Regex_Fixed_Order
 		return null;
 	}
 
+	/** Resolve the fixed-order export to the exact collection type of its writable output. */
 	public static function writable_slot(string $key): ?string
 	{
 		if (!str_starts_with($key, 'regex\\preg_fixed_')) return null;

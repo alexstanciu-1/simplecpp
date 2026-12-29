@@ -356,7 +356,10 @@ final class json_encoder_overloads extends runtime_overloads
 /** Keep the borrowed argument and its concrete record declaration available to the calling unit. */
 final class record_encode_function extends runtime_function
 {
-	/** @param array<string,structural_collection> $lists */
+	/**
+	 * @param array<string,structural_collection> $lists
+	 * @param library_function[] $installed Selected JSON record encoders.
+	 */
 	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders,
 		public private(set) array $lists /** array<string,structural_collection> */, public private(set) array $installed = [])
 	{
@@ -387,8 +390,11 @@ final class record_decode_function extends runtime_function
 {
 	public private(set) bool $nominal_sequences;
 
-	/** @param array<string,record_type_definition> $schemas
-	 * @param array<string,structural_collection> $lists */
+	/**
+	 * @param array<string,record_type_definition> $schemas
+	 * @param array<string,structural_collection> $lists
+	 * @param library_function[] $record_steps Selected staged reader operations by name.
+	 */
 	public function __construct(public private(set) record_type_definition $target, public private(set) json_decoder_contract $contract, public private(set) bool $cursor,
 		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */,
 		public private(set) ?library_function $nominal_text = null, bool $nominal_sequences = false,

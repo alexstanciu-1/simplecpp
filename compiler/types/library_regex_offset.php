@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** PHP split, matches and callback offsets use one exact nominal Element in standard collections. */
 final class Library_Regex_Offset
 {
+	/** CONSTANTS */
 	public const string NAME = 'regex_offset_capture';
 	public const string HASH = 'hash<regex_offset_capture,string>';
 	public const string VECTOR = 'vector<regex_offset_capture>';
@@ -31,14 +32,16 @@ final class Library_Regex_Offset
 		'fields'=>[['text', 'nullable<string>'], ['byte_offset', 'int64']],
 	];
 
+	/** STATIC PROPERTIES */
+	/** @var \WeakMap<ast_record_declaration,true>|null */
+	private static ?\WeakMap $installed = null;
+
+	/** STATIC METHODS */
 	public static function nullable_producer(ast_record_declaration $record): bool
 	{
 		return $record->name() === self::NULLABLE_NAME && $record->root()->type_availability->publishes_preg_matches()
 			&& nullable_type_definition::reserved_layout('nullable_string') !== null;
 	}
-
-	/** @var \WeakMap<ast_record_declaration,true>|null */
-	private static ?\WeakMap $installed = null;
 
 	/** The producer and the selected archive projection are the only sources of this identity. */
 	public static function admits(type_definition $type): bool
@@ -55,6 +58,7 @@ final class Library_Regex_Offset
 			['regex\\split_offsets', 'regex\\split_offsets_limit', 'regex\\split_offsets_flags'], true);
 	}
 
+	/** Verify the authored offset result and the exact record layout it publishes. */
 	public static function result(ast_function_declaration $fn, bool $runtime_2): ?ast_record_declaration
 	{
 		if (!$runtime_2 || !self::endpoint($fn->root()->type_availability->library, $fn->name())) return null;
@@ -126,6 +130,9 @@ final class Library_Regex_Offset
 		return $record;
 	}
 
+	/** Materialize an offset record and admit that exact declaration for installed consumers.
+	 * @param array{storage:string,fields:list<array{string,string}>} $header
+	 */
 	public static function read(string $name, array $header): ast_file_node
 	{
 		$expected = match ($name) {

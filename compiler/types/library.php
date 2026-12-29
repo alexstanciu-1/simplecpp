@@ -29,6 +29,7 @@ final class Link_Identity
 /** Archive declaration placeholder resolved against the consuming collection generation. */
 final class library_collection extends type_definition
 {
+	/** CONSTANTS */
 	public const string NULLABLE_NUMBERED_MATRIX = 'vector<vector<nullable<string>>>';
 	public const string NULLABLE_NAMED_ROWS = 'vector<hash<nullable<string>,string>>';
 	public const string NULLABLE_NAMED_COLUMNS = 'hash<vector<nullable<string>>,string>';
@@ -49,12 +50,21 @@ final class library_collection extends type_definition
 		'hash<vector<string>,string>' => ['hash', 'vector<string>', type_string::class],
 	];
 
+	/** CONSTRUCTOR */
 	private function __construct(string $identity, public private(set) string $family,
 		public private(set) type_definition $element, public private(set) ?type_definition $key)
 	{
 		parent::__construct($identity);
 	}
 
+	/** METHODS */
+	public function cpp_type(): string
+	{
+		throw new \LogicException('Unresolved standard collection archive slot');
+	}
+
+	/** STATIC METHODS */
+	/** Intern a published collection identity and resolve its nested slot types recursively. */
 	public static function for_identity(string $identity): ?self
 	{
 		static $instances = [];
@@ -136,11 +146,6 @@ final class library_collection extends type_definition
 		return $table;
 	}
 
-	public function cpp_type(): string
-	{
-		throw new \LogicException('Unresolved standard collection archive slot');
-	}
-
 	/** Match the compiler-selected source origin and exact canonical arguments. */
 	public static function authored(type_definition $type): ?self
 	{
@@ -204,6 +209,7 @@ final class Library_Regex_Callback
 		return self::operation_identity(substr($key, strlen('regex\\callback_table_')));
 	}
 
+	/** Resolve a callback-table operation to its row identity under the selected boxed profile. */
 	private static function operation_identity(string $operation): ?string
 	{
 		if (str_starts_with($operation, 'boxed_') && in_array(substr($operation, 6), self::SUBJECTS, true)) {
@@ -230,6 +236,7 @@ final class Library_Regex_Callback
 		return callable_signature_index::element(new callback_type_definition(type_string::instance(), [$row]));
 	}
 
+	/** Recover the canonical row callable for a published callback identity. */
 	public static function placeholder(string $identity, ?type_definition $offset = null): ?owned_callable_type
 	{
 		if ($identity === self::BOXED) {
@@ -285,6 +292,7 @@ final class Library_Regex_Callback
 		return $row;
 	}
 
+	/** Derive a callback row identity only for the published canonical element shapes. */
 	public static function row_identity(?type_definition $type): ?string
 	{
 		if ($type === null) return null;
@@ -385,6 +393,7 @@ enum library_value: string
 		return $runtime_2 && inline_box_type_definition::has_private_tables();
 	}
 
+	/** Select the archive service for a published boxed result transport. */
 	public function boxed_result_service(): ?string
 	{
 		return match ($this) {
@@ -671,6 +680,7 @@ final class library_function extends runtime_function
 		return $managed ? self::MANAGED_ABI : null;
 	}
 
+	/** Match a prepared parameter to the archive transport allowed by its owner and argument mode. */
 	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null,
 		bool $lock_output = false, ?string $regex_callback = null, ?string $regex_table = null, bool $batch_float = false): ?string
 	{
@@ -1008,7 +1018,11 @@ final class library_function extends runtime_function
 		return $runtime_2 && $module === 'runtime-datetime-clock' && $name === 'datetime\\sleep_millis';
 	}
 
-	/** The application event queue can be exited through the exact opaque UI handle. */
+	/** The application event queue can be exited through the exact opaque UI handle.
+	 * @param type_definition[] $parameters
+	 * @param string[] $labels
+	 * @param passing_mode[] $modes
+	 */
 	public static function desktop_void_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
@@ -1019,7 +1033,12 @@ final class library_function extends runtime_function
 			&& $labels === [$key === 'ui_app_exit' ? 'app' : 'view'] && $modes === [passing_mode::readonly_reference];
 	}
 
-	/** FastCGI close and response roles use a checked ordinary return without a value slot. */
+	/**
+	 * FastCGI close and response roles use a checked ordinary return without a value slot.
+	 * @param type_definition[] $parameters
+	 * @param string[] $labels
+	 * @param passing_mode[] $modes
+	 */
 	public static function fcgi_void_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
@@ -1040,7 +1059,12 @@ final class library_function extends runtime_function
 		};
 	}
 
-	/** The process stream void calls use a checked ordinary return without a value slot. */
+	/**
+	 * The process stream void calls use a checked ordinary return without a value slot.
+	 * @param type_definition[] $parameters
+	 * @param string[] $labels
+	 * @param passing_mode[] $modes
+	 */
 	public static function process_void_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
@@ -1081,7 +1105,11 @@ final class library_function extends runtime_function
 	}
 
 
-	/** Closing mysqli aliases and clearing a batch use the checked void ABI. */
+	/** Closing mysqli aliases and clearing a batch use the checked void ABI.
+	 * @param type_definition[] $parameters
+	 * @param string[] $labels
+	 * @param passing_mode[] $modes
+	 */
 	public static function mysqli_close_endpoint(?string $module, string $key, bool $runtime_2,
 		array $parameters, array $labels, array $modes): bool
 	{
@@ -1115,7 +1143,14 @@ final class library_package
 	public const string NO_STRING = 'no-string-provider';
 
 	/** CONSTRUCTOR */
-	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records @param array<string,ast_file_node> $nominal_headers */
+	/**
+	 * @param array<string,library_function|library_generic> $exports
+	 * @param list<string> $artifacts
+	 * @param array<string,string> $providers
+	 * @param array<string,array> $records
+	 * @param string[]|null $services Qualified archive service names in publication order.
+	 * @param array<string,ast_file_node> $nominal_headers
+	 */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
 		public private(set) array $providers, public private(set) array $records, public private(set) ?array $services,
 		public private(set) array $nominal_headers, public private(set) ?string $sparse_cursor = null)
@@ -1285,6 +1320,7 @@ final class mysqli_retained_binding extends runtime_function
 	public const string BRIDGE = 'db_retained_slot_bridge';
 	public const string MIXED_BRIDGE = 'db_retained_mixed_slot_bridge';
 
+	/** Bind the retained statement slots to the bridge and its admitted scalar or boxed inputs. */
 	public function __construct(type_definition $stmt, library_function $bridge, bool $mixed = false)
 	{
 		$types = [type_int64::class=>true, type_float64::class=>true, type_string::class=>true];
@@ -1304,6 +1340,7 @@ final class mysqli_id_slice_binding extends runtime_function
 	public const string SERVICE = 'mysqli-id-slice-v1';
 	public const string BRIDGE = 'db_id_slice_bridge';
 
+	/** Bind the statement bridge with a borrowed integer slice and an admitted scalar tail. */
 	public function __construct(type_definition $stmt, library_function $bridge)
 	{
 		$ids = library_collection::for_identity('vector<int64>') ?? throw new \LogicException('Missing canonical integer vector');

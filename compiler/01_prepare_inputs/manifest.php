@@ -443,6 +443,7 @@ final class Module_Loader
 		return $name;
 	}
 
+	/** Require an imported Runtime 2 collections package to match the selected generation. */
 	private function verify_runtime_collections(string $name, library_package $package): void
 	{
 		if (!str_starts_with($this->value_abi ?? '', 'runtime_2-') || !isset($package->providers['collections'])) return;

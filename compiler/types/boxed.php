@@ -539,49 +539,6 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_packed_history() && $this->name === 'dynamic';
 	}
 
-	public static function has_private_tables(): bool
-	{
-		return type_registry::INLINE_BOXED_SCALARS['private_tables'] ?? false;
-	}
-
-	public static function has_private_string_keys(): bool
-	{
-		return type_registry::INLINE_BOXED_SCALARS['private_string_keys'] ?? false;
-	}
-
-	public static function has_private_owned_text(): bool
-	{
-		return type_registry::INLINE_BOXED_SCALARS['owned_text'] ?? false;
-	}
-
-	public static function has_private_materialized(): bool
-	{
-		return type_registry::INLINE_BOXED_SCALARS['private_materialized'] ?? false;
-	}
-
-	public static function has_private_packed_history(): bool
-	{
-		return type_registry::INLINE_BOXED_SCALARS['private_packed_history'] ?? false;
-	}
-
-	public static function has_cpp_js_tables(flavor $flavor): bool
-	{
-		return self::has_private_materialized() && in_array($flavor, [flavor::cpp, flavor::js], true);
-	}
-
-	/** The packed-history catalog also publishes PHP positional table literals. */
-	public static function supports_positional_table(flavor $flavor): bool
-	{
-		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
-	}
-
-	/** The packed-history catalog also admits JavaScript keyed literals with literal keys. */
-	public static function supports_keyed_table(flavor $flavor): bool
-	{
-		return ($flavor === flavor::php && self::has_private_materialized())
-			|| ($flavor === flavor::js && self::has_private_packed_history());
-	}
-
 	public function supports_record_export(): bool
 	{
 		return self::has_private_packed_history();
@@ -592,11 +549,6 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	{
 		return in_array($element, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 			&& $this->accepts_scalar($element);
-	}
-
-	public static function has_private_json_probe(): bool
-	{
-		return type_registry::INLINE_BOXED_SCALARS['private_json_probe'] ?? false;
 	}
 
 	protected function flavor_mask(ast_node $site): int /** uint8 */
@@ -661,6 +613,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_packed_history() && $source instanceof self && $source !== $this;
 	}
 
+	/** Apply the packed-history extraction permissions before consulting the general matrix. */
 	public function admits_extraction(type_definition $target, conversion_context $context): bool
 	{
 		if (self::has_private_packed_history()
@@ -678,6 +631,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 			| (self::has_private_materialized() ? value_kind::container->value : 0);
 	}
 
+	/** Check the key against the selected boxed table profile and source flavor. */
 	public function prepare_key(ast_expression $key): void
 	{
 		if (!self::has_private_tables()) throw new diagnostic($key->source(), $key->byte_start(), 'Boxed indexing requires a container provider');
@@ -771,6 +725,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported compound operands or write-back type');
 	}
 
+	/** Prepare permitted boxed comparisons and arithmetic before falling back to ordinary scalar rules. */
 	public function prepare_binary(ast_binary_expression $value): void
 	{
 		if (self::has_private_packed_history()) {
@@ -816,5 +771,53 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	public function box_cpp(ast_expression $syntax, string $value): string
 	{
 		throw new \LogicException('Inline scalar profile requires LLVM 2');
+	}
+
+	public static function has_private_tables(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_tables'] ?? false;
+	}
+
+	public static function has_private_string_keys(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_string_keys'] ?? false;
+	}
+
+	public static function has_private_owned_text(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['owned_text'] ?? false;
+	}
+
+	public static function has_private_materialized(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_materialized'] ?? false;
+	}
+
+	public static function has_private_packed_history(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_packed_history'] ?? false;
+	}
+
+	public static function has_cpp_js_tables(flavor $flavor): bool
+	{
+		return self::has_private_materialized() && in_array($flavor, [flavor::cpp, flavor::js], true);
+	}
+
+	/** The packed-history catalog also publishes PHP positional table literals. */
+	public static function supports_positional_table(flavor $flavor): bool
+	{
+		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
+	}
+
+	/** The packed-history catalog also admits JavaScript keyed literals with literal keys. */
+	public static function supports_keyed_table(flavor $flavor): bool
+	{
+		return ($flavor === flavor::php && self::has_private_materialized())
+			|| ($flavor === flavor::js && self::has_private_packed_history());
+	}
+
+	public static function has_private_json_probe(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_json_probe'] ?? false;
 	}
 }

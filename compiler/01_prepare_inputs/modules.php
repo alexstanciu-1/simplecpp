@@ -30,7 +30,7 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
-	/** Installed compiler-only physical roles, shared across units of this SDK generation. */
+	/** @var array[]|null Installed physical roles shared across units of the SDK generation. */
 	public private(set) ?array $primitives = null;
 	/** @var array<string,string>|null Qualified resources of the isolated SDK. */
 	public private(set) ?array $services = null;
@@ -148,6 +148,8 @@ final class compilation_session
 
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
+	 * @param array[]|null $primitives Installed physical primitive inventory.
+	 * @param string[]|null $services Bootstrap resource paths by service key.
 	 */
 	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null, ?array $primitives = null, ?array $services = null): void
 	{
@@ -157,46 +159,6 @@ final class compilation_session
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;
 		$this->value_abi = $fingerprint;
-	}
-
-	/** @return array<string,mixed> Exact declaration and operation policy of this compiler installation. */
-	private static function runtime_collection_profile(bool $explicit): array
-	{
-		return [
-			'bindings'=>self::RUNTIME_COLLECTIONS,
-			'caller_vector_segment'=>in_array('caller-vector-segment', Llvm2_Target::facts()['services'], true),
-			'fill_factories'=>['vector_filled'=>'vector'],
-			'requirements'=>['vector'=>[
-				'element_access'=>true, 'writable_iteration'=>true,
-				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
-				'operations'=>[
-					'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
-					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
-				],
-			], 'hash'=>[
-				'element_access'=>true, 'writable_iteration'=>true,
-				'projection'=>[
-					'values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'copied_lookup_payloads'=>['string'],
-					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position'],
-				],
-				'operations'=>[
-					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
-				] + ($explicit ? ['position'=>['int', 1], 'insert_initial'=>['void', 1, 0]] : ['has'=>['bool', 1]]),
-			]],
-		];
-	}
-
-	/** Pin the selected sources and policy before loading consumer imports. */
-	public static function runtime_collections_generation(bool $explicit): string
-	{
-		$source = dirname(__DIR__, 2) . '/runtime_2/collections';
-		$files = [];
-		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
-			$file = "$source/$family.phs";
-			$files[$family] = @hash_file('sha256', $file)
-				?: throw new \RuntimeException("Missing Runtime 2 collections provider: $family");
-		}
-		return hash('sha256', json_encode([Llvm2_Target::abi(), $explicit, self::runtime_collection_profile($explicit), $files], JSON_THROW_ON_ERROR));
 	}
 
 	/** Add only installed sources. Keep host grants attached to the original source objects. */
@@ -478,6 +440,47 @@ final class compilation_session
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
 		return $result + $this->library_headers + $this->companions;
+	}
+
+	/** STATIC METHODS */
+	/** @return array<string,mixed> Exact declaration and operation policy of this compiler installation. */
+	private static function runtime_collection_profile(bool $explicit): array
+	{
+		return [
+			'bindings'=>self::RUNTIME_COLLECTIONS,
+			'caller_vector_segment'=>in_array('caller-vector-segment', Llvm2_Target::facts()['services'], true),
+			'fill_factories'=>['vector_filled'=>'vector'],
+			'requirements'=>['vector'=>[
+				'element_access'=>true, 'writable_iteration'=>true,
+				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
+				'operations'=>[
+					'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
+					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
+				],
+			], 'hash'=>[
+				'element_access'=>true, 'writable_iteration'=>true,
+				'projection'=>[
+					'values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'copied_lookup_payloads'=>['string'],
+					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position'],
+				],
+				'operations'=>[
+					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
+				] + ($explicit ? ['position'=>['int', 1], 'insert_initial'=>['void', 1, 0]] : ['has'=>['bool', 1]]),
+			]],
+		];
+	}
+
+	/** Pin the selected sources and policy before loading consumer imports. */
+	public static function runtime_collections_generation(bool $explicit): string
+	{
+		$source = dirname(__DIR__, 2) . '/runtime_2/collections';
+		$files = [];
+		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
+			$file = "$source/$family.phs";
+			$files[$family] = @hash_file('sha256', $file)
+				?: throw new \RuntimeException("Missing Runtime 2 collections provider: $family");
+		}
+		return hash('sha256', json_encode([Llvm2_Target::abi(), $explicit, self::runtime_collection_profile($explicit), $files], JSON_THROW_ON_ERROR));
 	}
 }
 

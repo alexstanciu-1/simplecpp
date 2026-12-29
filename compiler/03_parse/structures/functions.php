@@ -323,6 +323,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) ?string $mt_operation = null;
 	/** Prepared fact: one checked read-only vector grant executes on the caller. */
 	public private(set) bool $caller_vector_segment = false;
+	/** Prepared fact: this call uses the installed worker batch operation. */
 	public private(set) bool $runtime_worker_batch = false;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
 	public private(set) ?string $segment_borrow = null;
@@ -331,7 +332,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 
 	/** Prepared fact: formatter borrows the original trailing operands without reparenting them. */
 	private ?ast_collection_call $formatted_input = null;
-	/** @var array<int,library_function>|null A non-null plan supplies the ordered rule defaults. */
+	/** @var library_function[]|null Prepared fact: ordered rule readers keyed by hash identity. */
 	public private(set) ?array $regex_rule_readers = null;
 	/** Prepared fact: native non-owning target binding or direct producer operand; null before preparation or after reset. */
 	private ?prepared_call_target $function_symbol = null;
@@ -490,7 +491,10 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($type, null);
 	}
 
-	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
+	/**
+	 * @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments.
+	 * @param library_function[]|null $regex_rule_readers Ordered rule readers keyed by hash identity.
+	 */
 	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0,
 		bool $library_alias = false, ?ast_collection_call $formatted_input = null, ?array $regex_rule_readers = null): void
 	{

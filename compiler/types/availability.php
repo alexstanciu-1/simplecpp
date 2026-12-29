@@ -6,6 +6,53 @@ namespace scpp\compiler;
 /** Immutable application-wide selected module names; e.g. runtime-numeric enables its generated type exports. */
 final class type_availability
 {
+	/** CONSTANTS */
+	private const array REGEX_PREG_REPLACE_VARIANTS = [
+		'string' => 'preg_replace_scalar',
+		'vector<string>' => 'preg_replace_vector',
+		'hash<string,int64>' => 'preg_replace_int_keys',
+		'hash<string,string>' => 'preg_replace_string_keys',
+	];
+	private const array REGEX_PREG_FILTER_VARIANTS = [
+		'string' => 'preg_filter_scalar',
+		'mixed' => 'preg_filter_mixed',
+		'vector<string>' => 'preg_filter_indexed',
+		'hash<string,int64>' => 'preg_filter_int_keys',
+		'hash<string,string>' => 'preg_filter_string_keys',
+	];
+	private const array REGEX_PHP_ALIASES = [
+		'preg_quote' => 'regex_quote',
+		'preg_jit_available' => 'regex_jit_available',
+		'preg_split' => 'regex_split',
+	];
+	private const array REGEX_PREG_VARIANTS = [
+		'hash<string,string>' => 'preg_match_named',
+		'vector<nullable<string>>' => 'preg_match_nullable_numbered',
+		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
+		Library_Regex_Offset::VECTOR => 'preg_match_offset_numbered',
+		Library_Regex_Offset::HASH => 'preg_match_offset_named',
+		Library_Regex_Offset::NULLABLE_VECTOR => 'preg_match_nullable_offset_numbered',
+		Library_Regex_Offset::NULLABLE_HASH => 'preg_match_nullable_offset_named',
+		Library_Regex_Offset::NUMBERED_MATRIX => 'preg_match_all_offset_numbered',
+		Library_Regex_Offset::NAMED_ROWS => 'preg_match_all_offset_named_rows',
+		Library_Regex_Offset::NAMED_COLUMNS => 'preg_match_all_offset_named_columns',
+		library_collection::NULLABLE_NUMBERED_MATRIX => 'preg_match_all_nullable_numbered',
+		library_collection::NULLABLE_NAMED_ROWS => 'preg_match_all_nullable_named_rows',
+		library_collection::NULLABLE_NAMED_COLUMNS => 'preg_match_all_nullable_named_columns',
+		Library_Regex_Offset::NULLABLE_NUMBERED_MATRIX => 'preg_match_all_nullable_offset_numbered',
+		Library_Regex_Offset::NULLABLE_NAMED_ROWS => 'preg_match_all_nullable_offset_named_rows',
+		Library_Regex_Offset::NULLABLE_NAMED_COLUMNS => 'preg_match_all_nullable_offset_named_columns',
+		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
+		'hash<vector<string>,string>' => 'preg_match_all_named_columns',
+	];
+
+	private const array REGEX_CALLBACK_SUBJECTS = [
+		'string' => 'scalar',
+		'vector<string>' => 'vector',
+		'hash<string,int64>' => 'int_keys',
+		'hash<string,string>' => 'string_keys',
+	];
+
 	/** PROPERTIES */
 	public private(set) bool $byte_operations = false;
 	public private(set) bool $buffer_operations = false;
@@ -88,50 +135,16 @@ final class type_availability
 	private ?runtime_archive_collection_overloads $runtime_preg_grep = null;
 	private ?runtime_archive_collection_overloads $runtime_preg_filter = null;
 	private ?runtime_archive_collection_overloads $runtime_preg_replace = null;
-	private const array REGEX_PREG_REPLACE_VARIANTS = [
-		'string' => 'preg_replace_scalar',
-		'vector<string>' => 'preg_replace_vector',
-		'hash<string,int64>' => 'preg_replace_int_keys',
-		'hash<string,string>' => 'preg_replace_string_keys',
-	];
-	private const array REGEX_PREG_FILTER_VARIANTS = [
-		'string' => 'preg_filter_scalar',
-		'mixed' => 'preg_filter_mixed',
-		'vector<string>' => 'preg_filter_indexed',
-		'hash<string,int64>' => 'preg_filter_int_keys',
-		'hash<string,string>' => 'preg_filter_string_keys',
-	];
-	private const array REGEX_PHP_ALIASES = [
-		'preg_quote' => 'regex_quote',
-		'preg_jit_available' => 'regex_jit_available',
-		'preg_split' => 'regex_split',
-	];
-	private const array REGEX_PREG_VARIANTS = [
-		'hash<string,string>' => 'preg_match_named',
-		'vector<nullable<string>>' => 'preg_match_nullable_numbered',
-		'hash<nullable<string>,string>' => 'preg_match_nullable_named',
-		Library_Regex_Offset::VECTOR => 'preg_match_offset_numbered',
-		Library_Regex_Offset::HASH => 'preg_match_offset_named',
-		Library_Regex_Offset::NULLABLE_VECTOR => 'preg_match_nullable_offset_numbered',
-		Library_Regex_Offset::NULLABLE_HASH => 'preg_match_nullable_offset_named',
-		Library_Regex_Offset::NUMBERED_MATRIX => 'preg_match_all_offset_numbered',
-		Library_Regex_Offset::NAMED_ROWS => 'preg_match_all_offset_named_rows',
-		Library_Regex_Offset::NAMED_COLUMNS => 'preg_match_all_offset_named_columns',
-		library_collection::NULLABLE_NUMBERED_MATRIX => 'preg_match_all_nullable_numbered',
-		library_collection::NULLABLE_NAMED_ROWS => 'preg_match_all_nullable_named_rows',
-		library_collection::NULLABLE_NAMED_COLUMNS => 'preg_match_all_nullable_named_columns',
-		Library_Regex_Offset::NULLABLE_NUMBERED_MATRIX => 'preg_match_all_nullable_offset_numbered',
-		Library_Regex_Offset::NULLABLE_NAMED_ROWS => 'preg_match_all_nullable_offset_named_rows',
-		Library_Regex_Offset::NULLABLE_NAMED_COLUMNS => 'preg_match_all_nullable_offset_named_columns',
-		'vector<hash<string,string>>' => 'preg_match_all_named_rows',
-		'hash<vector<string>,string>' => 'preg_match_all_named_columns',
-	];
 
 	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
 	private array $runtime_regex_engine = [];
+	/** @var runtime_function[] Private curl engine bindings by source key. */
 	private array $runtime_curl_engine = [];
+	/** @var runtime_function[] Private mysqli engine bindings by source key. */
 	private array $runtime_mysqli_engine = [];
+	/** @var array[] Each public mysqli role pairs its function with verified exports by arity. */
 	private array $runtime_mysqli = [];
+	/** @var array[] Each curl role stores its binding, verified exports and PHP alias flag. */
 	private array $runtime_curl = [];
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
@@ -215,7 +228,11 @@ final class type_availability
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function|library_generic> $imports @param array<string,array> $records */
+	/** Retain the verified imports and projection declarations for the selected library.
+	 * @param array<string,library_function|library_generic> $imports
+	 * @param array<string,array> $records
+	 * @param ast_file_node[] $nominal_headers Imported nominal declarations by record name.
+	 */
 	public function with_library(?string $library, array $imports, array $records = [], array $nominal_headers = []): self
 	{
 		$copy = clone $this;
@@ -278,6 +295,7 @@ final class type_availability
 		return $targets;
 	}
 
+	/** Bind verified pull-reader exports and their cursor services under the selected JSON provider. */
 	public function bind_runtime_json_pull_reader(library_package $package): void
 	{
 		$module = 'runtime-json-reader';
@@ -362,6 +380,7 @@ final class type_availability
 		return ($binding->parameters[0] ?? null) === $type ? $binding : null;
 	}
 
+	/** Bind document operations to their verified exports and nominal record declarations. */
 	public function bind_runtime_json_document(library_package $package): void
 	{
 		$module = 'runtime-json-document';
@@ -379,6 +398,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
+	/** Bind the structural reader and its primitive and sequence operations to the active JSON provider. */
 	public function bind_runtime_json_structural(library_package $package): void
 	{
 		if ($this->runtime_json === null || $this->runtime_json_structural !== null || isset($this->imports['func:json_decode_as'])) {
@@ -824,6 +844,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
 	}
 
+	/** Select the desktop provider and retain the nominal handles its public roles require. */
 	public function bind_runtime_ui(library_package $package, bool $webview = false): void
 	{
 		$conflict = new \RuntimeException('Conflicting Runtime 2 GTK UI provider');
@@ -837,6 +858,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
+	/** Select one FastCGI provider and register its public roles with their nominal headers. */
 	public function bind_runtime_fcgi(library_package $package): void
 	{
 		$conflict = new \RuntimeException('Conflicting Runtime 2 FastCGI provider');
@@ -1131,17 +1153,6 @@ final class type_availability
 		$replace_list = $this->runtime_regex_rules === [] ? null : library_collection::for_identity('vector<string>');
 		$this->runtime_preg_replace = self::regex_subject_overloads($bindings, self::REGEX_PREG_REPLACE_VARIANTS, $replace_list);
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
-	}
-
-	/** Bind the admitted exact subjects at each published arity. */
-	private static function regex_subject_overloads(array $bindings, array $roles, ?type_definition $list_context = null): ?runtime_archive_collection_overloads
-	{
-		$variants = [];
-		foreach ($roles as $subject => $role) {
-			if (isset($bindings[$role])) $variants[$subject] = $bindings[$role][0];
-		}
-		return $variants === [] ? null : new runtime_archive_collection_overloads(
-			[3=>$variants, 4=>$variants, 5=>$variants], 2, list_context: $list_context, named_binding: reset($variants));
 	}
 
 	/** Only the trusted stream publisher admits tokens for its shared payload. */
@@ -1597,6 +1608,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-v4|' . $library);
 	}
 
+	/** Grant the structural JSON source publisher its private checked text diagnostic. */
 	public function bind_runtime_json_structural_source(): void
 	{
 		if ($this->library !== 'runtime-json-structural' || $this->runtime_json_structural_error !== null
@@ -1920,12 +1932,6 @@ final class type_availability
 		return $target?->name() === $name ? $target : null;
 	}
 
-	private static function boxed_preg_output_role(string $name, type_definition $output): ?string
-	{
-		return $output === type_registry::resolve('mixed') && ($name === 'preg_match' || $name === 'preg_match_all')
-			? $name . '_boxed' : null;
-	}
-
 	/** @return array{array<string,library_function>,array<string,library_function>}|null */
 	public function ordered_regex_rule_exports(runtime_function $source): ?array
 	{
@@ -1937,7 +1943,9 @@ final class type_availability
 		return $variants === null ? null : [$variants, $readers];
 	}
 
-	/** The ordered writer shares the public callback signature and selected hash readers. */
+	/** The ordered writer shares the public callback signature and selected hash readers.
+	 * @return array{library_function,array<string,library_function>}|null
+	 */
 	public function ordered_regex_callback_export(runtime_function $source): ?array
 	{
 		if ($source->name() !== 'preg_replace_callback') return null;
@@ -1959,26 +1967,10 @@ final class type_availability
 		return isset($this->runtime_regex[$key]);
 	}
 
-	private const array REGEX_CALLBACK_SUBJECTS = [
-		'string' => 'scalar',
-		'vector<string>' => 'vector',
-		'hash<string,int64>' => 'int_keys',
-		'hash<string,string>' => 'string_keys',
-	];
-
 	public function publishes_regex_callback_table(?string $identity = null): bool
 	{
 		$role = $identity === null ? 'preg_replace_callback_array' : self::regex_callback_role(type_string::instance(), $identity, true);
 		return $this->publishes_preg_matches() || isset($this->runtime_regex[$role]);
-	}
-
-	private static function regex_callback_role(type_definition $subject, string $identity, bool $table = false): ?string
-	{
-		$family = self::REGEX_CALLBACK_SUBJECTS[$subject->name] ?? null;
-		if ($family === null) return null;
-		$prefix = Library_Regex_Callback::prefix($identity);
-		$base = $table ? 'preg_replace_callback_array' : 'preg_replace_callback';
-		return $prefix === '' && $family === 'scalar' ? $base : $base . '_' . $prefix . $family;
 	}
 
 	public function is_php_regex_callback(runtime_function $source): bool
@@ -2274,6 +2266,7 @@ final class type_availability
 		return $role instanceof runtime_function ? $role : null;
 	}
 
+	/** Resolve a module constant under the active provider and source flavor. */
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant
 	{
 		if ($flavor === flavor::php && $this->runtime_query !== null) {
@@ -2377,5 +2370,35 @@ final class type_availability
 			&& $this->sparse_cursor === $other->sparse_cursor
 			&& $this->layout_products === $other->layout_products && $this->buffer_operations === $other->buffer_operations
 			&& $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
+	}
+
+	/** STATIC METHODS */
+	/** Bind the admitted exact subjects at each published arity.
+	 * @param array[] $bindings Each regex role pairs its function with verified exports by arity.
+	 * @param string[] $roles Role names keyed by exact subject identity.
+	 */
+	private static function regex_subject_overloads(array $bindings, array $roles, ?type_definition $list_context = null): ?runtime_archive_collection_overloads
+	{
+		$variants = [];
+		foreach ($roles as $subject => $role) {
+			if (isset($bindings[$role])) $variants[$subject] = $bindings[$role][0];
+		}
+		return $variants === [] ? null : new runtime_archive_collection_overloads(
+			[3=>$variants, 4=>$variants, 5=>$variants], 2, list_context: $list_context, named_binding: reset($variants));
+	}
+
+	private static function boxed_preg_output_role(string $name, type_definition $output): ?string
+	{
+		return $output === type_registry::resolve('mixed') && ($name === 'preg_match' || $name === 'preg_match_all')
+			? $name . '_boxed' : null;
+	}
+
+	private static function regex_callback_role(type_definition $subject, string $identity, bool $table = false): ?string
+	{
+		$family = self::REGEX_CALLBACK_SUBJECTS[$subject->name] ?? null;
+		if ($family === null) return null;
+		$prefix = Library_Regex_Callback::prefix($identity);
+		$base = $table ? 'preg_replace_callback_array' : 'preg_replace_callback';
+		return $prefix === '' && $family === 'scalar' ? $base : $base . '_' . $prefix . $family;
 	}
 }

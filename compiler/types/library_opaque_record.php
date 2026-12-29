@@ -32,6 +32,7 @@ final class Library_Opaque_Record
 		return $record;
 	}
 
+	/** Select the declared opaque owner from a result form admitted by the publishing module. */
 	public static function result(type_definition $type, ?string $owner, bool $runtime_2): ?ast_record_declaration
 	{
 		if ($type instanceof aggregate_result_type_definition && (in_array($type->family, ['result', 'result_or_false'], true)
@@ -54,6 +55,7 @@ final class Library_Opaque_Record
 			&& ($type->declaration->archive_owner === 'runtime-mysqli' || self::record($type, 'runtime-mysqli', true) !== null);
 	}
 
+	/** @return array{storage:string} Published opaque storage contract. */
 	public static function header(string $owner, string $name): array
 	{
 		return $owner === 'runtime-json-document' && $name === 'json_node' ? self::JSON_NODE_HEADER : ['storage'=>self::STORAGE];
@@ -77,7 +79,9 @@ final class Library_Opaque_Record
 		};
 	}
 
-	/** Reconstitute private storage with no published implementation type or members. */
+	/** Reconstitute private storage with no published implementation type or members.
+	 * @param array<string,mixed> $row Published opaque record interface.
+	 */
 	public static function read(string $module, string $name, array $row): ast_file_node
 	{
 		if ($row !== self::header($module, $name)) throw new \RuntimeException("Invalid Runtime 2 opaque record interface: $name");
@@ -93,6 +97,7 @@ final class Library_Opaque_Record
 		return $file;
 	}
 
+	/** @param ast_file_node[] $nominal Imported nominal declarations by record name. */
 	public static function installed_type(string $name, array $nominal): ?record_type_definition
 	{
 		$record = ($nominal[$name] ?? null)?->declaration_nodes[1] ?? null;
