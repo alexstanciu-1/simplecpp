@@ -1981,8 +1981,19 @@ failure and retry cases. Both installed manifests link FastCGI generation
 `f69bc5a981ea02a7c30f1d0ddcec86caae004998f1d9ddd1595855b108eeb4e3` and
 the default fields archive without application C++ or fallback. A rehashed
 descriptor with reordered request fields is denied. Restoring the selected
-descriptor recovers the build.
+descriptor recovers the build. The updated qualifier also passes against the
+stock SDK, where FastCGI is the only selected archive.
 [Installed FastCGI qualifier](../../../runtime_2/qualification/fcgi/check.py)
+
+The composed relocated packed SDK at compiler source `898d41ff8` also
+replays the 4,120-byte managed generic transport from a detached ordinary
+library. Its publication is
+`2ed1aa4ddae790bb9704ef55bce4334fea234ae0a647bf0bb15bfa36620ea186`.
+Debug and Release each pass 42 allocation denials with 31 prior-value
+observations and zero live acquisitions. The caller emits the 4,120-byte,
+8-byte-aligned physical descriptor and links the detached archive without
+application C++ or fallback.
+[Installed heap staging qualifier](../../../runtime_2/qualification/installed_generic_heap/check.py)
 
 The separate installed Numeric module fixture matches all 15 outcomes in
 both build modes on `8cb6efa3a`. The unchanged numeric capability fixture
