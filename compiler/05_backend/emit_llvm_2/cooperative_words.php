@@ -79,8 +79,18 @@ IR;
 			$text .= "  %output.slot = getelementptr $type, ptr %frame, i32 0, i32 $slot\n";
 			$text .= "  store ptr $output, ptr %output.slot\n";
 		}
+		// Owned staging is consumed only after frame allocation succeeds.
 		foreach ($s->inputs as $index => $mode) {
-			if (isset($plan->owned_text_inputs[$index])) {
+			$kind = $plan->owned_inputs[$index] ?? null;
+			if ($kind === 'shared') {
+				$slot = $plan->places["p$index"];
+				$text .= "  %capture.$index = getelementptr $type, ptr %frame, i32 0, i32 $slot\n"
+					. "  %owner.$index = load ptr, ptr %p$index\n"
+					. "  store ptr %owner.$index, ptr %capture.$index\n"
+					. "  store ptr null, ptr %p$index\n";
+				continue;
+			}
+			if ($kind === 'string') {
 				$slot = $plan->places["p$index"];
 				$ops = $this->text_ops();
 				$bytes = compact_buffer::bytes($this->text_key());
@@ -125,7 +135,7 @@ IR;
 			$text .= "  $output = load ptr, ptr %output.slot\n";
 		}
 		foreach ($this->function->signature->inputs as $index => $mode) {
-			if (!isset($this->function->task_frame->owned_text_inputs[$index])) $text .= "  %p$index = load i64, ptr %capture.$index\n";
+			if (!isset($this->function->task_frame->owned_inputs[$index])) $text .= "  %p$index = load i64, ptr %capture.$index\n";
 		}
 		return $text;
 	}
@@ -154,9 +164,13 @@ IR;
 			$cleanup .= "task.cleanup.$resume:\n" . $this->cleanup_actions($point['cleanup']) . "  br label %task.release\n";
 		}
 		$inputs = '';
-		foreach (array_reverse(array_keys($this->function->task_frame->owned_text_inputs)) as $index) {
-			$ops = $this->text_ops();
-			$inputs .= "  call void $ops.drop(ptr %p$index)\n";
+		foreach (array_reverse($this->function->task_frame->owned_inputs, true) as $index => $kind) {
+			if ($kind === 'shared') {
+				$inputs .= $this->reset_owner("%p$index", "%release.input.$index");
+			} else {
+				$ops = $this->text_ops();
+				$inputs .= "  call void $ops.drop(ptr %p$index)\n";
+			}
 		}
 		return $text . "  ]\ntask.invalid:\n  unreachable\n" . $cleanup
 			. "task.release:\n" . $inputs . "  %terminal = getelementptr $type, ptr %frame, i32 0, i32 2\n"
