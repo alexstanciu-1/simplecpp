@@ -33,11 +33,13 @@ final class lowered_cursor_contract
 	public private(set) ?cursor_snapshot_kind $private_snapshot;
 	/** The sole parameter owns a shared receiver from which traversal pins a collection field. */
 	public private(set) bool $borrowed_collection;
+	/** The sole parameter occupies canonical inline text storage in the direct frame. */
+	public private(set) bool $owned_text_capture;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
-		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false)
+		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false, bool $owned_text_capture = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -51,6 +53,7 @@ final class lowered_cursor_contract
 		$this->record_collection = $record_collection;
 		$this->private_snapshot = $private_snapshot;
 		$this->borrowed_collection = $borrowed_collection;
+		$this->owned_text_capture = $owned_text_capture;
 	}
 
 	/** METHODS */
@@ -124,10 +127,15 @@ final class lowered_cursor_frame_plan
 		if ($collection) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
 		$first_local = count($this->slots);
-		$words = $collection ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
-		$role = !$collection && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
-		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
-		$this->size = (count($this->slots) - 1) * 8;
+		if ($producer->contract->owned_text_capture) {
+			$this->slots[] = ['kind' => 'string', 'offset' => 8, 'role' => 'owned_text_capture'];
+			$this->size = 8 + lowered_slot_layout::TEXT_WORDS * 8;
+		} else {
+			$words = $collection ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
+			$role = !$collection && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
+			for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($first_local + $i - 1) * 8, 'role' => $role];
+			$this->size = (count($this->slots) - 1) * 8;
+		}
 		$this->cleanup = [];
 		foreach ($producer->locals as $slot => $local) {
 			$operation = $local instanceof generator_finalizer ? $local->operation : null;
@@ -1258,20 +1266,22 @@ final class lowered_generator
 		$captures = $this->contract->capture_types;
 		$local_word = !$captures && in_array($this->word_count(), [1, 2], true) && !$this->owner_count()
 			&& !$this->text_count() && !$this->has_handles();
-		if (($captures !== [] && $captures !== ['i64']) || $this->contract->key_type !== null
+		if (($captures !== [] && $captures !== ['i64'] && !$this->contract->owned_text_capture) || $this->contract->key_type !== null
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || ($this->word_count() && !$local_word)
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void) return false;
 			$operation = $local->operation;
-			if (!$operation->arguments) continue;
+			if (!$operation->arguments || $this->reads_scalar_capture($operation)) continue;
 			if (!$local_word || count($operation->arguments) !== 1 || !self::scalar_local_slot($operation->arguments[0] ?? null)
 				|| $operation->signature->inputs !== ['place'] || $operation->signature->parameter_types !== ['i64']) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
 			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume($captures === ['i64'])) continue;
+			if ($this->contract->owned_text_capture && $step instanceof generator_operation && $step->signature->void
+				&& (!$step->arguments || $this->reads_scalar_capture($step))) continue;
 			if ($local_word && (
 				self::scalar_local_word($step)
 				|| ($step instanceof generator_word_write && self::scalar_local_slot($step->slot) && self::scalar_local_word($step->value))
@@ -1287,6 +1297,14 @@ final class lowered_generator
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;
+	}
+
+	/** A helper may read the sole capture directly from its typed address. */
+	private function reads_scalar_capture(generator_operation $operation): bool
+	{
+		$capture = $this->contract->capture_type;
+		return in_array($capture, ['i64', 'string'], true) && $operation->arguments === [null]
+			&& $operation->signature->inputs === ['place'] && $operation->signature->parameter_types === [$capture];
 	}
 
 	/** Qualify prepared operations borrowing a checked collection snapshot or a pinned shared receiver. */
@@ -1466,7 +1484,7 @@ trait Lowered_Cursors
 			++$this->next_guard;
 			return $frame;
 		}
-		if ($contract->packed_captures() || $contract->owner_capture() !== null || $contract->capture_type === 'i64') {
+		if ($contract->packed_captures() || $contract->owner_capture() !== null || $contract->capture_type === 'i64' || $contract->owned_text_capture) {
 			$this->scoped(fn() => $this->open_ordered_cursor($call, $frame, $contract));
 		} elseif ($contract->capture_type === null) $this->function->instructions[] = new lowered_cursor_open($frame, null, $contract);
 		else $this->scoped(function () use ($call, $frame, $contract) {
@@ -1475,8 +1493,8 @@ trait Lowered_Cursors
 				'record_collection' => $contract->record_collection->hash === null
 					? $this->sequence_snapshot($argument->type_def(), $argument)
 					: $this->hash_snapshot($argument->type_def(), $contract->record_collection->hash, $argument),
-				'vector' => $call->arguments[0] instanceof ast_name_expression ? $this->pack($call->arguments[0]) : $this->scalar_collection_operand($call->arguments[0]),
 				'string' => $this->string_operand($call->arguments[0]),
+				'vector' => $call->arguments[0] instanceof ast_name_expression ? $this->pack($call->arguments[0]) : $this->scalar_collection_operand($call->arguments[0]),
 				'mixed', 'dynamic' => $this->box_operand($call->arguments[0]),
 				'hash' => $this->scalar_collection_operand($call->arguments[0]),
 				'record' => $this->cursor_record_snapshot($call->arguments[0]),

@@ -145,10 +145,12 @@ final class Lowering_Publication
 					if (generator_type_definition::produces($decl)) {
 						$type = $decl->return_type_def();
 						$capture = $decl->parameters[0] ?? null;
-						$scalar_frame = $unit->requirements->provides('scalar-generator') && $type->iteration_key_type() === null
-							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true)
-							&& ($capture === null || (count($decl->parameters) === 1 && $capture->mode === passing_mode::value
-								&& $capture->type_def() === type_int64::instance()));
+						$direct_frame = $unit->requirements->provides('scalar-generator') && $type->iteration_key_type() === null
+							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
+						$single_value = $capture !== null && count($decl->parameters) === 1 && $capture->mode === passing_mode::value;
+						$text_frame = $direct_frame && $single_value && $capture->type_def() === type_string::instance()
+							&& $unit->requirements->provides('canonical-string');
+						$scalar_frame = $direct_frame && ($capture === null || ($single_value && $capture->type_def() === type_int64::instance()));
 						$capture_type = $capture?->type_def();
 						$collection_frame = $unit->requirements->provides('scalar-generator') && count($decl->parameters) === 1
 							&& $capture->mode === passing_mode::value
@@ -162,7 +164,7 @@ final class Lowering_Publication
 						}
 						$borrowed_collection = $collection_frame && $capture_type instanceof shared_record_type_definition
 							&& $this->has_pinnable_collection_field($capture_type->payload, $decl);
-						$unit->requirements->require_at(($scalar_frame || $private_snapshot !== null || $borrowed_collection) ? 'scalar-generator' : 'generator', $decl);
+						$unit->requirements->require_at(($scalar_frame || $text_frame || $private_snapshot !== null || $borrowed_collection) ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
@@ -202,7 +204,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection);
+						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection, $text_frame);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;

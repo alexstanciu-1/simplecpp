@@ -27,23 +27,37 @@ trait Llvm2_Generators
 		$plan = $this->cursor_plan($producer);
 		if ((Llvm2_Target::facts()['scalar_cursor'] ?? null) !== [
 			'size' => 16, 'alignment' => 8, 'resume_offset' => 0, 'finalizer_offset' => 4, 'integer_capture_offset' => 8,
-		] || $plan->alignment !== 8 || $plan->size !== (count($plan->slots) - 1) * 8) {
+		] || $plan->alignment !== 8) {
 			throw new \LogicException('Unqualified scalar cursor layout');
 		}
+		$offset = 0;
+		$types = [];
 		foreach ($plan->slots as $index => $slot) {
 			$kind = match (true) {
 				$index < 2 => 'i32',
 				$index === 2 && $slot['role'] === 'owned_capture' => 'ptr',
+				$index === 2 && $slot['role'] === 'owned_text_capture' => 'string',
 				$index === 3 && $slot['role'] === 'iteration_pin' => 'ptr',
 				default => 'i64',
 			};
-			$offset = $index < 2 ? $index * 4 : ($index - 1) * 8;
 			if ($slot['kind'] !== $kind || $slot['offset'] !== $offset) throw new \LogicException('Invalid scalar cursor slot');
+			$types[] = $this->cursor_slot_type($kind);
+			$offset += match ($kind) {
+				'i32' => 4,
+				'string' => compact_buffer::bytes($this->text_key()),
+				default => 8,
+			};
 		}
-		$kinds = implode(', ', array_column($plan->slots, 'kind'));
+		if ($plan->size !== $offset) throw new \LogicException('Invalid scalar cursor frame size');
+		$kinds = implode(', ', $types);
 		$name = '%r2.cursor.frame.' . $producer;
 		$this->globals['cursor-frame:' . $producer] = "$name = type { $kinds }\n";
 		return $name;
+	}
+
+	private function cursor_slot_type(string $kind): string
+	{
+		return $kind === 'string' ? $this->buffer_type($this->text_key()) : $kind;
 	}
 
 	private function close_cursor(lowered_cursor_contract $contract, string $slot): string
@@ -158,7 +172,7 @@ IR;
 		}
 		if ($generator->contract->capture_type !== null) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
-			if (!$collection) $text .= "  %capture = load i64, ptr %input\n";
+			if ($generator->contract->capture_type === 'i64') $text .= "  %capture = load i64, ptr %input\n";
 		}
 		$first_local = $collection ? 3 : 2;
 		if ($generator->contract->borrowed_collection) {
@@ -467,18 +481,22 @@ IR;
 	/** Retire the capture after lexical drain. Clearing the slot makes later close harmless. */
 	private function cursor_capture_release(string $name): string
 	{
-		if ($this->cursor_plan($name)->slots[2]['role'] !== 'owned_capture') return '';
+		$role = $this->cursor_plan($name)->slots[2]['role'];
+		if ($role !== 'owned_capture' && $role !== 'owned_text_capture') return '';
 		$key = "cursor-retire:$name";
 		if (!isset($this->globals[$key])) {
 			$type = $this->cursor_frame($name);
-			$this->ownership();
+			if ($role === 'owned_text_capture') {
+				$ops = $this->text_ops();
+				$release = "  call void $ops.drop(ptr %slot)\n  call void $ops.init(ptr %slot)\n";
+			} else {
+				$this->ownership();
+				$release = "  %owner = load ptr, ptr %slot\n  store ptr null, ptr %slot\n  call void @release(ptr %owner)\n";
+			}
 			$this->globals[$key] = <<<IR
 define internal void @cursor_retire_$name(ptr %frame) {
   %slot = getelementptr $type, ptr %frame, i32 0, i32 2
-  %owner = load ptr, ptr %slot
-  store ptr null, ptr %slot
-  call void @release(ptr %owner)
-  ret void
+{$release}  ret void
 }
 
 IR;
