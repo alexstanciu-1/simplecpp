@@ -2792,9 +2792,13 @@ release inventories remain open.
   archive contract and any native bridge decision remain separate.
 - Close required capability and provider gaps against the preview matrix.
   The broader capability audit is still in progress. The checked sparse
-  receipt covers the source provider. Alpha approved the detached
-  `SparseProbe<int,int>` slice and read-only `vector<string>` worker segments.
-  Both await installed qualification.
+  receipt covers the source provider. The approved detached
+  `SparseProbe<int,int>` slice awaits joined source-free qualification.
+  The read-only `vector<string>` worker slice at `1317ca6fc` passed the
+  installed focused checker in Debug and Release with active and sleep
+  waits. It exercised overlapping borrows, independent worker-local copies,
+  partial startup retry, worker-copy and after-join allocation rollback,
+  and warm recovery matching a fresh build. The worker archive was unchanged.
 - Attach exact installed evidence to all required rows in the
   [support evidence index](runtime_2_support_evidence.md). Hosted Wide
   smoke passes. Clean-host dependency discovery and deployment remain open.
