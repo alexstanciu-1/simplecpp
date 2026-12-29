@@ -199,8 +199,9 @@ trait Scalar_Calls
 				} else {
 					$providers = [];
 					foreach ($plan->value_projections() as $name => [$i, $projection]) {
-						$providers[] = $projection === generic_projection::buffer
-							? $this->buffer_layout($target->descriptor_type($plan, $i)) : $name;
+						$providers[] = in_array($projection, [generic_projection::buffer, generic_projection::inline_buffer], true)
+							? $this->buffer_layout($target->descriptor_type($plan, $i), $projection === generic_projection::inline_buffer)
+							: ($projection === generic_projection::inline_codec ? $this->buffer_codec($target->descriptor_type($plan, $i)) : $name);
 					}
 				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);

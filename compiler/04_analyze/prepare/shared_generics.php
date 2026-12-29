@@ -15,6 +15,8 @@ enum generic_projection
 	case storage;
 	case stride;
 	case buffer;
+	case inline_buffer;
+	case inline_codec;
 	case transfer;
 	case initialize;
 
@@ -54,11 +56,11 @@ final class shared_generic_plan
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
-		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [])
+		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false)
 	{
 		$this->link_name = $name;
 		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & -8;
-		if ($buffer) $this->uses['buffer'] = true;
+		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
 		if ($insert) $this->uses['insert'] = true;
@@ -169,7 +171,12 @@ final class shared_generic_plan
 		// Projected calls already rebound every child layout through its own call edge.
 		// A transitive use says nothing about the caller's result binder.
 		if ($this->record) return $this->record->providers;
-		$layouts = isset($this->uses['buffer']) ? ['layout' . $this->result => [$this->result, generic_projection::buffer]] : [];
+		$layouts = [];
+		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = [$this->result, generic_projection::buffer];
+		if (isset($this->uses['inline-buffer'])) {
+			$layouts['inline_layout' . $this->result] = [$this->result, generic_projection::inline_buffer];
+			$layouts['inline_codec' . $this->result] = [$this->result, generic_projection::inline_codec];
+		}
 		return $layouts + $this->value_arguments();
 	}
 

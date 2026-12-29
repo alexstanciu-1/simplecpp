@@ -590,6 +590,8 @@ final class scalar_signature
 				|| Element_Provider::composed_record($type)
 				? 'buffer_' . compact_buffer::slot($type) : null,
 			generic_projection::buffer => 'buffer_' . compact_buffer::slot($type),
+			generic_projection::inline_buffer => 'buffer_' . ($type === type_nullable_string::instance() ? 'shared' : compact_buffer::slot($type)),
+			generic_projection::inline_codec => $type === type_nullable_string::instance() ? 'inline_codec_text' : null,
 			generic_projection::stride => 'element_' . $this->element_storage($type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'

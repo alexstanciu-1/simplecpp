@@ -21,7 +21,7 @@ final class compact_buffer
 	/** The owner key includes counter policy. The range provider depends on T alone. */
 	public static function owner(buffer_type_definition $type, ?string $element = null): string
 	{
-		$element ??= self::slot($type->element_type);
+		$element = Physical_Storage::compact_nullable_text($type) ? 'shared' : ($element ?? self::slot($type->element_type));
 		$prefix = $type->wide ? 'wide_' : '';
 		if (!$type->inline) return $prefix . $element;
 		$size = $type->storage_bound();
@@ -472,7 +472,7 @@ trait Lowered_Sequences
 			$base = $this->sequence_source($e->receiver);
 			$slot = $this->function->temporary_place('sequence');
 			$index = $this->value($e->arguments[0]);
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($e->type_def()));
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($e->type_def(), $e->receiver->type_def()->inline > 0));
 			$this->sequence_op(sequence_action::select, $e->receiver->type_def(), $base, $slot, $index);
 			$copy = $this->function->place('sequence');
 			$this->sequence_op(sequence_action::copy, $e->type_def(), $copy, $slot);
@@ -931,7 +931,7 @@ trait Lowered_Sequences
 		if ($type instanceof buffer_type_definition && $this->function->signature->shared) {
 			$slot = $this->locals[spl_object_id($local)] = $this->function->place('sequence');
 			$slot->bind_policy($type->wide, $type->inline);
-			$this->function->forwarded_storage[$slot->name] = $this->buffer_layout($type->element_type);
+			$this->function->forwarded_storage[$slot->name] = $this->buffer_layout($type->element_type, $type->inline > 0);
 			$this->function->instructions[] = new lowered_owner_construct($slot);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
 			++$this->next_guard;

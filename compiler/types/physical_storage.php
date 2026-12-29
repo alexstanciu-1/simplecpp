@@ -26,7 +26,7 @@ final class Physical_Storage
 	{
 		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
 		if (!$type->inline) return $header->size();
-		$layout = $this->element($type->element_type);
+		$layout = self::compact_nullable_text($type) ? [8, 8] : $this->element($type->element_type);
 		if (!$layout) return 0;
 		[$stride, $alignment] = $layout;
 		if ($stride > intdiv(Generic_Capabilities::FRAME_BYTES, $type->inline)) return Generic_Capabilities::FRAME_BYTES + 1;
@@ -120,6 +120,13 @@ final class Physical_Storage
 	}
 
 	/** STATIC METHODS */
+	/** The inline intrinsic can use a retained cell without changing standalone nullable text. */
+	public static function compact_nullable_text(buffer_type_definition $type): bool
+	{
+		return Generic_Policy::projected_locals() && $type->inline > 0
+			&& $type->element_type === type_nullable_string::instance();
+	}
+
 	/** Scalar and inline integer record arms share a word-aligned payload after the tag.
 	 * @return array{int,int}|null
 	 */

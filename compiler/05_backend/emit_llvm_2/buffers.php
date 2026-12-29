@@ -391,6 +391,32 @@ IR;
 	/** Consume the ordered capacity and live-slot checks chosen by ordinary lowering. */
 	private function leaf(collection_leaf $step, string $id): string
 	{
+		$layout = $step->buffer;
+		if ($layout !== null && str_starts_with($layout, 'inline_layout')) {
+			$codec = 'inline_codec' . substr($layout, strlen('inline_layout'));
+			if (($this->function->signature->shared?->projections()[$codec][1] ?? null) !== generic_projection::inline_codec) {
+				throw new \LogicException("Missing inline buffer codec $codec");
+			}
+			if ($step->op === 'read_inline_buffer') return $this->read_projected_inline_buffer($step, $id, $layout, $codec);
+			if ($step->op === 'append' || $step->op === 'replace') {
+				$label = substr($id, 1);
+				$projection = "%$layout";
+				$compact = "$id.compact";
+				$ops = $this->buffer_ops(null, $step->receiver);
+				return "  $id.compact.text = icmp ne ptr %$codec, null\n"
+					. "  br i1 $id.compact.text, label %$label.encode, label %$label.direct\n$label.encode:\n"
+					. $this->compact_text_buffer_access($step, $compact, $this->view($step->receiver, $compact, $projection),
+						$ops, $projection, 0, self::operand($step->index), "%$codec")
+					. "  br label %$label.end\n$label.direct:\n"
+					. $this->ordinary_buffer_leaf($step, "$id.direct")
+					. "  br label %$label.end\n$label.end:\n";
+			}
+		}
+		return $this->ordinary_buffer_leaf($step, $id);
+	}
+
+	private function ordinary_buffer_leaf(collection_leaf $step, string $id): string
+	{
 		$p = $step->receiver;
 		$d = $this->projection($p, $step->buffer, in_array($step->op, ['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_map', 'buffer_list'], true));
 		$ctx = $d ? "ptr $d, " : '';
@@ -428,6 +454,10 @@ IR;
 					. "  $id.bytes = mul nuw i64 $id.tail, $width\n  $id.from = getelementptr i8, ptr $id.to, i64 $width\n"
 					. "  call void @llvm.memmove.p0.p0.i64(ptr $id.to, ptr $id.from, i64 $id.bytes, i1 false)\n"
 					. "  call void $ops.publish({$ctx}ptr %$p->name, i64 $id.next)\n";
+			case 'append_compact_text':
+			case 'replace_compact_text':
+			case 'read_compact_text':
+				return $this->compact_text_buffer_access($step, $id, $v, $ops, $d, $stride, $i);
 			case 'construct_repeated':
 				$repeat = $this->repeat_suffix($ops, $d !== null, $lifetime, $stride);
 				return $v . "  $id.room = sub nuw i64 $id.cap, $id.size\n  $id.valid = icmp ule i64 $i, $id.room\n"
@@ -485,5 +515,113 @@ IR;
 				return "  call void $ops.drop({$ctx}ptr %$p->name)\n";
 		}
 		throw new \RuntimeException("runtime_2 unsupported dense operation $step->op");
+	}
+
+	/** A concrete compact buffer projection binds verified value conversions. */
+	private function compact_text_codec(): string
+	{
+		$name = '@inline.buffer.text.codec';
+		if (isset($this->globals[$name])) return $name;
+		$this->globals[$name] = "$name = private constant {ptr,ptr} {ptr $name.pack, ptr $name.unpack}\n";
+		$nullable = $this->nullable_ops('nullable_string');
+		$payload = $this->buffer_ops($this->text_key());
+		$this->ownership();
+		$fail = static fn(string $status): string => "  ret i64 $status\n";
+		$pack = $this->text_call('compact_buffer_text_pack', ['%staged', '%value'], fail: $fail);
+		$unpack = $this->text_call('compact_buffer_text_unpack', ['%out', '%slot'], fail: $fail);
+		$this->globals["$name.methods"] = <<<IR
+define internal i64 $name.pack(ptr %slot, ptr %value, i1 %replace) {
+entry:
+  %staged = alloca ptr, align 8
+  store ptr null, ptr %staged
+  %present = call i1 $nullable.present(ptr %value)
+  br i1 %present, label %encode, label %commit
+encode:
+$pack  br label %commit
+commit:
+  %incoming = load ptr, ptr %staged
+  br i1 %replace, label %update, label %fresh
+update:
+  %prior = load ptr, ptr %slot
+  store ptr %incoming, ptr %slot
+  call void @release(ptr %prior)
+  ret i64 0
+fresh:
+  store ptr %incoming, ptr %slot
+  ret i64 0
+}
+define internal i64 $name.unpack(ptr %out, ptr %slot) {
+entry:
+  %cell = load ptr, ptr %slot
+  %present = icmp ne ptr %cell, null
+  br i1 %present, label %decode, label %absent
+decode:
+  call void $payload.init(ptr %out)
+$unpack  ret i64 0
+absent:
+  call void $nullable.init(ptr %out)
+  ret i64 0
+}
+
+IR;
+		return $name;
+	}
+
+	/** Translate at the value boundary. Range operations already own shared slots. */
+	private function compact_text_buffer_access(collection_leaf $step, string $id, string $view, string $ops,
+		?string $descriptor, int $stride, string $index, ?string $codec = null): string
+	{
+		$context = $descriptor ? "ptr $descriptor, " : '';
+		if ($step->op === 'read_compact_text') {
+			$temporary = self::operand($step->slot);
+			$output = self::operand($step->output);
+			$nullable = $this->nullable_ops('nullable_string');
+			$unpack = $this->compact_text_codec() . '.unpack';
+			return $view . self::address("$id.slot", "$id.data", $index, $descriptor, $stride)
+				. $this->sparse_status("$id.state", "call i64 $unpack(ptr $temporary, ptr $id.slot)")
+				. "  call void $nullable.move(ptr $output, ptr $temporary)\n";
+		}
+		$append = $step->op === 'append_compact_text' || $step->op === 'append';
+		$position = $append ? "$id.size" : $index;
+		$length = $append ? "$id.cap" : "$id.size";
+		$input = self::operand($step->input);
+		$replace = $append ? 'false' : 'true';
+		$load = $codec === null ? '' : "  $id.pack = load ptr, ptr $codec\n";
+		$pack = $codec === null ? $this->compact_text_codec() . '.pack' : "$id.pack";
+		return $view . "  $id.valid = icmp ult i64 $position, $length\n"
+			. $this->checked("$id.valid", $append ? 'buffer_full' : 'buffer_index_out_of_range')
+			. self::address("$id.slot", "$id.data", $position, $descriptor, $stride) . $load
+			. $this->sparse_status("$id.state", "call i64 $pack(ptr $id.slot, ptr $input, i1 $replace)")
+			. ($append ? "  $id.next = add nuw i64 $id.size, 1\n  call void $ops.publish({$context}ptr %{$step->receiver->name}, i64 $id.next)\n" : '');
+	}
+
+	/** A shared caller can bind either a direct element or a compact text slot. */
+	private function read_projected_inline_buffer(collection_leaf $step, string $id, string $layout, string $codec): string
+	{
+		$label = substr($id, 1);
+		$index = self::operand($step->index);
+		$output = self::operand($step->output);
+		$staged = isset($this->function->staged_storage[$step->output->name]);
+		$scratch = $staged ? $this->scratch_storage() : null;
+		$failure = self::diagnostic('allocation_failed');
+		$text = $this->view($step->receiver, $id, "%$layout")
+			. "  $id.valid = icmp ult i64 $index, $id.size\n"
+			. $this->checked("$id.valid", 'buffer_index_out_of_range')
+			. self::address("$id.slot", "$id.data", $index, "%$layout", 0);
+		if ($scratch !== null) $text .= $this->acquire_scratch($output, $scratch);
+		return $text . "  $id.compact.text = icmp ne ptr %$codec, null\n"
+			. "  br i1 $id.compact.text, label %$label.decode, label %$label.direct\n$label.decode:\n"
+			. "  $id.decode.field = getelementptr {ptr,ptr}, ptr %$codec, i32 0, i32 1\n"
+			. "  $id.unpack = load ptr, ptr $id.decode.field\n"
+			. "  $id.decoded = call i64 $id.unpack(ptr $output, ptr $id.slot)\n"
+			. "  br label %$label.checked\n$label.direct:\n"
+			. self::callback($step->stride, "$id.direct", 'acquire')
+			. "  $id.copied = call i1 $id.direct.fn(ptr %{$step->stride}, ptr $output, ptr $id.slot, i64 1)\n"
+			. "  $id.copy.state = select i1 $id.copied, i64 0, i64 $failure\n"
+			. "  br label %$label.checked\n$label.checked:\n"
+			. "  $id.state = phi i64 [$id.decoded, %$label.decode], [$id.copy.state, %$label.direct]\n"
+			. "  $id.ok = icmp eq i64 $id.state, 0\n  br i1 $id.ok, label %$label.done, label %$label.fail\n$label.fail:\n"
+			. ($scratch !== null ? "  call void $scratch.release(ptr $output, i1 $output.stack)\n" : '')
+			. $this->propagate("$id.state") . "$label.done:\n";
 	}
 }

@@ -242,7 +242,11 @@ trait Lowered_Field_Places
 			elseif (($kind === generic_projection::buffer) && $plan->record?->is_sparse($slot)) {
 				$providers[] = 'layout' . $slot;
 			}
-			elseif ($kind === generic_projection::buffer) $providers[] = $this->buffer_layout(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
+			elseif (in_array($kind, [generic_projection::buffer, generic_projection::inline_buffer], true))
+				$providers[] = $this->buffer_layout(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind),
+					$kind === generic_projection::inline_buffer);
+			elseif ($kind === generic_projection::inline_codec)
+				$providers[] = $this->buffer_codec(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
 			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
 			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
 			else $providers[] = isset($types[$slot]) ? $this->descriptor_for($types[$slot]) : "d$slot";

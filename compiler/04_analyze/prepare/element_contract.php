@@ -197,7 +197,7 @@ final class Element_Contract
 			if ($this->record && $call->runtime_binding()?->is_reference(0)) $this->record->write_receiver();
 			if (in_array($call->name, ['capacity', 'initialized_count'], true)) {
 				if (!$receiver->inline) return !$args;
-				if ($this->record) return !$args && $this->record->require_buffer($receiver->element_type, $this->binders);
+				if ($this->record) return !$args && $this->record->require_buffer($receiver->element_type, $this->binders, Generic_Policy::projected_locals());
 				$this->buffer_layout = true;
 				return !$args;
 			}
@@ -207,7 +207,8 @@ final class Element_Contract
 			}
 			if (Generic_Policy::compact_buffers()) {
 				if ($this->record) {
-					if (!$this->record->require_buffer($receiver->element_type, $this->binders)) return false;
+					if (!$this->record->require_buffer($receiver->element_type, $this->binders,
+						Generic_Policy::projected_locals() && $receiver->inline > 0)) return false;
 				} else $this->buffer_layout = true;
 			}
 			if ($call->name === 'clear' || $call->name === 'reset') return !$args;
@@ -960,7 +961,8 @@ final class Element_Contract
 		if (!shared_generic_plan::fits($this->slots)) return null;
 		$plan = new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
 			relay_slots: $this->relay_slots, snapshots: $this->collection ? 0 : $this->slots, edges: $this->edges, cost: $this->cost,
-			buffer: $this->buffer_layout, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
+			buffer: $this->buffer_layout, inline_buffer: Generic_Policy::projected_locals()
+				&& $this->collection instanceof buffer_type_definition && $this->collection->inline > 0, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
 			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, insert: $this->insertion, replacement: $this->replacement, writes: $writes, destinations: $destinations, key_snapshot: $this->key_snapshot,

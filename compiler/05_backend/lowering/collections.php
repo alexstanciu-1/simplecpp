@@ -220,7 +220,7 @@ trait Lowered_Collections
 		$profile = $source->root()->type_availability->collection_projections[$type->application->origin->standard_family];
 		$field = $type->declaration->fields[$profile['values']];
 		$buffer = $field->type_def();
-		if (!$owner) return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index, $buffer->element_type);
+		if (!$owner) return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index, $buffer->element_type, $buffer->inline > 0);
 		$values = $this->function->field($owner, $field->short_name);
 		$kind = $this->sequence_type($buffer);
 		$slot = $this->function->temporary_place($buffer->element_type instanceof buffer_type_definition ? 'sequence' : $kind);

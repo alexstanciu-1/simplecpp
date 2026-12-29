@@ -365,9 +365,9 @@ trait Lowered_Elements
 	}
 
 	/** Check the live prefix before taking the address for a copy or a prepared loop borrow. */
-	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type): scalar_place
+	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type, bool $inline = false): scalar_place
 	{
-		$layout = $this->buffer_layout($type);
+		$layout = $this->buffer_layout($type, $inline);
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
 		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
@@ -394,8 +394,16 @@ trait Lowered_Elements
 			$base = $this->reference($value->receiver);
 			$policy = $value->receiver->type_def();
 			$base->bind_policy($policy->wide, $policy->inline);
-			$slot = $this->checked_buffer_slot($base, $this->value($value->arguments[0]), $value->type_def());
-			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
+			$type = $value->type_def();
+			$index = $this->value($value->arguments[0]);
+			$layout = $this->buffer_layout($type, $policy->inline > 0);
+			if ($layout !== null && str_starts_with($layout, 'inline_layout')) {
+				$this->function->instructions[] = new collection_leaf('read_inline_buffer', $base, $index,
+					output: $to, stride: $this->element_descriptor($type), buffer: $layout);
+			} else {
+				$slot = $this->checked_buffer_slot($base, $index, $type, $policy->inline > 0);
+				$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($type));
+			}
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
 			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
 		} elseif ($this->function->signature->shared?->record) {

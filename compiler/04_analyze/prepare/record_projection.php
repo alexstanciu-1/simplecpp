@@ -208,11 +208,13 @@ final class record_projection
 	}
 
 	/** Growth and destruction need the layout even without a T operand. @param list<type_definition> $binders */
-	public function require_buffer(type_definition $element, array $binders): bool
+	public function require_buffer(type_definition $element, array $binders, bool $inline = false): bool
 	{
 		$index = self::position($element, $binders);
 		if ($index === null) return false;
-		$this->providers["layout$index"] = [$index, generic_projection::buffer];
+		$prefix = $inline ? "inline_layout" : "layout";
+		$this->providers[$prefix . $index] = [$index, $inline ? generic_projection::inline_buffer : generic_projection::buffer];
+		if ($inline) $this->providers["inline_codec$index"] = [$index, generic_projection::inline_codec];
 		return true;
 	}
 
@@ -365,7 +367,7 @@ final class record_projection
 				if ($parent === 'result' ? !isset($this->providers['init']) : !isset($this->temporaries[$parent])) return false;
 				continue;
 			}
-			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
+			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
 			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
 			elseif (isset($edge->unbound[$slot])) return false;
 			elseif (is_int($slot) || isset($edge->arguments[$slot])) $slot = $edge->arguments[$slot] ?? null;
@@ -375,12 +377,17 @@ final class record_projection
 				$this->providers["transfer$slot"] = [$slot, $kind];
 				continue;
 			}
-			if ($kind === generic_projection::buffer) {
-				if ($child->record?->is_sparse($slot)) {
+			if ($kind === generic_projection::inline_codec) {
+				$this->providers["inline_codec$slot"] = [$slot, $kind];
+				continue;
+			}
+			if ($kind === generic_projection::buffer || $kind === generic_projection::inline_buffer) {
+				if ($kind === generic_projection::buffer && $child->record?->is_sparse($slot)) {
 					if (!$edge->same_receiver || !$this->is_sparse($slot)) return false;
 					$this->sparse[$slot] += $child->record->sparse[$slot];
 				}
-				$this->providers["layout$slot"] = [$slot, $kind];
+				$prefix = $kind === generic_projection::inline_buffer ? "inline_layout" : "layout";
+				$this->providers[$prefix . $slot] = [$slot, $kind];
 				continue;
 			}
 			if ($kind === generic_projection::stride) {
@@ -414,7 +421,7 @@ final class record_projection
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
-			} elseif (!Element_Provider::projected($type, isset($this->providers["layout$slot"]))) return false;
+			} elseif (!Element_Provider::projected($type, (isset($this->providers["layout$slot"]) || isset($this->providers["inline_layout$slot"])))) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
