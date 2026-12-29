@@ -322,6 +322,33 @@ after checking the archive bytes, profile, compiler, authored inputs and
 release notices. Run the installed replay against
 `$run/installed/Core SDK/simplecpp` and `$run/installed/Wide SDK/simplecpp`.
 
+### Replay the frozen support matrix on dev002
+
+Use the reviewed Preview corpus and H03 Preview tree with their independently
+recorded hashes. The hosted suites need an X display and the local Curl,
+MariaDB and FastCGI prerequisites. Use fresh directories for the ordinary
+report and both instrumented companions. Keep the clean default CTest
+run at `ctest --preset default -j24`.
+
+```bash
+evidence="$run/installed-evidence"
+mkdir "$evidence"
+xvfb-run -a -s '-screen 0 1280x720x24 -nolisten tcp' bash -c \
+  'exec python3 -B "$@" --display "$DISPLAY"' bash "$q/support_replay.py" \
+  "$evidence/full-support" --revision "$product" \
+  --core "$run/installed/Core SDK/simplecpp" --wide "$run/installed/Wide SDK/simplecpp" \
+  --composition-jobs 24 --sanitize --timeout 1200 \
+  --service curl --service mysqli --service fcgi \
+  --p01-reference "$preview_corpus" --p01-reference-sha256 "$preview_corpus_sha256" \
+  --h03-preview "$h03_preview" --h03-preview-sha256 "$h03_preview_sha256" \
+  --e01-lifecycle-work "$evidence/e01-lifecycle" --e06-sanitizer-work "$evidence/e06-sanitizer"
+```
+
+Keep the final sealed report, both companion receipts, and the observation
+and command logs. The matched benchmark preflight consumes the full
+passing support report together with the default, installed and frontend
+gate records.
+
 ### E01 installed provider, edit, and allocation evidence
 
 Use an exact Core/Wide stage pair from the selected product commit. To qualify
