@@ -369,6 +369,17 @@ uses the corresponding single-row rules. The boxed result is staged
 before assignment and cleared on an engine error. A pattern-order miss
 has declared empty columns when capture modifiers are set.
 
+The two-argument status path now also publishes on stock. It counts with
+the common repeated matcher and never builds capture rows or resolves group
+names. Installed Debug and Release match native for zero hits, empty-match
+retry and UTF advancement, embedded NUL, invalid patterns and UTF, and a
+late engine failure after a hit. The stock package now selects
+`990f31c175ff891a3f85022981b1743b19be68289355952900b742f611fc6d20`.
+The earlier stock package still loads at
+`65c9b47354272ac92406ab60b049955829fa4855e6dfd543d4dadffe33db29eb`.
+The boxed capture replay passed at
+`87ba9209b5bab351cf6e761c87bf85d5b8b5218118e17427ff15cf907cad85ab`.
+
 ## Remaining preview rows
 
 | Area | Remaining work |

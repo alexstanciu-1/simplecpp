@@ -380,11 +380,18 @@ def verify_fixed_order_matches(stage, work, pin, metadata, config):
             for profile in ('debug', 'release'):
                 build(stage, app, profile, pin, exports)
 
-    status = work / 'preg_match_status'
+    for operation in ('preg_without_output', 'preg_all_without_output'):
+        if 'regex\\' + operation in metadata['functions']:
+            verify_match_status(stage, work, pin, metadata, config, operation)
+
+
+def verify_match_status(stage, work, pin, metadata, config, operation):
+    name = 'preg_match_all_status' if operation == 'preg_all_without_output' else 'preg_match_status'
+    status = work / name
     status.mkdir()
     (status / 'module.json').write_text(json.dumps(config))
-    (status / 'main.phs').write_bytes((HERE / 'preg_match_status.phs').read_bytes())
-    row = metadata['functions']['regex\\preg_without_output']
+    (status / 'main.phs').write_bytes((HERE / (name + '.phs')).read_bytes())
+    row = metadata['functions']['regex\\' + operation]
     assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
     assert row['parameters'] == [{'name': name, 'mode': 'readonly_reference', 'type': 'string'}
                                  for name in ('pattern', 'subject')], row

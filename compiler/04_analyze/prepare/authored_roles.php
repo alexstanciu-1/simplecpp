@@ -1187,7 +1187,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256, 259, 263], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178, 184, 190, 196, 205, 223, 256, 257, 259, 263], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1360,8 +1360,10 @@ final class Authored_Roles
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
 			$services[] = library_value::BOXED_SERVICE;
 		}
-		if ($count >= 263) {
+		if ($count === 257 || $count >= 263) {
 			$expected['preg_match_all'][0] = [2=>'preg_all_without_output'] + $expected['preg_match_all'][0];
+		}
+		if ($count >= 263) {
 			$expected['preg_match_all_boxed'] = [[3=>'preg_all_boxed', 4=>'preg_all_boxed_flags', 5=>'preg_all_boxed_from'],
 				[$text, $text, library_value::mixed_box->canonical(true), $word, $word],
 				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];

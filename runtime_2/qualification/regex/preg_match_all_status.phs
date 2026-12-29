@@ -1,0 +1,19 @@
+$n = 0;
+take($n, $ok) = preg_match_all("/(?<named>a)(b)?/", "a ab a");
+if (!$ok || $n !== 3) {return 1;}
+take($n, $ok) = preg_match_all("/a/", "z");
+if (!$ok || $n !== 0) {return 2;}
+take($n, $ok) = preg_match_all("/(?<mark>(?:|é))/u", "ñé");
+if (!$ok || $n !== 4) {return 3;}
+if (is_success(preg_match_all("/[/", "bad"))) {return 4;}
+$invalid = "a";
+$invalid[0] = (byte)255;
+if (is_success(preg_match_all("/./u", $invalid))) {return 5;}
+$binary = "axa";
+$binary[1] = (byte)0;
+take($n, $ok) = preg_match_all("/./", $binary);
+if (!$ok || $n !== 3) {return 6;}
+$limit_pattern = "/(*LIMIT_MATCH=100)(*NO_AUTO_POSSESS)(*NO_START_OPT)(a|(b+)+$)/";
+if (is_success(preg_match_all($limit_pattern, "abbbbbbbbbbbbbbbbbbbbbbbbbb!"))) {return 7;}
+echo "verified";
+return 0;

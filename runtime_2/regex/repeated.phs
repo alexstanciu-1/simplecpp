@@ -34,6 +34,30 @@ function next_repeated(const string &$subject, int $size, int $code, int $data, 
     return "";
 }
 
+export function preg_all_without_output(const string &$pattern, const string &$subject): result_or_false<int> {
+    $size = strlen($subject);
+    $offset = 0;
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+
+    $retry = 0;
+    $status = 0;
+    $hits = 0;
+    try {
+        for (;;) {
+            $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $retry, $status);
+            if ($status !== 0) {return false_sentinel;}
+            if (strlen($pairs) === 0) {break;}
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    return $hits;
+}
+
 function initialize_declared_columns(int $code, vector<vector<string>> &$columns): bool {
     $groups = \regex_pcre2_repeat_capture_count($code);
     if ($groups < 0) {return false;}
