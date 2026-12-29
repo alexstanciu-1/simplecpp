@@ -1440,8 +1440,19 @@ completed scratch prefix with member-only cleanup. The replacement and
 range-copy replays passed in installed Debug and Release with seven and
 eleven allocation denials per mode, respectively. All denials left zero
 live blocks. The last range failure preserves the previous destination and
-matches native without the extra scratch destructor. The forward hash value
-descriptor remains under review.
+matches native without the extra scratch destructor.
+
+On `a9d19a13c`, the verified forward hash value descriptor supplies a guarded
+discard companion for unpublished snapshots. The same row's published
+lifetimes retire in insertion order. The existing physical descriptor width
+and collection source generation are unchanged. The joined Debug and Release
+executables match all 401 bytes of the unchanged native vector and hash
+fixture. The worker's 70 sanitizer-backed allocation denials leave zero
+live blocks, and insertion and overwrite preserve prior entries and order.
+The older SDK denies the new detached archive on its single missing service,
+then the current SDK recovers. Whole-hash replacement still has two late
+failure paths with extra authored retirement of unpublished staged members.
+[Optional record collection evidence](../runtime_2_optional_record_collection_lifetime.md)
 
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
@@ -1524,6 +1535,22 @@ still stops at `var_dump`. Its seven other cases match native in a scratch
 copy with the two dump calls removed.
 [Class-owned Result witness](../../../runtime_2/qualification/class_owned_result/check.py) ·
 [Portable diagnostic output boundary](../runtime_2_diagnostic_output.md)
+
+On `6b2ba93fd`, binary64 power uses the qualified math companion for real and
+integer exponents, retaining integral parity beyond 2⁵³. Negative powers of
+either signed zero preserve the prior destination through the checked
+`division_by_zero` failure. The detached archive passes the installed direct
+link and replay in both modes. Integer-only power still links with libc
+alone. The target ABI and packed package pins reproduced.
+[Numeric power qualifier](../../../runtime_2/qualification/numeric_transport/power_check.py)
+
+On `c8cdd6012`, the application reporter presents the preview
+`sequence_index_out_of_range` diagnostic for public string byte bounds
+failures while retaining the installed provider's existing tagged status
+and pin. The unchanged R01 unwind fixture now agrees in all five modes.
+Direct read and rebind-during-write checks agree with native, including
+skipped language catches, ordered finally effects and preserved bytes.
+[Installed R01 qualifier](../../../runtime_2/qualification/r01_fixtures.py)
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
