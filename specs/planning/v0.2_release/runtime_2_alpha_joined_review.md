@@ -1377,6 +1377,17 @@ sanitized replay denied all eight allocations per mode with zero live
 blocks. Failure of either append preserved the caller's prior destination.
 [Concatenation qualifier](../../../runtime_2/qualification/boxed_concat/check.py)
 
+On `b5e366b71`, explicit `mixed` and `dynamic` casts use common lowering to
+build fresh tables from prepared record fields and dense collection
+projections. PHP, Simple C++ and JavaScript callers matched native on the
+focused cast paths in Debug and Release. Cross-unit schema errors preserved
+the previous build and restored on a valid edit. Each installed mode passed
+29 allocation denials with zero live blocks under sanitizers. Nine mixed
+and nine dynamic cast failures per mode reached and preserved the prior
+destination. The focused replay isolates the separate boxed interface
+dispatch and indexed record copy and write lifetime work.
+[Record cast qualifier](../../../runtime_2/qualification/boxed_json/record_export_check.py)
+
 The worker's focused Wide replay qualified Curl on `bd69feaff` and MySQLi
 on `c2959f534` using relocated installed SDKs in Debug and Release. Curl
 covered typed options, boxed options, counted file data and header history.
