@@ -2420,6 +2420,33 @@ bind lifetime and presence, and retained `bind_param` slot reassignment,
 repeated capture, failure and release. Separate WSL worker lanes own the
 implementations and focused checks.
 
+
+The MySQLi side of the batch is composed at `c666455ef`.
+
+| MySQLi build | Publication | Archive |
+| --- | --- | --- |
+| `561260ef3` baseline | `3ccb9736cca0d184e8072aada2a4766cb6ffd9dc11d56d1e4abc1530f0c36650` | `62c75f2624127c117a5b18449df8c75961b4146b209d56c93a91438d8dd0e3cd` |
+| `c666455ef` | `3c5c61781635720b0aa9db48940aafb917b74ca52175df6ebe283d77eaf9a288` | `27d488928d7bad53cbc815de07339073752cf804668627af27a6a154422e3b59` |
+
+All 80 defined C symbol names and kinds match, as does the published
+interface apart from the archive inventory. Immediate typed binds use
+evaluated scalar or counted text inputs. Immediate boxed binds capture one
+evaluated packed table for synchronous execution. Retained descriptors hold
+caller slot addresses and reproject current scalar bits and text or boxed
+payload on each execution capture. The ASan and UBSan host observer passed
+three NULL, empty and embedded-NUL read projections, five successful binding
+cases and five invalid code or kind rejections on each provider.
+
+The isolated private-socket MariaDB and Connector/C checks passed eight
+ordinary fixtures and five injected failures in each installed build mode,
+including attempted invalid capture, prior unread row preservation, retry,
+and exact descriptor and capture release. The joined relocated SDK matches
+the published seven-branch MySQLi fixture in both modes. The composition
+fixture also passes with pre-change filesystem and each MySQLi generation.
+It checks unsigned filename order, retained counted byte delivery after slot
+reassignment, and present-empty versus SQL NULL on a private Unix socket.
+[Filesystem and MySQLi composition qualifier](../../../runtime_2/qualification/filesystem_mysqli/check.py)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
