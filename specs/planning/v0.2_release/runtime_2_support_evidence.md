@@ -1,0 +1,95 @@
+# Runtime 2 evidence for the published R03 and R04 rows
+
+Doc Status: planning
+
+This index attaches evidence to [support_v02.tsv](support_v02.tsv) at joined
+`3038b78c232d94bce22050ea78b14adf0e47b0c2`. The table hash is
+`e70cd7a0862c4438b1ecb1042a11e889c7a6bcf9257816da4405f8cdceed35d5`.
+The historical C++ and LLVM 1 comparisons are recorded in [R03](r03_results.md)
+and [R04](r04_results.md). Runtime 2 adds an installed LLVM 2 observation to a
+row. The published support and the native reference claims stay in the table.
+
+The focused launcher runs used the corrected relocated Core and Wide workflow
+copies with the exact compiler preflight from `3038b78c2`. The package catalogs
+are the explicit packed boxed and cooperative stages from the
+[joined replay](runtime_2_alpha_joined_review.md#fresh-selected-core-and-wide-sdks).
+Core is `ec778c313aff097bd1e17fead46da32deaabc28abd37a6cce45836096292f9d3`
+and Wide is `b7d417ee4e33add6ed4580f0040da24ac0b5c6c5f452f37c6950e8c63e86626b`.
+The corrected R05 workflow finished on both copies. Previous focused passes
+below keep the pins in their linked reports.
+
+| Row | Installed witness and scope | Remaining release evidence |
+| --- | --- | --- |
+| G01 | The original [arity client](../../../compiler/tests/compiler_capabilities/release/arity.phs) and [declarations](../../../compiler/tests/compiler_capabilities/release/arity_records.phs) ran on Core Debug and Release. Both printed `last\|payload\|false\|7\|fifth\|last` with verified LLVM manifests and the selected fields archive. The runnable Debug path is [replay.py](../../../runtime_2/qualification/replay.py) with `release.arity`. | Replay the declaration field reorder, deletion, and restoration from [the arity driver](../../../compiler/tests/compiler_capabilities/release/arity.py) through ordinary retained and fresh Runtime 2 builds. |
+| G02 | Core `scpp check` rejected the same arity driver's duplicate `Packet<A,B,C,C>`, three and five arguments, and bare four-parameter `Packet`. All four returned source-located diagnostics and empty stdout. | Wire those edits into the retained workflow, including the late constraint and identity controls in the shared arity fixture. |
+| G03 | Existing [generic launcher replay](../../../runtime_2/qualification/replay.py) with the original Wide manifests passed `module.unified_generics`, `module.unified_records`, and `module.unified_composition` in Debug at this checkpoint. The [detached relay](../../../runtime_2/qualification/installed_generic_exports.py) also checks selected generic calls and managed destinations in both builds. | Attach the generated call, method, inference, permutation, destination and sharing counts from [composition.py](../../../compiler/tests/compiler_capabilities/release/composition.py) to an installed Runtime 2 runner. The three grouped successes do not imply the old projection count. |
+| G04 | [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) checks the real Core Integer capability denial, retains the warm product, and checks conflicting library generations independently. [Element diagnostics](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) supply the reference missing-Element and unsupported-operation sources. | Replay the Wide invalid-promise cases from the [composition catalogue](../../../compiler/tests/compiler_capabilities/unified_composition/matrix.php) with their intended diagnostics and positive neighboring cases. |
+| G05 | [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) passed on the relocated Core package with source libraries, detached leaf and relay, checked Integer admission, managed Element copies, exact generation selection and conflict recovery in both builds. | Attach that report and the matching [preview physical export](../../../compiler/tests/compiler_capabilities/release/physical.py) report to a frozen release run. The two compiler families have independent archive identities. |
+| E01 | [Standalone boxed Element](../../../runtime_2/qualification/boxed_json/element_check.py) and [detached generic Element](../../../runtime_2/qualification/boxed_json/generic_element_check.py) exercise the packed SDK. [Generic exports](../../../runtime_2/qualification/installed_generic_exports.py) exercises nullable owner copies, vector delivery, and text-keyed hash values. | The complete Core copy, range, list and map family from [Element eligibility](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py) still needs a single installed report, including unboxed fixed and managed providers. |
+| E02 | Core `scpp check` on the existing Element driver's `struct Token {public int $id;}` and `buffer<unique<Token>>`, `vector<unique<Token>>`, and `hash<unique<Token>,int>` rejected all three with `Element requires Copyable`. These are preparation denials. | Retain the three source diagnostics in the installed report. |
+| E03 | Core rejects `$n int16=3;` without the numeric import and accepts it with the import. A parameter `const json_document &$handle` or `const json_pull_reader &$handle` is unknown in Core and in Wide without an import. Both are admitted with the Wide JSON import. The probes only check declarations. [Numeric execution control](../../../runtime_2/qualification/numeric_transport/check.py). | Retain the Core and Wide import pairs and their different numeric and JSON diagnostic wording. The Core JSON catalog lacks the Wide document and pull-reader companions. |
+| E04 | Core `$slots buffer<byte,2043>; echo $slots->capacity();` prints `2043`; the same declared capacity at 2044 fails with `Inline buffer exceeds local storage budget`. [Preview budget sources and edits](../../../compiler/tests/compiler_capabilities/element_eligibility/run.py). | Add the adjacent width, nested storage, and edited field footprint cases to the installed report. The byte pair verifies one physical boundary. |
+| E05 | The original grouped [unified records](../../../compiler/tests/compiler_capabilities/unified_records/module.json) replay passed on Wide, and prior [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py) and [synchronous checked sparse traversal](../../../runtime_2/qualification/sparse/check_synchronous.py) qualify ownership, aliasing and bounds. Sparse uses its explicit verified source receipt. | Attach the Core nested Element plus HashKey/access witnesses at the same candidate. The existing sparse proof covers a qualified integer-pair provider and does not establish detached sparse or arbitrary layouts. |
+| E06 | [Detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) gives a retained leaf plus relay with managed returns and rollback. [Installed generic exports](../../../runtime_2/qualification/installed_generic_exports.py) gives nullable Exception and text-hash ownership. The [physical fixture](../../../compiler/tests/compiler_capabilities/release/physical.py) defines the wider forwarding and temporary-lifetime reference. | Attach the remaining physical fresh temporary, bounded scratch and access cases against the staged Core ABI. Keep the existing narrower readonly nullable-hash control distinct from the by-value native matches. |
+| H01 | [R01 fixtures](../../../runtime_2/qualification/r01_fixtures.py) covers six exact checked carrier/unwind oracles and 37 nullable-place traces in both installed builds. [Numeric transport](../../../runtime_2/qualification/numeric_transport/check.py) covers the exact narrow/opaque cases. | Attach the remaining operator, peer and checked write cases from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). |
+| H02 | The same [installed carrier and place replay](../../../runtime_2/qualification/r01_fixtures.py), [indexed record replacement](../../../runtime_2/qualification/record_vector_copy/replacement_check.py), and [detached generic Elements](../../../runtime_2/qualification/boxed_json/generic_element_check.py) cover cross-unit effects, aliasing, staged assignment and cleanup. | Attach the remaining global/record/owner cases and generated destination/alias states from the [horizontal source oracle](../../../compiler/tests/compiler_capabilities/release/horizontal.php). |
+| H03 | [Installed managed async](../../../runtime_2/qualification/authored_scheduler/check_installed.py) and [wait cancellation](../../../runtime_2/qualification/authored_scheduler/check_wait_modes.py) supply the 8 managed and 6 heap `result<string>` source modes replayed on staged Core with measured real waits. [Checked sparse traversal](../../../runtime_2/qualification/sparse/check_synchronous.py) and [worker batch](../../../runtime_2/qualification/workers_threaded/check_batch.py) separately qualify checked iteration and sleep/active worker admission and recovery. | Add same-profile Wide ordinary selection, generator abandonment/finally and transfer oracles from [horizontal.py](../../../compiler/tests/compiler_capabilities/release/horizontal.py). The worker qualifier activates a separate provider on a private SDK copy. |
+| H04 | The installed generic, Element and arity negatives above establish the corresponding diagnostic subsets. [Result diagnostics](../../../runtime_2/qualification/result_diagnostics/check.py) is an execution oracle and does not count as an invalid declaration test. | Extract and run the 18 source-denial expectations assembled by [horizontal.php](../../../compiler/tests/compiler_capabilities/release/horizontal.php) on Wide. Require the exact restricted declaration/context diagnostic and no executable. |
+| H05 | The original `cross-flavor` witness from [cross_source.py](../../../compiler/tests/compiler_capabilities/standard_collections/cross_source.py) ran on Wide Debug and Release and returned `11:1:0`. The C++-flavor `library.cpp` used an ordinary vector value/default and lowered to verified LLVM IR. The R05 standalone C++-flavor fixture also passed. | Attach the original mixed-source manifest and native reference outputs with exact SDK pins. Evidence covers the published subset. |
+| H06 | The same exact witness exercises the JS-flavor `table.js` hash parameter/default and PHP caller. The R05 standalone JS fixture also passed. | Attach the same mixed-source observation with the JS source unit and its LLVM digest recorded separately. |
+| H07 | The same exact witness exercises Python-flavor `read.py` with a typed vector parameter and PHP caller. The R05 standalone Python fixture also passed. | Attach the same mixed-source observation with the Python source unit and its LLVM digest recorded separately. |
+| P01 | The [Wide smoke](../../../runtime_2/qualification/wide_selection/check.py) selects all twelve modules and companions, runs the regex callback and actually initializes GTK/WebKit. The boxed case calls JSON and query. [Core frozen](../../../runtime_2/qualification/core_frozen/check.py), [query](../../../runtime_2/qualification/query/check.py), and the [Wide queue note](runtime_2_r05_wide_queue.md) give additional installed module composition and recovery evidence. | Build a Runtime 2 report for the offline module integration corpus from [R03](r03_results.md) and attach hosted runs independently. Import census and desktop smoke do not execute every published operation. |
+
+G06 stays deferred and P02 experimental. Neither is a witness requirement.
+
+## Replaying individual rows
+
+From the exact source checkout, `q=runtime_2/qualification`. Use a new work
+path per run. These targeted commands use a supplied relocated SDK and retain
+the original manifests. `replay.py` records observations and requires inspection
+of `report.jsonl` for unexpected failures. The period in a selector is escaped
+for a literal match.
+
+```bash
+python3 -B "$q/replay.py" freeze "$WORK/release.jsonl"
+python3 -B "$q/replay.py" run "$WORK/release.jsonl" "$CORE" "$WORK/arity" \
+  --launcher --select '^release\.arity$'
+python3 -B "$q/replay.py" freeze "$WORK/generics.jsonl" --generics
+python3 -B "$q/replay.py" run "$WORK/generics.jsonl" "$WIDE" "$WORK/grouped" \
+  --launcher --select '^module\.(unified_generics|unified_records|unified_composition)$'
+python3 -B "$q/installed_generic_exports.py" "$CORE" "$WORK/exports"
+```
+
+The new local probes and manifests for the arity, Element denial, bound, and
+cross-flavor cases are indexed by
+`/tmp/scpp-row-witnesses-3038/witness.log`. Both cross-flavor builds and both
+arity builds verified the emitted LLVM file digests, selected fields archive
+`57d32da9c34c998e8abe0f63d54b8971fb81f557ad51d72c7509ee1e3d09485e`,
+and empty native inputs, bindings and fallback adapters.
+
+## Offline and hosted evidence
+
+- Run and diagnostic compilation, detached/provider integrity, fields,
+  generic lifetimes, and LLVM manifest audits need no external live service.
+  Cooperative and thread probes need local clocks, libc and a permitted
+  Linux process/thread environment. Native comparisons use separate preview
+  compiler/runtime artifacts. The Wide stage still needs its host libraries
+  to publish modules even when the particular application is offline.
+- P01 local service evidence can use a temporary file for Curl, a local
+  process/Unix endpoint, a private MariaDB socket and a private FastCGI
+  listener. The [MySQLi retained-mode fixture](../../../runtime_2/qualification/mysqli/frozen_capture_switch_check.py)
+  and [FastCGI qualifier](../../../runtime_2/qualification/fcgi/check.py)
+  assert live behavior separately. Deployment and production datasets
+  are outside these tests.
+- UI/Webview require GTK and WebKit development/runtime discovery and an
+  accessible display. The joined hosted replay used WSL qualification
+  dependencies and Xvfb. The ordinary clean-host installation and display
+  path remain separate evidence.
+
+The preview [reliability driver](../../../compiler/tests/compiler_capabilities/release/reliability.py)
+reads `build/clang/standard-sdk/selection.json` and assumes the preview
+module inventory and both preview backends. A complete Runtime 2 report
+needs a stage-aware driver for the 19 runnable and diagnostic rows, with
+profile and artifact hashes, named native references, explicit hosted skips,
+and retained/incremental and sanitizer records. No full matrices were used
+for this index.
