@@ -35,6 +35,9 @@ jobs:
   apple-tools:
     uses: ./.github/workflows/mp-apple-tools.yml
   evidence:
+    permissions:
+      contents: read
+      actions: read
     if: always()
     needs: [linux, linux-wide, linux-parity, linux-tools, linux-cross, linux-target,
             linux-android, desktop-android, windows, apple, apple-tools]
@@ -55,3 +58,14 @@ jobs:
             echo 'Windows 11, WSL2, dev002 and distribution review require separate evidence at this revision.'
           } >> "$GITHUB_STEP_SUMMARY"
           jq -e 'length == 11 and all(.[]; .result == "success")' <<< "$RESULTS"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: runtime_2/qualification/platform
+      - name: Verify the exact commit, runner and required steps of every matrix job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" |
+            python3 -B runtime_2/qualification/platform/check_replay.py "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
