@@ -1029,6 +1029,9 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_nullsafe_member
 				&& $statement->value->operand instanceof ast_call_expression) {
 				$this->discard_nullsafe_call($statement->value);
+			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_update_expression
+				&& $statement->value->update instanceof ast_index_update) {
+				$this->coalescing_index_update($statement->value->update, consume: false);
 			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_await_expression) {
 				$operand = $this->awaited_operand($statement->value);
 				$this->scoped(fn() => $this->call($operand));

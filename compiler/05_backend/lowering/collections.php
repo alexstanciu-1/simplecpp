@@ -285,6 +285,59 @@ trait Lowered_Collections
 		$this->emit_bound_call($store, $signature, null, $select(), null, null, [$key, $item]);
 	}
 
+	/** A coalescing update owns one parent and saved key through insertion and the postfix store. */
+	private function coalescing_index_update(ast_index_update $update, bool $consume): int|string
+	{
+		$write = $update->coalescing_write;
+		$entry = $write->target;
+		$receiver = $entry->receiver;
+		$store = $write->store_call;
+		$result = $consume ? $this->function->place() : null;
+		$this->begin_flow();
+		$this->scoped(function () use ($update, $write, $entry, $receiver, $store, $result) {
+			if ($store !== null || $receiver instanceof ast_index_expression) {
+				$select = $store !== null ? $this->collection_destination($receiver)
+					: $this->nested_collection_selector($receiver, $write->prepared_root);
+				$key = $this->hash_key($entry->index);
+				$owner = $select();
+			} else {
+				$owner = $this->collection_place($receiver);
+				$key = $this->hash_key($entry->index);
+			}
+			$absent = $this->label('initialize_counter');
+			$done = $this->label('counter_updated');
+			$find = function (?lowered_label $missing = null) use ($owner, $entry, $key, $store): scalar_place {
+				if ($store !== null) return $this->provider_slot($owner, $entry, $key, $missing);
+				if ($missing !== null) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$owner, $key]), $missing);
+				$slot = $this->function->temporary_place('i64');
+				$this->function->instructions[] = new lowered_hash_slot($owner, $key, $slot);
+				return $slot;
+			};
+			$step = function (scalar_place $destination) use ($update, $entry, $result) {
+				$old = $this->update_slot($update, $destination, $entry->type_def());
+				if ($result !== null) $this->function->store($result, $old);
+			};
+			$this->scoped(fn() => $step($find($absent)));
+			$this->jump($done);
+			$this->function->instructions[] = $absent;
+			$this->scoped(function () use ($write, $entry, $owner, $key, $store, $find, $step) {
+				if ($store !== null) {
+					$signature = $this->published_direct_signature($store);
+					$args = $this->arguments($store, $signature, true, saved: [$key]);
+					$this->emit_bound_call($store, $signature, null, $owner, null, null, $args);
+				} else {
+					$value = $this->word_operand($entry->type_def(), $write->value, $write->conversion());
+					$this->function->define(scalar_opcode::hash_set, [$owner, $key, $value]);
+				}
+				// Insertion may relocate the leaf storage. Select it with the original key.
+				$step($find());
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
+		return $result !== null ? $this->function->load($result) : 0;
+	}
+
 	/** Stabilize the receiver before evaluating the index, then observe the current header. */
 	private function vector_address(ast_expression $source, ?vector_storage_kind $kind): scalar_place
 	{

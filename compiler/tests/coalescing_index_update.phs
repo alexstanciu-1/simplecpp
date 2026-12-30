@@ -1,0 +1,11 @@
+function country(int &$trace):string { $trace = $trace*10+1; return "US"; }
+function status(int &$trace, string $key):string { $trace = $trace*10+2; return $key; }
+$statistics hash<hash<int,string>,string> = ["US" => ["ready" => 7]];
+function zero():int { return 0; }
+$divisor=zero();
+$trace=0;
+$first = ($statistics[country($trace)][status($trace,"ready")] ??= 1 % $divisor)++;
+$second = ($statistics[country($trace)][status($trace,"waiting")] ??= 0)++;
+($statistics[country($trace)][status($trace,"waiting")] ??= 0)++;
+echo $first,":",$second,":",$statistics["US"]["ready"],":",$statistics["US"]["waiting"],":",$trace;
+return 8;

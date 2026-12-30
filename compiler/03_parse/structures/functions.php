@@ -72,7 +72,7 @@ final class ast_await_expression extends ast_discardable_expression
 	}
 }
 
-/** Discard an awaited call or a nullsafe invocation at a statement boundary. */
+/** Discard the result of an admitted effectful expression at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
 	public private(set) ast_discardable_expression $value;

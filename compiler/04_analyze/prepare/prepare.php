@@ -380,40 +380,7 @@ final class Preparation
 				if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
 			}
 			elseif ($statement instanceof ast_index_compound) {
-				$receiver = $statement->target->receiver;
-				$prepared_root = $this->prepare_index_mutation($statement);
-				$collection = $receiver->member_type();
-				if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
-					&& (!inline_box_type_definition::has_private_materialized()
-						|| ($statement->operator === binary_operator::coalesce && $source->flavor !== flavor::php)
-						|| !$this->inline_box_write_place($receiver, $prepared_root))) {
-					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table compounds require qualified local or instance-field storage');
-				}
-				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
-					&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
-					$root = $prepared_root ?? $receiver;
-					if ($root instanceof ast_field_expression && ast_index_expression::collection_storage_root($root) !== null) {
-						if ($root !== $receiver) $this->check_indexed_field_owner($root);
-						$this->retain_member_place($root);
-					} elseif (!($root instanceof ast_name_expression && $root->local_binding() instanceof ast_local_declaration)) {
-						throw new diagnostic($source, $root->byte_start(), 'Indexed coalescing assignment requires a local or writable instance field');
-					}
-					$element = $statement->target->type_def();
-					if (!$statement->store_call) $this->collection_element($statement->value, $element, null);
-					$statement->prepare_conditional_store($element);
-					if ($root instanceof ast_name_expression) $this->latest_writes[$root->local_binding()->storage_id()] = null;
-				} else {
-					if (!$statement->store_call && !($receiver->member_type() instanceof indexed_mutation_type)) {
-						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
-					}
-					if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
-						throw new diagnostic($source, $receiver->byte_start(), 'Indexed coalescing assignment requires a conditional store');
-					}
-					$this->value($statement->value);
-					$this->retain_member_place($receiver);
-					$statement->prepare_storage_compound($statement->target->type_def());
-				}
-				$statement->prepared_root = $prepared_root;
+				$this->prepare_index_compound($statement);
 			}
 			elseif ($statement instanceof ast_index_assignment) {
 				$binding = null;
@@ -1690,6 +1657,46 @@ final class Preparation
 		}
 	}
 
+	/** Prepare a conditional or eager indexed write through its existing collection route. */
+	private function prepare_index_compound(ast_index_compound $statement): void
+	{
+		$source = $statement->source();
+		$receiver = $statement->target->receiver;
+		$prepared_root = $this->prepare_index_mutation($statement);
+		$collection = $receiver->member_type();
+		if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
+			&& (!inline_box_type_definition::has_private_materialized()
+				|| ($statement->operator === binary_operator::coalesce && $source->flavor !== flavor::php)
+				|| !$this->inline_box_write_place($receiver, $prepared_root))) {
+			throw new diagnostic($source, $statement->byte_start(), 'Private boxed table compounds require qualified local or instance-field storage');
+		}
+		if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
+			&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
+			$root = $prepared_root ?? $receiver;
+			if ($root instanceof ast_field_expression && ast_index_expression::collection_storage_root($root) !== null) {
+				if ($root !== $receiver) $this->check_indexed_field_owner($root);
+				$this->retain_member_place($root);
+			} elseif (!($root instanceof ast_name_expression && $root->local_binding() instanceof ast_local_declaration)) {
+				throw new diagnostic($source, $root->byte_start(), 'Indexed coalescing assignment requires a local or writable instance field');
+			}
+			$element = $statement->target->type_def();
+			if (!$statement->store_call) $this->collection_element($statement->value, $element, null);
+			$statement->prepare_conditional_store($element);
+			if ($root instanceof ast_name_expression) $this->latest_writes[$root->local_binding()->storage_id()] = null;
+		} else {
+			if (!$statement->store_call && !($receiver->member_type() instanceof indexed_mutation_type)) {
+				throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
+			}
+			if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
+				throw new diagnostic($source, $receiver->byte_start(), 'Indexed coalescing assignment requires a conditional store');
+			}
+			$this->value($statement->value);
+			$this->retain_member_place($receiver);
+			$statement->prepare_storage_compound($statement->target->type_def());
+		}
+		$statement->prepared_root = $prepared_root;
+	}
+
 	/** A mutation through a value-copy row requires a path back to writable storage. */
 	private function prepare_index_mutation(ast_index_compound|ast_index_update $statement): ?ast_storage_root
 	{
@@ -2261,6 +2268,29 @@ final class Preparation
 		return $local;
 	}
 
+	/** Both branches must provide the same scoped hash counter destination to the update. */
+	private function prepare_coalescing_index_update(ast_index_update $update, ast_index_compound $write): void
+	{
+		$before = $this->suspension_count;
+		$this->prepare_index_compound($write);
+		$receiver = $write->target->receiver;
+		$type = $receiver->member_type();
+		$projection = self::structural_collection($type, $receiver);
+		$native = $type instanceof hash_type_definition
+			&& ($type->key_type === type_int64::instance() || $type->key_type === type_string::instance());
+		$provider = $write->store_call !== null && $write->target->position_probe !== null && $projection?->keys !== null;
+		$root = $write->prepared_root ?? ast_index_expression::collection_storage_root($receiver);
+		if ($write->target->type_def() !== type_int64::instance() || (!$native && !$provider)
+			|| ($native && $receiver instanceof ast_index_expression && $write->prepared_root === null)
+			|| $root?->member_borrow !== null || $receiver->member_borrow !== null) {
+			throw new diagnostic($update->source(), $update->byte_start(), 'Writable indexed ??= requires a mutable hash of integer counters');
+		}
+		if ($before !== $this->suspension_count || !self::inert_reader_operand($write->value)) {
+			throw new diagnostic($write->source(), $write->byte_start(), 'Cannot prove the hash destination survives the ??= fallback');
+		}
+		$update->require_update_type($write->target->type_def());
+	}
+
 	/** A conditional write may be skipped, so it cannot publish a latest-value proof. */
 	private function record_assignment(ast_local_binding $local, ?ast_assignment_statement $write): void
 	{
@@ -2275,6 +2305,10 @@ final class Preparation
 	private function write(ast_storage_write $statement, bool $consumes_result = false): void
 	{
 		if ($statement instanceof ast_index_update) {
+			if ($statement->coalescing_write !== null) {
+				$this->prepare_coalescing_index_update($statement, $statement->coalescing_write);
+				return;
+			}
 			$root = $this->prepare_index_mutation($statement);
 			$receiver = $statement->target->receiver;
 			if ($receiver->member_type() instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()

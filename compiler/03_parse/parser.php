@@ -604,6 +604,9 @@ final class Parser
 		}
 		if ($this->expression_statement_start()) {
 			$value = $this->primary(field_target: true);
+			if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
+				return new ast_discard_statement($value, $this->statement_end(token_kind::semicolon));
+			}
 			if ($this->cursor->is(token_kind::lbracket) || $this->computed_member_start()) return $this->indexed_write($value);
 			if ($value instanceof ast_called_type_name || $value instanceof ast_qualified_data
 				|| ($value instanceof ast_field_expression && $this->cursor->tokens->source->flavor !== flavor::python)) return $this->property_write($value);
@@ -2702,6 +2705,18 @@ final class Parser
 			$python = $c->tokens->source->flavor === flavor::python;
 			if ($python && $c->is(token_kind::rparen)) return new ast_tuple_expression($start, $c->take(token_kind::rparen, ')') + 1);
 			$value = $this->value(argument_operand: $argument_operand);
+			if ($c->tokens->source->flavor === flavor::php && $value instanceof ast_index_expression
+				&& $this->compound_operator() === binary_operator::coalesce) {
+				$this->check_write_receiver($value);
+				$c->take($c->tokens->tokens[$c->position()]->kind, '??=');
+				$fallback = $this->assignment_value();
+				$write = new ast_index_compound($value, $fallback, binary_operator::coalesce, $c->take(token_kind::rparen, ') after ??=') + 1);
+				if (!$c->is(token_kind::increment) && !$c->is(token_kind::decrement)) {
+					throw new diagnostic($c->tokens->source, $c->offset(), 'Grouped indexed ??= requires a postfix update');
+				}
+				$operator = $this->take_update_operator();
+				return new ast_update_expression(new ast_index_update($start, $c->position(), $write, $operator, true));
+			}
 			if (!$python && $value instanceof ast_field_expression && ($operator = $this->compound_operator()) !== null && !$operator->lazy()) {
 				$this->check_write_receiver($value);
 				$write = $this->property_compound($value, $operator, null);

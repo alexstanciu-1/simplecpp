@@ -283,7 +283,10 @@ final class Compilation_Inspection
 		}
 		if ($value instanceof ast_update_expression) {
 			$row->field('kind', $value->update->postfix ? 'postfix_update' : 'prefix_update');
-			$row->field('id', $value->update->local_def()->storage_id());
+			if ($value->update instanceof ast_index_update) {
+				$row->field('target', self::value($value->update->target));
+				$row->field('fallback', self::value($value->update->coalescing_write->value));
+			} else $row->field('id', $value->update->local_def()->storage_id());
 			$row->field('operator', $value->update->operator->name);
 		}
 		if ($value instanceof ast_property_write_expression) {

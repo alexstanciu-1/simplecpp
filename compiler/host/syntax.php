@@ -181,6 +181,11 @@ final class Syntax_Inspection
 		}
 		if ($expression instanceof ast_update_expression) {
 			$update = $expression->update;
+			if ($update instanceof ast_index_update) {
+				return new inspection_writer(['kind' => 'postfix_update', 'target' => self::expression($update->target),
+					'fallback' => self::expression($update->coalescing_write->value),
+					'operator' => $update->operator->name, 'span' => self::span($expression)->fields]);
+			}
 			$name_position = $update->postfix ? $update->start : $update->start + 1;
 			return new inspection_writer(['kind' => $update->postfix ? 'postfix_update' : 'prefix_update',
 				'name' => self::name($update, $update->name, $name_position)->fields,

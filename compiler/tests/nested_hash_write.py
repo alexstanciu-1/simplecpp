@@ -75,5 +75,16 @@ with TemporaryDirectory(prefix='nested-hash-write-') as tmp:
     case = sys.argv[1]
     if case in ('php', 'cpp', 'js'):
         mixed_path(Path(tmp), case)
+    elif case == 'coalescing_update':
+        source = Path(__file__).with_name('coalescing_index_update.phs').read_text()
+        helper = 'function zero():int { return 0; }'
+        main = source.replace(helper, '')
+        expected = b'7:0:8:2:121212'
+        revisions(Path(tmp), 'php', {'main': main, 'api': helper}, [
+            (None, None, expected),
+            ('api', None, 'Unknown function'),
+            ('api', helper, expected),
+            ('main', main.replace('??= 0)++', '??= zero())++', 1),
+             'Cannot prove the hash destination survives the ??= fallback')])
     else:
         checked_keys(Path(tmp), case)

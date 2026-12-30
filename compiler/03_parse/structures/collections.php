@@ -449,12 +449,16 @@ final class ast_index_update extends ast_update_statement
 	/** Native owning indexed target; receiver and key are evaluated once. */
 	public private(set) ast_index_expression $target;
 
+	/** A grouped conditional write owns the target when the update consumes its destination. */
+	public private(set) ?ast_index_compound $coalescing_write;
+
 	/** $start/$end: token positions including the update operator and statement delimiter. */
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression $target,
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression|ast_index_compound $target,
 		update_operator $operator, bool $postfix)
 	{
 		parent::__construct($start, $end, '', $operator, $postfix);
-		$this->target = $target;
+		$this->coalescing_write = $target instanceof ast_index_compound ? $target : null;
+		$this->target = $this->coalescing_write?->target ?? $target;
 		$target->attach($this, observe: true);
 	}
 }

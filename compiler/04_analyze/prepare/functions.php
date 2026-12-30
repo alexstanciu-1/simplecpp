@@ -142,6 +142,13 @@ final class Function_Preparation
 			foreach ($value->args as $argument) self::expression($argument);
 			return;
 		}
+		if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
+			$write = $value->update->coalescing_write;
+			$write->reset_preparation();
+			self::expression($write->target);
+			self::expression($write->value);
+			return;
+		}
 		if ($value instanceof ast_property_write_expression) {
 			$value->write->reset_preparation();
 			self::expression($value->write->target);
