@@ -469,7 +469,8 @@ final class Function_Preparation
 					&& inline_box_type_definition::has_private_packed_history();
 				if ($declaration->is_async && ($parameter->mode !== passing_mode::value
 					|| (!$parameter_type->supports_async_parameter() && !$cooperative_collection && !$cooperative_record && !$cooperative_box))) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: '
+						. $parameter->type_reference->spelling() . ' for parameter ' . $parameter->name());
 				}
 				if ($cooperative_task
 					&& ((!$cooperative_collection && !$cooperative_record && !$cooperative_box

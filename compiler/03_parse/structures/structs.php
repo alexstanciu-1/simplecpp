@@ -698,6 +698,13 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		$this->call_borrow = false;
 	}
 
+	/** Use the written declaration when available, including generic arguments. */
+	public function diagnostic_field(): string
+	{
+		$type = $this->field_record?->field($this->field)?->type_reference->spelling();
+		return $this->field . ($type === null ? '' : ' of type ' . $type);
+	}
+
 	/** Anchor an unknown member at its written identifier; synthetic projections retain their source point. */
 	public function unknown_field(type_definition $type): diagnostic
 	{

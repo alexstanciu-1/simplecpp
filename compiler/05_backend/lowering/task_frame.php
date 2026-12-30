@@ -3,6 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Internal failure indexed by the original storage order, before frame packing. */
+final class missing_task_slot extends \RuntimeException
+{
+	public function __construct(public private(set) int $index, string $type)
+	{
+		parent::__construct("No typed async frame slot for $type");
+	}
+}
+
 /** Fixed storage and lexical retirement for the private direct word task. */
 final class lowered_task_frame_plan
 {
@@ -102,7 +111,7 @@ final class lowered_task_frame_plan
 				$construction_slots[$initial->name] = lowered_slot_layout::cooperative_record($fields);
 			}
 		}
-		foreach ($body->places as $place) {
+		foreach ($body->places as $place_index => $place) {
 			$record = $body->layouts[$place->type] ?? null;
 			if ($record?->checked_result_service === 'authored-result-nullable-int') {
 				$payload = $body->layouts['ir_nullable_int64'] ?? null;
@@ -161,7 +170,7 @@ final class lowered_task_frame_plan
 				'string' => 'text',
 				'nullable_string' => 'nullable_text',
 				'ir_bool_text', 'result_int64', 'result_string' => $place->type,
-				default => throw new \RuntimeException("Private direct task has no typed frame slot for $place->type"),
+				default => throw new missing_task_slot($place_index, $place->type),
 			};
 			$role = match ($place->type) {
 				'pending' => 'pending_failure',

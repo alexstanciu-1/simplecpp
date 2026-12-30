@@ -41,6 +41,11 @@ These are release targets. The default preset publishes the authored SDK. The R0
 4. **Distribution (R08).** Qualify clean installation and upgrades on each
    approved platform, then review dependency manifests, notices, checksums and
    release automation.
+5. **Compiler diagnostics.** Keep cooperative async support limited in v0.2.
+   Document [known SDK limitations](../../../runtime_2/README.md#cooperative-async-limitations)
+   and improve diagnostics without adding support for new operations.
+   The [seven-case replay](../v02_diagnostics_hotfix_handoff.md#focused-replay)
+   covers the installed cooperative SDK.
 
 The published Alpha baseline is Linux x86-64. WSL2 development and staging
 provide preliminary evidence for the Linux build. The WSL2 installation and

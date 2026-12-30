@@ -92,7 +92,7 @@ async function write():void { $item unique<Item> = new Item(); $item->label = aw
         for example in examples:
             (unsupported / 'main.phs').write_text(example + '\n')
             denial = run(launcher, 'build', unsupported, *flags, expected=1)
-            assert not denial.stdout and b'Private direct task await requires a standalone delivery' in denial.stderr, denial
+            assert not denial.stdout and b'This compiler version does not support an awaited value assigned directly to' in denial.stderr, denial
         print(profile, 'full frozen fixture, five lifetime controls, four host wait failures and two outside-shape denials',
               pin.strip(), archive.stem)
 
