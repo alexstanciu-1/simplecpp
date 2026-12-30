@@ -9,14 +9,25 @@ steps with check_replay.py before reporting a pass.
 
 ## Joined replay
 
-Attempt 1 passed 24 jobs before the first runner cancellation. These
+Attempt 1 passed 28 of 30 jobs. These
 include eight Android x86-64 emulator runs across API 33 and 35, four
 from Windows and macOS builds and four from Linux Core and Wide builds.
 Windows Server checks supplement Windows 11.
 [The staged Apple job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412609097)
 and [Apple mobile job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412609336)
-never acquired hosted ARM64 runners. Retry the incomplete jobs at the
-same SHA after the run finishes.
+never acquired hosted ARM64 runners. The aggregate failed as expected.
+Attempt 2 requeued both missing jobs on the same SHA.
+
+## macOS ARM64
+
+The [frozen package job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412608925)
+passed 31 independent checks per mode in Debug and Release, including
+WebView attachment, live FastCGI and live MariaDB. Detached iPhone
+packages, Android packages, notice capture and the selector archive
+passed. The Invoice provider took 19.81 seconds initially, 5.62 unchanged,
+6.35 edited and 5.03 restored in this run. The offline trial masked
+Homebrew and outgoing IP connections on the producer. A separate clean
+consumer remains open.
 
 ## Supplemental iOS minimum
 
@@ -33,8 +44,14 @@ at eb2d46ed with the root default CMake presets and 24 jobs. The
 separate installed replay uses fresh Core and Wide stages.
 The default-suite log SHA-256 is `88e17f9128f226b79124934c6ad7347ad75f5b48d39c586576f5de84f0c8057c`.
 
-G01 through G04 passed, including 10,116 G03 and 116 G04 compositions.
-The final report must also establish sanitizer coverage and unchanged stages.
+The installed replay passed all 19 selected support rows with fresh Core
+and Wide stages, Debug and Release, 24 composition jobs, no composition
+filters and sanitizers enabled. G03 completed 10,116 cases and G04 completed
+116. P01 passed. Both E01 and E06 passed after their lifecycle phases.
+The final report verified the full revision, complete selection and
+unchanged stage inputs. G06 and P02 remain outside the support matrix.
+The host used Clang 18.1.3, PHP 8.5.12 and GNU readelf 2.42.
+Verified report SHA-256 `244f2daad62a733a5b9ea7f40b58e607e808db105da09434ad2a1011dbe5d581`.
 
 ## WSL2 on Ubuntu 24.04.3
 
@@ -59,6 +76,13 @@ injected wait, capture, channel and fragment errors and retry, ordinary
 capture and stop, duplex and replacement, shell quoting and fragment
 protocol checks.
 
+All six clock, direct sleep and cooperative timer clients passed in
+Debug and Release with injected errors, ordinary fallback and recovery.
+Two PowerShell lookups timed out. The successful run used the same
+`clock_errors.sh` staging and injection commands from the frozen Git
+archive, followed by the installed native Python executable directly
+with `-B`, the exported `clock_errors.py` and the staged tar file.
+
 The first two full package launches encountered WSL UtilAcceptVsock timeout 110.
 A plain version query also timed out. The complete earlier native
 rehearsal at 78965bd7 and focused later checks cannot replace this run.
@@ -77,7 +101,13 @@ The initial, unchanged, edited and restored Invoice provider builds
 took 18.12, 7.59, 11.79 and 5.42 seconds respectively. All four timings
 are from a single run.
 
-## Focused Linux cross comparison
+## Frozen Linux cross comparison
+
+[The joined comparison](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163427936381)
+matched both digest pairs below at eb2d46ed. The x86-64 host built
+for ARM64 with the offline target, and the ARM64 host executed the clients.
+
+## Earlier focused Linux cross comparison
 
 [The 5fc6d878 run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52791364953)
 matched all application hashes between native x86-64 cross builds and
@@ -86,4 +116,4 @@ native ARM64 execution. Core and Wide comparison digests were respectively
 and `9c2adf4b003e2883232c5fa362e88d6233efd88df8662ca925bf018c0af96152`.
 The detached receipt `a322662c070b9073f47d621dbf0909900ca1e69191b15307a706fc96491ab06b`
 included the cross wrapper packages and the corresponding GCC 13, GCC 14
-and glibc source versions. Preserve the separate eb2d46ed run result.
+and glibc source versions.
