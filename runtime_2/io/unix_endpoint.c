@@ -15,14 +15,22 @@
 #include <unistd.h>
 
 _Static_assert(sizeof(int) == 4 && sizeof(ssize_t) == 8 && sizeof(time_t) == 8,
-               "Linux LP64 Unix stream types");
+               "LP64 Unix stream types");
+#if defined(__APPLE__)
+_Static_assert(sizeof(((struct sockaddr_un *)0)->sun_path) == 104, "pathname capacity");
+_Static_assert(sizeof(dev_t) == 4 && sizeof(ino_t) == 8, "stat identity words");
+#else
 _Static_assert(sizeof(((struct sockaddr_un *)0)->sun_path) == 108, "pathname capacity");
 _Static_assert(sizeof(dev_t) == 8 && sizeof(ino_t) == 8, "stat identity words");
+#endif
 _Static_assert(EINTR == 4, "authored I/O retry");
 
 static bool address_for(const char *path, struct sockaddr_un *address) {
     size_t size = strlen(path);
     if (!size || size >= sizeof(address->sun_path)) return false;
+#if defined(__APPLE__)
+    address->sun_len = sizeof(*address);
+#endif
     address->sun_family = AF_UNIX;
     memcpy(address->sun_path, path, size);
     return true;
@@ -48,6 +56,39 @@ static bool wait_ready(int fd, short events, int64_t deadline) {
     }
 }
 
+#if defined(__APPLE__)
+static int prepare_socket(int fd, bool nonblocking) {
+    if (fd < 0) return -1;
+    const int enabled = 1;
+    int flags = fcntl(fd, F_GETFL);
+    if (flags >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) == 0
+        && (!nonblocking || fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0)
+        && setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &enabled, sizeof(enabled)) == 0) {
+        return fd;
+    }
+    int error = errno;
+    (void)close(fd);
+    errno = error;
+    return -1;
+}
+
+static int open_socket(void) {
+    return prepare_socket(socket(AF_UNIX, SOCK_STREAM, 0), true);
+}
+
+static int accept_socket(int fd) {
+    return prepare_socket(accept(fd, NULL, NULL), false);
+}
+#else
+static int open_socket(void) {
+    return socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+}
+
+static int accept_socket(int fd) {
+    return accept4(fd, NULL, NULL, SOCK_CLOEXEC);
+}
+#endif
+
 static bool make_blocking(int fd) {
     int flags = fcntl(fd, F_GETFL);
     return flags >= 0 && fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) == 0;
@@ -56,7 +97,7 @@ static bool make_blocking(int fd) {
 void scpp_unix_unlink_bound(const char *path, uint64_t device, uint64_t inode) {
     struct stat status;
     if (lstat(path, &status) == 0 && S_ISSOCK(status.st_mode)
-        && status.st_dev == device && status.st_ino == inode) {
+        && (uint64_t)status.st_dev == device && status.st_ino == inode) {
         (void)unlink(path);
     }
 }
@@ -64,7 +105,7 @@ void scpp_unix_unlink_bound(const char *path, uint64_t device, uint64_t inode) {
 int64_t scpp_unix_listen(const char *path, uint64_t *device, uint64_t *inode) {
     struct sockaddr_un address = {0};
     if (!address_for(path, &address)) return -1;
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    int fd = open_socket();
     if (fd < 0) return -1;
     if (bind(fd, (const struct sockaddr *)&address, sizeof(address)) == 0) {
         struct stat status;
@@ -99,7 +140,7 @@ int64_t scpp_unix_accept(int64_t fd, double seconds) {
     }
 
     while (wait_ready((int)fd, POLLIN, deadline)) {
-        int accepted = accept4((int)fd, NULL, NULL, SOCK_CLOEXEC);
+        int accepted = accept_socket((int)fd);
         if (accepted >= 0) {
             if (make_blocking(accepted)) return accepted;
             (void)close(accepted);
@@ -114,7 +155,7 @@ int64_t scpp_unix_accept(int64_t fd, double seconds) {
 int64_t scpp_unix_connect(const char *path) {
     struct sockaddr_un address = {0};
     if (!address_for(path, &address)) return -1;
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    int fd = open_socket();
     if (fd < 0) return -1;
 
     bool connected = connect(fd, (const struct sockaddr *)&address, sizeof(address)) == 0;
@@ -137,7 +178,12 @@ int64_t scpp_unix_receive(int64_t fd, char *bytes, uint64_t capacity) {
 }
 
 int64_t scpp_unix_send(int64_t fd, const char *bytes, uint64_t size, uint64_t offset) {
-    ssize_t sent = send((int)fd, bytes + offset, size - offset, MSG_NOSIGNAL);
+#if defined(__APPLE__)
+    const int flags = 0; /* SO_NOSIGPIPE was set before the descriptor was published. */
+#else
+    const int flags = MSG_NOSIGNAL;
+#endif
+    ssize_t sent = send((int)fd, bytes + offset, size - offset, flags);
     return sent < 0 ? -errno : sent;
 }
 
