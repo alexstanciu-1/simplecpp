@@ -1,0 +1,36 @@
+{
+  "revision": 1,
+  "targets": {
+    "x86_64-pc-windows-msvc19.33.0": {
+      "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
+      "worker_host": {
+        "thread_bytes": 8, "thread_alignment": 8, "mutex_bytes": 40, "mutex_alignment": 8,
+        "condition_bytes": 48, "condition_alignment": 8, "online_processors": 0
+      },
+      "worker_startup_status": {"resource_unavailable": 11, "operation_not_permitted": 1},
+      "datetime_clock": {
+        "realtime": 0, "monotonic": 1, "timespec_bytes": 16, "timespec_alignment": 8,
+        "seconds_offset": 0, "nanos_offset": 8, "interrupted": 4
+      },
+      "services": ["datetime-sleep", "datetime-clock", "worker-batch-dispatch"],
+      "external": {
+        "environment": ["getenv", "ptr", ["ptr"]],
+        "datetime_clock_nanosleep": ["scpp_windows_clock_nanosleep", "i32", ["i32", "i32", "ptr", "ptr"]],
+        "datetime_clock_gettime": ["scpp_windows_clock_gettime", "i32", ["i32", "ptr"]],
+        "process_current_sysconf": ["scpp_windows_online_count", "i64", ["i32"]],
+        "worker_wait_match": ["strcmp", "i32", ["ptr", "ptr"]],
+        "worker_thread_start": ["scpp_windows_worker_thread_start", "i32", ["ptr", "ptr", "ptr", "ptr"]],
+        "worker_thread_join": ["scpp_windows_worker_thread_join", "i32", ["i64", "ptr"]],
+        "worker_mutex_init": ["scpp_windows_worker_mutex_init", "i32", ["ptr", "ptr"]],
+        "worker_mutex_destroy": ["scpp_windows_worker_mutex_destroy", "i32", ["ptr"]],
+        "worker_mutex_lock": ["scpp_windows_worker_mutex_lock", "i32", ["ptr"]],
+        "worker_mutex_unlock": ["scpp_windows_worker_mutex_unlock", "i32", ["ptr"]],
+        "worker_condition_init": ["scpp_windows_worker_condition_init", "i32", ["ptr", "ptr"]],
+        "worker_condition_destroy": ["scpp_windows_worker_condition_destroy", "i32", ["ptr"]],
+        "worker_condition_park": ["scpp_windows_worker_condition_park", "i32", ["ptr", "ptr"]],
+        "worker_condition_wake_one": ["scpp_windows_worker_condition_wake_one", "i32", ["ptr"]],
+        "worker_condition_wake_all": ["scpp_windows_worker_condition_wake_all", "i32", ["ptr"]]
+      }
+    }
+  }
+}

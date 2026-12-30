@@ -89,6 +89,33 @@ try {
         }
         "PASS $object redirected bytes, failed handles, retry, signed and unsigned 64-bit decimal"
     }
+    foreach ($unit in 'clock', 'workers') {
+        Copy-Item -LiteralPath (Join-Path $windows "$unit.c") -Destination $root
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot ("${unit}_check.c")) -Destination $root
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c "$unit.c" -o "$unit.o"
+        $objects = @("$unit.o")
+        if ($env:SCPP_PROBE_CORE_OBJECTS) {
+            Copy-Item -LiteralPath (Join-Path $env:SCPP_PROBE_CORE_OBJECTS "$unit.o") -Destination "$root\$unit-cross.o"
+            $objects += "$unit-cross.o"
+        }
+        foreach ($object in $objects) {
+            Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld "${unit}_check.c" $object -o "$unit.exe"
+            $start = [Diagnostics.ProcessStartInfo]::new("$root\$unit.exe")
+            $start.UseShellExecute = $false
+            $child = [Diagnostics.Process]::Start($start)
+            if (!$child.WaitForExit(5000)) {
+                $child.Kill()
+                $child.WaitForExit()
+                throw "$object timed out"
+            }
+            $status = $child.ExitCode
+            $child.Dispose()
+            if ($status -ne 0) { throw "$object failed ($status)" }
+        }
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'core_failure_check.c') -Destination $root
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld core_failure_check.c -o failure.exe
+    Invoke-Checked .\failure.exe
     if ($env:SCPP_PROBE_ARCHIVE) {
         $package = $env:SCPP_PROBE_ARCHIVE
         $archive = 'libscpp_embedded_smoke_v1.a'
