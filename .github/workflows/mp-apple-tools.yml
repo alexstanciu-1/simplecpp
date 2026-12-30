@@ -1,18 +1,22 @@
 name: Apple packaged tools
 on:
+  workflow_dispatch:
   push:
-    branches: [codex/v02-platform-apple]
-    paths:
-      - '.github/workflows/mp-apple-tools.yml'
-      - 'runtime_2/platform/apple/tools/**'
+    branches:
+      - codex/v02-platform-apple
+      - codex/v02-mp-apple-package-check
 permissions:
   contents: read
 jobs:
   package:
+    if: github.ref != 'refs/heads/codex/v02-platform-apple' || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[macOS tools]')
     runs-on: macos-15
+    env:
+      HARNESS: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/v02-platform-apple' && 'apple' || 'joined' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        if: env.HARNESS == 'apple'
         with:
           persist-credentials: false
           path: apple
@@ -24,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: 7a0c1113f0d3e8460a576b586a8c47222eec7f47
+          ref: ${{ env.HARNESS == 'apple' && 'e4bf8b3ab3d0d62263459ecb00cfeb28beec921a' || github.sha }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -48,12 +52,12 @@ jobs:
           export SCPP_TIDY_NOTICE="$RUNNER_TEMP/tidy-license.md"
           curl --retry 3 --fail --silent --show-error --location \
             https://raw.githubusercontent.com/htacg/tidy-html5/5.8.0/README/LICENSE.md -o "$SCPP_TIDY_NOTICE"
-          bash apple/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
+          bash "$HARNESS"/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
             2>&1 | tee "$RUNNER_TEMP/package.log"
       - name: Restore and link detached iPhone packages
         run: |
           set -euo pipefail
-          bash apple/runtime_2/qualification/mobile/iphone/package.sh joined "$RUNNER_TEMP/package/retired" "$RUNNER_TEMP/phone" \
+          bash "$HARNESS"/runtime_2/qualification/mobile/iphone/package.sh joined "$RUNNER_TEMP/package/retired" "$RUNNER_TEMP/phone" \
             2>&1 | tee "$RUNNER_TEMP/phone.log"
       - name: Verify the installed selector and detached ARM64 archive
         if: ${{ !cancelled() }}
@@ -61,13 +65,13 @@ jobs:
           set -euo pipefail
           sdk="$RUNNER_TEMP/package/retired"
           env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/package/home" "$(command -v python3)" -B \
-            apple/runtime_2/platform/apple/tools/selector_test.py joined "$sdk" "$RUNNER_TEMP/selector" \
+            "$HARNESS"/runtime_2/platform/apple/tools/selector_test.py joined "$sdk" "$RUNNER_TEMP/selector" \
             2>&1 | tee "$RUNNER_TEMP/selector.log"
       - name: Replay archive without Homebrew or outgoing IP connections
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          bash apple/runtime_2/platform/apple/tools/consume.sh "$RUNNER_TEMP/package/sdk.tar.gz" \
+          bash "$HARNESS"/runtime_2/platform/apple/tools/consume.sh "$RUNNER_TEMP/package/sdk.tar.gz" \
             "$(awk '{print $1}' "$RUNNER_TEMP/package/archive.sha256")" "$RUNNER_TEMP/second workspace" \
             joined/runtime_2/qualification/wide_selection 2>&1 | tee "$RUNNER_TEMP/consumer.log"
       - name: Require captured notices from all producer inputs

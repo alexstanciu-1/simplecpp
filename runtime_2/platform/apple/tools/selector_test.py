@@ -17,8 +17,26 @@ def check(source, sdk, work):
     launcher = sdk / 'scpp'
     artifact = publish(launcher, provider, None)
     generated, state = invoice.generation(sdk, provider)
+    baseline = invoice.archive_state(artifact)
     assert publish(launcher, provider, None) == artifact
     assert invoice.generation(sdk, provider) == (generated, state)
+    assert invoice.archive_state(artifact) == baseline
+    selection = provider / 'selection.phs'
+    original = selection.read_bytes()
+    selected = original.replace(b', CustomerName', b'')
+    selection.write_bytes(selected)
+    assert publish(launcher, provider, None) == artifact
+    edited, _ = invoice.generation(sdk, provider)
+    changed = invoice.archive_state(artifact)
+    assert edited != generated and changed != baseline
+    selection.write_bytes(selected.replace(b'Number', b'Missing'))
+    failure = invoice.archive.command(launcher, 'build', provider)
+    assert failure.returncode == 1 and not failure.stdout and b'No selectable public field Missing' in failure.stderr, failure
+    assert (provider / 'generated').resolve() == edited and invoice.archive_state(artifact) == changed
+    selection.write_bytes(original)
+    assert publish(launcher, provider, None) == artifact
+    assert invoice.archive_state(artifact) == baseline and invoice.generation(sdk, provider)[1] == state
+    print('Selector reuse, edit, rejected field, rollback and exact restoration passed', flush=True)
     detached = work / 'detached selector'
     shutil.copytree(artifact, detached)
     provider.rename(work / 'retired provider')

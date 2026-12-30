@@ -49,3 +49,47 @@ The hosted producer supplies this file and the bundler verifies its pinned
 SHA-256 before copying. The consumer never needs to retrieve notices.
 Review `review.missing_notices` in the host manifest before using any new
 input versions.
+
+## Offline Mac consumer
+
+Use a separate Apple Silicon macOS 15 machine with a graphical session,
+Xcode 16.4 selected and first-launch setup complete. Keep the package on
+trusted private storage. Transfer only the following inputs locally after
+the required approvals. The consumer requires no source checkout.
+
+- The producer's `sdk.tar.gz` and its SHA-256 from a trusted record
+- `consume.sh` from this directory
+- `main.phs` and `module.json` from
+  `runtime_2/qualification/wide_selection` together under `fixture/`
+
+Place these files outside `/opt/homebrew` and `/usr/local`. In a terminal
+set `expected` to the independently verified digest and run
+
+```sh
+bash consume.sh sdk.tar.gz "$expected" "$HOME/Apple SDK replay" fixture
+```
+
+Choose a fresh workspace for every run. The script checks the archive
+digest before extraction, verifies the file hashes and makes the SDK
+read-only. It runs the packaged launcher and its children with an empty
+PATH and a fresh home. The macOS 15 sandbox profile denies reads from
+both Homebrew prefixes and outgoing IP connections. It requires the
+system sandbox-exec utility. The script checks target discovery, doctor,
+project creation, checking and Debug and Release runs for the starter,
+a datetime client and a twelve-module Wide project. Preserve the command
+output, OS and Xcode versions, digest and independent machine identity
+in the qualification record.
+
+In CI this replay uses another workspace on the producer. No SDK or app
+binaries are uploaded. An independent machine still needs a separate run.
+
+## Hosted qualification
+
+Push an integrated revision to `codex/v02-mp-apple-package-check` to test
+that exact checkout with `mp-apple-tools.yml`. This route needs no manual
+dispatch registration on the default branch. The workflow also declares
+manual dispatch for repositories where it is registered. Both modes use
+one checkout at the event SHA. Only development pushes on
+`codex/v02-platform-apple` with a `[macOS tools]` subject prefix use a
+separate harness and pinned joined source. Inspect `package/revision.txt`
+inside the receipts to identify the installed source.

@@ -23,6 +23,7 @@ done
 "$python" -B "$tools/../../../qualification/platform/apple/pcre2.py" "$work/pcre2"
 C_INCLUDE_PATH="$work/pcre2" bash "$source_root/runtime_2/stage.sh" "$work/sdk" --target=macos-arm64 \
   --boxed-sdk --wide --cooperative-async --pcre2-input="$work/pcre2/input.json" --threaded-workers
+PHP="$(command -v php)" "$python" -B "$checks/datetime_utc/sample_check.py" "$work/sdk"
 "$python" -B "$tools/bundle.py" "$work/sdk"
 cp sdk/host-tools/manifest.json tools.json
 cp sdk/host-tools/runtime/manifest.json runtime.json
