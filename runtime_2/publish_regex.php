@@ -68,7 +68,7 @@ try {
 	$archive = "$work/" . hash('sha256', $engine->archive) . '.a';
 	Library_Build::write($archive, $engine->archive);
 	$probe = "$work/abi";
-	$built = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$built = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		__DIR__ . '/regex/abi.c', $archive, '-o', $probe], __DIR__);
 	if ($built->exit_code !== 0 || Native_Build::execute([$probe], $work)->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 PCRE2-8 boundary\n" . $built->stderr);

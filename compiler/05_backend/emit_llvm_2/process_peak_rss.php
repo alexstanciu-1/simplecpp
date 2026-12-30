@@ -15,6 +15,10 @@ trait Llvm2_Process_Peak_Rss
 		}
 		if (!isset($this->globals['process.peak_rss_kib'])) {
 			$layout = Llvm2_Target::process_peak_rss();
+			if (isset($layout['sample'])) {
+				$host = $this->external($layout['sample']);
+				return "  $id = call $host()\n  store i64 $id, ptr " . self::operand($step->result) . "\n";
+			}
 			$host = $this->external('process_peak_getrusage');
 			$this->globals['process.peak_rss_kib'] = <<<IR
 define internal i64 @process.peak_rss_kib() {

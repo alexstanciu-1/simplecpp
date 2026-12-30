@@ -41,7 +41,7 @@ try {
 	$clang = Native_Build::executable('clang');
 	Llvm2_Target::strtotime_math_library($clang, __DIR__);
 	$strtotime_ir = [];
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/datetime/clock_abi.c'], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 strtotime clock ABI\n" . $probe->stderr);
@@ -54,7 +54,7 @@ try {
 	];
 	foreach ($sources as $name => $source) {
 		$flags = $name === 'bridge' ? ['-std=c17', '-Wall', '-Wextra', '-Werror'] : ['-std=gnu17', '-DHAVE_STRTOLL=1'];
-		$build = Native_Build::execute([$clang, "--target=$target", '-x', 'c', ...$flags, '-O1', '-fvisibility=hidden',
+		$build = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-x', 'c', ...$flags, '-O1', '-fvisibility=hidden',
 			'-S', '-emit-llvm', $source, '-o', '-'], __DIR__ . '/datetime');
 		if ($build->exit_code !== 0 || $build->stdout === '') {
 			throw new \RuntimeException("Cannot compile private Runtime 2 strtotime support ($source)\n" . $build->stderr);

@@ -19,18 +19,11 @@ try {
 		throw new \RuntimeException('Expected the staged Runtime 2 catalog');
 	}
 	$clang = Native_Build::executable('clang');
-	$selection = Sdk_Target::descriptor()['services']['filesystem']['exports'] ?? null;
 	$source = __DIR__ . '/filesystem';
-	if ($selection !== null) {
-		$sources = ['lexical.phs', 'platform.phs', 'read.phs', 'write.phs', 'predicates.phs', 'metadata.phs', 'mutation.phs', 'stamp.phs'];
-		$source = __DIR__ . '/filesystem-selected';
-		if (!is_dir($source) && !mkdir($source)) throw new \RuntimeException('Cannot stage filesystem sources');
-		Library_Build::write("$source/module.json", json_encode([
-			'name'=>'runtime-filesystem', 'kind'=>'library', 'sources'=>$sources,
-		], JSON_THROW_ON_ERROR));
-		foreach ($sources as $file) {
-			if (!copy(__DIR__ . "/filesystem/$file", "$source/$file")) throw new \RuntimeException("Cannot stage $file");
-		}
+	if (isset(Sdk_Target::descriptor()['services']['filesystem']['status'])) {
+		Llvm2_Target::filesystem_directory();
+		Llvm2_Target::filesystem_lock();
+		Llvm2_Target::filesystem_stage_flags();
 	} elseif ((Sdk_Target::descriptor()['services']['filesystem']['probe'] ?? null) === 'filesystem_abi.c') {
 		Llvm2_Target::filesystem_directory();
 		Llvm2_Target::filesystem_touch();
@@ -79,7 +72,7 @@ try {
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/filesystem", 'runtime-filesystem', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_filesystem($package)) !== ($selection === null ? 38 : count($selection))) {
+	if (count(Authored_Roles::runtime_filesystem($package)) !== 38) {
 		throw new \RuntimeException('Expected the Runtime 2 staged filesystem exports');
 	}
 	$runtime['modules']['filesystem'] = 'filesystem';

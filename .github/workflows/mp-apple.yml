@@ -24,6 +24,10 @@ jobs:
             !/v0.1/
       - name: Check Darwin headers, ARM64 objects and native linkage
         run: python3 runtime_2/qualification/platform/apple/probe.py "$RUNNER_TEMP/apple"
+      - name: Qualify Apple numeric locale and filesystem declarations
+        run: |
+          xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
+            -DSCPP_JSON_NUMERIC_MASK=16 -DSCPP_JSON_FREE_RESULT=int -fsyntax-only runtime_2/json/boxed_number_abi.c runtime_2/platform/apple/filesystem_abi.c
       - name: Verify the Darwin file stamp layout and direct call
         run: python3 runtime_2/qualification/platform/apple/stamp.py "$RUNNER_TEMP/apple"
       - uses: shivammathur/setup-php@v2
@@ -71,6 +75,7 @@ jobs:
           name: apple-receipts
           path: |
             ${{ runner.temp }}/apple/*.json
+            ${{ runner.temp }}/apple/filesystem-symbols.ll
             ${{ runner.temp }}/ios-sdk/manifest.json
             ${{ runner.temp }}/device/device.json
             ${{ runner.temp }}/ios-smoke/reports/*.json
@@ -89,7 +94,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: 11adb9390846ce807dea232d99c95fddeed3c10b
+          ref: 6f583147cddb24f5ea01d3261245b636e8869f2c
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -106,10 +111,30 @@ jobs:
           fi
           bash apple/runtime_2/qualification/platform/apple/sdk.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/stage" \
             2>&1 | tee "$RUNNER_TEMP/stage.log"
+      - name: Inventory the joined Core publishers
+        if: ${{ !cancelled() }}
+        run: bash apple/runtime_2/qualification/platform/apple/core.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/core"
+      - name: Install ordinary Core and execute the frozen fixture
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
+          export SCPP_PHP_EXECUTABLE=php XDEBUG_MODE=off
+          sdk="$RUNNER_TEMP/ordinary"
+          bash joined/runtime_2/stage.sh "$sdk" --target=macos-arm64 --boxed-sdk --cooperative-async --threaded-workers \
+            2>&1 | tee "$RUNNER_TEMP/ordinary.log"
+          python3 -B apple/runtime_2/qualification/platform/apple/frozen.py joined "$sdk" "$RUNNER_TEMP/frozen" \
+            2>&1 | tee "$RUNNER_TEMP/frozen.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: macos-staged-sdk
           path: |
             ${{ runner.temp }}/stage.log
+            ${{ runner.temp }}/ordinary.log
+            ${{ runner.temp }}/frozen.log
             ${{ runner.temp }}/stage/*.txt
+            ${{ runner.temp }}/core/*.log
+            ${{ runner.temp }}/core/*.tsv
+            ${{ runner.temp }}/core/*.txt
+            ${{ runner.temp }}/core/*.json

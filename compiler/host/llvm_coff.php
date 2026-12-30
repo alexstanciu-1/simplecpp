@@ -39,6 +39,11 @@ final class Llvm_Coff
 		}
 	}
 
+	public static function manifest(): string
+	{
+		return dirname(__DIR__, 2) . '/runtime_2/platform/windows/utf8.manifest';
+	}
+
 	/** Prefer a configured x64 developer prompt. Otherwise locate the installed VS and Windows Kits.
 	 * @return string[]
 	 */
@@ -69,7 +74,7 @@ final class Llvm_Coff
 				}
 			}
 		}
-		$flags = ['-fuse-ld=lld'];
+		$flags = ['-fuse-ld=lld', '-Xlinker', '/manifest:embed', '-Xlinker', '/manifestinput:' . self::manifest()];
 		foreach (array_unique(array_map('dirname', self::startup($paths))) as $dir) $flags[] = '-L' . $dir;
 		return $flags;
 	}
@@ -139,7 +144,8 @@ final class Llvm_Coff
 		$codegen = llvm_toolchain::key(['installed-coff-v1', $abi, $context, self::LAYOUT, $flags,
 			str_replace($output[1], '<object>', $jobs[0][2]), getcwd()]);
 		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan),
-			$selected, llvm_toolchain::digest($selected), $startup, array_map(llvm_toolchain::digest(...), $startup)]);
+			$selected, llvm_toolchain::digest($selected), llvm_toolchain::digest(self::manifest()),
+			$startup, array_map(llvm_toolchain::digest(...), $startup)]);
 		if (!is_dir($cache) && !@mkdir($cache, 0777, true) && !is_dir($cache)) {
 			throw new \RuntimeException('Cannot create LLVM qualification cache');
 		}

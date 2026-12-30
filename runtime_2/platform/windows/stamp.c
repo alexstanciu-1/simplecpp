@@ -1,20 +1,5 @@
 #include "file_handle.h"
 
-_Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52 && _Alignof(BY_HANDLE_FILE_INFORMATION) == 4 &&
-               offsetof(BY_HANDLE_FILE_INFORMATION, ftLastWriteTime) == 20 &&
-               offsetof(BY_HANDLE_FILE_INFORMATION, nFileSizeHigh) == 32 &&
-               offsetof(BY_HANDLE_FILE_INFORMATION, nFileSizeLow) == 36, "Win32 file information ABI");
-_Static_assert(FILE_READ_ATTRIBUTES == 128 && FILE_FLAG_BACKUP_SEMANTICS == 0x02000000 &&
-               (FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) == 7 && OPEN_EXISTING == 3,
-               "following metadata lookup");
-
-_Static_assert(sizeof(FILE_ATTRIBUTE_TAG_INFO) == 8 && offsetof(FILE_ATTRIBUTE_TAG_INFO, ReparseTag) == 4 &&
-               FileAttributeTagInfo == 9 && IO_REPARSE_TAG_SYMLINK == 0xa000000cUL &&
-               FILE_FLAG_OPEN_REPARSE_POINT == 0x00200000 && FILE_ATTRIBUTE_REPARSE_POINT == 0x400 &&
-               FILE_ATTRIBUTE_DIRECTORY == 0x10 && FILE_ATTRIBUTE_DEVICE == 0x40, "Win32 entry metadata ABI");
-
-enum { KIND_OTHER, KIND_REGULAR, KIND_DIRECTORY, KIND_SYMLINK };
-
 // Borrow a UTF-8 span and three disjoint outputs. Only entry inspection opens
 // the final reparse point itself. A junction has a different tag from a symlink.
 uint32_t scpp_windows_file_status(const char *path, uint64_t bytes, uint32_t no_follow,
@@ -26,37 +11,24 @@ uint32_t scpp_windows_file_status(const char *path, uint64_t bytes, uint32_t no_
         return ERROR_INVALID_PARAMETER;
     DWORD flags = FILE_FLAG_BACKUP_SEMANTICS;
     if (no_follow) flags |= FILE_FLAG_OPEN_REPARSE_POINT;
-    DWORD tag = 0;
+    uint32_t observed;
+    int64_t seconds, length;
     win_path name;
     DWORD error = win_path_prepare(&name, path, bytes);
-    BY_HANDLE_FILE_INFORMATION info;
     if (!error) {
         HANDLE file = CreateFileW(name.text, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                   NULL, OPEN_EXISTING, flags, NULL);
         if (file == INVALID_HANDLE_VALUE) error = GetLastError();
         else {
-            if (!GetFileInformationByHandle(file, &info)) error = GetLastError();
-            else if (no_follow && (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
-                FILE_ATTRIBUTE_TAG_INFO entry;
-                if (!GetFileInformationByHandleEx(file, FileAttributeTagInfo, &entry, sizeof entry))
-                    error = GetLastError();
-                else tag = entry.ReparseTag;
-            }
+            error = win_file_measure(file, no_follow, &observed, &seconds, &length);
             if (!CloseHandle(file) && !error) error = GetLastError();
         }
     }
     win_path_release(&name);
     if (error) return error;
-    uint64_t length = ((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow;
-    if (length > INT64_MAX) return ERROR_ARITHMETIC_OVERFLOW;
-    uint64_t ticks = ((uint64_t)info.ftLastWriteTime.dwHighDateTime << 32) | info.ftLastWriteTime.dwLowDateTime;
-    // Publish only after successful observation, range validation and close.
-    *kind = tag == IO_REPARSE_TAG_SYMLINK ? KIND_SYMLINK :
-            info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? KIND_DIRECTORY :
-            info.dwFileAttributes & FILE_ATTRIBUTE_DEVICE ? KIND_OTHER : KIND_REGULAR;
-    // Divide before shifting epochs so subsecond instants before 1970 round down.
-    *mtime = (int64_t)(ticks / UINT64_C(10000000)) - INT64_C(11644473600);
-    *size = (int64_t)length;
+    *kind = observed;
+    *mtime = seconds;
+    *size = length;
     return ERROR_SUCCESS;
 }
 

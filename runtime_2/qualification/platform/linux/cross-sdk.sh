@@ -24,7 +24,7 @@ for profile in debug release; do
     flags=(--target=linux-arm64)
     if [[ $profile == release ]]; then flags+=(--release); fi
     product=$("$launcher" build "$project" "${flags[@]}")
-    [[ $product == "$project/build/$profile/"* && -x $product ]]
+    [[ $product == "$project/build/$profile-linux-arm64/"* && -x $product ]]
     cp -L "$product" "starter-$profile"
     cmp "$product" "starter-$profile"
     for operation in run test; do

@@ -39,7 +39,7 @@ trait Llvm2_Filesystem_Pin
 		$first = $step->arguments[0]->value;
 		$label = substr($id, 1);
 		if ($role === 'open') {
-			$host = $this->external('filesystem_snapshot_open');
+			$host = isset($external['lock_open']) ? $this->external('lock_open', $external) : $this->external('filesystem_snapshot_open');
 			$flags = self::operand($step->arguments[1]->value);
 			$text = $this->view($first, $id) . "  $id.flags = trunc i64 $flags to i32\n"
 				. "  $id.raw = call $host(ptr $id.data, i32 $id.flags, i32 {$layout['create_mode']})\n"

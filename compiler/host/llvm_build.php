@@ -76,7 +76,12 @@ final class Llvm_Build
 					if (!isset($manifest[$marker])) continue;
 					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 system companion link selection');
 					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
+					if (Sdk_Target::descriptor()['object']['format'] !== 'elf' && in_array($companion, $libraries, true)) continue;
 					$libraries[] = $companion;
+					if (Sdk_Target::descriptor()['object']['format'] !== 'elf') {
+						$group[] = $companion;
+						continue;
+					}
 					array_push($group, '-Wl,--push-state,--as-needed', $companion, '-Wl,--pop-state');
 				}
 				$inputs = $tools->link_plan($ordered, $libraries, $group);

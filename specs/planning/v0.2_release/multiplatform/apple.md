@@ -233,3 +233,28 @@ text archive, and moves the SDK to a directory with a space in its name.
   include the toolchain log, launch output, Mach-O records and dylib lists.
   This covers the ordinary scalar and text starter. Full Core, Wide, bundled
   host tools and clean-machine distribution still require qualification.
+
+## MP-03 Core service inventory
+
+The [publisher replay](../../../../runtime_2/qualification/platform/apple/core.sh)
+stages a fresh SDK, records its joined revision, and attempts each publisher
+independently. The job fails when any publisher or selected consumer fails.
+This separates missing dependencies from independent ABI mismatches.
+
+- [Initial inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52748547419)
+  isolated Darwin locale, clock, worker and filesystem differences.
+- [Worker replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52749130098)
+  on `fffdaf6` passed cooperative and worker publication. The same worker
+  program printed `48|95|59|3` in active and sleep modes in both Debug
+  and Release. The SDK binds 64-byte mutex storage, a pointer-valued
+  pthread identity and a relative sleep adapter.
+- [Core replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52749269097/job/163261809564)
+  on `8077229` passed every publisher except filesystem. A boxed JSON
+  decimal round trip produced `[1.25,-25]` and nested timers produced
+  `OIJMP2`. Apple numeric locale selection uses mask 16, an integer
+  disposal result and the SDK declarations from xlocale.h.
+- [Native declaration check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52749875211/job/163263876276)
+  passed the Apple [filesystem header checks](../../../../runtime_2/platform/apple/filesystem_abi.c),
+  including 16-bit modes, 32-bit device identities, directory name offset
+  21, would-block status 35, XSI strerror_r and the Darwin timestamp
+  selectors. This check covers native declarations only.

@@ -21,12 +21,12 @@ try {
 	Llvm2_Target::io_stream_diagnostics();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/io/abi.c'], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 file stream ABI\n" . $probe->stderr);
 	}
-	$unix = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$unix = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', '-o', '-', __DIR__ . '/io/unix_endpoint.c'], __DIR__);
 	if ($unix->exit_code !== 0 || $unix->stdout === '') {
 		throw new \RuntimeException("Incompatible Runtime 2 Unix endpoint ABI\n" . $unix->stderr);

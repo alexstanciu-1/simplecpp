@@ -118,6 +118,7 @@ final class llvm_toolchain
 			$this->flags = ['--no-default-config', '--target=' . Sdk_Target::descriptor()['triple'],
 				...Sdk_Target::driver_flags(), ...$this->flags];
 			$this->link = Llvm_Coff::link_flags();
+			$this->link_files[] = Llvm_Coff::manifest();
 			$qualifier = Llvm_Coff::class;
 		}
 		$this->link_files[] = $linker;

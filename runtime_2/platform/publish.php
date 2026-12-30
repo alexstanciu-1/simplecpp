@@ -33,21 +33,24 @@ if ($descriptor['object']['format'] !== 'elf') {
     $facts['external'] = array_intersect_key($source['external'], array_flip([
         'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
     ]));
-    if (isset($descriptor['services']['core'])) {
-        $binding = $descriptor['services']['core'];
+    foreach (['core', 'wide'] as $group) {
+        $binding = $descriptor['services'][$group] ?? null;
+        if ($binding === null) continue;
         $file = $binding['catalog'];
         $directory = $argv[1] . '/runtime_2/platform';
-        if (!preg_match('~^[a-z0-9_]+/core\.json$~D', $file)
-            || !mkdir(dirname("$directory/$file"), 0755, true) || !copy(__DIR__ . "/$file", "$directory/$file")
+        if (!preg_match('~^[a-z0-9_]+/(core|wide)\.json$~D', $file) || basename($file) !== "$group.json"
+            || (!is_dir(dirname("$directory/$file")) && !mkdir(dirname("$directory/$file"), 0755, true))
+            || !copy(__DIR__ . "/$file", "$directory/$file")
             || hash_file('sha256', "$directory/$file") !== $binding['sha256']) {
-            throw new RuntimeException('Cannot stage the Core service catalog');
+            throw new RuntimeException('Cannot stage the SDK service catalog');
         }
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
-        $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing Core service profile');
+        $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing SDK service profile');
         $facts['external'] = array_replace($facts['external'], $core['external']);
         $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
-        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock']));
-        Sdk_Target::service('core', $facts);
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc', 'regex_pcre2', 'system_stubs', 'dynamic_libraries',
+            'process_peak_rss', 'process_current_rss', 'process_shell']));
+        Sdk_Target::service($group, $facts);
     }
     if ($descriptor['object']['format'] === 'macho') {
         $file = 'apple/filesystem.json';
@@ -61,6 +64,9 @@ if ($descriptor['object']['format'] !== 'elf') {
         foreach ($source['external'] as $role => $binding) {
             if (str_starts_with($role, 'filesystem_')) $facts['external'][$role] = $binding;
         }
+        $resolve = $descriptor['services']['filesystem']['realpath'] ?? null;
+        if ($resolve !== 'realpath$DARWIN_EXTSN') throw new RuntimeException('Unexpected Darwin realpath binding');
+        $facts['external']['filesystem_realpath'][0] = $resolve;
         foreach (['filesystem_scan_errno', 'filesystem_snapshot_errno'] as $role) {
             $facts['external'][$role][0] = $descriptor['services']['filesystem']['errno'];
         }
@@ -90,6 +96,8 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
         array_push($facts['services'], 'filesystem-mutation', 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        array_push($facts['services'], 'filesystem-scan-bridge', 'filesystem-stage', 'filesystem-realpath', 'filesystem-snapshot');
+        $facts['external'] += $descriptor['services']['filesystem']['external'];
         foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
             $facts['external'][$binding] = $source['external'][$binding];
         }
@@ -101,9 +109,9 @@ if ($descriptor['object']['format'] !== 'elf') {
         $file = 'windows/filesystem.json';
         if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage filesystem ABI');
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
-        $facts['filesystem_status'] = $catalog['targets'][$descriptor['triple']]['filesystem_status'];
+        $facts += $catalog['targets'][$descriptor['triple']];
         Sdk_Target::service('filesystem', $facts);
-        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers'] as $name) {
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers', 'scan', 'stage', 'realpath', 'snapshot'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

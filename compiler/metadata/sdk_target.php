@@ -49,15 +49,32 @@ final class Sdk_Target
 		if (isset($filesystem['status']) || isset($filesystem['open'])) {
 			$status = $filesystem['status'] ?? null;
 			$open = $filesystem['open'] ?? null;
-			$exports = $filesystem['exports'] ?? null;
-			if (!is_array($exports) || !array_is_list($exports) || !array_all($exports, self::identifier(...))
-				|| count(array_unique($exports)) !== count($exports)
-				|| array_diff(['fs_basename', 'fs_dirname', 'fs_get', 'fs_put', 'fs_file_stamp'], $exports)
-				|| !is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
+			if (!is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
 				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($status)
 				|| !is_string($status[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_status$/D', $status[0])
 				|| $status !== [$status[0], 'i32', ['ptr', 'i64', 'i32', 'ptr', 'ptr', 'ptr']]) {
 				throw new \RuntimeException('Invalid SDK filesystem status binding');
+			}
+			$signatures = [
+				'filesystem_scan_open'=>['ptr', ['ptr']], 'filesystem_scan_next'=>['ptr', ['ptr']],
+				'filesystem_scan_close'=>['i32', ['ptr']], 'filesystem_scan_errno'=>['ptr', []],
+				'filesystem_realpath'=>['ptr', ['ptr', 'ptr']], 'filesystem_stage_reserve'=>['i32', ['ptr', 'i32']],
+				'filesystem_snapshot_open'=>['i32', ['ptr', 'i32']], 'filesystem_snapshot_lstat'=>['i32', ['ptr', 'ptr']],
+				'filesystem_snapshot_fstat'=>['i32', ['i32', 'ptr']], 'filesystem_snapshot_read'=>['i64', ['i32', 'ptr', 'i64']],
+				'filesystem_snapshot_errno'=>['ptr', []], 'pin_pread'=>['i64', ['i32', 'ptr', 'i64', 'i64']],
+				'lock_open'=>['i32', ['ptr', 'i32', 'i32']], 'lock_flock'=>['i32', ['i32', 'i32']],
+				'lock_getpid'=>['i32', []],
+				'pin_strerror'=>['ptr', ['i32', 'ptr', 'i64']],
+				'filesystem_snapshot_close'=>['i32', ['i32']],
+			];
+			if (!is_array($filesystem['external'] ?? null) || count($filesystem['external']) !== count($signatures)) {
+				throw new \RuntimeException('Incomplete filesystem service bindings');
+			}
+			foreach ($signatures as $role => $signature) {
+				$binding = $filesystem['external'][$role] ?? null;
+				if (!self::identifier($binding[0] ?? null) || $binding !== [$binding[0], ...$signature]) {
+					throw new \RuntimeException("Invalid SDK filesystem binding for $role");
+				}
 			}
 			$mutations = $filesystem['mutations'] ?? [];
 			if (!is_array($mutations)) throw new \RuntimeException('Expected SDK filesystem mutation roles');
@@ -130,18 +147,19 @@ final class Sdk_Target
 			throw new \RuntimeException("Unsupported SDK service target for $name");
 		}
 		if ($name === 'json_locale') $row = ['json_locale'=>$row];
-		if ($name === 'core') {
-			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
+		if ($name === 'core' || $name === 'wide') {
+			if (($name === 'core' && ($row['workers'] ?? null) !== self::descriptor()['workers'])
+				|| !is_array($row['external'] ?? null)
 				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {
-				throw new \RuntimeException('Incompatible SDK Core selection');
+				throw new \RuntimeException('Incompatible SDK service selection');
 			}
 			foreach ($row['external'] as $role => $binding) {
 				if (($facts['external'][$role] ?? null) !== $binding || !self::identifier($binding[0] ?? null)) {
-					throw new \RuntimeException("Incompatible SDK Core binding for $role");
+					throw new \RuntimeException("Incompatible SDK service binding for $role");
 				}
 			}
 			unset($row['services'], $row['workers'], $row['external']);
-			if (!isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
+			if ($name === 'core' && !isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
 				throw new \RuntimeException('Incomplete SDK Core layout');
 			}
 		}
@@ -178,6 +196,53 @@ final class Sdk_Target
 			&& in_array(php_uname('m'), $cross['machines'], true);
 	}
 
+	/** Use the same developer SDK for C headers and system library link stubs. */
+	private static function developer_sdk(): string
+	{
+		$sdk = trim((string)shell_exec('/usr/bin/xcrun --sdk macosx --show-sdk-path'));
+		if (!$sdk || !is_file("$sdk/SDKSettings.json")) throw new \RuntimeException('Missing macOS SDK');
+		return $sdk;
+	}
+
+	/** Resolve the selected link input from the validated service catalog.
+	 * @param array<string,mixed> $facts Staged target and service data.
+	 */
+	public static function system_library(string $service, array $facts /** array<string,mixed> */): string
+	{
+		$wide = self::service('wide', $facts);
+		$library = $wide['dynamic_libraries'][$service] ?? null;
+		if ($library !== null) {
+			$name = $library['name'] ?? null;
+			$directories = $library['directories'] ?? null;
+			if (!is_string($name) || !preg_match('/^lib[A-Za-z0-9_]+[.][0-9]+[.]dylib$/D', $name)
+				|| !is_array($directories) || !array_is_list($directories) || !$directories) {
+				throw new \RuntimeException("Invalid SDK library selection for $service");
+			}
+			require_once __DIR__ . '/../host/llvm_macho.php';
+			foreach ($directories as $directory) {
+				if (!is_string($directory) || !preg_match('~^(/[a-zA-Z0-9_-]+)+$~D', $directory)) {
+					throw new \RuntimeException("Invalid SDK library directory for $service");
+				}
+				$path = realpath("$directory/$name");
+				if (!$path) continue;
+				if (!Llvm_Macho::library($path, $name)) throw new \RuntimeException("Incompatible SDK library for $service");
+				return $path;
+			}
+			throw new \RuntimeException("Missing SDK library for $service");
+		}
+		$stubs = $wide['system_stubs'] ?? [];
+		$name = $stubs[$service] ?? null;
+		if (!is_string($name) || !preg_match('/^lib[A-Za-z0-9_]+(?:[.][0-9]+)*[.]tbd$/D', $name)) {
+			throw new \RuntimeException("Missing SDK link stub for $service");
+		}
+		$root = realpath(self::developer_sdk() . '/usr/lib');
+		$path = $root ? realpath("$root/$name") : false;
+		if (!$path || !str_starts_with($path, "$root/") || !is_file($path) || !filesize($path)) {
+			throw new \RuntimeException("Invalid SDK link stub for $service");
+		}
+		return $path;
+	}
+
 	/** @return list<string> Trusted driver inputs shared by native objects, archives and links. */
 	public static function driver_flags(bool $headers = false): array
 	{
@@ -185,8 +250,7 @@ final class Sdk_Target
 		if ($target['object']['format'] === 'macho') {
 			$flags = ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
 			if ($headers) {
-				$sdk = trim((string)shell_exec('/usr/bin/xcrun --sdk macosx --show-sdk-path'));
-				if (!$sdk || !is_file("$sdk/SDKSettings.json")) throw new \RuntimeException('Missing macOS SDK');
+				$sdk = self::developer_sdk();
 				array_push($flags, '-isysroot', $sdk, '--sysroot=' . $sdk);
 			}
 			return $flags;
