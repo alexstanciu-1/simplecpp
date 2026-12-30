@@ -79,7 +79,8 @@ def bundle(sdk, root):
     for name in sorted(data["packages"]):
         shutil.copyfile(Path("/usr/share/doc") / name / "copyright", notices / f"{name}.copyright")
     shutil.copyfile("/usr/share/common-licenses/Apache-2.0", notices / "Apache-2.0")
-    data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd"}
+    data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
+                       "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
     for alias, target in data["aliases"].items():
         (root / "bin" / alias).symlink_to(target)
     data["php"] = json.loads(run(root / "bin/php", "-n", "-d", "extension=" + str(root / "extensions/ctype.so"),

@@ -9,6 +9,7 @@ done
 cd "$tools"
 sha256sum --check SHA256SUMS
 [[ $(readlink bin/ar) == llvm-ar && $(readlink bin/ld) == ld.lld && $(readlink bin/ldd) == /usr/bin/ldd ]]
+[[ $(readlink bin/mv) == /usr/bin/mv && $(readlink bin/rm) == /usr/bin/rm ]]
 for command in php clang llvm-ar ld.lld ninja; do
     env -i PATH= "$tools/bin/$command" --version
 done
@@ -33,4 +34,13 @@ for profile in debug release; do
     "${launcher[@]}" run starter "${flags[@]}" | cmp - <(printf 'Hello, world!\n')
     "${launcher[@]}" test starter "${flags[@]}"
     echo "$profile starter build, run and test passed with empty incoming PATH"
+done
+# The starter may never invoke Ninja or ar. Publish a real authored library too.
+mkdir library
+printf '%s\n' '{"name":"example","kind":"library","sources":["main.phs"]}' > library/module.json
+printf '%s\n' 'export function answer(): int { return 42; }' > library/main.phs
+published=$("${launcher[@]}" build library)
+[[ -f $published/module.json ]]
+for archive in "$published"/*/*.a; do
+    env -i PATH= "$tools/bin/llvm-ar" t "$archive" | grep -Ec '\.o$'
 done
