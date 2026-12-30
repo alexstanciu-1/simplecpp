@@ -82,8 +82,9 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | P01 | Verified | ea91939a6 based on origin/v0.2/develop-php. See evidence below. |
 | P02 | Verified | Common geometry, nested ABI validation and two corrections. See below. |
 | P03 | Verified | Lifetime evidence and publication on 8d78eef47. |
-| P04 | In progress | Qualification by use. |
-| P05–P10 | Pending | Each awaits its preceding phase. |
+| P04 | Verified | Qualification by use on 619ca4d51. |
+| P05 | In progress | Symbolic descriptions and projections. |
+| P06–P10 | Pending | Each awaits its preceding phase. |
 
 ### P01 evidence
 
@@ -108,3 +109,11 @@ The overflow fixture triggered the host libc++abi exception destruction mismatch
 Published lifetime evidence alongside record capabilities. A pending layout has no proof. Guarded nullable retirement now consumes settled payload facts, and authored products consult only their children for provider eligibility. Physical relocation remains independent of public move and inactive storage remains independent of source construction.
 
 Focused tests cover nested dependency invalidation, failed declarations, recovery, access and nontransferable children. Compared 108 eligibility observations across projected and compact policies with 8d78eef47. The dev002 default suite passed 1,001/1,001. All four provider/client combinations passed retirement, exceptions, nullable, nested, callable and managed checks. Incremental storage and unified record edits passed. After final description and publication changes, 11 affected default checks, both eligibility matrices and the two native private rollback checks passed. The same host ASan exception workaround as P02 applies.
+
+### P04 evidence
+
+Separated borrowing, fixed ABI recipes, projection, owner initialization, staged replacement and range qualification. Shared plans own inline argument and symbolic owner charges. Retained providers check their child obligations, including the key policy. The common geometry checks stride and alignment. The compact header predicate grants no semantic role. Source delivery, exact sparse member access and ordinary range relocation keep independent requirements. An optional private transfer can use the range fallback.
+
+No intentional admission change. A 32-byte record can be borrowed and relocated but cannot occupy a 24-byte snapshot. A four-byte record fits the snapshot yet lacks a fixed recipe. A pointer-sized unique owner gains neither. Checked standard and unbound copies of the same source provider. The JSON profile reserves the opaque SDK name, so its negative control uses a local name and the same private owner shape. Tested three syntax flavors through width changes, authored retirement, failed declarations, deletion, recovery and no-op with fresh output comparisons. Review against 619ca4d51 covered 30 field cases, ten local types and four JSON providers under both projection policies. A separate 172-case frame comparison retained the prior limits.
+
+On dev002 all 48 composition groups passed (4,410 shared, 32 rejected, 76 unpublished). All 572 generated modules passed on each backend at -O0 with ASan and UBSan, including 118 checked failures across the two. The P02 host ASan exception workaround still applies to composition. Generic capabilities passed 249 checks and 16 storage checks. Both backends passed generic collections, composed body counts and lifetime, private rollback and 86 visible composition edits apiece. All 13 eligibility groups passed with all four provider/client combinations using the previously published SDKs. After consolidating native slot geometry, reran the managed, document and exception groups for all four pairs, both eligibility matrices (332 cases), all six native profile and provider fixtures on each backend, and the default suite (1,002/1,002).

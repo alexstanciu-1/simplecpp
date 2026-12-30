@@ -99,19 +99,21 @@ final class Library_Projection
 						|| $width !== sequence_header::compact->size()) throw self::invalid($name);
 					if ($element === type_int64::instance()) {
 						$element_type = 'int64';
-						$geometry = ['size'=>8, 'alignment'=>8];
+						$geometry = Physical_Storage::describe($element, physical_position::dense_element)?->geometry
+							?? throw self::invalid($name);
 					} else {
 						if (!$element instanceof record_type_definition) throw self::invalid($name);
 						self::describe($element, $module, $collections, $records, $active);
 						$element_type = ['record'=>$element->name];
-						$geometry = $records[$element->name];
-						if ($geometry['storage'] === self::PRESENCE_STORAGE) {
-							if (!self::presence_vector_element($geometry, $records)) throw self::invalid($name);
+						$row = $records[$element->name];
+						$geometry = new physical_geometry($row['size'], $row['alignment']);
+						if ($row['storage'] === self::PRESENCE_STORAGE) {
+							if (!self::presence_vector_element($row, $records)) throw self::invalid($name);
 							$presence = true;
 						}
 					}
-					$storage = ['vector'=>$element_type, 'owner'=>'compact32', 'element_size'=>$geometry['size'],
-						'element_alignment'=>$geometry['alignment'], 'element_stride'=>$geometry['size']];
+					$storage = ['vector'=>$element_type, 'owner'=>'compact32', 'element_size'=>$geometry->size,
+						'element_alignment'=>$geometry->alignment, 'element_stride'=>$geometry->stride];
 					$lifetime = 'dense-vector';
 				} else {
 					self::describe($field_type, $module, $collections, $records, $active);

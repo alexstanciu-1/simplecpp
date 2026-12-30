@@ -44,6 +44,12 @@ function lifetime_snapshot(Incremental_Project $project, string $revision, bool 
 			|| $lifetime->supports_element_storage() !== $native) {
 			throw new \RuntimeException("Unexpected $revision lifetime for $type->name");
 		}
+		$fixed = $type === $c && $revision === 'int';
+		if (Element_Provider::fixed_slot($type) !== $fixed || Element_Provider::borrow($type) !== $native
+			|| Element_Provider::projection($type) !== $native || Element_Provider::range($type) !== $native
+			|| ($native && Physical_Storage::fits_snapshot($type) !== ($revision !== 'large'))) {
+			throw new \RuntimeException("Unexpected $revision transport for $type->name");
+		}
 		$result[$type->name] = [$facts, $type->layout_capabilities(), $lifetime->can_acquire(),
 			$lifetime->can_initialize(), $lifetime->can_replace(),
 			$lifetime->can_relocate(), $lifetime->can_retire(), $lifetime->can_discard(), $lifetime->supports_element_storage()];
@@ -97,8 +103,13 @@ foreach ([flavor::php, flavor::cpp, flavor::js] as $flavor) {
 	$stamp = time();
 	$caller = $middle_ast = null;
 	$previous = [];
-	foreach (['int', 'drop', 'locked', 'drop', 'unique<Node>', 'fixed_array<byte,3>', 'missing', 'drop', 'int'] as $index => $revision) {
+	foreach (['int', 'large', 'drop', 'locked', 'drop', 'unique<Node>', 'fixed_array<byte,3>', 'missing', 'drop', 'int'] as $index => $revision) {
 		$replacement = match ($revision) {
+			'large' => ['int', match ($flavor) {
+				flavor::php => 'public int $y; public int $z; public int $w;',
+				flavor::cpp => 'int y; int z; int w;',
+				flavor::js => 'y:int; z:int; w:int;',
+			}],
 			'drop' => ['int', $destructor],
 			'locked' => ['int', str_replace('public', 'private', $destructor)],
 			default => [$revision, ''],

@@ -303,8 +303,7 @@ final class Element_Contract
 				|| !$s->initializer instanceof ast_collection_expression || $s->initializer->elements) return false;
 			$this->collection = $type;
 			$this->buffer_layout = true;
-			$header = $type->wide ? sequence_header::wide : sequence_header::compact;
-			$this->slots += intdiv($header->shared_bound($type->inline) + Generic_Capabilities::SLOT_BYTES - 1, Generic_Capabilities::SLOT_BYTES);
+			$this->slots += shared_generic_plan::buffer_slots($type);
 			return shared_generic_plan::fits($this->slots);
 		}
 		if ($s instanceof ast_throw_statement) {
@@ -920,7 +919,8 @@ final class Element_Contract
 				equality: $this->equality, fixed_result: in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true), record: $this->record);
 		}
 		if ($this->whole) {
-			if ($fn->is_async || $fn->returns_reference || $this->equality || !shared_generic_plan::fits($this->slots, 7)) return null;
+			if ($fn->is_async || $fn->returns_reference || $this->equality
+				|| !shared_generic_plan::fits($this->slots, shared_generic_plan::ALIGNMENT_PADDING)) return null;
 			$inputs = $shapes = [];
 			foreach ($fn->parameters as $parameter) {
 				$i = array_search($parameter->type_def(), $this->binders, true);

@@ -280,6 +280,13 @@ final class Physical_Storage
 		return [8 + (($bytes + 7) & -8), 8];
 	}
 
+	/** A 32-bit dense header has no inline tail. Its element may still be an open binder. */
+	public static function compact_header(type_definition $type, ?type_definition $element = null): bool
+	{
+		return $type instanceof buffer_type_definition && !$type->wide && $type->inline === 0
+			&& ($element === null || $type->element_type === $element);
+	}
+
 	/** A standard collection of independent compact headers has a closed layout even with open elements.
 	 * @return array<string,int>|null */
 	public static function owner_offsets(type_definition $type, ?int &$width = null): ?array
@@ -287,8 +294,7 @@ final class Physical_Storage
 		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
 			|| !$type->application?->origin->standard_family || !Collection_Roles::mask($type)) return null;
 		foreach ($type->declaration->fields as $field) {
-			$child = $field->type_def();
-			if (!$child instanceof buffer_type_definition || $child->inline || $child->wide) return null;
+			if (!self::compact_header($field->type_def())) return null;
 		}
 		$layout = (new self())->record($type);
 		if (!$layout || ($layout->geometry->size > Generic_Capabilities::FRAME_BYTES)) return null;
@@ -323,7 +329,7 @@ final class Physical_Storage
 	public static function fits_snapshot(type_definition $type, int $limit /** uint32 */ = Generic_Capabilities::SLOT_BYTES): bool
 	{
 		$layout = (new self())->slot($type)?->geometry;
-		return $layout && ($layout->stride <= $limit) && ($layout->alignment <= 8);
+		return $layout && $layout->fits_shared_storage($limit);
 	}
 
 	/** Charge each independently aligned temporary against the shared activation budget. */

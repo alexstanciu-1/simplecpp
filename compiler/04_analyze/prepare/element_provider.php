@@ -16,9 +16,7 @@ final class Element_Provider
 		}
 		$slot = Physical_Storage::managed_kind($type);
 		if ($slot === null) return null;
-		$layout = type_registry::NATIVE_STORAGE[$slot] ?? type_registry::BOXED_STORAGE[$slot] ?? null;
-		return $layout && $layout['size'] <= Generic_Capabilities::SLOT_BYTES && $layout['alignment'] <= 8
-			&& Generic_Capabilities::supports_element($type) ? $slot : null;
+		return Physical_Storage::fits_snapshot($type) && Generic_Capabilities::supports_element($type) ? $slot : null;
 	}
 
 	/** Qualified reserved compact layouts reuse their presence-aware payload lifetime. */
@@ -46,36 +44,45 @@ final class Element_Provider
 			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
-	public static function value(type_definition $type, bool $addressable): bool
+	/** A borrow can address a complete provider even when no fixed temporary can hold its value. */
+	public static function borrow(type_definition $type): bool
 	{
-		return self::fixed_slot($type) || ($addressable && self::extended($type));
+		if (self::fixed_slot($type)) return true;
+		if (!Generic_Capabilities::supports_element($type)) return false;
+		if ($type instanceof nullable_type_definition) {
+			return $type instanceof nullable_record_type_definition || $type->payload_type instanceof retained_element_provider
+				|| $type->operand_payload()->scalar_kind() === value_kind::string;
+		}
+		return $type instanceof record_type_definition || $type instanceof retained_element_provider
+			|| $type instanceof native_field_value || $type instanceof owned_callable_type || $type->integer_value_bits() === 64;
 	}
 
-	/** A record method may also carry an independent range projection. */
-	public static function projected(type_definition $type, bool $layout): bool
+	/** Member operations can project a composed record independently of its range layout. */
+	public static function projection(type_definition $type): bool
 	{
-		return $layout ? self::range($type) : (self::fixed_slot($type) || self::composed_record($type));
+		return self::fixed_slot($type) || self::composed_record($type);
 	}
 
-	/** Descriptor-sized scratch and member-wise copy are available for immutable record transport. */
-	private static function extended(type_definition $type): bool
+	/** An empty owner needs a published header recipe as well as a composed lifetime. */
+	public static function initialize(type_definition $type): bool
 	{
-		return Generic_Capabilities::supports_element($type) && ($type instanceof record_type_definition
-			|| $type instanceof hash_type_definition || $type instanceof vector_type_definition
-			|| ($type instanceof nullable_type_definition && ($type->payload_type instanceof vector_type_definition || $type->payload_type instanceof hash_type_definition))
-			|| $type instanceof nullable_record_type_definition || $type instanceof native_field_value
-			|| $type instanceof owned_callable_type || $type->integer_value_bits() === 64
-			|| ($type instanceof nullable_type_definition && $type->operand_payload()->scalar_kind() === value_kind::string));
+		return Physical_Storage::owner_offsets($type) && self::composed_record($type);
 	}
 
-	/** Qualify independent, addressable storage bounded by the current scratch convention. */
+	/** Charge one additional acquisition alongside all snapshots live at the replacement. */
+	public static function staged_replacement(type_definition $type, int $snapshots /** uint32 */): bool
+	{
+		return self::composed_record($type) && Physical_Storage::fits_record($type, $snapshots + 1);
+	}
+
+	/** A fixed ABI recipe. Materializing a snapshot also requires a separate size and alignment check. */
 	public static function fixed_slot(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type || $type === type_bool::instance() || generic_call_binding::storage_provider($type) !== null) return true;
 		if ($type instanceof native_module_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
-				&& $profile['size'] <= Generic_Capabilities::SLOT_BYTES && $profile['alignment'] <= 8;
+				&& Physical_Storage::fits_snapshot($type);
 		}
 		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
 		if ($type instanceof nullable_type_definition) {
@@ -203,8 +210,7 @@ final class Element_Provider
 		return count($fields) === ($family === 'vector' ? 1 : 4)
 			&& array_all($fields, static function (ast_instance_field $field): bool {
 				$owner = $field->storage_type();
-				return $field->initializer === null && $owner instanceof buffer_type_definition
-					&& !$owner->wide && $owner->inline === 0;
+				return $field->initializer === null && Physical_Storage::compact_header($owner);
 			});
 	}
 
@@ -315,8 +321,8 @@ final class Element_Provider
 		// An owned target uses the ordinary retained shared slot, independent of its signature.
 		if ($type instanceof owned_callable_type) return Generic_Capabilities::supports_element($type);
 		if ($type instanceof native_snapshot_value) {
-			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
-			return $profile && $profile['alignment'] <= 8 && Generic_Capabilities::supports_element($type);
+			if (!isset(type_registry::NATIVE_STORAGE[$type->name]) || !Generic_Capabilities::supports_element($type)) return false;
+			return Physical_Storage::describe($type, physical_position::dense_element)?->geometry->fits_shared_storage(null) === true;
 		}
 		if (self::composed_record($type) || self::scalar_union_slot($type) !== null) return true;
 		if ($type instanceof nullable_type_definition) {

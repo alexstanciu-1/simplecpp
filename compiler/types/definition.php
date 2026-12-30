@@ -242,6 +242,12 @@ enum replacement_mode
 	}
 }
 
+/** A retained collection exposes an independent address once its child contracts are satisfied. */
+interface retained_element_provider
+{
+	public function supports_element_arguments(): bool;
+}
+
 /** Native member operations and layout are validated at publication and native compilation. */
 interface native_field_value
 {

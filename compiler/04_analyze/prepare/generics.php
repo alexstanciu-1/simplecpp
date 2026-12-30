@@ -255,9 +255,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
-		if ($plan->snapshots && !$plan->staged_scratch) foreach ($this->generic_arguments as $argument) {
-			if ($argument instanceof buffer_type_definition && $argument->inline
-				&& $argument->storage_bound() + 7 > intdiv(Generic_Capabilities::FRAME_BYTES, $plan->snapshots)) return false;
+		foreach ($this->generic_arguments as $argument) {
+			if (!$plan->fits_inline_argument($argument)) return false;
 		}
 		// Record member projections cannot stand in for the independent vector result.
 		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
@@ -278,9 +277,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			// Its range descriptor supplies commit and drop without exposing any collection operation.
 			$replace = !$plan->collection && !$plan->edges && isset($plan->uses['replace']);
 			foreach ($this->generic_arguments as $type) {
-				if (Element_Provider::value($type, $plan->storage_only)) continue;
-				if (!$replace || !Element_Provider::composed_record($type)
-					|| !Physical_Storage::fits_record($type, $plan->snapshots + 1)) return false;
+				if ($plan->storage_only ? Element_Provider::borrow($type) : Element_Provider::fixed_slot($type)) continue;
+				if (!$replace || !Element_Provider::staged_replacement($type, $plan->snapshots)) return false;
 			}
 			return true;
 		}
@@ -352,7 +350,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
-			&& (array_all($arguments, static fn($type) => Element_Provider::value($type, true))
+			&& (array_all($arguments, Element_Provider::borrow(...))
 				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 					&& array_all($arguments, Element_Provider::range(...))));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
@@ -399,7 +397,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
-		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::value($output, true))) return null;
+		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return null;
 		$binding->output = $output;
 		return $binding;
 	}
@@ -873,11 +871,8 @@ final class Generic_Capabilities
 	public static function element_evidence(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type) return $type->promises(self::ELEMENT);
-		if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
-			if ($type instanceof vector_type_definition) {
-				if (!self::supports_element($type->element_type)) return false;
-			} elseif (!self::supports_element($type->value_type) || !$type->key_type->has_hash_policy()
-				|| !self::supports_element($type->key_type)) return false;
+		if ($type instanceof retained_element_provider) {
+			if (!$type->supports_element_arguments()) return false;
 			// A symbolic application is checked again once its actual provider is known.
 			if (self::symbolic($type)) return true;
 		}

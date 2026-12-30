@@ -39,6 +39,12 @@ final class physical_geometry
 		$this->alignment = $alignment;
 		$this->stride = ($size + $alignment - 1) & -$alignment;
 	}
+
+	/** The shared ABI aligns range entries and private snapshots alike. Only snapshots have a byte limit. */
+	public function fits_shared_storage(?int $limit /** uint32 */): bool
+	{
+		return $this->alignment <= 8 && ($limit === null || $this->stride <= $limit);
+	}
 }
 
 /** Accumulate natural field offsets and the trailing padding of a physical product. */

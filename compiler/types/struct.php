@@ -663,8 +663,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$fields = array_values($this->declaration->fields);
 		if (count($fields) !== count($elements)) return null;
 		foreach ($fields as $i => $field) {
-			$owner = $field->storage_type();
-			if (!$owner instanceof buffer_type_definition || $owner->element_type !== $elements[$i] || $owner->wide || $owner->inline !== 0) return null;
+			if (!Physical_Storage::compact_header($field->storage_type(), $elements[$i])) return null;
 		}
 		return source_result_transport::compact_record;
 	}
@@ -1171,10 +1170,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		if ($this->static_collection_provider()) {
 			if (!$this->layout_ready() || !$this->supports_value_copy() || !$this->supports_carrier_storage()) return false;
-			return array_all($this->declaration->fields, static function (ast_instance_field $field): bool {
-				$slot = $field->storage_type();
-				return $slot instanceof buffer_type_definition && $slot->inline === 0 && !$slot->wide;
-			});
+			return array_all($this->declaration->fields,
+				static fn(ast_instance_field $field): bool => Physical_Storage::compact_header($field->storage_type()));
 		}
 		return Type_Resolution::published_collection($this)?->supports_default_static_property() ?? false;
 	}
@@ -1205,7 +1202,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		for ($part = $this; $part !== null; $part = $part->base()) {
 			foreach ($part->declaration->fields as $field) {
 				$type = $field->storage_type();
-				if ($collection && $type instanceof buffer_type_definition && !$type->wide && !$type->inline) {
+				if ($collection && Physical_Storage::compact_header($type)) {
 					if (!$type->element_type->supports_async_parameter()) return false;
 					continue;
 				}
@@ -1316,10 +1313,9 @@ final class record_type_definition extends inheritable_type_definition implement
 			return $type->declaration->kind === record_kind::structure && $storage === $word
 				&& !($type->storage_facts() & Value_Storage::AUTHORED_DROP);
 		}
-		if ($application->origin->standard_family !== 'vector' || !$storage instanceof buffer_type_definition
-			|| $storage->wide || $storage->inline !== 0) return false;
+		if ($application->origin->standard_family !== 'vector') return false;
 		$element = $application->arguments[0];
-		return $storage->element_type === $element
+		return Physical_Storage::compact_header($storage, $element)
 			&& ($element === type_string::instance() || ($family === 'vector' && $element === $word));
 	}
 

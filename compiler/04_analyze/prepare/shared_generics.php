@@ -29,6 +29,8 @@ final class shared_generic_plan
 	/** One fixed slot covers the current normalized word, string and qualified collection transports. */
 	public const int SLOT_BYTES = Generic_Capabilities::SLOT_BYTES;
 	public const int FRAME_BYTES = Generic_Capabilities::FRAME_BYTES;
+	/** A dynamically aligned slot may start up to seven bytes after the preceding value. */
+	public const int ALIGNMENT_PADDING /** uint8 */ = 7;
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
@@ -59,7 +61,7 @@ final class shared_generic_plan
 		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false)
 	{
 		$this->link_name = $name;
-		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & -8;
+		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & ~self::ALIGNMENT_PADDING;
 		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
@@ -87,6 +89,15 @@ final class shared_generic_plan
 	public function allow_staged_scratch(): void
 	{
 		$this->staged_scratch = true;
+	}
+
+	/** Charge each simultaneous inline owner in this frame. Independent staged copies can spill. */
+	public function fits_inline_argument(type_definition $type): bool
+	{
+		if (!$this->snapshots || $this->staged_scratch || !$type instanceof buffer_type_definition || !$type->inline) {
+			return true;
+		}
+		return $type->storage_bound() + self::ALIGNMENT_PADDING <= intdiv(self::FRAME_BYTES, $this->snapshots);
 	}
 
 	public function observe_call(self $child): void
@@ -254,10 +265,18 @@ final class shared_generic_plan
 	}
 
 	/** STATIC METHODS */
-	/** Bound fixed slots and the padding required for each dynamically aligned forward. */
-	public static function fits(int $count, int $padding = 0): bool
+	/** Reserve whole scratch slots for a local owner before its element is bound. */
+	public static function buffer_slots(buffer_type_definition $type): int /** uint32 */
 	{
-		return $count <= intdiv(self::FRAME_BYTES, (self::SLOT_BYTES + $padding + 7) & ~7);
+		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
+		return intdiv($header->shared_bound($type->inline) + self::SLOT_BYTES - 1, self::SLOT_BYTES);
+	}
+
+	/** Bound fixed slots and the padding required for each dynamically aligned forward. */
+	public static function fits(int $count /** uint64 */, int $padding /** uint8 */ = 0): bool
+	{
+		$stride = (self::SLOT_BYTES + $padding + self::ALIGNMENT_PADDING) & ~self::ALIGNMENT_PADDING;
+		return $count <= intdiv(self::FRAME_BYTES, $stride);
 	}
 }
 

@@ -423,14 +423,7 @@ final class record_projection
 		}
 		foreach ($this->providers as [$slot, $kind]) {
 			$type = self::provider_type($header, $slot, $kind);
-			if ($kind === generic_projection::initialize) {
-				if (!Physical_Storage::owner_offsets($type) || !Element_Provider::composed_record($type)) return false;
-			} elseif ($kind === generic_projection::table || $kind === generic_projection::entry) {
-				if (!generic_call_binding::table_policy($type)) return false;
-			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
-				if (!generic_call_binding::equality_provider($type)) return false;
-				if ($kind === generic_projection::equality && !Physical_Storage::fits_snapshot($type)) return false;
-			} elseif (!Element_Provider::projected($type, (isset($this->providers["layout$slot"]) || isset($this->providers["inline_layout$slot"])))) return false;
+			if (!$this->supplies_projection($type, $slot, $kind)) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
@@ -453,6 +446,23 @@ final class record_projection
 			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;
+	}
+
+	/** Delivery uses the slot's range provider when one is requested. Optional codecs and transfers
+	 * may use the ordinary range implementation without a separate optimized entry. */
+	private function supplies_projection(type_definition $type, int|string $slot, generic_projection $kind): bool
+	{
+		return match ($kind) {
+			generic_projection::initialize => Element_Provider::initialize($type),
+			generic_projection::table, generic_projection::entry => generic_call_binding::table_policy($type) !== null,
+			generic_projection::hashing => generic_call_binding::equality_provider($type) !== null,
+			generic_projection::equality => generic_call_binding::equality_provider($type) !== null && Physical_Storage::fits_snapshot($type),
+			generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec,
+			generic_projection::transfer => Element_Provider::range($type),
+			generic_projection::delivery, generic_projection::element, generic_projection::storage, generic_projection::stride =>
+				isset($this->providers["layout$slot"]) || isset($this->providers["inline_layout$slot"])
+					? Element_Provider::range($type) : Element_Provider::projection($type),
+		};
 	}
 
 	/** STATIC METHODS */
