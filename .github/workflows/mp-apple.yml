@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/mp-apple.yml'
       - 'runtime_2/qualification/platform/apple/**'
+      - 'compiler/host/llvm_macho.php'
       - 'runtime_2/qualification/mobile/iphone/**'
 permissions:
   contents: read
@@ -35,6 +36,11 @@ jobs:
           export SCPP_MOBILE_CLANG="$llvm/clang" SCPP_MOBILE_AR="$llvm/llvm-ar"
           bash runtime_2/qualification/mobile/publish.sh macos-arm64 "$RUNNER_TEMP/mac-sdk"
           python3 -B runtime_2/qualification/platform/apple/desktop.py "$RUNNER_TEMP/mac-sdk" "$RUNNER_TEMP/apple"
+      - name: Check LLVM driver identity, Mach-O reuse and native execution
+        run: |
+          set -euo pipefail
+          XDEBUG_MODE=off php runtime_2/qualification/platform/apple/driver.php \
+            "$(brew --prefix llvm@18)/bin/clang" "$RUNNER_TEMP/apple"
       - name: Publish and run the authored embedded fixture
         if: ${{ !cancelled() }}
         env:
