@@ -60,3 +60,5 @@ windows11-x86_64	native	shared clock sampler	Debug and Release calendar, clock, 
 wsl2-x86_64	native	typed file failures	EACCES stat and acquisition, EIO unlock, close and pin read, owner cleanup and retry	fe88b646 both modes
 windows11-x86_64	native	typed file failures	lock open, contention, locked byte read retained Win32 33, retry after unlock	fe88b646 Windows build 26300 both modes
 wsl2-x86_64	native	project generator	focused CTest passed twice with the standard SDK	fa4556bd
+windows11-x86_64	native	private Wide SDK and selectors	installed original and boxed clients, diagnostic recovery, reuse, relink, failed edit rollback, exact restoration, detached client, SDK retirement	fa4556bd Windows build 26300 both modes
+wsl2-x86_64	native	installed Wide selectors	9 selected outputs, 13 diagnostics, warm reuse, preflight rejection, exact restoration, detached client	fa4556bd both modes with prior native deep Invoice oracle

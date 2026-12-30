@@ -104,7 +104,9 @@ for path in absent '' "$caller"; do
 done
 echo 'PATH isolation verified for run, test, standalone and failed builds'
 if [[ -f /wide/module.json ]]; then
-    cp -r /wide wide
+    bash /wide/tool-selector.sh "$sdk" /wide/invoice
+    mkdir wide
+    cp /wide/{main.phs,module.json} wide/
     # shellcheck disable=SC2016 # Parse the installed catalog with the bundled PHP.
     env -i PATH= "$tools/bin/php" -n -r '
         $catalog = json_decode(file_get_contents($argv[1] . "/runtime_2/module.json"), true)["modules"];

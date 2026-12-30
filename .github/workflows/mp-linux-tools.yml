@@ -3,7 +3,7 @@ name: Linux relocated host tools
 on:
   workflow_dispatch:
   push:
-    branches: [codex/v02-linux-command]
+    branches: [codex/v02-linux-command, codex/v02-mp-linux-package-check]
     paths:
       - '.github/workflows/mp-linux-tools.yml'
       - 'runtime_2/platform/linux/tools/**'

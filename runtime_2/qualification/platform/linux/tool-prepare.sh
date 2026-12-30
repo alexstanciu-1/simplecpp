@@ -32,6 +32,15 @@ cp package/packages.txt context/
 mkdir context/wide
 if [[ ${3:-core} == wide ]]; then
     cp "$source_root"/runtime_2/qualification/wide_selection/{main.phs,module.json} context/wide/
+    # Prepare the ordinary source inputs on the producer. No Python is needed offline.
+    python3 -B - "$source_root" "$work/context/wide/invoice" <<'PYTHON'
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(sys.argv[1]) / 'runtime_2/qualification/selector_customer'))
+from installed_selector_check import provider
+provider(Path(sys.argv[2]))
+PYTHON
+    cp "$lane/tool-selector.sh" context/wide/
     # Virtual display services are test infrastructure, not SDK prerequisites.
     echo 'dbus-daemon at-spi2-core xvfb xauth libgl1-mesa-dri' >> context/packages.txt
 fi

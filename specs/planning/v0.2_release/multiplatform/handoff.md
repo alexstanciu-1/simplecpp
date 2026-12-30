@@ -468,3 +468,16 @@ host-specific generator publication. On WSL2 the three target object
 formats passed projection_archive.py. After configuring the default
 preset, build scpp_standard_sdk and scpp_layout_facts for the focused
 compiler_project_generator CTest. It passed twice in isolation.
+
+The coordinator replayed fa4556bd on Windows 11 with the relocated
+private Wide pack and System32-only PATH. Both profiles passed original
+and boxed clients, generation reuse and relinking, a failed selector edit,
+exact restoration and detached execution. Diagnostics retained the logical
+generated source path. The app ran after SDK retirement.
+
+On WSL2 a fresh relocated Wide stage ran installed_selector_check.py
+against the previously built native deep Invoice oracle and plan. Both
+profiles passed 9 selected outputs and 13 diagnostics, rollback, warm
+reuse and exact restoration. The new offline shell replay also passed
+locally with host tools on PATH. The clean Linux jobs must run it with
+an empty PATH in the read-only package container.
