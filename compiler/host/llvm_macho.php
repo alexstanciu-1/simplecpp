@@ -33,13 +33,13 @@ final class Llvm_Macho
 	}
 
 	/** Require a versioned dylib install name and a deployment target compatible with the SDK baseline. */
-	public static function library(string $path, string $name): bool
+	public static function library(string $path, string $name, bool $relocatable = false): bool
 	{
-		return self::image($path, 6, $name);
+		return self::image($path, 6, $name, $relocatable);
 	}
 
 	/** Check the Mach-O CPU, file type and load command boundaries before consuming target facts. */
-	private static function image(string $path, int $type, ?string $name): bool
+	private static function image(string $path, int $type, ?string $name, bool $relocatable = false): bool
 	{
 		if (!is_file($path) || is_link($path)) {
 			return false;
@@ -84,6 +84,7 @@ final class Llvm_Macho
 				$bytes = substr($data, $offset + $start, $size - $start);
 				$end = strpos($bytes, "\0");
 				if ($end === false || basename(substr($bytes, 0, $end)) !== $name) return false;
+				if ($relocatable && substr($bytes, 0, $end) !== "@rpath/$name") return false;
 				$identity = true;
 			}
 			$offset += $size;

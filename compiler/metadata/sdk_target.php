@@ -285,6 +285,38 @@ final class Sdk_Target
 		return ['arguments'=>$arguments, 'inputs'=>$inputs];
 	}
 
+	/** Verify the selected application's bundled Mach-O closure, including all indirect inputs.
+	 * @return list<string> The direct library comes first. The receipt is the last cache input.
+	 */
+	public static function packaged_libraries(string $service, string $name): array
+	{
+		$base = dirname(__DIR__, 2) . '/host-tools';
+		if (!file_exists($base) && !is_link($base)) return [];
+		$root = "$base/runtime";
+		$manifest = "$root/manifest.json";
+		if (realpath($manifest) !== $manifest || !is_file($manifest)) throw new \RuntimeException('Missing SDK runtime receipt');
+		$row = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+		$closure = $row['services'][$service] ?? null;
+		if (($row['revision'] ?? null) !== 1 || !is_array($row['files'] ?? null) || !is_array($closure)
+			|| !array_is_list($closure) || ($closure[0] ?? null) !== $name) {
+			throw new \RuntimeException("Invalid SDK runtime closure for $service");
+		}
+		require_once __DIR__ . '/../host/llvm_macho.php';
+		$files = [];
+		foreach ($closure as $library) {
+			if (!is_string($library) || !preg_match('/^lib[A-Za-z0-9_+-]+([.][0-9]+)*[.]dylib$/D', $library)
+				|| isset($files[$library]) || !is_string($row['files'][$library] ?? null)) {
+				throw new \RuntimeException("Invalid SDK runtime dependency for $service");
+			}
+			$path = "$root/$library";
+			if (!Llvm_Macho::library($path, $library, true) || hash_file('sha256', $path) !== $row['files'][$library]) {
+				throw new \RuntimeException("Incompatible SDK runtime dependency $library");
+			}
+			$files[$library] = $path;
+		}
+		return [...array_values($files), $manifest];
+	}
+
 	/** Resolve the selected link input from the validated service catalog.
 	 * @param array<string,mixed> $facts Staged target and service data.
 	 */
@@ -300,6 +332,8 @@ final class Sdk_Target
 				throw new \RuntimeException("Invalid SDK library selection for $service");
 			}
 			require_once __DIR__ . '/../host/llvm_macho.php';
+			$packaged = self::packaged_libraries($service, $name);
+			if ($packaged) return $packaged[0];
 			foreach ($directories as $directory) {
 				if (!is_string($directory) || !preg_match('~^(/[a-zA-Z0-9_-]+)+$~D', $directory)) {
 					throw new \RuntimeException("Invalid SDK library directory for $service");

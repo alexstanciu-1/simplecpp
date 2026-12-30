@@ -80,7 +80,7 @@ final class Llvm_Build
 					array_push($libraries, ...$imports);
 					array_push($group, ...$imports);
 				}
-				$frameworks = [];
+				$frameworks = $runtime_inputs = [];
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service]) {
 					if (!isset($manifest[$marker])) continue;
 					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 system companion link selection');
@@ -89,6 +89,10 @@ final class Llvm_Build
 						continue;
 					}
 					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
+					if (Sdk_Target::descriptor()['object']['format'] === 'macho' && str_ends_with($companion, '.dylib')) {
+						$files = Sdk_Target::packaged_libraries($service, basename($companion));
+						foreach ($files as $file) $runtime_inputs[$file] = true;
+					}
 					if (isset(Llvm2_Target::facts()['startup_libraries'][$service])) continue;
 					if (Sdk_Target::descriptor()['object']['format'] !== 'elf' && in_array($companion, $libraries, true)) continue;
 					$libraries[] = $companion;
@@ -97,6 +101,11 @@ final class Llvm_Build
 						continue;
 					}
 					array_push($group, '-Wl,--push-state,--as-needed', $companion, '-Wl,--pop-state');
+				}
+				if ($runtime_inputs) {
+					$directory = dirname(array_key_first($runtime_inputs));
+					array_push($libraries, ...array_diff(array_keys($runtime_inputs), $libraries));
+					foreach (['@executable_path/lib', $directory] as $path) array_push($group, '-Xlinker', '-rpath', '-Xlinker', $path);
 				}
 				if ($frameworks) {
 					$framework_plan = Sdk_Target::framework_plan(...array_keys($frameworks));
