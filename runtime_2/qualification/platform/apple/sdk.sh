@@ -3,7 +3,6 @@
 set -euo pipefail
 source_root=$(cd "$1" && pwd)
 work=$2
-helper=$(cd "$(dirname "$0")/../../../.." && pwd)/compiler/host/llvm_macho.php
 sdk="$work/sdk"
 export SCPP_PHP_EXECUTABLE=php XDEBUG_MODE=off
 export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
@@ -17,8 +16,6 @@ llvm-ar --version
 realpath --version
 git -C "$source_root" rev-parse HEAD
 bash "$source_root/runtime_2/stage.sh" "$sdk" --target=macos-arm64
-# Only the staged copy receives the Apple driver under test.
-cp "$helper" "$sdk/compiler/host/llvm_macho.php"
 sha256sum "$sdk/compiler/host/llvm_macho.php"
 cd "$work"
 php "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"
