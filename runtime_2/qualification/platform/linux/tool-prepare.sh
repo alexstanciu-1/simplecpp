@@ -13,6 +13,8 @@ case $(uname -m) in
 esac
 mkdir "$work"
 cd "$work"
+dpkg-query -S /usr/bin/php8.5 /usr/lib/php/*/ctype.so || true
+ldd /usr/bin/php8.5
 sdk="$work/producer"
 bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target"
 php "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"

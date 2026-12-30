@@ -16,6 +16,7 @@ def run(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+@functools.cache
 def digest(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
@@ -57,7 +58,12 @@ def bundle(sdk, root):
             if soname.startswith(("libLLVM.so.", "libclang-cpp.so.")):
                 files[f"lib/{soname}"] = source
             else:
-                data["external"][soname] = {"origin": str(source), "package": package(source)}
+                # A hosted runner may replace a resolved DSO without updating dpkg.
+                # Select the clean image's prerequisite by its registered SONAME.
+                alias = source.with_name(soname)
+                registered = alias if alias.exists() else source
+                data["external"][soname] = {"observed": str(source), "sha256": digest(source),
+                                            "package": package(registered)}
         data["links"][target] = dependencies
     for target, path in files.items():
         source = path.resolve(strict=True)
@@ -73,7 +79,8 @@ def bundle(sdk, root):
     for name in sorted(data["packages"]):
         shutil.copyfile(Path("/usr/share/doc") / name / "copyright", notices / f"{name}.copyright")
     shutil.copyfile("/usr/share/common-licenses/Apache-2.0", notices / "Apache-2.0")
-    for alias, target in {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd"}.items():
+    data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd"}
+    for alias, target in data["aliases"].items():
         (root / "bin" / alias).symlink_to(target)
     data["php"] = json.loads(run(root / "bin/php", "-n", "-d", "extension=" + str(root / "extensions/ctype.so"),
                                  "-r", "echo json_encode([PHP_VERSION,get_loaded_extensions()]);"))
@@ -81,11 +88,13 @@ def bundle(sdk, root):
         raise SystemExit("Expected PHP 8.5 CLI and ctype")
     data["prerequisites"] = sorted({"libc6-dev", "libgcc-13-dev", "libc-bin", "coreutils", "diffutils", "bash", "dash"} |
                                    {row["package"]["name"] for row in data["external"].values()})
+    data["entry_points"] = {"scpp": digest(Path(__file__).with_name("scpp")), "scpp.php": digest(sdk / "scpp")}
     (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
     (root / "packages.txt").write_text("\n".join(data["prerequisites"]) + "\n")
     (root / "SHA256SUMS").write_text("".join(
         f"{digest(path)}  {path.relative_to(root)}\n" for path in sorted(root.rglob("*"))
-        if path.is_file() and not path.is_symlink()))
+        if path.is_file() and not path.is_symlink()) + "".join(
+            f"{value}  ../{name}\n" for name, value in data["entry_points"].items()))
     root.rename(sdk / "host-tools")
     (sdk / "scpp").rename(sdk / "scpp.php")
     shutil.copyfile(Path(__file__).with_name("scpp"), sdk / "scpp")
