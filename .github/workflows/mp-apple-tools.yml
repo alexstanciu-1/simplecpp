@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: 20d0992731ac2ad778f4a113a77888da76630941
+          ref: 7a0c1113f0d3e8460a576b586a8c47222eec7f47
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -63,6 +63,18 @@ jobs:
           env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/package/home" "$(command -v python3)" -B \
             apple/runtime_2/platform/apple/tools/selector_test.py joined "$sdk" "$RUNNER_TEMP/selector" \
             2>&1 | tee "$RUNNER_TEMP/selector.log"
+      - name: Replay archive without Homebrew or outgoing IP connections
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          bash apple/runtime_2/platform/apple/tools/consume.sh "$RUNNER_TEMP/package/sdk.tar.gz" \
+            "$(awk '{print $1}' "$RUNNER_TEMP/package/archive.sha256")" "$RUNNER_TEMP/second workspace" \
+            joined/runtime_2/qualification/wide_selection 2>&1 | tee "$RUNNER_TEMP/consumer.log"
+      - name: Require captured notices from all producer inputs
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/package"
+          python3 -c 'import json; assert not json.load(open("tools.json"))["review"]["missing_notices"]'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,3 +90,4 @@ jobs:
             ${{ runner.temp }}/phone/device/device.json
             ${{ runner.temp }}/phone/ios-smoke/reports/*.json
             ${{ runner.temp }}/selector.log
+            ${{ runner.temp }}/consumer.log
