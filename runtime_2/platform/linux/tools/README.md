@@ -19,8 +19,13 @@ PPA. LLVM 18 and Ninja come from Ubuntu. Each build records the observed package
 versions, source package names, architectures, paths, file hashes, loaded PHP
 extensions, dynamic dependencies and launcher aliases in `manifest.json`.
 Package copyright files and referenced common license texts live in `notices/`.
-Checksums provide a local integrity check. Package versions are not locked and
-the inventory does not establish redistribution permission or source availability.
+The inventory verifies the installed inputs against dpkg records and records
+SHA-256 for input files, installed files, notices and available APT binary
+archive entries. The APT index field identifies the exact .deb in the local
+package index. It does not show that an archive was fetched or retained.
+The review section lists missing index entries. Source names and versions
+are recorded, but corresponding source archives are not included. Versions
+are not locked and redistribution review remains open.
 
 ## Package and relocate Core or Wide
 
@@ -82,7 +87,10 @@ versioned system libraries for curl, MariaDB, FastCGI, GTK, WebKit and GLib
 through native runtime packages. The desktop test uses a virtual display and
 session bus in the isolated container. These test services do not ship.
 
-Foreign sysroots, Clang C/C++ resource headers,
+An [optional ARM64 target](../targets.md) supplies a private link sysroot on
+Linux x86-64. The native packages do not include it.
+
+Clang C/C++ resource headers,
 optional PHP modules and the retained service remain outside this package
 qualification. Release work includes locking producer versions and reviewing
 licenses and corresponding source obligations.

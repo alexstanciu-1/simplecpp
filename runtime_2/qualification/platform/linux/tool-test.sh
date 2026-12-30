@@ -13,6 +13,7 @@ for package in libc6-dev libgcc-13-dev libmariadb-dev libfcgi-dev libcurl4-opens
         exit 1
     fi
 done
+if compgen -G "$sdk/*-build" >/dev/null; then exit 1; fi
 cd "$tools"
 for name in crtbeginS.o Scrt1.o libc_nonshared.a libgcc.a libc.so; do
     input=$(env -i PATH= bin/clang -print-file-name="$name")
@@ -123,6 +124,7 @@ if [[ -f /wide/module.json ]]; then
         if grep -F 'not found' wide-dependencies; then exit 1; fi
         grep -E 'lib(webkit2gtk|gtk-3|json-glib|javascriptcoregtk)' wide-dependencies
         # D-Bus may start accessibility services that also write to the session stdout.
+        # shellcheck disable=SC2016 # The inner shell receives the product as its first argument.
         timeout 40 xvfb-run -a dbus-run-session -- /bin/sh -c 'exec "$1" > desktop-output' sh "$product"
         cat desktop-output
         printf '\n'

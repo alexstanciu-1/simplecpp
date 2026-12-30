@@ -3,7 +3,7 @@ name: Linux offline optional ARM64 target
 on:
   workflow_dispatch:
   push:
-    branches: [codex/v02-platform-linux]
+    branches: [codex/v02-linux-command]
     paths:
       - '.github/workflows/mp-linux-target.yml'
       - 'runtime_2/platform/linux/tools/**'
@@ -24,14 +24,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: 4720cfdac90d075a39f747082c82036e5076b6a7
-          path: publisher
-          persist-credentials: false
       - name: Build ARM64 applications on native x86-64
         id: check
-        run: bash runtime_2/qualification/platform/linux/target-check.sh publisher "$RUNNER_TEMP/target"
+        run: bash runtime_2/qualification/platform/linux/target-check.sh . "$RUNNER_TEMP/target"
   native-arm64:
     needs: native-x64
     runs-on: ubuntu-24.04-arm
@@ -40,11 +35,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: 4720cfdac90d075a39f747082c82036e5076b6a7
-          path: publisher
-          persist-credentials: false
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: amd64
@@ -52,4 +42,4 @@ jobs:
       - name: Rebuild with emulated x86-64 tools, verify byte identity, execute natively on ARM64
         env:
           NATIVE_X64_DIGEST: ${{ needs.native-x64.outputs.digest }}
-        run: bash runtime_2/qualification/platform/linux/target-check.sh publisher "$RUNNER_TEMP/target"
+        run: bash runtime_2/qualification/platform/linux/target-check.sh . "$RUNNER_TEMP/target"
