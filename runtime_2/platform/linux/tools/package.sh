@@ -49,6 +49,15 @@ fi
 options+=(--cooperative-async)
 if [[ $profile == wide ]]; then options+=("--pcre2-input=$work/pcre2.json"); fi
 bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target" "${options[@]}" --threaded-workers
+if [[ $profile == wide && $target == linux-x86_64 ]]; then
+    # Core and Wide pin different platform observation archives. Reproduce the
+    # exact Core metadata used by the independent ARM64 target producer.
+    core="$work/core-identity"
+    bash "$source_root/runtime_2/stage.sh" "$core" --target=linux-x86_64
+    "$SCPP_PHP_EXECUTABLE" "$core/compiler/metadata/publish.php" "$core/compiler/generated" \
+        --profile=private-boxed-packed-history-proof-v1 --cooperative-async
+    bundle_options+=(--desktop-core "$core")
+fi
 if $cross; then
     mkdir "$sdk/targets"
     bash "$source_root/runtime_2/stage.sh" "$sdk/targets/linux-arm64" --target=linux-arm64 "${options[@]}" --threaded-workers

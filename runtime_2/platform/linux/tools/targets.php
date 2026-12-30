@@ -13,6 +13,27 @@ function target_lock(int $mode)
     return $handle;
 }
 
+/** Detached desktop targets pin the Core catalog even on a native Wide host. */
+function desktop_host_identity(array $host): array
+{
+    $native = $host['native'];
+    ksort($native);
+    if ($host['profile'] === 'core') return $native;
+    $core = $host['linux_arm64_host'] ?? null;
+    if ($host['profile'] !== 'wide' || !is_array($core)) {
+        throw new RuntimeException('Missing ARM64 desktop compatibility identity');
+    }
+    ksort($core);
+    if (array_keys($core) !== array_keys($native)) throw new RuntimeException('Incomplete ARM64 desktop identity');
+    foreach ($core as $key => $hash) {
+        $differs = in_array($key, ['compiler/metadata/installed-target.json', 'compiler/generated/fundamentals.json'], true);
+        if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash) || ($hash !== $native[$key]) !== $differs) {
+            throw new RuntimeException('Incompatible ARM64 desktop identity');
+        }
+    }
+    return $core;
+}
+
 /** Check that a separate package belongs to this host, catalog and exact compiler. */
 function target_record(string $directory, array $host, string $id): array
 {
@@ -22,11 +43,11 @@ function target_record(string $directory, array $host, string $id): array
     if (hash('sha256', $bytes) !== $id) throw new RuntimeException('Unexpected ARM64 manifest checksum');
     $row = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
     if (is_array($row['host'] ?? null)) ksort($row['host']);
-    ksort($host['native']);
+    $expected = desktop_host_identity($host);
     if (!in_array($row['format'] ?? null, ['scpp-linux-arm64-core-v1', 'scpp-linux-arm64-wide-v1'], true)
         || ($row['triple'] ?? null) !== 'aarch64-unknown-linux-gnu'
         || ($row['compiler_sha256'] ?? null) !== $host['compiler_sha256']
-        || ($row['host'] ?? null) !== $host['native'] || !is_array($row['files'] ?? null)
+        || ($row['host'] ?? null) !== $expected || !is_array($row['files'] ?? null)
         || !isset($row['files']['sysroot/usr/aarch64-linux-gnu/lib/libc.so.6'])) {
         throw new RuntimeException('Incompatible ARM64 target and host SDK');
     }

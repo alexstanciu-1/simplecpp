@@ -23,7 +23,7 @@ $selections = array_values(array_filter($flags, static fn(string $arg): bool => 
 $selected = count($selections) === 1 ? substr($selections[0], 9) : '';
 $inspect = str_starts_with($selected, 'android-') ? $selected : null;
 $arm = $selected === 'linux-arm64';
-$desktopTargets = $manifest['profile'] === 'core';
+$desktopTargets = in_array($manifest['profile'], ['core', 'wide'], true);
 if ($manifest['machine'] === 'x86_64' && (($desktopTargets && $arm) || $inspect !== null || $args === ['targets'])) {
     require_once __DIR__ . '/targets.php';
     try {

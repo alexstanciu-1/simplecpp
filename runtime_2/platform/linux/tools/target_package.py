@@ -13,6 +13,31 @@ sys.path.insert(0, str(TARGET_TOOLS))
 from sdk_identity import compiler_identity
 
 
+def desktop_identity(sdk, core, data, identity, digest):
+    """Allow only the WebView observation difference between same-source host profiles."""
+    if (data["machine"] != "x86_64" or data["profile"] != "wide"
+            or compiler_identity(core, digest) != data["compiler_sha256"]):
+        raise ValueError("Expected the same compiler for the Core and Wide desktop hosts")
+    native = data["native"]
+    expected = identity(core, "linux-x86_64")
+    descriptor = "compiler/metadata/installed-target.json"
+    catalog = "compiler/generated/fundamentals.json"
+    if {key for key, value in native.items() if expected[key] != value} != {descriptor, catalog}:
+        raise ValueError("Incompatible Core and Wide desktop host identities")
+    profiles = []
+    for root, pins in ((sdk, native), (core, expected)):
+        target = json.loads((root / descriptor).read_bytes())
+        facts = json.loads((root / catalog).read_bytes())
+        archive = target["source_services"]["runtime-platform"]["files"].pop("observation.a")
+        if (archive != digest(root / "runtime_2/platform/observation.a")
+                or facts.pop("sdk_target") != pins[descriptor]):
+            raise ValueError("Unpinned desktop host observation or catalog")
+        profiles.append((target, facts))
+    if profiles[0] != profiles[1]:
+        raise ValueError("Unexpected Core and Wide desktop profile differences")
+    return expected
+
+
 def detach(sdk, root, data, digest):
     if data["machine"] != "x86_64" or data["profile"] not in ("core", "wide"):
         return

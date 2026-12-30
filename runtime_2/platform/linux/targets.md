@@ -5,7 +5,12 @@ The native package remains usable without the additional sysroot.
 
 A producer with Ubuntu's `gcc-aarch64-linux-gnu` and
 `libc6-dev-arm64-cross` can produce a separate ARM64 Core target archive beside the native SDK.
-The x86-64 host package is usable before installing this target.
+The x86-64 host package is usable before installing this target. The Core
+producer also supplies the detached target for native x86-64 Wide hosts.
+To use the latter, separately run
+`bash runtime_2/platform/linux/tools/package.sh --wide /tmp/linux-wide`
+from the same revision. Extract that host archive into its own directory
+and point its `host-tools/manage-target` at the same detached directory.
 
 ```sh
 bash runtime_2/platform/linux/tools/package.sh --with-linux-arm64 /tmp/linux-dual
@@ -78,16 +83,30 @@ libraries they use on the target machine. The sysroot supplies link inputs
 only. Redistribution and corresponding source review remain open.
 
 Install a trusted, unpacked Wide target with
-`./scpp/host-tools/manage-target add /tmp/wide` on the x86-64 Core host.
+`./scpp/host-tools/manage-target add /tmp/wide` on a Core or Wide x86-64 host.
 Use `./scpp/host-tools/manage-target rollback` to reselect a previously
-installed ARM64 Core generation. The native host profile remains Core.
+installed ARM64 Core generation. Native module availability stays unchanged.
+
+The desktop receipt always identifies the producing x86-64 Core catalog.
+A Wide host verifies its own native files and additionally pins the five Core
+host hashes in `linux_arm64_host` inside `host-tools/manifest.json`. Its
+producer recreates the Core metadata in a separate temporary stage and
+checks the compiler identity. Only the WebView observation archive and
+the corresponding target hash in the generated catalog may differ between
+the two profiles. Desktop installation and selection compare every target
+host hash against the Core pins. Earlier Wide archives without these pins
+remain usable for native applications and Android. Repackage the host to add
+desktop targets. The detached archives retain their original format.
 
 The [qualification workflow](../../../.github/workflows/mp-linux-target.yml)
 keeps binary payloads local to each runner. The native x86-64 runner uses a
 disposable ARM64 producer under emulation to create the target archive. It
 then uses a fresh **native x86-64** Core SDK to install the prebuilt target
 offline, reject an incomplete library receipt, build Debug and Release
-applications and roll back. The consumer sees no producer filesystem,
+applications and roll back. A fresh Wide x86-64 package repeats these checks
+using the same mounted targets, exercises the native services with the ARM64
+Core target selected, and compares its ARM64 outputs to those from the Core
+host. Each consumer sees no producer filesystem,
 system cross toolchain or development packages.
 
 A native ARM64 producer builds independent references and supplies native

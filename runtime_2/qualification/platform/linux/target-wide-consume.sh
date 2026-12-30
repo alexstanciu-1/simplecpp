@@ -6,12 +6,14 @@ sdk='/opt/SDK trial'
 scpp=(env -i PATH= "$sdk/scpp")
 manager=(env -i PATH= "$sdk/host-tools/manage-target")
 target=--target=linux-arm64
+profile=${1:-core}
 cd /tmp
 for tool in php clang ld.lld ninja aarch64-linux-gnu-gcc; do
     if command -v "$tool"; then exit 1; fi
 done
 # Changing a receipt for the same triple must refresh the active link plan.
 selected_archive() {
+    # shellcheck disable=SC2016 # PHP variables belong to the bundled interpreter.
     "$sdk/host-tools/bin/php" -n -r '
         $root = $argv[1] . "/targets/";
         $id = hash_file("sha256", $argv[2] . "/target.json");
@@ -40,11 +42,20 @@ sha256sum "$native" > native.sha256
 core=$("${scpp[@]}" build starter "$target" --release)
 sha256sum "$core" > core.sha256
 selected_archive /core
-# A native Core SDK and a foreign Core SDK must both refuse the Wide-only request.
-if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
+# An ARM64 Core target must never inherit the native Wide providers.
 if "${scpp[@]}" build service_app "$target" > core-error 2>&1; then exit 1; fi
-grep -Fx 'Unknown submodule: runtime::regex' native-error
-cmp native-error core-error
+grep -Fx 'Unknown submodule: runtime::regex' core-error
+native_profile() {
+    case $profile in
+        core)
+            if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
+            cmp native-error core-error ;;
+        wide)
+            "${scpp[@]}" run service_app | cmp - <(printf '{"route":"c"}|closed') ;;
+        *) exit 2 ;;
+    esac
+}
+native_profile
 cp "$sdk/targets/selection.json" installed
 if "${manager[@]}" add /incomplete > incomplete-error 2>&1; then exit 1; fi
 grep -F 'Unexpected ARM64 companion library set' incomplete-error
@@ -54,8 +65,7 @@ cmp installed "$sdk/targets/selection.json"
 "${scpp[@]}" build starter "$target" --release
 selected_archive /wide
 sha256sum "$core" > wide-starter.sha256
-if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
-grep -Fx 'Unknown submodule: runtime::regex' native-error
+native_profile
 for mode in debug release; do
     flags=()
     if [[ $mode == release ]]; then flags+=(--release); fi
@@ -74,4 +84,5 @@ sha256sum --check core.sha256
 "${manager[@]}" remove
 sha256sum --check native.sha256
 "${scpp[@]}" run starter --release | cmp - <(printf 'Hello, world!\n')
-echo 'Core isolation and Wide rollback verified'
+native_profile
+echo "Native $profile isolation and ARM64 Wide rollback verified"

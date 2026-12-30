@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# No network or checkout. Only a packaged Core SDK, detached targets and an external NDK.
+# No network or checkout. Only a packaged SDK, detached targets and an external NDK.
 set -euo pipefail
 sdk='/opt/SDK trial'
 scpp=(env -i PATH= "$sdk/scpp")
@@ -15,8 +15,27 @@ if [[ -d /core ]]; then
     sha256sum "$native" "$arm" "$sdk/targets/selection.json" > desktop.sha256
 else
     sha256sum "$native" > desktop.sha256
+    # A legacy Wide host remains valid for Android even without a desktop identity.
+    # shellcheck disable=SC2016 # The bundled PHP interpreter reads the fixture.
+    env -i PATH= "$sdk/host-tools/bin/php" -n -r '
+        $root = $argv[1] . "/host-tools";
+        require "$root/host.php";
+        require "$root/targets.php";
+        require "$root/android.php";
+        if ($manifest["profile"] !== "wide") exit(1);
+        unset($manifest["linux_arm64_host"]);
+        verify_identity($argv[1], $manifest["native"]);
+        android_record($argv[2], $manifest, hash_file("sha256", $argv[2] . "/target.json"));
+        try {
+            desktop_host_identity($manifest);
+            exit(1);
+        } catch (RuntimeException $error) {
+            if ($error->getMessage() !== "Missing ARM64 desktop compatibility identity") throw $error;
+        }
+    ' "$sdk" /packages/baseline
     if "${manager[@]}" add /packages/baseline >bad 2>&1; then exit 1; fi
-    grep -F 'Expected a packaged x86-64 host with support for this target' bad
+    grep -F 'Incompatible ARM64 target and host SDK' bad
+    [[ ! -e "$sdk/targets/selection.json" ]]
 fi
 "${scpp[@]}" targets > desktop
 "${android[@]}" add /packages/baseline
