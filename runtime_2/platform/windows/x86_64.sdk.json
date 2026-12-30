@@ -16,6 +16,7 @@
     "machine": 34404
   },
   "cpu": "x86-64-v2",
+  "header_versions": {"WINVER": "0x0A00", "_WIN32_WINNT": "0x0A00", "NTDDI_VERSION": "0x0A000008"},
   "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
   "runtime_dlls": {"mysqli-connector-companion": ["libmariadb.dll"]},
   "static_companions": {

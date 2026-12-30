@@ -120,11 +120,20 @@ final class Llvm_Coff
 	 */
 	public static function header_flags(): array /** list<string> */
 	{
-		if ((string)getenv('INCLUDE') !== '') return [];
+		// Cap the SDK declarations even in a developer prompt with a newer Kit.
+		$versions = Sdk_Target::descriptor()['header_versions'] ?? [];
+		$flags = [];
+		foreach (['WINVER' => 4, '_WIN32_WINNT' => 4, 'NTDDI_VERSION' => 8] as $macro => $digits) {
+			$value = $versions[$macro] ?? null;
+			if (!is_string($value) || !preg_match('/^0x[0-9A-F]{' . $digits . '}$/D', $value)) {
+				throw new \RuntimeException("Invalid Windows SDK header version for $macro");
+			}
+			$flags[] = "-D$macro=$value";
+		}
+		if ((string)getenv('INCLUDE') !== '') return $flags;
 		$startup = self::startup(self::library_paths());
 		$vc = dirname($startup['libcmt.lib'], 3) . '/include';
 		$kit = dirname($startup['libucrt.lib'], 5) . '/Include/' . basename(dirname($startup['libucrt.lib'], 3));
-		$flags = [];
 		foreach ([$vc, "$kit/ucrt", "$kit/shared", "$kit/um"] as $path) {
 			if (!is_dir($path)) throw new \RuntimeException("Missing Windows C headers at $path");
 			array_push($flags, '-isystem', $path);

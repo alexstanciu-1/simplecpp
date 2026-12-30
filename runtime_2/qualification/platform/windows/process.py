@@ -30,6 +30,7 @@ namespace scpp\compiler;
 $root = $argv[1] . '/compiler';
 require_once "$root/boot.php";
 require_once "$root/host/native_build.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/llvm_coff.php";
 echo json_encode([...Llvm_Coff::header_flags(), ...Llvm_Coff::link_flags()], JSON_THROW_ON_ERROR);
 """

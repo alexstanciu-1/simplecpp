@@ -1251,3 +1251,65 @@ two separate ordinary launches, a preexisting sibling and a caller
 override. The existing native WebView replay also passed ready retention,
 HTML messaging and replies, evaluation, asset access, a loopback-only
 website, duplicate attachment and close in Debug and Release.
+
+## Windows 10 22H2 deployment audit
+
+The minimum supported Windows release remains [Windows 10 22H2, build 19045](https://learn.microsoft.com/en-us/windows/release-health/release-information)
+on x86-64-v2. Microsoft documents the [shared Windows 10 system core from
+2004 through 22H2](https://support.microsoft.com/en-us/servicing/os/windows-10/2022/06/kb5015684-featured-update-to-windows-10-version-22h2-by-using-an-enablement-package).
+For C compilation the selected Windows descriptor requests the 19041
+declarations. In the 10.0.26100.0 Kit, `shared/sdkddkver.h` defines
+`NTDDI_WIN10_VB` as `0x0A000008` and otherwise defaults to `NTDDI_WIN11_GE`
+for a Windows 10 target. The helper supplies [all three version macros](https://learn.microsoft.com/en-us/windows/win32/winprog/using-the-windows-headers)
+to header-consuming provider builds, including builds in developer prompts.
+Both WINVER and _WIN32_WINNT are 0x0A00. Earlier releases exposed
+[AF_UNIX](https://devblogs.microsoft.com/commandline/af_unix-comes-to-windows/)
+and the [UTF-8 manifest setting](https://learn.microsoft.com/en-us/windows/apps/design/globalizing/use-utf8-code-page).
+The [WebView2 runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)
+remains a separate prerequisite for browser attachment.
+
+For each private pack, run the following from the Windows qualification
+directory. Supply a fresh work directory for the generated clients.
+The first command needs the builder's C headers, Python and llvm-readobj.
+The second ran in WSL using paths to the same pack and results.
+
+```powershell
+python.exe -B deployment_clients.py 'C:\private Wide' 'C:\trial\images'
+```
+
+```bash
+python3 -B deployment.py llvm-readobj-18 llvm-nm-18 sdk.nupkg '/mnt/c/private Wide' /mnt/c/trial/images
+```
+
+The reference is [Microsoft.Windows.SDK.CPP.x64 10.0.19041.5](https://www.nuget.org/packages/Microsoft.Windows.SDK.CPP.x64/10.0.19041.5).
+The audit checks its package SHA-256 before reading the x64 short import
+objects. It compares normal and delayed PE imports by DLL and exact
+symbol or ordinal against the Kit or an adjacent DLL's exports. A separate
+name check covers undefined `__imp_` symbols in provider archives, including
+code skipped by the application linker. This check uses the import object's
+linker name even when the OS export is an ordinal.
+
+On Windows 11 build 26300 the 20dce9a0 sources with these changes built
+both packs using the 26100 Kit. Native assertions confirmed the macro
+values. Both Core JSON and filesystem programs and all four original and
+boxed Wide programs ran successfully. Each emitted image had the Windows
+10 manifest GUID and UTF-8 setting. All examined PE images reported OS
+and subsystem versions 6.0. The comparison found no unresolved imports.
+
+| Images | Import counts per image |
+| --- | --- |
+| PHP, php8ts, vcruntime140 | 280, 442, 45 |
+| Clang, LLD, llvm-ar, Ninja | 187, 201, 155, 136 including 6, 6, 2, 0 delayed |
+| Core Debug and Release | 122, 111 |
+| Wide original and boxed Debug | 176, 176 |
+| Wide original and boxed Release | 162, 166 |
+| Connector/C DLL beside each Wide application | 169 |
+
+Eight Core archives exposed one distinct indirect import name. The 27
+Wide archives exposed 184. All matched the older Kit. Separately, both
+PowerShell consumer replays passed with only System32 on PATH, MSVC
+14.44.35207 startup libraries and the older package's `c/ucrt/x64` and
+`c/um/x64` inputs. Those replays covered Debug and Release, absent browser
+runtime handling and profile cleanup. The scope excludes dynamic lookup
+inside third-party binaries, CPU instruction coverage and actual loader
+behavior on Windows 10. A genuine 19045 execution remains pending.
