@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# No network or checkout. Only a packaged Core SDK, detached targets and an external NDK.
+set -euo pipefail
+sdk='/opt/SDK trial'
+scpp=(env -i PATH= "$sdk/scpp")
+manager=(env -i PATH= "$sdk/host-tools/manage-target")
+android=("${manager[@]}" android)
+tools=/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
+cd /tmp
+"${scpp[@]}" new starter
+native=$("${scpp[@]}" build starter --release)
+"${manager[@]}" add /core
+arm=$("${scpp[@]}" build starter --target=linux-arm64 --release)
+sha256sum "$native" "$arm" "$sdk/targets/selection.json" > desktop.sha256
+"${scpp[@]}" targets > desktop
+"${android[@]}" add /packages/baseline
+"${scpp[@]}" targets > baseline
+grep -Fx 'android-arm64-api33 aarch64-unknown-linux-android33' baseline
+grep -Fx 'android-x86_64-api33 x86_64-unknown-linux-android33' baseline
+if grep -F 'api35' baseline; then exit 1; fi
+if "${scpp[@]}" doctor --target=android-arm64-api33 > no-ndk 2>&1; then exit 1; fi
+grep -F 'Set ANDROID_NDK_HOME' no-ndk
+cp "$sdk/targets/android/selection.json" original
+cp -r /packages/expanded damaged
+printf 'stale' >> damaged/android-x86_64-api35/libscpp_embedded_smoke_v1.a
+if "${android[@]}" add damaged >bad 2>&1; then exit 1; fi
+grep -F 'Android target file checksum mismatch' bad
+cmp original "$sdk/targets/android/selection.json"
+if "${android[@]}" add /packages/mismatch >bad 2>&1; then exit 1; fi
+grep -F 'Incompatible Android publication' bad
+cmp original "$sdk/targets/android/selection.json"
+"${android[@]}" add /packages/expanded
+"${scpp[@]}" targets | grep -Fx 'android-x86_64-api35 x86_64-unknown-linux-android35'
+for target in android-arm64-api33 android-x86_64-api33 android-x86_64-api35; do
+    env -i PATH= ANDROID_NDK_HOME=/ndk "$sdk/scpp" doctor "--target=$target"
+    if "${scpp[@]}" run starter "--target=$target" >bad 2>&1; then exit 1; fi
+    grep -F 'Expected an installed SDK target' bad
+    out="/products/$target"
+    "${android[@]}" export "$target" "$out"
+    cmp "$out/manifest.json" "/packages/expanded/$target/manifest.json"
+    arch=x86_64
+    machine=X86-64
+    if [[ $target == android-arm64-* ]]; then arch=aarch64; machine=AArch64; fi
+    "$tools/clang" "--target=$arch-unknown-linux-android${target: -2}" -std=c17 -Wall -Wextra -Werror \
+        -fPIC -fvisibility=hidden -shared "$out/host.c" "$out/libscpp_embedded_smoke_v1.a" \
+        -Wl,--no-undefined -Wl,--exclude-libs,ALL "-Wl,-Map,$out/link.map" -o "$out/libscpp_mobile_smoke.so"
+    grep -Fq 'libscpp_embedded_smoke_v1.a(' "$out/link.map"
+    "$tools/llvm-readelf" --file-header --dynamic --dyn-syms --wide "$out/libscpp_mobile_smoke.so" > elf
+    grep -E "Machine:.*$machine" elf
+    grep -E 'Java_dev_simplecpp_smoke_ScppMobileSmokeActivity_nativeObserve$' elf
+    if grep -E 'NEEDED.*\+\+' elf; then exit 1; fi
+    sha256sum "$out/libscpp_mobile_smoke.so"
+done
+"${android[@]}" rollback
+"${scpp[@]}" targets | cmp - baseline
+if "${android[@]}" export android-x86_64-api35 absent; then exit 1; fi
+[[ ! -e absent ]]
+"${android[@]}" remove
+"${scpp[@]}" targets | cmp - desktop
+[[ $(ls -A "$sdk/targets/android") == selection.json ]]
+sha256sum --check desktop.sha256
+"${scpp[@]}" doctor --target=linux-arm64
+"${manager[@]}" remove
+"${scpp[@]}" run starter --release | cmp - <(printf 'Hello, world!\n')
+echo 'Android offline add, upgrade, export, rollback and removal preserved both Linux targets'
