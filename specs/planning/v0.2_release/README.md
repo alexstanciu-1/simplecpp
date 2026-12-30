@@ -58,13 +58,17 @@ before claiming support.
 | --- | --- | --- |
 | Linux | Ubuntu 24.04 LTS reference | x86-64-v2 or ARMv8-A (64-bit) |
 | WSL2 | Ubuntu 24.04 LTS guest on Windows 11 25H2 reference host | x86-64-v2 exposed to the guest |
-| Native Windows | Windows 10 22H2 (build 19045) | x86-64-v2 |
+| Native Windows | Windows 11 | x86-64-v2 |
+| Native Windows (experimental) | Windows 10 22H2 (build 19045) | x86-64-v2 |
 | macOS | macOS 15 Sequoia | Apple Silicon, M1 or newer |
 | iPhone and iPhone Simulator | iOS 18 | ARM64 |
 | Android device | Android 13 (API 33) | arm64-v8a |
 | Android emulator | Android 13 (API 33) | Android x86_64 ABI |
 
-Qualify one native Windows provider on Windows 10 and 11. Keep WSL2
+Qualify the native Windows provider on Windows 11. Windows 10 22H2 is
+experimental for v0.2. Keep the same provider and the older SDK compatibility
+checks. Execution on build 19045 is optional and its absence does not block
+v0.2. Record any results separately from Windows 11. Keep WSL2
 qualification separate. Retain the Android API 35 smoke test and verify the
 minimum independently. Simulator and emulator results cover only those environments.
 

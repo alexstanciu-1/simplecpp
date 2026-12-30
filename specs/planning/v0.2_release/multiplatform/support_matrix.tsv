@@ -6,8 +6,8 @@ wsl2-x86_64	native	Wide run	original and boxed both modes	1fc8e1b3 isolated Ubun
 linux-arm64	native	Core run	focused pass	08b5994 CI 52745816809
 linux-arm64	native	Wide run	focused pass	08b5994 CI 52745816780
 windows-server-2025-x86_64	native	Core supplementary	10 cases both modes, symlinks, UTF-8	dd96efd CI 52754184651
-windows10-x86_64	native	Core run	pending	-
-windows10-x86_64	native	Wide run	pending	-
+windows10-x86_64	native	Core run (optional)	experimental, untested on 19045	90bd261e older SDK import check only
+windows10-x86_64	native	Wide run (optional)	experimental, untested on 19045	90bd261e older SDK import check only
 windows11-x86_64	native	Core run	timers, workers and JSON passed	e4e1ad3 Windows build 26300
 windows11-x86_64	native	Wide run	filesystem, IO, process, numeric, datetime, JSON, regex and local curl focused passes	0eb0fc30, 1fc8e1b3, 82d04dbd and 7185a1b8 Windows build 26300
 macos-arm64	native	Core run	10 cases both modes	6f58314 CI 52751147567

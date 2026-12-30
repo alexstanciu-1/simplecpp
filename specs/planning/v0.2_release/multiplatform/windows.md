@@ -3,10 +3,11 @@
 Doc Status: planning
 
 MP-01 evidence against `f284df1fb`. The [Beta baseline](../README.md#beta-platform-baselines)
-requires the same provider on Windows 10 22H2 build 19045 and Windows 11,
-x86-64-v2. Only a native Windows 11 feasibility probe has run. The Linux
-SDK, installed Windows compiler, generated Simple C++ applications and
-Windows 10 execution are separate gates.
+requires Windows 11 on x86-64-v2. The same provider targets Windows 10
+22H2 build 19045 experimentally for v0.2. Native execution there is
+optional. Earlier checkpoints below predate this decision. See the
+[deployment audit](#windows-10-22h2-deployment-audit) for the limits of
+the compatibility checks.
 
 ## Replay
 
@@ -1254,7 +1255,7 @@ website, duplicate attachment and close in Debug and Release.
 
 ## Windows 10 22H2 deployment audit
 
-The minimum supported Windows release remains [Windows 10 22H2, build 19045](https://learn.microsoft.com/en-us/windows/release-health/release-information)
+The experimental deployment target is [Windows 10 22H2, build 19045](https://learn.microsoft.com/en-us/windows/release-health/release-information)
 on x86-64-v2. Microsoft documents the [shared Windows 10 system core from
 2004 through 22H2](https://support.microsoft.com/en-us/servicing/os/windows-10/2022/06/kb5015684-featured-update-to-windows-10-version-22h2-by-using-an-enablement-package).
 For C compilation the selected Windows descriptor requests the 19041
@@ -1312,4 +1313,4 @@ PowerShell consumer replays passed with only System32 on PATH, MSVC
 `c/um/x64` inputs. Those replays covered Debug and Release, absent browser
 runtime handling and profile cleanup. The scope excludes dynamic lookup
 inside third-party binaries, CPU instruction coverage and actual loader
-behavior on Windows 10. A genuine 19045 execution remains pending.
+behavior on Windows 10. Execution on build 19045 remains unverified and is optional for v0.2.

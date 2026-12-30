@@ -13,13 +13,20 @@ changes in each checkout before continuing.
 | Coordinator | codex/v02-multiplatform | Shared compiler and SDK contracts, packaging, Android, integration and qualification |
 | Linux | codex/v02-platform-linux | Linux x86-64, WSL2, ARM64 and POSIX evidence |
 | Apple | codex/v02-platform-apple | macOS, iOS device and Simulator, Apple toolchain and providers |
-| Windows | codex/v02-platform-windows | Native Windows 10 and 11, toolchain and providers |
+| Windows | codex/v02-platform-windows | Windows 11, experimental Windows 10 compatibility, toolchain and providers |
 
 Workers use separate clones under /home/alexv/tmp/simple_cpp_mp_{linux,apple,windows}.
 Keep each lane's probes under runtime_2/qualification/platform in its own
 directory. Coordinate changes to common files before editing. Bring reviewed
 commits into the joined branch and record the pin used by dependent work.
 Leave v0.2/develop-php untouched until the user reviews MP-08.
+
+## Current Windows decision
+
+For v0.2, Windows 10 22H2 is experimental. This supersedes references to
+Windows 10 execution as a gate in earlier checkpoints. Continue the SDK
+import checks and qualify native Windows 11 Core and Wide. No Windows 10
+VM or self-hosted runner is required for the merge review.
 
 ## Initial checkpoint
 
@@ -515,7 +522,7 @@ WebView runtime override. Two owned browser profiles retired normally.
 The supplied override and a preexisting sibling remained intact. The
 joined WebView2 replay passed Debug and Release with HTML, reply,
 evaluation, folder and loopback website clients. See [Windows](windows.md)
-for the remaining clean-host and Windows 10 gates and cleanup limits.
+for the clean-host gate, experimental Windows 10 evidence and cleanup limits.
 
 The focused Linux preflight at 5d1e7c791dd2e402de49d990dfc76c86e6dc829a
 used PHP 8.5.12 and Clang 18.1.3 with libc++. The default CMake preset

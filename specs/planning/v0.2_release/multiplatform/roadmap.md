@@ -19,6 +19,11 @@ A successful probe qualifies only its stated boundary.
 
 ## Qualification rules
 
+Windows 11 is the required native Windows desktop for MP-03 through MP-08.
+Windows 10 22H2 is experimental for v0.2. Report its compatibility evidence
+separately and exclude its optional execution rows from release gate counts.
+A Windows Server run supplements desktop evidence.
+
 Record the source revision, host, target, tool versions, profile, command,
 result and evidence location. Keep build, link and execution results separate.
 A newer OS run cannot establish the minimum. Use focused local tests, native
