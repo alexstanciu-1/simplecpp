@@ -16,7 +16,7 @@ if [[ ! "$timeout" =~ ^[1-9][0-9]*$ ]]; then
   echo 'SCPP_IOS_SMOKE_TIMEOUT must be a positive number of seconds' >&2
   exit 2
 fi
-triple=$(python3 "$root/verify.py" bundle "$bundle" "$expected")
+triple=$(python3 -B "$root/verify.py" bundle "$bundle" "$expected")
 if [[ $(uname -s):$(uname -m) != Darwin:arm64 ]]; then
   echo 'The iPhone smoke needs an ARM64 macOS host with Xcode and an installed iPhone Simulator runtime' >&2
   exit 1
@@ -58,7 +58,7 @@ mkdir -- "$sdk"
 archive="$sdk/libscpp_embedded_smoke_v1.a"
 cp -- "$bundle/manifest.json" "$output/sdk-manifest.json"
 cp -- "$bundle/manifest.json" "$bundle/embedded_smoke.h" "$bundle/libscpp_embedded_smoke_v1.a" "$sdk/"
-snapshot_triple=$(python3 "$root/verify.py" bundle "$sdk" "$expected")
+snapshot_triple=$(python3 -B "$root/verify.py" bundle "$sdk" "$expected")
 [[ "$snapshot_triple" == "$triple" ]]
 cp -- "$root/Info.plist" "$app/Info.plist"
 bundle_id="dev.simplecpp.runtime2.iphone-smoke.$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
@@ -72,6 +72,7 @@ run_for 120 xcrun --sdk iphonesimulator clang -target "$triple" -isysroot "$sysr
   -fobjc-arc -Wall -Wextra -Werror -I"$sdk" "$root/main.m" "$archive" \
   -framework Foundation -framework UIKit -framework WebKit \
   -Xlinker -map -Xlinker "$output/link-map.log" -o "$executable"
+python3 -B "$root/verify.py" simulator-binary "$executable"
 grep -F "$archive(" "$output/link-map.log" > "$output/linked-archive.log"
 run_for 20 xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
 if grep -Eq 'libc\+\+|libstdc\+\+' "$output/libraries.log"; then
@@ -111,4 +112,4 @@ for phase in initial attached detached; do
     cp -- "$container/Documents/$phase.json" "$reports/"
   fi
 done
-python3 "$root/verify.py" report "$reports"
+python3 -B "$root/verify.py" report "$reports"

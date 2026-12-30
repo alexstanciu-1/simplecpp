@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/mp-apple.yml'
       - 'runtime_2/qualification/platform/apple/**'
+      - 'runtime_2/qualification/mobile/iphone/**'
 permissions:
   contents: read
 jobs:
@@ -37,6 +38,8 @@ jobs:
           sdk="$RUNNER_TEMP/ios-sdk"
           bash "$mobile/publish.sh" ios-arm64-simulator "$sdk"
           cat "$sdk/manifest.json"
+          bash "$mobile/publish.sh" ios-arm64-device "$RUNNER_TEMP/ios-device"
+          python3 -B "$mobile/iphone/device.py" "$RUNNER_TEMP/ios-device" "$sdk" "$RUNNER_TEMP/device"
           xcrun simctl list devices available
           udid=$(xcrun simctl list devices available --json | jq -er '
             [.devices | to_entries[] | select(.key | contains(".iOS-18-")) |
@@ -49,5 +52,6 @@ jobs:
           path: |
             ${{ runner.temp }}/apple/*.json
             ${{ runner.temp }}/ios-sdk/manifest.json
+            ${{ runner.temp }}/device/device.json
             ${{ runner.temp }}/ios-smoke/reports/*.json
             ${{ runner.temp }}/ios-smoke/*.log

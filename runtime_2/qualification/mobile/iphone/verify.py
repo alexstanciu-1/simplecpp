@@ -1,10 +1,12 @@
-"""Check the iPhone Simulator SDK pin and the exact outputs of its hosted smoke."""
+"""Check the iPhone SDK pins and the exact outputs of its hosted smoke."""
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
+
+from macho import verify_archive, verify_macho
 
 ARCHIVE = 'libscpp_embedded_smoke_v1.a'
 PHASES = ('initial', 'attached', 'detached')
@@ -15,18 +17,21 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def verify_bundle(bundle, expected):
+def verify_bundle(bundle, expected, device=False):
     manifest = json.loads((bundle / 'manifest.json').read_text())
-    require(manifest.get('target') == 'ios-arm64-simulator', 'Expected the ARM64 iPhone Simulator SDK')
+    target = 'ios-arm64-device' if device else 'ios-arm64-simulator'
+    require(manifest.get('target') == target, f'Expected {target}')
     require(manifest.get('object_format') == 'macho', 'Expected the Mach-O SDK object format')
     require(re.fullmatch(r'runtime_2-[0-9a-f]{64}', manifest.get('abi', '')), 'Expected a Runtime 2 ABI pin')
     triple = manifest.get('triple', '')
-    require(re.fullmatch(r'arm64-apple-ios[0-9]+\.[0-9]+(?:\.[0-9]+)?-simulator', triple),
-            'Expected an ARM64 iPhone Simulator target triple')
+    expected_triple = 'arm64-apple-ios18.0.0' + ('' if device else '-simulator')
+    require(triple == expected_triple, f'Expected {expected_triple}')
     require(manifest.get('archive') == ARCHIVE, 'Unexpected SDK archive name')
-    actual = hashlib.sha256((bundle / ARCHIVE).read_bytes()).hexdigest()
+    data = (bundle / ARCHIVE).read_bytes()
+    actual = hashlib.sha256(data).hexdigest()
     require(actual == expected == manifest.get('sha256'), 'SDK archive digest mismatch')
     require((bundle / 'embedded_smoke.h').is_file(), 'Missing embedded C header')
+    verify_archive(data, simulator=not device)
     print(triple)
 
 
@@ -56,10 +61,15 @@ if __name__ == '__main__':
     bundle = commands.add_parser('bundle')
     bundle.add_argument('path', type=Path)
     bundle.add_argument('sha256')
+    bundle.add_argument('--device', action='store_true')
+    binary = commands.add_parser('simulator-binary')
+    binary.add_argument('path', type=Path)
     report = commands.add_parser('report')
     report.add_argument('path', type=Path)
     arguments = parser.parse_args()
     if arguments.command == 'bundle':
-        verify_bundle(arguments.path, arguments.sha256)
+        verify_bundle(arguments.path, arguments.sha256, arguments.device)
+    elif arguments.command == 'simulator-binary':
+        verify_macho(arguments.path.read_bytes(), simulator=True, executable=True)
     else:
         verify_report(arguments.path)
