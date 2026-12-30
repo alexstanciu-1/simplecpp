@@ -24,10 +24,10 @@ jobs:
             !/v0.1/
       - name: Check Darwin headers, ARM64 objects and native linkage
         run: python3 runtime_2/qualification/platform/apple/probe.py "$RUNNER_TEMP/apple"
-      - name: Qualify Apple numeric locale declarations
+      - name: Qualify Apple numeric locale and filesystem declarations
         run: |
           xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
-            -DSCPP_JSON_NUMERIC_MASK=16 -DSCPP_JSON_FREE_RESULT=int -fsyntax-only runtime_2/json/boxed_number_abi.c
+            -DSCPP_JSON_NUMERIC_MASK=16 -DSCPP_JSON_FREE_RESULT=int -fsyntax-only runtime_2/json/boxed_number_abi.c runtime_2/platform/apple/filesystem_abi.c
       - name: Verify the Darwin file stamp layout and direct call
         run: python3 runtime_2/qualification/platform/apple/stamp.py "$RUNNER_TEMP/apple"
       - uses: shivammathur/setup-php@v2
