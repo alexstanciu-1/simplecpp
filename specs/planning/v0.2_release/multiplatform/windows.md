@@ -42,7 +42,12 @@ execution policy or installed package changed.
   only for this check. LLP64, FILE_ID_INFO, FILETIME and OVERLAPPED
   assertions passed. Clang CPU attributes cannot establish the ISA floor
   of the CRT, external libraries or the whole installed toolchain.
-* A strict Win32 conversion rejected overlong UTF-8. Both separator
+* The isolated [path adapter](../../../../runtime_2/qualification/platform/windows/path.c)
+  passed two-pass sizing and short-buffer checks. It rejected oversized input,
+  embedded NUL, overlong UTF-8 and unpaired UTF-16. Round trips preserved
+  decomposed Unicode, drive-relative spelling, UNC roots and explicit
+  backslash namespace prefixes. These are string checks only. No network
+  shares or devices were opened. Both separator
   spellings reached a non-BMP filename. Exact bytes including NUL and
   CRLF survived. Separate hard-link handles shared a volume and file ID.
   LockFileEx on a high byte beyond the data returned ERROR_LOCK_VIOLATION

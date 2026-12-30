@@ -18,7 +18,7 @@ try {
         if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
         if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
     }
-    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c') {
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'path.c', 'path.h') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
     }
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
@@ -32,8 +32,8 @@ try {
     $target = $ir -match "^target (triple|datalayout) ="
     if (!($target -match "x86_64-pc-windows-msvc") -or !($target -match "e-m:w-")) { throw "Incorrect ABI" }
     (Get-Content caller.ll) -replace "^; TARGET$", ($target -join "`n") | Set-Content caller.ll -Encoding Ascii
-    Invoke-Checked clang @flags -c provider.c filesystem.c caller.ll
-    Invoke-Checked llvm-ar rcs provider.lib provider.o filesystem.o
+    Invoke-Checked clang @flags -c provider.c filesystem.c path.c caller.ll
+    Invoke-Checked llvm-ar rcs provider.lib provider.o filesystem.o path.o
     Invoke-Checked clang @flags -fuse-ld=lld caller.o provider.lib -o check.exe
     $pe = Invoke-Checked llvm-readobj --file-headers --coff-imports check.exe
     $pe | Select-String 'Machine:|^  Name:|SubsystemVersion:'

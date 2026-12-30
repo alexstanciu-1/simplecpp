@@ -1,5 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "path.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -36,9 +36,34 @@ int filesystem(void)
     range.OffsetHigh = 0x7fffffff;
     const char data[] = "a\0\r\nb";
     char buffer[sizeof data];
-    CHECK(!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, "\xc0\xaf", 2, name, 64));
-    CHECK(GetLastError() == ERROR_NO_UNICODE_TRANSLATION);
-    CHECK(MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, "./\xc3\xa9-\xf0\x9f\x8c\x90", -1, name, 64));
+    uint64_t needed = 0;
+    char path[128];
+    CHECK(win_path_in("a\0b", 3, name, 64, &needed) == ERROR_INVALID_NAME);
+    CHECK(win_path_in("x", UINT64_MAX, name, 64, &needed) == ERROR_FILENAME_EXCED_RANGE);
+    CHECK(win_path_in("\xc0\xaf", 2, name, 64, &needed) == ERROR_NO_UNICODE_TRANSLATION);
+    const WCHAR malformed[] = {0xd800};
+    CHECK(win_path_out(malformed, 1, path, sizeof path, &needed) == ERROR_NO_UNICODE_TRANSLATION);
+    const char *cases[][2] = {
+        {"C:\\a/b", "C:/a/b"}, {"C:relative", "C:relative"},
+        {"\\\\server\\share/file", "//server/share/file"},
+        {"\\\\?\\UNC\\host\\share\\a", "\\\\?\\UNC\\host\\share\\a"},
+        {"\\\\.\\device", "\\\\.\\device"}, {"e\xcc\x81", "e\xcc\x81"},
+        {"./\xc3\xa9-\xf0\x9f\x8c\x90", "./\xc3\xa9-\xf0\x9f\x8c\x90"}
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        const char *input = cases[i][0], *expected = cases[i][1];
+        CHECK(!win_path_in(input, strlen(input), NULL, 0, &needed) && needed <= 64);
+        CHECK(win_path_in(input, strlen(input), name, needed - 1, &needed) == ERROR_INSUFFICIENT_BUFFER);
+        CHECK(!win_path_in(input, strlen(input), name, needed, &needed));
+        uint64_t units = needed - 1;
+        CHECK(!win_path_out(name, units, NULL, 0, &needed) && needed == strlen(expected) + 1);
+        CHECK(win_path_out(name, units, path, needed - 1, &needed) == ERROR_INSUFFICIENT_BUFFER);
+        CHECK(!win_path_out(name, units, path, needed, &needed) && !strcmp(path, expected));
+    }
+    const char filename[] = "./\xc3\xa9-\xf0\x9f\x8c\x90";
+    CHECK(!win_path_in(filename, sizeof filename - 1, name, 64, &needed));
+    CHECK(name[1] == L'\\');
+    name[1] = L'/'; // Exercise native slash acceptance as well.
     pin = open_shared(name, CREATE_NEW);
     CHECK(pin != INVALID_HANDLE_VALUE);
     CHECK(WriteFile(pin, data, sizeof data, &bytes, NULL) && bytes == sizeof data);
