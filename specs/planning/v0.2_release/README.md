@@ -48,6 +48,8 @@ These are release targets. The default preset publishes the authored SDK. The R0
 
 ## Beta platform baselines
 
+Track [MP-01 through MP-08](multiplatform/roadmap.md) and the [qualification matrix](multiplatform/support_matrix.tsv).
+
 These are deployment targets. The published Alpha baseline remains Linux
 x86-64. Qualify compiler hosts, target packages and execution separately
 before claiming support.

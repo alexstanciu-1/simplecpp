@@ -40,10 +40,10 @@ final class Llvm2_Target
 	/** Select an allowlisted target before the private embedded publisher reads any facts. */
 	public static function select_embedded(string $target): void
 	{
-		if (self::$target_bytes !== null || self::$embedded_target !== null
-			|| ($target !== 'linux-x86_64' && !isset(Embedded_Target::TARGETS[$target]))) {
+		if (self::$target_bytes !== null || self::$embedded_target !== null) {
 			throw new \RuntimeException('Invalid embedded target selection');
 		}
+		if ($target !== 'linux-x86_64') Embedded_Target::binding($target);
 		self::$embedded_target = $target;
 	}
 
