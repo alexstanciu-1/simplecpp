@@ -135,3 +135,79 @@ an installed ARM64 SDK and the full Core and Wide matrix remain open.
 The workflow stores the native facts, manifest, ELF inspection and reports
 per architecture. For a joined replay use that checkout as the publisher
 and record its revision separately from these pinned results.
+
+## Relocated Linux packages
+
+The [native package jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755873218)
+use a single checkout of `59e640d`. The two Ubuntu 24.04 hosts produce
+[Core and Wide packages](../../../../runtime_2/platform/linux/tools/README.md).
+Each consumer mounts the relocated SDK read-only in a fresh container with
+network access disabled. The incoming PATH is empty for the starter. Neither
+system PHP, Clang, LLD and Ninja nor the libc, GCC and Wide development
+packages are installed. The private tools include PHP CLI with ctype, Clang,
+llvm-ar, LLD, Ninja, LLVM shared libraries and native startup and link inputs.
+
+Debug and Release checks cover a starter, the frozen Core CLI case and the
+Wide desktop selection. The Wide fixture requests twelve named modules and
+exercises regex and a GTK/WebKit window on a virtual display. DRI3 hardware
+acceleration is unavailable in this setup. Both worker wait strategies and
+library publication also run. Separate checks cover absent, empty and custom
+PATH values on successful and failed compiler paths. The application inherits
+the caller's value. Coverage is limited to these cases.
+
+### Package records
+
+The native jobs verify dpkg records for each copied binary and its copyright
+file and require an indexed SHA-256 for the corresponding binary package.
+They record archive filenames, original and shipped file hashes, Debian
+source package and version, notice package owner and hash in
+`host-tools/manifest.json`. The following versions were observed on both
+architectures. The workflow retains text evidence only.
+
+| Input | Binary package version | Debian source |
+| --- | --- | --- |
+| PHP CLI and ctype | 8.5.13-2+ubuntu24.04.1+deb.sury.org+1 | php8.5 |
+| Clang, LLD, LLVM and both shared libraries | 1:18.1.3-1ubuntu1 | llvm-toolchain-18 |
+| Ninja | 1.11.1-2 | ninja-build |
+| Native libc link files | 2.39-0ubuntu8.14 | glibc |
+| Native GCC startup files and support library | 13.3.0-6ubuntu2~24.04.2 | gcc-13 |
+
+PCRE2 10.42 and Unicode 14.0.0 notices accompany the published Wide regex
+generation. The PCRE2 receipt identifies the producer package and original
+archive hash. The cross link inputs have separate package records and notices.
+The GCC copyright file contains the runtime library exception. These records
+do not establish redistribution permission. Version locking, authenticated
+distribution and corresponding source retention remain open.
+
+### Consumer boundary
+
+The package still expects Ubuntu's loader, libc, libgcc_s, shell, core
+utilities, timezone database and host libraries listed in `packages.txt`.
+These include libstdc++ for the compiler tools. The starter ELF depends
+only on libc.so.6. Wide adds system GTK, WebKit and JavaScriptCore, GLib,
+JSON-GLib, curl, MariaDB and FastCGI runtime libraries. Native C/C++
+development, the retained service, third-party SDK headers, foreign Wide
+targets and a complete installed regression matrix remain separate.
+
+### Optional ARM64 Core target on x86-64
+
+The [integrated cross check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52754562016)
+compares applications built on a native x86-64 runner and an emulated x86-64
+host on an ARM64 runner. The ARM64 runner executed its local ELF files
+natively after both digests matched. Only a digest crosses jobs.
+
+| ELF application | SHA-256 |
+| --- | --- |
+| Debug | `2f9b01d6c0195f5d5f3348317f71b6b55b09669f4302eea007712d5c608bd5da` |
+| Release | `170748e386459dd83e5aabb15abdd40466b4dbfe4eef601d5fbecee77765edfb` |
+
+The [separate-package check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755692932)
+at `14066de` reproduces both hashes on native x86-64. The
+[package-local helper](../../../../runtime_2/platform/linux/targets.md)
+adds the ARM64 target with its own sysroot, refuses a mismatched compiler,
+and leaves the active generation intact when a staged libc script fails its
+checksum. The test publishes a byte-distinct receipt, rolls back, builds both
+profiles, removes the target and checks that existing native products still
+match their original digests. The native SDK is mounted read-only except for
+its targets directory. Foreign execution through the x86-64 launcher is
+refused. These are private qualification archives.
