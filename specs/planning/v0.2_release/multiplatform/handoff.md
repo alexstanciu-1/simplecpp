@@ -678,3 +678,33 @@ No tests were moved out of the default suite. The hosted replay added
 at 2d2265b1 has local checks for all eleven workflow references and the
 aggregate step. The step rejected missing, failed, cancelled and skipped
 inputs. Its first hosted run and the frozen dev002 replay remain open.
+
+## Desktop rehearsal and remaining evidence
+
+The Windows 11 build 26300 private Wide rehearsal at 520ab719 verified
+50 native files and 17 notices. Core at 64c3dcec verified 30 files and
+eight notices. Both rejected missing inputs. The separate standalone
+trial at 67fd7c0b ran both modes after SDK and build tree removal.
+Use the [candidate procedure](../../../../runtime_2/platform/windows/parity.md)
+from 43e56c59 for the frozen replay. The worker's orchestration smoke
+covered input pins, source export, staging and installer syntax only.
+An isolated trial on the producer does not establish a second clean
+Windows installation or approval to redistribute the binaries.
+
+WSL2 passed the relocated Core consumer and altered manifest recovery
+at 6e589b97. At dd2a82ab both Linux architectures passed the hosted
+[Core](https://github.com/alexstanciu-1/simplecpp/actions/runs/52782624200),
+[Wide](https://github.com/alexstanciu-1/simplecpp/actions/runs/52782624000)
+and [cross](https://github.com/alexstanciu-1/simplecpp/actions/runs/52782623802)
+checks. The local process pipe replay covered seven rejected binding
+changes and both build modes with open, partial read, allocation and
+close failures. Closure was checked after detaching the owner.
+
+The first independent Mac run at fdb65c38 passed 34 of 36 checks.
+Both FastCGI checks needed the absolute test peer path before clearing
+PATH. The joined harness at ca279694 includes the path correction and
+expands coverage to all 28 independent labels and three additional
+clients per mode. Require a completed rerun. The Android cross replay
+at f44b1dc3 passed Windows-produced applications on API 33 and 35.
+The Mac producer was cancelled twice before providing application
+artifacts, so those two emulator results remain open.

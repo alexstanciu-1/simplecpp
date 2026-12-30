@@ -42,8 +42,9 @@ Push the candidate commit to `codex/v02-mp-replay` to run the
 The caller uses eleven local workflow references at the candidate revision.
 The individual development branches retain their focused triggers. Use
 the replay run's full head SHA and record each job result, including
-runner cancellations and any retry. Check the jobs inside each workflow
-for missing platforms. A successful aggregate alone cannot establish
+runner cancellations and any retry. The receipt checker verifies the jobs inside each workflow
+against 30 required jobs, their revision, runner labels and named steps.
+A successful aggregate alone cannot establish
 the complete release matrix.
 
 Match that revision with native Windows 11 execution, WSL2, the dev002

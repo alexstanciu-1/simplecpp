@@ -110,3 +110,11 @@ wsl2-x86_64	native	typed metadata errors	original empty error origin, user locat
 windows11-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97 Windows build 26300
 macos-arm64	native	joined SDK package	relocated consumer, iPhone pair and optional Android transactions passed	2c62cdd2 CI 52778288795
 linux-x86_64	native	compiler and runtime preflight	default suite 994/994 at 24 jobs in 92.18s	6e589b97 dev002
+windows11-x86_64	native	private Wide package	50 native files and 17 notices verified, missing inputs rejected	520ab719 Windows build 26300
+windows11-x86_64	native	private Core package	30 native files and 8 notices verified, missing inputs rejected	64c3dcec Windows build 26300
+windows11-x86_64	native	standalone deployment	Core and Wide ran after SDK removal in both modes	67fd7c0b Windows build 26300
+wsl2-x86_64	native	relocated Core	package replay and altered manifest recovery passed	6e589b97
+wsl2-x86_64	native	process pipe	owner validation and fault cleanup passed	dd2a82ab
+linux-x86_64	native	Core and Wide	installed provider checks passed	dd2a82ab CI 52782624200 and 52782624000
+linux-arm64	native	Core and Wide	installed provider checks passed	dd2a82ab CI 52782624200 and 52782624000
+linux-x86_64	linux-arm64	cross execution	passed	dd2a82ab CI 52782623802
