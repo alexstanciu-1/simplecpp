@@ -27,7 +27,7 @@ the inventory does not establish redistribution permission or source availabilit
 Install the native Ubuntu packages listed in `host-tools/packages.txt` before
 going offline. These provide the system dynamic loader, libc and development
 files, GCC startup objects, host shared libraries including libstdc++, shell
-and system utilities. External library hashes record the producer's observations.
+and system utilities. PHP also needs the system timezone database (tzdata). External library hashes record the producer's observations.
 The consumer resolves compatible libraries from its own distribution. The
 private directory supplies PHP with no system ini, ctype, Clang, llvm-ar, LLD,
 Ninja and the large LLVM and Clang shared libraries. Host tools use libstdc++
