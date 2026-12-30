@@ -2,14 +2,14 @@
 # Copy a WSL-staged SDK into fresh native storage. Publication never mutates the stage.
 set -euo pipefail
 usage() {
-    echo "Usage: bash replay_sdk.sh STAGED_WINDOWS_SDK [--lexical|--datetime|--process|--platform|--ui|--pcre2-input=PATH|--curl-input=PATH|--mariadb-input=PATH|--fcgi-input=PATH|--webview2-input=PATH]" >&2
+    echo "Usage: bash replay_sdk.sh STAGED_WINDOWS_SDK [--install-core|--lexical|--datetime|--process|--platform|--ui|--wide-input=PATH|--pcre2-input=PATH|--curl-input=PATH|--mariadb-input=PATH|--fcgi-input=PATH|--webview2-input=PATH]" >&2
     exit 2
 }
 if [[ $# -lt 1 || $# -gt 2 || ! -f "$1/compiler/metadata/installed-target.json" ]]; then usage; fi
 if [[ $# == 2 ]]; then
     case "$2" in
-        --lexical|--datetime|--process|--platform|--ui) ;;
-        --pcre2-input=?*|--curl-input=?*|--mariadb-input=?*|--fcgi-input=?*|--webview2-input=?*)
+        --install-core|--lexical|--datetime|--process|--platform|--ui) ;;
+        --wide-input=?*|--pcre2-input=?*|--curl-input=?*|--mariadb-input=?*|--fcgi-input=?*|--webview2-input=?*)
             receipt=$(realpath -e "${2#*=}")
             set -- "$1" "${2%%=*}=$(wslpath -w "$receipt")"
             ;;

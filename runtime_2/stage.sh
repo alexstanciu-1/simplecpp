@@ -111,6 +111,7 @@ cp -r runtime_2/collections "$dest/runtime_2/"
 cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive.php runtime_2/json runtime_2/publish_json.php runtime_2/publish_json_structural.php runtime_2/publish_json_document.php runtime_2/filesystem runtime_2/publish_filesystem.php runtime_2/fields runtime_2/publish_fields.php runtime_2/datetime runtime_2/publish_datetime_utc.php runtime_2/publish_datetime_clock.php runtime_2/publish_datetime_date.php runtime_2/publish_datetime_strtotime.php "$dest/"
 if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/{utf8.manifest,companion_input.php} "$dest/runtime_2/platform/windows/"
+  cp runtime_2/platform/windows/tools/install.php "$dest/install_windows.php"
   cp runtime_2/platform/windows/boxed_number_abi.c "$dest/json/"
   cp runtime_2/platform/windows/utc_abi.c "$dest/datetime/"
   cp runtime_2/platform/windows/clock.c "$dest/datetime/clock_abi.c"

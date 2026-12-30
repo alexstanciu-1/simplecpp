@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 $option = $argv[2] ?? '';
-$known = in_array($option, ['--lexical', '--datetime', '--process', '--platform', '--ui'], true)
-    || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=')
+$known = in_array($option, ['--install-core', '--lexical', '--datetime', '--process', '--platform', '--ui'], true)
+    || str_starts_with($option, '--wide-input=') || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=')
     || str_starts_with($option, '--mariadb-input=') || str_starts_with($option, '--fcgi-input=')
     || str_starts_with($option, '--webview2-input=');
 if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || !$known)) || !is_file($argv[1])) {
@@ -90,6 +90,13 @@ try {
     $receipt = json_decode(file_get_contents("$sdk/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
     check($receipt['id'] === $target && $receipt['cpu'] === 'x86-64-v2' && $receipt['triple'] === $triple,
         'Expected a Windows x86-64-v2 stage');
+    if ($option === '--install-core' || str_starts_with($option, '--wide-input=')) {
+        $params = $option === '--install-core' ? [] : [$option];
+        invoke([...$php, "$sdk/install_windows.php", "$root/installed", ...$params]);
+        echo "Native Windows SDK installed\n";
+        echo invoke(['python.exe', '-B', __DIR__ . '/installed.py', $sdk, "$root/installed", ...$params]);
+        return;
+    }
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);

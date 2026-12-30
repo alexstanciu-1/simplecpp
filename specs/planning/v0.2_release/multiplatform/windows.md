@@ -1007,3 +1007,71 @@ seconds per asynchronous creation step. Normal application launches use
 a process-specific WebView2 data folder in temporary storage unless the
 host overrides the browser data folder. Browser cache cleanup outside the
 isolated replay remains a packaging consideration.
+
+## Native Core and Wide installation
+
+The Windows [installer](../../../../runtime_2/platform/windows/tools/install.php)
+uses a fresh destination beside a private build directory. It checks the
+source stage's desktop provider selection before publication. Core uses a
+plain Windows stage. Wide requires a stage made with
+`--with-webview-provider` and a single reviewed input manifest. The five
+entries pin the raw bytes of each `input.json` using SHA-256. The installer
+copies only the named files into private storage and verifies the hashes
+of receipts, archives, headers, notices, attribution and Connector/C DLL
+before running any publisher. Individual publishers retain their existing
+validation and installed notice records. A successful directory rename
+exposes the SDK with `windows-install.json` containing the target, profile,
+provider, manifest digest and input pins.
+
+Prepare a directory with `pcre2`, `curl`, `mariadb`, `webview2` and `fcgi`
+subdirectories. Each contains the corresponding receipt and files produced
+by the Windows qualification tools `pcre2.py`, `curl_input.py`,
+`service_inputs.py` or `webview_input.py`. After reviewing the inputs, run
+`python runtime_2/qualification/platform/windows/wide_input.py INPUTS`
+once. Keep that manifest fixed through installation. The
+[qualification pins](../../../../runtime_2/qualification/platform/windows/wide-pins.json)
+record the exact five receipts used on this PC. A new build of a dependency
+may produce different bytes and requires its own review. No dependency
+payloads are in this change.
+
+Prepare the source stages from WSL and use fresh destination names on
+Windows. The native installer requires PHP 8.5, Clang, LLD, LLVM archive
+tools, Ninja, MSVC and the Windows SDK on the build host. The Wide clients
+also require WebView2 for browser execution.
+
+```bash
+bash runtime_2/stage.sh CORE --target=windows-x86_64
+bash runtime_2/stage.sh WIDE --target=windows-x86_64 --with-webview-provider
+```
+
+```powershell
+php -n CORE/install_windows.php "installed Core"
+php -n WIDE/install_windows.php "installed Wide" --wide-input=INPUTS/wide.json
+```
+
+To qualify the same installers on native Windows from WSL, use the
+[replay](../../../../runtime_2/qualification/platform/windows/replay_sdk.sh).
+It copies the source stage into disposable native storage, runs the
+installer, moves the installed SDK and runs doctor and the clients there.
+
+```bash
+bash runtime_2/qualification/platform/windows/replay_sdk.sh CORE --install-core
+bash runtime_2/qualification/platform/windows/replay_sdk.sh WIDE --wide-input=INPUTS/wide.json
+```
+
+On Windows 11 build 26300, the 3a5fe099 source stage plus the installer
+passed both replays with PHP 8.5.4 and LLVM 22.1.3. The input manifest
+SHA-256 was `c810e76c6fd61db4c0c48e69c0b617b8062d580c57f5e830b1d208c784d300bd`.
+Both profiles rejected an existing SDK and the opposite provider selection.
+Changing the final companion receipt or its notice left no destination or
+scratch directory. Core passed mixed JSON, query, binary file round-trip,
+removal and WebView NotInSdk in Debug and Release. The shared twelve-module
+[original and boxed clients](../../../../runtime_2/qualification/wide_selection/check.py)
+matched their exact outputs in both modes. All four programs were AMD64 PE32+
+and imported Windows system libraries only. Both clients selected the
+Connector/C import archive and included the pinned DLL alongside the
+executable. Neither client calls Connector/C, so the linker omitted its
+unused import. The separate offline MariaDB replay covers actual DLL use.
+
+This exercises installed host tools on Windows 11. Windows 10 execution,
+self-contained build tools and redistribution approval remain separate.
