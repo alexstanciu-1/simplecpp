@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +37,13 @@ def inspect(sdk, project, mode, modules):
         expected.add('query')
     assert expected <= selected and 'ui' not in selected, (expected, selected)
     program = project / 'build' / mode / project.name
+    if sys.platform == 'darwin':
+        libraries = subprocess.check_output(['xcrun', 'otool', '-L', program]).splitlines()[1:]
+        names = {line.strip().split(b' (compatibility version')[0].rsplit(b'/', 1)[-1] for line in libraries}
+        assert {b'libSystem.B.dylib', b'AppKit', b'WebKit', b'Foundation', b'libobjc.A.dylib'} <= names, libraries
+        assert not any(name.startswith((b'libc++', b'libstdc++', b'libgtk', b'libphp', b'libLLVM')) for name in names), libraries
+        print(program, sorted(names), flush=True)
+        return
     dependencies = subprocess.check_output(['readelf', '-d', program])
     assert b'libc.so.6' in dependencies and b'libc++' not in dependencies and b'libstdc++' not in dependencies
 
