@@ -81,3 +81,22 @@ Next qualify the ordinary macOS starter, expand the non-Linux providers and
 publish relocatable host tools. Keep platform probe archives separate from
 the ordinary SDK. Use the joined Linux check branch to test the same source
 for the scripts and the installed SDK. Reserve full Linux matrices for dev002.
+
+## Joined replay at 08b5994
+
+All three Linux workflows consumed the same source revision, including the
+new platform-specific library identities. The [Core jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816809)
+and [Wide jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816780)
+passed on native Ubuntu 24.04 x86-64 and ARM64. The [cross jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816783)
+built on x86-64 and executed the transferred products on ARM64. The
+[compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816766)
+also passed. These are focused results before the installation descriptor
+fingerprint change at 21bd9a0. They do not substitute for MP-08.
+
+The Windows replay is now in
+[replay_sdk.sh](../../../../runtime_2/qualification/platform/windows/replay_sdk.sh).
+From WSL stage a fresh directory with `bash runtime_2/stage.sh "$sdk" --target=windows-x86_64`
+and pass that directory to the script. It uses the native Windows PHP
+installation and a private copy. The first independent replay at 4a09fd0
+checked Debug and Release byte output, the PE import table, build recovery,
+and protection of unrelated files on clean.
