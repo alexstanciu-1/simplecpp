@@ -111,3 +111,53 @@ and a timed desktop run with screenshot capture. The workflow used a floating
 runner and package. `install/windows.cmd` requested winget dependencies,
 repo installation and a fresh PHP ast check. These are historical comparison
 points only. No installer ran and no archived implementation was imported.
+
+## Runtime 2 archive replay
+
+Use the joined source at `9eca7d9` or later for the common desktop caller
+and publisher. On WSL2 publish into a fresh output directory and export
+its Windows path for the native PowerShell probe.
+
+```bash
+export SCPP_MOBILE_CLANG=clang-18
+bash runtime_2/qualification/mobile/publish.sh windows-x86_64 "$work/windows"
+wslpath -w "$work/windows"
+```
+
+```powershell
+$env:SCPP_PROBE_ARCHIVE = 'C:\absolute\path\to\windows'
+.\runtime_2\qualification\platform\windows\probe.ps1
+```
+
+The archive at `c30b598` failed native LLD linking with duplicate
+`builtin.finish` definitions. COFF weak symbols appeared in all three
+observation objects and text.o. After explicit COMDAT selection at
+`55ec572`, the native link and run passed using
+[check_host.c](../../../../runtime_2/qualification/mobile/check_host.c) from
+`14dd51c` with assertions enabled. The harness compared the manifest's
+target, triple, format, ABI spelling, archive name and archive SHA-256
+before linking. The observed archive SHA-256 was
+`c72e593276ee5afdbe4fd5a5a1cbe12acc0ccc7beb85a50ba8306acd82503c75`,
+ABI `runtime_2-cc85c5aa669269ca145f709f07b9dad2d959d2a37e49141f9f7657edc30c1863`.
+
+Null arguments, bad version and short capacity preserved the outputs.
+All five Windows/X86_64 observations matched byte for byte. Status moved
+through NeedsHost, Available, NeedsHost, Unavailable and Unavailable with
+the callback absent on the last call. Text, vector, checked failure and
+retry flags were true, cleanup count was one and OS version was null.
+These were injected readiness values. The separate desktop check queries
+the installed browser runtime.
+
+## Native PHP host diagnostic
+
+Using the Windows embedded catalog generated on WSL at `c30b598`, PHP
+8.5.4 ZTS in a temporary Windows directory with spaces ran the Runtime 2
+entry, created a starter and parsed its main.phs as a relative path and
+an absolute drive path with both separator spellings. Version still reported
+Linux and check rejected incompatible Runtime 2 target facts.
+Program_Loader::inventory rejected the existing main.phs because disk_path
+compared a backslash realpath with a slash-terminated root. The displacement
+calculation returned a parent step and the full drive path for a direct child.
+Catalog publication rejected an absolute drive path at its leading slash
+guard. These observations cover host diagnostics and leave native installed
+SDK qualification open.

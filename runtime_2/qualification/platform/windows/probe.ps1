@@ -39,6 +39,26 @@ try {
     $pe | Select-String 'Machine:|^  Name:|SubsystemVersion:'
     if (!($pe -match 'IMAGE_FILE_MACHINE_AMD64')) { throw 'Incorrect target' }
     Invoke-Checked .\check.exe
+    if ($env:SCPP_PROBE_ARCHIVE) {
+        $package = $env:SCPP_PROBE_ARCHIVE
+        $archive = 'libscpp_embedded_smoke_v1.a'
+        foreach ($file in 'manifest.json', 'embedded_smoke.h', $archive) {
+            Copy-Item -LiteralPath (Join-Path $package $file) -Destination $root
+        }
+        $manifest = Get-Content -Raw manifest.json | ConvertFrom-Json
+        $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+        if ($manifest.target -cne 'windows-x86_64' -or
+            $manifest.triple -cne 'x86_64-pc-windows-msvc19.33.0' -or
+            $manifest.object_format -cne 'coff' -or $manifest.archive -cne $archive -or
+            $manifest.abi -cnotmatch '^runtime_2-[0-9a-f]{64}$' -or $manifest.sha256 -cne $hash) {
+            throw 'Windows Runtime 2 archive manifest mismatch'
+        }
+        "Archive SHA256 $hash ABI $($manifest.abi)"
+        $caller = Join-Path $PSScriptRoot '..\..\mobile\check_host.c'
+        Copy-Item -LiteralPath $caller -Destination $root
+        Invoke-Checked clang @flags -UNDEBUG -fuse-ld=lld check_host.c $archive -o runtime.exe
+        Invoke-Checked .\runtime.exe
+    }
     if ($env:SCPP_PROBE_WEBVIEW2) {
         $native = Join-Path $env:SCPP_PROBE_WEBVIEW2 'build\native'
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desktop.c') -Destination $root
