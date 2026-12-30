@@ -32,3 +32,6 @@ linux-x86_64	linux-arm64	optional Core offline target	install, rejection, rollba
 wsl2-x86_64	native	platform_info	private imports and four input mismatches rejected, both modes	ab54ba60 WSL2
 windows11-x86_64	native	platform_info	private imports and four input mismatches rejected, both modes	37d0079c development stage on Windows build 26300
 wsl2-x86_64	native	WebView capability	four statuses, attachment failure and detach, both modes	f968087f WSL2 Xvfb
+linux-x86_64	linux-arm64	optional Wide offline target	emulated x64 install, incomplete receipt rejection, Core rollback, native ARM64 execution	90a4a46 CI 52759234958
+windows11-x86_64	native	MySQLi offline client	Debug and Release, checked failure, DLL rollback, reuse, relocation, clean	e40227e9 Windows build 26300
+windows11-x86_64	native	FastCGI responder	Debug and Release, binary, oversize, abandonment, errors, cleanup	d1e41775 Windows build 26300

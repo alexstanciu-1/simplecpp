@@ -314,3 +314,31 @@ duplex case and ordinary Wide installation. Both original and boxed
 selection clients matched in Debug and Release. The joined harness adds
 platform discovery and WebView transitions to the next replay. Portable
 SDK relocation remains a separate gate.
+
+## Joined Windows companions and cross-target follow-up
+
+The Windows 11 build 26300 replay used fresh stages of e40227e9 for
+Connector/C and d1e41775 for FastCGI. Both passed in Debug and Release.
+The Connector/C client used an offline named pipe failure and verified
+DLL integrity, prior product preservation, relocation and clean. Live
+SQL is unverified. The FastCGI client verified binary bodies, headers,
+oversize rejection, abandonment, bind failures and cleanup. The first
+piped invocation returned 1 after both successful profile reports.
+The direct replay of the same stage exited 0. The cause of the first
+wrapper status is unresolved. The fixture allows 50 ms for initial idle
+polling. Windows UI and WebView remain separate.
+
+The [Linux cross-target run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52759234958)
+used an emulated x64 host to install ARM64 Wide. Both products matched
+native builds and executed on native ARM64. Native x64 installation is
+still outstanding. See the [Linux evidence](linux.md) for the exercised
+services and rollback checks.
+
+A disposable filesystem archive experiment returned a source descendant
+of Exception in the existing result<bool>. An independent consumer with
+the same declaration recovered its three integer fields through take,
+throw and a typed catch. Without the declaration the catch was rejected.
+The root message remained the ordinary source exception default.
+Publish one verified SDK declaration and supply the existing diagnostic
+to the root before replacing any provider failure. Preserve the ordinary
+source exception default and successful false for lock contention.
