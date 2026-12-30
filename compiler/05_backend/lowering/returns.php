@@ -104,7 +104,7 @@ trait Lowered_Returns
 			$body = $statement->parent;
 			if (Lowered_Declarations::collection_record($statement->value->type_def()) && $body instanceof ast_function_body
 				&& !$frame && named_record_return($body, true) !== null && $body->statements[array_key_last($body->statements)] === $statement) {
-				$this->copy_record($result, $this->reference($statement->value), transfer_members: true, fresh: true);
+				$this->copy_record($result, $this->reference($statement->value), physical_operation::relocate);
 			} elseif ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
 			if (!$frame && $statement === $this->transfer_return) {

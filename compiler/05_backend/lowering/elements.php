@@ -91,20 +91,35 @@ final class lowered_callback_invoke implements lowered_operation
 /** Construct empty storage or transfer an independent owner into an inactive destination. */
 final class lowered_owner_construct implements lowered_operation
 {
-	public private(set) ?int $width;
+	/** PROPERTIES */
+	public private(set) scalar_place $to;
+	public private(set) ?scalar_place $source;
+	public private(set) ?int $width /** uint32 */;
+	public private(set) bool $terminal;
+	private bool $fallible;
 
+	/** CONSTRUCTOR */
 	/** Compact headers have fixed geometry even with an abstract element. */
-	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null,
-		?type_definition $owner = null, public private(set) bool $terminal = false)
+	public function __construct(scalar_place $to, ?scalar_place $source = null, ?type_definition $owner = null, bool $terminal = false)
 	{
 		$width = null;
 		if ($owner) Physical_Storage::owner_offsets($owner, $width);
+		$operation = $source === null ? physical_operation::initialize : physical_operation::relocate;
+		$binding = Physical_Resolver::resolve($operation, physical_target::owner, $to->type);
+		$this->to = $to;
+		$this->source = match ($binding->primitive) {
+			physical_primitive::empty_owner => null,
+			physical_primitive::transfer_owner => $source,
+		};
 		$this->width = $width;
+		$this->terminal = $terminal;
+		$this->fallible = $binding->may_throw;
 	}
 
+	/** METHODS */
 	public function may_throw(): bool
 	{
-		return false;
+		return $this->fallible;
 	}
 }
 
@@ -125,29 +140,77 @@ enum element_action
 /** Physical leaves participate in ordinary lexical cleanup and exceptional edges. */
 final class lowered_element implements lowered_operation
 {
-	public function __construct(public private(set) element_action $action, public private(set) scalar_place $to,
-		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0', public private(set) bool $destination_parameter = false,
-		public private(set) bool $address_of_source = false, public private(set) ?string $storage = null)
+	/** PROPERTIES */
+	public private(set) element_action $action;
+	public private(set) scalar_place $to;
+	public private(set) scalar_place $from;
+	public private(set) string $descriptor;
+	public private(set) bool $destination_parameter;
+	public private(set) bool $address_of_source;
+	public private(set) ?string $storage;
+	public private(set) ?physical_binding $binding;
+
+	/** CONSTRUCTOR */
+	/** Transfers carry the resolved effect. Scalar conversions retain their own checked operation. */
+	public function __construct(element_action|physical_binding $action, scalar_place $to, scalar_place $from,
+		string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false, ?string $storage = null)
 	{
+		$this->binding = $action instanceof physical_binding ? $action : null;
+		if ($action instanceof physical_binding) {
+			$this->action = $action->primitive;
+		} else {
+			$this->action = $action;
+			if (!in_array($action, [element_action::checked, element_action::flag, element_action::word, element_action::widen,
+				element_action::truncate], true)) throw new \LogicException('Unbound element transfer');
+		}
+		$this->to = $to;
+		$this->from = $from;
+		$this->descriptor = $descriptor;
+		$this->destination_parameter = $destination_parameter;
+		$this->address_of_source = $address_of_source;
+		$this->storage = $storage;
 	}
 
+	/** METHODS */
 	public function may_throw(): bool
 	{
-		return $this->action === element_action::copy || $this->action === element_action::replace || $this->action === element_action::checked;
+		return $this->binding?->may_throw ?? ($this->action === element_action::checked);
+	}
+
+	/** STATIC METHODS */
+	/** Bind the operation after the caller has evaluated and selected both addresses. */
+	public static function transfer(physical_operation $operation, scalar_place $to, scalar_place $from,
+		string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false,
+		?string $storage = null, bool $word = false): self
+	{
+		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $descriptor, word: $word);
+		return new self($binding, $to, $from, $binding->kind, $destination_parameter, $address_of_source, $storage);
 	}
 }
 
 /** Publish a fully acquired independent slot through the concrete descriptor. */
 final class lowered_field_commit implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $target, public private(set) scalar_place $source,
-		public private(set) string $provider)
+	/** PROPERTIES */
+	public private(set) scalar_place $target;
+	public private(set) scalar_place $source;
+	public private(set) string $provider;
+	private bool $fallible;
+
+	/** CONSTRUCTOR */
+	public function __construct(scalar_place $target, scalar_place $source, string $provider)
 	{
+		$binding = Physical_Resolver::resolve(physical_operation::commit, physical_target::descriptor, $provider);
+		$this->target = $target;
+		$this->source = $source;
+		$this->provider = $binding->kind;
+		$this->fallible = $binding->may_throw;
 	}
 
+	/** METHODS */
 	public function may_throw(): bool
 	{
-		return false;
+		return $this->fallible;
 	}
 }
 
@@ -249,8 +312,8 @@ trait Lowered_Elements
 			$descriptor = $this->element_descriptor($p->type_def());
 			$copy = $this->function->place('element');
 			$integer = $p->type_def()->promises(Generic_Capabilities::INTEGER);
-			$this->function->instructions[] = new lowered_element($integer ? element_action::bytes : element_action::copy,
-				$copy, $this->locals[$id], $descriptor);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
+				$copy, $this->locals[$id], $descriptor, word: $integer);
 			$this->locals[$id] = $copy;
 			if ($integer) continue;
 			$this->function->forwarded_storage[$copy->name] = $descriptor;
@@ -304,7 +367,7 @@ trait Lowered_Elements
 		if ($value instanceof ast_name_expression && $value->type_def() === $type) {
 			$source = $this->reference($value);
 			if ($storage) $source = $this->slot_input($source, $type, $storage);
-			$this->function->instructions[] = new lowered_element(element_action::replace, $target, $source, $provider, $destination !== null);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $source, $provider, $destination !== null);
 			return;
 		}
 		$temp = $this->function->place('element');
@@ -322,7 +385,7 @@ trait Lowered_Elements
 				$this->function->allow_scratch_reuse($temp);
 			}
 			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
-			$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider, $destination !== null);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target, $temp, $provider, $destination !== null);
 		}, $receiver_copy ? $temp : null);
 	}
 
@@ -351,7 +414,7 @@ trait Lowered_Elements
 		} elseif ($plan->whole || $descriptor === 'd0') $this->element_construct($slot, $value);
 		else {
 			$from = $this->reference($value);
-			$this->function->instructions[] = new lowered_element(element_action::copy, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
 		}
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
@@ -389,7 +452,7 @@ trait Lowered_Elements
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
 		if (($value instanceof ast_probe_word) && ($value->op === '__runtime_sparse_read')) {
-			$this->function->instructions[] = new lowered_element(element_action::copy, $to,
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
 				$this->sparse_slot($value), $this->element_descriptor($value->type_def()));
 			return;
 		}
@@ -412,7 +475,7 @@ trait Lowered_Elements
 					output: $to, stride: $this->element_descriptor($type), buffer: $layout);
 			} else {
 				$slot = $this->checked_buffer_slot($base, $index, $type, $policy->inline > 0);
-				$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($type));
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $slot, $this->element_descriptor($type));
 			}
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
 			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
@@ -424,11 +487,11 @@ trait Lowered_Elements
 			$signature = $this->published_direct_signature($value);
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
 		} elseif ($value instanceof ast_name_expression && ($this->function->signature->shared?->whole || $this->function->signature->shared?->callbacks)) {
-			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $this->reference($value),
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $this->reference($value),
 				$this->descriptor_for($value->type_def()));
 		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
-			$this->function->instructions[] = new lowered_element($this->integer_element ? element_action::bytes : element_action::copy, $to,
-				$this->locals[spl_object_id($value->local_binding())]);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
+				$this->locals[spl_object_id($value->local_binding())], word: $this->integer_element);
 		} else {
 			$this->checked_element($to, self::integer_cast_source($value, $target ?? $value->type_def()) ?? $value, 'd0');
 		}

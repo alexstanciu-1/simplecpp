@@ -490,7 +490,7 @@ trait Lowered_Runtime_Calls
 				if ($fn->abi === collection_abi::callback || ($i !== array_key_last($operands)
 					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal()))) {
 					$snapshot = $this->record_slot($type);
-					$this->copy_record($snapshot, $owner, fresh: true);
+					$this->copy_record($snapshot, $owner, physical_operation::acquire);
 					$owner = $snapshot;
 				}
 				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];

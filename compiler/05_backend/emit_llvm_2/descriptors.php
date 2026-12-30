@@ -505,9 +505,10 @@ IR;
 					. "  store i64 $id.value, ptr $to\n";
 			}
 		}
-		$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
-		return $this->retire($descriptor, $target->name, $id) . "  $id.width = load i64, ptr $provider\n"
-			. "  call void @llvm.memcpy.p0.p0.i64(ptr $to, ptr $from, i64 $id.width, i1 false)\n";
+		$exchange = $this->exchange_element();
+		return "  $id.width = load i64, ptr $provider\n"
+			. "  call void $exchange(ptr $to, ptr $from, i64 $id.width)\n"
+			. $this->retire($descriptor, $source->name, $id);
 	}
 
 	/** Fresh acquisition and assignment have different rollback obligations. */

@@ -47,7 +47,7 @@ trait Lowered_Storage
 		$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($statement);
 		if (!$place instanceof scalar_place) Scalar_Lowering::unsupported($statement);
 		if ($statement->intent === reset_intent::release) {
-			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
+			$this->function->instructions[] = lowered_owner_write::publish($place, false);
 			return;
 		}
 		if ($statement->intent === reset_intent::absence) {
@@ -62,9 +62,9 @@ trait Lowered_Storage
 				$empty = $this->empty_collection_record($type);
 				if ($statement->intent === reset_intent::restore_collection_before_release) {
 					// Moving into empty fields resets every source header before scope cleanup retires the old owner.
-					$this->copy_record($empty, $place, move_strings: true, transfer_members: true);
+					$this->copy_record($empty, $place, physical_operation::commit, move_strings: true);
 				} else {
-					$this->copy_record($place, $empty, move_strings: true, transfer_members: true);
+					$this->copy_record($place, $empty, physical_operation::commit, move_strings: true);
 				}
 				return;
 			}

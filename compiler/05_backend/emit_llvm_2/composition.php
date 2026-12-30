@@ -290,12 +290,42 @@ IR;
 			. "  $slot.ready = icmp ne ptr $slot, null\n" . $this->guard("$slot.ready", 'allocation_failed');
 	}
 
+	/** Publish a disjoint acquisition before releasing the old value. Its destructor may write the target again. */
+	private function exchange_element(): string
+	{
+		$name = '@element.exchange';
+		$this->globals[$name] ??= <<<IR
+define internal void $name(ptr noalias %dst, ptr noalias %stage, i64 %width) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %swap]
+  %end = icmp eq i64 %i, %width
+  br i1 %end, label %done, label %swap
+swap:
+  %target = getelementptr i8, ptr %dst, i64 %i
+  %scratch = getelementptr i8, ptr %stage, i64 %i
+  %old = load i8, ptr %target
+  %new = load i8, ptr %scratch
+  store i8 %new, ptr %target
+  store i8 %old, ptr %scratch
+  %next = add nuw i64 %i, 1
+  br label %test
+done:
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
 	/** Release initialized storage separately from retiring published inline records. */
 	private function compound_ops(): void
 	{
 		if (isset($this->globals['compound'])) return;
 		$dense = $this->buffer_ops(null);
 		$scratch = $this->scratch_storage();
+		$exchange = $this->exchange_element();
 		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR
 define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %members_only, i1 %unpublished) {
@@ -493,17 +523,15 @@ acquire:
   %ok = call i1 %copy(ptr %ctx, ptr %tmp, ptr %src, i64 1)
   br i1 %ok, label %commit, label %done
 commit:
+  call void $exchange(ptr %dst, ptr %tmp, i64 %width)
   br i1 %assigning, label %assign, label %retire
 assign:
-  call void @compound.release_members(ptr %ctx, ptr %dst, i1 false)
-  br label %publish
+  call void @compound.release_members(ptr %ctx, ptr %tmp, i1 false)
+  br label %done
 retire:
   %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
   %drop = load ptr, ptr %r
-  call void %drop(ptr %ctx, ptr %dst, i64 1)
-  br label %publish
-publish:
-  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %width, i1 false)
+  call void %drop(ptr %ctx, ptr %tmp, i64 1)
   br label %done
 done:
   call void $scratch.release(ptr %tmp, i1 %stack)

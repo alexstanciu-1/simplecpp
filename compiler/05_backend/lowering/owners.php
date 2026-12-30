@@ -36,6 +36,14 @@ final class lowered_owner_write implements lowered_operation
 	{
 		return $this->op === owner_opcode::allocate;
 	}
+
+	/** Empty handles can be published into either a fresh slot or an occupied destination. */
+	public static function publish(scalar_place $slot, bool $initialize, ?scalar_place $source = null, bool $consume = false): self
+	{
+		$operation = $source === null ? physical_operation::initialize : physical_operation::write($initialize, $consume);
+		$binding = Physical_Resolver::resolve($operation, physical_target::handle, $slot->type);
+		return new self($slot, $binding->primitive, $source, null, $initialize);
+	}
 }
 
 /** Publish completion after the entire construction succeeds. */
@@ -176,7 +184,7 @@ trait Lowered_Owners
 			if (!self::owner_slot_conversion($kind, $conversion)) Scalar_Lowering::unsupported($statement);
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $kind, $conversion) {
 				$acquired = $this->owner_snapshot($kind, $statement->value, $conversion);
-				$this->function->instructions[] = new lowered_owner_write($destination(), owner_opcode::take, $acquired, null, false);
+				$this->function->instructions[] = lowered_owner_write::publish($destination(), false, $acquired, consume: true);
 			});
 			return;
 		}
@@ -250,7 +258,7 @@ trait Lowered_Owners
 		if (Lowered_Declarations::shared_slot($type) && $target instanceof ast_name_expression && $target->declaration() instanceof ast_global_declaration) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement) {
 				$acquired = $this->shared_argument($statement->value, $statement->conversion);
-				$this->function->instructions[] = new lowered_owner_write($destination(), owner_opcode::take, $acquired, null, false);
+				$this->function->instructions[] = lowered_owner_write::publish($destination(), false, $acquired, consume: true);
 			});
 			return;
 		}
@@ -326,7 +334,7 @@ trait Lowered_Owners
 		if (self::requires_owner($conversion)) {
 			$this->scoped(function () use ($slot, $value, $conversion) {
 				$acquired = $this->owner_snapshot(builtin_drop::from($slot->type), $value, $conversion);
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
+				$this->function->instructions[] = lowered_owner_write::publish($slot, false, $acquired, consume: true);
 			});
 		} elseif (self::ownership_temporary($value)) $this->scoped(fn() => $this->write_owner($slot, $value, false));
 		else $this->write_owner($slot, $value, false);
@@ -344,7 +352,7 @@ trait Lowered_Owners
 		bool $scope_source = false): scalar_place
 	{
 		$slot = $this->function->place($kind->value);
-		if ($scope_source) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		if ($scope_source) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 		else $this->write_owner($slot, $value, true);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 		++$this->next_guard;
@@ -400,7 +408,7 @@ trait Lowered_Owners
 	private function initialize_owned_fields(scalar_place $slot, record_type_definition $type, lowered_layout $layout, bool $initialize, ast_keyed_collection_expression|ast_collection_expression|null $source = null): void
 	{
 		$this->register_owned_layout($layout);
-		if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 		$this->scoped(function () use ($slot, $layout, $type, $source) {
 			$values = $source === null ? [] : $this->record_arguments($type, $source, $source->record_call);
 			$tmp = $this->function->place($slot->type);
@@ -415,7 +423,7 @@ trait Lowered_Owners
 			if ($drop !== null || $tracks_completion) {
 				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			}
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, false, $tmp, consume: true);
 		});
 	}
 
@@ -424,34 +432,33 @@ trait Lowered_Owners
 	{
 		$lookup = $e instanceof ast_index_expression ? $e->collection_call : $e;
 		if ($lookup instanceof ast_call_expression && ($plan = $lookup->runtime_binding()) instanceof prepared_map_lookup) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->map_read($plan, $slot);
 			return;
 		}
 		if (self::buffer_read($e)) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->buffer_operation($e, $slot);
 			return;
 		}
 		if ($e instanceof ast_condition_assignment && $slot->type === 'shared') {
 			$target = $this->reference($e->target);
 			$this->assign_owner($target, $e->value, $e->conversion);
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $target, null, $initialize);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $target);
 			return;
 		}
 		if ($e instanceof ast_this_expression && $this->receiver_control !== null) {
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $this->receiver_control, null, $initialize);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $this->receiver_control);
 			return;
 		}
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($e)] ?? null) !== null) {
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $selected, null, $initialize);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $selected);
 			return;
 		}
 		$e = $this->awaited_operand($e);
 		$selected = $this->selected_operand($e);
 		if ($selected !== null || $e->type_def() instanceof aggregate_result_type_definition) {
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain,
-				$selected ?? $this->checked_record_payload($e), null, $initialize);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $selected ?? $this->checked_record_payload($e));
 			return;
 		}
 		if ($slot->type === 'shared' && $e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
@@ -473,23 +480,23 @@ trait Lowered_Owners
 		}
 		if (($e instanceof ast_match_expression && in_array($slot->type, ['shared', 'weak'], true))
 			|| ($e instanceof ast_ternary_expression && $e->when_true !== null && Lowered_Declarations::handle($e->type_def()))) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->write_conditional($e, fn(ast_expression $arm, int $conversion) => $this->write_owner_arm($slot, $arm, $conversion));
 			return;
 		}
 		if ($e instanceof ast_nullsafe_member && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof owned_callable_type)) {
 			$selected = $this->function->place('shared');
-			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = lowered_owner_write::publish($selected, true);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
 			++$this->next_guard;
 			$this->with_present_receiver($e, fn() => $this->write_owner($selected, $e->operand, false));
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $selected, consume: true);
 			return;
 		}
 		$source = $drop = $initial = $allocated = null;
 		if ($e instanceof ast_index_expression && $e->receiver->member_borrow !== null
 			&& ($kind = self::owner_optional($e->receiver->type_def())) !== null) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->scoped(function () use ($e, $slot, $kind) {
 				$optional = $this->optional_operand($e->receiver, $kind, value_conversion::identity);
 				$key = $this->hash_key($e->index);
@@ -498,21 +505,21 @@ trait Lowered_Owners
 				if ($type instanceof vector_type_definition) {
 					$element = $this->function->temporary_place('shared');
 					$this->sequence_op(sequence_action::select, $type, $payload, $element, $key);
-					$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $element, null, false);
+					$this->function->instructions[] = lowered_owner_write::publish($slot, false, $element);
 				} else $this->function->define(scalar_opcode::hash_read, [$payload, $key, $slot]);
 			});
 			return;
 		}
 		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && Lowered_Declarations::shared_slot($e->type_def())) {
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $this->sequence_source($e), null, $initialize);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $this->sequence_source($e));
 			return;
 		}
 		if ($e instanceof ast_call_expression && $e->runtime_binding()?->name() === 'hash_get_or_null'
 			&& self::owner_hash_kind($e->arguments[0]->type_def()) !== null) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->scoped(function () use ($e, $slot) {
 				$selected = $this->function->place('shared');
-				$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
+				$this->function->instructions[] = lowered_owner_write::publish($selected, true);
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
 				++$this->next_guard;
 				$source = $e->arguments[0];
@@ -520,13 +527,13 @@ trait Lowered_Owners
 					? $this->call($source) : $this->collection_place($source);
 				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($source);
 				$this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($e->arguments[1]), $selected]);
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, false);
+				$this->function->instructions[] = lowered_owner_write::publish($slot, false, $selected, consume: true);
 			});
 			return;
 		}
 		if ($e instanceof ast_call_expression && ($map = $e->receiver?->type_def()) instanceof weak_key_map_type
 			&& $e->runtime_binding() === $map->runtime_method('get')) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			if ($this->declarations->weak_identity !== []) {
 				$this->weak_identity_call($e, $map, $slot);
 				return;
@@ -540,7 +547,7 @@ trait Lowered_Owners
 		}
 		if ($e instanceof ast_call_expression && ($cache = $e->receiver?->type_def()) instanceof weak_hash_type
 			&& $e->runtime_binding() === $cache->runtime_method('lock')) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->scoped(function () use ($e, $slot) {
 				$table = $this->collection_place($e->receiver);
 				$this->function->define(scalar_opcode::hash_lock, [$table, $this->hash_key($e->arguments[0]), $slot]);
@@ -548,7 +555,7 @@ trait Lowered_Owners
 			return;
 		}
 		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof hash_type_definition && ($e->type_def() instanceof owned_callable_type || self::owner_hash_kind($e->receiver->type_def()) !== null || lowered_weak_hash::from_type($e->receiver->type_def()) !== null)) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->hash_read_into($e, $slot);
 			return;
 		}
@@ -561,11 +568,11 @@ trait Lowered_Owners
 			return;
 		}
 		if ($e instanceof ast_object_access_expression && !$e->test) {
-			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 			$this->scoped(function () use ($e, $slot) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $e->operand);
 				$this->object_access($e, $selected, null);
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, false);
+				$this->function->instructions[] = lowered_owner_write::publish($slot, false, $selected, consume: true);
 			});
 			return;
 		}
@@ -576,11 +583,11 @@ trait Lowered_Owners
 				|| ($e->qualifier === call_qualifier::stored_value && $e->receiver->type_def() instanceof owned_callable_type)
 				|| ($e->has_direct_signature() && ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding)))) {
 			if ($initialize) {
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+				$this->function->instructions[] = lowered_owner_write::publish($slot, true);
 				$this->scoped(fn() => $this->call($e, $slot));
 			} else $this->scoped(function () use ($e, $slot) {
 				$source = $this->owner_snapshot(builtin_drop::from($slot->type), $e);
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $source, null, false);
+				$this->function->instructions[] = lowered_owner_write::publish($slot, false, $source, consume: true);
 			});
 			return;
 		}
@@ -634,10 +641,13 @@ trait Lowered_Owners
 			$allocated = $this->allocated_type($record->definition);
 			$op = owner_opcode::allocate;
 		} elseif ($e instanceof ast_ownership_expression) {
+			if ($e->operation === 'move') {
+				$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $this->reference($e->operand), consume: true);
+				return;
+			}
 			$op = match ($e->operation) {
 				'lock' => owner_opcode::lock,
 				'weak' => owner_opcode::observe,
-				'move' => owner_opcode::take,
 			};
 			$operand = $e->operand;
 			if ($op === owner_opcode::observe && $operand instanceof ast_this_expression && $this->receiver_control !== null) {
@@ -645,7 +655,7 @@ trait Lowered_Owners
 				return;
 			}
 			if ($op === owner_opcode::observe && self::error_type($operand->type_def()) === 'exception') {
-				if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+				if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 				$this->scoped(function () use ($slot, $operand) {
 					$source = $this->error_value($operand, 'exception');
 					if ($operand->type_def() instanceof shared_record_type_definition
@@ -658,16 +668,16 @@ trait Lowered_Owners
 			$source = match ($op) {
 				owner_opcode::observe => $this->owner_read_place($operand, builtin_drop::shared),
 				owner_opcode::lock => $this->owner_read_place($operand, builtin_drop::weak),
-				owner_opcode::take => $this->reference($operand),
 			};
 		} elseif (($e instanceof ast_name_expression || $e instanceof ast_field_expression || ($e instanceof ast_call_expression && $e->reference_origin() !== null)) && Lowered_Declarations::handle($e->type_def())) {
-			$op = owner_opcode::retain;
-			$source = $this->reference($e);
-		} elseif ($e->type_def() === type_null::instance()) {
-			$this->value($e);
-			$op = owner_opcode::empty;
-		} elseif ($e instanceof ast_struct_default) $op = owner_opcode::empty;
-		else Scalar_Lowering::unsupported($e);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $this->reference($e));
+			return;
+		} else {
+			if ($e->type_def() === type_null::instance()) $this->value($e);
+			elseif (!$e instanceof ast_struct_default) Scalar_Lowering::unsupported($e);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize);
+			return;
+		}
 		$this->function->instructions[] = new lowered_owner_write($slot, $op, $source, $drop, $initialize, $initial, $allocated);
 	}
 
@@ -679,7 +689,7 @@ trait Lowered_Owners
 		$selected = $this->owner_snapshot(builtin_drop::from($slot->type), $left);
 		$this->short_selection($this->slot_presence($selected, carrier_storage::owner),
 			null, fn() => $this->write_owner_arm($selected, $right, $conversion));
-		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
+		$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $selected, consume: true);
 	}
 
 	/** An admitted shared view keeps the erased control pointer. Check required conversions before writing. */
@@ -689,7 +699,7 @@ trait Lowered_Owners
 			$this->throw_selected_expression($arm);
 		} elseif (self::requires_owner($conversion)) {
 			$acquired = $this->shared_argument($arm, $conversion);
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
+			$this->function->instructions[] = lowered_owner_write::publish($slot, false, $acquired, consume: true);
 		} elseif (self::owner_slot_conversion(builtin_drop::from($slot->type), $conversion)) {
 			$this->write_owner($slot, $arm, false);
 		} else Scalar_Lowering::unsupported($arm);

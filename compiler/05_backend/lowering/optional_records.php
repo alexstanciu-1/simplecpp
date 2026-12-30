@@ -728,7 +728,7 @@ trait Lowered_Optional_Records
 	{
 		return $this->initialize_decoded_owner($type, function (scalar_place $receiver) use ($type, $schema, $stage) {
 			if ($stage->type === $receiver->type) {
-				$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
+				$this->copy_record($receiver, $stage, physical_operation::commit, move_strings: true, heap: true);
 			} else {
 				$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
 			}
@@ -843,7 +843,7 @@ trait Lowered_Optional_Records
 				// Reuse only backing whose default has been proved inert.
 				$empty ??= $this->record_layout_slot($layout);
 				$this->copy_field($layout, $field, $this->function->field($target, $field),
-					$this->function->field($empty, $field), move_strings: true, transfer_members: true);
+					$this->function->field($empty, $field), physical_operation::commit, move_strings: true);
 			}
 		}
 	}
@@ -959,7 +959,7 @@ trait Lowered_Optional_Records
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
-				move_strings: $consume, transfer_members: $consume, heap: $heap, fresh: $fresh);
+				physical_operation::write($fresh, $consume), move_strings: $consume, heap: $heap);
 		}
 		if ($consume) {
 			if ($from->payload->type === 'mixed') {
@@ -1016,7 +1016,7 @@ trait Lowered_Optional_Records
 		if (!$assign_payload) $this->reset_optional_record($slot);
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);
-		} else $this->copy_record($slot->payload, $stage, move_strings: true, transfer_members: true);
+		} else $this->copy_record($slot->payload, $stage, physical_operation::commit, move_strings: true);
 		if ($slot->error !== null) $this->function->define(scalar_opcode::error_assign, [$slot->error, $this->native_value_slot('exception')]);
 		$this->function->store($slot->present, 1);
 	}

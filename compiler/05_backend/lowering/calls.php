@@ -836,7 +836,7 @@ trait Scalar_Calls
 			++$this->next_guard;
 			if ($this->function->layouts[$fresh->type]->optional_payload !== null) {
 				$this->copy_optional_record($this->optional_record_parts($destination), $this->optional_record_parts($fresh), consume: true, fresh: true);
-			} else $this->copy_record($destination, $fresh, move_strings: true, transfer_members: true, fresh: true);
+			} else $this->copy_record($destination, $fresh, physical_operation::relocate, move_strings: true);
 			return $destination->name;
 		}
 		if ($signature->element_member !== null && !$signature->shared->fixed_result && $destination !== null) {
@@ -1043,7 +1043,7 @@ trait Scalar_Calls
 	{
 		foreach ($staged_records as $slot => [$type, $staged]) {
 			$args[$slot] = $this->record_slot($type);
-			$this->copy_record($args[$slot], $staged, true, fresh: true);
+			$this->copy_record($args[$slot], $staged, physical_operation::acquire, move_strings: true);
 			$this->complete_record($type, $args[$slot]);
 		}
 		$staged_records = [];
@@ -1150,7 +1150,7 @@ trait Scalar_Calls
 					$from = $this->record_source($operand);
 					$copy = $this->function->place($from->type);
 					$descriptor = 'element_' . $copy->type;
-					$this->function->instructions[] = new lowered_element(element_action::copy, $copy, $from, $descriptor);
+					$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $copy, $from, $descriptor);
 					$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $copy);
 					++$this->next_guard;
 					$args[$slot] = $copy;

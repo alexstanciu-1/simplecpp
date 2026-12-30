@@ -30,6 +30,11 @@ struct Probe {
         new (checked(dst, n)) Cell(std::exchange(checked(src, n)->data, -1));
         ++Cell::moved;
     }
+    void discard(void* dst, std::size_t n, bool assigning = false) const noexcept {
+        auto slot = checked(dst, n);
+        assert(assigning == (slot->data != -1));
+        slot->~Cell();
+    }
     static void destroy(const Probe*, void* dst, std::size_t n) noexcept {
         checked(dst, n)->~Cell();
     }
@@ -43,6 +48,9 @@ extern "C" void scpp_record_move(const Probe* l, void* dst, void* src, std::size
 }
 extern "C" void scpp_record_destroy(const Probe* l, void* dst, std::size_t n) noexcept {
     Probe::destroy(l, dst, n);
+}
+extern "C" void scpp_record_release(const Probe* l, void* dst, std::size_t n, bool assigning) noexcept {
+    l->discard(dst, n, assigning);
 }
 extern "C" void llvm_assign(const scpp_generic::descriptor*, void*, const void*) asm("g.record.assign");
 

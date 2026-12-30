@@ -143,7 +143,7 @@ trait Lowered_Field_Places
 		if ($value instanceof ast_field_expression && $value->type_def() instanceof generic_parameter_type) {
 			$descriptor = $this->projection_name($value->type_def(), generic_projection::delivery) ?? $descriptor;
 		}
-		$this->function->instructions[] = new lowered_element(element_action::copy, $to, $from, $descriptor, address_of_source: $address);
+		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $descriptor, address_of_source: $address);
 	}
 
 	/** Start the copied field lifetime and register its cleanup after success. */
@@ -152,7 +152,7 @@ trait Lowered_Field_Places
 		$to = $this->function->place('element');
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$to->name] = $d;
-		$this->function->instructions[] = new lowered_element(element_action::copy, $to, $from, $d);
+		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $d);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $to);
 		++$this->next_guard;
 		return $to;
@@ -198,7 +198,7 @@ trait Lowered_Field_Places
 			$type = $source->type_def()->declaration->fields[$name]->type_def();
 			$d = $this->descriptor_for($type);
 			$this->function->forwarded_storage[$place->name] = $d;
-			$this->function->instructions[] = new lowered_element(element_action::commit, $target[$name], $place, $d);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target[$name], $place, $d);
 		}
 	}
 
@@ -217,7 +217,7 @@ trait Lowered_Field_Places
 			foreach ($out as $name => $target) {
 				$d = $this->descriptor_for($fields[$name]->type_def());
 				$slot = new scalar_place($target->name, 'element', aggregate: $result);
-				$this->function->instructions[] = new lowered_element(element_action::copy, $slot, $source[$name], $d, destination_parameter: true);
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $source[$name], $d, destination_parameter: true);
 				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
 				++$this->next_guard;
 			}

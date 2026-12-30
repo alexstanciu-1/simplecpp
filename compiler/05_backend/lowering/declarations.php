@@ -1260,9 +1260,7 @@ final class Lowered_Declarations
 	private static function direct_native_fields(type_definition $type, bool $vectors): bool
 	{
 		foreach ($type->declaration->fields as $field) {
-			$member = $field->type_def();
-			if ($member === type_string::instance() || self::integer($member) || Scalar_Function_Lowering::word_scalar($member)) continue;
-			if (!$vectors || !isset(lowered_stored_value::NATIVE_MEMBERS[vector_storage_kind::of($member)?->value])) return false;
+			if (!lowered_stored_value::direct_member($field->type_def(), $vectors)) return false;
 		}
 		return true;
 	}

@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/physical_binding.php';
+
+/** Select a recipe from settled storage. The caller sequences evaluation, publication and unwind. */
+final class Physical_Resolver
+{
+	/** An ABI operand can describe a member, a native slot or an ordered descriptor parameter. */
+	public static function resolve(physical_operation $operation, physical_target $target, string $kind,
+		?lowered_layout $child = null, bool $table = false, bool $move_strings = false, bool $word = false,
+		?string $private_range = null, ?string $source_kind = null, bool $replace_guard = false): physical_binding
+	{
+		if ($target === physical_target::descriptor) return self::descriptor($operation, $kind, $word, $private_range);
+		if ($target === physical_target::owner) {
+			return new physical_binding($operation, physical_route::intrinsic, $kind, match ($operation) {
+				physical_operation::initialize => physical_primitive::empty_owner,
+				physical_operation::relocate => physical_primitive::transfer_owner,
+				default => throw new \LogicException('Expected fresh owner storage'),
+			});
+		}
+		if ($target === physical_target::record) {
+			if (!$child || !$child->managed_value || !in_array($operation, [physical_operation::acquire, physical_operation::retire], true)) {
+				throw new \LogicException('Unqualified record provider');
+			}
+			return new physical_binding($operation, physical_route::composed, $kind,
+				$child->optional_payload !== null ? physical_primitive::optional_record : physical_primitive::product,
+				$operation === physical_operation::acquire);
+		}
+		if ($target === physical_target::owned) {
+			if ($operation !== physical_operation::retire) throw new \LogicException('Expected an initialized owned slot');
+			$drop = type_registry::native_destructor($kind);
+			return new physical_binding($operation, $drop ? physical_route::provider : physical_route::intrinsic,
+				$kind, $drop ?? builtin_drop::from($kind));
+		}
+		if ($target === physical_target::handle) return self::handle($operation, $kind);
+		if ($target === physical_target::native) return self::native($operation, $kind, $replace_guard);
+		if ($target === physical_target::snapshot) {
+			if (!$operation->consumes()) throw new \LogicException('Snapshot transfer requires an independent source');
+			if (field_lifetime::guarded($kind)) return self::native($operation, $kind, $replace_guard);
+			$source = $source_kind ?? $kind;
+			return self::provider($operation, $kind, self::move_provider($source)
+				? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign);
+		}
+		if ($operation === physical_operation::discard || $operation === physical_operation::retire) {
+			$private = $operation === physical_operation::discard && $private_range !== null
+				&& (str_starts_with($private_range, 'forward_') || ($child?->composed_range && $child->range_source !== null));
+			return self::release($operation, physical_route::intrinsic, $kind, $private ? $private_range : null);
+		}
+		return self::member($operation, $kind, $child, $table, $move_strings);
+	}
+
+	/** The ABI permits private rollback only through a separately qualified companion. */
+	private static function release(physical_operation $operation, physical_route $route, string $kind, ?string $range): physical_binding
+	{
+		return new physical_binding($operation, $route, $kind,
+			$range === null ? physical_primitive::release : physical_primitive::release_private, private_range: $range);
+	}
+
+	/** A symbolic copy can fail even when some callers bind trivial providers. */
+	private static function descriptor(physical_operation $operation, string $kind, bool $word, ?string $range): physical_binding
+	{
+		if ($operation === physical_operation::retire || $operation === physical_operation::discard) {
+			return self::release($operation, physical_route::descriptor, $kind, $operation === physical_operation::discard ? $range : null);
+		}
+		$action = match ($operation) {
+			physical_operation::acquire => $word ? element_action::bytes : element_action::copy,
+			physical_operation::replace => element_action::replace,
+			physical_operation::commit => element_action::commit,
+			default => throw new \LogicException('Missing descriptor operation'),
+		};
+		return new physical_binding($operation, physical_route::descriptor, $kind, $action,
+			$action === element_action::copy || $action === element_action::replace);
+	}
+
+	/** Retain and take both publish the new control before retiring an occupied destination. */
+	private static function handle(physical_operation $operation, string $kind): physical_binding
+	{
+		return new physical_binding($operation, physical_route::intrinsic, $kind, match ($operation) {
+			physical_operation::initialize => owner_opcode::empty,
+			physical_operation::acquire, physical_operation::replace => owner_opcode::retain,
+			physical_operation::relocate, physical_operation::commit => owner_opcode::take,
+			default => throw new \LogicException('Missing handle operation'),
+		});
+	}
+
+	/** Fresh and live guarded storage have different native entry points. */
+	private static function native(physical_operation $operation, string $kind, bool $replace_guard): physical_binding
+	{
+		$entry = match ($operation) {
+			physical_operation::initialize => field_lifetime::start,
+			physical_operation::acquire => field_lifetime::copy_new,
+			physical_operation::replace => field_lifetime::copy,
+			physical_operation::relocate => field_lifetime::move_new,
+			physical_operation::commit => $replace_guard ? field_lifetime::replace : field_lifetime::move,
+			physical_operation::retire, physical_operation::discard => field_lifetime::finish,
+		};
+		return new physical_binding($operation, physical_route::provider, $kind, $entry, self::field_may_throw($kind, $entry));
+	}
+
+	/** Keep native effects identical for standalone values and guarded fields. */
+	public static function field_may_throw(string $kind, field_lifetime $entry): bool
+	{
+		$profile = type_registry::NATIVE_STORAGE[$kind];
+		return match ($entry) {
+			field_lifetime::start => $profile['fallible_default'],
+			field_lifetime::copy, field_lifetime::copy_new => $profile['fallible_copy'],
+			default => false,
+		};
+	}
+
+	private static function move_provider(string $kind): bool
+	{
+		return isset(type_registry::NATIVE_STORAGE[$kind]) || in_array($kind, lowered_layout::VECTOR_MEMBERS, true);
+	}
+
+	private static function provider(physical_operation $operation, string $kind, scalar_opcode $opcode): physical_binding
+	{
+		return new physical_binding($operation, physical_route::provider, $kind, $opcode, $opcode->may_throw());
+	}
+
+	/** An initialized record shell may already own empty members. String consumption is independent of header transfer. */
+	private static function member(physical_operation $operation, string $kind, ?lowered_layout $child, bool $table,
+		bool $move_strings): physical_binding
+	{
+		if ($operation === physical_operation::initialize) throw new \LogicException('Member copy requires a source');
+		$transfer = $operation->consumes();
+		if (field_lifetime::guarded($kind)) return self::native($operation, $kind, false);
+		if ($kind === 'shared' || $kind === 'weak') return self::handle($operation, $kind);
+		if (isset(type_registry::BOXED_STORAGE[$kind])) return self::provider($operation, $kind, scalar_opcode::box_assign);
+		if ($kind === 'exception') return self::provider($operation, $kind, scalar_opcode::error_assign);
+		if ($kind === 'sequence') return new physical_binding($operation, physical_route::intrinsic, $kind,
+			$transfer ? sequence_assignment::move : sequence_assignment::copy, !$transfer);
+		if ($kind === 'string') return new physical_binding($operation, physical_route::provider, $kind,
+			$move_strings ? string_transfer::move : string_transfer::replace, !$move_strings);
+		if ($transfer && ($kind === 'nullable_string' || self::move_provider($kind))) {
+			return self::provider($operation, $kind, scalar_opcode::collection_move_replace);
+		}
+		if ($kind === 'nullable_string') return new physical_binding($operation, physical_route::intrinsic, $kind, physical_primitive::nullable_text, true);
+		if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind])) return self::provider($operation, $kind, scalar_opcode::error_assign);
+		if ($table || isset(lowered_layout::NATIVE_FIELDS[$kind]) || in_array($kind, [...lowered_layout::VECTOR_MEMBERS,
+			...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) {
+			return self::provider($operation, $kind, scalar_opcode::collection_assign);
+		}
+		if ($child?->optional_payload !== null || $child?->managed_value) {
+			return new physical_binding($operation, physical_route::composed, $kind,
+				$child->optional_payload !== null ? physical_primitive::optional_record : physical_primitive::product, true);
+		}
+		return new physical_binding($operation, physical_route::direct, $kind, physical_primitive::direct);
+	}
+}

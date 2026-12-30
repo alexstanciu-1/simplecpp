@@ -818,7 +818,8 @@ final class scalar_function
 		$guard = $this->instructions[$last] ?? null;
 		$copy = $this->instructions[$last - 1] ?? null;
 		if ($guard instanceof lowered_cleanup_local && $guard->receiver === $slot
-			&& $copy instanceof lowered_element && $copy->action === element_action::copy && $copy->to === $slot
+			&& $copy instanceof lowered_element && $copy->binding?->operation === physical_operation::acquire
+			&& $copy->binding->primitive === element_action::copy && $copy->to === $slot
 			&& isset($this->forwarded_storage[$slot->name]) && !isset($this->staged_storage[$slot->name])) {
 			$this->scoped_scratch[$slot->name] = true;
 		}

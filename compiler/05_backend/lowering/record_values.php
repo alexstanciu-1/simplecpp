@@ -45,12 +45,7 @@ final class lowered_field_lifetime implements lowered_operation
 	/** Only acquisition operations can propagate a provider failure. */
 	public function may_throw(): bool
 	{
-		$profile = type_registry::NATIVE_STORAGE[$this->slot->type];
-		return match ($this->operation) {
-			field_lifetime::start => $profile['fallible_default'],
-			field_lifetime::copy, field_lifetime::copy_new => $profile['fallible_copy'],
-			default => false,
-		};
+		return Physical_Resolver::field_may_throw($this->slot->type, $this->operation);
 	}
 }
 
@@ -72,8 +67,9 @@ trait Lowered_Record_Values
 {
 	/** Reuse ordinary field construction, rollback and final release for erased record values.
 	 * @param array<string,lowered_layout> $layouts */
-	public function record_provider(array $layouts, string $kind, bool $copy): scalar_function
+	public function record_provider(array $layouts, string $kind, physical_binding $binding): scalar_function
 	{
+		$copy = $binding->operation === physical_operation::acquire;
 		$fn = $this->function = new scalar_function(new scalar_signature('provider_' . $kind, [], null, true));
 		$fn->layouts = $layouts;
 		$to = new scalar_place('dst', $kind);
@@ -82,12 +78,12 @@ trait Lowered_Record_Values
 		$this->begin_record_members($to, $layouts[$kind], $copy);
 		if ($copy) {
 			$from = new scalar_place('src', $kind);
-			if ($layouts[$kind]->optional_payload !== null) {
+			if ($binding->primitive === physical_primitive::optional_record) {
 				$target = $this->optional_record_parts($to);
 				if ($target->present === null) $this->arm_optional_record($target);
 				else $this->function->store($target->present, 0);
 				$this->copy_optional_record($target, $this->optional_record_parts($from), fresh: true);
-			} else $this->copy_record($to, $from, fresh: true);
+			} else $this->copy_record($to, $from, $binding->operation);
 			// Publish all live fields together. Only failure edges run their rollback actions.
 			$fn->instructions = (new Cleanup_Planner())->body($fn->instructions);
 			$fn->instructions[] = lowered_scope::leave;
@@ -129,10 +125,11 @@ trait Lowered_Record_Values
 				if ($initialize) $this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
 				$buffer = $member->buffer === null ? null : compact_buffer::provider($member->buffer);
 				$child = $buffer === null ? null : ($this->function->layouts[$buffer] ?? null);
-				$unpublished = $staged_copy && $buffer !== null
-					&& (str_starts_with($buffer, 'forward_') || ($child?->composed_range && $child->range_source !== null));
+				$operation = $staged_copy ? physical_operation::discard : physical_operation::retire;
+				$binding = Physical_Resolver::resolve($operation, physical_target::member, $kind,
+					child: $child, private_range: $buffer);
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member,
-					unpublished_buffer: $unpublished);
+					unpublished_buffer: $binding->private_range !== null);
 				++$this->next_guard;
 				continue;
 			}
@@ -155,31 +152,33 @@ trait Lowered_Record_Values
 	/** The RHS is a private snapshot. Commit by transfer where the binding proves it cannot throw. */
 	private function commit_field(scalar_place $destination, scalar_place $value, field_lifetime $transfer = field_lifetime::move): void
 	{
-		if (field_lifetime::guarded($destination->type)) {
-			$this->function->instructions[] = new lowered_field_lifetime($destination, $transfer, $value);
-			return;
-		}
-		$owned = isset(type_registry::NATIVE_STORAGE[$value->type]) || in_array($value->type, lowered_layout::VECTOR_MEMBERS, true);
-		$operation = $owned ? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign;
-		$this->function->define($operation, [$destination, $value]);
+		$operation = $transfer === field_lifetime::move_new ? physical_operation::relocate : physical_operation::commit;
+		$binding = Physical_Resolver::resolve($operation, physical_target::snapshot, $destination->type,
+			source_kind: $value->type, replace_guard: $transfer === field_lifetime::replace);
+		$primitive = $binding->primitive;
+		if ($primitive instanceof field_lifetime) {
+			$this->function->instructions[] = new lowered_field_lifetime($destination, $primitive, $value);
+		} elseif ($primitive instanceof scalar_opcode) {
+			$this->function->define($primitive, [$destination, $value]);
+		} else throw new \LogicException('Invalid field snapshot binding');
 	}
 
 	/** Complete all throwing member copies before touching an existing destination. */
 	private function stage_record(scalar_place $source): scalar_place
 	{
 		$stage = $this->record_layout_slot($this->function->layouts[$source->type], staged_copy: true);
-		$this->copy_record($stage, $source, fresh: true);
+		$this->copy_record($stage, $source, physical_operation::acquire);
 		return $stage;
 	}
 
 	private function replace_record(scalar_place $target, scalar_place $source): void
 	{
-		$this->copy_record($target, $this->stage_record($source), move_strings: true, transfer_members: true);
+		$this->copy_record($target, $this->stage_record($source), physical_operation::commit, move_strings: true);
 	}
 
 	/** Populate initialized storage and record completed subobjects when constructing a heap payload. */
-	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false,
-		?string $move_sequence = null, bool $transfer_members = false, bool $heap = false, bool $arm_inline_fields = false, bool $fresh = false): void
+	private function copy_record(scalar_place $target, scalar_place $source, physical_operation $operation = physical_operation::replace,
+		bool $move_strings = false, ?string $move_sequence = null, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		if ($this->function->layouts[$target->type]->union_words !== 0) {
 			$this->function->store($target, $this->function->load($source));
@@ -187,7 +186,7 @@ trait Lowered_Record_Values
 		}
 		$layout = $this->function->layouts[$target->type];
 		if ($layout->active_cases && $layout->managed_value) {
-			$this->copy_alternative($layout, $target, $source, $move_strings, $transfer_members, $fresh);
+			$this->copy_alternative($layout, $target, $source, $operation, $move_strings);
 			return;
 		}
 		$authored = $arm_inline_fields ? $this->inline_authored_fields($layout) : [];
@@ -196,7 +195,7 @@ trait Lowered_Record_Values
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
 			if ($arm_inline_fields) $this->arm_inline_member_reset($target, $field);
-			$this->copy_field($layout, $field, $to, $from, $move_strings, $transfer_members, $heap, $arm_inline_fields, $fresh);
+			$this->copy_field($layout, $field, $to, $from, $operation, $move_strings, $heap, $arm_inline_fields);
 			if ($heap) $this->mark_owned_subobject($target, $field);
 			if (isset($authored[$field])) $this->arm_completed_record($this->declarations->destructors[$authored[$field]], $to);
 		}
@@ -212,9 +211,11 @@ trait Lowered_Record_Values
 	 * member, even while copying from a range into a fully initialized local.
 	 */
 	private function copy_alternative(lowered_layout $layout, scalar_place $target, scalar_place $source,
-		bool $move_strings, bool $transfer_members, bool $fresh): void
+		physical_operation $operation, bool $move_strings): void
 	{
 		$this->begin_flow();
+		// Even a fresh alternative writes its active members into an initialized local shell.
+		$member_operation = physical_operation::write(false, $operation->consumes());
 		$tag = $this->function->load($this->function->field($source, 'case_tag'));
 		foreach ($layout->active_cases as $field => $cases) {
 			$active = $this->label('active');
@@ -225,14 +226,14 @@ trait Lowered_Record_Values
 				$this->function->instructions[] = $next;
 			}
 			// A local owns a complete shell. Retire a previous case when replacing it.
-			if (!$fresh && ($reset = inline_member_reset::tryFrom($layout->fields[$field])) !== null) {
+			if (!$operation->fresh() && ($reset = inline_member_reset::tryFrom($layout->fields[$field])) !== null) {
 				$this->scoped(fn() => $this->reset_inline_member($target, $field, $reset));
 			}
 			$this->jump($done);
 			$this->function->instructions[] = $active;
-			$this->scoped(function () use ($layout, $field, $target, $source, $move_strings, $transfer_members) {
+			$this->scoped(function () use ($layout, $field, $target, $source, $member_operation, $move_strings) {
 				$this->copy_field($layout, $field, $this->function->field($target, $field),
-					$this->function->field($source, $field), $move_strings, $transfer_members);
+					$this->function->field($source, $field), $member_operation, $move_strings);
 			});
 			$this->jump($done);
 			$this->function->instructions[] = $done;
@@ -242,30 +243,31 @@ trait Lowered_Record_Values
 
 	/** Copy into an initialized field using its published storage and element contract. */
 	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from,
-		bool $move_strings = false, bool $transfer_members = false, bool $heap = false, bool $arm_inline_fields = false, bool $fresh = false): void
+		physical_operation $operation = physical_operation::replace, bool $move_strings = false, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		$kind = $to->type;
-		if (field_lifetime::guarded($kind)) {
-			$this->function->instructions[] = new lowered_field_lifetime($to, $transfer_members
-				? ($fresh ? field_lifetime::move_new : field_lifetime::move)
-				: ($fresh ? field_lifetime::copy_new : field_lifetime::copy), $from);
-			return;
-		}
-		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, $transfer_members ? owner_opcode::take : owner_opcode::retain, $from, null, false);
-		elseif (isset(type_registry::BOXED_STORAGE[$kind])) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
-		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($transfer_members ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_element($field), $to, $from);
-		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
-		elseif ($transfer_members && ($kind === 'nullable_string' || isset(type_registry::NATIVE_STORAGE[$kind]) || in_array($kind, lowered_layout::VECTOR_MEMBERS, true))) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
-		elseif ($kind === 'nullable_string') $this->function->instructions[] = new lowered_nullable_string_write($to, $from);
-		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind])) $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-		elseif (isset(lowered_layout::NATIVE_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, [...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
-		elseif (($this->function->layouts[$kind] ?? null)?->optional_payload !== null) {
+		$binding = Physical_Resolver::resolve($operation, physical_target::member, $kind,
+			child: $this->function->layouts[$kind] ?? null, table: isset($this->function->record_tables[$kind]), move_strings: $move_strings);
+		$primitive = $binding->primitive;
+		if ($primitive instanceof field_lifetime) {
+			$this->function->instructions[] = new lowered_field_lifetime($to, $primitive, $from);
+		} elseif ($primitive instanceof owner_opcode) {
+			$this->function->instructions[] = new lowered_owner_write($to, $primitive, $from, null, false);
+		} elseif ($primitive instanceof scalar_opcode) {
+			$this->function->define($primitive, [$to, $from]);
+		} elseif ($primitive instanceof sequence_assignment) {
+			$this->function->instructions[] = new lowered_sequence_assignment($primitive, $layout->sequence_element($field), $to, $from);
+		} elseif ($primitive instanceof string_transfer) {
+			$this->function->instructions[] = new lowered_string_transfer($primitive, $to, $from);
+		} elseif ($primitive === physical_primitive::nullable_text) {
+			$this->function->instructions[] = new lowered_nullable_string_write($to, $from);
+		} elseif ($primitive === physical_primitive::optional_record) {
 			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);
-		}
-		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings,
-			transfer_members: $transfer_members, heap: $heap, arm_inline_fields: $arm_inline_fields, fresh: $fresh);
-		else $this->function->store($to, $this->function->load($from));
+		} elseif ($primitive === physical_primitive::product) {
+			$this->copy_record($to, $from, $operation, $move_strings, heap: $heap, arm_inline_fields: $arm_inline_fields);
+		} elseif ($primitive === physical_primitive::direct) {
+			$this->function->store($to, $this->function->load($from));
+		} else throw new \LogicException('Invalid member transfer binding');
 	}
 
 	/** A successful factory produces an independent owner in caller storage. */
@@ -284,7 +286,7 @@ trait Lowered_Record_Values
 		if (!$consume && $write instanceof ast_assignment_statement && $destination instanceof scalar_place
 			&& $type instanceof record_type_definition && ($stage = $this->construct_vector_record_copy($type, $write->value)) !== null) {
 			// The snapshot owns copied members, but the only authored lifetime is the destination's.
-			$this->copy_record($destination, $stage, move_strings: true, transfer_members: true);
+			$this->copy_record($destination, $stage, physical_operation::commit, move_strings: true);
 			return;
 		}
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
@@ -295,7 +297,7 @@ trait Lowered_Record_Values
 			$consume = true;
 		}
 		$slot = $destination instanceof scalar_place ? $destination : $destination();
-		$this->copy_record($slot, $value, move_strings: $consume, transfer_members: $consume);
+		$this->copy_record($slot, $value, physical_operation::write(false, $consume), move_strings: $consume);
 	}
 
 	/** Both managed and cooperative record producers write to designated storage. */
@@ -321,7 +323,7 @@ trait Lowered_Record_Values
 			return;
 		}
 		if (($moved = self::moved_source($source)) !== null) {
-			$this->copy_record($slot, $this->reference($moved), move_strings: true, transfer_members: true, fresh: $fresh);
+			$this->copy_record($slot, $this->reference($moved), physical_operation::write($fresh, true), move_strings: true);
 			return;
 		}
 		$source = $this->awaited_operand($source);
@@ -359,7 +361,7 @@ trait Lowered_Record_Values
 			else $this->function->store($slot, $this->call($source));
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source->constructs_inline_record() || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
-		else $this->copy_record($slot, $this->record_source($source), fresh: $fresh);
+		else $this->copy_record($slot, $this->record_source($source), physical_operation::write($fresh, false));
 	}
 
 	/** Default-initialize the storage of a published list or map, including its managed fields. */
@@ -421,7 +423,7 @@ trait Lowered_Record_Values
 		elseif ($source instanceof ast_cast_expression && $source->conversion() === value_conversion::identity
 			&& $source->operand->checked_result?->payload_type === $type
 			&& ($type->declaration->archive_opaque || $source->checked_inline_result)) {
-			$this->scoped(fn() => $this->copy_record($slot, $this->checked_record_payload($source->operand), fresh: true));
+			$this->scoped(fn() => $this->copy_record($slot, $this->checked_record_payload($source->operand), physical_operation::acquire));
 		}
 		elseif ($source instanceof ast_call_expression) {
 			$this->scoped(function () use ($source, $slot) {

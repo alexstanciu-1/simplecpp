@@ -258,7 +258,7 @@ trait Lowered_Json_Record_Steps
 		if ($place === $result) return;
 		if ($input instanceof shared_record_type_definition) {
 			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $result->payload, null, false);
-		} else $this->copy_record($place, $result->payload, move_strings: true, transfer_members: true);
+		} else $this->copy_record($place, $result->payload, physical_operation::commit, move_strings: true);
 	}
 
 	/**

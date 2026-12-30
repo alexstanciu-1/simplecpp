@@ -445,7 +445,7 @@ final class Scalar_Function_Lowering
 			} elseif (($owner = Lowered_Declarations::owner_kind($binding->type_def())) !== null
 				&& $binding->parent->input->type_def() instanceof aggregate_result_type_definition) {
 				$slot = $this->function->place($owner->value);
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+				$this->function->instructions[] = lowered_owner_write::publish($slot, true);
 				$this->function->instructions[] = new lowered_cleanup_local($owner, $slot);
 				++$this->next_guard;
 			} elseif ($binding->type_def() instanceof nullable_record_type_definition) {
@@ -901,7 +901,7 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_field_unset) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->reference($statement->target);
-					$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, false);
+					$this->function->instructions[] = lowered_owner_write::publish($slot, false);
 				});
 			} elseif ($statement instanceof ast_field_assignment) {
 				$this->assign_field($statement);

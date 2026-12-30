@@ -253,8 +253,15 @@ enum inline_member_reset: string
 /** Private descriptor argument providing the nonthrowing drop for an acquired place. */
 final class lowered_descriptor_drop
 {
-	public function __construct(public private(set) string $descriptor, public private(set) ?string $private_range = null)
+	public private(set) string $descriptor;
+	public private(set) ?string $private_range;
+
+	public function __construct(string $descriptor, ?string $private_range = null)
 	{
+		$operation = $private_range === null ? physical_operation::retire : physical_operation::discard;
+		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $descriptor, private_range: $private_range);
+		$this->descriptor = $binding->kind;
+		$this->private_range = $binding->private_range;
 	}
 }
 
@@ -297,7 +304,8 @@ final class lowered_cleanup_local
 	/** Register an initialized owned slot using its published storage recipe or existing built-in drop. */
 	public static function owned_storage(scalar_place $receiver): self
 	{
-		return new self(type_registry::native_destructor($receiver->type) ?? builtin_drop::from($receiver->type), $receiver);
+		$binding = Physical_Resolver::resolve(physical_operation::retire, physical_target::owned, $receiver->type);
+		return new self($binding->primitive, $receiver);
 	}
 }
 

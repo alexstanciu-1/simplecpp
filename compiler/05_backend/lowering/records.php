@@ -34,7 +34,7 @@ trait Lowered_Records
 				// A previous branch may have established the local. Keep it intact if construction throws.
 				$stage = $this->record_layout_slot($this->function->layouts[$place->type]);
 				$this->initialize_record($stage, $value);
-				$this->copy_record($place, $stage, move_strings: true, transfer_members: true);
+				$this->copy_record($place, $stage, physical_operation::commit, move_strings: true);
 			} else $this->initialize_record_value($place, $value);
 		});
 		foreach ($this->pending_records[$place->name] ?? [] as $live) $this->function->store($live, 1);
@@ -283,7 +283,7 @@ trait Lowered_Records
 						$this->function->instructions[] = new lowered_owner_write($value, owner_opcode::empty, null, null, false);
 					}
 				}
-				$this->copy_record($place, $building, move_strings: true, transfer_members: true);
+				$this->copy_record($place, $building, physical_operation::commit, move_strings: true);
 			});
 			return;
 		}
@@ -522,7 +522,8 @@ trait Lowered_Records
 				$nested = $field->type_def();
 				$transfer = Lowered_Declarations::collection_record($nested) || ($nested->supports_value_move()
 					&& !$this->function->layouts[$place->type]->subobject_drops && !isset($this->declarations->destructors[$nested->name]));
-				$this->copy_record($place, $values[$field->short_name], true, transfer_members: $transfer, heap: $heap, arm_inline_fields: $arm_inline_fields);
+				$this->copy_record($place, $values[$field->short_name], physical_operation::write(false, $transfer),
+					move_strings: true, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif ($completed instanceof scalar_place && $field->type_def() instanceof record_type_definition) {
 				$this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $completed, heap: $heap);
 			} elseif ($completed !== null) $this->function->store($place, $completed);

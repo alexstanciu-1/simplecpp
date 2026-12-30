@@ -167,7 +167,7 @@ trait Element_Collections
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($e->index), slot: $slot,
 			stride: $this->slot_stride($e->type_def()));
-		$this->function->instructions[] = new lowered_element(element_action::copy, $out, $slot,
+		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $out, $slot,
 			$copy ?? $this->element_descriptor($e->type_def()));
 	}
 
@@ -193,7 +193,7 @@ trait Element_Collections
 		}
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element));
-		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
+		$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $slot, $input, $this->slot_stride($element));
 	}
 
 	/** Observe a weak slot without acquiring a strong owner. */
@@ -298,7 +298,7 @@ trait Element_Collections
 			else {
 				$slot = $this->function->temporary_place('element');
 				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element), buffer: $layout);
-				$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $slot, $input, $this->slot_stride($element));
 			}
 			return 0;
 		}
@@ -397,7 +397,7 @@ trait Element_Collections
 			if (!$s->value instanceof ast_writable_element) {
 				$item = $snapshot ?? $this->function->place('element');
 				$provider = $this->element_descriptor($s->value->type_def());
-				if (!$snapshot) $this->function->instructions[] = new lowered_element(element_action::copy, $item, $slot, $provider);
+				if (!$snapshot) $this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $item, $slot, $provider);
 				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($provider), $item);
 				++$this->next_guard;
 			}

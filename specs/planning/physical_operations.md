@@ -84,8 +84,9 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | P03 | Verified | Lifetime evidence and publication on 8d78eef47. |
 | P04 | Verified | Qualification by use on 619ca4d51. |
 | P05 | Verified | Symbolic descriptions and projections on 5987e1ff4. |
-| P06 | In progress | Physical operation resolver. |
-| P07–P10 | Pending | Each awaits its preceding phase. |
+| P06 | Verified | Physical operation resolver and LLVM 2 replacement order on a9300fdc3. |
+| P07 | In progress | Descriptor generation. |
+| P08–P10 | Pending | Each awaits its preceding phase. |
 
 ### P01 evidence
 
@@ -126,3 +127,13 @@ Declaration-relative symbolic descriptions carry promises with no invented geome
 Compared 12 conventions and interfaces, version 1 and 2 digests, map output, header reads, inline capacity, reversed destinations and projected field results against 5987e1ff4. All 252 generated files from incremental and fresh runs matched the control. PHP, C++, JS and Python callers used the same PHS bridge through changed, swapped and extended binder obligations, failure, recovery and no-op. Checked selective re-emission after body-only and same-arity contract edits.
 
 On dev002 all 48 composition groups passed the matrix oracle. Shared and composed counts, revisions, visibility, unified generics, record bindings and edits, collections, native lifetimes and both SDK publications passed. Six eligibility groups passed with each of four provider/client pairs. The library client suite passed source and archive imports across C++ and LLVM, including changed imports and invalid packages. These client runs reused the P02 SDKs. The default suite passed 1,004/1,004. After extending the test assertions for normalized destinations and header-only observations, both symbolic checks and style passed again. The same host ASan exception workaround as P02 applies to the native generic runs.
+
+### P06 evidence
+
+Introduced a pure operation resolver for direct, intrinsic, provider, composed and descriptor implementations. Record and field copies carry one operation through nested lowering. Independent string movement and the live shell of an active alternative retain their own rules. Native member qualification now consults storage kinds instead of comparing C++ spellings. Checked the previous and current decisions for text, nullable text and four vector wrappers. Handle acquisition, transfer, native construction, retirement and descriptor cleanup use the same operation vocabulary. Allocation, weak observation and locking remain ownership primitives.
+
+The replacement test found an LLVM 2 ordering defect. On both direct and staged shared replacement, the old destructor saw item 1, while concrete replacement exposed item 2. Publishing by exchange with the disjoint stage before releasing the retired storage fixes both cases. Self-assignment preserves the live object. The destructor sees item 2, its write of item 3 survives, and a weak observer cannot revive item 1. Both probes passed at -O0 and -O2. The permanent combined fixture returned 8 with AD1R3D2D3|AD1R3D2D3 across concrete and shared C++, LLVM and LLVM 2. For the two LLVM targets run compiler/tests/physical_operations.php --llvm with a fresh work directory, staged Runtime 2 compiler and LLVM SDK matching the driver compiler's profile.
+
+On dev002 all four projected record provider/client pairs passed. Updated the lifetime probe to implement the existing private discard and live release ABI. Failed acquisition, aliasing and successful assignment passed on the C++ descriptor and extracted LLVM assignment. Both extracted probes passed separate ASan and UBSan instrumentation. Full sanitized SDKs were unavailable for the projected-record clients. The generic composition runs used the P02 ASan exception workaround.
+
+All 48 composition groups passed. The native run passed 1,144 checks including 118 checked failures. Shared and composed generics, unified records and unified generics passed, including native lifetimes, provider checks and edits. Both backends passed private rollback and 86 visible composition edits apiece. The default suite passed 1,006/1,006 including managed field writes, record reference cleanup, value copy and move. After the final storage and scratch changes, reran the default suite, generic suites, composition oracle, edits and replacement checks. All 1,420 generated C++ and LLVM files matched the native run after removing its injected sanitizer attributes.

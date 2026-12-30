@@ -633,9 +633,10 @@ final class Lowering_Publication
 				}
 				// Qualified nullable descriptors own the presence-aware lifetime themselves.
 				if (!$layout?->managed_value || $layout->nullable_element()) continue;
-				foreach ([true, false] as $copy) {
+				foreach ([physical_operation::acquire, physical_operation::retire] as $operation) {
+					$binding = Physical_Resolver::resolve($operation, physical_target::record, $name, child: $layout);
 					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
-						->record_provider($_unit->provider_layouts, $name, $copy);
+						->record_provider($_unit->provider_layouts, $name, $binding);
 				}
 			}
 		}
