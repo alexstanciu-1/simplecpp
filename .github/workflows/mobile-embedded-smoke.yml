@@ -3,7 +3,7 @@ name: Runtime 2 embedded mobile smoke
 on:
   workflow_dispatch:
   push:
-    branches: [codex/runtime2-mobile-integration]
+    branches: [codex/runtime2-mobile-integration, codex/v02-mp-mobile-check]
 
 permissions:
   contents: read
@@ -53,9 +53,14 @@ jobs:
             ${{ runner.temp }}/ios-smoke/*.log
 
   android-emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 35]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      SCPP_ANDROID_API: ${{ matrix.api }}
       ANDROID_BUILD_TOOLS_VERSION: 35.0.0
       SCPP_NDK_REVISION: 27.2.12479018
     steps:
@@ -68,12 +73,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android API 35 SDK and emulator inputs
+      - name: Install Android API ${{ matrix.api }} SDK and emulator inputs
         run: |
           set -euo pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "ndk;$SCPP_NDK_REVISION" "build-tools;$ANDROID_BUILD_TOOLS_VERSION" \
-            "platforms;android-35" "system-images;android-35;google_apis;x86_64" \
+            "platforms;android-$SCPP_ANDROID_API" "system-images;android-$SCPP_ANDROID_API;google_apis;x86_64" \
             platform-tools emulator
           test -c /dev/kvm
           if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
@@ -85,9 +90,25 @@ jobs:
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$SCPP_NDK_REVISION"
           toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          export SCPP_MOBILE_CLANG="$toolchain/x86_64-linux-android35-clang"
+          export SCPP_MOBILE_CLANG="$toolchain/x86_64-linux-android$SCPP_ANDROID_API-clang"
           export SCPP_MOBILE_AR="$toolchain/llvm-ar"
-          bash runtime_2/qualification/mobile/publish.sh android-x86_64-api35 "$RUNNER_TEMP/android-sdk"
+          bash runtime_2/qualification/mobile/publish.sh "android-x86_64-api$SCPP_ANDROID_API" "$RUNNER_TEMP/android-sdk"
+      - name: Link the ARM64 device host at the deployment minimum
+        if: matrix.api == 33
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/ndk/$SCPP_NDK_REVISION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export SCPP_MOBILE_CLANG="$tools/aarch64-linux-android33-clang"
+          export SCPP_MOBILE_AR="$tools/llvm-ar"
+          sdk="$RUNNER_TEMP/android-arm64"
+          bash runtime_2/qualification/mobile/publish.sh android-arm64-api33 "$sdk"
+          "$SCPP_MOBILE_CLANG" -std=c17 -Wall -Wextra -Werror -fPIC -fvisibility=hidden -shared \
+            -I "$sdk" runtime_2/qualification/mobile/android/app/host.c "$sdk/libscpp_embedded_smoke_v1.a" \
+            -Wl,--no-undefined -Wl,--exclude-libs,ALL -o "$sdk/host.so"
+          "$tools/llvm-readelf" --file-header --dynamic --dyn-syms --wide "$sdk/host.so" > "$sdk/elf.txt"
+          grep -E '^ *Machine:.*AArch64' "$sdk/elf.txt"
+          grep -E 'Java_dev_simplecpp_smoke_ScppMobileSmokeActivity_nativeObserve$' "$sdk/elf.txt"
+          if grep -Eq 'NEEDED.*(libc\+\+|libstdc\+\+)' "$sdk/elf.txt"; then exit 1; fi
       - name: Run the app with its actual Android WebView attachment
         run: |
           set -euo pipefail
@@ -98,8 +119,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: runtime2-android-emulator
+          name: runtime2-android-emulator-${{ matrix.api }}
           path: |
+            ${{ runner.temp }}/android-arm64/manifest.json
+            ${{ runner.temp }}/android-arm64/elf.txt
             ${{ runner.temp }}/android-sdk/manifest.json
             ${{ runner.temp }}/android-smoke/*.json
             ${{ runner.temp }}/android-smoke/*.log

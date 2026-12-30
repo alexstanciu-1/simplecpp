@@ -17,8 +17,12 @@ ndk_home="${ANDROID_NDK_HOME:-}"
 : "${ndk_home:?Set ANDROID_NDK_HOME to the provisioned Android NDK}"
 android_home="$(realpath -e -- "$android_home")"
 ndk_home="$(realpath -e -- "$ndk_home")"
-api=35
-image='system-images;android-35;google_apis;x86_64'
+api=${SCPP_ANDROID_API:-35}
+case "$api" in
+    33|35) ;;
+    *) echo "Unsupported emulator API $api" >&2; exit 2 ;;
+esac
+image="system-images;android-$api;google_apis;x86_64"
 build_tools="$android_home/build-tools/${ANDROID_BUILD_TOOLS_VERSION:-35.0.0}"
 platform="$android_home/platforms/android-$api/android.jar"
 tools="$ndk_home/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -49,7 +53,7 @@ fi
 mkdir -p -- "$(dirname "$work")"
 mkdir -- "$work"
 mkdir -- "$work/sdk" "$work/classes" "$work/dex" "$work/payload"
-archive="$(python3 - "$sdk" "$expected_sha" "$work/sdk" <<'PY'
+archive="$(python3 - "$sdk" "$expected_sha" "$work/sdk" "$api" <<'PY'
 import hashlib
 import json
 from pathlib import Path
@@ -60,17 +64,18 @@ import sys
 source = Path(sys.argv[1])
 expected = sys.argv[2]
 snapshot = Path(sys.argv[3])
+api = sys.argv[4]
 manifest = (source / "manifest.json").read_bytes()
 receipt = json.loads(manifest)
 name = "libscpp_embedded_smoke_v1.a"
 if (not re.fullmatch(r"[a-f0-9]{64}", expected)
         or receipt.get("sha256") != expected
         or receipt.get("archive") != name
-        or receipt.get("target") != "android-x86_64-api35"
+        or receipt.get("target") != f"android-x86_64-api{api}"
         or receipt.get("object_format") != "elf"
         or not re.fullmatch(r"runtime_2-[a-f0-9]{64}", str(receipt.get("abi")))
-        or receipt.get("triple") not in {"x86_64-unknown-linux-android35", "x86_64-linux-android35"}):
-    sys.exit("Expected a published x86_64 Android API 35 SDK with the independently pinned archive digest")
+        or receipt.get("triple") not in {f"x86_64-unknown-linux-android{api}", f"x86_64-linux-android{api}"}):
+    sys.exit(f"Expected a published x86_64 Android API {api} SDK with the independently pinned archive digest")
 with (source / name).open("rb") as supplied, (snapshot / name).open("xb") as owned:
     shutil.copyfileobj(supplied, owned)
 with (snapshot / name).open("rb") as owned:
@@ -112,7 +117,7 @@ trap 'tail -n 40 "$work/build.log" >&2' ERR
     mapfile -d '' -t classes < <(find "$work/classes" -name '*.class' -print0 | sort -z)
     "$build_tools/d8" --min-api "$api" --lib "$platform" --output "$work/dex" "${classes[@]}"
     "$build_tools/aapt2" compile --dir "$here/app/res" -o "$work/resources.zip"
-    "$build_tools/aapt2" link -I "$platform" --manifest "$here/app/AndroidManifest.xml" \
+    "$build_tools/aapt2" link -I "$platform" --min-sdk-version "$api" --manifest "$here/app/AndroidManifest.xml" \
         -o "$work/unsigned.apk" "$work/resources.zip"
     cp -- "$work/dex/classes.dex" "$work/payload/classes.dex"
     (cd "$work/payload" && zip -q "$work/unsigned.apk" classes.dex lib/x86_64/libscpp_mobile_smoke.so)
