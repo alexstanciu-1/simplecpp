@@ -172,3 +172,36 @@ file types and mismatched platform or deployment records. Local negative
 checks on a Clang 18 object included truncation, changed deployment floor,
 iOS platform, zero command size, changed CPU subtype and inflated command
 count. The two real iOS objects were also rejected.
+
+[Run 52747232248](https://github.com/alexstanciu-1/simplecpp/actions/runs/52747232248)
+at `8d462d8` passed the native driver check. The cold and warm runs agreed
+on object and link identity. Dead stripping changed just the link key.
+The independently compiled ARM64 IR program ran successfully. The negative
+object cases above also passed. Two initial failures informed this replay.
+
+- With only `-isysroot`, Homebrew Clang 18 selected Command Line Tools for
+  linking despite the requested Xcode headers. Pass the same SDK to
+  `--sysroot` and check the actual linker job.
+- A combined Debug IR and link command requested a dsymutil job. The
+  application compiles IR and links objects separately. Qualification now
+  uses the same split and checks both products.
+
+The independent staged-sdk job used joined `4a09fd0` with only the staged
+driver replaced by `84acbdf`. Text archive publication, targets, doctor and
+starter creation succeeded. Debug linking diagnosed unresolved weak imports
+for root.error.finish and foreign.error.finish. These declarations belong
+to shared error emission. Keep the link qualification distinct from the
+standalone driver result. GitHub macOS runner queue delays exceeded four
+minutes on intermediate revisions before any native step ran.
+
+## Darwin file stamps
+
+The same run qualified [Apple filesystem facts](../../../../runtime_2/platform/apple/filesystem.json)
+against the macOS SDK headers. The [direct LLVM probe](../../../../runtime_2/qualification/platform/apple/stamp.py)
+issues one fstatat call, uses the selected offsets and captures the errno
+word through __error immediately on failure. It followed a final symlink,
+read a nonempty file with a fractional timestamp as whole seconds, and
+preserved both output words on missing and dangling paths. The selected
+16-bit mode field requires a width-aware load for future predicates.
+The qualification uses C strings supplied by its test harness. The authored
+lookup owns string lifetime and embedded NUL rejection.
