@@ -24,33 +24,47 @@ try {
 		|| ($runtime['modules'][$alias] ?? $alias) !== $alias) throw new \RuntimeException("Expected an available staged $alias catalog entry");
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$markers = ['runtime_ui_gtk', 'runtime_ui_gobject', 'runtime_ui_glib'];
-	if ($webview) array_push($markers, 'runtime_webview_webkit', 'runtime_webview_jsc', 'runtime_webview_json', 'runtime_webview_gio');
-	$companions = [];
-	foreach ($markers as $marker) {
-		$companions[] = Llvm2_Target::system_companion($marker, $clang, __DIR__);
+	$apple = Sdk_Target::descriptor()['object']['format'] === 'macho';
+	if ($apple) {
+		$role = $webview ? Runtime_Requirements::WEBVIEW_HOST : Runtime_Requirements::UI_GTK;
+		$companions = Sdk_Target::framework_plan($role)['arguments'];
+	} else {
+		$markers = ['runtime_ui_gtk', 'runtime_ui_gobject', 'runtime_ui_glib'];
+		if ($webview) array_push($markers, 'runtime_webview_webkit', 'runtime_webview_jsc', 'runtime_webview_json', 'runtime_webview_gio');
+		$companions = [];
+		foreach ($markers as $marker) {
+			$companions[] = Llvm2_Target::system_companion($marker, $clang, __DIR__);
+		}
 	}
 	$work = __DIR__ . "/$alias-build";
 	$prepared = "$work/package";
 	$output = dirname($catalog) . "/$alias";
 	if (!is_dir($work) && !mkdir($work)) throw new \RuntimeException("Cannot stage the Runtime 2 $alias provider");
-	$command = [$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror', '-O1', '-fvisibility=hidden'];
-	$includes = getenv($webview ? 'SCPP_WEBVIEW_INCLUDE_DIRS' : 'SCPP_UI_INCLUDE_DIRS');
-	if (is_string($includes) && $includes !== '') {
-		foreach (explode(PATH_SEPARATOR, $includes) as $path) {
-			if (!is_dir($path)) throw new \RuntimeException("Expected valid $alias include directories");
-			array_push($command, '-I', $path);
-		}
+	$command = [$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror', '-O1', '-fvisibility=hidden'];
+	if ($apple) {
+		array_push($command, '-fobjc-arc', '-fblocks');
+		$hosts = ['ui'=>__DIR__ . '/ui/host.m'];
+		if ($webview) $hosts['webview'] = __DIR__ . '/webview/host.m';
+		$link = ['-dynamiclib', '-Wl,-undefined,error'];
 	} else {
-		$pkg = Native_Build::executable('pkg-config');
-		$headers = $webview ? ['gtk+-3.0', 'webkit2gtk-4.1', 'json-glib-1.0', 'gio-unix-2.0'] : ['gtk+-3.0'];
-		$flags = Native_Build::execute([$pkg, '--cflags-only-I', ...$headers], $work);
-		if ($flags->exit_code !== 0) throw new \RuntimeException("Missing $alias development headers\n" . $flags->stderr);
-		array_push($command, ...preg_split('/\s+/', trim($flags->stdout), flags: PREG_SPLIT_NO_EMPTY));
+		$includes = getenv($webview ? 'SCPP_WEBVIEW_INCLUDE_DIRS' : 'SCPP_UI_INCLUDE_DIRS');
+		if (is_string($includes) && $includes !== '') {
+			foreach (explode(PATH_SEPARATOR, $includes) as $path) {
+				if (!is_dir($path)) throw new \RuntimeException("Expected valid $alias include directories");
+				array_push($command, '-I', $path);
+			}
+		} else {
+			$pkg = Native_Build::executable('pkg-config');
+			$headers = $webview ? ['gtk+-3.0', 'webkit2gtk-4.1', 'json-glib-1.0', 'gio-unix-2.0'] : ['gtk+-3.0'];
+			$flags = Native_Build::execute([$pkg, '--cflags-only-I', ...$headers], $work);
+			if ($flags->exit_code !== 0) throw new \RuntimeException("Missing $alias development headers\n" . $flags->stderr);
+			array_push($command, ...preg_split('/\s+/', trim($flags->stdout), flags: PREG_SPLIT_NO_EMPTY));
+		}
+		$hosts = ['ui'=>__DIR__ . '/ui/host.c'];
+		if ($webview) $hosts['webview'] = __DIR__ . '/webview/host.c';
+		$link = ['-shared', '-Wl,-z,defs'];
 	}
-	$hosts = ['ui'=>__DIR__ . '/ui/host.c'];
-	if ($webview) $hosts['webview'] = __DIR__ . '/webview/host.c';
-	$probe = Native_Build::execute([...$command, '-fPIC', '-shared', '-Wl,-z,defs', ...array_values($hosts), ...$companions, '-o', "$work/host.so"], $work);
+	$probe = Native_Build::execute([...$command, '-fPIC', ...$link, ...array_values($hosts), ...$companions, '-o', "$work/host.so"], $work);
 	if ($probe->exit_code !== 0) throw new \RuntimeException("Incompatible Runtime 2 $alias dependency\n" . $probe->stderr);
 	$ir = [];
 	foreach ($hosts as $name => $host) {
