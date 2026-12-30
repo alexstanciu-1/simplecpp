@@ -80,7 +80,7 @@ try {
 		'-fsyntax-only', __DIR__ . '/datetime/clock_abi.c'], $work);
 	if ($abi->exit_code !== 0) throw new \RuntimeException("Incompatible Runtime 2 host sleep ABI\n" . $abi->stderr);
 	foreach ([
-		[$clang, "--target=$target", '-O1', '-Wno-override-module', '-c', "$work/adapter.ll", '-o', "$work/adapter.o"],
+		[$clang, ...Sdk_Target::driver_flags(), "--target=$target", '-O1', '-Wno-override-module', '-c', "$work/adapter.ll", '-o', "$work/adapter.o"],
 		[$ar, 'rcsD', "$work/provider.a", "$work/adapter.o"],
 	] as $command) {
 		$result = Native_Build::execute($command, $work);
