@@ -123,3 +123,46 @@ Restoring the original archive allowed the regex application to run again.
 python.exe -B runtime_2/qualification/platform/windows/provider_isolation.py $sdk
 python.exe -B $check $sdk C:\trial\captures regex.named regex.flagged regex.callback_order --release
 ```
+
+## Replay a frozen Windows candidate
+
+From a WSL checkout containing the candidate Git commit, set the following
+variables to the full 40-character commit ID and existing absolute WSL paths.
+Use a mounted Windows Python executable with assertions and the native pipe
+API. Supply the reviewed Wide manifest beside its five input directories,
+the six external notice texts and the archive directory described in
+[the inventory](inventory.md).
+
+```sh
+bash runtime_2/qualification/platform/windows/replay_candidate.sh "$candidate" \
+    --python "$windows_python" --wide "$wide_json" \
+    --notices "$notices" --upstream "$archives" --smoke
+```
+
+The [entry point](../../qualification/platform/windows/replay_candidate.sh)
+requires its own contents to match the supplied Git commit. It exports
+the compiler, tools and runtime trees directly from that commit. It
+creates disposable directories under WSL and the native Windows temporary
+directory. The smoke checks the reviewed manifest and provider files,
+vendor archive hashes, native tool and notice pins, PowerShell observer
+syntax, all 28 case labels, both source stages, native extraction and
+installer syntax. It never starts the database or builds an application.
+
+For the approved candidate replay omit `--smoke`. Keep both output
+streams in the local qualification log and preserve the exit status.
+The host needs the private pack producer prerequisites, the local
+MariaDB tools and OpenSSL described above, 7z for the archive audit,
+an interactive Windows desktop and the installed WebView2 runtime.
+Use a short native temporary path to fit the FastCGI socket name.
+
+The full run installs and packages fresh Core and Wide SDKs, checks
+strict provenance against the exported candidate and original archives,
+and exercises relocated tools, project commands, combined clients and
+the selector. Wide adds provider isolation, all 28 independent labels
+in each mode, browser attachment, curl, FastCGI and the private database
+oracle in Debug and Release. The driver retires both producer trees
+before launching the [application-only checks](consumer.md).
+It reports source and manifest digests and removes temporary trials
+on completion or ordinary failure. A successful smoke only confirms
+the orchestration. The full local run still uses the installed OS and
+cannot certify a clean guest. The log and private inputs stay local.

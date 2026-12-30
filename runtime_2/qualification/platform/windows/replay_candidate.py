@@ -30,9 +30,13 @@ def native(notices):
         check(file, inputs['sha256'][name])
     for name, record in inputs['wide_notices'].items():
         check(notices / name, record['sha256'])
-    for name in ('llvm-readobj.exe', 'tar.exe', 'powershell.exe'):
+    for name in ('llvm-readobj.exe', 'powershell.exe'):
         if not shutil.which(name):
             raise FileNotFoundError(name)
+    shell = shutil.which('powershell.exe')
+    subprocess.run([shell, '-NoProfile', '-NonInteractive', '-Command',
+                    "$ErrorActionPreference = 'Stop'; [void][scriptblock]::Create((Get-Content -Raw -LiteralPath 'standalone.ps1'))"],
+                   cwd=HERE, check=True)
     os.chdir(ROOT)
     tests = ROOT / 'compiler/tests'
     sys.path[:0] = [str(tests / 'compiler_capabilities/standard_collections'), str(tests)]
@@ -41,7 +45,7 @@ def native(notices):
     if len(labels) != 28 or len(set(labels)) != 28 or {s.split('.')[0] for s in labels} != WIDE:
         raise ValueError('Unexpected Windows independent case set')
     print(json.dumps(dict(labels=labels, temp=tempfile.gettempdir(), php=str(tools['php.exe']),
-                          windows=sys.getwindowsversion().build)))
+                          shell=shell, windows=sys.getwindowsversion().build)))
 
 
 def win(path):
@@ -77,6 +81,8 @@ def replay(args):
     for name in ('wslpath', 'mariadb-install-db', 'mariadbd', 'mariadb-admin', 'openssl', '7z'):
         if not shutil.which(name):
             raise FileNotFoundError(name)
+    if not __debug__:
+        raise RuntimeError('Expected WSL Python with assertions')
     private_inputs(args.wide, args.upstream)
     python = [args.python, '-B', '-X', 'utf8']
     host = json.loads(subprocess.check_output([*python, win(Path(__file__)), win(args.notices)]))
@@ -99,9 +105,9 @@ def replay(args):
                 raise ValueError('Use a shorter Windows temporary path for the AF_UNIX fixture')
             # Keep source export and installed artifacts on their respective filesystems.
             archive = shutil.make_archive(str(stage), 'tar', stage)
-            subprocess.run([linux(host['php']), '-n', '-l', win(stage / 'install_windows.php')], check=True)
             subprocess.run([*python, '-c', 'import shutil,sys;shutil.unpack_archive(sys.argv[1], sys.argv[2])',
                             win(Path(archive)), win(work / 'stage')], cwd=work, check=True)
+            subprocess.run([linux(host['php']), '-n', '-l', 'stage/install_windows.php'], cwd=work, check=True)
             if args.smoke:
                 continue
 
@@ -126,8 +132,7 @@ def replay(args):
             shutil.rmtree(work)
         if not args.smoke:
             for profile in ('core', 'wide'):
-                shell = linux(r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe')
-                subprocess.run([shell, '-NoProfile', '-NonInteractive', '-Command',
+                subprocess.run([linux(host['shell']), '-NoProfile', '-NonInteractive', '-Command',
                                 "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd 'standalone.ps1')))) -TrialRoot $pwd"],
                                cwd=root / (profile + ' trial'), check=True)
     print('PASS Windows MP-08 orchestration smoke' if args.smoke else 'PASS Windows MP-08 private native replay')
