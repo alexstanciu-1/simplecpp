@@ -1,0 +1,96 @@
+name: Runtime 2 embedded mobile smoke
+
+on:
+  push:
+    branches: [codex/runtime2-mobile-integration]
+
+permissions:
+  contents: read
+
+jobs:
+  iphone-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Record and validate the simulator toolchain
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list devices available
+      - name: Publish the Runtime 2 simulator library
+        run: |
+          set -euo pipefail
+          export SCPP_MOBILE_CLANG="$(xcrun --sdk iphonesimulator --find clang)"
+          export SCPP_MOBILE_AR="$(xcrun --sdk iphonesimulator --find ar)"
+          bash runtime_2/qualification/mobile/publish.sh ios-arm64-simulator "$RUNNER_TEMP/ios-sdk"
+      - name: Run the app with its actual WKWebView attachment
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/ios-sdk"
+          digest="$(jq -er .sha256 "$sdk/manifest.json")"
+          bash runtime_2/qualification/mobile/iphone/run.sh "$sdk" "$digest" "$RUNNER_TEMP/ios-smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime2-iphone-simulator
+          path: |
+            ${{ runner.temp }}/ios-sdk/manifest.json
+            ${{ runner.temp }}/ios-smoke/*.json
+            ${{ runner.temp }}/ios-smoke/*.log
+
+  android-emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_BUILD_TOOLS_VERSION: 35.0.0
+      SCPP_NDK_REVISION: 27.2.12479018
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android API 35 SDK and emulator inputs
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install             "ndk;$SCPP_NDK_REVISION" "build-tools;$ANDROID_BUILD_TOOLS_VERSION"             "platforms;android-35" "system-images;android-35;google_apis;x86_64"             platform-tools emulator
+          test -c /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Publish the Runtime 2 Android library
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$SCPP_NDK_REVISION"
+          toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export SCPP_MOBILE_CLANG="$toolchain/x86_64-linux-android35-clang"
+          export SCPP_MOBILE_AR="$toolchain/llvm-ar"
+          bash runtime_2/qualification/mobile/publish.sh android-x86_64-api35 "$RUNNER_TEMP/android-sdk"
+      - name: Run the app with its actual Android WebView attachment
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$SCPP_NDK_REVISION"
+          sdk="$RUNNER_TEMP/android-sdk"
+          digest="$(jq -er .sha256 "$sdk/manifest.json")"
+          bash runtime_2/qualification/mobile/android/check.sh "$sdk" "$digest" "$RUNNER_TEMP/android-smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime2-android-emulator
+          path: |
+            ${{ runner.temp }}/android-sdk/manifest.json
+            ${{ runner.temp }}/android-smoke/*.json
+            ${{ runner.temp }}/android-smoke/*.log
+            ${{ runner.temp }}/android-smoke/*.txt
