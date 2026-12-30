@@ -8,6 +8,11 @@ on:
       - 'runtime_2/qualification/platform/apple/**'
       - 'compiler/host/llvm_macho.php'
       - 'runtime_2/platform/apple/**'
+      - 'runtime_2/platform/desktop.*'
+      - 'runtime_2/platform/observation.*'
+      - 'runtime_2/platform/install_services.php'
+      - 'runtime_2/mysqli/**'
+      - 'runtime_2/publish_mysqli.php'
       - 'runtime_2/qualification/mobile/iphone/**'
 permissions:
   contents: read

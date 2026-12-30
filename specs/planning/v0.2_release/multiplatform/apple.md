@@ -234,7 +234,7 @@ text archive, and moves the SDK to a directory with a space in its name.
   This covers the ordinary scalar and text starter. Full Core, Wide, bundled
   host tools and clean-machine distribution still require qualification.
 
-## MP-03 Core service inventory
+## MP-04 Core service inventory
 
 The [publisher replay](../../../../runtime_2/qualification/platform/apple/core.sh)
 stages a fresh SDK, records its joined revision, and attempts each publisher
@@ -258,3 +258,125 @@ This separates missing dependencies from independent ABI mismatches.
   including 16-bit modes, 32-bit device identities, directory name offset
   21, would-block status 35, XSI strerror_r and the Darwin timestamp
   selectors. This check covers native declarations only.
+
+### Ordinary Core install and consumer replay
+
+[Staged job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751147567/job/163268139357)
+on runner source `f08ae70` consumed unmodified joined
+`6f583147cddb24f5ea01d3261245b636e8869f2c`. Both checkouts excluded the
+historical archive. All twelve publisher steps passed, including filesystem.
+The independent ordinary install used `--target=macos-arm64 --boxed-sdk
+--cooperative-async --threaded-workers`.
+
+The [Darwin replay](../../../../runtime_2/qualification/platform/apple/frozen.py)
+uses the original Core fixture and its original ten expected outcomes. It
+runs the same verifier with Mach-O dependency inspection. Both Debug and
+Release matched every exit code, output, diagnostic and filesystem check.
+The executable in each case linked directly only to libSystem. Both modes
+also passed the [installed lock, pin and filesystem clients](../../../../runtime_2/qualification/platform/apple/filesystem.py),
+including contention, ownership transfer, symlink rejection, binary reads,
+directory scans, copies, snapshot identity, touch and temporary reservation.
+Worker wait modes, nested timers and decimal JSON passed again.
+The [staging receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751147567/artifacts/18239948752)
+cover runner-hosted tools. Offline packaging and Wide remain separate.
+
+### Wide publication evidence
+
+The [4720cfd inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52752484212/artifacts/18241327382)
+passed document and reader publication, a document client, UTC, clock
+and date publication, leap-day formatting, Unix endpoint publication
+and the installed Unix client. The native descriptor probe verified peer
+shutdown and cleanup. Xcode emitted direct references to Darwin's three
+standard stream globals. A separate direct curl probe linked to
+`/usr/lib/libcurl.4.dylib` and ran successfully. The ordinary curl publisher
+still lacked companion facts on this revision. The same gap affected
+math and strtotime. Process, PCRE2, Connector/C, FastCGI and desktop hosts
+also needed additional bindings.
+
+The [a240f92 inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52753250003/artifacts/18241604621)
+added an independently hashed Homebrew PCRE2 10.49 input, installed archive
+and notice verification, and the general callback fixture. All three checks
+passed. The provider input is a static 8-bit archive. These checks do not
+establish offline dependency availability or full Wide qualification.
+
+The [dd96efd inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755222110/artifacts/18243291971)
+on Xcode 16.4 passed the power client, all four datetime publishers and
+the combined datetime client, RSS and shell observations, curl lifecycle,
+binary transfer and rollback, offline invalid connection handling, and
+four FastCGI exchanges over a private Unix socket. libSystem.tbd resolved
+to libSystem.B.tbd. Both curl stubs resolved to libcurl.4.tbd. Homebrew
+provided [FastCGI](https://formulae.brew.sh/formula/fcgi) 2.4.7 and
+[MariaDB Connector/C](https://formulae.brew.sh/formula/mariadb-connector-c)
+3.4.12. The recorded ARM64 dylibs used the following load paths.
+
+| Load path | Additional dependencies | License file in keg |
+| --- | --- | --- |
+| `/opt/homebrew/opt/fcgi/lib/libfcgi.0.dylib` | libSystem | LICENSE |
+| `/opt/homebrew/opt/mariadb-connector-c/lib/libmariadb.3.dylib` | libSystem, libz.1, Homebrew openssl@4 libssl.4 and libcrypto.4 | COPYING.LIB |
+
+The installed managed child test failed with `carrier_no_value` before
+the duplex check ran. UI and Webview lacked framework bindings at this
+pin. These results cover the native runner's installed libraries and an
+offline database error path. They leave live database behavior and
+redistributable dependency packaging open.
+
+### Desktop providers
+
+The [506921d inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755501387/artifacts/18244251507)
+passed every Wide publisher and all desktop clients. The
+[Mach-O test](../../../../runtime_2/qualification/platform/apple/desktop_client.py)
+checks installed interface and archive hashes before building the ordinary
+UI and Webview fixtures in Debug and Release. UI used AppKit, Foundation
+and libobjc. Webview added WebKit. Both modes passed window alias and
+close ordering, ready-event retention after early release, inline HTML,
+one-shot replies, local folder assets and transition to an HTTP loopback
+page with evaluation disabled. Webview passed alone and alongside UI.
+The only failed inventory entry was managed process execution.
+
+The native providers use main-thread AppKit ownership and separate,
+nonpersistent WKWebView configurations. App-owned content uses a registered
+scheme, a directory descriptor and a script handler. The HTTP context has
+no such handler. Public event ordering, ticket ownership, invalidation and
+view teardown decisions stay in Runtime 2.
+
+### Ordinary Wide and Darwin process evidence
+
+The [1fc8e1b inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52757161029/artifacts/18245216638)
+passed an independent ordinary install with `--target=macos-arm64
+--boxed-sdk --wide --cooperative-async --pcre2-input=… --threaded-workers`.
+It passed installed PCRE2 notice verification and the original and boxed
+Wide selections in both Debug and Release. Each executable selected
+AppKit, Foundation, CoreFoundation, WebKit, libobjc, libSystem, libcurl.4,
+libfcgi.0 and libmariadb.3. The managed child diagnostic localized the
+failure to `process_poll/cleanup: Operation not permitted`. Duplex timed out.
+
+The [bccd1f4 replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52758292814/artifacts/18245426246)
+passed managed child capture, timeout, stop, snapshots and error rollback.
+The native witness counted one and two live group members, then one
+waitable sole leader. A group signal probe on the latter returned errno 1.
+The adapter verified a waitable leader with no other group member before
+accepting that outcome. Cleanup returned zero, reaped the leader, and
+a separate live group stopped with signal 9. XNU
+[excludes zombies when signaling an explicit group](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_sig.c#L1612-L1622)
+and [proc_listpgrppids returns a member count](https://github.com/apple-oss-distributions/xnu/blob/main/libsyscall/wrappers/libproc/libproc.c#L70-L78).
+The duplex timeout persisted on this revision.
+
+### Green native macOS replay
+
+[SDK job 163299551581](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/job/163299551581)
+used harness `c867844` and an independent checkout of
+`6a505f4a9d321f467417d71449104d47a7cfa53b`. The
+[Core and starter receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/artifacts/18245737370)
+and [all forty Wide records](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/artifacts/18246281256)
+passed. A fresh ordinary Wide install exercised the unchanged original and
+boxed twelve-module programs in Debug and Release. The run covered the
+installed desktop and native dependency clients described above.
+
+The parent endpoint now enables nonblocking I/O at socket creation.
+[XNU's stream send-space check](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/uipc_socket.c#L1844-L1850)
+can wait despite MSG_DONTWAIT alone. The native probe filled the channel
+after 8192 bytes and observed the private retry result -11 while the child
+remained live. Close succeeded. The installed duplex client exchanged
+262146 bytes including NUL and non-UTF-8 data and closed through aliases.
+The results describe a macOS 15 Apple Silicon runner with Homebrew and
+Xcode present. Desktop package portability is a separate check.
