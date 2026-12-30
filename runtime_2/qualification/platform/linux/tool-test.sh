@@ -19,6 +19,8 @@ grep -F "libLLVM.so.18.1 => $tools/" /tmp/clang-libs
 grep -F "libclang-cpp.so.18.1 => $tools/" /tmp/clang-libs
 cd /tmp
 launcher=(env -i PATH= "$sdk/scpp")
+if env -i PATH= "$sdk/scpp-selector" 2>selector.err; then exit 1; fi
+grep -F 'Expected an inventory and output staging directory' selector.err
 "${launcher[@]}" targets
 "${launcher[@]}" doctor
 "${launcher[@]}" new starter
@@ -82,7 +84,7 @@ for path in absent '' "$caller"; do
     env -i "${flags[@]}" "$tools/bin/php" -n -d "extension=$tools/extensions/ctype.so" -r '
         require $argv[1] . "/compiler/host/developer.php";
         $before = getenv("PATH");
-        $status = \scpp\compiler\Developer_Command::run(["build", "invalid"], true);
+        $status = \scpp\compiler\Developer_Command::run(["build", "invalid"], true, host_tools: $argv[1] . "/host-tools/bin");
         exit($status === 1 && getenv("PATH") === $before ? 0 : 1);
     ' "$sdk" 2>invalid/diagnostic
     test -s invalid/diagnostic

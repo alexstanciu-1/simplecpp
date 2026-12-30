@@ -17,6 +17,11 @@ sdk="$work/Relocated tools"
 cp "$sdk/host-tools/SHA256SUMS" evidence/tool-checksums.txt
 cmp package/manifest.json "$sdk/host-tools/manifest.json"
 cmp package/packages.txt "$sdk/host-tools/packages.txt"
+# Preserve JSON validity while invalidating the manifest checksum.
+printf '\n' >> "$sdk/host-tools/manifest.json"
+if env -i PATH= "$sdk/scpp" doctor 2>manifest-error.txt; then exit 1; fi
+grep -F 'Expected a matching Linux host tools manifest' manifest-error.txt
+cp package/manifest.json "$sdk/host-tools/manifest.json"
 cp package/packages.txt context/
 cp "$lane/tool-test.sh" context/
 cp -r "$source_root/compiler/tests/fixtures/lowered_ir/runtime_module" context/core_fixture

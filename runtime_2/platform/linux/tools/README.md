@@ -3,7 +3,7 @@
 This private qualification builds native Ubuntu 24.04 host tools for the machine
 running the producer, either x86-64 or ARM64. It does not publish binaries.
 Use a fresh discardable SDK stage. The following command installs a shell
-launcher at `scpp`, retains the existing PHP entry point as `scpp.php`, and
+launcher at `scpp` and `scpp-selector`, preserves the selector PHP entry, and
 creates `host-tools/` beside it.
 
 ```sh

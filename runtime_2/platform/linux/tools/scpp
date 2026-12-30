@@ -3,4 +3,4 @@
 set -eu
 root=$(CDPATH='' cd -P -- "${0%/*}" && pwd)
 tools="$root/host-tools"
-exec "$tools/bin/php" -n -d display_errors=stderr -d "extension_dir=$tools/extensions" -d extension=ctype.so "$root/scpp.php" "$@"
+exec "$tools/bin/php" -n -d display_errors=stderr -d "extension_dir=$tools/extensions" -d extension=ctype.so "$tools/launcher.php" "${0##*/}" "$@"
