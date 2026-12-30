@@ -18,11 +18,11 @@ try {
         if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
         if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
     }
-    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c') {
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c', 'status_check.c', 'mutation_check.c') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
     }
     $windows = Join-Path $PSScriptRoot '..\..\..\platform\windows'
-    foreach ($file in 'path.h', 'stamp.c') {
+    foreach ($file in 'path.h', 'file_handle.h', 'stamp.c', 'file.c', 'mutation.c') {
         Copy-Item -LiteralPath (Join-Path $windows $file) -Destination $root
     }
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
@@ -52,6 +52,29 @@ try {
     foreach ($object in $stamps) {
         Invoke-Checked clang @flags -fuse-ld=lld stamp_check.c $object -o stamp.exe
         Invoke-Checked .\stamp.exe
+        Invoke-Checked clang @flags -Wall -Wextra -fuse-ld=lld status_check.c $object -o status.exe
+        Invoke-Checked cmd.exe /d /c 'mklink /J junction status-dir'
+        Invoke-Checked .\status.exe
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c file.c -o file.o
+    $files = @('file.o')
+    if ($env:SCPP_PROBE_FILE_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_FILE_OBJECT -Destination "$root\file-cross.o"
+        $files += 'file-cross.o'
+    }
+    foreach ($object in $files) {
+        Invoke-Checked clang @flags -fuse-ld=lld file_check.c $object -o file.exe
+        Invoke-Checked .\file.exe
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c mutation.c -o mutation.o
+    $mutations = @('mutation.o')
+    if ($env:SCPP_PROBE_MUTATION_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_MUTATION_OBJECT -Destination "$root\mutation-cross.o"
+        $mutations += 'mutation-cross.o'
+    }
+    foreach ($object in $mutations) {
+        Invoke-Checked clang @flags -fuse-ld=lld mutation_check.c $object -o mutation.exe
+        Invoke-Checked .\mutation.exe
     }
     $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
     Copy-Item -LiteralPath $provider -Destination $root
@@ -75,6 +98,58 @@ try {
             }
         }
         "PASS $object redirected bytes, failed handles, retry, signed and unsigned 64-bit decimal"
+    }
+    foreach ($unit in 'clock', 'workers') {
+        Copy-Item -LiteralPath (Join-Path $windows "$unit.c") -Destination $root
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot ("${unit}_check.c")) -Destination $root
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c "$unit.c" -o "$unit.o"
+        $objects = @("$unit.o")
+        if ($env:SCPP_PROBE_CORE_OBJECTS) {
+            Copy-Item -LiteralPath (Join-Path $env:SCPP_PROBE_CORE_OBJECTS "$unit.o") -Destination "$root\$unit-cross.o"
+            $objects += "$unit-cross.o"
+        }
+        foreach ($object in $objects) {
+            Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld "${unit}_check.c" $object -o "$unit.exe"
+            $start = [Diagnostics.ProcessStartInfo]::new("$root\$unit.exe")
+            $start.UseShellExecute = $false
+            $child = [Diagnostics.Process]::Start($start)
+            if (!$child.WaitForExit(5000)) {
+                $child.Kill()
+                $child.WaitForExit()
+                throw "$object timed out"
+            }
+            $status = $child.ExitCode
+            $child.Dispose()
+            if ($status -ne 0) { throw "$object failed ($status)" }
+        }
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'core_failure_check.c') -Destination $root
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld core_failure_check.c -o failure.exe
+    Invoke-Checked .\failure.exe
+    Copy-Item -LiteralPath (Join-Path $windows 'boxed_number_abi.c') -Destination $root
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'number_check.c') -Destination $root
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'number.ll') -Destination $root
+    $locale = Get-Content -Raw (Join-Path $windows 'json_locale.json') | ConvertFrom-Json
+    $binding = $locale.targets.'x86_64-pc-windows-msvc19.33.0'
+    $declarations = Get-Content number.ll
+    if ($locale.revision -ne 1 -or $binding.numeric_category -ne 4 -or $binding.locale_bytes -ne 8) {
+        throw 'Incorrect JSON locale layout'
+    }
+    foreach ($role in 'json_locale_create', 'json_locale_free', 'json_strtod_l') {
+        $symbol, $result, $parameters = $binding.external.$role
+        $expected = "declare $result @$symbol($($parameters -join ', '))"
+        if ($declarations -cnotcontains $expected) { throw "Missing $expected" }
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fsyntax-only boxed_number_abi.c
+    Invoke-Checked clang @flags -c number.ll -o number.o
+    $decimals = @('number.o')
+    if ($env:SCPP_PROBE_NUMBER_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_NUMBER_OBJECT -Destination "$root\number-cross.o"
+        $decimals += 'number-cross.o'
+    }
+    foreach ($object in $decimals) {
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld number_check.c $object -o number.exe
+        Invoke-Checked .\number.exe
     }
     if ($env:SCPP_PROBE_ARCHIVE) {
         $package = $env:SCPP_PROBE_ARCHIVE

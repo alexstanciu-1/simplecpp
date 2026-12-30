@@ -29,7 +29,7 @@ try {
 
 	$facts = Sdk_Target::path();
 	$clang = Native_Build::executable('clang');
-	$ar = Native_Build::executable('ar');
+	$ar = Native_Build::executable(Sdk_Target::descriptor()['object']['format'] === 'elf' ? 'ar' : 'llvm-ar');
 	$config = native_toolchain_configuration::scalar_target(['cxx' => $clang, 'flags' => ['-O1']]);
 	$config->bind_sdk($facts, "$work/dependencies");
 	$report = $config->with_storage(static function () use ($config, $facts, $work): array {
@@ -74,7 +74,9 @@ try {
 	$bridge = strtr(file_get_contents(__DIR__ . '/cooperative/adapter.ll.in'), $bindings);
 	Library_Build::write("$work/adapter.ll", $bridge);
 	$target = Llvm2_Target::facts()['triple'];
-	$abi = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$headers = Sdk_Target::driver_flags(true);
+	if (Sdk_Target::descriptor()['object']['format'] === 'coff') $headers[] = '-ffreestanding';
+	$abi = Native_Build::execute([$clang, ...$headers, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/datetime/clock_abi.c'], $work);
 	if ($abi->exit_code !== 0) throw new \RuntimeException("Incompatible Runtime 2 host sleep ABI\n" . $abi->stderr);
 	foreach ([

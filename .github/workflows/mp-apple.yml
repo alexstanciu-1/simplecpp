@@ -84,14 +84,12 @@ jobs:
         with:
           persist-credentials: false
           path: apple
-          sparse-checkout: |
-            runtime_2/qualification/platform/apple
-            compiler/host
+          sparse-checkout: runtime_2/qualification/platform/apple
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           path: joined
-          ref: 4a09fd0088eafff44ee70290200a16c14ce9629d
+          ref: 11adb9390846ce807dea232d99c95fddeed3c10b
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*

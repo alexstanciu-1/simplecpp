@@ -98,6 +98,14 @@ cp runtime_2/module.json runtime_2/numeric.module.json "$dest/runtime_2/"
 "$php_driver" runtime_2/platform/publish.php "$dest" "$sdk_target"
 cp -r runtime_2/collections "$dest/runtime_2/"
 cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive.php runtime_2/json runtime_2/publish_json.php runtime_2/publish_json_structural.php runtime_2/publish_json_document.php runtime_2/filesystem runtime_2/publish_filesystem.php runtime_2/fields runtime_2/publish_fields.php runtime_2/datetime runtime_2/publish_datetime_utc.php runtime_2/publish_datetime_clock.php runtime_2/publish_datetime_date.php runtime_2/publish_datetime_strtotime.php "$dest/"
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/boxed_number_abi.c "$dest/json/"
+  cp runtime_2/platform/windows/clock.c "$dest/datetime/clock_abi.c"
+  cp runtime_2/platform/windows/{lexical,platform}.phs "$dest/filesystem/"
+elif [[ "$sdk_target" == macos-arm64 ]]; then
+  cp runtime_2/platform/apple/filesystem_abi.c "$dest/filesystem/"
+  cp runtime_2/platform/apple/clock.c "$dest/datetime/clock_abi.c"
+fi
 cp -r runtime_2/form runtime_2/publish_form.php "$dest/"
 cp -r runtime_2/process runtime_2/publish_process_peak_rss.php "$dest/"
 cp -r runtime_2/regex runtime_2/publish_regex.php "$dest/"
@@ -137,6 +145,8 @@ if [[ -n "$install_root" ]]; then
   "$php_driver" "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   "$php_driver" "$dest/publish_text.php"
   "$php_driver" "$dest/publish_text_archive.php" "$install_root/text-archive" -O2 >/dev/null
+  # The Release archive and selection are installed SDK inputs for every local consumer.
+  chmod 0644 "$dest"/compiler/generated/text-*.a "$dest"/compiler/generated/text-*.O2.native.json
   "$php_driver" "$dest/publish_sparse_cursor.php" >/dev/null
   "$php_driver" "$dest/publish_query.php" >/dev/null
   if $activate_boxed; then

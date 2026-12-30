@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Produce a private archive only. Leave an existing output directory untouched.
+set -euo pipefail
+umask 022
+tools=$(realpath "$(dirname "$0")")
+profile=core
+if [[ ${1:-} == --wide ]]; then profile=wide; shift; fi
+source_root=$(realpath "${2:-$tools/../../../..}")
+destination=$(realpath -m -s "${1:?expected a fresh package directory}")
+if [[ $# -gt 2 || -e $destination || -L $destination ]]; then
+    echo 'Usage: package.sh [--wide] NEW_DIRECTORY [SOURCE_CHECKOUT]' >&2
+    exit 2
+fi
+case $(uname -m) in
+    x86_64) target=linux-x86_64 ;;
+    aarch64) target=linux-arm64 ;;
+    *) exit 2 ;;
+esac
+export PATH="/usr/lib/llvm-18/bin:$PATH" SCPP_PHP_EXECUTABLE=php8.5
+work=$(mktemp -d -- "$(dirname "$destination")/.scpp-package.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+sdk="$work/scpp"
+options=(--boxed-sdk)
+if [[ $profile == wide ]]; then
+    # Hosted producers may have headers from a different PCRE installation.
+    # Take the archive, include files and notice from one signed package.
+    (
+        cd "$work"
+        apt-get download "libpcre2-dev=$(dpkg-query -W -f='${Version}' libpcre2-dev)"
+        dpkg-deb -x libpcre2-dev_*.deb pcre2
+        cp pcre2/usr/lib/*/libpcre2-8.a .
+        cp pcre2/usr/share/doc/libpcre2-dev/copyright .
+        jq -n --arg origin "$(dpkg-query -W -f='${binary:Package} ${Version}' libpcre2-dev)" \
+            --arg archive "$(sha256sum libpcre2-8.a | cut -d' ' -f1)" \
+            --arg notice "$(sha256sum copyright | cut -d' ' -f1)" \
+            '{origin:$origin,archive:{path:"libpcre2-8.a",sha256:$archive},notice:{path:"copyright",sha256:$notice}}' > pcre2.json
+    )
+    export CPATH="$work/pcre2/usr/include"
+    options+=(--wide)
+fi
+options+=(--cooperative-async)
+if [[ $profile == wide ]]; then options+=("--pcre2-input=$work/pcre2.json"); fi
+bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target" "${options[@]}" --threaded-workers
+python3 -B "$tools/bundle.py" "$sdk"
+# Published data must also work for a user other than the producer.
+find "$sdk" -type d -exec chmod 0755 {} +
+find "$sdk" -type f ! -perm /111 -exec chmod 0644 {} +
+find "$sdk" -type f -perm /111 -exec chmod 0755 {} +
+env -i PATH= "$sdk/scpp" doctor | grep -F "Clang $sdk/host-tools/bin/clang"
+mkdir "$work/output"
+archive="scpp-$target-$profile.tar.gz"
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$work" -czf "$work/output/$archive" scpp
+cp "$sdk/host-tools/"{packages.txt,manifest.json} "$work/output/"
+(cd "$work/output" && sha256sum "$archive" packages.txt manifest.json > SHA256SUMS)
+mv -Tn -- "$work/output" "$destination"
+[[ ! -e $work/output ]]

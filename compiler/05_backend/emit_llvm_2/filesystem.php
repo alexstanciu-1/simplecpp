@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Linux stdio integration for the trusted readonly text filesystem provider. */
+/** Native stdio integration for the trusted readonly text filesystem provider. */
 trait Llvm2_Filesystem
 {
 	/** Deliver only an ordinary text-result alternative to the local result slot. */
@@ -148,6 +148,18 @@ IR;
 		return $this->filesystem_word_call($step->operation, 'ptr ' . self::operand($path), $result, $id);
 	}
 
+	/** Read only the qualified field and widen its bit pattern before testing flags or identity. */
+	private static function filesystem_stat_field(string $result, string $address, int $bytes, int $bits): string
+	{
+		$width = 8 * $bytes;
+		if ($width === $bits) return "$result = load i$bits, ptr $address, align $bytes";
+		if ($width * 2 !== $bits || !in_array($bits, [32, 64], true)) {
+			throw new \LogicException('Unqualified Runtime 2 stat field width');
+		}
+		return "$result.raw = load i$width, ptr $address, align $bytes\n"
+			. "  $result = zext i$width $result.raw to i$bits";
+	}
+
 	/** Each scalar observes one following stat lookup and owns its ordinary error. */
 	private function filesystem_measure_helper(string $target, bool $size): void
 	{
@@ -163,12 +175,12 @@ IR;
 		$check_word = "  br label %success\n";
 		if ($size) {
 			$mode_offset = $layout['mode_offset'];
-			$mode_align = $layout['mode_bytes'];
+			$load_mode = self::filesystem_stat_field('%mode', '%mode.addr', $layout['mode_bytes'], 32);
 			$mask = $layout['type_mask'];
 			$regular = $layout['regular'];
 			$check_type = <<<IR
   %mode.addr = getelementptr inbounds i8, ptr %stat, i64 $mode_offset
-  %mode = load i32, ptr %mode.addr, align $mode_align
+  $load_mode
   %type = and i32 %mode, $mask
   %regular = icmp eq i32 %type, $regular
   br i1 %regular, label %measure, label %error
@@ -274,7 +286,7 @@ IR;
 
 	/**
 	 * Keep the platform stat object in the helper's stack frame.
-	 * @param int[] $layout Qualified Linux stat geometry and mode constants indexed by field.
+	 * @param int[] $layout Qualified native stat geometry and mode constants indexed by field.
 	 */
 	private function filesystem_status_helper(array $layout): void
 	{
@@ -282,7 +294,7 @@ IR;
 		$bytes = $layout['stat_bytes'];
 		$align = $layout['stat_alignment'];
 		$offset = $layout['mode_offset'];
-		$mode_align = $layout['mode_bytes'];
+		$load_mode = self::filesystem_stat_field('%mode', '%mode.addr', $layout['mode_bytes'], 32);
 		$mask = $layout['type_mask'];
 		$this->globals['filesystem.status'] = <<<IR
 define internal i1 @filesystem.status(ptr %owner, i32 %flags, i32 %expected) {
@@ -292,7 +304,7 @@ entry:
   br i1 %ok, label %found, label %failed
 found:
   %mode.addr = getelementptr inbounds i8, ptr %status, i64 $offset
-  %mode = load i32, ptr %mode.addr, align $mode_align
+  $load_mode
   %type = and i32 %mode, $mask
   %any = icmp eq i32 %expected, 0
   %match = icmp eq i32 %type, %expected
@@ -332,7 +344,14 @@ IR;
 			$arguments[] = 'ptr ' . self::operand($path);
 		}
 		if (!isset($this->globals[$step->operation])) {
-			if ($step->operation === 'filesystem.touch') $this->filesystem_touch_helper();
+			$name = substr($step->operation, strlen('filesystem.'));
+			$direct = Sdk_Target::descriptor()['services']['filesystem']['mutations'][$name] ?? null;
+			if ($direct !== null) {
+				if ((Llvm2_Target::facts()['external']["filesystem_$name"] ?? null) !== $direct) {
+					throw new \RuntimeException("Mismatched filesystem mutation binding for $name");
+				}
+				$this->filesystem_mutation_helper($step->operation, "filesystem_$name", $two_paths, true);
+			} elseif ($step->operation === 'filesystem.touch') $this->filesystem_touch_helper();
 			elseif ($step->operation === 'filesystem.copy') $this->filesystem_copy_helper();
 			else $this->filesystem_mutation_helper($step->operation, $target, $two_paths);
 		}
@@ -343,7 +362,7 @@ IR;
 	}
 
 	/** Validate the borrowed bytes of every pathname before calling libc. */
-	private function filesystem_mutation_helper(string $operation, string $target, bool $rename): void
+	private function filesystem_mutation_helper(string $operation, string $target, bool $two_paths, bool $paths_only = false): void
 	{
 		$this->filesystem_path_helper();
 		$host = $this->external($target);
@@ -351,7 +370,7 @@ IR;
 		$arguments = 'ptr %first';
 		$validation = '';
 		$valid = '%first.valid';
-		if ($rename) {
+		if ($two_paths) {
 			$parameters .= ', ptr %second.owner';
 			$arguments .= ', ptr %second';
 			$validation = <<<IR
@@ -361,8 +380,9 @@ IR;
 
 IR;
 			$valid = '%paths.valid';
-		} elseif ($operation === 'filesystem.mkdir') {
-			$arguments .= ', i32 ' . Llvm2_Target::filesystem_mkdir_mode();
+		} elseif (!$paths_only && $operation === 'filesystem.mkdir') {
+			$mode_type = Llvm2_Target::filesystem_status()['mode_bytes'] === 2 ? 'i16 zeroext' : 'i32';
+			$arguments .= ", $mode_type " . Llvm2_Target::filesystem_mkdir_mode();
 		}
 		$this->globals[$operation] = <<<IR
 define internal i1 @$operation($parameters) {
@@ -433,11 +453,33 @@ IR;
 
 	/**
 	 * Reject NUL paths before observing one host status object.
-	 * @param int[] $layout Qualified Linux stat geometry and directory selector indexed by field.
+	 * @param int[] $layout Qualified native stat geometry and directory selector indexed by field.
 	 */
 	private function filesystem_lookup_helper(array $layout): void
 	{
 		if (isset($this->globals['filesystem.lookup'])) return;
+		if (isset(Sdk_Target::descriptor()['services']['filesystem']['status'])) {
+			$host = $this->external('filesystem_status');
+			$ops = $this->text_ops();
+			$this->globals['filesystem.lookup'] = <<<IR
+define internal i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
+entry:
+  %path = call {ptr,i64,i64} $ops.view(ptr %owner)
+  %data = extractvalue {ptr,i64,i64} %path, 0
+  %span = extractvalue {ptr,i64,i64} %path, 1
+  %empty = icmp eq i64 %span, 0
+  %count = sub i64 %span, 1
+  %length = select i1 %empty, i64 0, i64 %count
+  %mtime = getelementptr inbounds i8, ptr %status, i64 {$layout['mtime_seconds_offset']}
+  %size = getelementptr inbounds i8, ptr %status, i64 {$layout['size_offset']}
+  %code = call $host(ptr %data, i64 %length, i32 %flags, ptr %status, ptr %mtime, ptr %size)
+  %ok = icmp eq i32 %code, 0
+  ret i1 %ok
+}
+
+IR;
+			return;
+		}
 		$this->filesystem_path_helper();
 		$host = $this->external('filesystem_fstatat');
 		$cwd = $layout['current_directory'];

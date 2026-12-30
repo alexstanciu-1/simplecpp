@@ -33,19 +33,84 @@ if ($descriptor['object']['format'] !== 'elf') {
     $facts['external'] = array_intersect_key($source['external'], array_flip([
         'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
     ]));
+    if (isset($descriptor['services']['core'])) {
+        $binding = $descriptor['services']['core'];
+        $file = $binding['catalog'];
+        $directory = $argv[1] . '/runtime_2/platform';
+        if (!preg_match('~^[a-z0-9_]+/core\.json$~D', $file)
+            || !mkdir(dirname("$directory/$file"), 0755, true) || !copy(__DIR__ . "/$file", "$directory/$file")
+            || hash_file('sha256', "$directory/$file") !== $binding['sha256']) {
+            throw new RuntimeException('Cannot stage the Core service catalog');
+        }
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing Core service profile');
+        $facts['external'] = array_replace($facts['external'], $core['external']);
+        $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock']));
+        Sdk_Target::service('core', $facts);
+    }
+    if ($descriptor['object']['format'] === 'macho') {
+        $file = 'apple/filesystem.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage Apple filesystem ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts += $catalog['targets'][$descriptor['triple']];
+        $facts['filesystem_mutation'] = ['mkdir_mode'=>0777];
+        foreach ($source['services'] as $name) {
+            if (str_starts_with($name, 'filesystem-')) $facts['services'][] = $name;
+        }
+        foreach ($source['external'] as $role => $binding) {
+            if (str_starts_with($role, 'filesystem_')) $facts['external'][$role] = $binding;
+        }
+        foreach (['filesystem_scan_errno', 'filesystem_snapshot_errno'] as $role) {
+            $facts['external'][$role][0] = $descriptor['services']['filesystem']['errno'];
+        }
+        foreach (['filesystem_mkdir', 'filesystem_copy_chmod'] as $role) {
+            $facts['external'][$role][2][1] = 'i16 zeroext';
+        }
+        Sdk_Target::service('filesystem', $facts);
+        $flags = ['clang', ...Sdk_Target::driver_flags(true),
+            '-std=c17', '-Wall', '-Wextra', '-Werror'];
+        foreach ([['-fsyntax-only', __DIR__ . '/apple/pthread_abi.c'],
+                  ['-O2', '-c', __DIR__ . '/apple/clock.c', '-o', "$metadata/clock.o"]] as $job) {
+            $process = proc_open([...$flags, ...$job], [['null'], STDOUT, STDERR], $pipes);
+            if (!$process || proc_close($process) !== 0) throw new RuntimeException('Cannot qualify the Apple Core ABI');
+        }
+        $facts['adapter_objects'] = ['clock.o' => hash_file('sha256', "$metadata/clock.o")];
+    }
     if ($descriptor['object']['format'] === 'coff') {
+        $file = 'windows/json_locale.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage decimal ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts['json_locale'] = $catalog['targets'][$descriptor['triple']];
+        Sdk_Target::service('json_locale', $facts);
         $facts['native_integers']['long'] = $facts['native_integers']['int'];
         $facts['fixed_integers']['int64']['native_name'] = 'long long';
         $facts['fixed_integers']['uint64']['native_name'] = 'unsigned long long';
         $facts['odr_comdat'] = true;
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
-        $adapter = "$metadata/output.obj";
-        $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
-            '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
-            __DIR__ . '/windows/output.c', '-o', $adapter], [['null'], STDOUT, STDERR], $pipes);
-        if (!$process || proc_close($process) !== 0) throw new RuntimeException('Cannot publish the Windows output adapter');
-        $facts['adapter_objects'] = ['output.obj' => hash_file('sha256', $adapter)];
+        array_push($facts['services'], 'filesystem-mutation', 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
+            $facts['external'][$binding] = $source['external'][$binding];
+        }
+        foreach ($descriptor['services']['filesystem']['mutations'] as $name => $binding) {
+            $facts['external']["filesystem_$name"] = $binding;
+        }
+        $facts['external']['filesystem_open'] = $descriptor['services']['filesystem']['open'];
+        $facts['external']['filesystem_status'] = $descriptor['services']['filesystem']['status'];
+        $file = 'windows/filesystem.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage filesystem ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts['filesystem_status'] = $catalog['targets'][$descriptor['triple']]['filesystem_status'];
+        Sdk_Target::service('filesystem', $facts);
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers'] as $name) {
+            $adapter = "$metadata/$name.obj";
+            $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
+                '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
+                __DIR__ . "/windows/$name.c", '-o', $adapter], [['null'], STDOUT, STDERR], $pipes);
+            if (!$process || proc_close($process) !== 0) throw new RuntimeException("Cannot publish the Windows $name adapter");
+            $facts['adapter_objects']["$name.obj"] = hash_file('sha256', $adapter);
+        }
     }
     $bytes = json_encode($facts, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
     if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage native facts');

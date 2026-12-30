@@ -103,7 +103,7 @@ struct file_lock_handle {
         $operation = $shared ? 1 : 2;
         if (!$wait) { $operation |= 4; }
         $status = filesystem_lock_apply($opened, $operation);
-        if (!$wait && $status === 11) { return false; }
+        if (!$wait && $status === filesystem_lock_host_would_block()) { return false; }
         if ($status !== 0) {
             return new Exception("lock acquisition: " . filesystem_pin_host_message($status));
         }

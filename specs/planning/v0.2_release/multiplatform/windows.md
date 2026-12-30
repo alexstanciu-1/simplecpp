@@ -378,3 +378,206 @@ Missing names, malformed UTF-8, embedded NUL and metadata failure on NUL
 preserved outputs and error codes. Handle counts were unchanged after 32
 iterations of success, open failure and metadata failure. No symlink or
 network share was needed. Final symlink traversal remains to be exercised.
+
+## Whole-file reads and writes
+
+The [open adapter](../../../../runtime_2/platform/windows/file.c) binds
+`scpp_windows_file_open` as `ptr(ptr,ptr)`. The caller rejects interior
+NUL before lending terminated UTF-8 paths and an exact `rb`, `wb` or
+`ab` mode. On a null return, capture `errno` through `*_errno()` and
+`_get_doserrno(&native)` immediately on the same thread, before making
+other calls. Conversion and open failures preserve both across cleanup.
+The native code can be zero for a CRT-only failure.
+
+The returned FILE belongs to the caller. Bind `fread` and `fwrite` with
+64-bit size_t and use `ferror` and `fclose` from the same CRT. Close once
+on every path and check close before reporting write success. The
+[filesystem contract](../../../filesystem_module.md) permits ordinary
+concurrent access. The non-inheritable binary open uses `_SH_DENYNO`
+for read and write sharing. An existing exclusive handle can block open.
+This makes no guarantee about rename or delete while open.
+
+The [probe](../../../../runtime_2/qualification/platform/windows/file_check.c)
+passed on Windows 11 build 26300 with native Clang 22 and a WSL Clang 18
+object. Build file.c with the stamp.c flags and set `SCPP_PROBE_FILE_OBJECT`
+to its Windows object path for the second run. Exact bytes survived
+truncation, append, empty output, 8192, 8193 and 16387 byte transfers.
+Fixtures include NUL, CRLF, control-Z, invalid UTF-8 data and a Unicode
+filename. Tests checked malformed paths, missing parents, invalid modes,
+long path errors, sharing conflicts, read failure versus EOF, buffered
+close failure and retry. Handle counts stayed steady over 32 iterations.
+The probe covers the private adapter and CRT calls. Full module publication
+and general stream modes remain separate work.
+
+## Windows lexical paths
+
+The [authored implementation](../../../../runtime_2/platform/windows/lexical.phs)
+uses ordinary slash or backslash separators and emits forward slashes.
+Drive-relative `D:leaf` has parent `D:`. A complete UNC share is a root.
+Its basename is empty and its parent preserves any terminating separator
+run. The parent of `//host/share/leaf` is `//host/share/`. An incomplete
+`//host` also stays intact. A run of three initial slashes remains a
+separator run. Explicit verbatim and device namespaces treat only backslash
+as a separator and retain their original spelling.
+
+Lexical operations have no failure channel. These checks preserve malformed
+UTF-8, embedded NUL, case and decomposed Unicode as literal bytes. Physical
+operations validate UTF-8 separately. The [fixture](../../../../runtime_2/qualification/platform/windows/lexical_check.phs)
+covers 30 pairs and the Windows platform flag.
+
+```bash
+bash runtime_2/qualification/platform/windows/replay_sdk.sh "$windows_stage" --lexical
+```
+
+The focused replay publishes the three exports, detaches the producing
+source, builds an ordinary archive consumer and runs the AMD64 PE with
+only System32 on PATH. It passed on Windows 11 build 26300 with the joined
+11adb93 worktree plus pending Windows archive path fixes. The earlier
+4a09fd0 stage rejected a Windows archive path during LLVM input validation.
+The same cases passed on Linux with the Windows sources selected explicitly.
+This isolates the authored behavior from public filesystem module selection.
+
+## Windows filesystem predicates and measurements
+
+The [status adapter](../../../../runtime_2/platform/windows/stamp.c) exports
+`scpp_windows_file_status` as `i32(ptr,i64,i32,ptr,ptr,ptr)`. Pass the
+UTF-8 span, no-follow flag and three disjoint writable slots for i32 kind,
+i64 whole Unix seconds and i64 byte size. Zero means success. On failure
+the Win32 code survives cleanup and all three outputs remain unchanged.
+The existing stamp ABI delegates to the following lookup.
+
+Use flag zero for target predicates and measurements. A successful lookup
+means the target exists. Kind 1 denotes a regular file, 2 a directory,
+3 a symbolic link and 0 another kind. The caller accepts size only for
+kind 1 and accepts mtime for any successful target. Use flag one for
+`is_link`. Only the final component opens as a reparse point. One handle
+provides both metadata fields and, for an inspected reparse point, the
+tag that distinguishes symbolic links from junctions.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/status_check.c)
+runs under probe.ps1 with the same SCPP_PROBE_STAMP_OBJECT override.
+Native Clang 22 and WSL Clang 18 objects passed on Windows 11 build 26300.
+Both observed a hard-linked regular file, pre-epoch mtime, a directory,
+and a live junction with an accessible child. After target removal the
+junction retained directory kind on entry inspection and following failed
+with ERROR_FILE_NOT_FOUND. Invalid paths, unsupported metadata on NUL
+and invalid output slots preserved prior values. Handle counts remained
+stable. CreateSymbolicLinkW reported ERROR_PRIVILEGE_NOT_HELD. File,
+directory and dangling symbolic-link cases remain conditional and unverified.
+
+## Cooperative clock and worker host
+
+The [Core facts](../../../../runtime_2/platform/windows/core.json) describe
+the private Win64 ABI. Both clock selectors return two signed 64-bit words
+aligned to 8. The [clock](../../../../runtime_2/platform/windows/clock.c)
+uses precise FILETIME for UTC and the performance counter for monotonic time.
+The scheduler owns day chunking and continuation state. A relative sleep
+rounds up to whole milliseconds and rechecks monotonic elapsed time after
+each non-alertable wait. Windows cannot produce a POSIX remainder. A native
+error of 4 becomes status −1 so the caller never retries from unwritten
+storage. GetLastError retains the original code. A failed clock API that
+reports zero likewise returns −1.
+
+The [thread adapter](../../../../runtime_2/platform/windows/workers.c) uses
+a UCRT thread trampoline. A successful launch transfers the small callback
+record to the new worker, which releases it before borrowing its stable
+frame. A failed launch releases the record and leaves the thread slot
+untouched. Join waits for completion and closes the handle. SRW locks and
+condition variables occupy the first word of the authored 40 and 48 byte
+slots respectively. The scheduler retains its command predicates, atomics,
+wait policy and shutdown protocol. Processor count covers all active groups.
+
+Build clock.c and workers.c using the WSL flags above into clock.o and
+workers.o. Set SCPP_PROBE_CORE_OBJECTS to their Windows directory to run
+the cross-built variants alongside native objects in probe.ps1. All 14
+adapter declarations matched Clang 18 LLVM IR. On Windows 11 build 26300,
+native Clang 22 and cross-built objects passed UTC conversion, monotonic
+nondecrease, a short wait, invalid durations and unchanged remainder.
+Three workers parked and resumed with single and broadcast wakes. A rejected
+join preserved the handle for retry. Four further rounds left handle count
+unchanged. Injected failures checked native code 4, UCRT memory and permission
+errors and untouched output slots. These checks cover the physical bridge.
+Published scheduler and pool replay require the shared SDK bindings.
+
+## Boxed JSON numeric locale
+
+The [Windows locale facts](../../../../runtime_2/platform/windows/json_locale.json)
+bind three UCRT calls directly. Create a private locale with
+`_create_locale(LC_NUMERIC, "C")` using category 4. A null result is an
+allocation failure. Pass the terminated token, end-pointer slot and locale
+to `_strtod_l`. Release the locale with `_free_locale` after conversion.
+The authored scanner owns decimal grammar. The emitter checks the end pointer
+against the full token length and rejects nonfinite values before publishing.
+Underflow, including negative zero, remains valid.
+
+The [ABI probe](../../../../runtime_2/platform/windows/boxed_number_abi.c)
+checks installed headers natively and the selected Win64 declarations when
+staged with `-ffreestanding`. Compile [number.ll](../../../../runtime_2/qualification/platform/windows/number.ll)
+with the WSL target and CPU flags and set SCPP_PROBE_NUMBER_OBJECT to its
+Windows object path to include the cross-built caller in probe.ps1.
+Both callers passed on Windows 11 build 26300. A private C locale parsed
+dot decimals while the calling thread retained a German comma separator.
+Checks covered exact halfway rounding, the next double, signed zero,
+underflow, minimum subnormal, minimum normal, maximum finite double,
+signed integer overflow fallback, NaN, negative infinity with ERANGE,
+partial exponents, embedded NUL and trailing bytes. The harness also
+matched the three LLVM declarations against the Windows locale facts.
+Full boxed codec publication remains a separate integration check.
+
+## Private Windows tool relocation
+
+The [scratch probe](../../../../runtime_2/platform/windows/tools/probe.ps1)
+accepts a tar of the staged SDK as `-StageArchive`. It copies local tools,
+records SHA-256 values and PE imports, publishes text, relocates the SDK
+and runs a fresh project through [scpp.cmd](../../../../runtime_2/platform/windows/tools/scpp.cmd).
+The probe removes its scratch directory on exit and produces no release
+artifact. The launcher prepends its own tools for the child process.
+
+Windows 11 build 26300 passed on the 4a09fd0 stage with PHP 8.5.4 ZTS,
+Clang and LLD 22.1.3, llvm-ar and Ninja 1.13.2. The incoming PATH held
+only System32 and both LIB and INCLUDE were unset. PHP ran with `-n`.
+The CLI and php8ts.dll provided JSON and tokenizer without loading any
+extension DLLs. The proof included app-local vcruntime140.dll from the
+installed x64 VC143 redist. The selected LLVM tools and Ninja imported
+only Windows system DLLs. Doctor identified the relocated Clang. A fresh
+project built, ran and tested. After moving the SDK again the resulting
+application ran with only System32 on PATH and imported only KERNEL32.dll.
+
+MSVC x64 and Windows Kits remain installed prerequisites. The compiler
+uses vswhere and the installed libraries libcmt, oldnames, libvcruntime,
+libucrt, kernel32 and uuid. The probe copies PHP license.txt and
+readme-redist-bins.txt. The installed LLVM and Ninja locations did not
+supply adjacent license files in this inventory. Obtain version-matched
+notices and review redistribution of all tool components, including the
+VC runtime, before packaging for others. A clean host and Windows 10
+remain unverified. No third-party binary is checked in.
+
+## Windows filesystem mutations
+
+The [adapter](../../../../runtime_2/platform/windows/mutation.c) accepts
+borrowed, terminated UTF-8 paths after the caller rejects interior NUL.
+The symbols `scpp_windows_mkdir`, `scpp_windows_rmdir`,
+`scpp_windows_remove`, `scpp_windows_unlink` and `scpp_windows_touch`
+return i32 from one pointer. The two-pointer calls `scpp_windows_copy`
+and `scpp_windows_rename` take source then destination. Zero means success.
+Native failures retain the Win32 code across cleanup. Directory mismatch
+returns ERROR_DIRECTORY for rmdir and ERROR_ACCESS_DENIED for unlink.
+
+Deletion inspects and marks the same handle for deletion, opening the
+final reparse point itself. A symbolic-link tag distinguishes a directory
+link from a directory. Touch opens or creates without truncation and sets
+only last-write time. Both transfer paths convert before mutation.
+CopyFileW rejects a self-copy and a hard-link alias without damaging bytes.
+MoveFileExW with replacement accepts an identical pathname. On the tested
+NTFS volume a rename onto a different hard-link alias removed the source
+name and kept the bytes at the destination. The filesystem contract
+selects host rename behavior.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/mutation_check.c)
+passed natively and with the WSL object on Windows 11 build 26300.
+Set SCPP_PROBE_MUTATION_OBJECT to its Windows object path in probe.ps1.
+Tests cover Unicode, malformed paths, creation, overwrite, aliases,
+directory touch, unchanged access time and binary contents, actual
+directories rejected by unlink, empty directory removal, nonempty
+directory rejection and stable handle counts. Directory symbolic-link
+mutation remains unverified under the host's current permissions.

@@ -1,0 +1,36 @@
+function pair(string $path, string $leaf, string $parent): bool {
+    return filesystem\basename($path) === $leaf && filesystem\dirname($path) === $parent;
+}
+
+if (!filesystem\is_windows()) { return 1; }
+if (!pair("", "", "")) { return 2; }
+if (!pair("leaf", "leaf", "")) { return 3; }
+if (!pair("/", "", "/")) { return 4; }
+if (!pair("\\", "", "/")) { return 5; }
+if (!pair("///leaf", "leaf", "///")) { return 6; }
+if (!pair("a\\b/c", "c", "a/b")) { return 7; }
+if (!pair("a/b\\", "", "a/b")) { return 8; }
+if (!pair("a\\b//c///", "", "a/b//c")) { return 9; }
+if (!pair("C:", "", "C:")) { return 10; }
+if (!pair("D:leaf", "leaf", "D:")) { return 11; }
+if (!pair("d:\\", "", "d:/")) { return 12; }
+if (!pair("d:\\leaf", "leaf", "d:/")) { return 13; }
+if (!pair("C:dir\\file", "file", "C:dir")) { return 14; }
+if (!pair("9:leaf", "9:leaf", "")) { return 15; }
+if (!pair("\\\\host", "", "//host")) { return 16; }
+if (!pair("\\\\host/share", "", "//host/share")) { return 17; }
+if (!pair("//host\\share\\", "", "//host/share/")) { return 18; }
+if (!pair("\\\\host\\share\\child", "child", "//host/share/")) { return 19; }
+if (!pair("//s/share\\dir/sub", "sub", "//s/share/dir")) { return 20; }
+if (!pair("\\\\?\\C:\\", "", "\\\\?\\C:\\")) { return 21; }
+if (!pair("\\\\?\\C:\\a/b", "a/b", "\\\\?\\C:\\")) { return 22; }
+if (!pair("\\\\?\\UNC\\s\\share", "", "\\\\?\\UNC\\s\\share")) { return 23; }
+if (!pair("\\\\?\\uNc\\s\\share\\leaf", "leaf", "\\\\?\\uNc\\s\\share\\")) { return 24; }
+if (!pair("\\\\.\\pipe\\name", "name", "\\\\.\\pipe\\")) { return 25; }
+if (!pair("\\\\.\\PhysicalDrive0", "", "\\\\.\\PhysicalDrive0")) { return 26; }
+if (!pair("a\\..\\.", ".", "a/..")) { return 27; }
+if (!pair("a\0b\\c\0d", "c\0d", "a\0b")) { return 28; }
+if (!pair(chr(255) . "\\" . chr(128), chr(128), chr(255))) { return 29; }
+if (!pair("Étude\\é\\λ", "λ", "Étude/é")) { return 30; }
+if (!pair("\\\\?\\Volume{abcdef}\\dir\\", "", "\\\\?\\Volume{abcdef}\\dir")) { return 31; }
+return 0;

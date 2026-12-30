@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../../host/path.php';
 require_once __DIR__ . '/../emit_llvm_2/text_archive.php';
 require_once __DIR__ . '/../emit_llvm_2/sparse_provider.php';
 require_once __DIR__ . '/../emit_llvm_2/target.php';
@@ -275,7 +276,7 @@ final class Llvm_Bundle
 			}
 		}
 		foreach ($data['link_inputs'] as $path) {
-			if (!str_starts_with($path, '/') || !preg_match('/\.(a|so)$/D', $path)) {
+			if (!Host_Path::is_absolute($path) || !preg_match('/\.(a|so)$/D', $path)) {
 				throw new \RuntimeException('Expected prebuilt LLVM link input');
 			}
 		}

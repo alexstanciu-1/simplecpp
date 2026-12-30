@@ -108,7 +108,7 @@ final class native_toolchain_configuration
 			throw new \RuntimeException('Unexpected runtime_2 build inputs');
 		}
 		$result = self::from_fields($config);
-		if (!preg_match('/^clang(-[0-9]+)?$/D', basename($result->cxx))
+		if (!preg_match('/^clang(-[0-9]+)?(\.exe)?$/D', basename($result->cxx))
 			|| array_diff($result->flags, ['-O0','-O1','-O2','-O3','-Os','-Oz','-g','-g0'])) {
 			throw new \RuntimeException('Expected a plain Clang IR driver and optimization or debug flags');
 		}

@@ -100,3 +100,34 @@ and pass that directory to the script. It uses the native Windows PHP
 installation and a private copy. The first independent replay at 4a09fd0
 checked Debug and Release byte output, the PE import table, build recovery,
 and protection of unrelated files on clean.
+
+## Desktop service and packaging checkpoint
+
+The [native Apple replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52747681496)
+used 11adb93 for the relocated macOS starter, failure recovery and cleanup.
+The Debug toolchain checks separate compile and link jobs. Targets requiring
+resolved error identities supply coalesced cleanup definitions. Darwin's
+Core catalog and the 64-byte mutex slot landed at fffdaf6. WSL2 passed the
+direct worker probe with 27 starts and 27 joins, and the installed Release
+worker printed `48|95|59|3` in active and sleep modes. A fresh WSL2 boxed
+installation with both cooperative async and workers at 8077229 passed
+`scpp doctor`. Native Darwin Core and the new locale bindings need replay.
+
+The [Linux package trial](https://github.com/alexstanciu-1/simplecpp/actions/runs/52748678165)
+used 269caea plus the package harness through f5058d7. Both native Ubuntu
+architectures passed offline consumption by another user, including Debug
+and Release, a frozen Core case, worker waits and PATH restoration. The
+[tool inventory](../../../../runtime_2/platform/linux/tools/README.md)
+lists remaining host dependencies. Packaging Wide and additional targets,
+redistribution review and a full frozen replay remain open.
+
+Windows 11 build 26300 passed the fresh native SDK replay through 0acfc3f
+in both modes. The installed module exercised 30 lexical cases, binary
+16,000-byte writes and reads, empty truncation, embedded-NUL rejection,
+and missing-path rollback. The two-source stamp fixture returned `1:9:9`
+on success and printed `1:-4:3` before `carrier_no_value` on failure.
+The length at the native span boundary excludes the storage terminator.
+Keep the ordinary module selection limited to verified exports while the
+remaining operations are integrated. The independent status adapter at
+d97cc00 still needs SDK wiring and native symbolic-link coverage.
+Windows 10 execution remains open.

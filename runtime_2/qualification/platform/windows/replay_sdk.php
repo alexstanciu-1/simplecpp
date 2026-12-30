@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-if (PHP_OS_FAMILY !== 'Windows' || $argc !== 2 || !is_file($argv[1])) {
+if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || $argv[2] !== '--lexical')) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
 /** Keep all streams binary. A text pipeline would hide CRLF translation and NUL loss. */
-function invoke(array $command, int $status = 0): string
+function invoke(array $command, int $status = 0, ?string $diagnostic = null): string
 {
     $out = tmpfile();
     $err = tmpfile();
@@ -22,7 +22,9 @@ function invoke(array $command, int $status = 0): string
         if ($result !== $status || ($status === 0 && $stderr !== '')) {
             throw new RuntimeException(implode(' ', $command) . " exited $result\n$stdout\n$stderr");
         }
-        if ($status !== 0 && ($stdout !== '' || !(json_decode($stderr, true)['diagnostics'] ?? []))) {
+        if ($diagnostic !== null) {
+            check($stderr === $diagnostic, "Unexpected runtime diagnostic: $stderr");
+        } elseif ($status !== 0 && ($stdout !== '' || !(json_decode($stderr, true)['diagnostics'] ?? []))) {
             throw new RuntimeException("Missing compiler diagnostic: $stderr");
         }
         return $stdout;
@@ -80,9 +82,53 @@ try {
     $receipt = json_decode(file_get_contents("$sdk/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
     check($receipt['id'] === $target && $receipt['cpu'] === 'x86-64-v2' && $receipt['triple'] === $triple,
         'Expected a Windows x86-64-v2 stage');
-    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated"]);
+    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
+    if ($argc === 3) {
+        require __DIR__ . '/lexical.php';
+        check_lexical($sdk, $root);
+        return;
+    }
+    foreach (['sparse_cursor', 'query', 'form', 'json', 'json_structural', 'fields'] as $module) {
+        invoke([...$php, "$sdk/publish_$module.php"]);
+        echo "$module published\n";
+    }
+    mkdir('decimal');
+    file_put_contents('decimal/module.json', '{"name":"decimal","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["json"]}}}');
+    file_put_contents('decimal/main.phs', <<<'PHS'
+$value dynamic = null;
+take($value,$error,$ok) = json_decode("[1.25,-2.5e1]");
+if (!$ok) return 1;
+echo json_encode($value);
+return 0;
+PHS);
+    invoke([...$php, "$sdk/publish_cooperative.php", '--activate']);
+    invoke([...$php, "$sdk/publish_worker_probe.php", '--activate']);
+    mkdir('timers');
+    foreach (['main.phs', 'module.json'] as $file) {
+        check(copy(__DIR__ . "/../../authored_scheduler/timers/$file", "timers/$file"), 'Cannot stage timer case');
+    }
+    mkdir('workers');
+    check(copy(__DIR__ . '/../../../../compiler/tests/compiler_capabilities/release/workers.phs', 'workers/main.phs'),
+        'Cannot stage worker case');
+    file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
+    foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'decimal', ...$flags]) === '[1.25,-25]', 'Decimal round trip failed');
+        $timer = trim(invoke([...$scpp, 'build', 'timers', ...$flags]));
+        check(invoke([$timer, 'short']) === 'OIJMP2', "Wrong $profile timer order");
+        $worker = trim(invoke([...$scpp, 'build', 'workers', ...$flags]));
+        $previous = getenv('SCPP_MT_WAIT');
+        try {
+            foreach (['active', 'sleep'] as $wait) {
+                putenv("SCPP_MT_WAIT=$wait");
+                check(invoke([$worker]) === '48|95|59|3', "Wrong $profile $wait worker output");
+            }
+        } finally {
+            putenv($previous === false ? 'SCPP_MT_WAIT' : "SCPP_MT_WAIT=$previous");
+        }
+        echo "$profile passed nested timers and active/sleep workers\n";
+    }
     $targets = trim(invoke([...$scpp, 'targets']));
     $doctor = invoke([...$scpp, 'doctor', "--target=$target"]);
     check($targets === "$target $triple" && str_starts_with($doctor, $targets)
@@ -120,6 +166,65 @@ try {
         check(!file_exists("$app/build/$profile/hello app.exe") && !file_exists("$app/tests/build/$profile/tests.exe")
             && !file_exists("$app/.scpp/$profile/compiler") && !file_exists("$app/tests/.scpp/$profile/compiler")
             && file_get_contents("$app/build/$profile/keep") === 'foreign', "Incorrect $profile cleanup");
+    }
+    invoke([...$php, "$sdk/publish_filesystem.php"]);
+    mkdir('paths');
+    $lexical = file_get_contents(__DIR__ . '/lexical_check.phs');
+    $lexical = str_replace('return 0;', <<<'PHS'
+if (!fs_exists("before") || !fs_is_file("before") || fs_is_dir("before") || fs_is_link("before")) { return 32; }
+if (!fs_exists("paths") || !fs_is_dir("paths") || fs_is_file("paths") || fs_is_link("paths")) { return 33; }
+if (fs_exists("missing") || fs_exists("") || fs_exists("before\0suffix")) { return 34; }
+if (!fs_mkdir("移動") || fs_mkdir("移動") || unlink("移動")) { return 35; }
+if (!fs_touch("移動/first") || fs_size("移動/first") !== 0 || fs_rmdir("移動")) { return 36; }
+if (!fs_copy("before", "移動/first") || !fs_touch("移動/first") || fs_get("移動/first") !== "old") { return 37; }
+if (fs_copy("before", "before") || fs_rename("before", "after\0trailing")) { return 38; }
+if (!fs_rename("移動/first", "移動/second") || !unlink("移動/second") || !fs_rmdir("移動")) { return 39; }
+if (!fs_mkdir("empty") || !fs_remove("empty") || fs_exists("empty")) { return 40; }
+return 0;
+PHS, $lexical);
+    file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));
+    file_put_contents('paths/module.json', json_encode(['name'=>'paths', 'general_api'=>true, 'sources'=>['main.phs'],
+        'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
+    foreach (['measure'=>['filesystem_read/metadata_checked.phs'], 'sentinel'=>['filesystem_read/metadata_alias.phs'],
+              'stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
+              'reader'=>['filesystem_read/main.phs'], 'writer'=>['filesystem_read/put.phs']] as $name => $sources) {
+        mkdir($name);
+        $files = array_map('basename', $sources);
+        $files[0] = 'main.phs';
+        foreach ($sources as $i => $file) check(copy(__DIR__ . "/../../$file", "$name/$files[$i]"), 'Cannot copy fixture');
+        file_put_contents("$name/module.json", json_encode(['name'=>$name, 'general_api'=>true,
+            'sources'=>$files, 'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
+    }
+    file_put_contents('before', 'old');
+    file_put_contents('after', '123456789');
+    invoke(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+        '[IO.File]::SetLastWriteTimeUtc("$PWD\before",[DateTimeOffset]::FromUnixTimeSeconds(-4).UtcDateTime);'
+        . '[IO.File]::SetLastWriteTimeUtc("$PWD\after",[DateTimeOffset]::FromUnixTimeSeconds(9).UtcDateTime)']);
+    foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'paths', ...$flags]) === '', 'Incorrect lexical paths');
+        foreach (['stamp', 'reader', 'writer', 'measure', 'sentinel'] as $name) {
+            $products[$name] = trim(invoke([...$scpp, 'build', $name, ...$flags]));
+        }
+        check(invoke([$products['stamp'], 'before', 'after']) === '1:9:9', 'Wrong selected stamp');
+        check(invoke([$products['stamp'], 'before', 'missing'], 1, "carrier_no_value\n") === '1:-4:3', 'Lost prior stamp');
+        foreach (['measure', 'sentinel'] as $name) {
+            check(invoke([$products[$name], 'before', 'time']) === 'ok:-4|done|-4', 'Wrong pre-epoch time');
+            check(invoke([$products[$name], 'after', 'size']) === 'ok:9|done|9', 'Wrong size');
+            foreach ([['paths', 'size'], ['missing', 'size'], ['after', 'size', 'nul']] as $args) {
+                $failure = $name === 'measure' ? 'fs_size: cannot determine file size[]:0' : 'false';
+                check(invoke([$products[$name], ...$args]) === "$failure|done|-37", 'Size failure changed prior output');
+            }
+        }
+        $binary = str_repeat("A\0B\xff", 4000);
+        check(invoke([$products['writer'], 'payload', 'full']) === 'ok:16000|done|16000'
+            && file_get_contents('payload') === $binary, 'Wrong binary write');
+        check(invoke([$products['reader'], 'payload']) === "ok:16000:$binary|done|delivered", 'Wrong binary read');
+        check(invoke([$products['writer'], 'payload', 'nul']) === 'fs_put: path contains a NUL byte|done|-37'
+            && file_get_contents('payload') === $binary, 'NUL write damaged file');
+        check(invoke([$products['reader'], 'missing']) === 'error:keep:fs_get: cannot open file|done|keep', 'Lost prior text');
+        check(invoke([$products['writer'], 'payload', 'empty']) === 'ok:0|done|0'
+            && invoke([$products['reader'], 'payload']) === 'ok:0:|done|delivered', 'Empty truncate failed');
+        echo "$profile passed stamp, binary read/write, rollback and empty truncate\n";
     }
     echo "Windows SDK replay passed\n";
 } finally {
