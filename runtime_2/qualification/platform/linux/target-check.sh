@@ -24,13 +24,14 @@ docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL
     --mount "type=bind,src=$work/scpp/targets,dst=/opt/SDK trial/targets" \
     -v "$work/linux-arm64:/candidate:ro" -v "$work/products:/products" scpp-consumer
 cd products
-for product in starter-debug starter-release; do
+products=(starter-debug starter-release edited-debug edited-release)
+for product in "${products[@]}"; do
     readelf -h -l -d "$product" > "$product.elf"
     grep -Eq 'Machine: +AArch64' "$product.elf"
     grep -F 'Requesting program interpreter: /lib/ld-linux-aarch64.so.1' "$product.elf"
     [[ $(sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p' "$product.elf") == libc.so.6 ]]
 done
-sha256sum starter-debug starter-release | tee SHA256SUMS
+sha256sum "${products[@]}" | tee SHA256SUMS
 case $(uname -m) in
     x86_64)
         echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "${GITHUB_OUTPUT:?}"
@@ -38,8 +39,10 @@ case $(uname -m) in
     aarch64)
         echo "${NATIVE_X64_DIGEST:?}  SHA256SUMS" | sha256sum --check
         sha256sum --check SHA256SUMS
-        for product in starter-debug starter-release; do
-            env -i "./$product" | cmp - <(printf 'Hello, world!\n')
+        for product in "${products[@]}"; do
+            expected='Hello, world!'
+            if [[ $product == edited-* ]]; then expected='Cache, again!'; fi
+            env -i "./$product" | cmp - <(printf '%s\n' "$expected")
             echo "Native ARM64 execution matched: $product"
         done
         sha256sum --check SHA256SUMS

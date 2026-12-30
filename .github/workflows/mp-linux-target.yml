@@ -3,7 +3,7 @@ name: Linux offline optional ARM64 target
 on:
   workflow_dispatch:
   push:
-    branches: [codex/v02-linux-command, codex/v02-mp-target-check]
+    branches: [codex/v02-linux-command, codex/v02-linux-cache, codex/v02-mp-target-check]
     paths:
       - '.github/workflows/mp-linux-target.yml'
       - 'runtime_2/platform/linux/tools/**'

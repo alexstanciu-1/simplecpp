@@ -10,6 +10,27 @@ cd /tmp
 for tool in php clang ld.lld ninja aarch64-linux-gnu-gcc; do
     if command -v "$tool"; then exit 1; fi
 done
+# Changing a receipt for the same triple must refresh the active link plan.
+selected_archive() {
+    "$sdk/host-tools/bin/php" -n -r '
+        $root = $argv[1] . "/targets/";
+        $id = hash_file("sha256", $argv[2] . "/target.json");
+        $selection = json_decode(file_get_contents($root . "selection.json"), true);
+        if ($selection["active"] !== $id) exit(1);
+        $plan = json_decode(file_get_contents(
+            "starter/.scpp/release-linux-arm64/compiler/native/llvm-current/build.json"
+        ), true)["plan"];
+        $found = false;
+        foreach ($plan["inputs"] as [$path, $digest]) {
+            if (!str_contains($path, "/runtime_2/fields/")) continue;
+            if (!str_starts_with($path, $root . $id . "/runtime_2/fields/")) exit(1);
+            if (hash_file("sha256", $path) !== $digest) exit(1);
+            $found = true;
+        }
+        if (!$found) exit(1);
+        echo "Linked active archive for ", $argv[2], " ", $id, PHP_EOL;
+    ' "$sdk" "$1"
+}
 "${scpp[@]}" targets | cmp - <(printf 'linux-x86_64 x86_64-pc-linux-gnu\n')
 cp -r /project service_app
 "${scpp[@]}" new starter
@@ -18,6 +39,7 @@ sha256sum "$native" > native.sha256
 "${manager[@]}" add /core
 core=$("${scpp[@]}" build starter "$target" --release)
 sha256sum "$core" > core.sha256
+selected_archive /core
 # A native Core SDK and a foreign Core SDK must both refuse the Wide-only request.
 if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
 if "${scpp[@]}" build service_app "$target" > core-error 2>&1; then exit 1; fi
@@ -29,6 +51,9 @@ grep -F 'Unexpected ARM64 companion library set' incomplete-error
 cmp installed "$sdk/targets/selection.json"
 "${manager[@]}" add /wide
 "${scpp[@]}" doctor "$target"
+"${scpp[@]}" build starter "$target" --release
+selected_archive /wide
+sha256sum "$core" > wide-starter.sha256
 if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
 grep -Fx 'Unknown submodule: runtime::regex' native-error
 for mode in debug release; do
@@ -42,8 +67,9 @@ done
 "${manager[@]}" rollback
 if "${scpp[@]}" build service_app "$target" > rollback-error 2>&1; then exit 1; fi
 cmp core-error rollback-error
-sha256sum --check native.sha256 core.sha256 wide.sha256
+sha256sum --check native.sha256 wide-starter.sha256 wide.sha256
 "${scpp[@]}" build starter "$target" --release
+selected_archive /core
 sha256sum --check core.sha256
 "${manager[@]}" remove
 sha256sum --check native.sha256
