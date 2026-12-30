@@ -108,6 +108,16 @@ function publish_sdk(string $work, string $dest, ?string $manifest): void
 		$run('publish_ui', '--activate');
 		$run('publish_ui', '--activate-webview', "--webview2-input=$work/webview2/input.json");
 		$run('publish_fcgi', '--activate', "--fcgi-input=$work/fcgi/input.json");
+		// Retain the reviewed JSON inputs after the disposable archives and headers retire.
+		$records = "$sdk/windows-inputs";
+		if (!mkdir($records) || !copy("$work/wide.json", "$records/wide.json")) {
+			throw new RuntimeException('Cannot retain Windows Wide manifest');
+		}
+		foreach ($inputs as $role => $pin) {
+			if (!copy("$work/$role/input.json", "$records/$role.json") || hash_file('sha256', "$records/$role.json") !== $pin) {
+				throw new RuntimeException("Cannot retain Windows $role receipt");
+			}
+		}
 	}
 	$run('publish_cooperative', '--activate');
 	$run('publish_worker_probe', '--activate');

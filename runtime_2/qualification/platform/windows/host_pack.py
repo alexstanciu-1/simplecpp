@@ -10,6 +10,7 @@ import sys
 
 from installed import core, wide
 from process import CASES, run
+from provenance import verify
 
 
 def check(installed, notices):
@@ -22,6 +23,7 @@ def check(installed, notices):
     run(command, work)
     sdk = work / 'moved pack'
     source.rename(sdk)
+    verify(sdk.resolve(), frozen=False)
     launcher = sdk / 'scpp.cmd'
     host = sdk / 'host-tools'
     manifest = json.loads((host / 'manifest.json').read_bytes())
@@ -31,7 +33,10 @@ def check(installed, notices):
         path = host / folder / name
         assert sha256(path.read_bytes()).hexdigest() == pin == manifest['files'][path.relative_to(sdk).as_posix()]
     assert manifest['private'] and manifest['profile'] in {'core', 'wide'}
-    for local in ['bin/ninja.exe', 'notices/llvm.txt']:
+    missing_files = ['bin/ninja.exe', 'notices/llvm.txt']
+    if manifest['profile'] == 'wide':
+        missing_files.extend('notices/' + name for name in inputs['wide_notices'])
+    for local in missing_files:
         file = host / local
         saved = file.rename(file.with_suffix('.saved'))
         failed = subprocess.run([launcher, 'doctor'], capture_output=True, timeout=30)

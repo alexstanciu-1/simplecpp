@@ -20,6 +20,9 @@ the x64 library directories in the current shell or use a configured
 developer prompt. Consumer builds use the bundled compiler tools.
 Producer-side C compilation also needs the headers and developer tools.
 
+See the [producer inventory](inventory.md) for tool pins, notice inputs and
+offline archive verification.
+
 ## Prepare a private local trial
 
 Use an existing, trusted pack with no extra targets installed. This

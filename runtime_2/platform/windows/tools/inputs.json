@@ -28,5 +28,54 @@
         "clang.txt": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
         "lld.txt": "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0",
         "ninja.txt": "eb7e9ab9690124c5c9f42bdc81383d886a3dede26345b6ed15bbad7caf81f7ea"
+    },
+    "distributions": {
+        "php": {
+            "url": "https://downloads.php.net/~windows/releases/archives/php-8.5.4-Win32-vs17-x64.zip",
+            "sha256": "4fdf52526a892aaa9c99a4f32ad4b4e18c400134b4a414941f97121a0925d8a3",
+            "members": [
+                "php.exe",
+                "php8ts.dll",
+                "license.txt",
+                "readme-redist-bins.txt"
+            ]
+        },
+        "llvm": {
+            "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.3/LLVM-22.1.3-win64.exe",
+            "sha256": "72ca54c3b7940615776d8994c0b918a1d8c4981bdcf13b439eaa86a1bd477001",
+            "members": [
+                "bin/clang.exe",
+                "bin/lld-link.exe",
+                "bin/llvm-ar.exe"
+            ]
+        },
+        "ninja": {
+            "url": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
+            "sha256": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65",
+            "members": [
+                "ninja.exe"
+            ]
+        }
+    },
+    "unicode_notice_sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "wide_notices": {
+        "sljit.txt": {
+            "role": "pcre2",
+            "source": {
+                "url": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.zip",
+                "sha256": "01d18a10d51559709ba14d2a295c87aa51092b35bfa2be797f038aa545718815"
+            },
+            "member": "pcre2-10.50/deps/sljit/LICENSE",
+            "sha256": "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb"
+        },
+        "zlib.txt": {
+            "role": "mariadb",
+            "source": {
+                "url": "https://archive.mariadb.org/connector-c-3.4.11/mariadb-connector-c-3.4.11-src.zip",
+                "sha256": "1584f90dce93fa74030d262ed5e2394afa78daa2e456c85fb02e622ec9ce5b88"
+            },
+            "member": "mariadb-connector-c-3.4.11-src/external/zlib/LICENSE",
+            "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+        }
     }
 }

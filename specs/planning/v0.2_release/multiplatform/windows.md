@@ -1091,7 +1091,9 @@ The [input record](../../../../runtime_2/platform/windows/tools/inputs.json)
 pins the observed bytes of PHP 8.5.4 ZTS, LLVM 22.1.3, Ninja 1.13.2, the
 app-local VC143 runtime and their notices. The four upstream notice URLs
 identify the files to supply as `clang.txt`, `lld.txt`, `llvm.txt` and
-`ninja.txt`. PHP's license and redist readme come from the installed PHP
+`ninja.txt`. Wide also needs `sljit.txt` and `zlib.txt` from the pinned
+source ZIPs. See the [package inventory](../../../../runtime_2/platform/windows/inventory.md)
+for exact members and the independent archive replay. PHP's license and redist readme come from the installed PHP
 directory. The VC files come from the locally installed x64 VC143 redist
 and the Visual Studio 2022 notices directory. The packager makes no network
 requests. The hashes identify this private trial and do not authenticate

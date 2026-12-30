@@ -1,25 +1,20 @@
 """Build a private, offline Windows host pack from a fresh native SDK installation."""
 
-from hashlib import file_digest
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
+
+from inventory import ROLES, companions, digest, native_files
 
 
 HERE = Path(__file__).resolve().parent
 TARGET_TOOLS = HERE.parents[1] / 'tools'
 sys.path.insert(0, str(TARGET_TOOLS))
 from sdk_identity import compiler_identity
-
-
-def digest(path):
-    with path.open('rb') as stream:
-        return file_digest(stream, 'sha256').hexdigest()
 
 
 def installed_tools(notices):
@@ -38,33 +33,6 @@ def installed_tools(notices):
     }
 
 
-def companion_files(root, files):
-    roles = {'regex': 'pcre2', 'curl': 'curl', 'mysqli': 'mariadb', 'webview': 'webview2', 'fcgi': 'fcgi'}
-    for module, role in roles.items():
-        package = root / 'runtime_2' / module
-        generation = json.loads((package / 'module.json').read_bytes())['publication']
-        if not re.fullmatch('[a-f0-9]{64}', generation):
-            raise ValueError(f'Unexpected publication for {module}')
-        source = package / generation
-        receipt = source / f'{role}-notice.json'
-        data = json.loads(receipt.read_bytes())
-        archive = data['archive_sha256']
-        if (data['format'] != f'runtime-2-{role}-notice-v1' or not data['origin']
-                or not re.fullmatch('[a-f0-9]{64}', archive) or digest(source / (archive + '.a')) != archive):
-            raise ValueError(f'Invalid companion receipt for {module}')
-        files[receipt.relative_to(root).as_posix()] = digest(receipt)
-        checks = {f'LICENSE.{role}.txt': data['notice_sha256']}
-        if role == 'webview2':
-            checks['NOTICE.webview2.txt'] = data['attribution_sha256']
-        if role == 'pcre2':
-            checks['LICENSE.unicode.txt'] = digest(source / 'LICENSE.unicode.txt')
-        for name, pin in checks.items():
-            path = source / name
-            if digest(path) != pin:
-                raise ValueError(f'Changed companion notice: {name}')
-            files[path.relative_to(root).as_posix()] = pin
-
-
 def bundle(sdk, notices, destination):
     if sys.platform != 'win32' or destination.exists() or destination.is_relative_to(sdk):
         raise ValueError('Expected native Windows and a fresh destination outside the SDK')
@@ -76,8 +44,13 @@ def bundle(sdk, notices, destination):
     sources = installed_tools(notices)
     if sources.keys() != inputs['sha256'].keys():
         raise ValueError('Unexpected Windows host input list')
+    pins = inputs['sha256'].copy()
+    if receipt['profile'] == 'wide':
+        for name, notice in inputs['wide_notices'].items():
+            pins[name] = notice['sha256']
+            sources[name] = notices / name
     for name, path in sources.items():
-        if not path.is_file() or digest(path) != inputs['sha256'][name]:
+        if not path.is_file() or digest(path) != pins[name]:
             raise ValueError(f'Missing or changed package input: {name}')
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix='pack-') as scratch:
         root = Path(scratch) / 'sdk'
@@ -94,7 +67,7 @@ def bundle(sdk, notices, destination):
             dest = host / ('notices' if name.endswith('.txt') else 'bin') / name
             shutil.copyfile(source, dest)
             pin = digest(dest)
-            if pin != inputs['sha256'][name]:
+            if pin != pins[name]:
                 raise ValueError(f'Changed package input: {name}')
             files[dest.relative_to(root).as_posix()] = pin
         (root / 'targets').mkdir()
@@ -111,8 +84,13 @@ def bundle(sdk, notices, destination):
                      'compiler/metadata/installed-target.json', 'compiler/generated/fundamentals.json', 'runtime_2/module.json'):
             files[name] = digest(root / name)
         if receipt['profile'] == 'wide':
-            companion_files(root, files)
+            records = root / 'windows-inputs'
+            records.mkdir()
+            for role in ('wide', *ROLES.values()):
+                shutil.copyfile(sdk / 'windows-inputs' / (role + '.json'), records / (role + '.json'))
+            companions(root, files, inputs, receipt)
         manifest = {'format': 'scpp-windows-host-tools-v1', 'target': receipt['target'], 'profile': receipt['profile'],
+                    'native': native_files(root, inputs, receipt),
                     'private': True, 'redistribution': 'pending', 'files': files, 'compiler_sha256': compiler_identity(root, digest),
                     'external': {'msvc_x64': ['libcmt.lib', 'oldnames.lib', 'libvcruntime.lib'],
                                  'windows_sdk_x64': ['libucrt.lib', 'kernel32.lib', 'uuid.lib'],
