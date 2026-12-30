@@ -285,7 +285,7 @@ trait Lowered_Owners
 				return;
 			}
 			$selected = match ($selection) {
-				field_write_selection::before_rhs => $this->reference($target),
+				field_write_selection::before_rhs => $this->assignable_place($target),
 				field_write_selection::retain_before_rhs => $this->collection_place($target),
 				field_write_selection::after_rhs => null,
 			};

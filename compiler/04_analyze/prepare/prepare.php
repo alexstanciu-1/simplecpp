@@ -2054,7 +2054,7 @@ final class Preparation
 
 	/** Check writable instance paths and qualified static members for all property writes. */
 	private function writable_property(ast_storage_root $root, ?ast_field_assignment $assignment = null, bool $payload = false,
-		bool $conditional_field = false, ?string $initializing = null, bool $numeric_compound = false): ?ast_instance_field
+		bool $conditional_field = false, ?string $initializing = null, ast_property_compound|ast_property_update|null $mutation = null): ?ast_instance_field
 	{
 		if ($root instanceof ast_name_expression) {
 			if ($root instanceof ast_called_type_name && $payload) throw new diagnostic($root->source(), $root->byte_start(), 'Indexed late-static property writes are deferred');
@@ -2062,6 +2062,7 @@ final class Preparation
 			$this->static_destination($root);
 			return null;
 		}
+		$before = $this->suspension_count;
 		$this->value($root, $initializing);
 		if ($root->is_dynamic_key()) {
 			$place = ast_index_expression::boxed_path_root($root);
@@ -2074,13 +2075,18 @@ final class Preparation
 		$field = $assignment !== null ? $this->constructor_initialization?->assignment($root, $this->loop !== null) : null;
 		Readonly_Access::write($root, $payload, $field);
 		if ($payload && $this->check_indexed_field_owner($root)) return $field;
+		$rhs = $assignment?->value ?? ($mutation instanceof ast_property_compound ? $mutation->value : null);
+		if (!$payload && !$conditional_field && ($assignment !== null || $mutation !== null)
+			&& $this->prepare_assignable_expression($root, $rhs, $before !== $this->suspension_count)) {
+			return $field;
+		}
 		$owner = $root->receiver;
 		if ($owner->type_def() instanceof shared_record_type_definition) {
 			$type = $root->type_def();
 			$scalar_assignment = $assignment !== null && $root->source()->flavor === flavor::php && $type->scalar_kind() !== null;
 			$shared_assignment = $assignment !== null && $type instanceof shared_record_type_definition;
 			$factory_owner = ($conditional_field || $scalar_assignment) && $owner instanceof ast_call_expression;
-			$indexed_compound = $numeric_compound
+			$indexed_compound = $mutation instanceof ast_property_compound && !$mutation->operator->lazy()
 				&& type_registry::is_numeric_scalar($type->update_operand($root->source()->flavor) ?? $type);
 			if ($factory_owner || (($conditional_field || $scalar_assignment || $shared_assignment || $indexed_compound)
 				&& $this->check_indexed_field_owner($root))) {
@@ -2096,6 +2102,42 @@ final class Preparation
 			throw new diagnostic($root->source(), $root->byte_start(), 'Field assignment requires writable local storage');
 		}
 		return $field;
+	}
+
+	/** Resolve a writable projection on the original expression, keeping reads on their value path. */
+	private function prepare_assignable_expression(ast_expression $target, ?ast_expression $rhs, bool $suspends): bool
+	{
+		if ($target->source()->flavor !== flavor::php
+			|| !in_array($target->type_def()->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) return false;
+		$expression = $target;
+		while ($expression instanceof ast_field_expression && $expression->field_access === record_access::inline) {
+			$expression = $expression->receiver;
+		}
+		if (!$expression instanceof ast_index_expression) return false;
+		$element = $expression->type_def();
+		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
+			|| $element->declaration->is_restricted_union
+			|| ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
+		$source = $expression->receiver;
+		$type = $source->type_def();
+		if (!$type instanceof vector_type_definition) {
+			$projection = self::structural_collection($type, $expression);
+			if ($projection === null || $projection->keys !== null || $projection->element !== $element
+				|| !(Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
+		}
+		$binding = $source instanceof ast_name_expression ? $source->local_binding() : null;
+		if (!$binding instanceof ast_local_declaration && !$binding instanceof ast_parameter_declaration) return false;
+		Readonly_Access::require_writable($source, $binding);
+		$this->require_collection_available($source, $binding);
+		if ($suspends) {
+			throw new diagnostic($expression->source(), $expression->byte_start(), 'Inline vector write index cannot suspend');
+		}
+		if ($rhs !== null && !($rhs instanceof ast_integer_expression || $rhs instanceof ast_float_expression
+			|| $rhs instanceof ast_keyword_expression || $this->lexical_reference_slot($rhs) !== null)) {
+			throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected inline vector element survives the right-hand side');
+		}
+		$expression->select_writable_vector_element();
+		return true;
 	}
 
 	/** Select the shared destination before lowering an assignment whose RHS can suspend. */
@@ -2114,8 +2156,7 @@ final class Preparation
 	private function prepare_property_compound(ast_property_compound $site, ?string $initializing = null, bool $consumes_result = false): void
 	{
 		$conditional = $site->operator === binary_operator::coalesce && $site->source()->flavor === flavor::php;
-		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing,
-			numeric_compound: !$site->operator->lazy());
+		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing, mutation: $site);
 		$type = $site->target->type_def();
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$target = $site->target;
@@ -2177,7 +2218,7 @@ final class Preparation
 	/** Prepare one property increment or decrement against its selected field. */
 	private function prepare_property_update(ast_property_update $site, ?string $initializing = null, bool $consumes_result = false): void
 	{
-		$this->writable_property($site->target, initializing: $initializing);
+		$this->writable_property($site->target, initializing: $initializing, mutation: $site);
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$target = $site->target;
 		$direct = $target instanceof ast_field_expression && $target->field_access !== null && $target->key_write_root === null;
