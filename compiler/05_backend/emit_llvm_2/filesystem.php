@@ -218,20 +218,6 @@ IR;
 			}
 			$args[] = 'ptr ' . self::operand($word);
 		}
-		$stamp = Sdk_Target::descriptor()['services']['filesystem']['stamp'] ?? null;
-		if ($stamp !== null) {
-			if ((Llvm2_Target::facts()['external']['filesystem_stamp'] ?? null) !== $stamp) {
-				throw new \RuntimeException('Incompatible SDK filesystem stamp service');
-			}
-			$call = $this->external('filesystem_stamp');
-			$output = self::operand($step->result);
-			return $this->view($path, $id)
-				. "  $id.empty = icmp eq i64 $id.size, 0\n  $id.count = sub i64 $id.size, 1\n"
-				. "  $id.length = select i1 $id.empty, i64 0, i64 $id.count\n"
-				. "  $id.status = call $call(ptr $id.data, i64 $id.length, $args[1], $args[2])\n"
-				. "  $id = icmp eq i32 $id.status, 0\n  $id.word = zext i1 $id to i64\n"
-				. "  store i64 $id.word, ptr $output\n";
-		}
 		if (!isset($this->globals[$step->operation])) {
 			$layout = Llvm2_Target::filesystem_status();
 			$this->filesystem_lookup_helper($layout);
@@ -452,6 +438,28 @@ IR;
 	private function filesystem_lookup_helper(array $layout): void
 	{
 		if (isset($this->globals['filesystem.lookup'])) return;
+		if (isset(Sdk_Target::descriptor()['services']['filesystem']['status'])) {
+			$host = $this->external('filesystem_status');
+			$ops = $this->text_ops();
+			$this->globals['filesystem.lookup'] = <<<IR
+define internal i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
+entry:
+  %path = call {ptr,i64,i64} $ops.view(ptr %owner)
+  %data = extractvalue {ptr,i64,i64} %path, 0
+  %span = extractvalue {ptr,i64,i64} %path, 1
+  %empty = icmp eq i64 %span, 0
+  %count = sub i64 %span, 1
+  %length = select i1 %empty, i64 0, i64 %count
+  %mtime = getelementptr inbounds i8, ptr %status, i64 {$layout['mtime_seconds_offset']}
+  %size = getelementptr inbounds i8, ptr %status, i64 {$layout['size_offset']}
+  %code = call $host(ptr %data, i64 %length, i32 %flags, ptr %status, ptr %mtime, ptr %size)
+  %ok = icmp eq i32 %code, 0
+  ret i1 %ok
+}
+
+IR;
+			return;
+		}
 		$this->filesystem_path_helper();
 		$host = $this->external('filesystem_fstatat');
 		$cwd = $layout['current_directory'];

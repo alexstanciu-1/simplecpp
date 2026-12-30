@@ -156,10 +156,17 @@ try {
     invoke([...$php, "$sdk/publish_filesystem.php"]);
     mkdir('paths');
     $lexical = file_get_contents(__DIR__ . '/lexical_check.phs');
+    $lexical = str_replace('return 0;', <<<'PHS'
+if (!fs_exists("before") || !fs_is_file("before") || fs_is_dir("before") || fs_is_link("before")) { return 32; }
+if (!fs_exists("paths") || !fs_is_dir("paths") || fs_is_file("paths") || fs_is_link("paths")) { return 33; }
+if (fs_exists("missing") || fs_exists("") || fs_exists("before\0suffix")) { return 34; }
+return 0;
+PHS, $lexical);
     file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));
     file_put_contents('paths/module.json', json_encode(['name'=>'paths', 'general_api'=>true, 'sources'=>['main.phs'],
         'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
-    foreach (['stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
+    foreach (['measure'=>['filesystem_read/metadata_checked.phs'], 'sentinel'=>['filesystem_read/metadata_alias.phs'],
+              'stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
               'reader'=>['filesystem_read/main.phs'], 'writer'=>['filesystem_read/put.phs']] as $name => $sources) {
         mkdir($name);
         $files = array_map('basename', $sources);
@@ -175,11 +182,19 @@ try {
         . '[IO.File]::SetLastWriteTimeUtc("$PWD\after",[DateTimeOffset]::FromUnixTimeSeconds(9).UtcDateTime)']);
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
         check(invoke([...$scpp, 'run', 'paths', ...$flags]) === '', 'Incorrect lexical paths');
-        foreach (['stamp', 'reader', 'writer'] as $name) {
+        foreach (['stamp', 'reader', 'writer', 'measure', 'sentinel'] as $name) {
             $products[$name] = trim(invoke([...$scpp, 'build', $name, ...$flags]));
         }
         check(invoke([$products['stamp'], 'before', 'after']) === '1:9:9', 'Wrong selected stamp');
         check(invoke([$products['stamp'], 'before', 'missing'], 1, "carrier_no_value\n") === '1:-4:3', 'Lost prior stamp');
+        foreach (['measure', 'sentinel'] as $name) {
+            check(invoke([$products[$name], 'before', 'time']) === 'ok:-4|done|-4', 'Wrong pre-epoch time');
+            check(invoke([$products[$name], 'after', 'size']) === 'ok:9|done|9', 'Wrong size');
+            foreach ([['paths', 'size'], ['missing', 'size'], ['after', 'size', 'nul']] as $args) {
+                $failure = $name === 'measure' ? 'fs_size: cannot determine file size[]:0' : 'false';
+                check(invoke([$products[$name], ...$args]) === "$failure|done|-37", 'Size failure changed prior output');
+            }
+        }
         $binary = str_repeat("A\0B\xff", 4000);
         check(invoke([$products['writer'], 'payload', 'full']) === 'ok:16000|done|16000'
             && file_get_contents('payload') === $binary, 'Wrong binary write');

@@ -669,13 +669,22 @@ final class Llvm2_Target
 	}
 
 	/**
-	 * Match the qualified glibc stat object and fstatat call on the selected Linux target.
-	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
+	 * Verify the selected status boundary and the corresponding observation layout.
+	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory?:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
 	public static function filesystem_status(): array
 	{
 		$facts = self::facts();
 		$status = self::filesystem_layout()['filesystem_status'];
+		$adapter = Sdk_Target::descriptor()['services']['filesystem']['status'] ?? null;
+		if ($adapter !== null) {
+			if (($facts['external']['filesystem_status'] ?? null) !== $adapter || $status['stat_bytes'] !== 24
+				|| $status['stat_alignment'] !== 8 || $status['word_alignment'] !== 8 || $status['mode_bytes'] !== 4
+				|| $status['mode_offset'] !== 0 || $status['mtime_seconds_offset'] !== 8 || $status['size_offset'] !== 16) {
+				throw new \RuntimeException('Incompatible SDK file status projection');
+			}
+			return $status;
+		}
 		if (($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
 			throw new \RuntimeException('Incompatible runtime_2 filesystem status layout');
 		}
