@@ -1,15 +1,15 @@
 host	target	required	status	evidence
 linux-x86_64	native	Core run	focused pass	08b5994 CI 52745816809
 linux-x86_64	native	Wide run	focused pass	08b5994 CI 52745816780
-wsl2-x86_64	native	Core run	pending	-
+wsl2-x86_64	native	Core run	installed and doctor	8077229 WSL2
 wsl2-x86_64	native	Wide run	pending	-
 linux-arm64	native	Core run	focused pass	08b5994 CI 52745816809
 linux-arm64	native	Wide run	focused pass	08b5994 CI 52745816780
 windows10-x86_64	native	Core run	pending	-
 windows10-x86_64	native	Wide run	pending	-
 windows11-x86_64	native	Core run	starter passed	4a09fd0 Windows build 26300
-windows11-x86_64	native	Wide run	pending	-
-macos-arm64	native	Core run	host probe passed	5d8b03c CI 52742462807
+windows11-x86_64	native	Wide run	partial filesystem	0acfc3f Windows build 26300
+macos-arm64	native	Core run	starter passed	11adb93 CI 52747681496
 macos-arm64	native	Wide run	pending	-
 linux-x86_64	linux-arm64	cross build and run	starter passed	08b5994 CI 52745816783
 macos-arm64	ios-arm64-simulator	run	probe passed	5d8b03c CI 52742462807
