@@ -2054,7 +2054,7 @@ final class Preparation
 
 	/** Check writable instance paths and qualified static members for all property writes. */
 	private function writable_property(ast_storage_root $root, ?ast_field_assignment $assignment = null, bool $payload = false,
-		bool $conditional_field = false, ?string $initializing = null): ?ast_instance_field
+		bool $conditional_field = false, ?string $initializing = null, bool $numeric_compound = false): ?ast_instance_field
 	{
 		if ($root instanceof ast_name_expression) {
 			if ($root instanceof ast_called_type_name && $payload) throw new diagnostic($root->source(), $root->byte_start(), 'Indexed late-static property writes are deferred');
@@ -2075,11 +2075,18 @@ final class Preparation
 		Readonly_Access::write($root, $payload, $field);
 		if ($payload && $this->check_indexed_field_owner($root)) return $field;
 		$owner = $root->receiver;
-		if (($conditional_field || ($assignment !== null && $root->source()->flavor === flavor::php && $root->type_def()->scalar_kind() !== null))
-			&& $owner->type_def() instanceof shared_record_type_definition
-			&& ($owner instanceof ast_call_expression || $this->check_indexed_field_owner($root))) {
-			$assignment?->select_write_destination(field_write_selection::retain_before_rhs);
-			return $field;
+		if ($owner->type_def() instanceof shared_record_type_definition) {
+			$type = $root->type_def();
+			$scalar_assignment = $assignment !== null && $root->source()->flavor === flavor::php && $type->scalar_kind() !== null;
+			$shared_assignment = $assignment !== null && $type instanceof shared_record_type_definition;
+			$factory_owner = ($conditional_field || $scalar_assignment) && $owner instanceof ast_call_expression;
+			$indexed_compound = $numeric_compound
+				&& type_registry::is_numeric_scalar($type->update_operand($root->source()->flavor) ?? $type);
+			if ($factory_owner || (($conditional_field || $scalar_assignment || $shared_assignment || $indexed_compound)
+				&& $this->check_indexed_field_owner($root))) {
+				$assignment?->select_write_destination(field_write_selection::retain_before_rhs);
+				return $field;
+			}
 		}
 		$root = $root->receiver;
 		while ($root instanceof ast_field_expression) $root = $root->receiver;
@@ -2107,7 +2114,8 @@ final class Preparation
 	private function prepare_property_compound(ast_property_compound $site, ?string $initializing = null, bool $consumes_result = false): void
 	{
 		$conditional = $site->operator === binary_operator::coalesce && $site->source()->flavor === flavor::php;
-		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing);
+		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing,
+			numeric_compound: !$site->operator->lazy());
 		$type = $site->target->type_def();
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$target = $site->target;
@@ -2127,8 +2135,9 @@ final class Preparation
 		if ($conditional) $site->prepare_coalescing_assignment($type);
 		else $site->prepare_storage_compound($type, $direct_field || $target instanceof ast_name_expression);
 		if ($prepared_field) {
-			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_access::checked_shared
-				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
+			$retain = $root->field_access === record_access::checked_shared
+				&& ($root->receiver instanceof ast_index_expression || !$site->simple_compound_rhs());
+			$target->select_write_destination($retain ? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
 		}
 		if (!$site->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($site->target);
 	}

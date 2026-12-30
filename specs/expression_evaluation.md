@@ -31,6 +31,13 @@ write. A lookup or empty-owner failure skips the RHS. If the RHS throws, its
 earlier effects stand and the assignment performs no store. The ordinary
 field visibility and readonly rules apply.
 
+## PHP shared fields and numeric compounds through indexed owners
+
+A checked vector or hash lookup can also select a shared owner for a direct
+store to a shared class field, including a nullable field, or for an admitted
+numeric compound assignment. A compound assignment snapshots the old field
+value before evaluating the RHS and follows the compound update rules below.
+
 ## Typed hash and boxed keyed writes (2026-11-12)
 
 For a typed hash, `mixed`, or `dynamic` keyed write, native C++ call-argument order applies

@@ -21,8 +21,26 @@ local = '$o=$owners[0]; $o->values[0]=7; echo $h->values[0]; return 8;'
 def targets(work):
     store = ('function writeBoth(vector<Holder> $owners):void { $owners[0]->values[0]=4; '
              'echo $owners[0]->values[0]; ($owners[0])->values[0]=5; }')
-    main = controls + 'writeBoth($owners); echo $h->values[0];' + local
-    revisions(work, 'php', {'main': main, 'api': store, 'model': model}, [(None, None, b'36457')])
+    main = controls + 'writeBoth($owners); echo $h->values[0]; updateFields();' + local
+    fields = ('class Note { public int $id = 41; } '
+              'class Item { public int $qty = 2; public ?Note $note; }')
+    api = """
+        function itemIndex(int &$calls):int { $calls+=1; return 0; }
+        function swapItem(vector<Item> &$items, Item $original, Item $next):int {
+            $items[0]=$next; $original->qty=100; return 3;
+        }
+        function updateFields():void {
+            $original=new Item(); $next=new Item(); $next->qty=90; $calls=0;
+            $items vector<Item> = [$original];
+            $items[0]->qty+=3;
+            $items[0]->note=new Note();
+            echo $items[0]->qty,":",$items[0]->note->id,"|";
+            $items[itemIndex($calls)]->qty+=swapItem($items,$original,$next);
+            echo $calls,":",$original->qty,"/",$items[0]->qty,"|";
+        }
+    """
+    revisions(work, 'php', {'main': main, 'api': store + api, 'model': model + fields},
+              [(None, None, b'36455:41|1:8/90|7')])
 
 
 def replacement(work):
