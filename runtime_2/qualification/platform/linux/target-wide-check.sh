@@ -37,12 +37,13 @@ PYTHON
         sha256sum "service-$mode"
     done
     sha256sum service-debug service-release | tee wide-checksums
-    echo "${NATIVE_X64_WIDE_DIGEST:?}  wide-checksums" | sha256sum --check
+    echo "wide_digest=$(sha256sum wide-checksums | cut -d' ' -f1)" >> "${GITHUB_OUTPUT:?}"
     sha256sum --check wide-checksums
-    echo "Native ARM64 builds match the native x86-64 cross builds"
+    echo "Recorded native ARM64 Wide builds for comparison"
     exit 0
 fi
 if [[ $phase == cross ]]; then
+    (cd arm-native && sha256sum --check wide-checksums)
     python3 -B "$tools/wide_target.py" linux-arm64 arm-native/scpp wide
     tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -czf scpp-linux-arm64-target-wide.tar.gz wide
     sha256sum scpp-linux-arm64-target-wide.tar.gz > wide.sha256

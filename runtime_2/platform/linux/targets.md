@@ -48,9 +48,11 @@ no development headers. The produced ELF uses the target machine's loader
 and libc.
 
 The target workflow publishes no binary artifacts. A native x86-64 runner
-records the Core Debug and Release application digests. The native ARM64 runner
-rebuilds the same applications with an emulated x86-64 package host. Only
-after their checksums match does it run both applications outside emulation.
+records the original and edited Core application digests in Debug and Release.
+In parallel, the native ARM64 runner rebuilds these applications with an
+emulated x86-64 package host, executes the local results in an offline native
+ARM64 container and rechecks their hashes. A final job compares both sets of
+digests and rejects missing or different results.
 
 ## Private Wide target
 
@@ -88,10 +90,10 @@ offline, reject an incomplete library receipt, build Debug and Release
 applications and roll back. The consumer sees no producer filesystem,
 system cross toolchain or development packages.
 
-Only a digest of the two application checksums crosses jobs. A native
-ARM64 producer rebuilds the applications, verifies that digest and supplies
-the native service libraries for a second installation under x86-64
-emulation. That cross build must match both native references byte for
-byte before execution on native ARM64 in an offline Ubuntu image with
-the curl runtime. The fixture exercises PCRE2 replacement, JSON and curl
+A native ARM64 producer builds independent references and supplies native
+service libraries for a second installation under x86-64 emulation. That
+cross build must match both local references byte for byte before execution
+on native ARM64 in an offline Ubuntu image with the curl runtime. The final
+job compares the native x86-64 cross builds to the native ARM64 references.
+Only digests cross jobs. The fixture exercises PCRE2 replacement, JSON and curl
 handles. Desktop execution has separate native qualification.

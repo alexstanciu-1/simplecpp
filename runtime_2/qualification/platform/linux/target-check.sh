@@ -33,19 +33,19 @@ for product in "${products[@]}"; do
 done
 sha256sum "${products[@]}" | tee SHA256SUMS
 case $(uname -m) in
-    x86_64)
-        echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "${GITHUB_OUTPUT:?}"
-        ;;
+    x86_64) ;;
     aarch64)
-        echo "${NATIVE_X64_DIGEST:?}  SHA256SUMS" | sha256sum --check
         sha256sum --check SHA256SUMS
         for product in "${products[@]}"; do
             expected='Hello, world!'
             if [[ $product == edited-* ]]; then expected='Cache, again!'; fi
-            env -i "./$product" | cmp - <(printf '%s\n' "$expected")
+            docker run --rm --platform linux/arm64 --network=none --read-only --cap-drop=ALL \
+                --security-opt=no-new-privileges --user 1000:1000 -v "$PWD/$product:/program:ro" \
+                ubuntu:24.04 /usr/bin/env -i /program | cmp - <(printf '%s\n' "$expected")
             echo "Native ARM64 execution matched: $product"
         done
         sha256sum --check SHA256SUMS
         ;;
     *) exit 2 ;;
 esac
+echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "${GITHUB_OUTPUT:?}"
