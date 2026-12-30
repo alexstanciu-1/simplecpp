@@ -21,6 +21,11 @@
       "layout": "e-m:o-i64:64-i128:128-n32:64-S128",
       "format": "macho"
     },
+    "macos-arm64": {
+      "triple": "arm64-apple-macosx15.0.0",
+      "layout": "e-m:o-i64:64-i128:128-n32:64-S128",
+      "format": "macho"
+    },
     "ios-arm64-device": {
       "triple": "arm64-apple-ios18.0.0",
       "layout": "e-m:o-i64:64-i128:128-n32:64-S128",

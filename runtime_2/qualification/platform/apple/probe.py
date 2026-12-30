@@ -42,6 +42,22 @@ def probe(sdk, triple, platform_id, floor, output):
     (output / (sdk + ".json")).write_text(data + "\n")
 
 
+def audit_providers(output):
+    """Report unmodified Linux probe compatibility without claiming provider support."""
+    root = Path(__file__).resolve().parents[3]
+    results = {}
+    for family in ('datetime', 'filesystem', 'io', 'process', 'curl', 'mysqli', 'ui', 'webview', 'fcgi'):
+        for source in sorted((root / family).glob('*.c')):
+            result = subprocess.run(
+                ['xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
+                 '-Wall', '-Wextra', '-Werror', '-fsyntax-only', '-ferror-limit=2', source],
+                text=True, capture_output=True)
+            name = str(source.relative_to(root))
+            results[name] = dict(compiles=result.returncode == 0, diagnostics=result.stderr)
+            print(name, 'OK' if result.returncode == 0 else result.stderr.splitlines()[:1])
+    (output / 'provider-audit.json').write_text(json.dumps(results, indent=2) + '\n')
+
+
 if __name__ == "__main__":
     output = Path(sys.argv[1]).resolve()
     output.mkdir()
@@ -51,3 +67,4 @@ if __name__ == "__main__":
     probe("macosx", "arm64-apple-macosx15.0.0", "MACOS", "15.0", output)
     probe("iphoneos", "arm64-apple-ios18.0.0", "IOS", "18.0", output)
     probe("iphonesimulator", "arm64-apple-ios18.0.0-simulator", "IOSSIMULATOR", "18.0", output)
+    audit_providers(output)
