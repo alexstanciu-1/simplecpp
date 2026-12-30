@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 use scpp\compiler\Host_Path;
 
-require_once dirname(__DIR__) . '/compiler/host/path.php';
-
+// Reading the selection must not load a compiler before the launcher chooses its target.
 function target_selection(string $base): array
 {
     $path = "$base/selection.json";
@@ -34,6 +33,7 @@ function discard_generation(string $path): void
 
 function verify_payload(string $root, array $files, ?string $stage = null): void
 {
+    require_once dirname(__DIR__) . '/compiler/host/path.php';
     foreach ($files as $name => $digest) {
         $path = "$root/$name";
         if (!is_string($name) || !Host_Path::is_canonical($path) || !is_file($path)) {

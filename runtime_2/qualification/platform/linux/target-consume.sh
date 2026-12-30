@@ -10,6 +10,12 @@ scpp=(env -i PATH= "$sdk/scpp")
 arm=--target=linux-arm64
 cd /tmp
 (cd "$sdk/host-tools" && sha256sum --check SHA256SUMS)
+# A detached compiler owns its own PHP classes. Target discovery must leave them unloaded.
+env -i PATH= "$sdk/host-tools/bin/php" -n -r '
+    require $argv[1] . "/host-tools/targets.php";
+    target_selection($argv[1] . "/targets");
+    if (class_exists("scpp\\compiler\\Host_Path", false)) exit(1);
+' "$sdk"
 manager=(env -i PATH= "$sdk/host-tools/manage-target")
 "${scpp[@]}" targets | cmp - <(printf 'linux-x86_64 x86_64-pc-linux-gnu\n')
 "${scpp[@]}" new starter

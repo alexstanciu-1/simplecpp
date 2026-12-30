@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use scpp\compiler\Host_Path;
 
+require_once dirname(__DIR__) . '/compiler/host/path.php';
+
 /** Private embedded ABI. Android applications and their lifecycle remain platform-owned. */
 const ANDROID_TRIPLES = [
     'android-arm64-api33'=>'aarch64-unknown-linux-android33',
