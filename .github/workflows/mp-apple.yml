@@ -6,6 +6,7 @@ on:
       - '.github/workflows/mp-apple.yml'
       - 'runtime_2/qualification/platform/apple/**'
       - 'compiler/host/llvm_macho.php'
+      - 'runtime_2/platform/apple/**'
       - 'runtime_2/qualification/mobile/iphone/**'
 permissions:
   contents: read
@@ -23,6 +24,8 @@ jobs:
             !/v0.1/
       - name: Check Darwin headers, ARM64 objects and native linkage
         run: python3 runtime_2/qualification/platform/apple/probe.py "$RUNNER_TEMP/apple"
+      - name: Verify the Darwin file stamp layout and direct call
+        run: python3 runtime_2/qualification/platform/apple/stamp.py "$RUNNER_TEMP/apple"
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
