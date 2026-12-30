@@ -12,6 +12,7 @@ permissions:
   contents: read
 jobs:
   apple:
+    if: ${{ !startsWith(github.event.head_commit.message, '[macOS SDK]') }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:
