@@ -6,3 +6,7 @@ function filesystem_host_error(int $code): SystemError {
 function filesystem_close_error(int $code): SystemError {
     return filesystem_host_error($code);
 }
+
+function filesystem_stat_error(int $code): SystemError {
+    return filesystem_host_error($code);
+}

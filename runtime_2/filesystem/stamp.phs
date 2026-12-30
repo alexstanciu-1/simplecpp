@@ -6,8 +6,13 @@ data struct file_stamp {
 export function filesystem_stamp(const string &$path): result<file_stamp> {
     $mtime = 0;
     $size = 0;
-    if (!filesystem_path_stat_words($path, $mtime, $size)) {
+    if (str_contains($path, "\0")) {
         return new Exception("fs_file_stamp: cannot stat path");
+    }
+    $code = filesystem_path_stat_words($path, $mtime, $size);
+    if ($code !== 0) {
+        $error = filesystem_stat_error($code);
+        return new SystemException("fs_file_stamp: cannot stat path", $error);
     }
     if ($size < 0) {
         return new Exception("fs_file_stamp: metadata out of range");

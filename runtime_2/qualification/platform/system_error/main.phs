@@ -22,6 +22,18 @@ try {
     echo $failure->get_message(), "|";
 }
 if (!$prior) { return 6; }
+$stamp file_stamp = ["mtime" => -8, "size" => 17];
+take($stamp, $stamp_error, $found) = missing_stamp($missing);
+if ($found || $stamp->mtime !== -8 || $stamp->size !== 17) { return 9; }
+try { throw $stamp_error; }
+catch (SystemException $failure) {
+    if ($failure->get_message() !== "fs_file_stamp: cannot stat path" || $failure->status !== SystemStatus::NotFound) { return 10; }
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 11; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 12; }
+    }
+}
 $pin file_pin_handle = fs_pin_open($missing);
 if (fs_pin_present($pin)) { return 7; }
 $first = fs_lock_empty();

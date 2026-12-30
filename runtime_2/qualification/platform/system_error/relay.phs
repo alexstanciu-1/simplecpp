@@ -6,3 +6,7 @@ function missing_lock(string $path): result<bool> {
     $out = fs_lock_empty();
     return fs_lock_try($out, $path, true);
 }
+
+function missing_stamp(string $path): result<file_stamp> {
+    return fs_file_stamp($path);
+}

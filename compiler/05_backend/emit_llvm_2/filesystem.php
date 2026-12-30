@@ -198,7 +198,8 @@ IR;
 define internal $type @$target(ptr %owner) {
 entry:
   %stat = alloca [$bytes x i8], align $align
-  %ok = call i1 @filesystem.lookup(ptr %owner, ptr %stat, i32 0)
+  %lookup = call i32 @filesystem.lookup(ptr %owner, ptr %stat, i32 0)
+  %ok = icmp eq i32 %lookup, 0
   br i1 %ok, label %found, label %error
 found:
 $check_type  %value.addr = getelementptr inbounds i8, ptr %stat, i64 $offset
@@ -235,10 +236,11 @@ IR;
 			$this->filesystem_lookup_helper($layout);
 			$bytes = $layout['stat_bytes'];
 			$this->globals[$step->operation] = <<<IR
-define internal i1 @filesystem.stat_words(ptr %owner, ptr %mtime.out, ptr %size.out) {
+define internal i32 @filesystem.stat_words(ptr %owner, ptr %mtime.out, ptr %size.out) {
 entry:
   %status = alloca [$bytes x i8], align {$layout['stat_alignment']}
-  %ok = call i1 @filesystem.lookup(ptr %owner, ptr %status, i32 0)
+  %lookup = call i32 @filesystem.lookup(ptr %owner, ptr %status, i32 0)
+  %ok = icmp eq i32 %lookup, 0
   br i1 %ok, label %success, label %failed
 success:
   %mtime.addr = getelementptr inbounds i8, ptr %status, i64 {$layout['mtime_seconds_offset']}
@@ -247,17 +249,17 @@ success:
   %size = load i64, ptr %size.addr, align {$layout['word_alignment']}
   store i64 %mtime, ptr %mtime.out
   store i64 %size, ptr %size.out
-  ret i1 true
+  ret i32 0
 failed:
-  ret i1 false
+  ret i32 %lookup
 }
 
 IR;
 		}
 		$input = implode(', ', $args);
 		$output = self::operand($step->result);
-		return "  $id = call i1 @filesystem.stat_words($input)\n"
-			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+		return "  $id = call i32 @filesystem.stat_words($input)\n"
+			. "  $id.word = zext i32 $id to i64\n  store i64 $id.word, ptr $output\n";
 	}
 
 	/** Predicates borrow a validated path and publish only a Boolean. */
@@ -300,7 +302,8 @@ IR;
 define internal i1 @filesystem.status(ptr %owner, i32 %flags, i32 %expected) {
 entry:
   %status = alloca [$bytes x i8], align $align
-  %ok = call i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags)
+  %lookup = call i32 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags)
+  %ok = icmp eq i32 %lookup, 0
   br i1 %ok, label %found, label %failed
 found:
   %mode.addr = getelementptr inbounds i8, ptr %status, i64 $offset
@@ -462,7 +465,7 @@ IR;
 			$host = $this->external('filesystem_status');
 			$ops = $this->text_ops();
 			$this->globals['filesystem.lookup'] = <<<IR
-define internal i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
+define internal i32 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
 entry:
   %path = call {ptr,i64,i64} $ops.view(ptr %owner)
   %data = extractvalue {ptr,i64,i64} %path, 0
@@ -473,8 +476,7 @@ entry:
   %mtime = getelementptr inbounds i8, ptr %status, i64 {$layout['mtime_seconds_offset']}
   %size = getelementptr inbounds i8, ptr %status, i64 {$layout['size_offset']}
   %code = call $host(ptr %data, i64 %length, i32 %flags, ptr %status, ptr %mtime, ptr %size)
-  %ok = icmp eq i32 %code, 0
-  ret i1 %ok
+  ret i32 %code
 }
 
 IR;
@@ -483,8 +485,10 @@ IR;
 		$this->filesystem_path_helper();
 		$host = $this->external('filesystem_fstatat');
 		$cwd = $layout['current_directory'];
+		$errno = $this->external('filesystem_snapshot_errno');
+		$alignment = Llvm2_Target::filesystem_snapshot()['errno_alignment'];
 		$this->globals['filesystem.lookup'] = <<<IR
-define internal i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
+define internal i32 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
 entry:
   %path = call ptr @filesystem.path(ptr %owner)
   %valid = icmp ne ptr %path, null
@@ -492,9 +496,15 @@ entry:
 lookup:
   %code = call $host(i32 $cwd, ptr %path, ptr %status, i32 %flags)
   %ok = icmp eq i32 %code, 0
-  ret i1 %ok
+  br i1 %ok, label %success, label %failure
+success:
+  ret i32 0
+failure:
+  %location = call $errno()
+  %native = load i32, ptr %location, align $alignment
+  ret i32 %native
 failed:
-  ret i1 false
+  ret i32 -1
 }
 
 IR;
