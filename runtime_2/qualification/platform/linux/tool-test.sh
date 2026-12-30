@@ -45,3 +45,46 @@ published=$("${launcher[@]}" build library)
 for archive in "$published"/*/*.a; do
     env -i PATH= "$tools/bin/llvm-ar" t "$archive" | grep -Ec '\.o$'
 done
+# The Core application exercises the published filesystem, fields, form and query providers.
+cp -r /core_fixture core_fixture
+for option in '' --release; do
+    result=$(env -i PATH= SCPP_CATEGORY11_EMPTY='' SCPP_CATEGORY11_VALUE='ok:é' \
+        "$sdk/scpp" run core_fixture ${option:+"$option"} -- cli 'two words' '' 'é' 2>core-stderr)
+    if [[ -s core-stderr ]]; then cat core-stderr >&2; exit 1; fi
+    [[ $result == 'ok:é' ]]
+done
+mkdir workers
+cp /workers.phs workers/main.phs
+echo '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}' > workers/module.json
+worker=$("${launcher[@]}" build workers --release)
+for wait in active sleep; do
+    [[ $(env -i PATH= SCPP_MT_WAIT="$wait" /usr/bin/timeout 20 "$worker") == '48|95|59|3' ]]
+done
+echo 'Core archive consumers and both worker wait strategies passed'
+"${launcher[@]}" new path_app
+cat >path_app/main.phs <<'PHS'
+$value = getenv("PATH");
+if (is_success($value)) { echo "present|", $value; }
+else { echo "absent"; }
+PHS
+cp path_app/main.phs path_app/tests/main.phs
+[[ $(env -i "$sdk/scpp" run path_app) == absent ]]
+[[ $("${launcher[@]}" test path_app) == 'present|' ]]
+caller='/caller tools:/with spaces::.'
+[[ $(env -i PATH="$caller" "$sdk/scpp" run path_app/main.phs) == "present|$caller" ]]
+# Keep the compiler process alive after a rejected project and inspect its environment.
+mkdir invalid
+printf '%s\n' '{' > invalid/module.json
+for path in absent '' "$caller"; do
+    flags=()
+    if [[ $path != absent ]]; then flags+=("PATH=$path"); fi
+    # shellcheck disable=SC2016 # PHP variables belong to the invoked interpreter.
+    env -i "${flags[@]}" "$tools/bin/php" -n -d "extension=$tools/extensions/ctype.so" -r '
+        require $argv[1] . "/compiler/host/developer.php";
+        $before = getenv("PATH");
+        $status = \scpp\compiler\Developer_Command::run(["build", "invalid"], true);
+        exit($status === 1 && getenv("PATH") === $before ? 0 : 1);
+    ' "$sdk" 2>invalid/diagnostic
+    test -s invalid/diagnostic
+done
+echo 'PATH isolation verified for run, test, standalone and failed builds'

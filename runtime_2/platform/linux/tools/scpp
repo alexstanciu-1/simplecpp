@@ -3,5 +3,4 @@
 set -eu
 root=$(CDPATH='' cd -P -- "${0%/*}" && pwd)
 tools="$root/host-tools"
-export PATH="$tools/bin${PATH:+:$PATH}"
-exec "$tools/bin/php" -n -d "extension_dir=$tools/extensions" -d extension=ctype.so "$root/scpp.php" "$@"
+exec "$tools/bin/php" -n -d display_errors=stderr -d "extension_dir=$tools/extensions" -d extension=ctype.so "$root/scpp.php" "$@"
