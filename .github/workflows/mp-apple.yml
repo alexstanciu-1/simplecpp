@@ -83,7 +83,7 @@ jobs:
 
   staged-sdk:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,7 +94,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: 6f583147cddb24f5ea01d3261245b636e8869f2c
+          ref: 4720cfdac90d075a39f747082c82036e5076b6a7
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -138,3 +138,21 @@ jobs:
             ${{ runner.temp }}/core/*.tsv
             ${{ runner.temp }}/core/*.txt
             ${{ runner.temp }}/core/*.json
+      - name: Inventory Darwin Wide publishers and consumers
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
+          checks=apple/runtime_2/qualification/platform/apple
+          xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
+            -S -emit-llvm "$checks/symbols.c" -o "$RUNNER_TEMP/symbols.ll"
+          python3 -B "$checks/wide.py" joined "$RUNNER_TEMP/ordinary" "$RUNNER_TEMP/wide"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-wide-inventory
+          path: |
+            ${{ runner.temp }}/symbols.ll
+            ${{ runner.temp }}/wide/*.log
+            ${{ runner.temp }}/wide/*.json
+            ${{ runner.temp }}/wide/*.txt
