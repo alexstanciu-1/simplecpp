@@ -33,11 +33,11 @@ def check(installed, notices):
         path = host / folder / name
         assert sha256(path.read_bytes()).hexdigest() == pin == manifest['files'][path.relative_to(sdk).as_posix()]
     assert manifest['private'] and manifest['profile'] in {'core', 'wide'}
-    missing_files = ['bin/ninja.exe', 'notices/llvm.txt']
+    missing_files = ['host-tools/bin/ninja.exe', 'host-tools/notices/llvm.txt', 'runtime_2/platform/windows/utf8.manifest']
     if manifest['profile'] == 'wide':
-        missing_files.extend('notices/' + name for name in inputs['wide_notices'])
+        missing_files.extend('host-tools/notices/' + name for name in inputs['wide_notices'])
     for local in missing_files:
-        file = host / local
+        file = sdk / local
         saved = file.rename(file.with_suffix('.saved'))
         failed = subprocess.run([launcher, 'doctor'], capture_output=True, timeout=30)
         assert failed.returncode == 1 and local.encode() in failed.stderr, failed

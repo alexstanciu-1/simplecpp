@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from inventory import ROLES, companions, digest, native_files
+from inventory import ROLES, check, companions, digest, native_files
 
 
 HERE = Path(__file__).resolve().parent
@@ -62,7 +62,10 @@ def bundle(sdk, notices, destination):
         host = root / 'host-tools'
         (host / 'bin').mkdir(parents=True)
         (host / 'notices').mkdir()
-        files = {}
+        application_manifest = 'runtime_2/platform/windows/utf8.manifest'
+        manifest_pin = digest(HERE.parent / 'utf8.manifest')
+        check(root / application_manifest, manifest_pin)
+        files = {application_manifest: manifest_pin}
         for name, source in sources.items():
             dest = host / ('notices' if name.endswith('.txt') else 'bin') / name
             shutil.copyfile(source, dest)

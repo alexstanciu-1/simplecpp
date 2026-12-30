@@ -147,3 +147,53 @@ tools, browser and networking remained on the machine. Application
 isolation cannot establish clean Windows 11 installation or offline
 behavior. That claim requires a separate run of the prepared guest
 trial above on an eligible host. Windows 10 22H2 remains experimental.
+
+## Observe the host loader and actual application link
+
+After preparing a fresh local trial with `guest.py`, use the independent
+[link input check](../../qualification/platform/windows/link_inputs.py)
+on the Windows builder. Pass the trial directory containing `inputs`.
+Use the reviewed Wide receipts and a freshly built host pack that pins
+the application's UTF-8 manifest. No SDK or compiler path is needed in
+the caller's environment beyond the trial itself.
+
+```powershell
+python.exe -B runtime_2/qualification/platform/windows/link_inputs.py $trial
+```
+
+The check validates the package and trial receipts before starting PHP.
+The observed processes receive the Windows system root, command processor,
+executable extensions, System32-only PATH, private temporary directory and
+the explicit trial LIB directory. The [PHP observer](../../qualification/platform/windows/host_loader.ps1)
+starts the private PHP with `-n` in a blank working directory and checks
+loaded module paths at a handshake. The application build adds
+`LLD_REPRODUCE` for one temporary archive of the final Release link. The
+check reads archive members directly, verifies exact paths and SHA-256
+digests against the external library and SDK records, and permits generated
+project objects, manifest resource and linker response text. The archive
+contains private libraries and stays inside the temporary directory.
+A normal exit or exception removes it.
+
+Windows 11 build 26300 produced the following observations. Core compiled a
+minimal application. Wide compiled the original twelve-module selection
+fixture. The link check does not execute these applications.
+
+| Release link | External libraries | Packaged inputs | Generated application objects |
+| --- | ---: | ---: | ---: |
+| Core | 6 | 16 | 3 |
+| Wide | 20 | 36 | 39 |
+
+Every observed external library came from the explicit trial directory.
+The PHP process loaded the packaged php8ts.dll and vcruntime140.dll
+alongside 27 Windows images. Changing the VC runtime or kernel32.lib
+failed preflight. Changing `runtime_2/platform/windows/utf8.manifest`
+failed package publication and launcher validation. Restoring it allowed
+target listing again.
+
+This checks the inputs actually consumed by the linker and the PHP
+images loaded at the handshake. It does not record every registry lookup,
+transient load or tool subprocess. The startup and import libraries remain
+external prerequisites. Visual Studio and Windows Kit discovery is
+unnecessary with a complete explicit LIB. A Windows installation without
+developer tools, without a preinstalled VC runtime and with networking
+disabled still needs the independent guest replay.

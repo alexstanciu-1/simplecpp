@@ -70,7 +70,7 @@ def verify(sdk):
             'provider_imports': descriptor['import_libraries']}:
         raise ValueError('Mismatched Windows consumer prerequisites')
     pins = inputs['sha256'].copy()
-    required = {}
+    required = {'runtime_2/platform/windows/utf8.manifest': digest(TOOLS.parent / 'utf8.manifest')}
     if install['profile'] == 'wide':
         check(sdk / 'windows-inputs/wide.json', digest(HERE / 'wide-pins.json'))
         companions(sdk, required, inputs, install)
