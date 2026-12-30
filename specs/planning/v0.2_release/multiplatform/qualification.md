@@ -19,6 +19,31 @@ never acquired hosted ARM64 runners. The aggregate failed as expected.
 Attempt 2 lost both jobs to the same capacity limit. Attempt 3 acquired both
 runners on the same SHA.
 
+## Package receipts and distribution gates
+
+All four hosted Linux host-tools receipt ZIPs and the Mac receipt ZIP
+matched the SHA-256 values reported by GitHub. All four Linux manifests
+matched their source receipts with zero unindexed packages.
+
+| Ubuntu 24.04 | Profile | Source packages | Host manifest SHA-256 |
+| --- | --- | ---: | --- |
+| ARM64 | Core | 6 | `bfd2ce9dda449ad2d1486be62fd51974feaa4838caf50b5ed811d97abffe23c6` |
+| ARM64 | Wide | 7 | `7a601d06ab5810293bb403b6098240076bb576a1730134c4e055e1cb14aaa750` |
+| x86-64 | Core | 6 | `33d707e602e31f562a2c8efcf7936c5069c9aa3ac42531e47e058f334d9491c5` |
+| x86-64 | Wide | 7 | `d335aa983858c0f8dbd64328909b05cb1604db4e6bd1bdbda92b85ca37d6c758` |
+
+* Linux verified source availability for these builds. Retention and
+  independent review remain open under [source tracking](linux_sources.md).
+* macOS 15.8.3 with Xcode 16.4 recorded archive SHA-256
+  `64c061f34616cbf7c631a75ddce4b59a6c415230d2dd0bbfadf314a0d6d152b6`.
+  The Wide manifest reported no missing notices, redistribution pending
+  and no included source archives. Verify [a second Mac](../../../../runtime_2/platform/apple/tools/README.md#evidence-required-from-a-second-mac)
+  after transfer approval. Signing and notarization remain open.
+* Windows requires the [private consumer trial](../../../../runtime_2/platform/windows/consumer.md)
+  on clean Windows 11 with the specified external MSVC and Kit libraries.
+  WebView2 is an external prerequisite for browser attachment. Bundled
+  notices and tested library hashes do not authorize redistribution.
+
 ## macOS ARM64
 
 The [frozen package job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412608925)
