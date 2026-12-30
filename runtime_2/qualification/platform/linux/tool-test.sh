@@ -8,6 +8,7 @@ for name in php php8.5 clang clang-18 llvm-ar ld.lld ninja; do
 done
 cd "$tools"
 sha256sum --check SHA256SUMS
+[[ -f /usr/share/zoneinfo/UTC ]]
 [[ $(readlink bin/ar) == llvm-ar && $(readlink bin/ld) == ld.lld && $(readlink bin/ldd) == /usr/bin/ldd ]]
 [[ $(readlink bin/mv) == /usr/bin/mv && $(readlink bin/rm) == /usr/bin/rm ]]
 for command in php clang llvm-ar ld.lld ninja; do

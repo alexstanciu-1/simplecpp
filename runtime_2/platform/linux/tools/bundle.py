@@ -88,7 +88,7 @@ def bundle(sdk, root):
                                  "-r", "echo json_encode([PHP_VERSION,get_loaded_extensions()]);"))
     if not data["php"][0].startswith("8.5.") or "ctype" not in data["php"][1]:
         raise SystemExit("Expected PHP 8.5 CLI and ctype")
-    data["prerequisites"] = sorted({"libc6-dev", "libgcc-13-dev", "libc-bin", "coreutils", "diffutils", "bash", "dash"} |
+    data["prerequisites"] = sorted({"libc6-dev", "libgcc-13-dev", "libc-bin", "coreutils", "diffutils", "tzdata", "bash", "dash"} |
                                    {row["package"]["name"] for row in data["external"].values()})
     data["entry_points"] = {"scpp": digest(Path(__file__).with_name("scpp")), "scpp.php": digest(sdk / "scpp")}
     (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
