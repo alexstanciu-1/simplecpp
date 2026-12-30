@@ -66,6 +66,29 @@ final class native_abi_package
 		return new self($digest, $inputs, [], $plan);
 	}
 
+	/** Load no-argument signed-word observations from an SDK-owned source package. */
+	public static function scalar_services(string $metadata, string $header): self
+	{
+		$row = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
+		$namespace = $row['namespace'] ?? '';
+		$unit = $row['unit'] ?? '';
+		if (($row['revision'] ?? null) !== 1 || !is_string($unit) || !preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit)
+			|| !is_string($namespace) || !str_starts_with($namespace, 'scpp\\native\\')
+			|| !preg_match('/^[a-z][a-z0-9_]*$/D', substr($namespace, strlen('scpp\\native\\'))) || !is_array($row['calls'] ?? null) || !$row['calls']) {
+			throw new \RuntimeException('Invalid native observation catalog');
+		}
+		$calls = [];
+		foreach ($row['calls'] as $name => $binding) {
+			if (!is_string($name) || !preg_match('/^[a-z][a-z0-9_]*$/D', $name)
+				|| !is_string($binding[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+$/D', $binding[0])
+				|| $binding !== [$binding[0], 'i64', []]) throw new \RuntimeException('Invalid native observation binding');
+			$key = 'func:' . $namespace . '\\' . $name;
+			$calls[$key] = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>[], 'args'=>[], 'result'=>'i64',
+				'release'=>null, 'read'=>null, 'record'=>null, 'write'=>[], 'output'=>null];
+		}
+		return self::embedded(['units'=>[$unit], 'headers'=>[basename($header)], 'calls'=>$calls], [$metadata, $header]);
+	}
+
 	/** Resolve only installed SDK manifests and check the offline qualification digest. */
 	public static function load(module $entry): ?self
 	{

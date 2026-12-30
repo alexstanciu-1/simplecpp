@@ -1,3 +1,6 @@
+use function scpp\native\platform\observed_os;
+use function scpp\native\platform\observed_architecture;
+
 enum RuntimePlatformOs: int {
     case Unknown = 0;
     case Linux = 1;
@@ -30,7 +33,9 @@ enum RuntimeCapability: int {
     case WebView = 0;
 }
 
-function platform_info(int $observed_os, int $observed_architecture): RuntimePlatformInfo {
+function platform_info(): RuntimePlatformInfo {
+    $observed_os = observed_os();
+    $observed_architecture = observed_architecture();
     $os RuntimePlatformOs = RuntimePlatformOs::Unknown;
     if ($observed_os === 1) $os = RuntimePlatformOs::Linux;
     if ($observed_os === 2) $os = RuntimePlatformOs::Windows;

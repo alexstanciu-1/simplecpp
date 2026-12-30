@@ -68,7 +68,8 @@ def publish(target, output):
         shutil.copyfile(ROOT / 'runtime_2/publish_text.php', work / 'publish_text.php')
         for name in ['publish.php', 'embedded_smoke.c', 'embedded_smoke.h', 'smoke.phs']:
             shutil.copyfile(HERE / name, work / 'source' / name)
-        shutil.copyfile(ROOT / 'runtime_2/platform/observation.phs', work / 'source/observation.phs')
+        for name in ['observation.phs', 'observation.h', 'observation.json']:
+            shutil.copyfile(ROOT / 'runtime_2/platform' / name, work / 'source' / name)
         selection = '--embedded-target=' + target
         for args in [['compiler/metadata/publish.php', (work / 'compiler/generated').as_posix(), selection],
                      ['publish_text.php', selection],

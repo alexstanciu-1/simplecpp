@@ -1,0 +1,9 @@
+{
+  "revision": 1,
+  "unit": "observation.phs",
+  "namespace": "scpp\\native\\platform",
+  "calls": {
+    "observed_os": ["scpp_platform_os", "i64", []],
+    "observed_architecture": ["scpp_platform_architecture", "i64", []]
+  }
+}

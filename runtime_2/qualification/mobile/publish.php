@@ -36,9 +36,9 @@ function embedded_observation_adapter(string $symbol): string
 {
     return <<<IR
 
-define hidden i64 @scpp_embedded_authored_observe(i64 %os, i64 %arch, i64 %ready) {
+define hidden i64 @scpp_embedded_authored_observe(i64 %ready) {
 entry:
-  %outcome = call { i64, i64 } @$symbol(i64 %os, i64 %arch, i64 %ready)
+  %outcome = call { i64, i64 } @$symbol(i64 %ready)
   %status = extractvalue { i64, i64 } %outcome, 1
   %value = extractvalue { i64, i64 } %outcome, 0
   %ok = icmp eq i64 %status, 0
@@ -105,10 +105,11 @@ if (!str_contains(str_replace("\r\n", "\n", $probe), $header)) {
 $config->with_storage(static function () use ($config, $facts_file, $work, $inputs, $module): void {
     $libraries = new Library_Build($config, $facts_file, "$work/dependencies", true);
     $session = $libraries->session($inputs, $work);
+    $session->authorize_native_operations(native_abi_package::scalar_services("$inputs/observation.json", "$inputs/observation.h"));
     $program = (new Program_Frontend())->prepare($session, Native_Target::load($facts_file));
     $units = (new Lowering_Publication($program))->finish();
     $symbol = 'fn_' . library_function::identity($module, 'observe_embedded_smoke', true);
-    $checked = "define { i64, i64 } @$symbol(i64 %p0, i64 %p1, i64 %p2)";
+    $checked = "define { i64, i64 } @$symbol(i64 %p0)";
     $found = false;
     $index = 0;
     foreach ($units as $path => $unit) {
