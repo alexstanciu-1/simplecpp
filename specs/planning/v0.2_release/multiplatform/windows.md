@@ -817,3 +817,31 @@ object. Native Clang 22 and WSL Clang 18 passed 240,000 month boundaries
 per timezone, including leap days and weekdays. Only UTC maps by whole
 400-year Gregorian cycles. The local calendar retains UCRT's supported
 range and returns failure for pre-epoch values.
+
+## Managed children, channels and shell
+
+[child.c](../../../../runtime_2/platform/windows/child.c) calls CreateProcessW
+with the application path, an escaped UTF-16 argument vector, an explicit
+three-handle inheritance list and a kill-on-close job. Captured input and
+outputs use private delete-on-close temporary files. Interactive channels
+use separate pipes with nonblocking writes, bounded polling and the existing
+authored deadline owner. The host checks for an already completed leader
+before terminating descendants. A forced exit maps to exit code -1 and
+signal 9. Native process exit codes remain unsigned 32-bit values in an
+integer slot. The separate shell operation uses _wpopen in binary mode
+and _pclose.
+
+The SDK based on 6ec670c2 with these changes passed
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --process`
+in Debug and Release on Windows 11 build 26300. The [replay](../../../../runtime_2/qualification/platform/windows/process.py)
+uses the existing authored child, channel and fragment fixtures. A private
+native worker replaces /bin/sleep and the POSIX byte helpers. Observations
+include literal quoted and Unicode arguments, spaced cwd, binary capture,
+exit 127, timeout and stop, duplex transfers of 262146 bytes, fragment
+tail diagnostics, inherited stderr and shell exit 7 retaining binary output.
+The [direct check](../../../../runtime_2/qualification/platform/windows/child_check.c)
+verified unrelated inheritable event exclusion, job membership, a completed
+exit 259, malformed frames, failed launch, drop and steady handle count
+after warming up the launch paths. The default POSIX process publisher
+also activated with the factored absolute-path check. Windows 10 and
+network-share launches remain unverified.
