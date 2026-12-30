@@ -53,7 +53,13 @@ app="$output/SimpleCppRuntime2IPhoneSmoke.app"
 executable="$app/SimpleCppRuntime2IPhoneSmoke"
 reports="$output/reports"
 mkdir -- "$app" "$reports"
+sdk="$output/sdk"
+mkdir -- "$sdk"
+archive="$sdk/libscpp_embedded_smoke_v1.a"
 cp -- "$bundle/manifest.json" "$output/sdk-manifest.json"
+cp -- "$bundle/manifest.json" "$bundle/embedded_smoke.h" "$bundle/libscpp_embedded_smoke_v1.a" "$sdk/"
+snapshot_triple=$(python3 "$root/verify.py" bundle "$sdk" "$expected")
+[[ "$snapshot_triple" == "$triple" ]]
 cp -- "$root/Info.plist" "$app/Info.plist"
 bundle_id="dev.simplecpp.runtime2.iphone-smoke.$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 minimum=${triple#arm64-apple-ios}
@@ -62,7 +68,16 @@ plutil -replace CFBundleIdentifier -string "$bundle_id" "$app/Info.plist"
 plutil -insert MinimumOSVersion -string "$minimum" "$app/Info.plist"
 
 sysroot=$(run_for 20 xcrun --sdk iphonesimulator --show-sdk-path)
-run_for 120 xcrun --sdk iphonesimulator clang -target "$triple" -isysroot "$sysroot"   -fobjc-arc -Wall -Wextra -Werror -I"$bundle" "$root/main.m" "$bundle/libscpp_embedded_smoke_v1.a"   -framework Foundation -framework UIKit -framework WebKit -o "$executable"
+run_for 120 xcrun --sdk iphonesimulator clang -target "$triple" -isysroot "$sysroot" \
+  -fobjc-arc -Wall -Wextra -Werror -I"$sdk" "$root/main.m" "$archive" \
+  -framework Foundation -framework UIKit -framework WebKit \
+  -Xlinker -map -Xlinker "$output/link-map.log" -o "$executable"
+grep -F "$archive(" "$output/link-map.log" > "$output/linked-archive.log"
+run_for 20 xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
+if grep -Eq 'libc\+\+|libstdc\+\+' "$output/libraries.log"; then
+  echo 'Unexpected direct C++ dependency' >&2
+  exit 1
+fi
 run_for 30 codesign --force --sign - "$app"
 if [[ "$state" == Shutdown ]]; then
   run_for 30 xcrun simctl boot "$device"
