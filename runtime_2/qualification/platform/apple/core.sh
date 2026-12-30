@@ -33,4 +33,29 @@ done
 publish_component cooperative "$sdk/publish_cooperative.php" --activate
 publish_component worker_probe "$sdk/publish_worker_probe.php" --activate
 cp "$sdk/runtime_2/module.json" "$work/catalog.json"
+if grep -q $'worker_probe\tpass' results.tsv; then
+  mkdir workers
+  cp "$source_root/compiler/tests/compiler_capabilities/release/workers.phs" workers/main.phs
+  printf '%s\n' '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}' > workers/module.json
+  for mode in debug release; do
+    args=(workers)
+    if [[ "$mode" == release ]]; then args+=(--release); fi
+    if ! product=$("$sdk/scpp" build "${args[@]}" 2>"workers-$mode.log"); then
+      cat "workers-$mode.log"
+      printf 'workers-%s\tfail\n' "$mode" | tee -a results.tsv
+      failed=1
+      continue
+    fi
+    for wait in active sleep; do
+      if SCPP_MT_WAIT="$wait" timeout 20 "$product" > "workers-$mode-$wait.log" 2>&1 &&
+          printf '48|95|59|3' | cmp - "workers-$mode-$wait.log"; then
+        printf 'workers-%s-%s\tpass\n' "$mode" "$wait" | tee -a results.tsv
+      else
+        cat "workers-$mode-$wait.log"
+        printf 'workers-%s-%s\tfail\n' "$mode" "$wait" | tee -a results.tsv
+        failed=1
+      fi
+    done
+  done
+fi
 exit "$failed"
