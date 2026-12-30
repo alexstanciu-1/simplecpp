@@ -63,6 +63,9 @@ def inventory(source, core, work):
     publish('json_reader', '--pull-reader', script='json_document')
     for family in ('utc', 'clock', 'date', 'strtotime'):
         publish('datetime_' + family, '--activate')
+    if records['datetime_clock'] == 0:
+        record('clock_errors', [sys.executable, '-B', Path(__file__).with_name('clock_errors.py').resolve(),
+                                sdk, work / 'clock-tests'], timeout=150)
     if records['datetime_utc'] == 0:
         calendar = work / 'calendar'
         calendar.mkdir()

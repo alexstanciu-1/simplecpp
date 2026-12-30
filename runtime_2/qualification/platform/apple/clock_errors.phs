@@ -1,0 +1,28 @@
+$args = cli_arguments();
+$role = $args[1];
+$prior = 37;
+try {
+    if ($role === "wall") { $prior = dt_now(); }
+    else if ($role === "mono") { $prior = dt_monotonic_ms(); }
+    else if ($role === "sleep") { dt_sleep_ms(2); }
+    else if ($role === "timer") { $prior = async_wait(parent()); }
+    else if ($role === "real") {
+        if (dt_now() <= 0 || dt_monotonic_ms() < 0) { return 1; }
+        dt_sleep_ms(2);
+        echo "ready";
+        return 0;
+    }
+    else { return 2; }
+    return 3;
+} catch (Exception $error) {
+    if ($prior !== 37 || $error->get_file() !== "" || $error->get_line() !== 0) { return 4; }
+    echo $error->get_message(), "|";
+    try { throw $error; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix) { return 5; }
+        if ($failure->native_code === 5 && $failure->status !== SystemStatus::IoError) { return 6; }
+        if ($failure->native_code === 22 && $failure->status !== SystemStatus::InvalidArgument) { return 7; }
+        echo $failure->native_code;
+    }
+    catch (Exception $ordinary) { echo "ordinary"; }
+}
