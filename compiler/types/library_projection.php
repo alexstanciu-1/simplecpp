@@ -307,47 +307,113 @@ final class Library_Projection
 		$closure[$name] = $records[$name];
 	}
 
-	/** Size of a regular GNU archive member, excluding its fixed header and alignment byte. */
+	/** Size of a regular archive member, excluding its fixed header and alignment byte. */
 	private static function member_size(string $header): ?int
 	{
 		$bytes = trim(substr($header, 48, 10));
 		return strlen($header) === 60 && substr($header, 58) === "`\n" && ctype_digit($bytes) ? (int)$bytes : null;
 	}
 
-	/**
-	 * Read only the GNU 32-bit symbol index and the referenced ELF member headers.
+	/** GNU ar stores big-endian offsets followed by the corresponding NUL-terminated symbols.
+	 * @return array<string,int> A repeated symbol has no unambiguous offset.
+	 */
+	private static function gnu_index(string $index): array /** array<string,int> */
+	{
+		$count = unpack('N', $index)[1];
+		if ($count > intdiv(strlen($index) - 4, 5)) throw self::invalid('archive index');
+		$names = explode("\0", substr($index, 4 + $count * 4), $count + 1);
+		if (count($names) !== $count + 1) throw self::invalid('archive index');
+		array_pop($names);
+		$offsets = [];
+		foreach ($names as $i => $name) {
+			$offsets[$name] = isset($offsets[$name]) ? 0 : unpack('N', $index, 4 + $i * 4)[1];
+		}
+		return $offsets;
+	}
+
+	/** The Darwin archive index and object members include their padded names in the payload. */
+	private static function bsd_name(string $header, int $size /** uint64 */): int /** uint64 */
+	{
+		if (!preg_match('~^#1/([0-9]+)$~D', trim(substr($header, 0, 16)), $match)
+			|| (int)$match[1] > $size) throw self::invalid('archive member name');
+		return (int)$match[1];
+	}
+
+	/** Read a little-endian BSD ranlib table from the selected Mach-O archive.
+	 * @return array<string,int>
+	 */
+	private static function bsd_index(string $header, string $index): array /** array<string,int> */
+	{
+		$start = self::bsd_name($header, strlen($index));
+		if (!in_array(rtrim(substr($index, 0, $start), "\0"), ['__.SYMDEF', '__.SYMDEF SORTED'], true)
+			|| $start + 8 > strlen($index)) throw self::invalid('archive index');
+		$bytes = unpack('V', $index, $start)[1];
+		$names = $start + 8 + $bytes;
+		if ($bytes % 8 !== 0 || $names > strlen($index)) throw self::invalid('archive index');
+		$length = unpack('V', $index, $names - 4)[1];
+		if ($length > strlen($index) - $names) throw self::invalid('archive index');
+		$table = substr($index, $names, $length);
+		$offsets = [];
+		for ($i = $start + 4; $i < $names - 4; $i += 8) {
+			[$pos, $member] = array_values(unpack('V2', $index, $i));
+			if ($pos >= $length || ($pos > 0 && $table[$pos - 1] !== "\0")
+				|| ($end = strpos($table, "\0", $pos)) === false) throw self::invalid('archive index');
+			$name = substr($table, $pos, $end - $pos);
+			$offsets[$name] = isset($offsets[$name]) ? 0 : $member;
+		}
+		return $offsets;
+	}
+
+	/** Reject executable images and archive members for a different target. */
+	private static function object(string $header, int $length /** uint64 */, string $format, int $machine /** uint32 */): bool
+	{
+		if (strlen($header) < 20) return false;
+		return match ($format) {
+			'coff' => unpack('v', $header)[1] === $machine && ($sections = unpack('v', $header, 2)[1]) > 0
+				&& 20 + 40 * $sections <= $length && unpack('v', $header, 16)[1] === 0
+				&& !(unpack('v', $header, 18)[1] & 0x2002),
+			'elf' => str_starts_with($header, "\x7fELF\x02\x01") && $length >= 64
+				&& unpack('v', $header, 16)[1] === 1 && unpack('v', $header, 18)[1] === $machine,
+			'macho' => str_starts_with($header, "\xcf\xfa\xed\xfe") && $length >= 32
+				&& unpack('V', $header, 4)[1] === $machine && unpack('V', $header, 12)[1] === 1,
+			default => false,
+		};
+	}
+
+	/** Verify the target archive index and each referenced relocatable object.
 	 * @param string[] $symbols Required archive symbols indexed by export name.
 	 */
 	public static function verify_archive(string $path, array $symbols): void
 	{
 		if ($symbols === []) return;
+		require_once __DIR__ . '/../metadata/sdk_target.php';
+		$object = Sdk_Target::descriptor()['object'];
+		$bsd = $object['format'] === 'macho';
 		$stream = @fopen($path, 'rb');
 		if ($stream === false) throw self::invalid('archive');
 		try {
 			$length = fstat($stream)['size'] ?? 0;
 			$header = fread($stream, 68);
 			$size = self::member_size(substr($header, 8));
-			if (!str_starts_with($header, "!<arch>\n/ ") || $size === null || $size < 4 || $size > $length - 68) {
+			if (!str_starts_with($header, "!<arch>\n" . ($bsd ? '#1/' : '/ ')) || $size === null || $size < 4 || $size > $length - 68) {
 				throw self::invalid('archive index');
 			}
 			$index = fread($stream, $size);
 			if (strlen($index) !== $size) throw self::invalid('archive index');
-			$count = unpack('N', $index)[1];
-			if ($count > intdiv($size - 4, 5)) throw self::invalid('archive index');
-			$names = explode("\0", substr($index, 4 + $count * 4), $count + 1);
-			if (count($names) !== $count + 1) throw self::invalid('archive index');
-			array_pop($names);
-			$positions = array_flip($names);
-			$occurrences = array_count_values($names);
+			$offsets = $bsd ? self::bsd_index(substr($header, 8), $index) : self::gnu_index($index);
 			foreach ($symbols as $name => $symbol) {
-				$entry = 'fn_' . $symbol;
-				if (($occurrences[$entry] ?? 0) !== 1) throw self::invalid("$name archive binding");
-				$offset = unpack('N', $index, 4 + $positions[$entry] * 4)[1];
-				if ($offset < 68 + $size || $offset > $length - 64 || ($offset & 1) !== 0 || fseek($stream, $offset) !== 0) {
+				$entry = ($bsd ? '_fn_' : 'fn_') . $symbol;
+				$offset = $offsets[$entry] ?? 0;
+				if (!$offset) throw self::invalid("$name archive binding");
+				if ($offset < 68 + $size || $offset > $length - 80 || ($offset & 1) !== 0 || fseek($stream, $offset) !== 0) {
 					throw self::invalid("$name archive member");
 				}
-				$member = self::member_size(fread($stream, 60));
-				if ($member === null || $member < 4 || $member > $length - $offset - 60 || fread($stream, 4) !== "\x7fELF") {
+				$record = fread($stream, 60);
+				$member = self::member_size($record);
+				if ($member === null || $member > $length - $offset - 60) throw self::invalid("$name archive member");
+				$skip = $bsd ? self::bsd_name($record, $member) : 0;
+				if ($member - $skip < 20 || ($skip && fseek($stream, $skip, SEEK_CUR) !== 0)
+					|| !self::object(fread($stream, 20), $member - $skip, $object['format'], $object['machine'])) {
 					throw self::invalid("$name archive member");
 				}
 			}
