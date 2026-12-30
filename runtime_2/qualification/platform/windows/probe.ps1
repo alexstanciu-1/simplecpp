@@ -18,11 +18,11 @@ try {
         if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
         if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
     }
-    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c', 'status_check.c') {
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c', 'status_check.c', 'mutation_check.c') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
     }
     $windows = Join-Path $PSScriptRoot '..\..\..\platform\windows'
-    foreach ($file in 'path.h', 'stamp.c', 'file.c') {
+    foreach ($file in 'path.h', 'file_handle.h', 'stamp.c', 'file.c', 'mutation.c') {
         Copy-Item -LiteralPath (Join-Path $windows $file) -Destination $root
     }
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
@@ -65,6 +65,16 @@ try {
     foreach ($object in $files) {
         Invoke-Checked clang @flags -fuse-ld=lld file_check.c $object -o file.exe
         Invoke-Checked .\file.exe
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c mutation.c -o mutation.o
+    $mutations = @('mutation.o')
+    if ($env:SCPP_PROBE_MUTATION_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_MUTATION_OBJECT -Destination "$root\mutation-cross.o"
+        $mutations += 'mutation-cross.o'
+    }
+    foreach ($object in $mutations) {
+        Invoke-Checked clang @flags -fuse-ld=lld mutation_check.c $object -o mutation.exe
+        Invoke-Checked .\mutation.exe
     }
     $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
     Copy-Item -LiteralPath $provider -Destination $root

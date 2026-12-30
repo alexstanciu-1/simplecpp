@@ -551,3 +551,33 @@ supply adjacent license files in this inventory. Obtain version-matched
 notices and review redistribution of all tool components, including the
 VC runtime, before packaging for others. A clean host and Windows 10
 remain unverified. No third-party binary is checked in.
+
+## Windows filesystem mutations
+
+The [adapter](../../../../runtime_2/platform/windows/mutation.c) accepts
+borrowed, terminated UTF-8 paths after the caller rejects interior NUL.
+The symbols `scpp_windows_mkdir`, `scpp_windows_rmdir`,
+`scpp_windows_remove`, `scpp_windows_unlink` and `scpp_windows_touch`
+return i32 from one pointer. The two-pointer calls `scpp_windows_copy`
+and `scpp_windows_rename` take source then destination. Zero means success.
+Native failures retain the Win32 code across cleanup. Directory mismatch
+returns ERROR_DIRECTORY for rmdir and ERROR_ACCESS_DENIED for unlink.
+
+Deletion inspects and marks the same handle for deletion, opening the
+final reparse point itself. A symbolic-link tag distinguishes a directory
+link from a directory. Touch opens or creates without truncation and sets
+only last-write time. Both transfer paths convert before mutation.
+CopyFileW rejects a self-copy and a hard-link alias without damaging bytes.
+MoveFileExW with replacement accepts an identical pathname. On the tested
+NTFS volume a rename onto a different hard-link alias removed the source
+name and kept the bytes at the destination. The filesystem contract
+selects host rename behavior.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/mutation_check.c)
+passed natively and with the WSL object on Windows 11 build 26300.
+Set SCPP_PROBE_MUTATION_OBJECT to its Windows object path in probe.ps1.
+Tests cover Unicode, malformed paths, creation, overwrite, aliases,
+directory touch, unchanged access time and binary contents, actual
+directories rejected by unlink, empty directory removal, nonempty
+directory rejection and stable handle counts. Directory symbolic-link
+mutation remains unverified under the host's current permissions.
