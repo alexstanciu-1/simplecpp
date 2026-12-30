@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# This container is an x86-64 userspace on a native ARM64 runner.
+# This x86-64 consumer runs natively and under emulation on an ARM64 runner.
 set -euo pipefail
 [[ $(uname -m) == x86_64 && ! -e /usr/aarch64-linux-gnu && ! -e /usr/lib/gcc-cross ]]
 sdk='/opt/SDK trial'
@@ -7,6 +7,10 @@ scpp=(env -i PATH= "$sdk/scpp")
 manager=(env -i PATH= "$sdk/host-tools/manage-target")
 target=--target=linux-arm64
 cd /tmp
+for tool in php clang ld.lld ninja aarch64-linux-gnu-gcc; do
+    if command -v "$tool"; then exit 1; fi
+done
+"${scpp[@]}" targets | cmp - <(printf 'linux-x86_64 x86_64-pc-linux-gnu\n')
 cp -r /project service_app
 "${scpp[@]}" new starter
 native=$("${scpp[@]}" build starter --release)

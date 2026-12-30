@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# ARM64 publishes its real providers and runs the final bytes. Only the x64 host tools are emulated.
+# The offline x64 installation runs on both architectures. Final execution is always native ARM64.
 set -euo pipefail
-[[ $(uname -m) == aarch64 ]]
 lane=$(realpath "$(dirname "$0")")
 tools=$(realpath "$lane/../../../platform/linux/tools")
 work=$(realpath "${2:?expected target qualification directory}")
 phase=${1:?expected native or cross}
 cd "$work"
+case "$phase:$(uname -m)" in
+    native:aarch64|cross:aarch64|install:x86_64) ;;
+    *) exit 2 ;;
+esac
 if [[ $phase == native ]]; then
     bash "$tools/package.sh" --wide "$work/arm-native"
     cd arm-native
@@ -33,15 +36,20 @@ PYTHON
         readelf -d "$product" | grep -F 'Shared library: [libcurl.so.4]'
         sha256sum "service-$mode"
     done
+    sha256sum service-debug service-release | tee wide-checksums
+    echo "${NATIVE_X64_WIDE_DIGEST:?}  wide-checksums" | sha256sum --check
+    sha256sum --check wide-checksums
+    echo "Native ARM64 builds match the native x86-64 cross builds"
     exit 0
 fi
-[[ $phase == cross ]]
-python3 -B "$tools/wide_target.py" linux-arm64 arm-native/scpp wide
-tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -czf scpp-linux-arm64-target-wide.tar.gz wide
-sha256sum scpp-linux-arm64-target-wide.tar.gz > wide.sha256
-sha256sum --check wide.sha256
-mkdir transfer
-tar -xzf scpp-linux-arm64-target-wide.tar.gz -C transfer
+if [[ $phase == cross ]]; then
+    python3 -B "$tools/wide_target.py" linux-arm64 arm-native/scpp wide
+    tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -czf scpp-linux-arm64-target-wide.tar.gz wide
+    sha256sum scpp-linux-arm64-target-wide.tar.gz > wide.sha256
+    sha256sum --check wide.sha256
+    mkdir transfer
+    tar -xzf scpp-linux-arm64-target-wide.tar.gz -C transfer
+fi
 # Drop a single service from the receipt without altering the intact files or archive.
 cp -al transfer/wide incomplete
 jq 'del(.application_libraries["libcurl.so.4"])' transfer/wide/target.json > incomplete-receipt
@@ -53,6 +61,7 @@ docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL
     -v "$work/incomplete:/incomplete:ro" -v "$work/linux-arm64:/core:ro" -v "$work/transfer/wide:/wide:ro" -v "$work/products:/products" \
     -v "$lane/target-wide:/project:ro" -v "$lane/target-wide-consume.sh:/consume.sh:ro" \
     --entrypoint /bin/bash scpp-consumer /consume.sh
+if [[ $phase == install ]]; then exit 0; fi
 docker build --platform linux/arm64 -t scpp-arm64-runtime -f "$lane/target-wide-runtime.Dockerfile" "$lane"
 for mode in debug release; do
     file="service-$mode"
