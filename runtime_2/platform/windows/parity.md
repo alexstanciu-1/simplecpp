@@ -152,6 +152,14 @@ twenty Wide library hashes, rejection of changed libraries before a trial
 is published, PowerShell observer syntax, all 28 case
 labels, both source stages, native extraction and installer syntax. It never starts the database or builds an application.
 
+Each WSL launch gets one private permit. Native Python must rename that
+file before starting the requested operation. The driver allows up to two
+retries only while the original permit remains and WSL exits with status 1
+and the single `UtilAcceptVsock` diagnostic `accept4 failed 110`. A delayed
+launch competes for the same permit. Any failure after entry stops the
+replay. Run `python3 -B runtime_2/qualification/platform/windows/check_wsl_launch.py`
+for local fault injection without a Windows launch.
+
 For the approved candidate replay omit `--smoke`. Keep both output
 streams in the local qualification log and preserve the exit status.
 The host needs the private pack producer prerequisites, the local

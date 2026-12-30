@@ -4,7 +4,6 @@ from pathlib import Path
 import selectors
 import socket
 import struct
-import subprocess
 import sys
 import tempfile
 
@@ -12,10 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3] / 'compiler/tests'))
 from database_desktop_native import private_database
-
-
-def win(path):
-    return subprocess.check_output(['wslpath', '-w', Path(path).resolve()], text=True).strip()
+from wsl_launch import launch, win
 
 
 def relay(process, sock):
@@ -80,12 +76,5 @@ if __name__ == '__main__':
     python, sdk, work, *flags = sys.argv[1:]
     with tempfile.TemporaryDirectory(prefix='scpp-db-') as tmp:
         with private_database(Path(tmp), tls=True) as sock:
-            command = [python, '-B', win(HERE / 'parity.py'), win(sdk), win(work), 'mysqli', '--database', *flags]
-            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0) as proc:
-                try:
-                    relay(proc, sock)
-                    if proc.wait(timeout=10):
-                        raise subprocess.CalledProcessError(proc.returncode, command)
-                finally:
-                    if proc.poll() is None:
-                        proc.kill()
+            command = ['--script', win(HERE / 'parity.py'), win(sdk), win(work), 'mysqli', '--database', *flags]
+            launch(python, command, transport=lambda process: relay(process, sock))

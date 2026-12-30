@@ -16,6 +16,7 @@ TOOLS = ROOT / 'runtime_2/platform/windows/tools'
 sys.path.insert(0, str(TOOLS))
 from inventory import check, digest, read
 from guest import frozen_libraries
+from wsl_launch import launch, win
 
 
 def check_frozen_trial():
@@ -74,10 +75,6 @@ def native(notices):
                           shell=shell, windows=sys.getwindowsversion().build)))
 
 
-def win(path):
-    return subprocess.check_output(['wslpath', '-w', path.resolve()], text=True).strip()
-
-
 def linux(path):
     return Path(subprocess.check_output(['wslpath', '-u', path], text=True).strip())
 
@@ -123,8 +120,7 @@ def replay(args):
     directories = (args.vc, args.kit / 'ucrt/x64', args.kit / 'um/x64')
     for profile in ('core', 'wide'):
         frozen_libraries(profile, *directories)
-    python = [args.python, '-B', '-X', 'utf8']
-    host = json.loads(subprocess.check_output([*python, win(Path(__file__)), win(args.notices)]))
+    host = json.loads(launch(args.python, ['--script', win(__file__), win(args.notices)], capture=True))
     print('Windows build', host['windows'], 'verified host pins and', len(host['labels']), 'independent cases')
     print('Wide manifest SHA-256', digest(args.wide))
     with tempfile.TemporaryDirectory(prefix='mp8-', dir=linux(host['temp'])) as name:
@@ -145,18 +141,18 @@ def replay(args):
                 raise ValueError('Use a shorter Windows temporary path for the AF_UNIX fixture')
             # Keep source export and installed artifacts on their respective filesystems.
             archive = shutil.make_archive(str(stage), 'tar', stage)
-            subprocess.run([*python, '-c', 'import shutil,sys;shutil.unpack_archive(sys.argv[1], sys.argv[2])',
-                            win(Path(archive)), win(work / 'stage')], cwd=work, check=True)
-            subprocess.run([linux(host['php']), '-n', '-l', 'stage/install_windows.php'], cwd=work, check=True)
+            launch(args.python, ['--python', '-B', '-X', 'utf8', '-c',
+                                 'import shutil,sys;shutil.unpack_archive(sys.argv[1], sys.argv[2])',
+                                 win(archive), win(work / 'stage')], cwd=work)
+            launch(args.python, [host['php'], '-n', '-l', 'stage/install_windows.php'], cwd=work)
             if args.smoke:
                 continue
 
             def test(script, *argv):
-                subprocess.run([*python, win(HERE / script), *argv], cwd=work, check=True)
+                launch(args.python, ['--script', win(HERE / script), *argv], cwd=work)
 
             option = ['--wide-input=' + win(args.wide)] if wide else []
-            subprocess.run([linux(host['php']), '-n', 'stage/install_windows.php', 'installed', *option],
-                           cwd=work, check=True)
+            launch(args.python, [host['php'], '-n', 'stage/install_windows.php', 'installed', *option], cwd=work)
             test('host_pack.py', 'installed', win(args.notices))
             sdk = work / 'retired'
             print(profile, 'manifest SHA-256', digest(sdk / 'host-tools/manifest.json'))
@@ -183,10 +179,10 @@ def replay(args):
             test('standalone.py', win(sdk), win(root / (profile + ' trial')))
             shutil.rmtree(work)
         if not args.smoke:
+            observer = "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd 'standalone.ps1')))) -TrialRoot $pwd"
             for profile in ('core', 'wide'):
-                subprocess.run([linux(host['shell']), '-NoProfile', '-NonInteractive', '-Command',
-                                "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd 'standalone.ps1')))) -TrialRoot $pwd"],
-                               cwd=root / (profile + ' trial'), check=True)
+                launch(args.python, [host['shell'], '-NoProfile', '-NonInteractive', '-Command', observer],
+                       cwd=root / (profile + ' trial'))
     print('PASS Windows MP-08 orchestration smoke' if args.smoke else 'PASS Windows MP-08 private native replay')
 
 
