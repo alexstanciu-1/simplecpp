@@ -22,5 +22,11 @@
         "filesystem_lock"
       ]
     }
+  },
+  "cpu": "x86-64-v2",
+  "stdio": {
+    "stdin": "stdin",
+    "stdout": "stdout",
+    "stderr": "stderr"
   }
 }

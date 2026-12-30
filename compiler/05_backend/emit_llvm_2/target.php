@@ -236,11 +236,13 @@ final class Llvm2_Target
 	public static function io_standard_streams(): array
 	{
 		$target = self::facts();
-		if ($target['triple'] !== 'x86_64-pc-linux-gnu'
+		$streams = Sdk_Target::descriptor()['stdio'] ?? null;
+		if (!is_array($streams) || array_keys($streams) !== ['stdin', 'stdout', 'stderr']
+			|| !array_all($streams, static fn($symbol) => is_string($symbol) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $symbol))
 			|| array_intersect(self::io_stdio_output_diagnostic(), $target['diagnostics'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 standard stream ABI');
 		}
-		return ['stdin'=>['stdin', 'ptr', 8], 'stdout'=>['stdout', 'ptr', 8], 'stderr'=>['stderr', 'ptr', 8]];
+		return array_map(static fn(string $symbol): array => [$symbol, 'ptr', 8], $streams);
 	}
 
 	/** @return int[] Tagged status codes indexed by diagnostic text. */
@@ -422,7 +424,7 @@ final class Llvm2_Target
 		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
 		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
 		if ($facts !== [
-			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, 62],
+			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, Sdk_Target::descriptor()['object']['machine']],
 		]) throw new \RuntimeException("Incompatible Runtime 2 $label target facts");
 		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $facts['target'],
 			"-print-file-name=$soname"], $directory);

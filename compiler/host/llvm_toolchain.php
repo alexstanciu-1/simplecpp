@@ -36,6 +36,9 @@ final class llvm_toolchain
 		$this->driver = Native_Build::executable($config->cxx);
 		$this->flags = $config->flags;
 		$this->link = $config->link_flags;
+		if ($config->runtime_2 && $config->llvm_executor !== 'threaded') {
+			$this->flags[] = '-march=' . Sdk_Target::descriptor()['cpu'];
+		}
 		if ($gc_sections) $this->link[] = '-Wl,--gc-sections';
 		$linker = null;
 		foreach ($this->link as $i => $option) {

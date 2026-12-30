@@ -10,11 +10,7 @@ case "$(uname -m)" in
 esac
 export SCPP_PHP_EXECUTABLE=${SCPP_PHP_EXECUTABLE:-php}
 sdk="$out/SDK with spaces"
-bash runtime_2/stage.sh "$sdk" "--target=$target"
-"$SCPP_PHP_EXECUTABLE" "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated" --profile=private-boxed-packed-history-proof-v1
-"$SCPP_PHP_EXECUTABLE" "$sdk/publish_text.php"
-"$SCPP_PHP_EXECUTABLE" "$sdk/publish_text_archive.php" "$out/text" -O2
-"$SCPP_PHP_EXECUTABLE" "$sdk/publish_filesystem.php"
+bash runtime_2/stage.sh "$sdk" "--target=$target" --boxed-sdk --cooperative-async --threaded-workers
 mv "$sdk" "$out/moved SDK"
 sdk="$out/moved SDK"
 launcher="$sdk/scpp"
@@ -43,3 +39,4 @@ if "$launcher" doctor > "$out/mismatch.log" 2>&1; then exit 1; fi
 grep -F 'Republish the SDK target' "$out/mismatch.log"
 cp "$out/original.json" "$sdk/compiler/generated/fundamentals.json"
 "$launcher" doctor
+python3 runtime_2/qualification/core_frozen/check.py "$sdk" "$out/core"

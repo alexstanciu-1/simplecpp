@@ -29,6 +29,19 @@ if (($catalog['revision'] ?? null) !== 1 || !is_array($row)
 }
 $base = json_decode(file_get_contents("$metadata/linux-x86_64.json"), true, flags: JSON_THROW_ON_ERROR);
 if ($descriptor['id'] === 'linux-arm64') {
+    // The target packages share Linux service names. Check each selected DSO at link time.
+    foreach (glob("$metadata/*.json") as $file) {
+        $service = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+        if (($service['target'] ?? null) !== $base['triple']) continue;
+        if (isset($service['elf']) && $service['elf'] === [2, 1, 3, 62] && isset($service['soname'])) {
+            $service['elf'][3] = $descriptor['object']['machine'];
+        } elseif (basename($file) !== 'process_shell.json') {
+            throw new RuntimeException('Unexpected Linux service layout ' . basename($file));
+        }
+        $service['target'] = $descriptor['triple'];
+        $serialized = json_encode($service, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+        if (file_put_contents($file, $serialized) !== strlen($serialized)) throw new RuntimeException('Cannot stage Linux service');
+    }
     $base['triple'] = $descriptor['triple'];
     $base['layout'] = 'e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128';
     $bytes = json_encode(array_replace($base, $row), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";

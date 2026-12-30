@@ -22,6 +22,7 @@ final class Sdk_Target
 		$host = $row['host'] ?? null;
 		$object = $row['object'] ?? null;
 		if (($row['revision'] ?? null) !== 1 || !self::identifier($row['id'] ?? null)
+			|| !self::identifier($row['cpu'] ?? null)
 			|| !self::identifier($row['display'] ?? null) || !self::identifier($row['triple'] ?? null)
 			|| !self::identifier($host['family'] ?? null) || !is_array($host['machines'] ?? null)
 			|| !array_is_list($host['machines']) || !$host['machines'] || !array_all($host['machines'], self::identifier(...))
