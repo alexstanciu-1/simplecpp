@@ -17,6 +17,7 @@ on:
       - 'runtime_2/mysqli/**'
       - 'runtime_2/publish_mysqli.php'
       - 'runtime_2/qualification/mobile/iphone/**'
+      - 'runtime_2/qualification/mobile/publish.sh'
 permissions:
   contents: read
 jobs:

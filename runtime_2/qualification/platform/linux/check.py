@@ -87,8 +87,8 @@ def main():
                  "filesystem/stage_abi", "filesystem/pin_abi", "filesystem/lock_abi",
                  "io/abi", "json/boxed_number_abi", "process/current_abi",
                  "process/peak_abi", "process/shell_abi"]
-    witnesses.append("filesystem/snapshot_abi")
-    run(*cc, "-fsyntax-only", *(RUNTIME / (name + ".c") for name in witnesses))
+    witnesses.extend(["filesystem/snapshot_abi", "filesystem/status_abi"])
+    run(*cc, "-DSCPP_JSON_NUMERIC_MASK=2", "-DSCPP_JSON_FREE_RESULT=void", "-fsyntax-only", *(RUNTIME / (name + ".c") for name in witnesses))
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         ir = root / "stamp.ll"
