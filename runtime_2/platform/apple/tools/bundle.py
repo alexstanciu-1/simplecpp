@@ -123,6 +123,11 @@ class Package:
         run('/usr/bin/codesign', '--force', '--sign', '-', '--timestamp=none', dest)
         run('/usr/bin/codesign', '--verify', '--strict', dest)
         rpaths, links = loads(dest)
+        expected = {self.root / item for item in record['edges'].values()}
+        actual = {(dest.parent / link.removeprefix('@loader_path/')).resolve(strict=True)
+                  for link in links if link.startswith('@loader_path/')}
+        if actual != expected:
+            raise SystemExit(f'Changed Mach-O dependency set in {target}: {expected} {actual}')
         if rpaths or any(not system_library(link) and not link.startswith('@loader_path/') for link in links):
             raise SystemExit(f'Unrelocated load command in {target}: {rpaths} {links}')
         record['sha256'] = digest(dest)
@@ -178,6 +183,12 @@ def bundle(sdk, root):
                     identity=identity, entries=package.entries, packages=package.kegs, os=run('sw_vers', '-productVersion'),
                     xcode=run('xcodebuild', '-version'), clang=run(root / 'bin/clang', '--version'),
                     ninja=run(root / 'bin/ninja', '--version'), ar=run(root / 'bin/llvm-ar', '--version'))
+    metadata['aliases'] = {name: '/bin/' + name for name in ('mv', 'rm')}
+    metadata['notices'] = {str(path.relative_to(root)): digest(path)
+                           for path in sorted((root / 'notices').rglob('*')) if path.is_file()}
+    metadata['review'] = dict(redistribution='pending', source_archives_included=False,
+                              missing_notices=sorted(name for name, row in package.kegs.items() if not row['notices']))
+    print('Package review', metadata['review'], flush=True)
     write(root / 'manifest.json', metadata)
     root.chmod(0o755)
     root.rename(sdk / 'host-tools')
