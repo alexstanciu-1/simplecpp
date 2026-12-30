@@ -53,6 +53,13 @@ final class Sdk_Target
 				throw new \RuntimeException('Invalid SDK import library binding');
 			}
 		}
+		$static = $row['static_companions'] ?? [];
+		if (!is_array($static)) throw new \RuntimeException('Invalid SDK static companion table');
+		foreach ($static as $role => $package) {
+			if (!isset($imports[$role]) || !is_string($package) || !preg_match('/^runtime-[a-z][a-z0-9-]*$/D', $package)) {
+				throw new \RuntimeException('Invalid SDK static companion binding');
+			}
+		}
 		$filesystem = $row['services']['filesystem'] ?? [];
 		if (isset($filesystem['status']) || isset($filesystem['open'])) {
 			$status = $filesystem['status'] ?? null;
