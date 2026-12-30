@@ -379,3 +379,60 @@ This used the producer's WSL2 guest and a separate home under the same UID.
 Host development packages were present. The guest did not establish the
 Windows host build. The local APT index lacked the two installed PHP package
 versions. No package or executable left the guest.
+
+## WSL2 Wide archive replay
+
+On the same x64 WSL2 guest, `package.sh --wide` from
+`138ebf66a37826fae0a71276a48322b072f21c2c` produced
+`scpp-linux-x86_64-wide.tar.gz` with SHA-256
+`f760d364ea65516d0e7c74c98432c6997c88f900f86e0c432e4cef39446477c4`.
+The source export contained compiler, runtime, runtime_next, runtime_2 and
+tools. The producer used a private development overlay, retaining the guest's
+GLib runtime files at 2.80.0-6ubuntu3.9. A copy of the dpkg database in a
+disposable root received the three cached WebKit, JavaScriptCore and
+JSON-GLib runtime packages with `dpkg --root` and `--no-triggers --unpack`
+in a mapped-root namespace. DPKG_ADMINDIR selected that database for ownership
+checks. APT supplied the indexed libpcre2-dev 10.42-4ubuntu2.2 package.
+Production required that download. All consumer phases ran offline.
+
+Run the [Wide replay](../../../../runtime_2/qualification/platform/linux/wsl-wide-replay.sh)
+as an ordinary WSL2 user on the base guest without WebKit. Supply a checked
+package directory, a new work path and the extracted Ubuntu runtime payload
+containing `usr/`. The harness uses bubblewrap, user namespaces, OverlayFS,
+jq, pkg-config, readelf, Xvfb, xauth and dbus-run-session.
+
+```bash
+bash runtime_2/qualification/platform/linux/wsl-wide-replay.sh \
+    "$package" "$new_work" "$runtime_payload"
+```
+
+The three namespaces had separate homes, private networks, read-only host
+/usr and /etc, and no checkout. Host PHP 8.5, Ninja and LLVM 18 were masked.
+The launcher received only HOME. The relocated read-only SDK at
+`/opt/Wide SDK` verified its catalog and listed only linux-x86_64.
+Both starter executables matched the Core hashes above and required only
+libc. Building the twelve-module fixture without the overlay failed with
+`Missing qualified Runtime 2 Webview webkit library`.
+
+Adding the 95-package runtime payload read-only let the same project build
+in both modes. The base supplied libgtk-3-0t64 3.24.41-4ubuntu1.3. The
+overlay supplied libglib2.0-0t64 2.80.0-6ubuntu3.10, libwebkit2gtk-4.1-0
+and libjavascriptcoregtk-4.1-0 2.52.6-0ubuntu0.24.04.2, and
+libjson-glib-1.0-0 1.8.0-2build2. GTK, WebKit, JavaScriptCore and JSON-GLib
+development modules and fcgiapp.h were absent. Both Wide ELFs directly
+needed libc and the seven declared GTK, WebKit, JavaScriptCore, JSON-GLib,
+GIO, GObject and GLib libraries. All transitive libraries resolved. The
+manifest also lists libcurl, libfcgi, libm and libmariadb for other uses.
+
+With only the copied products and desktop runtime visible, both starters
+printed the expected line and both desktop processes printed
+`wide selection verified`. Xvfb reported DRI3 warnings. Hardware rendering
+was untested. This establishes private tool use and standalone execution on
+a provisioned desktop. The SDK still relies on the documented system link
+inputs, host libraries, external desktop libraries and their data files.
+No host packages were changed or binaries uploaded.
+
+| Product | SHA-256 |
+| --- | --- |
+| Wide Debug | `98e387bea19d34dfe9c4e279338b14e71b4d7881dccba27f8fd6eaeb62980537` |
+| Wide Release | `2018c128a20335fb107a3e28cedded0e84f7c21cb880aefc58681cf2ffe1ee77` |
