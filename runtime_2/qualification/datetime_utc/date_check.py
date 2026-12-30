@@ -63,8 +63,10 @@ for name, (types, labels, abi) in rows.items():
     assert header['result'] == 'string' and header['abi'] == abi
     assert header['parameters'] == [dict(name=label, mode='readonly_reference', type=kind)
                                     for label, kind in zip(labels, types)]
-assert len(execute(['ar', 't', archive]).splitlines()) == 4
+# Two authored units (date and sampler) plus the three calendar objects.
+assert len(execute(['ar', 't', archive]).splitlines()) == 5
 symbols = execute(['nm', archive])
+assert symbols.count(b' U clock_gettime\n') == 1
 assert b'timelib_unixtime2gmt' in symbols and b'timelib_isoweek_from_date' in symbols
 assert not any(name in symbols for name in (b'timelib_strtotime', b'timelib_builtin_db', b'timelib_parse_tzfile', b'__cxa_'))
 

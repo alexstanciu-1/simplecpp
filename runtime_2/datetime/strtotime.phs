@@ -1,12 +1,11 @@
 namespace datetime;
 
 function strtotime_realtime_seconds(): int {
-    $seconds = 0;
-    $nanos = 0;
-    $status = \datetime_realtime_parts($seconds, $nanos);
+    $sample ClockSample;
+    $status = read_sample($sample, false);
     if ($status === 1) {throw \datetime_strtotime_failure("datetime host clock read failed");}
     if ($status !== 0) {throw \datetime_strtotime_failure("datetime host clock sample is invalid");}
-    return $seconds;
+    return $sample->seconds;
 }
 
 function strtotime_text(const string &$datetime, int $base): result_or_false<int> {

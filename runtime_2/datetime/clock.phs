@@ -12,26 +12,6 @@ function check_clock_status(int $status): void {
 	}
 }
 
-data struct ClockSample {
-	public int $seconds;
-	public int $nanos;
-}
-
-function read_sample(ClockSample &$sample, bool $monotonic): void {
-	$status = 0;
-	if ($monotonic) {
-		$status = \scpp\native\time\read_monotonic($sample);
-	} else {
-		$status = \scpp\native\time\read_realtime($sample);
-	}
-	if ($status !== 0) {
-		check_clock_status(1);
-	}
-	if ($sample->nanos < 0 || $sample->nanos >= 1000000000) {
-		check_clock_status(2);
-	}
-}
-
 // A negative normalized sample has a nonnegative fraction. Round the
 // fraction up on a remainder so the complete duration truncates toward zero.
 function fraction(int $seconds, int $nanos, int $divisor): int {
@@ -44,13 +24,13 @@ function fraction(int $seconds, int $nanos, int $divisor): int {
 
 export function now_unix_seconds(): int {
 	$sample ClockSample;
-	read_sample($sample, false);
+	check_clock_status(read_sample($sample, false));
 	return $sample->seconds;
 }
 
 function millis(bool $monotonic): int {
 	$sample ClockSample;
-	read_sample($sample, $monotonic);
+	check_clock_status(read_sample($sample, $monotonic));
 	$status = 0;
 	$value = \datetime_scale_signed($sample->seconds, 1000, fraction($sample->seconds, $sample->nanos, 1000000), $status);
 	check_clock_status($status);
@@ -67,7 +47,7 @@ export function monotonic_millis(): int {
 
 function ticks(int $units, int $divisor): uint64 {
 	$sample ClockSample;
-	read_sample($sample, true);
+	check_clock_status(read_sample($sample, true));
 	$status = 0;
 	$value = \datetime_scale_unsigned($sample->seconds, $units, fraction($sample->seconds, $sample->nanos, $divisor), $status);
 	check_clock_status($status);
@@ -94,7 +74,7 @@ export function sleep_millis(int $millis): void {
 
 export function microtime(): string {
 	$sample ClockSample;
-	read_sample($sample, false);
+	check_clock_status(read_sample($sample, false));
 	// The normalized sample already holds floored seconds and a nonnegative fraction.
 	$fraction = $sample->nanos / 1000;
 	$text = "0.00000000 ";

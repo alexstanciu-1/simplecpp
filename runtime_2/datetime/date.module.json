@@ -1,5 +1,5 @@
 {
     "name": "runtime-datetime-date",
     "kind": "library",
-    "sources": ["date.phs"]
+    "sources": ["sample.phs", "date.phs"]
 }

@@ -1,6 +1,6 @@
 {
     "name": "runtime-datetime-clock",
     "kind": "library",
-    "sources": ["clock.phs"],
+    "sources": ["sample.phs", "clock.phs"],
     "dependencies": {"runtime-numeric": {"path": "../runtime_2/numeric.module.json"}}
 }

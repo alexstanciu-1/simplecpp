@@ -1,5 +1,5 @@
 {
     "name": "runtime-datetime-strtotime",
     "kind": "library",
-    "sources": ["strtotime.phs"]
+    "sources": ["sample.phs", "strtotime.phs"]
 }

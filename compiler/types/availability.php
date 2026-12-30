@@ -1371,18 +1371,6 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-mktime');
 	}
 
-	/** The local now formatter shares the existing checked realtime host read. */
-	public function bind_runtime_datetime_local_now(): void
-	{
-		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_clock) {
-			throw new \LogicException('Expected an unbound Runtime 2 local-now datetime publisher');
-		}
-		$word = type_int64::instance();
-		$this->runtime_datetime_clock['func:datetime_realtime_parts'] = new runtime_function('datetime_realtime_parts',
-			[$word, $word], $word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock');
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-local-now');
-	}
-
 	/** Grant only the word qualification provider access to its primitive shims. */
 	public function bind_runtime_cooperative_scheduler(): void
 	{
@@ -1428,8 +1416,6 @@ final class type_availability
 		}
 		$word = type_int64::instance();
 		$this->runtime_datetime_clock = [
-			'func:datetime_realtime_parts' => new runtime_function('datetime_realtime_parts', [$word, $word],
-				$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock'),
 			'func:datetime_date_failure' => new runtime_function('datetime_date_failure', [type_string::instance()],
 				type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true),
 			'func:datetime_date_calendar' => new runtime_function('datetime_date_calendar', array_fill(0, 13, $word),
@@ -1447,8 +1433,6 @@ final class type_availability
 		$text = type_string::instance();
 		$word = type_int64::instance();
 		$this->runtime_datetime_clock = [
-			'func:datetime_realtime_parts' => new runtime_function('datetime_realtime_parts', [$word, $word],
-				$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock'),
 			'func:datetime_strtotime_failure' => new runtime_function('datetime_strtotime_failure', [$text],
 				type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true),
 			'func:datetime_strtotime_native' => new runtime_function('datetime_strtotime_native', [$text, $word, $word],

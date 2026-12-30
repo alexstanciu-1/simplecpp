@@ -18,7 +18,7 @@ final class native_abi_function extends runtime_function
 			'WritableBytes' => $output ?? type_uint8::instance()->buffer_type(),
 		}, $plan['inputs']);
 		parent::__construct(substr($plan['key'], 5), $parameters, type_int64::instance(), $plan['symbol'], $headers[0],
-			reference_mask: isset($plan['output']) ? 1 << $plan['output']['parameter'] : 0);
+			reference_mask: isset($plan['output']) ? 1 << $plan['output']['parameter'] : 0, service_name: $plan['service'] ?? null);
 	}
 
 	/** Resolve the concrete owner policy without changing the cached SDK declaration. */
@@ -93,7 +93,7 @@ final class native_abi_package
 	 * @param array<string,int> $offsets
 	 */
 	public static function record_service(string $unit, string $probe, array $selectors, array $binding,
-		string $record, int $size, int $alignment, array $offsets): self
+		string $record, int $size, int $alignment, array $offsets, string $service): self
 	{
 		if (!preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit) || !$selectors
 			|| !is_string($binding[0] ?? null) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $binding[0])
@@ -108,7 +108,7 @@ final class native_abi_package
 				throw new \RuntimeException('Invalid native record selector');
 			}
 			$key = 'func:' . $name;
-			$calls[$key] = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>['WritableRecord'], 'result'=>'i32',
+			$calls[$key] = ['key'=>$key, 'service'=>$service, 'symbol'=>$binding[0], 'inputs'=>['WritableRecord'], 'result'=>'i32',
 				'args'=>[['i32', ['constant'=>$selector]], ['ptr', 'record']], 'release'=>null, 'read'=>null, 'write'=>[],
 				'record'=>['name'=>$record, 'size'=>$size, 'alignment'=>$alignment, 'offsets'=>$offsets],
 				'output'=>['parameter'=>0, 'success'=>'zero']];

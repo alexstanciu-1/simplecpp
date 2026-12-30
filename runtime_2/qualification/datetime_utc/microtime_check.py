@@ -67,7 +67,7 @@ assert b' U clock_gettime\n' in symbols and b'__cxa_' not in symbols
 
 provider = stage/'datetime'
 assert 'ClockSample' not in json.dumps(interface)
-source = provider/'clock.phs'
+source = provider/'sample.phs'
 saved = source.read_text()
 published = catalog.read_bytes()
 try:
@@ -171,6 +171,8 @@ for nanos in (-1, 1_000_000_000):
 assert observe('allocation-failure', -(1 << 63), 123, status=1, stderr=b'allocation_failed\n') == b'previous'
 
 # Observe the SDK-local destination directly when a failing native call wrote both words.
+source = provider/'clock.phs'
+saved = source.read_text()
 try:
     instrumented = saved[:saved.index('export function microtime()')] + """
 export function microtime(): string {
@@ -181,7 +183,10 @@ export function microtime(): string {
     return (string)$sample->seconds . ":" . (string)$sample->nanos;
 }
 """
-    instrumented = instrumented.replace('check_clock_status(1);', 'return;')
+    # Even another unit in the same archive cannot call the native service directly.
+    source.write_text(instrumented.replace('read_sample($sample, false);', r'\scpp\native\time\read_realtime($sample);'))
+    execute([php, stage/'publish_datetime_clock.php', '--activate'], failure=b'Unknown function:')
+    assert catalog.read_bytes() == published
     source.write_text(instrumented)
     assert execute([php, stage/'publish_datetime_clock.php', '--activate']).decode().strip() != generation
     witness = project('native-rollback', 'echo microtime();')

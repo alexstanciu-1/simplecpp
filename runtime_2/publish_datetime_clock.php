@@ -11,6 +11,8 @@ require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
+require_once __DIR__ . '/datetime/sample.php';
+
 try {
 	$argument = $argv[1] ?? '';
 	$activate = $argument === '--activate';
@@ -38,28 +40,17 @@ try {
 		Authored_Roles::runtime_datetime(library_package::load($utc, 'runtime-datetime-utc', $utc_generation, Llvm2_Target::abi()));
 		$output = "$catalog/datetime-clock";
 	}
-	Llvm2_Target::datetime_clock();
-	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-fsyntax-only', __DIR__ . '/datetime/clock_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0) {
-		throw new \RuntimeException("Incompatible Runtime 2 host clock ABI\n" . $probe->stderr);
-	}
+	$sample = datetime_sample_service($clang);
 	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>$clang, 'flags'=>['-O1']]);
 	$facts = Sdk_Target::path();
 	$work = __DIR__ . '/datetime-clock-build';
 	$config->bind_sdk($facts, $output);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $sample, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/datetime/clock.module.json', $work);
 		$session->type_availability->bind_runtime_datetime_clock();
-		$clock = Llvm2_Target::datetime_clock();
-		$session->authorize_native_operations(native_abi_package::record_service('clock.phs', __DIR__ . '/datetime/clock_abi.c',
-			['scpp\\native\\time\\read_realtime'=>$clock['realtime'], 'scpp\\native\\time\\read_monotonic'=>$clock['monotonic']],
-			Llvm2_Target::facts()['external']['datetime_clock_gettime'],
-			'datetime\\ClockSample', $clock['timespec_bytes'], $clock['timespec_alignment'],
-			['seconds'=>$clock['seconds_offset'], 'nanos'=>$clock['nanos_offset']]));
+		$session->authorize_native_operations($sample);
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));

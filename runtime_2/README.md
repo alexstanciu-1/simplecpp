@@ -814,7 +814,12 @@ Projects selecting `datetime` gain `dt_now`, `dt_now_ms`, and the three
 The general names follow the UTC roles' flavor policy. PHP's `time()`
 also binds to the same wall-seconds operation without a `general_api` grant.
 
-The publisher checks the target `clock_gettime` and `timespec` ABI. Each
+The [private sampler](datetime/sample.phs) is compiled into the UTC,
+clock, PHP date and strtotime archives. Each can be published independently.
+The [publisher](datetime/sample.php) checks the selected clock function and
+record against the target C headers. Only the sampler can call the native
+service. A successful read commits both fields together, then Simple C++
+checks nanoseconds before a caller uses the value. Each
 operation samples once and checks conversion to the exact signed or
 unsigned result width. It reports a host read error, invalid host sample
 or duration overflow before publishing a value. An explicit archive path
@@ -824,6 +829,7 @@ archive recovery.
 
 ```bash
 php8.5 publish_datetime_clock.php "$PWD/datetime-clock-archive"
+python3 -B "$repo/runtime_2/qualification/datetime_utc/sample_check.py" "$stage"
 python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_check.py" clock-verification
 python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_catalog_check.py" clock-catalog-verification
 ```
