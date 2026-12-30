@@ -25,7 +25,17 @@ try {
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$companion = Llvm2_Target::system_companion('runtime_mysqli_library', $clang, __DIR__);
-	$host = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$command = [$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror'];
+	if (Sdk_Target::descriptor()['object']['format'] === 'macho') {
+		$lib = dirname($companion);
+		if (basename($lib) === 'mariadb') $lib = dirname($lib);
+		$include = dirname($lib) . '/include';
+		if (!is_file("$include/mariadb/mysql.h") || !is_file("$include/mariadb/errmsg.h")) {
+			throw new \RuntimeException('Missing matching Connector/C headers');
+		}
+		array_push($command, '-I', $include);
+	}
+	$host = Native_Build::execute([...$command,
 		'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', __DIR__ . '/mysqli/lifecycle.c', '-o', '-'], __DIR__);
 	if ($host->exit_code !== 0 || $host->stdout === '') {
 		throw new \RuntimeException("Incompatible Runtime 2 mysqli Connector/C ABI\n" . $host->stderr);
@@ -51,7 +61,7 @@ try {
 	$pin = basename(dirname($report['interface']));
 	$package = library_package::load($prepared, 'runtime-mysqli', $pin, Llvm2_Target::abi());
 	Authored_Roles::runtime_mysqli($package);
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([...$command,
 		__DIR__ . '/mysqli/link_probe.c', $package->artifacts[0], $companion, '-o', "$work/abi"], __DIR__);
 	if ($probe->exit_code !== 0 || Native_Build::execute(["$work/abi"], $work)->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 mysqli Connector/C library\n" . $probe->stderr);
