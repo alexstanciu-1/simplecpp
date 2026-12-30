@@ -845,3 +845,22 @@ exit 259, malformed frames, failed launch, drop and steady handle count
 after warming up the launch paths. The default POSIX process publisher
 also activated with the factored absolute-path check. Windows 10 and
 network-share launches remain unverified.
+
+### Static PCRE2 and installed JSON clients
+
+The [native build](../../../../runtime_2/qualification/platform/windows/pcre2.py)
+takes the official PCRE2 10.50 ZIP and a new private directory from a VS
+x64 prompt. It checks the upstream SHA-256 before extraction and builds
+the 8-bit static JIT engine with clang-cl 22.1.3, x86-64-v2 and /MT.
+Its input directory pairs the archive, generated header and original
+LICENCE.md with their hashes, source identity and build options.
+
+On Windows 11 build 26300 the SDK based on 4035e951 with this change passed
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --pcre2-input=PATH/input.json`.
+The [replay](../../../../runtime_2/qualification/platform/windows/regex_json.py)
+checked installed archive and license bytes and origin, rejected a modified
+header without changing publication, and ran the shared callback table in
+Debug and Release without a PCRE2 DLL import. The ordinary JSON document,
+pull reader composition and structural coexistence clients also passed in
+both profiles. The source, build products and scratch receipt stay outside
+the repository. Windows 10 and a release package remain unverified.

@@ -11,13 +11,13 @@ final class Regex_Engine_Input
 	public const string RECEIPT = 'pcre2-notice.json';
 
 	private function __construct(public private(set) string $archive, private ?string $notice = null,
-		private ?string $origin = null)
+		private ?string $origin = null, public private(set) ?string $header = null)
 	{
 	}
 
 	public static function explicit(string $path): self
 	{
-		$source = str_starts_with($path, '/') ? realpath($path) : false;
+		$source = Host_Path::is_absolute($path) ? realpath($path) : false;
 		$contents = $source && is_file($source) ? @file_get_contents($source) : false;
 		if ($contents === false) throw new \RuntimeException('Expected an absolute PCRE2 input receipt path');
 		$input = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
@@ -26,20 +26,21 @@ final class Regex_Engine_Input
 		$root = dirname($source);
 		$archive = self::pinned_file($root, $input['archive'] ?? null, 'archive');
 		$notice = self::pinned_file($root, $input['notice'] ?? null, 'notice');
-		return new self($archive, $notice, $origin);
+		$header = isset($input['header']) ? self::pinned_file($root, $input['header'], 'header') : null;
+		return new self($archive, $notice, $origin, $header);
 	}
 
 	private static function pinned_file(string $root, mixed $entry, string $kind): string
 	{
 		$name = $entry['path'] ?? null;
 		$pin = $entry['sha256'] ?? null;
-		if (!is_string($name) || $name === '' || str_starts_with($name, '/') || str_contains($name, "\0")
+		if (!is_string($name) || $name === '' || Host_Path::is_absolute($name) || str_contains($name, "\0")
 			|| !is_string($pin) || !preg_match('/^[0-9a-f]{64}$/D', $pin)) {
 			throw new \RuntimeException("Expected pinned PCRE2 $kind path and SHA-256");
 		}
 		$prefix = rtrim($root, '/') . '/';
 		$path = realpath($prefix . $name);
-		$contents = $path && str_starts_with($path, $prefix) && is_file($path) ? @file_get_contents($path) : false;
+		$contents = $path && Host_Path::contains_file($root, $path) && is_file($path) ? @file_get_contents($path) : false;
 		if ($contents === false || $contents === '' || hash('sha256', $contents) !== $pin) {
 			throw new \RuntimeException("PCRE2 $kind does not match the input receipt");
 		}
