@@ -1400,26 +1400,19 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-cooperative-scheduler-probe');
 	}
 
-	/** Admit checked Linux clock reads only while publishing the private clock archive. */
+	/** Admit checked clock conversions only while publishing the private clock archive. */
 	public function bind_runtime_datetime_clock(): void
 	{
 		if ($this->library !== 'runtime-datetime-clock' || !$this->allows('runtime-numeric') || $this->runtime_datetime_clock) {
 			throw new \LogicException('Expected an unbound Runtime 2 datetime clock publisher');
 		}
 		$word = type_int64::instance();
-		$operations = [
-			'now_unix_seconds' => $word,
-			'now_unix_millis' => $word,
-			'monotonic_millis' => $word,
-			'monotonic_micros' => type_uint64::instance(),
-			'monotonic_nanos' => type_uint64::instance(),
-		];
 		$bindings = ['func:datetime_clock_failure' => new runtime_function('datetime_clock_failure', [type_string::instance()],
 			type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true)];
-		foreach ($operations as $operation => $type) {
-			$name = 'datetime_clock_' . $operation;
-			$bindings['func:' . $name] = new runtime_function($name, [$word], $type, 'datetime.clock.' . $operation, '',
-				reference_mask: 1, service_name: 'datetime-clock');
+		foreach (['signed'=>$word, 'unsigned'=>type_uint64::instance()] as $kind => $type) {
+			$name = 'datetime_scale_' . $kind;
+			$bindings['func:' . $name] = new runtime_function($name, [$word, $word, $word, $word], $type,
+				'datetime.scale.' . $kind, '', reference_mask: 8, service_name: 'datetime-clock');
 		}
 		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], type_bool::instance(),
 			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');

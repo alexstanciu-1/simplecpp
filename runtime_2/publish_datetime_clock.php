@@ -56,7 +56,8 @@ try {
 		$session->type_availability->bind_runtime_datetime_clock();
 		$clock = Llvm2_Target::datetime_clock();
 		$session->authorize_native_operations(native_abi_package::record_service('clock.phs', __DIR__ . '/datetime/clock_abi.c',
-			'scpp\\native\\time\\read_realtime', Llvm2_Target::facts()['external']['datetime_clock_gettime'], $clock['realtime'],
+			['scpp\\native\\time\\read_realtime'=>$clock['realtime'], 'scpp\\native\\time\\read_monotonic'=>$clock['monotonic']],
+			Llvm2_Target::facts()['external']['datetime_clock_gettime'],
 			'datetime\\ClockSample', $clock['timespec_bytes'], $clock['timespec_alignment'],
 			['seconds'=>$clock['seconds_offset'], 'nanos'=>$clock['nanos_offset']]));
 		return $libraries->publish($session, $work, $output);

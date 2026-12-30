@@ -12,39 +12,74 @@ function check_clock_status(int $status): void {
 	}
 }
 
-export function now_unix_seconds(): int {
+data struct ClockSample {
+	public int $seconds;
+	public int $nanos;
+}
+
+function read_sample(ClockSample &$sample, bool $monotonic): void {
 	$status = 0;
-	$value = \datetime_clock_now_unix_seconds($status);
+	if ($monotonic) {
+		$status = \scpp\native\time\read_monotonic($sample);
+	} else {
+		$status = \scpp\native\time\read_realtime($sample);
+	}
+	if ($status !== 0) {
+		check_clock_status(1);
+	}
+	if ($sample->nanos < 0 || $sample->nanos >= 1000000000) {
+		check_clock_status(2);
+	}
+}
+
+// A negative normalized sample has a nonnegative fraction. Round the
+// fraction up on a remainder so the complete duration truncates toward zero.
+function fraction(int $seconds, int $nanos, int $divisor): int {
+	$value = $nanos / $divisor;
+	if ($seconds < 0 && $nanos % $divisor !== 0) {
+		++$value;
+	}
+	return $value;
+}
+
+export function now_unix_seconds(): int {
+	$sample ClockSample;
+	read_sample($sample, false);
+	return $sample->seconds;
+}
+
+function millis(bool $monotonic): int {
+	$sample ClockSample;
+	read_sample($sample, $monotonic);
+	$status = 0;
+	$value = \datetime_scale_signed($sample->seconds, 1000, fraction($sample->seconds, $sample->nanos, 1000000), $status);
 	check_clock_status($status);
 	return $value;
 }
 
 export function now_unix_millis(): int {
-	$status = 0;
-	$value = \datetime_clock_now_unix_millis($status);
-	check_clock_status($status);
-	return $value;
+	return millis(false);
 }
 
 export function monotonic_millis(): int {
+	return millis(true);
+}
+
+function ticks(int $units, int $divisor): uint64 {
+	$sample ClockSample;
+	read_sample($sample, true);
 	$status = 0;
-	$value = \datetime_clock_monotonic_millis($status);
+	$value = \datetime_scale_unsigned($sample->seconds, $units, fraction($sample->seconds, $sample->nanos, $divisor), $status);
 	check_clock_status($status);
 	return $value;
 }
 
 export function monotonic_micros(): uint64 {
-	$status = 0;
-	$value = \datetime_clock_monotonic_micros($status);
-	check_clock_status($status);
-	return $value;
+	return ticks(1000000, 1000);
 }
 
 export function monotonic_nanos(): uint64 {
-	$status = 0;
-	$value = \datetime_clock_monotonic_nanos($status);
-	check_clock_status($status);
-	return $value;
+	return ticks(1000000000, 1);
 }
 
 export function sleep_millis(int $millis): void {
@@ -57,19 +92,9 @@ export function sleep_millis(int $millis): void {
 	}
 }
 
-data struct ClockSample {
-	public int $seconds;
-	public int $nanos;
-}
-
 export function microtime(): string {
 	$sample ClockSample;
-	if (\scpp\native\time\read_realtime($sample) !== 0) {
-		check_clock_status(1);
-	}
-	if ($sample->nanos < 0 || $sample->nanos >= 1000000000) {
-		check_clock_status(2);
-	}
+	read_sample($sample, false);
 	// The normalized sample already holds floored seconds and a nonnegative fraction.
 	$fraction = $sample->nanos / 1000;
 	$text = "0.00000000 ";

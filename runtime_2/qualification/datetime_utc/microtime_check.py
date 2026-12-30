@@ -172,8 +172,16 @@ assert observe('allocation-failure', -(1 << 63), 123, status=1, stderr=b'allocat
 
 # Observe the SDK-local destination directly when a failing native call wrote both words.
 try:
-    instrumented = saved.replace('$sample ClockSample;', '$sample ClockSample; $sample->seconds = 17; $sample->nanos = 19;')
-    instrumented = instrumented.replace('check_clock_status(1);', 'return (string)$sample->seconds . ":" . (string)$sample->nanos;')
+    instrumented = saved[:saved.index('export function microtime()')] + """
+export function microtime(): string {
+    $sample ClockSample;
+    $sample->seconds = 17;
+    $sample->nanos = 19;
+    read_sample($sample, false);
+    return (string)$sample->seconds . ":" . (string)$sample->nanos;
+}
+"""
+    instrumented = instrumented.replace('check_clock_status(1);', 'return;')
     source.write_text(instrumented)
     assert execute([php, stage/'publish_datetime_clock.php', '--activate']).decode().strip() != generation
     witness = project('native-rollback', 'echo microtime();')

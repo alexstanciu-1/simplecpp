@@ -89,23 +89,31 @@ final class native_abi_package
 
 	/** A qualified C selector and a dense record of signed words. Commit only on zero status.
 	 * @param array{string,string,string[]} $binding
+	 * @param array<string,int> $selectors
 	 * @param array<string,int> $offsets
 	 */
-	public static function record_service(string $unit, string $probe, string $name, array $binding, int $selector,
+	public static function record_service(string $unit, string $probe, array $selectors, array $binding,
 		string $record, int $size, int $alignment, array $offsets): self
 	{
-		if (!preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit) || !str_starts_with($name, 'scpp\\native\\')
+		if (!preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit) || !$selectors
 			|| !is_string($binding[0] ?? null) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $binding[0])
-			|| $binding !== [$binding[0], 'i32', ['i32', 'ptr']] || $selector < -2147483648 || $selector > 2147483647
+			|| $binding !== [$binding[0], 'i32', ['i32', 'ptr']]
 			|| !$offsets || $alignment !== 8 || $size !== 8 * count($offsets) || array_values($offsets) !== range(0, $size - 8, 8)) {
 			throw new \RuntimeException('Invalid native record service');
 		}
-		$key = 'func:' . $name;
-		$call = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>['WritableRecord'], 'result'=>'i32',
-			'args'=>[['i32', ['constant'=>$selector]], ['ptr', 'record']], 'release'=>null, 'read'=>null, 'write'=>[],
-			'record'=>['name'=>$record, 'size'=>$size, 'alignment'=>$alignment, 'offsets'=>$offsets],
-			'output'=>['parameter'=>0, 'success'=>'zero']];
-		return self::embedded(['units'=>[$unit], 'headers'=>[basename($probe)], 'calls'=>[$key=>$call]], [$probe]);
+		$calls = [];
+		foreach ($selectors as $name => $selector) {
+			if (!is_string($name) || !str_starts_with($name, 'scpp\\native\\') || !is_int($selector)
+				|| $selector < -2147483648 || $selector > 2147483647) {
+				throw new \RuntimeException('Invalid native record selector');
+			}
+			$key = 'func:' . $name;
+			$calls[$key] = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>['WritableRecord'], 'result'=>'i32',
+				'args'=>[['i32', ['constant'=>$selector]], ['ptr', 'record']], 'release'=>null, 'read'=>null, 'write'=>[],
+				'record'=>['name'=>$record, 'size'=>$size, 'alignment'=>$alignment, 'offsets'=>$offsets],
+				'output'=>['parameter'=>0, 'success'=>'zero']];
+		}
+		return self::embedded(['units'=>[$unit], 'headers'=>[basename($probe)], 'calls'=>$calls], [$probe]);
 	}
 
 	/** Load signed-word observations with an optional call-scoped writable suffix. */
