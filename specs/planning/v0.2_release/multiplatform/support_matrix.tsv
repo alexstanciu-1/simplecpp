@@ -90,3 +90,11 @@ linux-arm64	native	all twelve Wide providers	installed Debug and Release, real l
 windows11-x86_64	native	relocated Wide after shared installer	original, boxed, selector rollback, detached client and standalone execution passed	9016bcd8 Windows build 26300
 wsl2-x86_64	native	opaque stream ownership	seven rejected edits and publication recovery	04751344
 linux-x86_64	native	installed public stream operations	lifecycle, bytes, lines, position, CSV, standard streams and detached stdout passed in both modes	04751344 dev002
+windows11-x86_64	native	representative Wide module clients	all twelve in Debug and Release including Windows Connector/C against private WSL MariaDB	2fe9e2a4 plus installer and lock changes, eda22384 harness, build 26300
+macos-arm64	native	isolated package consumer	Debug and Release, 44 notices, clock and selector recovery passed on producer host	fccf51db with b546cf09 CI 52776337442
+macos-arm64	ios-arm64-simulator	restored iPhone pair	Simulator execution and separate unsigned device link passed	fccf51db with b546cf09 CI 52776337442
+macos-arm64	android	offline installer	three NDK doctors and JNI links, upgrade and rollback passed	fccf51db with b546cf09 CI 52776337442
+linux-x86_64	android-x86_64	offline installed clients	Core API 33 and 35 and Wide API 35 passed	f44b1dc3 CI 52776992828
+wsl2-x86_64	native	standard streams	ten rejected handle edits, catalog recovery and matching publication generation	1847fc13
+wsl2-x86_64	native	cooperative CPU selection	ten unchanged Core outcomes passed in both modes	0953441b
+linux-x86_64	native	installed public stream operations	borrowed standard streams and owned file clients passed both modes	0953441b dev002

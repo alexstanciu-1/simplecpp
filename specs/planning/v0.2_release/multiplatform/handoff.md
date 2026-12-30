@@ -606,3 +606,24 @@ streams and detached stdout. Generation
 `67307f70d265192ad4b075268f3a554b23942ce1c14f4b10a94b6202c1709d24`
 matched the WSL2 publication. The replay uses the serial I/O fixture
 driver. It is separate from the complete 24-job Linux release suite.
+
+## Standard streams and desktop packages
+
+1847fc13 binds standard input, output and error directly to the private
+StreamState owner. WSL2 rejected ten invalid bindings and restored the
+unchanged catalog. At 0953441b the dev002 public I/O replay passed both
+modes with the same generation as WSL2,
+`9ce1edaa0d1ead029e47b90ba6030dab4b64f5428db652b28b747fe1367426a5`.
+The WSL2 Core replay matched all ten outcomes per mode after 6756c61b
+applied the target CPU flags to the cooperative adapter.
+
+The [Windows Wide clients](../../../../runtime_2/platform/windows/parity.md)
+cover all twelve modules with representative Debug and Release cases.
+The database client ran on Windows against a temporary WSL server.
+The [Apple package run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52776337442)
+qualified an isolated consumer on the producer Mac, iPhone Simulator,
+unsigned device linking and Android package transactions. Keep the
+separate clean-host and redistribution reviews open. The
+[Linux Android replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52776992828)
+passed all three emulator jobs. These are development results on distinct
+revisions. MP-08 still needs a frozen candidate.
