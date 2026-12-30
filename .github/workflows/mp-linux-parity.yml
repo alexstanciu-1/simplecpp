@@ -3,7 +3,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: [codex/v02-linux-parity]
+    branches: [codex/v02-linux-parity, codex/v02-mp-parity-check]
     paths:
       - '.github/workflows/mp-linux-parity.yml'
       - 'runtime_2/qualification/platform/linux/parity.py'
