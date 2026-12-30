@@ -150,3 +150,25 @@ and all three curl sources. The remaining diagnostics include missing
 third-party headers as well as incompatible declarations and constants.
 Darwin lock contention yielded 35, compared with 11 in the local Linux
 control. The authored lock path currently branches on 11.
+
+## Darwin IR driver qualification
+
+The isolated [driver check](../../../../runtime_2/qualification/platform/apple/driver.php)
+exercises [Llvm_Macho](../../../../compiler/host/llvm_macho.php). The caller
+supplies the absolute LLVM 18 clang path and a trusted ABI pin. The plan
+uses xcrun to select the macOS sysroot and linker. Add
+`--no-default-config` and the selected optimization to the compile flags.
+Keep `--ld-path` and optional `-Wl,-dead_strip` on the link invocation.
+The Clang dry run must select ARM64 macOS 15, the Apple M1 baseline,
+the chosen Xcode sysroot and linker, and system C startup.
+
+The object key includes the normalized compiler job, driver, compiler,
+selected LLVM dylibs, SDK settings, target, layout, ABI and compile flags.
+The link qualification also covers the normalized link job, linker,
+libSystem stub and selected static archives. Preserve the separate
+application input digests in the ordinary link planner. Program and object
+validation rejects symlinks, fat files, alternate CPU subtypes, incorrect
+file types and mismatched platform or deployment records. Local negative
+checks on a Clang 18 object included truncation, changed deployment floor,
+iOS platform, zero command size, changed CPU subtype and inflated command
+count. The two real iOS objects were also rejected.
