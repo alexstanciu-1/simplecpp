@@ -205,3 +205,31 @@ preserved both output words on missing and dangling paths. The selected
 16-bit mode field requires a width-aware load for future predicates.
 The qualification uses C strings supplied by its test harness. The authored
 lookup owns string lifetime and embedded NUL rejection.
+
+## MP-03 ordinary staged SDK
+
+[Native starter job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52747681496/job/163256444881)
+at `8c815725a67a3b4af57df69bb00a6c53428b75d5` consumed unmodified joined
+`11adb9390846ce807dea232d99c95fddeed3c10b` in a second checkout. The
+joined SDK supplied the split driver and defined both error cleanup
+identities. The previous Debug link failure was resolved.
+
+The [staging replay](../../../../runtime_2/qualification/platform/apple/sdk.sh)
+used macOS 15.8.3 ARM64, Xcode 16.4, PHP 8.5.14, Homebrew LLVM 18.1.8
+and GNU coreutils 9.12. Run it with the joined checkout root and a fresh
+work path, with GNU coreutils and llvm@18 installed through Homebrew.
+It stages `--target=macos-arm64`, publishes metadata, text and the optimized
+text archive, and moves the SDK to a directory with a space in its name.
+
+- Targets, doctor, new and check succeeded through the staged scpp launcher.
+  Debug and Release each built, ran and tested the starter. Direct native
+  execution under an empty environment with only a system PATH also produced
+  the exact expected bytes. Both binaries were thin ARM64 Mach-O, minimum
+  macOS 15.0, SDK 15.5, with only libSystem as a direct dependency.
+- A syntax error preserved each prior executable digest and output. A valid
+  edit rebuilt and ran successfully. Clean retired the generated programs
+  and compiler directories and preserved unrelated files.
+- [Staging receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52747681496/artifacts/18239443149)
+  include the toolchain log, launch output, Mach-O records and dylib lists.
+  This covers the ordinary scalar and text starter. Full Core, Wide, bundled
+  host tools and clean-machine distribution still require qualification.
