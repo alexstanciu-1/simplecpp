@@ -6,6 +6,17 @@ namespace scpp\compiler;
 /** Select the installed SDK's physical facts independently of the current application. */
 final class Sdk_Target
 {
+	private static ?string $sysroot = null;
+
+	/** The trusted SDK launcher may relocate the descriptor's absolute target paths once. */
+	public static function select_sysroot(string $root): void
+	{
+		if (self::$sysroot !== null || self::native() || !self::buildable() || !is_dir($root) || realpath($root) !== $root) {
+			throw new \RuntimeException('Expected a fresh installed cross sysroot');
+		}
+		self::$sysroot = $root;
+	}
+
 	/** @return array<string,mixed> */
 	public static function descriptor(): array
 	{
@@ -186,7 +197,17 @@ final class Sdk_Target
 		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');
 		$cross = $target['cross'];
 		foreach (['sysroot', 'gcc_toolchain', 'headers'] as $name) {
-			if (!is_string($cross[$name] ?? null) || !str_starts_with($cross[$name], '/') || !is_dir($cross[$name])) {
+			if (!$headers && $name === 'headers') continue;
+			$path = $cross[$name] ?? null;
+			if (!is_string($path) || !str_starts_with($path, '/')) {
+				throw new \RuntimeException("Invalid SDK cross toolchain directory for $name");
+			}
+			if (self::$sysroot !== null) {
+				$path = self::$sysroot . rtrim($path, '/');
+				if (realpath($path) !== $path) throw new \RuntimeException("Invalid packaged toolchain directory for $name");
+			}
+			$cross[$name] = $path;
+			if (!is_dir($path)) {
 				throw new \RuntimeException("Missing SDK cross toolchain directory for $name");
 			}
 		}

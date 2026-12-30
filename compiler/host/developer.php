@@ -31,7 +31,7 @@ HELP;
 	{
 		if (!$args || $args === ['--help'] || $args === ['help']) {
 			echo self::HELP, "\n";
-			if ($runtime_2) echo "  scpp targets\n  scpp doctor\n  --target=ID selects an installed target for check, build, run or test.\n";
+			if ($runtime_2) echo "  scpp targets\n  scpp doctor\n  --target=ID selects an installed target for check, build, run, test, clean or doctor.\n";
 			return 0;
 		}
 		if ($args === ['--version'] || $args === ['version']) {
@@ -54,7 +54,7 @@ HELP;
 				}
 				$args = array_values($args);
 				if ($selected !== null && ($selected !== Sdk_Target::descriptor()['id']
-					|| !in_array($args[0] ?? null, ['check', 'build', 'run', 'test', 'doctor'], true))) {
+					|| !in_array($args[0] ?? null, ['check', 'build', 'run', 'test', 'clean', 'doctor'], true))) {
 					throw new \RuntimeException('Expected an installed SDK target and a supported command. See scpp targets.');
 				}
 				if (!$tail && ($args === ['targets'] || $args === ['doctor'])) {
@@ -172,8 +172,8 @@ HELP;
 				$root = self::project($path);
 			}
 			if ($command === 'clean') {
-				self::clean($root);
-				if (!is_link("$root/tests") && is_file("$root/tests/module.json")) self::clean("$root/tests");
+				self::clean($root, $runtime_2);
+				if (!is_link("$root/tests") && is_file("$root/tests/module.json")) self::clean("$root/tests", $runtime_2);
 				return 0;
 			}
 			if ($command === 'test') {
@@ -243,10 +243,17 @@ HELP;
 		if (!@rmdir($path)) throw new \RuntimeException("Cannot remove $path");
 	}
 
-	/** Keep foreign build products and unmanaged caches untouched. */
-	private static function clean(string $root): void
+	/** Keep native paths stable while isolating each cross target's cache and output. */
+	private static function output_profile(string $mode, bool $runtime_2): string
 	{
-		foreach (['debug', 'release'] as $profile) {
+		return $runtime_2 && !Sdk_Target::native() ? $mode . '-' . Sdk_Target::descriptor()['id'] : $mode;
+	}
+
+	/** Keep foreign build products and unmanaged caches untouched. */
+	private static function clean(string $root, bool $runtime_2): void
+	{
+		foreach (['debug', 'release'] as $mode) {
+			$profile = self::output_profile($mode, $runtime_2);
 			$work = "$root/.scpp/$profile/compiler";
 			if (is_link("$root/.scpp") || is_link(dirname($work)) || is_link($work) || is_link("$work/.scpp-owned") || !is_file("$work/.scpp-owned")) continue;
 			$path = "$root/build/$profile/" . basename($root);
@@ -292,7 +299,7 @@ HELP;
 	}
 
 	/** Bind the installed target, isolate profile state and expose the successful native generation. */
-	private static function compile(string $root, string $profile, bool $check, bool $runtime_2): ?string
+	private static function compile(string $root, string $mode, bool $check, bool $runtime_2): ?string
 	{
 		$compiler = dirname(__DIR__);
 		if ($runtime_2 && (!is_readable("$compiler/generated/types/registry.php")
@@ -302,15 +309,16 @@ HELP;
 		require_once "$compiler/boot.php";
 		require_once __DIR__ . '/program.php';
 		require_once __DIR__ . '/native_build.php';
-		$flags = $profile === 'debug' ? ['-O0', '-g'] : ['-O2'];
+		$flags = $mode === 'debug' ? ['-O0', '-g'] : ['-O2'];
 		if ($runtime_2) {
-			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>$flags, 'runtime_text_archive'=>$profile === 'release'],
+			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>$flags, 'runtime_text_archive'=>$mode === 'release'],
 				default_collections: true);
 			$facts = Sdk_Target::path();
 		} else {
 			$config = Native_Build::consumer(['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++', ...$flags]]);
 			$facts = $config->sdk . '/native-layout/facts.json';
 		}
+		$profile = self::output_profile($mode, $runtime_2);
 		$cache = "$root/.scpp/$profile";
 		self::directory("$root/.scpp");
 		self::directory($cache);
