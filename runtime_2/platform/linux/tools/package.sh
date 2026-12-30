@@ -50,7 +50,6 @@ bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target" "${options[@]}"
 if $cross; then
     mkdir "$sdk/targets"
     bash "$source_root/runtime_2/stage.sh" "$sdk/targets/linux-arm64" --target=linux-arm64 "${options[@]}" --threaded-workers
-    profile+=-arm64
 fi
 python3 -B "$tools/bundle.py" "$sdk"
 # Published data must also work for a user other than the producer.
@@ -58,13 +57,18 @@ find "$sdk" -type d -exec chmod 0755 {} +
 find "$sdk" -type f ! -perm /111 -exec chmod 0644 {} +
 find "$sdk" -type f -perm /111 -exec chmod 0755 {} +
 env -i PATH= "$sdk/scpp" doctor | grep -F "Clang $sdk/host-tools/bin/clang"
-if $cross; then env -i PATH= "$sdk/scpp" doctor --target=linux-arm64; fi
 mkdir "$work/output"
+if $cross; then
+    mv "$sdk/targets/linux-arm64" "$work/"
+    tar --anchored --no-wildcards-match-slash --exclude='linux-arm64/*-build' \
+        --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$work" \
+        -czf "$work/output/scpp-linux-arm64-target-core.tar.gz" linux-arm64
+fi
 archive="scpp-$target-$profile.tar.gz"
 # Provider build directories contain unpublished ABI probes, object files and compiler caches.
 tar --anchored --no-wildcards-match-slash --exclude='scpp/*-build' --exclude='scpp/targets/linux-arm64/*-build' \
     --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$work" -czf "$work/output/$archive" scpp
 cp "$sdk/host-tools/"{packages.txt,manifest.json} "$work/output/"
-(cd "$work/output" && sha256sum "$archive" packages.txt manifest.json > SHA256SUMS)
+(cd "$work/output" && sha256sum ./*.tar.gz packages.txt manifest.json > SHA256SUMS)
 mv -Tn -- "$work/output" "$destination"
 [[ ! -e $work/output ]]
