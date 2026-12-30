@@ -40,7 +40,7 @@ try {
 	$clang = Native_Build::executable('clang');
 	$date_ir = [];
 	foreach (['utc' => 'timelib/utc.cpp', 'dow' => 'timelib/dow.cpp', 'projection' => 'date_calendar.c'] as $name => $source) {
-		$build = Native_Build::execute([$clang, "--target=$target", '-x', 'c', '-std=c17', '-O1', '-fvisibility=hidden',
+		$build = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-x', 'c', '-std=c17', '-O1', '-fvisibility=hidden',
 			'-Wall', '-Wextra', '-Werror', '-S', '-emit-llvm', $source, '-o', '-'], __DIR__ . '/datetime');
 		if ($build->exit_code !== 0 || $build->stdout === '') {
 			throw new \RuntimeException("Cannot compile private Runtime 2 date support\n" . $build->stderr);
