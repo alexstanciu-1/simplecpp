@@ -1,6 +1,7 @@
 /* Private Darwin operations compiled into the existing managed process object. */
 #include <crt_externs.h>
 #include <mach/mach.h>
+#include <libproc.h>
 #include <sys/resource.h>
 
 _Static_assert(SIGKILL == 9 && SIGSTOP == 17 && SIGCHLD == 20, "Darwin signals");
@@ -46,4 +47,19 @@ static int open_channel(int pair[2]) {
 static int open_report(int report[2]) {
     if (pipe(report) != 0) return errno;
     return prepare_pair(report, 0);
+}
+
+/* XNU can return EPERM when the only group member is a zombie. Confirm that
+ * the leader remains waitable and the group has no other member. */
+static int isolated_zombie(pid_t leader) {
+    siginfo_t info = {0};
+    int status;
+    do {
+        status = waitid(P_PID, (id_t)leader, &info, WEXITED | WNOHANG | WNOWAIT);
+    } while (status < 0 && errno == EINTR);
+    if (status != 0 || info.si_pid != leader) return 0;
+    pid_t members[2];
+    errno = 0;
+    const int count = proc_listpgrppids(leader, members, sizeof(members));
+    return (count == 0 && !errno) || (count == 1 && members[0] == leader);
 }

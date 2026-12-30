@@ -315,7 +315,11 @@ int64_t scpp_child_observe(struct scpp_process_child *child, int64_t block) {
 
 int64_t scpp_child_signal(struct scpp_process_child *child) {
     if (child->pid < 0 || kill(-child->pid, SIGKILL) == 0 || errno == ESRCH) return 0;
-    return errno;
+    const int error = errno;
+#if defined(__APPLE__)
+    if (error == EPERM && isolated_zombie(child->pid)) return 0;
+#endif
+    return error;
 }
 
 int64_t scpp_child_reap(struct scpp_process_child *child, int64_t block, int64_t *exit_code, int64_t *signal) {
