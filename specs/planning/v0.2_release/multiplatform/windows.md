@@ -916,3 +916,30 @@ curl replay also passed after factoring companion receipt handling.
 No database server or live query was tested. Redistribution still needs
 review of Connector/C, bundled dependencies, notices and corresponding
 source. The private SDK probe does not establish release readiness.
+
+### FastCGI over Windows Unix-domain sockets
+
+The [native builder](../../../../runtime_2/qualification/platform/windows/service_inputs.py)
+checks the FastCGI 2.4.11 release tarball SHA-256 and compiles the original
+fcgiapp.c with its Win32 configuration. The archive input includes the
+matching fcgiapp.h and Open Market LICENSE.md. The upstream Windows
+transport ignores the supplied listener and uses process-wide state.
+The [Windows hooks](../../../../runtime_2/platform/windows/fcgi_windows.h)
+instead borrow the active request during each synchronous protocol call.
+That request holds the full-width accepted socket. The listener shares the
+Windows I/O module's private ACL and identity-checked cleanup, while the
+authored session uses the staged process absolute-path predicate.
+
+On Windows 11 build 26300 with fa9c78fe and the Windows companion changes,
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --fcgi-input=PATH/input.json`
+passed in Debug and Release. The [local client](../../../../runtime_2/qualification/platform/windows/fcgi_client.py)
+checked installed archive and notice digests and ran the shared responder
+over a Unicode path in private storage. It checked the exact binary reply,
+duplicate headers, a 16385-byte oversized request, explicit and implicit
+abandonment, cleanup, relative path rejection and occupied file survival.
+The direct Windows socket fixture passed including a forced ACL failure
+with stable error status and output slots. A Linux stage also published
+both FastCGI and mysqli and passed the shared responder with cgi-fcgi.
+The Windows client allows the server 50 ms for its initial idle check
+after the reparse point appears. Windows 10 and a release package remain
+unverified. Preserve the Open Market notice verbatim for redistribution.

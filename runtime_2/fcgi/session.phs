@@ -17,7 +17,7 @@ class FcgiListener {
 
     public function open(const string &$path, int $limit): void {
         $length = strlen($path);
-        if ($limit < 0 || $length === 0 || $length >= 108 || (int)$path[0] !== 47 || str_contains($path, "\0")) {
+        if ($limit < 0 || $length === 0 || $length >= 108 || !process_absolute_path($path) || str_contains($path, "\0")) {
             fcgi_fail_listen_input();
         }
         $this->path = $path;

@@ -1,5 +1,5 @@
 {
     "name": "runtime-fcgi",
     "kind": "library",
-    "sources": ["response.phs", "session.phs"]
+    "sources": ["response.phs", "session.phs", "process_path.phs"]
 }
