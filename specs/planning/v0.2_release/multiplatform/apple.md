@@ -298,3 +298,24 @@ added an independently hashed Homebrew PCRE2 10.49 input, installed archive
 and notice verification, and the general callback fixture. All three checks
 passed. The provider input is a static 8-bit archive. These checks do not
 establish offline dependency availability or full Wide qualification.
+
+The [dd96efd inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755222110/artifacts/18243291971)
+on Xcode 16.4 passed the power client, all four datetime publishers and
+the combined datetime client, RSS and shell observations, curl lifecycle,
+binary transfer and rollback, offline invalid connection handling, and
+four FastCGI exchanges over a private Unix socket. libSystem.tbd resolved
+to libSystem.B.tbd. Both curl stubs resolved to libcurl.4.tbd. Homebrew
+provided [FastCGI](https://formulae.brew.sh/formula/fcgi) 2.4.7 and
+[MariaDB Connector/C](https://formulae.brew.sh/formula/mariadb-connector-c)
+3.4.12. The recorded ARM64 dylibs used the following load paths.
+
+| Load path | Additional dependencies | License file in keg |
+| --- | --- | --- |
+| `/opt/homebrew/opt/fcgi/lib/libfcgi.0.dylib` | libSystem | LICENSE |
+| `/opt/homebrew/opt/mariadb-connector-c/lib/libmariadb.3.dylib` | libSystem, libz.1, Homebrew openssl@4 libssl.4 and libcrypto.4 | COPYING.LIB |
+
+The installed managed child test failed with `carrier_no_value` before
+the duplex check ran. UI and Webview lacked framework bindings at this
+pin. These results cover the native runner's installed libraries and an
+offline database error path. They leave live database behavior and
+redistributable dependency packaging open.
