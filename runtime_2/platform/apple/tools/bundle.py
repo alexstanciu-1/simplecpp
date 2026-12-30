@@ -158,6 +158,8 @@ def bundle(sdk, root):
     llvm = Path(run('brew', '--prefix', 'llvm@18'))
     for name in ('clang', 'llvm-ar'):
         package.add(llvm / 'bin' / name, 'bin/' + name)
+    # Clang passes this plugin to the Xcode linker by path. It is not a driver load command.
+    package.add(llvm / 'lib/libLTO.dylib', 'lib/libLTO.dylib')
     package.add(Path(run('brew', '--prefix', 'ninja')) / 'bin/ninja', 'bin/ninja')
     package.add(Path(shutil.which('php')), 'bin/php')
     resource = Path(run(llvm / 'bin/clang', '-print-resource-dir'))

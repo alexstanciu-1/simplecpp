@@ -19,6 +19,7 @@ jobs:
           sparse-checkout: |
             runtime_2/platform/apple/tools
             runtime_2/qualification/platform/apple
+            runtime_2/qualification/mobile/iphone
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -46,6 +47,11 @@ jobs:
           done
           bash apple/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
             2>&1 | tee "$RUNNER_TEMP/package.log"
+      - name: Restore and link detached iPhone packages
+        run: |
+          set -euo pipefail
+          bash apple/runtime_2/qualification/mobile/iphone/package.sh joined "$RUNNER_TEMP/package/retired" "$RUNNER_TEMP/phone" \
+            2>&1 | tee "$RUNNER_TEMP/phone.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,3 +61,8 @@ jobs:
             ${{ runner.temp }}/package/*.txt
             ${{ runner.temp }}/package/*.json
             ${{ runner.temp }}/package/*.sha256
+            ${{ runner.temp }}/phone.log
+            ${{ runner.temp }}/phone/restored/moved pair/*.json
+            ${{ runner.temp }}/phone/restored/moved pair/*.sha256
+            ${{ runner.temp }}/phone/device/device.json
+            ${{ runner.temp }}/phone/ios-smoke/reports/*.json
