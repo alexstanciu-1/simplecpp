@@ -112,8 +112,11 @@ python3 -B runtime_2/platform/linux/tools/source_review.py "$sdk" --sources "$so
 The first command groups the actual bundled inputs, static PCRE2 package,
 copyright owners and Ubuntu common license files by source package and exact
 version. It checks copied files, the native libc linker script transformation,
-tool symlinks, detached Wide link libraries and notice checksums. External
-consumer libraries remain in the SDK manifest. The report lists any shipped
+executable permissions, required tool symlinks, detached Wide link libraries
+and notice checksums. It compares packages.txt with the declared libraries,
+shell utilities and timezone data. It requires the ARM64 descriptor's linker
+alias on both x64 profiles. External consumer libraries remain in the SDK
+manifest. The report lists any shipped
 binary packages missing from the producer's APT index. A null `source_files`
 means no local source archive check was requested.
 

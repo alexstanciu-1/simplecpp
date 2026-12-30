@@ -151,6 +151,37 @@ def compare_core(data, core):
             raise ValueError(f"Different Core source and Wide runtime notices: {name}")
 
 
+def host_requirements(root, data):
+    """Check declared consumer inputs without resolving anything from the review host."""
+    aliases = {"ar": "llvm-ar", "ld": "ld.lld", "ldd": "/usr/bin/ldd", "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
+    if data["machine"] == "x86_64":
+        arm = Path(__file__).resolve().parents[1] / "arm64.sdk.json"
+        aliases[json.loads(arm.read_bytes())["cross"]["linker"]] = "ld.lld"
+    elif data["machine"] != "aarch64":
+        raise ValueError("Unexpected Linux host machine")
+    if data["aliases"] != aliases:
+        raise ValueError("Missing or incorrect required tool aliases")
+    for target in ("php", "clang", "ld.lld", "llvm-ar", "ninja"):
+        path = root / "bin" / target
+        if not path.is_file() or path.is_symlink() or not path.stat().st_mode & 0o111:
+            raise ValueError(f"Missing packaged executable: {target}")
+    companions = {"libm.so.6"}
+    if data["profile"] == "wide":
+        companions |= ARM64_SERVICES
+    elif data["profile"] != "core":
+        raise ValueError("Unexpected Linux SDK profile")
+    if set(data["application_libraries"]) != companions:
+        raise ValueError("Incorrect application companions")
+    required = {"libc-bin", "coreutils", "diffutils", "tzdata", "bash", "dash"}
+    for libraries in (data["external"], data["application_libraries"]):
+        required.update(row["package"]["name"] for row in libraries.values())
+    if data["prerequisites"] != sorted(required):
+        raise ValueError("Incorrect external prerequisites")
+    packages = root / "packages.txt"
+    if packages.is_symlink() or packages.read_text().splitlines() != data["prerequisites"]:
+        raise ValueError("Changed external prerequisites")
+
+
 def cross_inputs(packages):
     """Include the GCC and glibc revisions named by Ubuntu's cross binary versions."""
     result = {}
@@ -187,6 +218,8 @@ def review(sdk, sources=None, core=None):
     count = payload(root, data, detached)
     if detached:
         detached_files(root, data, wide)
+    else:
+        host_requirements(root, data)
     if core is not None:
         core_report = review(core)
         compare_core(data, json.loads((core / "target.json").read_bytes()))

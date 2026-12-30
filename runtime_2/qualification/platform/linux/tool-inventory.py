@@ -12,7 +12,7 @@ from bundle import libraries
 from inventory import verify_links
 from notices import inventory
 from wide_target import service_inputs
-from source_review import cross_inputs, detached_files, digest, indexed, payload, review, source_files
+from source_review import cross_inputs, detached_files, digest, host_requirements, indexed, payload, review, source_files
 
 
 def reject(reason, call):
@@ -79,10 +79,15 @@ def check(sdk):
     wide = data["profile"] == "wide"
     inventory(sdk, root, data, wide, install=False)
     verify_links(root, data, libraries)
-    if (root / "packages.txt").read_text().splitlines() != data["prerequisites"]:
-        raise ValueError("Changed external prerequisites")
-    if len(data["application_libraries"]) != (11 if wide else 1):
-        raise ValueError("Missing versioned application companion")
+    incomplete = deepcopy(data)
+    del incomplete["aliases"]["ld.lld-18" if data["machine"] == "x86_64" else "ld"]
+    reject("Missing or incorrect required tool aliases", lambda: host_requirements(root, incomplete))
+    incomplete = deepcopy(data)
+    incomplete["prerequisites"].remove("tzdata")
+    reject("Incorrect external prerequisites", lambda: host_requirements(root, incomplete))
+    incomplete = deepcopy(data)
+    del incomplete["application_libraries"]["libm.so.6"]
+    reject("Incorrect application companions", lambda: host_requirements(root, incomplete))
     if wide and not data["regex"]["package"]["apt_index"]["sha256"]:
         raise ValueError("Missing PCRE2 package evidence")
     required = {"datetime/timelib/LICENSE.rst", "regex/LICENSE.unicode.txt"}
