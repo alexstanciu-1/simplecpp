@@ -629,9 +629,12 @@ IR;
 		$view = $this->key_view('text');
 		$c = $this->literal('C');
 		$float_tag = type_registry::INLINE_BOXED_SCALARS['tags']['float64'];
+		$locale = Llvm2_Target::json_locale();
+		$mask = $locale['numeric_mask'];
+		$free = $locale['free_result'];
 		$this->globals['boxed.json.number'] ??= <<<IR
 declare ptr @newlocale(i32, ptr, ptr)
-declare void @freelocale(ptr)
+declare $free @freelocale(ptr)
 declare double @strtod_l(ptr, ptr, ptr)
 
 define internal i64 @boxed.json.number(ptr %text, ptr %out) {
@@ -639,7 +642,7 @@ entry:
 $view
   br i1 %text.empty, label %absent, label %acquire
 acquire:
-  %locale = call ptr @newlocale(i32 2, ptr $c, ptr null)
+  %locale = call ptr @newlocale(i32 $mask, ptr $c, ptr null)
   %failed = icmp eq ptr %locale, null
   br i1 %failed, label %allocation, label %convert
 allocation:
@@ -647,7 +650,7 @@ allocation:
 convert:
   %end = alloca ptr, align 8
   %value = call double @strtod_l(ptr %text.data, ptr %end, ptr %locale)
-  call void @freelocale(ptr %locale)
+  call $free @freelocale(ptr %locale)
   %stop = load ptr, ptr %end
   %expected = getelementptr i8, ptr %text.data, i64 %text.n
   %complete = icmp eq ptr %stop, %expected
