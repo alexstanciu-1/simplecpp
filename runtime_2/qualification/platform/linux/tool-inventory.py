@@ -47,6 +47,8 @@ def check(sdk):
         raise ValueError("Changed external prerequisites")
     if len(data["application_libraries"]) != (11 if wide else 1):
         raise ValueError("Missing versioned application companion")
+    if wide and not data["regex"]["package"]["apt_index"]["sha256"]:
+        raise ValueError("Missing PCRE2 package evidence")
     required = {"datetime/timelib/LICENSE.rst", "regex/LICENSE.unicode.txt"}
     if not required.issubset(data["runtime_notices"]) or len(data["runtime_notices"]) != (5 if wide else 2):
         raise ValueError("Missing engine or source notice")

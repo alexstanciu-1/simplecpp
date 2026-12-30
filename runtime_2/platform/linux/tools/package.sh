@@ -27,6 +27,7 @@ work=$(mktemp -d -- "$(dirname "$destination")/.scpp-package.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 sdk="$work/scpp"
 options=(--boxed-sdk)
+bundle_options=()
 if [[ $profile == wide ]]; then
     # Hosted producers may have headers from a different PCRE installation.
     # Take the archive, include files and notice from one signed package.
@@ -42,6 +43,7 @@ if [[ $profile == wide ]]; then
             '{origin:$origin,archive:{path:"libpcre2-8.a",sha256:$archive},notice:{path:"copyright",sha256:$notice}}' > pcre2.json
     )
     export CPATH="$work/pcre2/usr/include"
+    bundle_options+=(--pcre2-package "$work"/libpcre2-dev_*.deb)
     options+=(--wide)
 fi
 options+=(--cooperative-async)
@@ -51,7 +53,7 @@ if $cross; then
     mkdir "$sdk/targets"
     bash "$source_root/runtime_2/stage.sh" "$sdk/targets/linux-arm64" --target=linux-arm64 "${options[@]}" --threaded-workers
 fi
-python3 -B "$tools/bundle.py" "$sdk"
+python3 -B "$tools/bundle.py" "$sdk" "${bundle_options[@]}"
 # Published data must also work for a user other than the producer.
 find "$sdk" -type d -exec chmod 0755 {} +
 find "$sdk" -type f ! -perm /111 -exec chmod 0644 {} +
