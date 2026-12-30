@@ -63,16 +63,22 @@ def main():
         require(re.fullmatch(args.arch + r"-\w+-linux-gnu", target["triple"]), "Unexpected target")
         run("clang-18", *flags, "-c", ir, "-o", root / "stamp.o")
         run("llvm-ar-18", "rcs", root / "libstamp.a", root / "stamp.o")
-        run("clang++-18", "-std=c++23", "-stdlib=libc++", "--ld-path=ld.lld-18", *flags,
-            HERE / "probe.cpp", root / "libstamp.a", "-o", root / "probe")
+        run("clang++-18", "-std=c++23", "-stdlib=libc++", *flags,
+            "-x", "c++", "-include", "version", "-fsyntax-only", "/dev/null")
+        run(*cc, "--ld-path=ld.lld-18", HERE / "probe.c", root / "libstamp.a", "-o", root / "probe")
         facts = json.loads(subprocess.check_output([root / "probe"], cwd=root))
     alpha = json.loads((RUNTIME.parent / "compiler/metadata/linux-x86_64.json").read_text())
     reference = {**alpha["filesystem_status"], **alpha["filesystem_directory"],
                  **alpha["filesystem_snapshot"], **alpha["process_peak_rss"]}
     differences = {k: reference[k] for k, v in facts.items() if v != reference[k]}
-    if args.arch == "x86_64":
-        require(not differences and target == {"triple": alpha["triple"], "datalayout": alpha["layout"]},
-                f"Mismatch with x86-64 target: {target} {facts}")
+    expected_target = {"triple": alpha["triple"], "datalayout": alpha["layout"]}
+    if args.arch == "aarch64":
+        # Independent Ubuntu ARM64 observations, never published as SDK metadata.
+        reference.update(stat_bytes=128, mode_offset=16, open_no_follow=32768)
+        expected_target = {"triple": "aarch64-unknown-linux-gnu",
+                           "datalayout": "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"}
+    require(target == expected_target and all(reference[k] == v for k, v in facts.items()),
+            f"Mismatch with {args.arch} observations: {target} {facts}")
     print(json.dumps(dict(environment=args.environment, os=os_name, kernel=platform.release(),
                           baseline=BASELINES[args.arch], php=php, clang=run("clang-18", "--version").splitlines()[0],
                           linker=run("ld.lld-18", "--version"), libc=run("getconf", "GNU_LIBC_VERSION"),
