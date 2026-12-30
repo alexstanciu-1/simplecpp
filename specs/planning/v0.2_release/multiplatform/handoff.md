@@ -42,3 +42,42 @@ joined revision.
 | [Android d1353ea](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741504099) | Both x86-64 emulator jobs passed WebView transitions. ARM64 API 33 JNI host linked. Device execution remains untested. |
 | [Apple a084b48](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741066447) | Native C probes linked. The Simulator launch timed out after installation. Keep execution open pending a successful rerun. |
 | WSL2, publisher 1630a3e and verifier 2911d28 | All six members in each iOS archive matched the platform and deployment version. Both swapped device and Simulator archives were rejected. |
+
+## Desktop launchers and installed profiles
+
+The [Linux](linux.md), [Apple](apple.md) and [Windows](windows.md) inventories
+cover all twelve Wide modules. The matrix distinguishes focused execution
+from the full support replay. Check each workflow's publisher revision
+when reproducing worker evidence.
+
+- [Linux Core c49b28e](https://github.com/alexstanciu-1/simplecpp/actions/runs/52744250111)
+  used the ordinary boxed SDK with cooperative async and threaded workers.
+  Both architectures matched all ten Core fixture outcomes in Debug and
+  Release after relocation. Active and sleep modes ran the same worker
+  application. ARM64 previously failed at the x86 pause intrinsic. It now
+  uses the ARM yield hint and checks the 48-byte mutex against host headers.
+- [Linux Wide 661925f](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745190624)
+  used c49b28e. The twelve-module request passed on both CPUs for original
+  and boxed consumers in both build modes. Pair the PCRE2 header, archive
+  and notice from one package. The GTK fixture requires the accessibility bus.
+  Live services and the full support replay remain open.
+- [Linux cross afc163f](https://github.com/alexstanciu-1/simplecpp/actions/runs/52744069698)
+  used dbe1e3e. The x86-64 host compiled the staged SDK starter and refused
+  foreign execution. The ARM64 runner verified the transferred digests and
+  executed both products with only libc required directly.
+- [Apple 5d8b03c](https://github.com/alexstanciu-1/simplecpp/actions/runs/52742462807)
+  closed the earlier cold launch failure. The macOS AppKit and iOS 18
+  Simulator apps ran WebView attachment transitions. The unsigned device
+  application linked. The separate [combined mobile run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741504099)
+  passed the Simulator and both Android emulator jobs at d1353ea.
+- Windows 11 build 26300 at 4a09fd0 ran the ordinary scalar and text starter
+  and tests with native PHP 8.5.4 and LLVM 22.1.3. Stage the Windows files
+  in WSL using the Windows target, then publish the compiler catalog, text
+  and text archive with native PHP. The independent replay checked direct
+  PE execution, exact redirected bytes, failed rebuild retention, retry
+  and cleanup. Windows 10 and the full desktop module profiles remain open.
+
+Next qualify the ordinary macOS starter, expand the non-Linux providers and
+publish relocatable host tools. Keep platform probe archives separate from
+the ordinary SDK. Use the joined Linux check branch to test the same source
+for the scripts and the installed SDK. Reserve full Linux matrices for dev002.

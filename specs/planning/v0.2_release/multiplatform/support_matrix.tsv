@@ -1,19 +1,19 @@
 host	target	required	status	evidence
-linux-x86_64	native	Core run	pending	-
-linux-x86_64	native	Wide run	pending	-
+linux-x86_64	native	Core run	focused pass	c49b28e CI 52744250111
+linux-x86_64	native	Wide run	focused pass	661925f with c49b28e CI 52745190624
 wsl2-x86_64	native	Core run	pending	-
 wsl2-x86_64	native	Wide run	pending	-
-linux-arm64	native	Core run	pending	-
-linux-arm64	native	Wide run	pending	-
+linux-arm64	native	Core run	focused pass	c49b28e CI 52744250111
+linux-arm64	native	Wide run	focused pass	661925f with c49b28e CI 52745190624
 windows10-x86_64	native	Core run	pending	-
 windows10-x86_64	native	Wide run	pending	-
-windows11-x86_64	native	Core run	pending	-
+windows11-x86_64	native	Core run	starter passed	4a09fd0 Windows build 26300
 windows11-x86_64	native	Wide run	pending	-
-macos-arm64	native	Core run	pending	-
+macos-arm64	native	Core run	host probe passed	5d8b03c CI 52742462807
 macos-arm64	native	Wide run	pending	-
-linux-x86_64	linux-arm64	cross build and run	pending	-
-macos-arm64	ios-arm64-simulator	run	pending	-
-macos-arm64	ios-arm64-device	link	pending	-
+linux-x86_64	linux-arm64	cross build and run	starter passed	afc163f with dbe1e3e CI 52744069698
+macos-arm64	ios-arm64-simulator	run	probe passed	5d8b03c CI 52742462807
+macos-arm64	ios-arm64-device	link	probe passed	5d8b03c CI 52742462807
 linux-x86_64	android-arm64-api33	link	probe passed	d1353ea CI 52741504099
 linux-x86_64	android-x86_64-api33	emulator run	probe passed	d1353ea CI 52741504099
 linux-x86_64	android-x86_64-api35	emulator run	probe passed	d1353ea CI 52741504099
