@@ -16,6 +16,14 @@
     "define_error_identities": true
   },
   "cpu": "apple-m1",
-  "services": {},
+  "json_locale": {"numeric_mask": 16, "free_result": "i32"},
+  "workers": {"spin_hint": "arm-yield", "mutex_bytes": 64},
+  "services": {
+    "core": {
+      "catalog": "apple/core.json",
+      "sha256": "6de092f5ba9cb90500e36d45507de168b97cd4dc4e8d6e8c4c0f5a32a686e740",
+      "supplemental": []
+    }
+  },
   "library_target": "Darwin-arm64-lp64-tagged-v1"
 }

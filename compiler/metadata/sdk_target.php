@@ -85,7 +85,7 @@ final class Sdk_Target
 	/**
 	 * Read a versioned service row from the installed SDK.
 	 * @param array<string,mixed> $facts
-	 * @return array<string,array<string,int>>
+	 * @return array<string,mixed>
 	 */
 	public static function service(string $name, array $facts /** array<string,mixed> */): array
 	{
@@ -103,6 +103,21 @@ final class Sdk_Target
 		$row = $catalog['targets'][$facts['triple']] ?? null;
 		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
 			throw new \RuntimeException("Unsupported SDK service target for $name");
+		}
+		if ($name === 'core') {
+			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
+				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {
+				throw new \RuntimeException('Incompatible SDK Core selection');
+			}
+			foreach ($row['external'] as $role => $binding) {
+				if (($facts['external'][$role] ?? null) !== $binding || !self::identifier($binding[0] ?? null)) {
+					throw new \RuntimeException("Incompatible SDK Core binding for $role");
+				}
+			}
+			unset($row['services'], $row['workers'], $row['external']);
+			if (!isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
+				throw new \RuntimeException('Incomplete SDK Core layout');
+			}
 		}
 		foreach ($row as $operation => $fields) {
 			if (!array_key_exists($operation, $facts) && in_array($operation, $binding['supplemental'], true)) continue;
@@ -141,7 +156,15 @@ final class Sdk_Target
 	public static function driver_flags(bool $headers = false): array
 	{
 		$target = self::descriptor();
-		if ($target['object']['format'] === 'macho') return ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
+		if ($target['object']['format'] === 'macho') {
+			$flags = ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
+			if ($headers) {
+				$sdk = trim((string)shell_exec('/usr/bin/xcrun --sdk macosx --show-sdk-path'));
+				if (!$sdk || !is_file("$sdk/SDKSettings.json")) throw new \RuntimeException('Missing macOS SDK');
+				array_push($flags, '-isysroot', $sdk, '--sysroot=' . $sdk);
+			}
+			return $flags;
+		}
 		$flags = ['-march=' . $target['cpu']];
 		if (self::native()) return $flags;
 		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');

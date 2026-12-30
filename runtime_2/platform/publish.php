@@ -33,6 +33,32 @@ if ($descriptor['object']['format'] !== 'elf') {
     $facts['external'] = array_intersect_key($source['external'], array_flip([
         'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
     ]));
+    if (isset($descriptor['services']['core'])) {
+        $binding = $descriptor['services']['core'];
+        $file = $binding['catalog'];
+        $directory = $argv[1] . '/runtime_2/platform';
+        if (!preg_match('~^[a-z0-9_]+/core\.json$~D', $file)
+            || !mkdir(dirname("$directory/$file"), 0755, true) || !copy(__DIR__ . "/$file", "$directory/$file")
+            || hash_file('sha256', "$directory/$file") !== $binding['sha256']) {
+            throw new RuntimeException('Cannot stage the Core service catalog');
+        }
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing Core service profile');
+        $facts['external'] = array_replace($facts['external'], $core['external']);
+        $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock']));
+        Sdk_Target::service('core', $facts);
+    }
+    if ($descriptor['object']['format'] === 'macho') {
+        $flags = ['clang', ...Sdk_Target::driver_flags(true),
+            '-std=c17', '-Wall', '-Wextra', '-Werror'];
+        foreach ([['-fsyntax-only', __DIR__ . '/apple/pthread_abi.c'],
+                  ['-O2', '-c', __DIR__ . '/apple/clock.c', '-o', "$metadata/clock.o"]] as $job) {
+            $process = proc_open([...$flags, ...$job], [['null'], STDOUT, STDERR], $pipes);
+            if (!$process || proc_close($process) !== 0) throw new RuntimeException('Cannot qualify the Apple Core ABI');
+        }
+        $facts['adapter_objects'] = ['clock.o' => hash_file('sha256', "$metadata/clock.o")];
+    }
     if ($descriptor['object']['format'] === 'coff') {
         $facts['native_integers']['long'] = $facts['native_integers']['int'];
         $facts['fixed_integers']['int64']['native_name'] = 'long long';
