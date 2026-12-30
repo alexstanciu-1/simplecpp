@@ -234,7 +234,7 @@ text archive, and moves the SDK to a directory with a space in its name.
   This covers the ordinary scalar and text starter. Full Core, Wide, bundled
   host tools and clean-machine distribution still require qualification.
 
-## MP-03 Core service inventory
+## MP-04 Core service inventory
 
 The [publisher replay](../../../../runtime_2/qualification/platform/apple/core.sh)
 stages a fresh SDK, records its joined revision, and attempts each publisher
@@ -258,3 +258,24 @@ This separates missing dependencies from independent ABI mismatches.
   including 16-bit modes, 32-bit device identities, directory name offset
   21, would-block status 35, XSI strerror_r and the Darwin timestamp
   selectors. This check covers native declarations only.
+
+### Ordinary Core install and consumer replay
+
+[Staged job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751147567/job/163268139357)
+on runner source `f08ae70` consumed unmodified joined
+`6f583147cddb24f5ea01d3261245b636e8869f2c`. Both checkouts excluded the
+historical archive. All twelve publisher steps passed, including filesystem.
+The independent ordinary install used `--target=macos-arm64 --boxed-sdk
+--cooperative-async --threaded-workers`.
+
+The [Darwin replay](../../../../runtime_2/qualification/platform/apple/frozen.py)
+uses the original Core fixture and its original ten expected outcomes. It
+runs the same verifier with Mach-O dependency inspection. Both Debug and
+Release matched every exit code, output, diagnostic and filesystem check.
+The executable in each case linked directly only to libSystem. Both modes
+also passed the [installed lock, pin and filesystem clients](../../../../runtime_2/qualification/platform/apple/filesystem.py),
+including contention, ownership transfer, symlink rejection, binary reads,
+directory scans, copies, snapshot identity, touch and temporary reservation.
+Worker wait modes, nested timers and decimal JSON passed again.
+The [staging receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751147567/artifacts/18239948752)
+cover runner-hosted tools. Offline packaging and Wide remain separate.
