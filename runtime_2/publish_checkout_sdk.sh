@@ -10,5 +10,5 @@ bash "$(dirname "$0")/stage.sh" "$generation/simplecpp" --boxed-sdk --cooperativ
 
 # Only this rename changes which complete generation new launchers see.
 ln -s -- "${generation##*/}/simplecpp" "$generation/current"
-mv -Tf -- "$generation/current" "$root/current"
 trap - EXIT
+mv -Tf -- "$generation/current" "$root/current"

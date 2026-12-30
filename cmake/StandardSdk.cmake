@@ -34,7 +34,7 @@ file(GLOB_RECURSE runtime2_sdk_sources CONFIGURE_DEPENDS
   runtime_2/* tools/api_generator/* compiler/*.php compiler/*.json)
 list(FILTER runtime2_sdk_sources EXCLUDE REGEX "/compiler/(generated|dependencies|tests|target)/|/runtime_2/qualification/")
 add_custom_command(
-  OUTPUT "${runtime2_sdk}/current/scpp"
+  OUTPUT "${runtime2_sdk}/current"
   COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/runtime_2/publish_checkout_sdk.sh"
     "${runtime2_sdk}" "${PHP_EXECUTABLE}"
   DEPENDS ${runtime2_sdk_sources}
@@ -49,6 +49,6 @@ add_custom_command(
     runtime_next/src/fields/queries.phs "${PHP_EXECUTABLE}"
   COMMENT "Publishing the Runtime 2 Core SDK"
   VERBATIM)
-add_custom_target(scpp_runtime2_sdk DEPENDS "${runtime2_sdk}/current/scpp")
+add_custom_target(scpp_runtime2_sdk DEPENDS "${runtime2_sdk}/current")
 add_custom_target(scpp_sdk ALL)
 add_dependencies(scpp_sdk scpp_runtime2_sdk)
