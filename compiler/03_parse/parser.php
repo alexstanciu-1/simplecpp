@@ -2707,13 +2707,15 @@ final class Parser
 			$value = $this->value(argument_operand: $argument_operand);
 			if ($c->tokens->source->flavor === flavor::php && $value instanceof ast_index_expression
 				&& $this->compound_operator() === binary_operator::coalesce) {
-				$this->check_write_receiver($value);
+				$coalescing_offset = $c->offset();
 				$c->take($c->tokens->tokens[$c->position()]->kind, '??=');
 				$fallback = $this->assignment_value();
-				$write = new ast_index_compound($value, $fallback, binary_operator::coalesce, $c->take(token_kind::rparen, ') after ??=') + 1);
+				$end = $c->take(token_kind::rparen, ') after ??=') + 1;
 				if (!$c->is(token_kind::increment) && !$c->is(token_kind::decrement)) {
-					throw new diagnostic($c->tokens->source, $c->offset(), 'Grouped indexed ??= requires a postfix update');
+					throw new diagnostic($c->tokens->source, $coalescing_offset, 'Expected )');
 				}
+				$this->check_write_receiver($value);
+				$write = new ast_index_compound($value, $fallback, binary_operator::coalesce, $end);
 				$operator = $this->take_update_operator();
 				return new ast_update_expression(new ast_index_update($start, $c->position(), $write, $operator, true));
 			}
