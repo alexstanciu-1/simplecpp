@@ -1,0 +1,144 @@
+"""Orchestrate the private x64 Windows replay from WSL with the frozen source export."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+TOOLS = ROOT / 'runtime_2/platform/windows/tools'
+sys.path.insert(0, str(TOOLS))
+from inventory import check, digest, read
+
+
+def native(notices):
+    from bundle import installed_tools
+    from selection import WIDE
+    if not __debug__ or not sys.flags.utf8_mode:
+        raise RuntimeError('Expected native Python with UTF-8 and assertions')
+    inputs = read(TOOLS / 'inputs.json')
+    tools = installed_tools(notices)
+    if tools.keys() != inputs['sha256'].keys():
+        raise ValueError('Unexpected host tool set')
+    for name, file in tools.items():
+        check(file, inputs['sha256'][name])
+    for name, record in inputs['wide_notices'].items():
+        check(notices / name, record['sha256'])
+    for name in ('llvm-readobj.exe', 'tar.exe', 'powershell.exe'):
+        if not shutil.which(name):
+            raise FileNotFoundError(name)
+    os.chdir(ROOT)
+    tests = ROOT / 'compiler/tests'
+    sys.path[:0] = [str(tests / 'compiler_capabilities/standard_collections'), str(tests)]
+    import independent_modules
+    labels = [f'{module}.{case}' for module, case, *_ in independent_modules.cases()]
+    if len(labels) != 28 or len(set(labels)) != 28 or {s.split('.')[0] for s in labels} != WIDE:
+        raise ValueError('Unexpected Windows independent case set')
+    print(json.dumps(dict(labels=labels, temp=tempfile.gettempdir(), php=str(tools['php.exe']),
+                          windows=sys.getwindowsversion().build)))
+
+
+def win(path):
+    return subprocess.check_output(['wslpath', '-w', path.resolve()], text=True).strip()
+
+
+def linux(path):
+    return Path(subprocess.check_output(['wslpath', '-u', path], text=True).strip())
+
+
+def private_inputs(wide, upstream):
+    check(wide, digest(HERE / 'wide-pins.json'))
+    for role, pin in read(wide)['inputs'].items():
+        folder = wide.parent / role
+        check(folder / 'input.json', pin)
+        data = read(folder / 'input.json')
+        for key in ('archive', 'notice', 'header', 'dll', 'attribution'):
+            if key in data:
+                check(folder / data[key]['path'], data[key]['sha256'])
+        for name, header in data.get('headers', {}).items():
+            check(folder / role / name, header)
+        if 'source' in data:
+            check(upstream / data['source']['url'].split('/')[-1], data['source']['sha256'])
+        else:
+            from hashlib import sha512
+            if not data['origin'].endswith('sha512=' + sha512((upstream / 'webview2.nupkg').read_bytes()).hexdigest()):
+                raise ValueError('Changed WebView2 package')
+    for name, record in read(TOOLS / 'inputs.json')['distributions'].items():
+        check(upstream / ('llvm.exe' if name == 'llvm' else name + '.zip'), record['sha256'])
+
+
+def replay(args):
+    for name in ('wslpath', 'mariadb-install-db', 'mariadbd', 'mariadb-admin', 'openssl', '7z'):
+        if not shutil.which(name):
+            raise FileNotFoundError(name)
+    private_inputs(args.wide, args.upstream)
+    python = [args.python, '-B', '-X', 'utf8']
+    host = json.loads(subprocess.check_output([*python, win(Path(__file__)), win(args.notices)]))
+    print('Windows build', host['windows'], 'verified host pins and', len(host['labels']), 'independent cases')
+    print('Wide manifest SHA-256', digest(args.wide))
+    with tempfile.TemporaryDirectory(prefix='mp8-', dir=linux(host['temp'])) as name:
+        root = Path(name)
+        for profile in ('core', 'wide'):
+            wide = profile == 'wide'
+            print('Staging', profile)
+            stage = ROOT / profile
+            flags = ['--with-webview-provider'] if wide else []
+            subprocess.run(['bash', ROOT / 'runtime_2/stage.sh', stage, '--target=windows-x86_64', *flags], check=True)
+            descriptor = read(stage / 'compiler/metadata/installed-target.json')
+            if descriptor['webview_provider'] != ('webview2' if wide else None):
+                raise ValueError('Unexpected WebView provider')
+            work = root / profile
+            work.mkdir()
+            if len(win(work / 'release/fcgi/service.sock').encode()) >= 108:
+                raise ValueError('Use a shorter Windows temporary path for the AF_UNIX fixture')
+            # Keep source export and installed artifacts on their respective filesystems.
+            archive = shutil.make_archive(str(stage), 'tar', stage)
+            subprocess.run([linux(host['php']), '-n', '-l', win(stage / 'install_windows.php')], check=True)
+            subprocess.run([*python, '-c', 'import shutil,sys;shutil.unpack_archive(sys.argv[1], sys.argv[2])',
+                            win(Path(archive)), win(work / 'stage')], cwd=work, check=True)
+            if args.smoke:
+                continue
+
+            def test(script, *argv):
+                subprocess.run([*python, win(HERE / script), *argv], cwd=work, check=True)
+
+            option = ['--wide-input=' + win(args.wide)] if wide else []
+            subprocess.run([linux(host['php']), '-n', 'stage/install_windows.php', 'installed', *option],
+                           cwd=work, check=True)
+            test('host_pack.py', 'installed', win(args.notices))
+            sdk = work / 'retired'
+            print(profile, 'manifest SHA-256', digest(sdk / 'host-tools/manifest.json'))
+            subprocess.run([sys.executable, '-B', HERE / 'provenance.py', sdk, '--upstream', args.upstream], check=True)
+            if wide:
+                test('provider_isolation.py', win(sdk))
+                for mode, flags in [('debug', []), ('release', ['--release'])]:
+                    print('Independent labels and service clients', mode)
+                    test('parity.py', win(sdk), mode, *host['labels'], 'webview.attach', 'curl', 'fcgi', *flags)
+                    subprocess.run([sys.executable, '-B', HERE / 'live_database.py', args.python,
+                                    sdk, work / ('db-' + mode), *flags], check=True)
+            test('standalone.py', win(sdk), win(root / (profile + ' trial')))
+            shutil.rmtree(work)
+        if not args.smoke:
+            for profile in ('core', 'wide'):
+                shell = linux(r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe')
+                subprocess.run([shell, '-NoProfile', '-NonInteractive', '-Command',
+                                "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd 'standalone.ps1')))) -TrialRoot $pwd"],
+                               cwd=root / (profile + ' trial'), check=True)
+    print('PASS Windows MP-08 orchestration smoke' if args.smoke else 'PASS Windows MP-08 private native replay')
+
+
+if __name__ == '__main__':
+    if sys.platform == 'win32':
+        native(Path(sys.argv[1]))
+    else:
+        parser = argparse.ArgumentParser(description=__doc__)
+        for option in ('python', 'wide', 'notices', 'upstream'):
+            parser.add_argument('--' + option, type=lambda s: Path(s).resolve(strict=True), required=True)
+        parser.add_argument('--smoke', action='store_true')
+        replay(parser.parse_args())
