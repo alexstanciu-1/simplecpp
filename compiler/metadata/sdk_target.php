@@ -196,6 +196,32 @@ final class Sdk_Target
 			&& in_array(php_uname('m'), $cross['machines'], true);
 	}
 
+	/** Use the same developer SDK for C headers and system library link stubs. */
+	private static function developer_sdk(): string
+	{
+		$sdk = trim((string)shell_exec('/usr/bin/xcrun --sdk macosx --show-sdk-path'));
+		if (!$sdk || !is_file("$sdk/SDKSettings.json")) throw new \RuntimeException('Missing macOS SDK');
+		return $sdk;
+	}
+
+	/** Resolve only catalogued link stubs inside the selected developer SDK.
+	 * @param array<string,mixed> $facts Staged target and service data.
+	 */
+	public static function system_stub(string $service, array $facts /** array<string,mixed> */): string
+	{
+		$stubs = self::service('wide', $facts)['system_stubs'] ?? [];
+		$name = $stubs[$service] ?? null;
+		if (!is_string($name) || !preg_match('/^lib[A-Za-z0-9_]+(?:[.][0-9]+)*[.]tbd$/D', $name)) {
+			throw new \RuntimeException("Missing SDK link stub for $service");
+		}
+		$root = realpath(self::developer_sdk() . '/usr/lib');
+		$path = $root ? realpath("$root/$name") : false;
+		if (!$path || !str_starts_with($path, "$root/") || !is_file($path) || !filesize($path)) {
+			throw new \RuntimeException("Invalid SDK link stub for $service");
+		}
+		return $path;
+	}
+
 	/** @return list<string> Trusted driver inputs shared by native objects, archives and links. */
 	public static function driver_flags(bool $headers = false): array
 	{
@@ -203,8 +229,7 @@ final class Sdk_Target
 		if ($target['object']['format'] === 'macho') {
 			$flags = ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
 			if ($headers) {
-				$sdk = trim((string)shell_exec('/usr/bin/xcrun --sdk macosx --show-sdk-path'));
-				if (!$sdk || !is_file("$sdk/SDKSettings.json")) throw new \RuntimeException('Missing macOS SDK');
+				$sdk = self::developer_sdk();
 				array_push($flags, '-isysroot', $sdk, '--sysroot=' . $sdk);
 			}
 			return $flags;

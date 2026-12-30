@@ -422,11 +422,12 @@ final class Llvm2_Target
 		return self::system_companion('runtime_strtotime_math', $driver, $directory);
 	}
 
-	/** Resolve a fixed ELF SONAME through the qualified system link driver. */
+	/** Resolve a selected system companion through the qualified SDK or link driver. */
 	public static function system_companion(string $marker, string $driver, string $directory): string
 	{
 		[$service, , $name, $soname, $label] = self::SYSTEM_COMPANIONS[$marker]
 			?? throw new \RuntimeException('Unknown Runtime 2 system companion');
+		if (Sdk_Target::descriptor()['object']['format'] === 'macho') return Sdk_Target::system_stub($service, self::facts());
 		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
 		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
 		if ($facts !== [

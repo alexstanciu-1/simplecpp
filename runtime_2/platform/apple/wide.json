@@ -8,6 +8,11 @@
         "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
       },
       "regex_pcre2": {"code_unit_bits": 8, "no_match": -1},
+      "system_stubs": {
+        "binary64-power": "libSystem.tbd",
+        "datetime-strtotime-companion": "libSystem.tbd",
+        "curl-lifecycle-companion": "libcurl.4.tbd"
+      },
       "services": ["datetime-utc-calendar", "datetime-local-calendar", "regex-pcre2"],
       "external": {
         "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],

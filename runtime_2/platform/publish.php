@@ -48,7 +48,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing SDK service profile');
         $facts['external'] = array_replace($facts['external'], $core['external']);
         $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
-        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc', 'regex_pcre2']));
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc', 'regex_pcre2', 'system_stubs']));
         Sdk_Target::service($group, $facts);
     }
     if ($descriptor['object']['format'] === 'macho') {
