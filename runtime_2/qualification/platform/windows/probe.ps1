@@ -95,6 +95,9 @@ try {
         Invoke-Checked cmd.exe /d /c 'mklink /J view names'
         Invoke-Checked .\directory.exe
     }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'scan_failure.c') -Destination $root
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld scan_failure.c -o scan-failure.exe
+    Invoke-Checked .\scan-failure.exe
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'stage_collision.c') -Destination $root
     Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld stage_collision.c -o collision.exe
     Invoke-Checked .\collision.exe
