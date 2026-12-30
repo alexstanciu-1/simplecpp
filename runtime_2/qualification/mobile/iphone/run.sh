@@ -83,10 +83,19 @@ if [[ "$state" == Shutdown ]]; then
   run_for 30 xcrun simctl boot "$device"
 fi
 run_for 180 xcrun simctl bootstatus "$device" -b
-run_for 60 xcrun simctl install "$device" "$app"
-trap 'run_for 20 xcrun simctl terminate "$device" "$bundle_id" >/dev/null 2>&1 || true' EXIT
-run_for 30 xcrun simctl launch "$device" "$bundle_id" | tee "$output/launch.log"
-container=$(run_for 20 xcrun simctl get_app_container "$device" "$bundle_id" data)
+run_for 120 xcrun simctl install "$device" "$app"
+finish() {
+  local result=$?
+  if (( result != 0 )); then
+    run_for 25 xcrun simctl spawn "$device" log show --last 4m \
+      --predicate "process == \"SimpleCppRuntime2IPhoneSmoke\" OR eventMessage CONTAINS \"$bundle_id\"" \
+      > "$output/simulator.log" 2>&1 || true
+  fi
+  run_for 20 xcrun simctl terminate "$device" "$bundle_id" >/dev/null 2>&1 || true
+}
+trap finish EXIT
+container=$(run_for 60 xcrun simctl get_app_container "$device" "$bundle_id" data)
+run_for 150 xcrun simctl launch "$device" "$bundle_id" 2>&1 | tee "$output/launch.log"
 
 deadline=$((SECONDS + timeout))
 until [[ -f "$container/Documents/report.json" ]]; do
