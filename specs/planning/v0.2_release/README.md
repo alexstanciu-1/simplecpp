@@ -30,8 +30,9 @@ These are release targets. The default preset publishes the authored SDK. The R0
 
 1. **Multi-platform support.** Define the compiler host, native output target,
    architecture and Core/Wide profiles for each proposed platform. Start by
-   qualifying the published Linux SDK on WSL2, then assess Linux ARM64, native
-   Windows and macOS. Review the Beta target list before committing to a port.
+   qualifying the published Linux SDK on WSL2. Assess Linux ARM64, native
+   Windows, macOS, and [iPhone and Android embedded SDKs](mobile_sdk_targets.md).
+   Review the Beta target list before committing to a port.
 2. **Applications (R06).** Qualify a representative portfolio against the
    installed packages, with independent output checks and separate service
    prerequisites.
