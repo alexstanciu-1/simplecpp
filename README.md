@@ -14,7 +14,7 @@ On Linux x86-64, use the [developer commands](specs/developer_workflow.md) with 
 
 ```sh
 cmake --preset default
-cmake --build --preset default --target scpp_standard_sdk
+cmake --build --preset default --target scpp_sdk
 export PATH="$PWD:$PATH"
 scpp --version
 ```

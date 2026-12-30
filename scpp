@@ -3,6 +3,10 @@
 
 declare(strict_types=1);
 
+$launcher = realpath(__DIR__ . '/build/clang/runtime2-sdk/current/scpp');
+if ($launcher !== false && is_file($launcher)) require $launcher;
+
 require_once __DIR__ . '/compiler/host/developer.php';
 
-exit(\scpp\compiler\Developer_Command::run(array_slice($argv, 1)));
+exit(\scpp\compiler\Developer_Command::run(array_slice($argv, 1), runtime_2: true,
+	missing_sdk: 'Missing Runtime 2 SDK. Run cmake --preset default and cmake --build --preset default --target scpp_sdk.'));

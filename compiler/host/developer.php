@@ -24,7 +24,8 @@ PROJECT defaults to the nearest module.json. Use --diagnostics=json for structur
 HELP;
 
 	/** The trusted installation entry selects the runtime before command processing. @param string[] $args */
-	public static function run(array $args /** list<string> */, bool $runtime_2 = false): int /** int32 */
+	public static function run(array $args /** list<string> */, bool $runtime_2 = false,
+		?string $missing_sdk = null): int /** int32 */
 	{
 		if (!$args || $args === ['--help'] || $args === ['help']) {
 			echo self::HELP, "\n";
@@ -59,6 +60,7 @@ HELP;
 				self::starter($path);
 				return 0;
 			}
+			if ($missing_sdk !== null && $command !== 'clean') throw new \RuntimeException($missing_sdk);
 			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1), $runtime_2);
 		}
 		catch (\RuntimeException|\JsonException $error) {
