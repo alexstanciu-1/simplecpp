@@ -1,8 +1,6 @@
 #include "path.h"
 
-#if __STDC_HOSTED__
-#include <stdlib.h>
-#else
+#if !__STDC_HOSTED__
 typedef void *HANDLE;
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
 #define FILE_READ_ATTRIBUTES 0x80
@@ -11,7 +9,6 @@ typedef void *HANDLE;
 #define FILE_SHARE_DELETE 4
 #define OPEN_EXISTING 3
 #define FILE_FLAG_BACKUP_SEMANTICS 0x02000000
-#define ERROR_NOT_ENOUGH_MEMORY 8
 #define ERROR_ARITHMETIC_OVERFLOW 534
 typedef struct { DWORD dwLowDateTime, dwHighDateTime; } FILETIME;
 typedef struct _BY_HANDLE_FILE_INFORMATION {
@@ -24,8 +21,6 @@ __declspec(dllimport) HANDLE __stdcall CreateFileW(const WCHAR *, DWORD, DWORD, 
                                                   DWORD, DWORD, HANDLE);
 __declspec(dllimport) BOOL __stdcall GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION *);
 __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE);
-void *malloc(size_t);
-void free(void *);
 #endif
 
 _Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52 && _Alignof(BY_HANDLE_FILE_INFORMATION) == 4 &&
@@ -41,19 +36,11 @@ _Static_assert(FILE_READ_ATTRIBUTES == 128 && FILE_FLAG_BACKUP_SEMANTICS == 0x02
 uint32_t scpp_windows_file_stamp(const char *path, uint64_t bytes, int64_t *mtime, int64_t *size)
 {
     if (!mtime || !size || mtime == size) return ERROR_INVALID_PARAMETER;
-    WCHAR local[260];
-    WCHAR *name = local;
-    uint64_t needed;
-    DWORD error = win_path_in(path, bytes, local, sizeof local / sizeof *local, &needed);
-    if (error == ERROR_INSUFFICIENT_BUFFER) {
-        if (needed > 32767) return ERROR_FILENAME_EXCED_RANGE;
-        name = malloc((size_t)needed * sizeof *name);
-        if (!name) return ERROR_NOT_ENOUGH_MEMORY;
-        error = win_path_in(path, bytes, name, needed, &needed);
-    }
+    win_path name;
+    DWORD error = win_path_prepare(&name, path, bytes);
     BY_HANDLE_FILE_INFORMATION info;
     if (!error) {
-        HANDLE file = CreateFileW(name, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        HANDLE file = CreateFileW(name.text, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                   NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
         if (file == INVALID_HANDLE_VALUE) error = GetLastError();
         else {
@@ -61,7 +48,7 @@ uint32_t scpp_windows_file_stamp(const char *path, uint64_t bytes, int64_t *mtim
             if (!CloseHandle(file) && !error) error = GetLastError();
         }
     }
-    if (name != local) free(name);
+    win_path_release(&name);
     if (error) return error;
     uint64_t length = ((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow;
     if (length > INT64_MAX) return ERROR_ARITHMETIC_OVERFLOW;

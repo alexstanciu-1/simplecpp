@@ -14,6 +14,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <stdlib.h>
 #else
 // The WSL publisher targets Win64 without an installed Windows SDK.
 typedef unsigned long DWORD;
@@ -23,6 +24,9 @@ typedef wchar_t WCHAR;
 #define MB_ERR_INVALID_CHARS 8
 #define WC_ERR_INVALID_CHARS 128
 #define ERROR_SUCCESS 0
+#define ERROR_NOT_ENOUGH_MEMORY 8
+void *malloc(size_t);
+void free(void *);
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_INVALID_NAME 123
@@ -63,6 +67,29 @@ static inline DWORD win_path_in(const char *source, uint64_t bytes, WCHAR *out, 
         for (int i = 0; i < count; ++i) if (out[i] == L'/') out[i] = L'\\';
     }
     return ERROR_SUCCESS;
+}
+
+typedef struct {
+    WCHAR local[260];
+    WCHAR *text;
+} win_path;
+
+// Always release the conversion buffer, including after a failed second conversion.
+static inline DWORD win_path_prepare(win_path *name, const char *path, uint64_t bytes)
+{
+    name->text = name->local;
+    uint64_t needed = 0;
+    DWORD error = win_path_in(path, bytes, name->local, sizeof name->local / sizeof(WCHAR), &needed);
+    if (error != ERROR_INSUFFICIENT_BUFFER || !needed) return error;
+    if (needed > 32767) return ERROR_FILENAME_EXCED_RANGE;
+    name->text = malloc((size_t)needed * sizeof(WCHAR));
+    if (!name->text) return ERROR_NOT_ENOUGH_MEMORY;
+    return win_path_in(path, bytes, name->text, needed, &needed);
+}
+
+static inline void win_path_release(win_path *name)
+{
+    if (name->text != name->local) free(name->text);
 }
 
 static inline DWORD win_path_out(const WCHAR *source, uint64_t units, char *out, uint64_t capacity, uint64_t *needed)

@@ -378,3 +378,33 @@ Missing names, malformed UTF-8, embedded NUL and metadata failure on NUL
 preserved outputs and error codes. Handle counts were unchanged after 32
 iterations of success, open failure and metadata failure. No symlink or
 network share was needed. Final symlink traversal remains to be exercised.
+
+## Whole-file reads and writes
+
+The [open adapter](../../../../runtime_2/platform/windows/file.c) binds
+`scpp_windows_file_open` as `ptr(ptr,ptr)`. The caller rejects interior
+NUL before lending terminated UTF-8 paths and an exact `rb`, `wb` or
+`ab` mode. On a null return, capture `errno` through `*_errno()` and
+`_get_doserrno(&native)` immediately on the same thread, before making
+other calls. Conversion and open failures preserve both across cleanup.
+The native code can be zero for a CRT-only failure.
+
+The returned FILE belongs to the caller. Bind `fread` and `fwrite` with
+64-bit size_t and use `ferror` and `fclose` from the same CRT. Close once
+on every path and check close before reporting write success. The
+[filesystem contract](../../../filesystem_module.md) permits ordinary
+concurrent access. The non-inheritable binary open uses `_SH_DENYNO`
+for read and write sharing. An existing exclusive handle can block open.
+This makes no guarantee about rename or delete while open.
+
+The [probe](../../../../runtime_2/qualification/platform/windows/file_check.c)
+passed on Windows 11 build 26300 with native Clang 22 and a WSL Clang 18
+object. Build file.c with the stamp.c flags and set `SCPP_PROBE_FILE_OBJECT`
+to its Windows object path for the second run. Exact bytes survived
+truncation, append, empty output, 8192, 8193 and 16387 byte transfers.
+Fixtures include NUL, CRLF, control-Z, invalid UTF-8 data and a Unicode
+filename. Tests checked malformed paths, missing parents, invalid modes,
+long path errors, sharing conflicts, read failure versus EOF, buffered
+close failure and retry. Handle counts stayed steady over 32 iterations.
+The probe covers the private adapter and CRT calls. Full module publication
+and general stream modes remain separate work.
