@@ -18,7 +18,7 @@ def detach(sdk, root, data, digest):
         return
     data["compiler_sha256"] = compiler_identity(sdk, digest)
     (sdk / "targets").mkdir(exist_ok=True)
-    for name in ("manage-target", "manage-target.php", "targets.php", "android.php"):
+    for name in ("manage-target", "manage-target.php", "targets.php", "target_install.php", "android.php"):
         shutil.copy(Path(__file__).with_name(name), root / name)
     if "optional" not in data:
         return

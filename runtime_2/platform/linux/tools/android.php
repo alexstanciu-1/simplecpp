@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use scpp\compiler\Host_Path;
+
 /** Private embedded ABI. Android applications and their lifecycle remain platform-owned. */
 const ANDROID_TRIPLES = [
     'android-arm64-api33'=>'aarch64-unknown-linux-android33',
@@ -13,7 +15,7 @@ const ANDROID_ARCHIVE = 'libscpp_embedded_smoke_v1.a';
 function android_base(string $base): string
 {
     $path = "$base/android";
-    if (is_link($path) || (file_exists($path) && (!is_dir($path) || realpath($path) !== $path))) {
+    if (is_link($path) || (file_exists($path) && (!is_dir($path) || !Host_Path::is_canonical($path)))) {
         throw new RuntimeException('Invalid Android target directory');
     }
     return $path;
@@ -22,7 +24,7 @@ function android_base(string $base): string
 function android_record(string $directory, array $host, string $id): array
 {
     $path = "$directory/target.json";
-    if (realpath($path) !== $path || !is_file($path)) throw new RuntimeException('Missing Android target receipt');
+    if (!Host_Path::is_canonical($path) || !is_file($path)) throw new RuntimeException('Missing Android target receipt');
     $bytes = file_get_contents($path);
     if (hash('sha256', $bytes) !== $id) throw new RuntimeException('Unexpected Android target receipt checksum');
     $row = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
@@ -43,7 +45,7 @@ function android_record(string $directory, array $host, string $id): array
     if ($expected !== $files) throw new RuntimeException('Unexpected Android package members');
     foreach ($row['files'] as $name => $digest) {
         $path = "$directory/$name";
-        if (realpath($path) !== $path || !is_file($path) || hash_file('sha256', $path) !== $digest) {
+        if (!Host_Path::is_canonical($path) || !is_file($path) || hash_file('sha256', $path) !== $digest) {
             throw new RuntimeException("Android target file checksum mismatch: $name");
         }
     }

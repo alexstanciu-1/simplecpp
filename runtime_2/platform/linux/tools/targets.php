@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/target_install.php';
+
 /** Readers hold the directory lock for the lifetime of a foreign compile. */
 function target_lock(int $mode)
 {
@@ -9,21 +11,6 @@ function target_lock(int $mode)
     $handle = realpath($base) === $base ? @fopen($base, 'r') : false;
     if (!$handle || !flock($handle, $mode)) throw new RuntimeException('Cannot lock the packaged target directory');
     return $handle;
-}
-
-function target_selection(string $base): array
-{
-    $path = "$base/selection.json";
-    if (!file_exists($path) && !is_link($path)) return ['active'=>null, 'previous'=>null];
-    if (!is_file($path) || is_link($path)) throw new RuntimeException('Invalid target selection file');
-    $row = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-    if (!is_array($row) || array_keys($row) !== ['active', 'previous']) throw new RuntimeException('Invalid target selection');
-    foreach ($row as $id) {
-        if ($id !== null && (!is_string($id) || !preg_match('/^[a-f0-9]{64}$/D', $id))) {
-            throw new RuntimeException('Invalid installed target identity');
-        }
-    }
-    return $row;
 }
 
 /** Check that a separate package belongs to this host, catalog and exact compiler. */

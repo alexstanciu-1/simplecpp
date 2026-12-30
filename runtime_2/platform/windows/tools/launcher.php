@@ -25,5 +25,23 @@ foreach ($manifest['files'] as $name => $digest) {
 }
 array_shift($argv);
 if (strcasecmp($argv[0], 'scpp-selector') === 0) require "$root/scpp-selector";
+require_once __DIR__ . '/targets.php';
+$args = array_slice($argv, 1);
+try {
+	if (strcasecmp($argv[0], 'manage-target') === 0) {
+		if (($args[0] ?? null) !== 'android') throw new RuntimeException('Expected an Android target command');
+		$lock = target_lock(LOCK_EX);
+		manage_target($argv, $manifest, true);
+		exit(0);
+	}
+	$android = installed_android($args, $manifest);
+} catch (Throwable $error) {
+	fwrite(STDERR, $error->getMessage() . "\n");
+	exit(1);
+}
 require_once "$root/compiler/host/developer.php";
-exit(Developer_Command::run(array_slice($argv, 1), runtime_2: true, host_tools: realpath($bin)));
+$status = Developer_Command::run($args, runtime_2: true, host_tools: realpath($bin));
+if ($status === 0 && $android !== null) {
+	foreach ($android['targets'] as $name => $abi) echo $name, ' ', ANDROID_TRIPLES[$name], "\n";
+}
+exit($status);

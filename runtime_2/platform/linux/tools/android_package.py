@@ -55,9 +55,14 @@ def publish(ndk, sdk, out):
                      (ndk / "source.properties").read_text(), re.M):
         raise SystemExit(f"Expected external Android NDK {NDK}")
     compiler = compiler_identity(sdk, digest)
+    target = json.loads((sdk / "compiler/metadata/installed-target.json").read_bytes())["id"]
     for path in (sdk / "compiler").rglob("*.php"):
         name = path.relative_to(sdk)
-        if name.parts[1] != "generated" and digest(path) != digest(ROOT / name):
+        source = ROOT / name
+        # The Windows stage selects a regular-file generator publication service.
+        if target == "windows-x86_64" and name.as_posix() == "compiler/host/generator_publication.php":
+            source = ROOT / "runtime_2/platform/windows/tools/generator_publication.php"
+        if name.parts[1] != "generated" and digest(path) != digest(source):
             raise SystemExit(f"Compiler source differs from the packaged host: {name}")
     tag = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}[platform.system()]
     suffix = ".exe" if tag == "windows" else ""

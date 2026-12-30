@@ -12,6 +12,9 @@ import tempfile
 
 
 HERE = Path(__file__).resolve().parent
+TARGET_TOOLS = HERE.parents[1] / 'linux/tools'
+sys.path.insert(0, str(TARGET_TOOLS))
+from target_package import compiler_identity
 
 
 def digest(path):
@@ -94,17 +97,23 @@ def bundle(sdk, notices, destination):
             if pin != inputs['sha256'][name]:
                 raise ValueError(f'Changed package input: {name}')
             files[dest.relative_to(root).as_posix()] = pin
-        shutil.copyfile(HERE / 'launcher.php', host / 'launcher.php')
+        (root / 'targets').mkdir()
+        (root / 'targets/.lock').touch()
+        for name in ('target_install.php', 'android.php'):
+            shutil.copyfile(TARGET_TOOLS / name, host / name)
+        for name in ('manage-target.cmd', 'targets.php', 'launcher.php'):
+            shutil.copyfile(HERE / name, host / name)
         shutil.copyfile(HERE / 'packaged.cmd', root / 'scpp.cmd')
         shutil.copyfile(HERE / 'packaged.cmd', root / 'scpp-selector.cmd')
         shutil.copyfile(HERE / 'inputs.json', host / 'inputs.json')
-        for name in ('scpp.cmd', 'scpp-selector.cmd', 'scpp-selector', 'host-tools/launcher.php', 'host-tools/inputs.json', 'windows-install.json',
+        for name in ('scpp.cmd', 'scpp-selector.cmd', 'scpp-selector', 'host-tools/launcher.php', 'host-tools/inputs.json',
+                     'host-tools/targets.php', 'host-tools/manage-target.cmd', 'host-tools/target_install.php', 'host-tools/android.php', 'windows-install.json',
                      'compiler/metadata/installed-target.json', 'compiler/generated/fundamentals.json', 'runtime_2/module.json'):
             files[name] = digest(root / name)
         if receipt['profile'] == 'wide':
             companion_files(root, files)
         manifest = {'format': 'scpp-windows-host-tools-v1', 'target': receipt['target'], 'profile': receipt['profile'],
-                    'private': True, 'redistribution': 'pending', 'files': files,
+                    'private': True, 'redistribution': 'pending', 'files': files, 'compiler_sha256': compiler_identity(root, digest),
                     'external': {'msvc_x64': ['libcmt.lib', 'oldnames.lib', 'libvcruntime.lib'],
                                  'windows_sdk_x64': ['libucrt.lib', 'kernel32.lib', 'uuid.lib'],
                                  'provider_imports': json.loads((root / 'compiler/metadata/installed-target.json').read_bytes())['import_libraries']}}
