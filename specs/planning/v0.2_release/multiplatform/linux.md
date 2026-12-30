@@ -251,7 +251,27 @@ before changing the selected Core generation. The [four host package checks](htt
 and [compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52759235008)
 also passed at that revision.
 
-The Wide proof still needs a native x86-64 installation of the prebuilt
-ARM64 target before MP-08. The emulated host proof exercises three Wide
-services. The native desktop qualification remains separate. No SDK,
-application or shared library was uploaded.
+### Clean native x86-64 installation of ARM64 Wide
+
+The [native x86-64 installation](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763121765/job/163308661875)
+at `20c6209` used an ARM64 producer under emulation to create a prebuilt
+archive on the x86-64 runner. The producer exited before a fresh x86-64
+Core SDK was extracted. Its native x86-64 consumer ran offline with no
+system compiler, developer packages or host cross sysroot. Only the SDK
+target directory was writable in the installation. The native host verified
+the archive checksum, selected Core, rejected the incomplete receipt,
+installed Wide, built both applications and rolled back. The original Core
+and Wide products retained their checksums after rollback. Removing the
+optional target left the native application runnable.
+
+The x86-64 products reproduced both Wide SHA-256 values above. Only the
+digest of their checksum list crossed jobs. The
+[native ARM64 runner](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763121765/job/163322819775)
+rebuilt the same applications from the same revision and checked the digest.
+It also produced an independent cross build using emulated x86-64 tools.
+That build matched the native ARM64 reference byte for byte. Both Debug and
+Release cross products executed successfully in a native ARM64 container
+with networking disabled. The [compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763121659)
+passed at the same revision. The proof covers three Wide services. Desktop
+execution has separate native qualification. No SDK, application or shared
+library was uploaded.

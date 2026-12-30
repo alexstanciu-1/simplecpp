@@ -81,8 +81,17 @@ Use `./scpp/host-tools/manage-target rollback` to reselect a previously
 installed ARM64 Core generation. The native host profile remains Core.
 
 The [qualification workflow](../../../.github/workflows/mp-linux-target.yml)
-runs the Wide installation and cross build under x86-64 emulation on an
-ARM64 runner. It compares both products with native ARM64 builds and runs
-the cross products in an offline ARM64 image with the curl runtime. The
-fixture exercises PCRE2 replacement, JSON and curl handles. It does not
-exercise the desktop modules or a native x86-64 Wide target installation.
+keeps binary payloads local to each runner. The native x86-64 runner uses a
+disposable ARM64 producer under emulation to create the target archive. It
+then uses a fresh **native x86-64** Core SDK to install the prebuilt target
+offline, reject an incomplete library receipt, build Debug and Release
+applications and roll back. The consumer sees no producer filesystem,
+system cross toolchain or development packages.
+
+Only a digest of the two application checksums crosses jobs. A native
+ARM64 producer rebuilds the applications, verifies that digest and supplies
+the native service libraries for a second installation under x86-64
+emulation. That cross build must match both native references byte for
+byte before execution on native ARM64 in an offline Ubuntu image with
+the curl runtime. The fixture exercises PCRE2 replacement, JSON and curl
+handles. Desktop execution has separate native qualification.
