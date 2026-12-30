@@ -50,6 +50,7 @@ final class compilation_session
 	private ?source_unit $field_functions = null;
 	private ?source_unit $field_value_error = null;
 	private ?source_unit $system_error_source = null;
+	private ?source_unit $originless_errors = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,library_package> Verified direct and default archive packages by name. */
@@ -285,6 +286,7 @@ final class compilation_session
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
+			. ($this->originless_errors ? "\0originless-errors:" . $this->originless_errors->key : '')
 			. ($this->field_value_error ? "\0runtime-field-value-error:" . $this->field_value_error->key : '')
 			. ($this->runtime_worker_lifetime ? "\0runtime-worker-lifetime:" . $this->runtime_worker_lifetime->key : '')
 			. ($this->runtime_sparse_cursor ? "\0runtime-sparse-cursor:" . $this->runtime_sparse_cursor->key : '')
@@ -314,6 +316,16 @@ final class compilation_session
 			throw new \LogicException('Expected an unbound Runtime 2 fields algorithm unit');
 		}
 		$this->field_functions = $unit;
+	}
+
+	/** Preserve an existing host error boundary when its implementation moves to SDK source. */
+	public function authorize_originless_errors(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || !$this->type_availability->library || $this->originless_errors !== null
+			|| ($this->entry->sources[$unit->path] ?? null) !== $unit) {
+			throw new \LogicException('Expected an unbound SDK error provider unit');
+		}
+		$this->originless_errors = $unit;
 	}
 
 	/** Grant the native field value errors only to the installed fields role source. */
@@ -462,6 +474,7 @@ final class compilation_session
 		$service = $this->source_services[$unit->key] ?? null;
 		if ($service && $service[0] === $unit && $service[1]->allows($unit)) return $types->with_buffer_operations(true)->with_native($service[1]);
 		if ($unit === $this->system_error_source) return $types->with_error_message_parameter();
+		if ($unit === $this->originless_errors) $types = $types->with_originless_errors();
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if ($unit === $this->field_value_error) $types = $types->with_field_value_error();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);

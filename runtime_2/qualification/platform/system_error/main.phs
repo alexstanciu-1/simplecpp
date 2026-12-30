@@ -41,6 +41,7 @@ for ($i = 0; $i < 2; ++$i) {
     try { throw $measure_error; }
     catch (SystemException $failure) {
         $expected = $i === 0 ? "fs_size: cannot determine file size" : "fs_mtime: cannot stat path";
+        if ($failure->get_file() !== "" || $failure->get_line() !== 0) { return 17; }
         if ($failure->get_message() !== $expected || $failure->status !== SystemStatus::NotFound) { return 14; }
         if (fs_is_windows()) {
             if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 15; }
@@ -57,4 +58,7 @@ $held bool = fs_lock_try($first, $path);
 $busy bool = fs_lock_try($second, $path);
 if (!$held || $busy || !(bool)fs_lock_release($first)) { return 8; }
 try { throw new ClientFailure("ordinary"); }
-catch (Exception $ordinary) { echo $ordinary->get_message(); }
+catch (Exception $ordinary) {
+    if (!str_contains($ordinary->get_file(), "main.phs") || $ordinary->get_line() <= 0) { return 18; }
+    echo $ordinary->get_message();
+}

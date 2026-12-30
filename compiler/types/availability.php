@@ -157,6 +157,7 @@ final class type_availability
 	private array $runtime_fields = [];
 	private ?runtime_function $runtime_field_value_error = null;
 	public private(set) bool $error_message_parameter = false;
+	public private(set) bool $originless_errors = false;
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
 	private array $runtime_field_exports = [];
 	private ?runtime_archive_collection_overloads $runtime_query = null;
@@ -1746,6 +1747,15 @@ final class type_availability
 	{
 		$copy = clone $this;
 		$copy->catalog_failures = true;
+		return $copy;
+	}
+
+	/** Keep native errors without an authored location in this provider unit. */
+	public function with_originless_errors(): self
+	{
+		$copy = clone $this;
+		$copy->originless_errors = true;
+		$copy->interface_digest = hash('sha256', $this->interface_digest . '|originless-errors');
 		return $copy;
 	}
 

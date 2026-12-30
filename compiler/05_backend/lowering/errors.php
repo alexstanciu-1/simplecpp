@@ -282,8 +282,9 @@ trait Lowered_Errors
 				}
 				$types[] = $derived ? $t->name : $t->declaration->name();
 			}
-			$file = $this->string_literal_slot($e->source()->logical_path ?? $e->source()->path);
-			$line = $e->source()->location($e->byte_start())->line;
+			$originless = $e->root()->type_availability->originless_errors;
+			$file = $this->string_literal_slot($originless ? '' : ($e->source()->logical_path ?? $e->source()->path));
+			$line = $originless ? 0 : $e->source()->location($e->byte_start())->line;
 			if ($derived) {
 				$this->construct_derived_exception($e, $record, $slot, $file, $line, $types);
 				return $slot;

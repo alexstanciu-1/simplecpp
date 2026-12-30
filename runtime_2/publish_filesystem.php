@@ -70,6 +70,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $source) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
+		$session->authorize_originless_errors($session->entry->sources['metadata.phs']);
 		$pin = ['unit'=>'pin.phs', 'field'=>'descriptor'];
 		$lock = ['unit'=>'lock.phs', 'field'=>'descriptor'];
 		$session->type_availability->bind_runtime_filesystem_access([
