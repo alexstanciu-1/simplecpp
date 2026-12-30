@@ -80,6 +80,8 @@ def main(sdk, work):
     available = json.loads((sdk / "runtime_2/module.json").read_bytes())["modules"]
     if set(required) != expected or not expected.issubset(available):
         raise ValueError("Incomplete installed Wide selection")
+    if len(cases) != 28 or len(expected) != 12:
+        raise ValueError(f"Expected 28 independent fixtures across 12 modules, found {len(cases)} across {len(expected)}")
     if len(cases) != len({(name, label) for name, label, *_ in cases}):
         raise ValueError("Duplicate original preview fixture")
     failed = []
