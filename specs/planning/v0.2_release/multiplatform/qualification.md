@@ -87,8 +87,9 @@ matched their source receipts with zero unindexed packages.
 | x86-64 | Core | 6 | `33d707e602e31f562a2c8efcf7936c5069c9aa3ac42531e47e058f334d9491c5` |
 | x86-64 | Wide | 7 | `d335aa983858c0f8dbd64328909b05cb1604db4e6bd1bdbda92b85ca37d6c758` |
 
-* Linux verified source availability for these builds. Retention and
-  independent review remain open under [source tracking](linux_sources.md).
+* Linux verified and retained 55 distinct host and detached target
+  source files locally. See [source tracking](linux_sources.md#frozen-eb2d46ed-source-retention)
+  for digests, signature coverage and remaining distribution review.
 * macOS 15.8.3 with Xcode 16.4 recorded archive SHA-256
   `64c061f34616cbf7c631a75ddce4b59a6c415230d2dd0bbfadf314a0d6d152b6`.
   The Wide manifest reported no missing notices, redistribution pending
