@@ -93,3 +93,39 @@ one checkout at the event SHA. Only development pushes on
 `codex/v02-platform-apple` with a `[macOS tools]` subject prefix use a
 separate harness and pinned joined source. Inspect `package/revision.txt`
 inside the receipts to identify the installed source.
+
+## Optional Android smoke packages
+
+Use the shared producer at the same source revision as the private Mac
+SDK. Set `ANDROID_NDK_HOME` to an external Android NDK 27.2.12479018 for
+Darwin. From the source root, choose a fresh absolute package directory.
+
+```sh
+python3 -B runtime_2/platform/tools/android_package.py "$ANDROID_NDK_HOME" "$sdk" "$packages"
+```
+
+The two outputs under `$packages` contain the same private embedded
+fixture used by the other desktop hosts. Transfer trusted packages
+locally, keeping the NDK external. Installing and listing require only
+the packaged Mac tools. Make `$sdk/targets` writable for maintenance.
+The manager and readers lock the packaged manifest. Keep that file
+unchanged. Set `ANDROID_NDK_HOME` on the consumer before running doctor.
+
+```sh
+manager="$sdk/host-tools/manage-target"
+"$manager" android add "$packages/baseline"
+"$sdk/scpp" targets
+"$sdk/scpp" doctor --target=android-arm64-api33
+"$manager" android add "$packages/expanded"
+"$sdk/scpp" doctor --target=android-x86_64-api35
+"$manager" android export android-x86_64-api35 "$HOME/new-android-fixture"
+"$manager" android rollback
+"$manager" android remove
+```
+
+Baseline has ARM64 and x86-64 API 33. Expanded adds x86-64 API 35.
+An export contains the archive, header, Runtime 2 manifest and JNI
+adapter. The private check links each export using the NDK and inspects
+the resulting ELF library. Application lifecycle, packaging, signing and
+emulation stay outside the Mac package. The iPhone smoke payloads use
+their own [restore procedure](../../../qualification/mobile/iphone/PACKAGE.md).

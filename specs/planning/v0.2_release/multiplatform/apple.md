@@ -380,3 +380,82 @@ remained live. Close succeeded. The installed duplex client exchanged
 262146 bytes including NUL and non-UTF-8 data and closed through aliases.
 The results describe a macOS 15 Apple Silicon runner with Homebrew and
 Xcode present. Desktop package portability is a separate check.
+
+### MP-07 private tool and target packages
+
+The [initial producer](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763664869)
+found a linker reference to libLTO outside the ordinary dylib closure.
+The [next run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52764963952)
+exercised the private tools but could not move the read-only SDK between
+parent directories. The producer now includes the LLVM linker plugin and
+temporarily grants write permission to the root directory for that move.
+
+[Job 163330850119](https://github.com/alexstanciu-1/simplecpp/actions/runs/52769647656/job/163330850119)
+ran harness `2d4a12b` against joined
+`20d0992731ac2ad778f4a113a77888da76630941`. The
+[text receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52769647656/artifacts/18250265276)
+identify the local archive by SHA-256
+`e270057ebbf37b5d08ad4376bdf9f6451d4e5ce6a1d1c83c1751d506ca17168e`.
+The restored SDK on macOS 15.8.3 used private PHP 8.5.14 with no ini,
+Clang 18, llvm-ar, Ninja and system Xcode. Starter and Wide passed in
+both profiles. Each missing FastCGI, MariaDB, SSL and crypto dependency
+failed individually and restoration recovered the build. After retiring
+the SDK, the deployed executable ran with its own adjacent libraries.
+The installed selector produced five ARM64 archives. The detached
+Invoice consumer and checked error cases passed in both profiles.
+
+Two [independent iPhone smoke payloads](../../../../runtime_2/qualification/mobile/iphone/PACKAGE.md)
+contained six checked ARM64 objects apiece. Restore rejected a changed
+archive, unexpected member, mismatched host and exchanged device and
+Simulator platform. The unsigned device app linked. The iOS 18 Simulator
+observed NeedsHost → Available → NeedsHost. Physical device execution
+and general iOS application publication remain unverified.
+
+The first successful package recorded 63 entries from 44 Homebrew kegs,
+with a missing SQLite header notice. The
+[private producer and offline consumer](../../../../runtime_2/platform/apple/tools/README.md)
+keep binaries local. Redistribution, source obligations, Developer ID
+signing, notarization and independent clean-host verification remain open.
+
+The [7a0c111 replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52772030068/artifacts/18249709617)
+recorded the SQLite 3.55.0 dedication from `include/sqlite3.h`, the pinned
+upstream Tidy 5.8.0 text and a total of 172 notice and metadata hashes.
+All 44 kegs had at least one notice. The installed typed lock and pin
+error tests passed in both profiles. The restored starter ran twice with
+both Homebrew prefixes blocked, exposing startup diagnostics from PHP's
+optional Net-SNMP data files. The isolated clock client then failed to
+compile because it tried to order two unsigned 64-bit values. The next
+harness selects signed monotonic milliseconds for that comparison and
+disables MIB discovery only during private PHP startup.
+
+### Isolated package replay and Android export
+
+[Job 163353699353](https://github.com/alexstanciu-1/simplecpp/actions/runs/52776337442/job/163353699353)
+ran harness `b546cf0` with joined source
+`fccf51dbf4203b1c7f9966979223ccaaddc1f286`. The
+[text receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52776337442/artifacts/18252671567)
+identify the local archive by SHA-256
+`9355ea7bd29d3888a8a1802b6bb8c68992ef224567e9889e3585d8fdcaab2110`.
+A fresh extraction on the same macOS 15.8.3 runner verified every listed
+hash. Under an empty PATH with both Homebrew prefixes and outgoing IP
+connections blocked, doctor, target listing, starter creation, checking
+and Debug and Release runs of the starter, clock sample and twelve-module
+Wide clients passed. No missing MIB diagnostics appeared. All 44 input
+kegs had notices. Xcode 16.4 remained external.
+
+Each of the four datetime publishers rejected a deliberately mismatched
+native clock layout before publication. The selector reused its initial
+generation, changed after a field edit, retained that publication after
+an invalid edit and restored the exact initial archive and state. Five
+ARM64 archives and the detached typed client passed again. The Simulator
+reported all three host states and the unsigned device link passed.
+
+The macOS package used the shared offline Android installer to add the
+two API 33 targets, reject a damaged update, add x86-64 API 35, export
+each fixture, roll back and remove the packs. Doctor rejected an absent
+NDK. NDK 27.2.12479018 verified all three archive architectures and
+linked JNI libraries exposing the application entry. The receipt records
+the library hashes. This check covers macOS production and linking only.
+A full joined replay can push the exact revision to
+`codex/v02-mp-apple-package-check` for one checkout containing both the
+harness and SDK source.
