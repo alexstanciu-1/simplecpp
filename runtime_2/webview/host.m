@@ -85,8 +85,15 @@ static int open_asset(int root, NSString *path) {
 }
 @end
 
+static _Thread_local uint64_t attached_views;
+
+int64_t scpp_webview_host_attached(void) {
+    return attached_views != 0;
+}
+
 @interface SCPPPage : NSObject <WKNavigationDelegate, WKScriptMessageHandler, WKURLSchemeHandler>
 @property(nonatomic, strong) WKWebView *view;
+@property(nonatomic) BOOL attached;
 @property(nonatomic, strong) NSMutableArray<SCPPObservation *> *events;
 @property(nonatomic, strong) NSData *html;
 @property(nonatomic) int folder;
@@ -227,10 +234,12 @@ int64_t scpp_webview_host_attach_ui(void *window, void *token) {
     @autoreleasepool {
         NSView *parent = scpp_ui_host_native_window(window).contentView;
         SCPPPage *page = (__bridge SCPPPage *)token;
-        if (!parent || parent.subviews.count || !page.view) return 0;
+        if (!parent || parent.subviews.count || !page.view || page.attached) return 0;
         page.view.frame = parent.bounds;
         page.view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         [parent addSubview:page.view];
+        page.attached = YES;
+        ++attached_views;
         return 1;
     }
 }
@@ -327,6 +336,7 @@ void scpp_webview_host_drop(void *token) {
     scpp_ui_host_require_owner();
     @autoreleasepool {
         SCPPPage *page = (__bridge_transfer SCPPPage *)token;
+        if (page.attached) --attached_views;
         page.view.navigationDelegate = nil;
         if (page.privileged) [page.view.configuration.userContentController removeScriptMessageHandlerForName:@"scpp"];
         [page.view stopLoading];

@@ -50,3 +50,12 @@ function platform_info(): RuntimePlatformInfo {
     $info RuntimePlatformInfo = { os: $os, os_version: null, architecture: $architecture };
     return $info;
 }
+
+function runtime_capability_status(RuntimeCapability $capability, bool $in_sdk, int $readiness): RuntimeCapabilityStatus {
+    if (!$in_sdk) return RuntimeCapabilityStatus::NotInSdk;
+    if ($capability === RuntimeCapability::WebView) {
+        if ($readiness === 0) return RuntimeCapabilityStatus::NeedsHost;
+        if ($readiness === 1) return RuntimeCapabilityStatus::Available;
+    }
+    return RuntimeCapabilityStatus::Unavailable;
+}

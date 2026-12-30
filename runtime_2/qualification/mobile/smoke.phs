@@ -1,12 +1,3 @@
-function capability_status(RuntimeCapability $capability, bool $in_sdk, int $readiness): RuntimeCapabilityStatus {
-    if (!$in_sdk) return RuntimeCapabilityStatus::NotInSdk;
-    if ($capability === RuntimeCapability::WebView) {
-        if ($readiness === 0) return RuntimeCapabilityStatus::NeedsHost;
-        if ($readiness === 1) return RuntimeCapabilityStatus::Available;
-    }
-    return RuntimeCapabilityStatus::Unavailable;
-}
-
 class CleanupCount {
     public int $completed;
 }
@@ -42,8 +33,8 @@ function check_failure(CleanupCount $count, vector<string> &$values, string &$ou
 export function observe_embedded_smoke(int $readiness): int {
     try {
         $info = platform_info();
-        $webview = capability_status(RuntimeCapability::WebView, true, $readiness);
-        $omitted = capability_status(RuntimeCapability::WebView, false, 1);
+        $webview = runtime_capability_status(RuntimeCapability::WebView, true, $readiness);
+        $omitted = runtime_capability_status(RuntimeCapability::WebView, false, 1);
         if ($omitted !== RuntimeCapabilityStatus::NotInSdk || $info->os_version !== null) return -1;
 
         $text string = "Runtime 2: authored ";

@@ -11,7 +11,15 @@ $modules = json_decode(file_get_contents($catalog), true, flags: JSON_THROW_ON_E
 $directory = "$root/runtime_2/platform";
 $files = [];
 foreach (['observation.json', 'observation.h', 'observation.phs'] as $name) {
-    if (!copy(__DIR__ . "/$name", "$directory/$name")) throw new RuntimeException('Cannot stage platform services');
+    $data = file_get_contents(__DIR__ . "/$name");
+    if ($name === 'observation.json') {
+        $services = json_decode($data, true, flags: JSON_THROW_ON_ERROR);
+        $services['calls']['observed_webview'] = ['scpp_platform_webview', 'i64', []];
+        $data = json_encode($services, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+    } else {
+        $data .= "\n" . file_get_contents(__DIR__ . '/desktop.' . pathinfo($name, PATHINFO_EXTENSION));
+    }
+    if (file_put_contents("$directory/$name", $data) !== strlen($data)) throw new RuntimeException('Cannot stage platform services');
     $files[$name] = hash_file('sha256', "$directory/$name");
 }
 $cpu = $target['object']['format'] === 'macho' ? '-mcpu=' : '-march=';
@@ -20,6 +28,7 @@ $job = proc_open(['clang', '--target=' . $target['triple'], $cpu . $target['cpu'
     '-x', 'c', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c', '-o', $object, '-'],
     [['pipe', 'r'], STDOUT, STDERR], $pipes, $directory);
 if (!$job) throw new RuntimeException('Missing platform service compiler');
+if ($argv[2] === 'true') fwrite($pipes[0], "#define SCPP_WITH_WEBVIEW 1\n");
 fwrite($pipes[0], "#include \"observation.h\"\n");
 fclose($pipes[0]);
 if (proc_close($job) !== 0) throw new RuntimeException('Cannot build platform services');

@@ -1,0 +1,4 @@
+function capability_status(RuntimeCapability $capability): RuntimeCapabilityStatus {
+    $ready = scpp\native\platform\observed_webview();
+    return runtime_capability_status($capability, $ready !== -2, $ready);
+}
