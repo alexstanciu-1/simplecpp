@@ -27,7 +27,7 @@ HELP;
 
 	/** The trusted installation entry selects the runtime before command processing. @param string[] $args */
 	public static function run(array $args /** list<string> */, bool $runtime_2 = false,
-		?string $missing_sdk = null): int /** int32 */
+		?string $missing_sdk = null, ?string $host_tools = null): int /** int32 */
 	{
 		if (!$args || $args === ['--help'] || $args === ['help']) {
 			echo self::HELP, "\n";
@@ -59,7 +59,7 @@ HELP;
 				}
 				if (!$tail && ($args === ['targets'] || $args === ['doctor'])) {
 					if ($missing_sdk !== null) throw new \RuntimeException($missing_sdk);
-					return self::with_host_tools(true, static fn(): int => self::inspect_target($args[0] === 'doctor'));
+					return self::with_host_tools($host_tools, static fn(): int => self::inspect_target($args[0] === 'doctor'));
 				}
 			}
 			catch (\RuntimeException|\JsonException $error) {
@@ -92,7 +92,7 @@ HELP;
 				throw new \RuntimeException('Cannot execute a foreign SDK target. Use scpp build and run the product on its target.');
 			}
 			if ($missing_sdk !== null && $command !== 'clean') throw new \RuntimeException($missing_sdk);
-			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1), $runtime_2);
+			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1), $runtime_2, $host_tools);
 		}
 		catch (\RuntimeException|\JsonException $error) {
 			Compiler_Cli::report_failure($error instanceof \RuntimeException ? $error : new \RuntimeException($error->getMessage()), $json);
@@ -105,22 +105,14 @@ HELP;
 	 * @param \Closure(): T $action
 	 * @return T
 	 */
-	private static function with_host_tools(bool $runtime_2, \Closure $action): int|string|null
+	private static function with_host_tools(?string $host_tools, \Closure $action): int|string|null
 	{
-		$root = dirname(__DIR__, 2) . '/host-tools';
-		if (!$runtime_2 || PHP_OS_FAMILY !== 'Linux' || PHP_BINARY !== "$root/bin/php") return $action();
-		$bytes = @file_get_contents("$root/manifest.json");
-		$checksums = @file("$root/SHA256SUMS", \FILE_IGNORE_NEW_LINES);
-		$manifest = $bytes === false ? null : json_decode($bytes, true, flags: \JSON_THROW_ON_ERROR);
-		if (($manifest['format'] ?? null) !== 'scpp-linux-host-tools-v1'
-			|| ($manifest['machine'] ?? null) !== php_uname('m')
-			|| ($manifest['php'][0] ?? null) !== PHP_VERSION
-			|| $checksums === false || !in_array(hash('sha256', $bytes) . '  manifest.json', $checksums, true)) {
-			throw new \RuntimeException('Expected a matching Linux host tools manifest');
+		if ($host_tools === null) return $action();
+		if ($host_tools === '' || str_contains($host_tools, PATH_SEPARATOR)) {
+			throw new \RuntimeException('Expected one host tool directory');
 		}
-		if (str_contains($root, PATH_SEPARATOR)) throw new \RuntimeException('Host tools path contains a PATH separator');
 		$previous = getenv('PATH');
-		if (!putenv("PATH=$root/bin")) throw new \RuntimeException('Cannot select installed host tools');
+		if (!putenv("PATH=$host_tools")) throw new \RuntimeException('Cannot select installed host tools');
 		try {
 			return $action();
 		}
@@ -159,7 +151,8 @@ HELP;
 	/** Dispose standalone projects after execution or failure.
 	 * @param string[] $arguments
 	 */
-	private static function invoke(string $command, ?string $path, string $profile, array $arguments /** list<string> */, bool $runtime_2): int /** int32 */
+	private static function invoke(string $command, ?string $path, string $profile, array $arguments /** list<string> */,
+		bool $runtime_2, ?string $host_tools): int /** int32 */
 	{
 		$scratch = null;
 		try {
@@ -187,7 +180,7 @@ HELP;
 				if (!is_file("$root/tests/module.json")) throw new \RuntimeException("Missing test project $root/tests/module.json");
 				$root = self::project("$root/tests");
 			}
-			$product = self::with_host_tools($runtime_2,
+			$product = self::with_host_tools($host_tools,
 				static fn(): ?string => self::compile($root, $profile, $command === 'check', $runtime_2));
 			if ($command === 'run' || $command === 'test') return self::execute($product, $arguments, $scratch === null);
 			if ($product !== null) echo $product, "\n";
