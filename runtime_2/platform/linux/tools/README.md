@@ -22,10 +22,11 @@ Package copyright files and referenced common license texts live in `notices/`.
 Checksums provide a local integrity check. Package versions are not locked and
 the inventory does not establish redistribution permission or source availability.
 
-## Package and relocate Core
+## Package and relocate Core or Wide
 
 Run `bash runtime_2/platform/linux/tools/package.sh /tmp/linux-package` with
-a new output path. A second argument optionally selects a separate source
+a new output path. Insert `--wide` before the path to include all twelve Wide
+modules. A final argument optionally selects a separate source
 checkout. This runs the ordinary boxed SDK installer with cooperative async
 and threaded workers, normalizes packaged data permissions for other users,
 and emits the compressed SDK, checksums, manifest and prerequisite list.
@@ -34,7 +35,7 @@ Use the archive only on trusted local systems pending distribution review.
 ```sh
 cd /tmp/linux-package
 sha256sum --check SHA256SUMS
-tar -xzf scpp-*-core.tar.gz
+tar -xzf scpp-*.tar.gz
 (cd scpp/host-tools && sha256sum --check SHA256SUMS)
 env -i PATH= ./scpp/scpp doctor
 ```
@@ -46,9 +47,10 @@ the package origin separately before use.
 ## Consumer requirements
 
 Install the native Ubuntu packages listed in `host-tools/packages.txt` before
-going offline. These provide the system dynamic loader, libc and development
-files, GCC startup objects, host shared libraries including libstdc++, shell
-and system utilities. PHP also needs the system timezone database (tzdata). External library hashes record the producer's observations.
+going offline. These provide the system dynamic loader, libc, host shared
+libraries including libstdc++, shell and system utilities. PHP also needs the
+system timezone database (tzdata). External library hashes record observations
+on the producer.
 The consumer resolves compatible libraries from its own distribution. The
 private directory supplies PHP with no system ini, ctype, Clang, llvm-ar, LLD,
 Ninja and the large LLVM and Clang shared libraries. Host tools use libstdc++
@@ -66,7 +68,21 @@ Private tool lookup is scoped to compilation and SDK inspection. Tests verify
 absent, empty and custom PATH values across application, test, standalone and
 failed-build paths. A colon in the installation path is unsupported.
 
-Foreign sysroots, Wide development packages, Clang C/C++ resource headers,
+Both packages carry native Ubuntu startup objects, libgcc, libc_nonshared and
+linker scripts under `host-tools/lib/gcc`. The libc script finds libc_nonshared
+by filename through the linker's private search directory. The system loader
+and libc remain dynamic Ubuntu dependencies. The inventory includes the
+original and installed script hashes. Consumers need no GCC or libc development
+packages. The files are for generated LLVM IR applications only.
+
+Wide production additionally downloads the exact installed PCRE2 development
+package to pair the static engine and notice with its header. The stage installs
+PCRE2 and Unicode notices beside the regex archive. The consumer resolves
+versioned system libraries for curl, MariaDB, FastCGI, GTK, WebKit and GLib
+through native runtime packages. The desktop test uses a virtual display and
+session bus in the isolated container. These test services do not ship.
+
+Foreign sysroots, Clang C/C++ resource headers,
 optional PHP modules and the retained service remain outside this package
 qualification. Release work includes locking producer versions and reviewing
 licenses and corresponding source obligations.

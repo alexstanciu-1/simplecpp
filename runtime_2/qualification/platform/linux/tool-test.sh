@@ -1,12 +1,24 @@
 #!/usr/bin/env bash
-# The fresh Ubuntu image contains the system C development files, without compiler tools.
+# The fresh Ubuntu image supplies runtime libraries only, plus test utilities.
 set -euo pipefail
 sdk="/opt/SDK trial"
 tools="$sdk/host-tools"
 for name in php php8.5 clang clang-18 llvm-ar ld.lld ninja; do
     if command -v "$name"; then echo "Unexpected system tool: $name" >&2; exit 1; fi
 done
+for package in libc6-dev libgcc-13-dev libmariadb-dev libfcgi-dev libcurl4-openssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev libpcre2-dev; do
+    # shellcheck disable=SC2016 # dpkg-query owns the format string.
+    if dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
+        echo "Unexpected development dependency: $package" >&2
+        exit 1
+    fi
+done
 cd "$tools"
+for name in crtbeginS.o Scrt1.o libc_nonshared.a libgcc.a libc.so; do
+    input=$(env -i PATH= bin/clang -print-file-name="$name")
+    [[ $(realpath -e "$input") == "$tools/lib/gcc/"* ]]
+done
+echo 'Clang selected private startup inputs without installed development packages'
 sha256sum --check SHA256SUMS
 [[ -f /usr/share/zoneinfo/UTC ]]
 [[ $(readlink bin/ar) == llvm-ar && $(readlink bin/ld) == ld.lld && $(readlink bin/ldd) == /usr/bin/ldd ]]
@@ -90,3 +102,28 @@ for path in absent '' "$caller"; do
     test -s invalid/diagnostic
 done
 echo 'PATH isolation verified for run, test, standalone and failed builds'
+if [[ -f /wide/module.json ]]; then
+    cp -r /wide wide
+    # shellcheck disable=SC2016 # Parse the installed catalog with the bundled PHP.
+    env -i PATH= "$tools/bin/php" -n -r '
+        $catalog = json_decode(file_get_contents($argv[1] . "/runtime_2/module.json"), true)["modules"];
+        $requested = json_decode(file_get_contents("wide/module.json"), true)["dependencies"]["runtime"]["modules"];
+        $expected = ["numeric","datetime","json","regex","filesystem","io","process","curl","mysqli","ui","webview","fcgi"];
+        if ($requested !== $expected || array_diff($expected, array_keys($catalog))) exit(1);
+    ' "$sdk"
+    sha256sum "$sdk"/runtime_2/regex/*/LICENSE.{pcre2,unicode}.txt
+    export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/desktop
+    mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
+    for profile in debug release; do
+        flags=()
+        if [[ $profile == release ]]; then flags+=(--release); fi
+        product=$("${launcher[@]}" build wide "${flags[@]}")
+        sha256sum "$product"
+        ldd "$product" > wide-dependencies
+        if grep -F 'not found' wide-dependencies; then exit 1; fi
+        grep -E 'lib(webkit2gtk|gtk-3|json-glib|javascriptcoregtk)' wide-dependencies
+        timeout 40 xvfb-run -a dbus-run-session -- "$product" > desktop-output
+        cmp desktop-output <(printf 'wide selection verified')
+        echo "$profile Wide offline desktop and regex passed"
+    done
+fi

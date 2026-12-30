@@ -4,14 +4,20 @@ set -euo pipefail
 source_root=$(realpath "${1:?expected publisher checkout}")
 work=$(realpath -m "${2:?expected fresh result directory}")
 lane=$(realpath "$(dirname "$0")")
+options=()
+case ${3:-core} in
+    core) ;;
+    wide) options+=(--wide) ;;
+    *) exit 2 ;;
+esac
 mkdir "$work"
 cd "$work"
-bash "$lane/../../../platform/linux/tools/package.sh" "$work/package" "$source_root"
+bash "$lane/../../../platform/linux/tools/package.sh" "${options[@]}" "$work/package" "$source_root"
 mkdir evidence context
 git -C "$source_root" rev-parse HEAD > evidence/publisher.txt
 cp package/{manifest.json,SHA256SUMS,packages.txt} evidence/
 (cd package && sha256sum --check SHA256SUMS)
-tar -xzf package/scpp-*-core.tar.gz
+tar -xzf package/scpp-*-"${3:-core}".tar.gz
 mv scpp "$work/Relocated tools"
 sdk="$work/Relocated tools"
 cp "$sdk/host-tools/SHA256SUMS" evidence/tool-checksums.txt
@@ -23,6 +29,12 @@ if env -i PATH= "$sdk/scpp" doctor 2>manifest-error.txt; then exit 1; fi
 grep -F 'Expected a matching Linux host tools manifest' manifest-error.txt
 cp package/manifest.json "$sdk/host-tools/manifest.json"
 cp package/packages.txt context/
+mkdir context/wide
+if [[ ${3:-core} == wide ]]; then
+    cp "$source_root"/runtime_2/qualification/wide_selection/{main.phs,module.json} context/wide/
+    # Virtual display services are test infrastructure, not SDK prerequisites.
+    echo 'dbus-daemon at-spi2-core xvfb xauth libgl1-mesa-dri' >> context/packages.txt
+fi
 cp "$lane/tool-test.sh" context/
 cp -r "$source_root/compiler/tests/fixtures/lowered_ir/runtime_module" context/core_fixture
 cp "$source_root/compiler/tests/compiler_capabilities/release/workers.phs" context/
