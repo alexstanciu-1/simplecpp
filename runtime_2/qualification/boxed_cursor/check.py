@@ -24,6 +24,7 @@ CASES = (
     ('text_keyed', (0, b'7:1;first long key from the mixed capture\0tail:2;last:3;m|last|4;16d|'
                        b'first long key from the dynamic capture\0tail', b'')),
     ('text_keyed_failure', (1, b'7:1;d:1:7', b'boxed_scalar_kind\n')),
+    ('text_keyed_call', (1, b'callfirst:42;calldrop:42:first', b'division_by_zero\n')),
     ('text_keyed_order', (1, b'ARMd:17', b'boxed_scalar_kind\n')),
 )
 MODES = (('debug', ()), ('release', ('--release',)))
@@ -99,7 +100,7 @@ def qualify(stage, work, sanitize):
         for mode, flags in MODES:
             executable, generated = build(stage, project, mode, flags)
             observe(executable, expected)
-            if mode == 'debug' and name in ('lifetime', 'keyed', 'text_keyed', 'text_keyed_failure', 'text_keyed_order'):
+            if mode == 'debug' and name in ('lifetime', 'keyed', 'text_keyed', 'text_keyed_failure', 'text_keyed_call', 'text_keyed_order'):
                 audit_allocations(work, generated, name, expected, sanitize)
             if name == 'lifetime':
                 original = producer.read_text()

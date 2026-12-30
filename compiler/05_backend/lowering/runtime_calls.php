@@ -288,14 +288,15 @@ trait Lowered_Runtime_Calls
 		}
 		if ($fn instanceof library_function || $fn instanceof runtime_byte_operation || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
 		if ($fn instanceof mysqli_id_slice_binding || ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding)) return $fn;
-		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
-		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
+		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function || $fn instanceof result_error_function) {
+			return $fn->return_type_def() === $output ? $fn : null;
+		}
 		if ($fn->type_qualified) $receiver = null;
 		$table = $fn->parameters[0] ?? null;
 		$native_presence = $table instanceof key_presence_type && self::published_optional_collection($table) && $fn === $table->presence_function();
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
 			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
-		if ($receiver !== null && ((!$boxed_method && $receiver->type_def() !== type_string::instance() && !$receiver->type_def() instanceof type_vector_string && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
+		if ($receiver !== null && ((!$boxed_method && $receiver->type_def() !== type_string::instance() && !$receiver->type_def() instanceof type_vector_string && !$receiver->type_def() instanceof type_json_pull_reader && !($fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
 		$private_clear = $boxed_method && $table instanceof inline_box_type_definition
 			&& inline_box_type_definition::has_private_tables() && $fn->name() === 'clear';
 		if (($fn->receiver_method && !$native_presence && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
@@ -493,7 +494,7 @@ trait Lowered_Runtime_Calls
 					$this->copy_record($snapshot, $owner, physical_operation::acquire);
 					$owner = $snapshot;
 				}
-				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
+				$profile = $type->collection_projection($site->root()->type_availability);
 				$values = $this->function->field($owner, $profile['values']);
 				if ($fn->abi === collection_abi::callback && !$slot && $fn->binding->table) {
 					$renderer = $this->runtime_renderer($argument, $fn->callback, $values);

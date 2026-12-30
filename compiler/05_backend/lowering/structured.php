@@ -59,7 +59,7 @@ class lowered_slot_layout
 		return new self($layout->geometry());
 	}
 
-	protected static function width(string $word): int
+	public static function width(string $word): int
 	{
 		return intdiv((int)substr($word, 1), 8);
 	}
@@ -186,8 +186,9 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		$this->requirements->body($body);
+		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? []) : [];
 		foreach ($body->shared_calls as $call) {
-			$this->requirements->shared_call($call);
+			$this->requirements->shared_call($call, $parameters);
 			if (!$call->forwarded) {
 				$this->provider_layouts += $body->layouts;
 				foreach ($call->bindings as $binding) if ($binding !== null) $this->descriptor($binding);

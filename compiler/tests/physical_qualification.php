@@ -28,7 +28,9 @@ function check_owner_initialization(bool $standard): void
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
 	$type = $program->entry->body()->statements[0]->type_def();
 	$owners = $program->entry->body()->statements[1]->type_def();
-	if (!Collection_Roles::mask($type) || !Physical_Storage::compact_header($type->declaration->fields['items']->type_def(), type_int64::instance())
+	$reserved = $standard && isset(type_registry::NULLABLE_STORAGE['nullable_vector']);
+	if (Element_Provider::nullable_reserved_element($type->nullable_type()) !== $reserved
+		|| !Collection_Roles::mask($type) || !Physical_Storage::compact_header($type->declaration->fields['items']->type_def(), type_int64::instance())
 		|| Physical_Storage::owner_offsets($type) !== ($standard ? ['items'=>0] : null)
 		|| Element_Provider::initialize($type) !== $standard || Element_Provider::callback_free_collection_reset($type) !== $standard
 		|| Element_Provider::shared_collection_reset($owners) !== $standard) {
@@ -78,6 +80,45 @@ function check_collection_reset(): void
 			|| Element_Provider::callback_free_collection_reset($type) !== in_array($shape, $composed, true)) {
 			throw new \RuntimeException("Unexpected reset eligibility for $shape");
 		}
+	}
+}
+
+/** The source-only sparse layouts cannot cross the installed cursor boundary. */
+function check_sparse_profiles(): void
+{
+	$types = (new type_availability())->with_buffer_operations()->with_sparse_cursor();
+	$publication = new Symbol_Publication();
+	$source = 'data struct SparseProbe<V,K> where K:HashKey { private V $value; private K $key; }';
+	$file = (new Source_Frontend())->collect(new source_file('cursor.phs', $source, flavor::php), $publication, $types);
+	$family = $file->declaration_nodes[0];
+	$symbol = $publication->publish(['cursor'=>$file])->entry($family->symbol_key());
+	$dependencies = new Dependency_Watches();
+	$int = type_registry::integer();
+	$text = type_string::instance();
+	foreach ([false, true] as $installed) {
+		if ($installed) $family->install(['at'=>new shared_generic_plan('at', [1], 0, false, [])]);
+		foreach ([[[$int, $int], true], [[$text, $int], !$installed], [[$text, $text], !$installed], [[$int, $text], false]] as [$arguments, $allowed]) {
+			try {
+				$type = $family->specialize($arguments, $symbol, $dependencies);
+				if (!$allowed || Collection_Roles::sparse_cursor($type)) throw new \RuntimeException('Unqualified sparse layout');
+			}
+			catch (diagnostic $error) {
+				if ($allowed || !str_contains($error->getMessage(), $installed ? 'Sparse cursor provider' : 'Sparse source provider')) throw $error;
+			}
+		}
+	}
+}
+
+/** An unsigned byte is a qualified map key and vector element, but not a reserved map value. */
+function check_reserved_profiles(): void
+{
+	$byte = type_uint8::instance();
+	$text = type_string::instance();
+	if (!Collection_Transport::matches('nullable_reserved', 'positions', $byte)
+		|| Collection_Transport::matches('nullable_reserved', 'positions', type_uint32::instance())
+		|| !Collection_Transport::matches('nullable_reserved', 'entries', $text, $byte)
+		|| Collection_Transport::matches('nullable_reserved', 'entries', $byte, $text)) {
+		throw new \RuntimeException('Unexpected nullable owner transport');
 	}
 }
 
@@ -181,4 +222,26 @@ putenv('SCPP_SHARED_GENERICS=unified');
 check_owner_initialization(true);
 check_owner_initialization(false);
 check_collection_reset();
+check_sparse_profiles();
+check_reserved_profiles();
+
+// Cooperative frames publish different entry and position lists for incoming and outgoing owners.
+$word = type_registry::integer();
+$text = type_string::instance();
+if (!Collection_Transport::matches('cooperative', 'parameter_positions', type_bool::instance())
+	|| Collection_Transport::matches('cooperative', 'parameter_positions', $text)
+	|| !Collection_Transport::matches('cooperative', 'positions', $text)
+	|| !Collection_Transport::matches('cooperative', 'parameter_entries', $text, $word)
+	|| Collection_Transport::matches('cooperative', 'parameter_entries', $word, $text)
+	|| !Collection_Transport::matches('cooperative', 'entries', $word, $text)) {
+	throw new \RuntimeException('Cooperative collection parameter and result grants were conflated');
+}
+if (!Collection_Transport::matches('generator', 'pinned_positions', $word)
+	|| !Collection_Transport::matches('generator', 'pinned_entries', $word, $word)
+	|| Collection_Transport::matches('generator', 'pinned_positions', $text)
+	|| Collection_Transport::matches('generator', 'pinned_entries', $word, $text)
+	|| !Collection_Transport::matches('generator', 'reads', $text)
+	|| Collection_Transport::matches('generator', 'reads', type_uint8::instance())) {
+	throw new \RuntimeException('A supported generator frame read cannot grant a field pin');
+}
 echo "Physical qualification passed\n";

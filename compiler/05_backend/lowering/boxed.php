@@ -179,10 +179,7 @@ trait Lowered_Boxes
 			if ($binding === null) continue;
 			$output_type = $binding->type_def();
 			$output_kind = self::box_kind($output_type) ?? Scalar_Lowering::unsupported($s);
-			$slot = $this->locals[spl_object_id($binding)] = $this->function->place($output_kind->value);
-			$this->function->define(scalar_opcode::box_null, [$slot]);
-			$this->function->instructions[] = new lowered_cleanup_local($output_kind, $slot);
-			++$this->next_guard;
+			$slot = $this->locals[spl_object_id($binding)] = $this->empty_box($output_kind);
 			$params[] = new cpp_adapter_parameter($output_type, $name, cpp_adapter_mode::reference);
 			$args[] = new lowered_runtime_argument($output_kind->value . '_ref', $slot);
 		}
@@ -594,7 +591,7 @@ trait Lowered_Boxes
 			$done = $this->label('present');
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $done, $write);
 			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($kind, $site, $type, $params, $args, $parents, $key) {
+			$this->scoped(function () use ($site, $type, $params, $args, $parents, $key) {
 				$value = $this->boxed_input($type, $site->value, $site->conversion());
 				$this->store_box_path($type, $params, $args, $parents, $key, $value, false);
 			});
@@ -812,7 +809,7 @@ trait Lowered_Boxes
 		$this->function->instructions[] = $present;
 		$this->scoped(function () use ($carrier, $payload, $target, $source, $out) {
 			$word = $this->function->load($this->function->field($carrier, 'payload'));
-			$mode = $payload === type_float64::instance() ? 'float64_bits' : ($payload === type_bool::instance() ? 'bool' : 'int');
+			$mode = self::payload_argument($payload);
 			$body = $target->box_cpp($source, 'input');
 			$recipe = new cpp_inline_adapter('box_nullable_payload', [new cpp_adapter_parameter($payload, 'input', cpp_adapter_mode::value)],
 				$target, "return $body;", false, headers: $target->cpp_headers());
@@ -855,8 +852,7 @@ trait Lowered_Boxes
 		$slot = $this->function->place($target->name);
 		if ($source->type_def() === $target) $this->function->define(scalar_opcode::box_copy, [$slot, $this->box_operand($source)]);
 		else $this->box_scalar($slot, $source);
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($slot);
-		++$this->next_guard;
+		$this->guard_native_slot($slot);
 		return $slot;
 	}
 
@@ -1295,11 +1291,7 @@ trait Lowered_Boxes
 	/** Evaluate both operands before invoking the prepared boxed operation; the RHS may replace the LHS. */
 	private function boxed_binary(ast_binary_expression $expr, builtin_drop $kind): scalar_place
 	{
-		$type = $expr->execution_type();
-		$out = $this->function->place($kind->value);
-		$this->function->define(scalar_opcode::box_null, [$out]);
-		$this->function->instructions[] = new lowered_cleanup_local($kind, $out);
-		++$this->next_guard;
+		$out = $this->empty_box($kind);
 		$this->boxed_operation($expr, $out);
 		return $out;
 	}
@@ -1339,8 +1331,7 @@ trait Lowered_Boxes
 					$args[] = new lowered_runtime_argument($kind->value, $place);
 					$mode = cpp_adapter_mode::const_reference;
 				} elseif ($input === type_string::instance()) {
-					$place = $this->function->place('string');
-					$this->initialize_string($place, $source);
+					$place = $this->materialize_string($source);
 					$args[] = new lowered_runtime_argument('string', $place);
 					$mode = cpp_adapter_mode::const_reference;
 				} elseif ($input === type_float64::instance()) $args[] = new lowered_runtime_argument('float64_bits', $this->float_operand($source));

@@ -52,17 +52,14 @@ IR;
 	}
 
 	/** The count stays private until all copies succeed. Active inputs remain stable throughout. */
-	private function repeat_suffix(string $ops, bool $projected, ?string $life, int $stride /** uint32 */): string
+	private function repeat_suffix(string $ops, ?physical_element_binding $element, ?string $life, int $stride /** uint32 */): string
 	{
 		$name = "$ops.repeat";
 		if (isset($this->globals[$name])) return $name;
-		$ctx = $projected ? 'ptr %desc, ' : '';
-		$width = $projected ? '%width' : $stride;
-		$load = $projected ? "  %width = load i64, ptr %desc\n" . self::callback('desc', '%take', physical_operation::acquire)
-			. self::callback('desc', '%drop', physical_operation::retire) : '';
-		if ($projected || $life) {
-			$copy = $projected ? '%take.fn(ptr %desc, ' : $this->bound_call($life, physical_operation::acquire);
-			$drop = $projected ? '%drop.fn(ptr %desc, ' : $this->bound_call($life, physical_operation::retire);
+		$ctx = $load = '';
+		$width = $element ? $stride : '%stride';
+		if (!$element || $life) {
+			[$ctx, $load, $copy, , $drop] = $this->range_binding($element, $life ?? '@projected');
 			$body = "  %ok = call i1 {$copy}ptr %dst, ptr %src, i64 1)\n  br i1 %ok, label %advance, label %fail\n"
 				. "fail:\n  call void {$drop}ptr %start, i64 %i)\n  ret i1 false\n";
 		} else {

@@ -517,7 +517,7 @@ function renderVectors(array $plan, string $access = 'vector_access'): array {
         foreach($v['casts_from'] as $c) {
             $src = $c['source'];
             $h .= "    explicit $n(const $src&);\n";
-            $sourceElement = substr($src, strlen('vector_'));
+            $sourceElement = $c['element_source'];
             $expression = "static_cast<$sourceElement>(item)";
             if ($e !== 'string') {
                 $binding = null;

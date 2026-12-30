@@ -205,7 +205,7 @@ function compilerEntryPresence(string $recipeName, ?string $read, array &$traits
 }
 
 /** A protocol binds traversal, value-copy read, immediate replacement and scoped borrow as one grant. */
-function compilerWritableIteration(string $recipeName, array $traversal, array &$traits, string &$code): string {
+function compilerWritableIteration(string $recipeName, array $traversal): string {
     $recipe = concreteRecipe($recipeName);
     if (!isset($recipe->writable_iteration)) return '';
     $protocol = textValue($recipe->writable_iteration);
@@ -216,27 +216,7 @@ function compilerWritableIteration(string $recipeName, array $traversal, array &
     };
     requireThat(isset($traversal['next_key_method']) === $cursor && isset($traversal['current_value_method']) === $cursor,
         'Writable selection disagrees with traversal');
-    $trait = 'writable_iteration_' . $protocol;
-    if (isset($traits[$trait])) return $trait;
-    $traits[$trait] = true;
-    $open = $cursor ? <<<'PHP'
-		$prefix = 'loop_' . $loop_start . '_';
-		$lines[] = '{ scpp::int64 ' . $prefix . 'iteration_position{}, ' . $prefix . 'iteration_limit{};';
-		$lines[] = $this->lower_cpp_iteration_initialize($receiver, $prefix);
-		$lines[] = $this->iteration_key_type()->cpp_type() . ' ' . $index . '{};';
-		$lines[] = 'while (' . $this->lower_cpp_iteration_next_key($receiver, $index, $prefix) . ') {';
-PHP
-    : <<<'PHP'
-		$limit = 'iteration_limit_' . $loop_start;
-		$count = $this->lower_cpp_cardinality(collection_cardinality::count, $receiver);
-		$lines[] = "for (scpp::int64 $index = 0, $limit = $count; $index < $limit; ++$index) {";
-PHP;
-    $code .= strtr(readFile(__DIR__ . '/../templates/collections/compiler_writable_iteration.php.tpl'), [
-        '@trait@' => $trait, '@open@' => $open, '@close@' => $cursor ? '} }' : '}',
-        '@read@' => $cursor ? 'lower_cpp_iteration_current_value' : 'lower_cpp_element_read',
-        '@selection@' => $cursor ? 'loop_{$loop_start}_iteration_position' : 'iteration_index_{$loop_start}',
-    ]);
-    return $trait;
+    return ', writable_iteration_type';
 }
 
 /** Bind the two source observations to checked, nullary runtime member signatures. */
@@ -451,7 +431,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput",
                 'transport' => $phpOutputTransport[$phpOutput]];
         }
-        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $definitions, $types);
+        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? []);
         if ($contract !== null && (isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string'
             || isset($contract['integers'][$identity]) || isset($contract['builders'][$identity]))) {
             $builder = isset($contract['builders'][$identity]);
@@ -583,8 +563,6 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             foreach ($textBindings['string_functions'] ?? [] as $binding) {
                 if ($binding['implementation'] !== 'byte_length') continue;
                 $indexInterface = ' implements scoped_byte_read_type';
-                $viewHeader = var_export($textBindings['string_view']['header'], true);
-                $methods .= "\n\tpublic function byte_view_header(): string { return $viewHeader; }\n";
                 $methods .= "\n\tpublic function is_byte_length(runtime_function \$function): bool\n\t{\n"
                     . "\t\treturn \$function->symbol === " . var_export($binding['symbol'], true) . ";\n\t}\n";
                 break;
@@ -1583,7 +1561,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
                 $family === 'integer' && $op === 'compare'
                     && ($types[$identity]['bits'] < 64 || $types[$identity]['signed']) => 'integer_order',
                 $family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64
-                    && in_array($op, ['add', 'subtract', 'multiply', 'bit_and', 'bit_or', 'bit_xor'], true) => 'integer_word',
+                    && in_array(compilerIntegerStrategy($operation, $op), ['arithmetic', 'bitwise'], true) => 'integer_word',
                 default => 'native_word',
             };
             $numericOperators[$strategy][] = "binary_operator::$op";
@@ -1774,31 +1752,14 @@ function compilerUpdates(array $selected): string {
 ";
 }
 
-/** Emit direct unary handlers from the validated operator list for one type. */
-function compilerUnary(array $selected, string $identity, array $definitions, array $types): string {
+/** Emit only the validated unary permission. Lowering selects the width-aware operation. */
+function compilerUnary(array $selected): string {
     if ($selected === []) return '';
-    $admission = [];
-    $lowering = '';
-    foreach ($selected as $operator) {
-        $admission[] = 'unary_operator::' . $operator;
-        $sign = match ($operator) { 'positive' => '+', 'negative' => '-', 'bit_not' => '~' };
-        // C++ promotes narrow operands; restore their identity before any enclosing expression uses the result.
-        $restore = isset($types[$identity]) && $types[$identity]['bits'] < 64;
-        $expression = $restore ? 'static_cast<' . $definitions[$identity]['cpp'] . '>(' . $sign . '(' : '(' . $sign . '(';
-        $lowering .= "\t\t\tunary_operator::$operator => '$expression' . \$operand . '))',\n";
-    }
-    $cases = implode(', ', $admission);
+    $cases = implode(', ', array_map(static fn(string $op): string => "unary_operator::$op", $selected));
     return "
 \tpublic function unary_result(unary_operator \$operator): ?type_definition
 \t{
 \t\treturn match (\$operator) { $cases => \$this, default => null };
-\t}
-
-\tpublic function lower_cpp_unary(unary_operator \$operator, string \$operand): string
-\t{
-\t\treturn match (\$operator) {
-$lowering\t\t\tdefault => throw new \\LogicException('Unary operation was not approved'),
-\t\t};
 \t}
 ";
 }

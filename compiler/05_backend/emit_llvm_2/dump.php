@@ -169,7 +169,7 @@ IR;
 			$start = $this->word_result_state($source, "$id.state") . "  $id.live = icmp eq i64 $id.state, 0\n";
 			$success = '';
 			$failure = self::word_result_owner("$id.state", "$id.error");
-		} elseif (in_array($kind, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+		} elseif (isset(lowered_layout::INDIRECT_PAYLOADS[$kind])) {
 			$type = $this->indirect_result_type($kind);
 			$payload = "$id.payload";
 			$storage = $kind === 'result_string' ? 'string' : '%boxed.value';

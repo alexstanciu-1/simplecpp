@@ -12,9 +12,7 @@ trait Scalar_Calls
 	private function copy_mutable_pack(ast_parameter_declaration $parameter, int $index): void
 	{
 		$place = $this->locals[spl_object_id($parameter)] = $this->function->place('vector');
-		$this->function->define(scalar_opcode::vector_copy, [$place, "p$index"]);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
-		++$this->next_guard;
+		$this->open_vector_slot($place, "p$index");
 	}
 
 	/** Select pack storage or materialize the vector used as the call argument. */
@@ -280,7 +278,7 @@ trait Scalar_Calls
 		}
 		if ($binding instanceof runtime_function && $binding->symbol === 'fcgi.throw_system_error') {
 			$this->requirements?->require_at(Runtime_Requirements::FCGI_HOST, $site);
-			if (!$this->write_authored_root_throw($site->arguments[0], catchable: false)) self::unsupported($site);
+			if (!$this->write_authored_root_throw($site->arguments[0], catchable: false)) Scalar_Lowering::unsupported($site);
 			return 0;
 		}
 		if ($binding instanceof runtime_byte_operation && $binding->immediate()) {
@@ -398,7 +396,7 @@ trait Scalar_Calls
 			return $this->function->load($out);
 		}
 		if ($method?->receiver_method && $site->name === 'clear' && ($type = $site->receiver?->type_def()) instanceof hash_type_definition
-			&& ($kind = self::owner_hash_kind($type) ?? self::record_hash($type) ?? self::application_hash_result($type)) !== null) {
+			&& ($kind = self::record_hash($type) ?? self::application_hash_result($type)) !== null) {
 			$this->scoped(function () use ($site, $kind) {
 				$table = $this->collection_place($site->receiver);
 				$empty = $this->function->place($table->type);
@@ -593,7 +591,7 @@ trait Scalar_Calls
 		}
 		if ($callee instanceof runtime_function && in_array($callee->name(), ['hash_contains', 'has'], true) && isset($site->arguments[0])
 			&& (self::word_hash_storage($site->arguments[0]->type_def()) !== null || self::application_hash_result($site->arguments[0]->type_def()) !== null
-				|| self::optional_word_hash($site->arguments[0]->type_def()) !== null || lowered_weak_hash::from_type($site->arguments[0]->type_def()) !== null
+				|| lowered_weak_hash::from_type($site->arguments[0]->type_def()) !== null
 				|| self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
@@ -630,7 +628,21 @@ trait Scalar_Calls
 		}
 		$interface_receiver = $callee->has_receiver() && $callee->parent instanceof ast_record_declaration
 			&& $callee->parent->kind === record_kind::interface_type ? count($signature->inputs) - 1 : null;
-		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && vector_storage_kind::tryFrom($type) === null && !isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && !in_array($type, ['callback_view', 'cursor_frame'], true) && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, [...lowered_layout::NARROW_WORDS, 'f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i]) && !(isset($callee->parameters[$i]) && (self::published_text_collection($callee->parameters[$i]->type_def()) || self::native_nullable_handle_signature($callee->parameters[$i]->type_def()) || self::nullable_native_vector($callee->parameters[$i]->type_def()) || self::nullable_hash($callee->parameters[$i]->type_def()) || $callee->parameters[$i]->type_def() instanceof native_module_value || self::native_scalar_result($callee->parameters[$i]->type_def())))) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) {
+			if ($i === $interface_receiver || $signature->inputs[$i] === 'snapshot' || isset($signature->owner_payloads[$i])
+				|| isset($this->function->layouts[$type]) || isset($this->function->record_tables[$type])) continue;
+			if (vector_storage_kind::tryFrom($type) !== null || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])
+				|| in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) || str_starts_with($type, 'bytes_')
+				|| in_array($type, [...lowered_layout::NARROW_WORDS, 'f64', 'u64', 'segment', 'callback_view', 'cursor_frame',
+					'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte',
+					'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'exception', 'result_int64'], true)) continue;
+			$input = ($callee->parameters[$i] ?? null)?->type_def();
+			if ($input !== null && ((!$callee->has_receiver() && (self::text_result($input) || self::boxed_carrier($input)))
+				|| self::published_text_collection($input) || self::native_nullable_handle_signature($input)
+				|| self::nullable_native_vector($input) || self::nullable_hash($input)
+				|| $input instanceof native_module_value || self::native_scalar_result($input))) continue;
+			$this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		}
 		// The argument already supplies the result storage. Never allocate a value destination.
 		if ($signature->return_origin !== null) {
 			return $callee->has_receiver() ? $this->method_call($site, $signature, null) : $this->bound_call($site, $signature, null);
@@ -649,9 +661,7 @@ trait Scalar_Calls
 			return $slot;
 		}
 		if ($destination === null && ($hash = self::word_hash_storage($site->type_def()) ?? self::application_hash_result($site->type_def()) ?? lowered_weak_hash::from_type($site->type_def())?->drop() ?? self::record_hash($site->type_def())) !== null && $signature->indirect_result()) {
-			$slot = $this->hash_slot($site->type_def(), $hash);
-			$this->initialize_hash($slot, $hash, $site);
-			return $slot;
+			return $this->hash_snapshot($site->type_def(), $hash, $site);
 		}
 		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
@@ -832,7 +842,7 @@ trait Scalar_Calls
 			$range = $this->function->layouts[$fresh->type]->composed_range ? $fresh->type : null;
 			foreach ($signature->bindings as $binding) {
 				if ($binding?->role === descriptor_role::forward_buffer && $binding->slot === $fresh->type) {
-					$range = 'forward_' . $binding->slot;
+					$range = $binding->range_provider();
 					break;
 				}
 			}
@@ -849,8 +859,7 @@ trait Scalar_Calls
 			$fresh = $this->function->place('string');
 			$this->function->instructions[] = new lowered_string_result($fresh);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($fresh);
-			++$this->next_guard;
+			$this->guard_native_slot($fresh);
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $member, $fresh);
 			return $destination->name;
 		}
@@ -905,7 +914,7 @@ trait Scalar_Calls
 					$target = $site->implementation();
 					$template = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target->shared_body;
 					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
-					$index = record_projection::position($type, record_projection::binders($template));
+					$index = Physical_Storage::binding_position($type, record_projection::binders($template));
 					$slot = $this->function->field($out, $field);
 					$commit = $this->function->projected_output($slot, $physical->projected_binding($index));
 					$inputs[] = $commit->source;
@@ -1226,9 +1235,8 @@ trait Scalar_Calls
 						$args[$slot] = $storage;
 					}
 				} elseif ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
-					&& ($parameter_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
-					$args[$slot] = $this->snapshot_record($parameter_type, $operand,
-						staged_copy: $parameter_type instanceof vector_type_definition);
+					&& ($parameter_type->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)) {
+					$args[$slot] = $this->snapshot_record($parameter_type, $operand);
 				} else $args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
 				continue;
 			}
@@ -1292,8 +1300,7 @@ trait Scalar_Calls
 					$args[$slot] = $this->reference($operand);
 					continue;
 				}
-				$args[$slot] = $this->hash_slot($parameter_type, $kind);
-				$this->initialize_hash($args[$slot], $kind, $operand);
+				$args[$slot] = $this->hash_snapshot($parameter_type, $kind, $operand);
 				continue;
 			}
 			if ($parameter !== null && ($hash = self::word_hash_storage($parameter_type)) !== null) {

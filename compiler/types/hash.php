@@ -90,14 +90,6 @@ abstract class hash_type_definition extends type_definition implements native_in
 		}
 		return null;
 	}
-
-	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
-	{
-		$binding = $this->presence_function();
-		$headers[$binding->header] = true;
-		return '(' . $receiver . ').' . $binding->symbol . '(' . $this->lower_cpp_key($needle, $key) . ')';
-	}
 }
 
 /** Live-only view. The concrete hash recipe still stores ordinary weak handles. */
@@ -264,16 +256,6 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	{
 		return "($receiver).live_next({$prefix}iteration_position, {$prefix}iteration_limit, $value, "
 			. ($key === null ? 'nullptr' : '&' . $key) . ')';
-	}
-
-	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string
-	{
-		return "($receiver).live_next_key({$prefix}iteration_position, {$prefix}iteration_limit, $output)";
-	}
-
-	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string
-	{
-		return null;
 	}
 
 	/** STATIC METHODS */

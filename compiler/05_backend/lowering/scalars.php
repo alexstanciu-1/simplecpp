@@ -89,6 +89,16 @@ final class Scalar_Lowering
 			?? throw new \LogicException('Unqualified library storage');
 	}
 
+	/** Snapshot only by-value inputs. Reference parameters retain their prepared access mode. */
+	private static function snapshot_input(passing_mode $mode): string
+	{
+		return match ($mode) {
+			passing_mode::value => 'snapshot',
+			passing_mode::reference => 'place',
+			passing_mode::readonly_reference => 'view',
+		};
+	}
+
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations(),
 		?generic_call_binding $binding = null): scalar_signature
@@ -123,11 +133,7 @@ final class Scalar_Lowering
 					$defaults[$i] = null;
 				}
 				$parameter_types[$i] = $input_plan->aggregate;
-				$inputs[] = match ($p->mode) {
-					passing_mode::value => 'snapshot',
-					passing_mode::readonly_reference => 'view',
-					passing_mode::reference => 'place',
-				};
+				$inputs[] = self::snapshot_input($p->mode);
 				continue;
 			}
 			if ($p->type_reference instanceof ast_variadic_type_reference && $type instanceof type_vector_int64) {
@@ -138,9 +144,7 @@ final class Scalar_Lowering
 				&& ($vector = Scalar_Function_Lowering::vector_parameter($type, $p->mode, $fn->is_async)) !== null) {
 				if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers[$i] = compact_buffer::owner($type);
 				$parameter_types[$i] = $vector->value;
-				$inputs[] = match ($p->mode) {
-					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view',
-				};
+				$inputs[] = self::snapshot_input($p->mode);
 				if ($vector->native_slot()) array_push($native_headers, ...$type->cpp_headers());
 				continue;
 			}
@@ -152,13 +156,9 @@ final class Scalar_Lowering
 				continue;
 			}
 			if (($optional = Scalar_Function_Lowering::owner_optional($type)) !== null || Scalar_Function_Lowering::nullable_native_vector($type) || Scalar_Function_Lowering::native_nullable_handle_signature($type) || Scalar_Function_Lowering::nullable_hash($type) || $input_storage === carrier_storage::nullable_text || Scalar_Function_Lowering::string_hash($type)) {
-				if ($p->effective_default() !== null && $p->default_conversion() === value_conversion::empty_carrier) $defaults[$i] = null;
+				if ($default !== null && $p->default_conversion() === value_conversion::empty_carrier) $defaults[$i] = null;
 				$parameter_types[$i] = $optional ?? $input_plan?->direct ?? Scalar_Function_Lowering::native_value_name($type);
-				$inputs[] = match ($p->mode) {
-						passing_mode::value => 'snapshot',
-						passing_mode::reference => 'place',
-						passing_mode::readonly_reference => 'view',
-					};
+				$inputs[] = self::snapshot_input($p->mode);
 				if ($optional === null) $native_headers = array_merge($native_headers, Scalar_Function_Lowering::native_storage_type($type)->cpp_headers());
 				continue;
 			}
@@ -166,33 +166,25 @@ final class Scalar_Lowering
 				// The caller materializes the prepared default in boxed storage.
 				if ($default !== null && $p->default_conversion() === value_conversion::box_scalar) $defaults[$i] = null;
 				$parameter_types[$i] = $box->value;
-				$inputs[] = match ($p->mode) {
-					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'
-				};
+				$inputs[] = self::snapshot_input($p->mode);
 				$native_headers = array_merge($native_headers, $type->cpp_headers());
 				continue;
 			}
 			if (Scalar_Function_Lowering::published_text_collection($type) || $type instanceof native_snapshot_value
 				|| $input_storage === carrier_storage::native_scalar) {
 				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
-				$inputs[] = match ($p->mode) {
-					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view',
-				};
+				$inputs[] = self::snapshot_input($p->mode);
 				array_push($native_headers, ...$type->cpp_headers());
 				continue;
 			}
-			$input = $type;
 			if (!$p->type_reference instanceof ast_variadic_type_reference) {
-				$collection = Scalar_Function_Lowering::application_hash_field($input) ?? lowered_record_table::from($input)?->name ?? Scalar_Function_Lowering::record_hash($input)?->value;
+				$collection = Scalar_Function_Lowering::application_hash_field($type) ?? lowered_record_table::from($type)?->name ?? Scalar_Function_Lowering::record_hash($type)?->value;
 				if ($collection !== null) {
-					$inputs[] = match ($p->mode) {
-						passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'
-					};
+					$inputs[] = self::snapshot_input($p->mode);
 					$parameter_types[$i] = $collection;
 					continue;
 				}
 			}
-			$default = $p->effective_default();
 			$parameter_text = Lowered_Declarations::owned_text_storage($type);
 			if ($default instanceof ast_string_expression && $parameter_text !== null && $p->default_conversion() === value_conversion::identity) {
 				$defaults[$i] = $default->bytes();

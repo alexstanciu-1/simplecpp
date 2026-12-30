@@ -204,8 +204,7 @@ trait Lowered_String_Output
 				$this->function->define(scalar_opcode::call, [$receiver], $signature, $place, $target);
 			});
 		}
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-		++$this->next_guard;
+		$this->guard_native_slot($place);
 	}
 
 	/** Preserve erased dispatch when there is no concrete class slot. */
@@ -229,8 +228,7 @@ trait Lowered_String_Output
 	{
 		$place = $this->function->place('string');
 		$this->function->instructions[] = new lowered_string_init($place, $bytes);
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-		++$this->next_guard;
+		$this->guard_native_slot($place);
 		return $place;
 	}
 
@@ -333,8 +331,7 @@ trait Lowered_String_Output
 				default => Scalar_Lowering::unsupported($value),
 			};
 		}
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-		++$this->next_guard;
+		$this->guard_native_slot($place);
 	}
 
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
@@ -349,15 +346,13 @@ trait Lowered_String_Output
 		}
 		if ($conversion === value_conversion::identity && self::buffer_read($expr)) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
+			$this->guard_native_slot($place);
 			$this->scoped(fn() => $this->call($expr, $place));
 			return;
 		}
 		if (($moved = self::moved_source($expr)) !== null && $conversion === value_conversion::identity) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
+			$this->guard_native_slot($place);
 			$this->store_string($place, $this->reference($moved), true);
 			return;
 		}
@@ -379,8 +374,7 @@ trait Lowered_String_Output
 				|| $this->split_sentinel($expr->operand->type_def())
 				|| ($expr->operand->type_def() instanceof aggregate_result_type_definition && $expr->operand->type_def()->has_reserved_text_alternatives()))) {
 				$this->function->instructions[] = new lowered_string_init($place, '');
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-				++$this->next_guard;
+				$this->guard_native_slot($place);
 				$this->active_result($expr->operand, function () use ($place, $expr) {
 					$part = $this->function->place('string');
 					$this->initialize_formatted_text($part, $expr->operand, $expr->text_format);
@@ -388,14 +382,12 @@ trait Lowered_String_Output
 				}, function ($word) use ($place, $expr) {
 					$part = $this->function->place('string');
 					$this->convert_sentinel($part, $expr, $word);
-					$this->function->instructions[] = lowered_cleanup_local::owned_storage($part);
-					++$this->next_guard;
+					$this->guard_native_slot($part);
 					$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $part);
 				});
 			} elseif ($expr->alternative_conversion !== null) {
 				$this->convert_active_value($place, $expr);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-				++$this->next_guard;
+				$this->guard_native_slot($place);
 			} else $this->initialize_formatted_text($place, $expr->operand, $expr->text_format);
 			return;
 		}
@@ -411,8 +403,7 @@ trait Lowered_String_Output
 		$lookup = prepared_map_lookup::immediate_for($expr);
 		if (($lookup || $expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
+			$this->guard_native_slot($place);
 			$write = function (ast_expression $arm, int $convert) use ($place) {
 				if ($arm instanceof ast_throw_expression) {
 					$this->write_selected_value($place, $arm);
@@ -420,8 +411,7 @@ trait Lowered_String_Output
 				}
 				if ($convert === value_conversion::identity) $source = $this->string_operand($arm);
 				else {
-					$source = $this->function->place('string');
-					$this->initialize_string($source, $arm, $convert);
+					$source = $this->materialize_string($arm, $convert);
 				}
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
 			};
@@ -435,16 +425,14 @@ trait Lowered_String_Output
 		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce
 			&& ($expr->left->type_def() instanceof carrier_type_definition || ($expr->left instanceof ast_index_expression && $expr->left->coalescing_lookup !== null && self::string_hash($expr->left->receiver->type_def())))) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
+			$this->guard_native_slot($place);
 			$carrier = $expr->left->type_def() instanceof carrier_type_definition ? null : $this->coalescing_hash_lookup($expr->left);
 			$this->write_native_coalesce($place, $expr, $carrier);
 			return;
 		}
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->value_type() === type_string::instance()) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
+			$this->guard_native_slot($place);
 			$this->scoped(fn() => $this->extract_string($place, $expr));
 			return;
 		}
@@ -517,8 +505,7 @@ trait Lowered_String_Output
 			$init = null;
 		} else Scalar_Lowering::unsupported($expr);
 		if ($init !== null) $this->function->instructions[] = $init;
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-		++$this->next_guard;
+		$this->guard_native_slot($place);
 	}
 
 	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
@@ -574,7 +561,7 @@ trait Lowered_String_Output
 	}
 
 	/** Construct an independently owned operand in the active scope. */
-	private function materialize_string(ast_expression $expr, int $conversion /** uint16 */): scalar_place
+	private function materialize_string(ast_expression $expr, int $conversion /** uint16 */ = value_conversion::identity): scalar_place
 	{
 		$place = $this->function->place('string');
 		$this->initialize_string($place, $expr, $conversion);
@@ -699,8 +686,7 @@ trait Lowered_String_Output
 			return;
 		}
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $place, $source);
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-		++$this->next_guard;
+		$this->guard_native_slot($place);
 	}
 
 	/** Check the result state before exposing its string storage to an eager operation. */
@@ -716,6 +702,14 @@ trait Lowered_String_Output
 		return new scalar_place($this->function->define(scalar_opcode::result_payload, [$carrier, 1]), 'string');
 	}
 
+	/** Keep a private copy of selected text across later writes to its source. */
+	private function copy_string_slot(scalar_place $source): scalar_place
+	{
+		$copy = $this->function->place('string');
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $source);
+		return $this->guard_native_slot($copy);
+	}
+
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */
 	private function append_string_compound(scalar_place $target, ast_assignment_statement $site): void
 	{
@@ -725,10 +719,7 @@ trait Lowered_String_Output
 			$this->append_operand($target, $site->value, $site->conversion());
 			return;
 		}
-		$snapshot = $this->function->place('string');
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $snapshot, $target);
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($snapshot);
-		++$this->next_guard;
+		$snapshot = $this->copy_string_slot($target);
 		$this->append_operand($snapshot, $site->value, $site->conversion());
 		$this->store_string($target, $snapshot, owned: true);
 	}
@@ -835,8 +826,7 @@ trait Lowered_String_Output
 				$word = $floating === null ? $this->float_operand($value) : $this->function->load($floating);
 				$place = $this->function->place('string');
 				$this->function->instructions[] = new lowered_string_format($place, 'binary64', $word);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-				++$this->next_guard;
+				$this->guard_native_slot($place);
 				$this->function->instructions[] = new lowered_string_echo($place);
 			});
 			return;
@@ -879,8 +869,7 @@ trait Lowered_String_Output
 				}
 				$message = $this->function->place('string');
 				$this->function->define(scalar_opcode::error_message, [$alternative, $message]);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($message);
-				++$this->next_guard;
+				$this->guard_native_slot($message);
 				$this->function->instructions[] = new lowered_string_echo($message);
 			});
 			return;

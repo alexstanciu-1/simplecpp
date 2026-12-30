@@ -130,7 +130,7 @@ trait Lowered_Field_Places
 			return;
 		}
 		$address = true;
-		if ($value instanceof ast_string_expression) $from = $this->snapshot_payload_string($value, value_conversion::identity);
+		if ($value instanceof ast_string_expression) $from = $this->materialize_string($value, value_conversion::identity);
 		elseif (!$value instanceof ast_field_expression && !$value instanceof ast_name_expression
 			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
 			$from = $this->function->place();

@@ -161,6 +161,13 @@ final class library_collection extends type_definition implements standard_colle
 		return $table;
 	}
 
+	/** Require a published positional collection and an exact element identity for this operation. */
+	public static function authored_vector(?type_definition $type, type_definition ...$elements): bool
+	{
+		$collection = $type === null ? null : self::authored($type);
+		return $collection !== null && $collection->key === null && in_array($collection->element, $elements, true);
+	}
+
 	/** Match the compiler-selected source origin and exact canonical arguments. */
 	public static function authored(type_definition $type): ?self
 	{
@@ -494,7 +501,7 @@ enum library_value: string
 		}
 		if ($runtime_2 && $type instanceof aggregate_result_type_definition
 			&& ($collection = library_collection::authored($type->payload_type)) !== null
-			&& aggregate_result_type_definition::authored_collection($type->family, $type->payload_type)) {
+			&& aggregate_result_type_definition::authored_collection_service($type->family, $type->payload_type) !== null) {
 			return self::tryFrom($type->family . '<' . $collection->name . '>');
 		}
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;

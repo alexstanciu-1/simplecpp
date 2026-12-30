@@ -94,7 +94,9 @@ def proof(work, quick=False):
         run(['clang++', '-std=c++23', '-stdlib=libc++', '-Werror', '-fsyntax-only', '-I'+str(runtime / 'public'), consumer])
         assert 'template<' not in (runtime / 'public' / header).read_text()
         assert 'iteration_next_key(' in (runtime / 'public' / header).read_text()
-        assert 'lower_cpp_iteration_next_key(' in (compiler / 'types/hashes.php').read_text()
+        bindings = (compiler / 'types/hashes.php').read_text()
+        assert 'implements key_iterable_type' in bindings and 'function iteration_key_type(' in bindings
+        assert 'lower_cpp_iteration_next_key(' not in bindings
         run(['clang++', '-std=c++23', '-stdlib=libc++', '-Werror', '-fsyntax-only',
              '-I'+str(runtime / 'public'), '-I'+str(ROOT / 'runtime/src/hash'),
              '-I'+str(ROOT / 'runtime/src/numeric'), '-I'+str(ROOT / 'runtime/src/sequence'), runtime / 'src/hash.cpp'])

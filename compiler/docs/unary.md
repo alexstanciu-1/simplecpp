@@ -27,9 +27,11 @@ child. Syntax/prepared inspection report the operator and operand. Logical `!`
 keeps its existing generated-truthiness path.
 
 `compiler.unary.int64` metadata declares operators, int64 result, native overflow
-and native lowering. The generator validates this bounded contract and emits
-`prepare_unary()` and `lower_cpp_unary()` on `type_int64`.
-Unsupported types use the rejecting base methods. Float64 signs now use the same generator and AST path; see [float arithmetic](float_arithmetic.md).
+and native lowering. The generator emits `unary_result()` on the canonical
+type. The common `prepare_unary()` checks the operand identity and settles
+the result. Shared lowering selects the primitive. Unsupported types return
+no result. Float64
+signs use the same generator and AST path. See [float arithmetic](float_arithmetic.md).
 Removed capabilities disappear on regeneration. No metadata lookup occurs during
 source preparation or lowering.
 

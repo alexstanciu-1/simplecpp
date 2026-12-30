@@ -16,8 +16,8 @@ trait Llvm2_Text_Result
 	/** Map the prepared result slot to its physical LLVM type. */
 	private function indirect_result_type(string $slot): string
 	{
-		if ($slot === 'result_string') return $this->text_result_type();
-		$family = substr($slot, strlen('result_'));
+		$family = lowered_layout::INDIRECT_PAYLOADS[$slot];
+		if ($family === 'string') return $this->text_result_type();
 		$box = $this->inline_box_type($family);
 		$name = "r2.result.$family";
 		$this->globals[$name] = "%$name = type { i64, $box }\n";
@@ -27,7 +27,7 @@ trait Llvm2_Text_Result
 	/** Select ownership operations for the prepared indirect result storage. */
 	private function indirect_result_ops(string $slot): string
 	{
-		$family = substr($slot, strlen('result_'));
+		$family = lowered_layout::INDIRECT_PAYLOADS[$slot];
 		$boxed = $family !== 'string';
 		$name = $boxed ? "@$family.result" : '@text.result';
 		if (isset($this->globals[$name])) return $name;
@@ -140,7 +140,7 @@ IR;
 			scalar_opcode::result_copy_payload, scalar_opcode::result_error => 1,
 			default => 0,
 		}] ?? null;
-		if (!$slot instanceof scalar_place || !in_array($slot->type, ['result_string', 'result_mixed', 'result_dynamic'], true)) return null;
+		if (!$slot instanceof scalar_place || !isset(lowered_layout::INDIRECT_PAYLOADS[$slot->type])) return null;
 		if ($step->op === scalar_opcode::error_init) return "  store i64 3, ptr %$slot->name\n";
 		$ops = $this->indirect_result_ops($slot->type);
 		$type = $this->indirect_result_type($slot->type);
@@ -174,7 +174,7 @@ IR;
 				return (($args[1] ?? 0) === 1 ? '' : $this->check_indirect_result($a, $tmp))
 					. "  $id = getelementptr $type, ptr $a, i32 0, i32 1\n";
 			case scalar_opcode::result_copy_payload:
-				if ($slot->type !== 'result_string') {
+				if (lowered_layout::INDIRECT_PAYLOADS[$slot->type] !== 'string') {
 					return $this->check_indirect_result($b, $tmp)
 						. "  $tmp.payload = getelementptr $type, ptr $b, i32 0, i32 1\n"
 						. "  call void @boxed.assign(ptr $a, ptr $tmp.payload)\n";

@@ -55,7 +55,9 @@ foreach (['concrete'=>'0', 'shared'=>'unified'] as $route => $mode) {
 	if ($route === 'shared') {
 		foreach (['apply', 'divide', 'narrow'] as $name) {
 			$calls = $unit->operations[$name]->shared_calls;
-			if (count($calls) !== 1 || $calls[0]->name !== 'step' || $calls[0]->descriptors !== ['d0', 'slot1']) {
+			if (count($calls) !== 1 || $calls[0]->name !== 'step' || count($calls[0]->bindings) !== 2
+				|| array_column($calls[0]->bindings, 'name') !== ['d0', 'slot1']
+				|| array_column($calls[0]->bindings, 'role') !== [descriptor_role::parameter, descriptor_role::parameter]) {
 				throw new \RuntimeException("Expected one RHS call on the counter's slot in $name");
 			}
 		}

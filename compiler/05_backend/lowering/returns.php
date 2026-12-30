@@ -34,7 +34,7 @@ trait Lowered_Returns
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->output === 'element') {
-			if (isset($this->function->signature->shared?->record->providers['init'])) {
+			if ($this->function->signature->shared?->record?->initializes_owner()) {
 				$out = new scalar_place('out', 'element');
 				$value = $statement->value;
 				if ($frame = end($this->finalizers)) {
@@ -123,7 +123,7 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::integer;
 			return;
 		}
-		if ($this->word_result !== null && (!Lowered_Declarations::signed_word_integer($this->word_result)
+		if ($this->word_result !== null && (!$this->word_result->integer_fits_int64()
 			|| Lowered_Declarations::subword_integer($this->word_result) || self::word_scalar($statement->value->type_def())
 			|| ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
 			$this->function->return_value = $this->word_operand($this->word_result, $statement->value, $statement->conversion());
@@ -149,8 +149,7 @@ trait Lowered_Returns
 			$this->return_direct_carrier($layout, $statement->value, $statement->conversion());
 			return;
 		}
-		if (lowered_word_result::tryFrom($this->function->signature->output) !== null
-			|| in_array($this->function->signature->output, ['result_string', 'result_mixed', 'result_dynamic', 'exception'], true)) {
+		if (lowered_word_result::tryFrom($layout) !== null || isset(lowered_layout::INDIRECT_PAYLOADS[$layout]) || $layout === 'exception') {
 			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion(),
 				snapshot: $this->function->signature->root_exception_result || in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true));
 			if ($this->finalizers && $statement->value instanceof ast_name_expression

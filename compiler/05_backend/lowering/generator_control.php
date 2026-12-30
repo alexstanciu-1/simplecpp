@@ -113,13 +113,7 @@ trait Generator_Control
 			return new generator_test($this->computed_operation($e, value_conversion::identity, $capture), 'ne', 0, $yes, $no);
 		if ($e instanceof ast_not_expression) return $this->test_state($e->operand, $capture, $no, $yes);
 		if ($e::class === ast_binary_expression::class && $e->left->type_def() === $e->right->type_def() && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
-			$predicate = match ($e->operator) {
-				binary_operator::equal, binary_operator::identical => 'eq',
-				binary_operator::not_equal, binary_operator::not_identical => 'ne',
-				binary_operator::less => 'slt', binary_operator::less_equal => 'sle',
-				binary_operator::greater => 'sgt', binary_operator::greater_equal => 'sge',
-				default => null,
-			};
+			$predicate = Scalar_Function_Lowering::predicate($e->operator);
 			if ($predicate !== null) return new generator_test($this->word_expression($e->left, $capture), $predicate, $this->word_expression($e->right, $capture), $yes, $no);
 		}
 		return new generator_test($this->word_expression($e, $capture), 'ne', 0, $yes, $no);

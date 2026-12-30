@@ -36,6 +36,7 @@ final class lowered_decode_buffer
 /** Prepared input for one field of a native structural decoder. */
 final class lowered_decode_field
 {
+	/** PROPERTIES */
 	public private(set) string $name;
 	public private(set) string $storage;
 	public private(set) ?string $reader;
@@ -46,6 +47,7 @@ final class lowered_decode_field
 	public private(set) ?string $owner_record;
 	public private(set) bool $nullable_owner;
 
+	/** CONSTRUCTOR */
 	/** Capture the field's native reader and missing-input policy. */
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
 		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner,
@@ -61,6 +63,29 @@ final class lowered_decode_field
 		$this->nullable_owner = $nullable_owner;
 		$this->required = $required;
 		$this->default = $default;
+	}
+
+	/** METHODS */
+	/** The flat and recursive readers use the same text encoding for missing leaves. */
+	public function schema_default(): string
+	{
+		return match ($this->reader) {
+			'read_boolean' => $this->default ? '1' : '0',
+			'read_integer' => (string)($this->default ?? 0),
+			default => $this->default ?? '',
+		};
+	}
+
+	/** The low bit remains the text-only required flag. Only the tree reader accepts a child row. */
+	public function schema_flags(?ast_node $flat_site = null): int /** uint8 */
+	{
+		$kind = match ($this->reader) {
+			'read_boolean' => 1,
+			'read_integer' => $this->sequence ? 3 : 2,
+			'read_string' => $this->sequence ? 4 : 0,
+			null => $flat_site ? Scalar_Lowering::unsupported($flat_site) : ($this->sequence ? 6 : ($this->nullable_owner ? 7 : 5)),
+		};
+		return 2 * $kind + (int)$this->required;
 	}
 }
 

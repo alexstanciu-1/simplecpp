@@ -18,7 +18,7 @@ final class lowered_element_layout extends lowered_slot_layout
 	/** Reuse the canonical slot and copy representation for every descriptor view. */
 	public function __construct(string $word)
 	{
-		$this->aggregate = str_starts_with($word, 'r_') || str_starts_with($word, 'ir_nullable_') || str_starts_with($word, Lowered_Declarations::OPTIONAL_RECORD_PREFIX);
+		$this->aggregate = str_starts_with($word, 'r_') || lowered_layout::nullable_word_name($word) || str_starts_with($word, Lowered_Declarations::OPTIONAL_RECORD_PREFIX);
 		$this->owner = self::owner_slot($word);
 		if ($this->aggregate || $this->owner) {
 			parent::__construct(new physical_geometry($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8));
@@ -34,8 +34,8 @@ final class lowered_element_layout extends lowered_slot_layout
 			$this->low = $this->high = 0;
 			return;
 		}
-		if (str_starts_with($word, 'compact_')) {
-			parent::__construct(new physical_geometry(compact_buffer::bytes(substr($word, 8)), 8));
+		if (($owner = compact_buffer::nested_owner($word)) !== null) {
+			parent::__construct(new physical_geometry(compact_buffer::bytes($owner), 8));
 			$this->copy = $word;
 			$this->native = null;
 			$this->low = $this->high = 0;
@@ -457,9 +457,8 @@ trait Lowered_Elements
 	}
 
 	/** Check the live prefix before taking the address for a copy or a prepared loop borrow. */
-	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type, bool $inline = false): scalar_place
+	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type, ?string $layout): scalar_place
 	{
-		$layout = $this->buffer_layout($type, $inline);
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
 		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
@@ -481,8 +480,7 @@ trait Lowered_Elements
 				$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);
 				$this->function->instructions[] = new lowered_callback_invoke($this->locals[spl_object_id($callback)], $input, $to);
 			});
-		} elseif ($value instanceof ast_call_expression && $value->runtime_binding()?->receiver_method && $value->receiver?->type_def() instanceof buffer_type_definition
-			&& $value->name === 'read_initialized') {
+		} elseif (self::buffer_read($value)) {
 			$base = $this->reference($value->receiver);
 			$policy = $value->receiver->type_def();
 			$base->bind_policy($policy->wide, $policy->inline);
@@ -493,7 +491,7 @@ trait Lowered_Elements
 				$this->function->instructions[] = new collection_leaf('read_inline_buffer', $base, $index,
 					output: $to, stride: $this->element_descriptor($type), buffer: $layout);
 			} else {
-				$slot = $this->checked_buffer_slot($base, $index, $type, $policy->inline > 0);
+				$slot = $this->checked_buffer_slot($base, $index, $type, $layout);
 				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $slot, $this->element_descriptor($type));
 			}
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {

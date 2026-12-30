@@ -5,7 +5,7 @@ final class @class@ extends hash_type_definition@interfaces@@segment_interfaces@
 	use @entry_insert@;
 	use collection_keyed_store;
 	use @entry_presence@;
-@writable_iteration@@checked_slot_binding@
+@checked_slot_binding@
 @indexed_probe@
 
 	/** @var array<string,runtime_function|null> Canonical signatures cached on this type, never on each call. */

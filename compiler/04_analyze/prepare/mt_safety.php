@@ -58,7 +58,7 @@ enum thread_access
 		elseif ($type instanceof class_union_type_definition) $parts = $type->arms();
 		elseif ($type instanceof intersection_type_definition) $parts[] = $type->base;
 		elseif ($type instanceof dense_storage_type) $parts[] = $type->element_type;
-		elseif ($type instanceof hash_type_definition) $parts = [$type->key_type, $type->value_type];
+		elseif ($type instanceof hash_type_definition) $parts = [$type->collection_key(), $type->collection_element()];
 		foreach ($parts as $part) {
 			$access = self::resolve($part, $seen);
 			if ($access === self::ui) return $seen[$id] = self::ui;

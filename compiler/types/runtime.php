@@ -501,7 +501,7 @@ final class prepared_collection_scan extends runtime_function
 		$element = $read?->type_def();
 		$receiver = $source->member_type();
 		if ($element instanceof record_type_definition && $receiver instanceof record_type_definition && $receiver->standard_arguments()) {
-			$this->delivery = $predicate && !$needle && ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+			$this->delivery = $predicate && !$needle && ($element->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
 				? scan_delivery::cursor : scan_delivery::snapshot;
 		}
 		parent::__construct($site->name, array_map(static fn($arg) => $arg->type_def(), $site->arguments),

@@ -28,7 +28,7 @@ final class generic_call_edge
 			: ($call->generic_method_origin ?? $call->generic_origin)->name();
 		$arguments = [];
 		foreach (record_projection::body_binders($call) as $key => $type) {
-			$slot = record_projection::position($type, $binders);
+			$slot = Physical_Storage::binding_position($type, $binders);
 			if ($slot === null) $this->unbound[$key] = true;
 			$arguments[$key] = $slot ?? $type->name;
 		}
@@ -41,7 +41,7 @@ final class generic_call_edge
 	public function settle(array $binders): bool
 	{
 		foreach ($this->binding?->temporary_types ?? [] as $key => $type) {
-			$position = record_projection::position($type, $binders);
+			$position = Physical_Storage::binding_position($type, $binders);
 			if ($position === null) return false;
 			$this->arguments[$key] = $position;
 		}
@@ -90,7 +90,7 @@ final class Element_Contract
 	public function owner_use(type_definition $type): void
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition
-			|| !Physical_Storage::owner_offsets($type) || record_projection::position($type, $this->binders) !== null) return;
+			|| !Physical_Storage::owner_offsets($type) || Physical_Storage::binding_position($type, $this->binders) !== null) return;
 		if (!$this->record && ($this->collection || $this->edges || $this->vector_output)) return;
 		$this->whole = false;
 		$this->record ??= new record_projection();
@@ -254,7 +254,7 @@ final class Element_Contract
 	/** Owned iteration materializes one descriptor-sized result for an abstract Element. */
 	private function reserve_iteration_result(type_definition $type): bool
 	{
-		$position = record_projection::position($type, $this->binders);
+		$position = Physical_Storage::binding_position($type, $this->binders);
 		if ($position === null || !$this->record->require_type($type, $this->binders)) return false;
 		++$this->slots;
 		if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type
@@ -267,7 +267,7 @@ final class Element_Contract
 	{
 		if (!Generic_Policy::projected_locals() || !$this->record || !$value instanceof ast_field_expression
 			|| !$value->type_def() instanceof generic_parameter_type
-			|| ($slot = record_projection::position($value->type_def(), $this->binders)) === null) return false;
+			|| ($slot = Physical_Storage::binding_position($value->type_def(), $this->binders)) === null) return false;
 		$receiver = $value->receiver;
 		if (!$including_receiver || !$receiver instanceof ast_this_expression) {
 			if (!$receiver instanceof ast_name_expression || !($parameter = $receiver->local_binding()) instanceof ast_parameter_declaration
@@ -293,7 +293,7 @@ final class Element_Contract
 				default => null,
 			};
 			if ($local?->type_def() instanceof generic_parameter_type) {
-				$slot = record_projection::position($local->type_def(), $this->binders);
+				$slot = Physical_Storage::binding_position($local->type_def(), $this->binders);
 				if (is_int($slot)) $this->relay_slots[] = $slot;
 			}
 		}
@@ -343,11 +343,11 @@ final class Element_Contract
 			if (!$s->value instanceof ast_name_expression) ++$this->slots;
 			return $this->storage($s->value);
 		}
-		if ($this->whole && $s instanceof ast_call_statement && $s->value instanceof ast_call_expression)
+		if ($this->whole && $s instanceof ast_call_statement)
 			return $s->value->type_def() === type_void::instance() && $this->storage($s->value);
 		if ($this->whole && ($s instanceof ast_return_statement || $s::class === ast_local_declaration::class)) {
 			if ($s instanceof ast_return_statement) return !$s->value || ($s->conversion() === value_conversion::identity && $this->storage($s->value));
-			if (!$s->initializer || $s->initialization() !== value_conversion::identity) return false;
+			if ($s->initialization() !== value_conversion::identity) return false;
 			if ($s->type_def() === type_registry::integer()) return $this->storage($s->initializer);
 			$slot = array_search($s->type_def(), $this->binders, true);
 			if ($slot === false) return false;
@@ -355,7 +355,7 @@ final class Element_Contract
 			++$this->slots;
 			return $this->storage($s->initializer);
 		}
-		if ($s instanceof ast_call_statement && $s->value instanceof ast_call_expression
+		if ($s instanceof ast_call_statement
 			&& $s->value->has_direct_signature() && ($s->value->type_def() === type_void::instance()
 				|| ($this->record && in_array($s->value->type_def(), [type_bool::instance(), type_registry::integer()], true))))
 			return $this->expression($s->value);
@@ -444,7 +444,7 @@ final class Element_Contract
 				return !$s->keys_only && $s->value === $s->destination && $s->conversion === value_conversion::identity;
 			}
 			if ($s::class === ast_local_declaration::class && $s->type_def() === type_registry::integer())
-				return $s->initializer && $this->expression($s->initializer);
+				return $this->expression($s->initializer);
 			if ($s instanceof ast_return_statement && !$s->value) return true;
 		}
 		// Prepared loop transfers and fixed scalar locals use the ordinary control-flow and storage paths.
@@ -456,7 +456,7 @@ final class Element_Contract
 				if (isset($this->binders['result'])) $this->slots += 2;
 			}
 			return !isset($this->binders['result']) || (Generic_Policy::projected_locals()
-				&& (!($s->protected_completion & statement_completion::returns) || isset($this->record->providers['init'])));
+				&& (!($s->protected_completion & statement_completion::returns) || $this->record->initializes_owner()));
 		}
 		if ($this->record && Generic_Policy::projected_locals() && $s instanceof ast_echo_statement) {
 			foreach ($s->values as $value) if ($value->type_def() !== type_registry::integer() || !$this->expression($value)) return false;
@@ -493,16 +493,16 @@ final class Element_Contract
 				}
 				if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct')) return false;
 				if (!$this->reserve_fields($s->type_def())) return false;
-				return $s->initializer && $this->expression($s->initializer);
+				return $this->expression($s->initializer);
 			}
 			if ($this->record && $s->type_def() instanceof generic_parameter_type) {
-				$slot = record_projection::position($s->type_def(), $this->binders);
+				$slot = Physical_Storage::binding_position($s->type_def(), $this->binders);
 				if ($slot === null) return false;
 				$this->record->snapshot($slot);
 				++$this->slots;
-				return $s->initializer && $this->record->require_type($s->type_def(), $this->binders) && $this->delivery($s->initializer);
+				return $this->record->require_type($s->type_def(), $this->binders) && $this->delivery($s->initializer);
 			}
-			if ($s->type_def() !== $this->element || !$s->initializer || !$this->delivery($s->initializer)) return false;
+			if ($s->type_def() !== $this->element || !$this->delivery($s->initializer)) return false;
 			++$this->slots;
 		} elseif ($s::class === ast_assignment_statement::class) {
 			$type = $s->local_def()->type_def();
@@ -511,7 +511,7 @@ final class Element_Contract
 				if ($s->conversion() !== value_conversion::identity || ($s->local_def() instanceof ast_parameter_declaration && !$type instanceof generic_parameter_type)) return false;
 				if (!$type instanceof record_type_definition && !$type instanceof generic_parameter_type) return false;
 				if ($type instanceof generic_parameter_type && !$s->value instanceof ast_name_expression) {
-					$slot = record_projection::position($type, $this->binders);
+					$slot = Physical_Storage::binding_position($type, $this->binders);
 					if ($slot === null) return false;
 					$this->record->snapshot($slot);
 				}
@@ -547,7 +547,7 @@ final class Element_Contract
 					return $this->record->construct_owner($s->value->type_def(), $this->binders) && $this->delivery($s->value);
 				}
 				return $s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_local_declaration
-					&& isset($this->record->providers['init']);
+					&& $this->record->initializes_owner();
 			}
 			if (!$this->delivery($s->value)) return false;
 			// The constructor already reserved a place per argument. Charge the projected copies at their actual convention.
@@ -573,7 +573,7 @@ final class Element_Contract
 			$member = $field->type_def();
 			if (!$this->record->require_type($member, $this->binders)) return false;
 			if ($member instanceof generic_parameter_type) {
-				$slot = record_projection::position($member, $this->binders);
+				$slot = Physical_Storage::binding_position($member, $this->binders);
 				if ($slot === null) return false;
 				$this->record->snapshot($slot);
 			}
@@ -642,7 +642,7 @@ final class Element_Contract
 		if ($value instanceof ast_binary_expression && $value->numeric_execution === numeric_execution::predicate
 			&& $value->left->type_def() === type_registry::integer() && $value->right->type_def() === type_registry::integer())
 			return $this->expression($value->left) && $this->expression($value->right);
-		if ($value instanceof ast_binary_expression && in_array($value->operator, [binary_operator::logical_and, binary_operator::logical_or], true))
+		if ($value instanceof ast_binary_expression && $value->operator->lazy())
 			return $value->left->type_def() === type_bool::instance() && $value->right->type_def() === type_bool::instance()
 				&& $this->expression($value->left) && $this->expression($value->right);
 		if ($value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
@@ -735,8 +735,8 @@ final class Element_Contract
 				$roles = [];
 				if ($container) {
 					// Table providers use physical value/key order independently of declaration order.
-					$roles = [record_projection::position($container->collection_element(), $this->binders),
-						record_projection::position($container->collection_key(), $this->binders)];
+					$roles = [Physical_Storage::binding_position($container->collection_element(), $this->binders),
+						Physical_Storage::binding_position($container->collection_key(), $this->binders)];
 				}
 				$this->edges[] = new generic_call_edge($target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression, $tables);
 			} else return false;
@@ -746,7 +746,7 @@ final class Element_Contract
 					$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
 					$slot = $call->named->slots[$i] ?? $i;
 					if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof generic_parameter_type) {
-						$position = record_projection::position($arg->type_def(), $this->binders);
+						$position = Physical_Storage::binding_position($arg->type_def(), $this->binders);
 						if ($position === null) return false;
 						$this->record->snapshot($position);
 					}
@@ -850,7 +850,7 @@ final class Element_Contract
 				if ($fn->parameters[$slot]->mode === passing_mode::value) $this->key_snapshot = true;
 			} elseif ($type !== $this->element || !$this->expression($argument)) return false;
 			if ($fn->parameters[$slot]->mode === passing_mode::value && $type instanceof generic_parameter_type) {
-				$position = record_projection::position($type, $this->binders);
+				$position = Physical_Storage::binding_position($type, $this->binders);
 				if (is_int($position)) $this->relay_slots[] = $position;
 			}
 			++$this->slots;
@@ -908,14 +908,14 @@ final class Element_Contract
 			foreach ($writes as $i => $_) {
 				$type = $fn->parameters[$i]->type_def();
 				if (!$type instanceof generic_parameter_type) continue;
-				$slot = record_projection::position($type, $this->binders);
+				$slot = Physical_Storage::binding_position($type, $this->binders);
 				if ($slot === null) return null;
 				$this->record->snapshot($slot);
 				++$this->slots;
 			}
 			if ($fn->is_async || $fn->returns_reference || !$this->record->finish($fn, $this->binders, $this->entries)) return null;
 			$places = $this->slots;
-			if (Generic_Policy::projected_locals() && !isset($this->record->providers['init'])) {
+			if (Generic_Policy::projected_locals() && !$this->record->initializes_owner()) {
 				$places -= self::reusable_receiver_places($fn->body());
 			}
 			if (!shared_generic_plan::fits($places)) return null;
@@ -1119,7 +1119,7 @@ final class Element_Contract
 		if ($value instanceof ast_not_expression) return self::receiver_test_scratch($value->operand);
 		if ($value instanceof ast_name_expression || $value instanceof ast_keyword_expression) return 0;
 		if (!$value instanceof ast_binary_expression) return null;
-		if (in_array($value->operator, [binary_operator::logical_and, binary_operator::logical_or], true)) {
+		if ($value->operator->lazy()) {
 			$left = self::receiver_test_scratch($value->left);
 			$right = self::receiver_test_scratch($value->right);
 			return $left === null || $right === null ? null : $left + $right;

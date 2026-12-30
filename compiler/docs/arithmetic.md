@@ -19,6 +19,22 @@ Same-type [float64 arithmetic](float_arithmetic.md) now reuses this binary path.
 Int64 unary signs now have a separate [bounded slice](unary.md); integer literal
 magnitudes retain their existing bound. Floating signed-literal syntax is unchanged.
 
+## Integer binders and compound assignment
+
+Generation computes the arithmetic permissions common to every eligible
+substitution and the supported promotions in both directions. Compound
+permissions are separate per operator for a binder destination and a word
+destination. For example, removing checked addition write-back for one
+substitution leaves ordinary addition and independently supported subtraction
+available. Explicit casts and destination conversions have separate contexts.
+
+Preparation resolves the execution type and write-back conversion. Lowering
+evaluates the destination and RHS once and selects the generated strategy.
+A concrete width is known directly. A shared operation takes its width and
+signedness from the appropriate binder descriptor. A checked conversion
+can fail before the store. Truncation for width restoration has a different
+primitive. Distinct binders retain distinct width evidence across nested calls.
+
 ## One binary path
 
 `comparison_operator` is now `binary_operator`; its existing six IDs remain stable

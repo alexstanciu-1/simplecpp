@@ -28,11 +28,6 @@ final readonly class lowered_field_exception implements lowered_operation
 	{
 		return true;
 	}
-
-	public function has_managed_fields(): bool
-	{
-		return $this->layout->has_native_fields() || in_array('shared', $this->layout->fields, true);
-	}
 }
 
 /** Allocate a source descendant with the language-error prefix and an inactive authored lifetime. */
@@ -259,7 +254,7 @@ trait Lowered_Errors
 					&& ($this->authored_inline_result($type)
 						|| $this->authored_word_result($type))))) {
 			$this->call($e, $slot);
-		} elseif (in_array($type, ['result_string', 'result_mixed', 'result_dynamic'], true) || $word !== null) {
+		} elseif (isset(lowered_layout::INDIRECT_PAYLOADS[$type]) || $word !== null) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
 			} elseif (self::error_type($source) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);
@@ -295,7 +290,7 @@ trait Lowered_Errors
 				unset($fields[lowered_layout::BASE]);
 				if ($record->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($e);
 				if (!$layout->scalar_fields_only($this->function->layouts)) {
-					$word_fields = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'];
+					$word_fields = [...lowered_layout::DIRECT_WORDS, 'string', 'shared'];
 					foreach ($fields as $field) {
 						if (!in_array($field, $word_fields, true) && !lowered_layout::carrier_layout_name($field)) Scalar_Lowering::unsupported($e);
 					}
@@ -305,7 +300,7 @@ trait Lowered_Errors
 				$signature = $constructor === null ? null : ($this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($e));
 				$args = $signature === null ? [] : $this->arguments($e, $signature, true, $constructor);
 				$allocation = new lowered_field_exception($slot, $layout, $this->string_literal_slot('Exception'), $file, $line, $ancestry);
-				if ($allocation->has_managed_fields()) $this->register_owned_layout($layout);
+				if ($layout->needs_owner_initialization()) $this->register_owned_layout($layout);
 				$this->function->instructions[] = $allocation;
 				if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
 				else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);
@@ -329,7 +324,7 @@ trait Lowered_Errors
 		$layout = $this->declarations->layout($record, $this->function, true);
 		$fields = $layout->fields;
 		unset($fields[lowered_layout::BASE]);
-		$scalar_fields = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'];
+		$scalar_fields = [...lowered_layout::DIRECT_WORDS, 'string', 'shared'];
 		if (array_any($fields, static fn(string $field): bool =>
 			!in_array($field, $scalar_fields, true) && !lowered_layout::nullable_word_name($field))
 			|| $layout->owned_subobjects || $record->interface_requirements()) Scalar_Lowering::unsupported($source);

@@ -288,7 +288,7 @@ final class Llvm2_Renderer
 			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+		if ($kind === scalar_return::result && $value instanceof scalar_place && isset(lowered_layout::INDIRECT_PAYLOADS[$value->type])) {
 			$ops = $this->indirect_result_ops($value->type);
 			if ($this->function->signature->direct_task_staging()) {
 				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
@@ -489,10 +489,10 @@ final class Llvm2_Renderer
 				continue;
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type)
+				?? (isset(lowered_layout::INDIRECT_PAYLOADS[$place->type]) ? $this->indirect_result_type($place->type) : null)
 				?? (lowered_word_result::tryFrom($place->type) === null ? null : '{i64, i64}') ?? match ($place->type) {
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
-				'result_string', 'result_mixed', 'result_dynamic' => $this->indirect_result_type($place->type),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'text_builder' => $this->buffer_type($this->builder_key()),
 				'string_parts_builder' => $this->parts_builder_type(),
@@ -651,7 +651,7 @@ final class Llvm2_Renderer
 			$out = $step->result;
 			$publish = '';
 			$word_result = lowered_word_result::tryFrom($s->output) !== null;
-			if (in_array($s->output, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+			if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) {
 				$out = "$label.payload";
 				$type = $this->indirect_result_type($s->output);
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
@@ -900,7 +900,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_member) {
 			return "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
 		}
-		if ($step instanceof lowered_owner_construct && ($step->width !== null || isset($this->function->signature->shared?->record->providers['init']))) {
+		if ($step instanceof lowered_owner_construct && ($step->width !== null || $this->function->signature->shared?->record?->initializes_owner())) {
 			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
 			$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
 			$width = $step->width ?? "$id.width";

@@ -70,7 +70,7 @@ trait Lowered_Handlers
 	/** Reserve the slot that holds a return value across finalization. */
 	private function saved_result(): scalar_place
 	{
-		if (isset($this->function->signature->shared?->record->providers['init'])) return $this->fresh_owner($this->binders['result'], null);
+		if ($this->function->signature->shared?->record?->initializes_owner()) return $this->fresh_owner($this->binders['result'], null);
 		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
 		if ($this->function->signature->constructs_native_result()) return $this->guarded_native_slot($this->function->signature->output);
 		if ($this->native_return_storage !== null) return $this->opaque_slot($this->native_return_storage);
@@ -96,10 +96,7 @@ trait Lowered_Handlers
 		if ($this->function->signature->record_result && isset($this->function->layouts[$type]))
 			return $this->record_layout_slot($this->function->layouts[$type]);
 		if ($this->function->signature->boxed_result()) {
-			$slot = $this->function->place($type);
-			$this->function->define(scalar_opcode::box_null, [$slot]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
-			++$this->next_guard;
+			$slot = $this->empty_box(builtin_drop::from($type));
 			return $slot;
 		}
 		if ($type === 'string') return $this->string_literal_slot('');
@@ -264,7 +261,7 @@ trait Lowered_Handlers
 				return;
 			}
 			$save = ($s->protected_completion & statement_completion::returns)
-				&& (!$this->function->signature->void || isset($this->function->signature->shared?->record->providers['init']));
+				&& (!$this->function->signature->void || $this->function->signature->shared?->record?->initializes_owner());
 			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), $save ? $this->saved_result() : null);
 			if ($frame->saved !== null && ($this->function->signature->task_slot || $this->function->signature->record_result)) {
 				$this->guard_saved_record($frame);

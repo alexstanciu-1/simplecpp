@@ -89,6 +89,11 @@ final class Physical_Resolver
 		if ($record?->nullable_inline_element) {
 			$payload = $record->fields['payload'];
 			$discard = isset($destructors[$payload]) || ($records[$payload]->subobject_drops ?? []) !== [];
+		} elseif ($kind === physical_element_kind::dense_owner && !compact_buffer::erased_owner($owner)) {
+			// Wide and inline owners are descriptor leaves. Their private copies can still own authored rows.
+			$leaf = compact_buffer::child($owner);
+			while (($child = compact_buffer::dense_child($leaf)) !== null) $leaf = $child;
+			$discard = isset($records[$leaf]);
 		}
 		return new physical_element_binding($slot, $record, $kind, $owner, $discard);
 	}
@@ -131,7 +136,7 @@ final class Physical_Resolver
 		}
 		if ($operation === physical_operation::discard || $operation === physical_operation::retire) {
 			$private = $operation === physical_operation::discard && $private_range !== null
-				&& (str_starts_with($private_range, 'forward_') || ($child?->composed_range && $child->range_source !== null));
+				&& (lowered_descriptor::forward_slot($private_range) !== null || ($child?->composed_range && $child->range_source !== null));
 			return self::release($operation, physical_route::intrinsic, $kind, $private ? $private_range : null);
 		}
 		return self::member($operation, $kind, $child, $table, $move_strings);

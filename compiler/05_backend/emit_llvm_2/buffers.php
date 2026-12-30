@@ -22,6 +22,7 @@ trait Llvm2_Buffers
 		$name = "$ops.discard";
 		if (isset($this->globals[$name]) || lowered_descriptor::range(compact_buffer::provider($key))->role === descriptor_role::forward_buffer) return $name;
 		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+		$this->compound_ops();
 		$this->globals[$name] = <<<IR
 define internal void $name(ptr %buffer) {
   %view = call {ptr,i64,i64} $ops.view(ptr %buffer)
@@ -292,7 +293,8 @@ IR;
 		$data = $id;
 		$slot = $d ? null : compact_buffer::child($dst->buffer);
 		$element = $slot ? $this->geometry($slot) : null;
-		$lifetime = $slot ? $this->element_ops($this->element_binding($slot)) : '@projected';
+		$binding = $slot ? $this->element_binding($slot) : null;
+		$lifetime = $binding ? $this->element_ops($binding) : '@projected';
 		if ($step->minimum !== null) {
 			[$check, $max] = $this->maximum($dst, $id, $d);
 			$text .= $check;
@@ -307,7 +309,7 @@ IR;
 		if ($lifetime) {
 			if ($compare) throw new \LogicException('Managed byte comparison');
 			$width = $element?->stride;
-			$range = $this->managed_range($ops, $lifetime, $width);
+			$range = $this->managed_range($ops, $lifetime, $binding, $width);
 			$want = $step->minimum === null ? "$id.end" : "$id.want";
 			return $text . self::address("$id.from", "$id.src.data", $start, $d, $width ?? 0)
 				. "  $id.ok = call i1 $range({$ctx}ptr %$dst->name, i64 $at, ptr $id.from, i64 $n, i64 $want)\n"
@@ -495,7 +497,8 @@ IR;
 		$ops = $this->buffer_ops($p->buffer, $d ? $p : null);
 		$v = $this->view($p, $id, $d);
 		$i = self::operand($step->index);
-		$lifetime = $d ? null : $this->element_ops($this->element_binding(compact_buffer::child($p->buffer)));
+		$binding = $d ? null : $this->element_binding(compact_buffer::child($p->buffer));
+		$lifetime = $binding ? $this->element_ops($binding) : null;
 		switch ($step->op) {
 			case 'group_masks':
 				return $v . $this->group_masks($step, substr($id, 1), $i);
@@ -530,7 +533,7 @@ IR;
 			case 'read_compact_text':
 				return $this->compact_text_buffer_access($step, $id, $v, $ops, $d, $stride, $i);
 			case 'construct_repeated':
-				$repeat = $this->repeat_suffix($ops, $d !== null, $lifetime, $stride);
+				$repeat = $this->repeat_suffix($ops, $binding, $lifetime, $stride);
 				return $v . "  $id.room = sub nuw i64 $id.cap, $id.size\n  $id.valid = icmp ule i64 $i, $id.room\n"
 					. $this->checked("$id.valid", 'buffer_full') . self::address("$id.start", "$id.data", "$id.size", $d, $stride)
 					. "  $id.ok = call i1 $repeat({$ctx}ptr $id.start, i64 $i, ptr %{$step->input->name})\n"

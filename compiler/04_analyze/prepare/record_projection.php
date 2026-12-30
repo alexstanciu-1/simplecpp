@@ -43,6 +43,12 @@ final class record_projection
 		return $this->vectors[$field];
 	}
 
+	/** Only the result owner adds an initialization projection to the call convention. */
+	public function initializes_owner(): bool
+	{
+		return isset($this->providers['init']);
+	}
+
 	public function has_sparse(): bool
 	{
 		return $this->sparse !== [];
@@ -61,14 +67,14 @@ final class record_projection
 		$slot = $this->storage_slot($base->field);
 		$type = $base->type_def();
 		if ($operation->whole) {
-			$position = self::position($type->element_type, $binders);
+			$position = Physical_Storage::binding_position($type->element_type, $binders);
 			if (!is_int($position) && $position !== 'word') return false;
 			$this->sparse[$slot]['whole'] = [null, $position];
 		} elseif ($operation->member !== null || $operation->op === '__runtime_sparse_insert') {
 			$names = array_keys($type->element_type->declaration->fields);
 			foreach ($type->components() as $i => $child) {
 				if ($operation->member !== null && $operation->member !== $i) continue;
-				$position = self::position($child, $binders);
+				$position = Physical_Storage::binding_position($child, $binders);
 				if (!is_int($position) && $position !== 'word') return false;
 				$this->sparse[$slot][$i] = [$names[$i], $position];
 			}
@@ -124,7 +130,7 @@ final class record_projection
 		$this->staged_iteration = $staged_iteration;
 		if (!$this->snapshots || $staged_iteration) return;
 		if (!Generic_Policy::projected_locals()) {
-			if (isset($this->providers['init'])) $this->limits = array_fill_keys(array_keys($this->snapshots), Generic_Capabilities::SLOT_BYTES);
+			if ($this->initializes_owner()) $this->limits = array_fill_keys(array_keys($this->snapshots), Generic_Capabilities::SLOT_BYTES);
 			return;
 		}
 		$dynamic = array_filter($this->snapshots, fn(int|string $slot): bool => !$this->fixed_equality_slot($slot), ARRAY_FILTER_USE_KEY);
@@ -143,7 +149,7 @@ final class record_projection
 
 	public function local_limit(int|string $slot): int
 	{
-		if (self::fixed_provider($slot) || $this->fixed_equality_slot($slot)) return Generic_Capabilities::SLOT_BYTES;
+		if (Physical_Storage::fixed_provider($slot) || $this->fixed_equality_slot($slot)) return Generic_Capabilities::SLOT_BYTES;
 		return $this->fixed_widths[$slot] ?? $this->limits[$slot] ?? Generic_Capabilities::SLOT_BYTES;
 	}
 
@@ -169,7 +175,7 @@ final class record_projection
 			return true;
 		}
 		if ($type instanceof sparse_buffer_type_definition) {
-			$slot = self::position($type, $binders);
+			$slot = Physical_Storage::binding_position($type, $binders);
 			if (!is_string($slot)) return false;
 			$this->vectors[$source] = $slot;
 			$this->sparse[$slot] ??= [];
@@ -177,7 +183,7 @@ final class record_projection
 			return true;
 		}
 		if (!$type instanceof dense_storage_type) return false;
-		$slot = self::position($type->element_type, $binders);
+		$slot = Physical_Storage::binding_position($type->element_type, $binders);
 		if ($slot === null) return false;
 		$this->vectors[$source] = $slot;
 		return true;
@@ -186,7 +192,7 @@ final class record_projection
 	/** @param list<type_definition> $binders */
 	public function require_type(type_definition $type, array $binders, bool $equal = false): bool
 	{
-		$index = self::position($type, $binders);
+		$index = Physical_Storage::binding_position($type, $binders);
 		if ($index === null) return false;
 		$this->providers["d$index"] = new physical_projection($index, generic_projection::element);
 		if ($equal) $this->providers["eq$index"] = new physical_projection($index, generic_projection::equality);
@@ -196,7 +202,7 @@ final class record_projection
 	/** Hashing and key equivalence bind the same physical key independently. @param list<type_definition> $binders */
 	public function require_hash(type_definition $type, array $binders): bool
 	{
-		$slot = self::position($type, $binders);
+		$slot = Physical_Storage::binding_position($type, $binders);
 		if (!is_int($slot) || !$this->require_type($type, $binders)) return false;
 		$this->providers["hash$slot"] = new physical_projection($slot, generic_projection::hashing);
 		return true;
@@ -209,7 +215,7 @@ final class record_projection
 	 */
 	public function request_transfer(type_definition $element, array $binders): ?string
 	{
-		$slot = self::position($element, $binders);
+		$slot = Physical_Storage::binding_position($element, $binders);
 		if (!is_int($slot) || !isset($this->providers["layout$slot"])) return null;
 		$this->providers["transfer$slot"] = new physical_projection($slot, generic_projection::transfer);
 		return "transfer$slot";
@@ -218,7 +224,7 @@ final class record_projection
 	/** Growth and destruction need the layout even without a T operand. @param list<type_definition> $binders */
 	public function require_buffer(type_definition $element, array $binders, bool $inline = false): bool
 	{
-		$index = self::position($element, $binders);
+		$index = Physical_Storage::binding_position($element, $binders);
 		if ($index === null) return false;
 		$prefix = $inline ? "inline_layout" : "layout";
 		$this->providers[$prefix . $index] = new physical_projection($index, $inline ? generic_projection::inline_buffer : generic_projection::buffer);
@@ -231,9 +237,9 @@ final class record_projection
 	public function owner(type_definition $type, array $binders): bool
 	{
 		if (!Physical_Storage::owner_offsets($type, $width) || !$this->require_type($type, $binders)) return false;
-		$this->fixed_widths[self::position($type, $binders)] = $width;
+		$this->fixed_widths[Physical_Storage::binding_position($type, $binders)] = $width;
 		foreach ($type->declaration->fields as $field) {
-			$slot = self::position($field->type_def()->element_type, $binders);
+			$slot = Physical_Storage::binding_position($field->type_def()->element_type, $binders);
 			if ($slot === null) return false;
 			$this->owned_slots[$slot] = true;
 		}
@@ -244,7 +250,7 @@ final class record_projection
 	 * @param array<int|string,type_definition> $binders */
 	public function temporary(record_type_definition $type, array &$binders): void
 	{
-		if (self::position($type, $binders) !== null) return;
+		if (Physical_Storage::binding_position($type, $binders) !== null) return;
 		$key = 'temp' . count($this->temporaries);
 		$this->temporaries[$key] = $binders[$key] = $type;
 	}
@@ -253,7 +259,7 @@ final class record_projection
 	 * @param array<int|string,type_definition> $binders */
 	public function construct_owner(type_definition $type, array $binders): bool
 	{
-		$slot = self::position($type, $binders);
+		$slot = Physical_Storage::binding_position($type, $binders);
 		if ($slot !== 'result' && !isset($this->temporaries[$slot])) return false;
 		if (!$this->owner($type, $binders)) return false;
 		if ($slot !== 'result') return true;
@@ -264,7 +270,7 @@ final class record_projection
 	/** Demand stride independently from copying, only when an operation addresses a slot. @param list<type_definition> $binders */
 	public function require_slot(type_definition $element, array $binders): bool
 	{
-		$index = self::position($element, $binders);
+		$index = Physical_Storage::binding_position($element, $binders);
 		if ($index === null) return false;
 		$this->providers["stride$index"] = new physical_projection($index, generic_projection::stride);
 		return $this->require_type($element, $binders);
@@ -290,7 +296,7 @@ final class record_projection
 		if ($fn->has_receiver() && !$this->fields($fn->parent->definition, 'this', 'this', $binders)) return false;
 		$result = $fn->return_type_def();
 		if ($result instanceof record_type_definition) {
-			if (isset($this->providers['init'])) {
+			if ($this->initializes_owner()) {
 				if ($result !== $binders['result']) return false;
 			} elseif (!$this->fields($result, 'out', 'out', $binders)) return false;
 		} elseif (!in_array($result, [type_void::instance(), type_bool::instance(), type_registry::integer()], true) && !$this->require_type($result, $binders)) return false;
@@ -350,7 +356,7 @@ final class record_projection
 		foreach ($child->record?->limits ?? [] as $slot => $limit) {
 			if (isset($edge->unbound[$slot]) || !isset($edge->arguments[$slot])) return false;
 			$parent = $edge->arguments[$slot];
-			if ($fixed = self::fixed_provider($parent)) {
+			if ($fixed = Physical_Storage::fixed_provider($parent)) {
 				if (!Physical_Storage::fits_snapshot($fixed, $limit)) return false;
 				continue;
 			}
@@ -374,7 +380,7 @@ final class record_projection
 			}
 			if ($kind === generic_projection::initialize) {
 				$parent = $edge->arguments[$slot] ?? null;
-				if ($parent === 'result' ? !isset($this->providers['init']) : !isset($this->temporaries[$parent])) return false;
+				if ($parent === 'result' ? !$this->initializes_owner() : !isset($this->temporaries[$parent])) return false;
 				continue;
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
@@ -549,12 +555,6 @@ final class record_projection
 		}
 	}
 
-	/** Translate a symbolic type to a stable provider position. @param array<int|string,type_definition> $binders */
-	public static function position(type_definition $type, array $binders): int|string|null
-	{
-		return Physical_Storage::binding_position($type, $binders);
-	}
-
 	private static function input(ast_function_declaration|generic_call_binding $header, int|string $slot): type_definition
 	{
 		if (is_int($slot)) return $header instanceof generic_call_binding ? $header->parameter_type($slot) : $header->parameters[$slot]->type_def();
@@ -566,18 +566,7 @@ final class record_projection
 	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
 	{
 		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
-		$type = self::fixed_provider($slot) ?? (is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot]);
+		$type = Physical_Storage::fixed_provider($slot) ?? (is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot]);
 		return $type instanceof sparse_buffer_type_definition ? $type->element_type : $type;
-	}
-
-	/** These providers have a fixed slot even when a callee accepts a wider snapshot. */
-	private static function fixed_provider(int|string $slot): ?type_definition
-	{
-		return match ($slot) {
-			'word' => type_registry::integer(),
-			'text' => type_string::instance(),
-			'bool' => type_bool::instance(),
-			default => null,
-		};
 	}
 }

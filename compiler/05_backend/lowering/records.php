@@ -176,7 +176,7 @@ trait Lowered_Records
 			$conversion = $call->conversion($position);
 			$values[$payload->field] = match ($payload->operand) {
 				payload_enum_operand::owner => $this->shared_argument($argument, $conversion),
-				payload_enum_operand::text_snapshot => $this->snapshot_payload_string($argument, $conversion),
+				payload_enum_operand::text_snapshot => $this->materialize_string($argument, $conversion),
 				payload_enum_operand::text => $this->string_operand($argument, $conversion),
 				payload_enum_operand::word => $this->word_operand($payload->type, $argument, $conversion),
 			};
@@ -195,14 +195,6 @@ trait Lowered_Records
 			} else $this->function->store($target, $name === 'case_tag' ? $case->tag : ($values[$name] ?? 0));
 		}
 		return $slot;
-	}
-
-	/** A later payload expression can mutate the storage read by this argument. */
-	private function snapshot_payload_string(ast_expression $argument, int $conversion /** uint16 */): scalar_place
-	{
-		$value = $this->function->place('string');
-		$this->initialize_string($value, $argument, $conversion);
-		return $value;
 	}
 
 	/** Construct in local storage or assign a previously snapshotted whole value. */
@@ -332,8 +324,7 @@ trait Lowered_Records
 			} elseif ($field_type instanceof nullable_record_type_definition) {
 				$values[$field->short_name] = $this->optional_record_argument($field_type, $argument, $construction->conversion($i));
 			} elseif ($field->type_def() === type_string::instance()) {
-				$value = $this->function->place('string');
-				$this->initialize_string($value, $argument, $construction->conversion($i));
+				$value = $this->materialize_string($argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
 			} elseif (($layout_name = $this->declarations->carrier($field_type)?->direct) !== null) {
 				$values[$field->short_name] = $this->carrier_snapshot($layout_name, $argument, $construction->conversion($i));

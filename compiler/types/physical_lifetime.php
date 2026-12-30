@@ -85,7 +85,7 @@ final class Lifetime_Evidence
 		$life = $payload->physical_lifetime();
 		if ($life === null) return null;
 		$facts = $payload->storage_facts();
-		$guarded = !($facts & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+		$guarded = !($facts & Value_Storage::AUTHORED_DROP_MASK)
 			|| ($life->supports_element_storage() && $type->supports_collection_copy()
 				&& (!Generic_Policy::projected_locals() || !($facts & Value_Storage::MANAGED) || self::guarded_payload($payload)));
 		return new physical_lifetime($type->storage_facts(), $guarded);

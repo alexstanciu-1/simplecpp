@@ -425,12 +425,10 @@ final class Library_Exports
 			|| library_function::mysqli_close_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
 			|| library_function::desktop_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)) return true;
 		if ($runtime_2 && $fn->root()->type_availability->publishes_unix_endpoints()) {
-			return library_function::unix_void_endpoint($fn->name(),
-				array_map(static fn($p) => $p->type_def(), $fn->parameters),
-				array_map(static fn($p) => $p->mode, $fn->parameters));
+			return library_function::unix_void_endpoint($fn->name(), $types, $modes);
 		}
 		$parameter = $fn->parameters[0] ?? null;
-		return library_function::datetime_sleep_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2)
+		return library_function::datetime_sleep_endpoint($module, $fn->name(), $runtime_2)
 			&& count($fn->parameters) === 1 && $parameter->name() === 'millis'
 			&& $parameter->mode === passing_mode::value && $parameter->type_def() === type_int64::instance();
 	}

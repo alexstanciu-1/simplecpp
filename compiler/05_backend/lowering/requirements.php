@@ -151,8 +151,9 @@ final class Runtime_Requirements
 		$this->need($this->provides('scalar-globals') && $constant ? 'scalar-globals' : 'globals');
 	}
 
-	/** Check the entire projection sequence before publishing any provider or import. */
-	public function shared_call(scalar_signature $call): void
+	/** Check the entire projection sequence before publishing any provider or import.
+	 * @param array<string,physical_projection> $parameters Providers declared by the enclosing body. */
+	public function shared_call(scalar_signature $call, array $parameters): void
 	{
 		$demands = array_values($call->shared->projections());
 		if (count($demands) !== count($call->bindings)) throw new \LogicException("Incomplete shared signature $call->name");
@@ -164,6 +165,9 @@ final class Runtime_Requirements
 			}
 			if ($call->forwarded !== ($binding->role === descriptor_role::parameter)) {
 				throw new \LogicException("Invalid $call->name forwarding at $position");
+			}
+			if ($call->forwarded && !isset($parameters[$binding->name])) {
+				throw new \LogicException("Unbound $call->name provider $binding->name at $position");
 			}
 		}
 		if ($demands) $this->need('generic-storage');

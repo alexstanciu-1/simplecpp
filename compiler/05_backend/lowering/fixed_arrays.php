@@ -85,8 +85,7 @@ trait Lowered_Fixed_Arrays
 			if ($table !== null) {
 				$this->function->instructions[] = $this->constant_table_read($table, $index, $out);
 				if ($element === type_string::instance()) {
-					$this->function->instructions[] = lowered_cleanup_local::owned_storage($out);
-					++$this->next_guard;
+					$this->guard_native_slot($out);
 				}
 			} else {
 				$slot = $this->fixed_element($base, $type, $index);

@@ -45,11 +45,11 @@ trait Lowered_Weak_Identity
 			if ($operands) $args[] = $operands[0];
 			if ($site->name === 'put') {
 				$args[] = $owners ? 0 : $operands[1];
-				$args[] = $owners ? $operands[1] : $this->weak_identity_owner(false);
+				$args[] = $owners ? $operands[1] : $this->empty_shared_slot(guard: false);
 				$args[] = (int)$owners;
 			}
 			if ($owner_get) {
-				$selected = $this->weak_identity_owner(true);
+				$selected = $this->empty_shared_slot();
 				$this->function->define(scalar_opcode::call, $args, $helper, $selected);
 				if ($destination !== null) {
 					$this->function->instructions[] = new lowered_owner_write($destination, owner_opcode::take, $selected, null, false);
@@ -62,28 +62,13 @@ trait Lowered_Weak_Identity
 		return $out === null ? 0 : $this->function->load($out);
 	}
 
-	/** Empty erased slots use the ordinary shared-owner lifetime. */
-	private function weak_identity_owner(bool $guard): scalar_place
-	{
-		$slot = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-		if ($guard) {
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
-			++$this->next_guard;
-		}
-		return $slot;
-	}
-
 	/** Snapshot only weak keys, then deliver the current value and an optional locked key. */
 	private function authored_weak_identity_loop(ast_foreach_statement $s, weak_key_map_type $type): void
 	{
 		$table = $this->collection_place($s->source_value);
 		$provider = $this->declarations->weak_identity;
 		$owners = $type->iteration_value_type() !== type_bool::instance();
-		$keys = $this->function->place('sequence');
-		$this->sequence_op(sequence_action::initialize, $this->declarations->weak_identity_cursor, $keys);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $keys);
-		++$this->next_guard;
+		$keys = $this->empty_sequence_slot($this->declarations->weak_identity_cursor);
 		$index = $this->function->place();
 		$this->function->store($index, 0);
 		$this->function->define(scalar_opcode::call, [$table, $keys], $provider['begin']);
@@ -92,8 +77,8 @@ trait Lowered_Weak_Identity
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
 		$this->scoped(function () use ($s, $table, $provider, $owners, $keys, $index, $end) {
-			$key = $this->weak_identity_owner(true);
-			$value = $this->weak_identity_owner(true);
+			$key = $this->empty_shared_slot();
+			$value = $this->empty_shared_slot();
 			$flag = $this->function->place();
 			$this->function->store($flag, 0);
 			$ready = $this->function->define(scalar_opcode::call, [$table, $keys, $index, $key, $flag, $value, (int)$owners], $provider['next']);

@@ -39,7 +39,7 @@ final class ast_payload_pattern extends ast_expression
 }
 
 /** One owned match arm, e.g. Kind::Word => classify(); an empty label list denotes default. */
-final class ast_match_arm extends ast_node implements ast_dispatch_clause
+final class ast_match_arm extends ast_node
 {
 	/** @var ast_expression[] Labels in written order. */
 	public private(set) array $labels /** list<ast_expression> */;
@@ -53,12 +53,6 @@ final class ast_match_arm extends ast_node implements ast_dispatch_clause
 		$this->labels = $labels;
 		$this->result = $result;
 		$this->attach_children([...$labels, $result]);
-	}
-
-	/** @return list<ast_expression> */
-	public function case_labels(): array
-	{
-		return $this->labels;
 	}
 }
 

@@ -56,7 +56,7 @@ final class generic_parameter_type extends type_definition
 
 	public function supports_compound(binary_operator $operator): bool
 	{
-		return type_registry::INTEGER_COMPOUNDS && $this->integer_operation($operator);
+		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_COMPOUNDS, true);
 	}
 
 	public function integer_operation(binary_operator $operator): bool
@@ -250,8 +250,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
 		}
 		if ($type instanceof hash_type_definition && !$type instanceof weak_hash_type) {
-			$value = $this->substitute($binders, $type->value_type, $symbols, $dependencies);
-			$key = $this->substitute($binders, $type->key_type, $symbols, $dependencies);
+			$value = $this->substitute($binders, $type->collection_element(), $symbols, $dependencies);
+			$key = $this->substitute($binders, $type->collection_key(), $symbols, $dependencies);
 			return $value && $key ? Type_Resolution::collection('hash', $value, $key) : null;
 		}
 		return $type;
@@ -267,7 +267,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
 	{
 		if ($plan->vector_output && $slot === count($this->generic_arguments)) return $this->output;
-		if ($plan->collection === 'hash') return $slot === 0 ? $this->parameters[0]->value_type : $this->parameters[0]->key_type;
+		if ($plan->collection === 'hash') return $slot === 0 ? $this->parameters[0]->collection_element() : $this->parameters[0]->collection_key();
 		if (isset($this->generic_arguments[$slot])) return $this->generic_arguments[$slot];
 		$input = array_search($slot, $plan->inputs, true);
 		if ($input === false) throw new \LogicException('Unbound physical parameter');
@@ -399,7 +399,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				$binding->parameters[] = $concrete;
 				continue;
 			}
-			$key = $collection instanceof hash_type_definition && $input === $collection->key_type;
+			$key = $collection instanceof hash_type_definition && $input === $collection->collection_key();
 			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
 				&& ($key || $input === type_registry::integer() || $input === type_bool::instance())))) {
 				$binding->parameters[] = $binding->substitute($binders, $input);
@@ -420,7 +420,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$result = $fn->return_type_def();
 		$fixed = ($vector || $collection || $reference) && ($result === type_bool::instance() || $result === type_void::instance())
 			|| ($ordinary && ($result === type_bool::instance() || $result instanceof type_nullable_int64));
-		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
+		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->collection_element()) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
 		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return null;
@@ -466,7 +466,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type instanceof nullable_type_definition && vector_storage_kind::word_slot($type->operand_payload())) return 'optional';
 		if ($type instanceof enum_type_definition) $type = $type->storage();
 		if ($type->integer_value_bits() !== null) {
-			$bits = $type->integer_value_bits() + (int)$type->integer_is_signed();
+			$bits = 8 * Physical_Storage::integer_stride($type);
 			return $bits === 64 ? 'word' : (string)$bits;
 		}
 		return null;
@@ -476,9 +476,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public static function table_policy(type_definition $type): ?string
 	{
 		if (!$type instanceof hash_type_definition) return null;
-		if ($type->value_type === type_registry::integer() && Resolved_Value::storage_mode($type->key_type) === value_storage_mode::shared) return 'hash_owner';
-		if (!($layout = generic_collection_layout::of($type) ?? $type->normalized_word_table())) return null;
-		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
+		if ($type->collection_element() === type_registry::integer() && Resolved_Value::storage_mode($type->collection_key()) === value_storage_mode::shared) return 'hash_owner';
+		return (generic_collection_layout::of($type) ?? $type->normalized_word_table())?->table_policy();
 	}
 
 	public static function collection(type_definition $type): bool
@@ -775,8 +774,8 @@ final class Generic_Functions
 	public static function vector_element(type_definition $type): ?type_definition
 	{
 		if ($type instanceof vector_type_definition) return $type->element_type;
-		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
-			? $type->application->arguments[0] : null;
+		$shape = $type instanceof record_type_definition ? $type->standard_arguments() : null;
+		return $shape?->collection_family() === 'vector' ? $shape->collection_element() : null;
 	}
 
 	/** Identify a reference to the binder itself, including when nested in a vector. */
@@ -842,7 +841,7 @@ final class Generic_Capabilities
 	public static function symbolic(type_definition $type): bool
 	{
 		if ($type instanceof dense_storage_type) return self::symbolic($type->element_type);
-		if ($type instanceof hash_type_definition) return self::symbolic($type->value_type) || self::symbolic($type->key_type);
+		if ($type instanceof hash_type_definition) return self::symbolic($type->collection_element()) || self::symbolic($type->collection_key());
 		return $type instanceof generic_parameter_type;
 	}
 

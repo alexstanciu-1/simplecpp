@@ -191,8 +191,9 @@ trait Scalar_Expressions
 		if ($value instanceof ast_key_hash) {
 			$out = $this->function->place();
 			$this->scoped(function () use ($value, $out) {
-				$slot = record_projection::position($value->operand->type_def(), $this->binders);
-				$this->function->instructions[] = new element_key_hash($this->comparison_input($value->operand), $out, "hash$slot");
+				$hash = $this->projection_name($value->operand->type_def(), generic_projection::hashing)
+					?? throw new \LogicException('Unbound key hash');
+				$this->function->instructions[] = new element_key_hash($this->comparison_input($value->operand), $out, $hash);
 			});
 			return $this->function->load($out);
 		}

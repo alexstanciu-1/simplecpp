@@ -1,5 +1,18 @@
 {
     "collection-transport-v1": {
+        "generator": {
+            "pinned_positions": ["int"],
+            "pinned_entries": [["int", "int"]],
+            "reads": ["int", "string", "bool"]
+        },
+        "sparse_cursor": {
+            "common": [["int", "int"]],
+            "source": [["string", "string"], ["string", "int"]]
+        },
+        "nullable_reserved": {
+            "positions": ["int", "string", "byte", "bool", "float"],
+            "entries": [["int", "int"], ["int", "byte"], ["int", "string"], ["string", "int"], ["string", "byte"], ["string", "string"]]
+        },
         "reset": {
             "shared_value_keys": ["string", "uint32"],
             "shared_key_values": ["string"],
@@ -40,6 +53,8 @@
             "shared_value_keys": ["string"]
         },
         "cooperative": {
+            "parameter_positions": ["int", "bool"],
+            "parameter_entries": [["string", "int"], ["int", "int"]],
             "positions": ["int", "string"],
             "entries": [["int", "int"], ["int", "string"], ["string", "string"], ["string", "int"], ["byte", "int"]]
         },

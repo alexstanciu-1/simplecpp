@@ -45,14 +45,14 @@ final class compact_buffer
 		$field = $record->declaration->fields[$values];
 		$type = $field->type_def()->element_type;
 		if ($type instanceof nullable_record_type_definition) $type = $type->payload_type;
-		if (!$type instanceof record_type_definition || !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) return null;
+		if (!$type instanceof record_type_definition || !($type->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)) return null;
 		return Element_Provider::composed_record($type) ? $field : null;
 	}
 
 	public static function child(string $owner): string
 	{
 		$key = self::provider($owner);
-		return str_starts_with($key, 'forward_') ? substr($key, 8) : $key;
+		return lowered_descriptor::forward_slot($key) ?? $key;
 	}
 
 	public static function provider(string $owner): string
@@ -223,7 +223,7 @@ trait Lowered_Sequences
 			if ($backing === type_uint8::instance()) return 'u8';
 			$element = $backing;
 		}
-		if (!self::narrow_integer($element)) return null;
+		if (!Lowered_Declarations::narrow_integer($element)) return null;
 		return Lowered_Declarations::integer_layout_kind($element);
 	}
 
@@ -497,10 +497,7 @@ trait Lowered_Sequences
 		}
 		if (!$e instanceof ast_index_expression) return $this->collection_place($e);
 		if (lowered_hash_storage::tryFrom(self::application_hash_field($e->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::sequence) {
-			$slot = $this->function->place('sequence');
-			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
-			++$this->next_guard;
+			$slot = $this->empty_sequence_slot($e->type_def());
 			$this->hash_read_into($e, $slot);
 			return $slot;
 		}

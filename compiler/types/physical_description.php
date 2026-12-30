@@ -25,10 +25,12 @@ enum physical_representation
 /** Concrete byte extents for one slot and its repetition in a range. */
 final class physical_geometry
 {
+	/** PROPERTIES */
 	public private(set) int $size /** uint32 */;
 	public private(set) int $alignment /** uint32 */;
 	public private(set) int $stride /** uint32 */;
 
+	/** CONSTRUCTOR */
 	/** Round up each repeated slot to its required byte alignment. */
 	public function __construct(int $size /** uint32 */, int $alignment /** uint32 */)
 	{
@@ -37,13 +39,21 @@ final class physical_geometry
 		}
 		$this->size = $size;
 		$this->alignment = $alignment;
-		$this->stride = ($size + $alignment - 1) & -$alignment;
+		$this->stride = self::align($size, $alignment);
 	}
 
+	/** METHODS */
 	/** The shared ABI aligns range entries and private snapshots alike. Only snapshots have a byte limit. */
 	public function fits_shared_storage(?int $limit /** uint32 */): bool
 	{
 		return $this->alignment <= 8 && ($limit === null || $this->stride <= $limit);
+	}
+
+	/** STATIC METHODS */
+	/** Round a byte extent up to a known power-of-two alignment. */
+	public static function align(int $bytes /** uint32 */, int $alignment /** uint32 */): int /** uint32 */
+	{
+		return ($bytes + $alignment - 1) & -$alignment;
 	}
 }
 
@@ -55,7 +65,7 @@ final class physical_layout_builder
 
 	public function append(int $stride /** uint32 */, int $alignment /** uint32 */): int /** uint32 */
 	{
-		$start = ($this->bytes + $alignment - 1) & -$alignment;
+		$start = physical_geometry::align($this->bytes, $alignment);
 		$this->alignment = max($this->alignment, $alignment);
 		$this->bytes = $start + $stride;
 		return $start;
@@ -64,7 +74,7 @@ final class physical_layout_builder
 	/** Empty records occupy one addressable byte. */
 	public function geometry(): physical_geometry
 	{
-		$size = max(1, ($this->bytes + $this->alignment - 1) & -$this->alignment);
+		$size = max(1, physical_geometry::align($this->bytes, $this->alignment));
 		return new physical_geometry($size, $this->alignment);
 	}
 }

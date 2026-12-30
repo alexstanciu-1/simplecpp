@@ -84,8 +84,8 @@ trait Lowered_Json_Record_Steps
 			$input = $inputs[$index] = $parameter->storage_type();
 			$values[$field->name] = match (true) {
 				$field->sequence => $this->record_slot($input),
-				$input instanceof shared_record_type_definition => $this->empty_json_tree_owner(),
-				$input instanceof record_type_definition && ($input->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				$input instanceof shared_record_type_definition => $this->empty_shared_slot(),
+				$input instanceof record_type_definition && ($input->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
 					=> $this->optional_record_storage(aggregate_result_type_definition::of('result', $input), $source),
 				$field->reader === null => $this->record_slot($input),
 				$field->reader === 'read_string' => $this->string_literal_slot($field->default ?? ''),
@@ -177,8 +177,8 @@ trait Lowered_Json_Record_Steps
 				$completed = null;
 				if ($field->reader === null) {
 					$slot = match (true) {
-						$element instanceof shared_record_type_definition => $this->empty_json_tree_owner(),
-						($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) !== 0
+						$element instanceof shared_record_type_definition => $this->empty_shared_slot(),
+						($element->storage_facts() & Value_Storage::AUTHORED_DROP_MASK) !== 0
 							=> $this->optional_record_storage(aggregate_result_type_definition::of('result', $element), $source),
 						default => $this->record_slot($element),
 					};

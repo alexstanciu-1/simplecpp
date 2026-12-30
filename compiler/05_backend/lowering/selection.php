@@ -115,8 +115,7 @@ trait Lowered_Selection
 	{
 		if (($projection === null || $type === type_string::instance()) && ($selected = $this->selected_operand($operand)) !== null) return $selected;
 		if ($type === type_string::instance()) {
-			$slot = $this->function->place('string');
-			$this->initialize_string($slot, $operand);
+			$slot = $this->materialize_string($operand);
 			return $slot;
 		}
 		if ($type instanceof carrier_type_definition) {
@@ -439,8 +438,7 @@ trait Lowered_Selection
 		$type = $source->type_def();
 		$labels = $type->dispatch_label_type();
 		if ($labels === $type && $labels->constant_dispatch() === constant_dispatch::byte_equality) {
-			$slot = $this->function->place('string');
-			$this->initialize_string($slot, $source);
+			$slot = $this->materialize_string($source);
 			return $slot;
 		}
 		if ($labels === $type) return $this->value($source);

@@ -181,7 +181,7 @@ final class Physical_Storage
 			$children[$name] = $child;
 			$offsets[$name] = $layout->append($child->geometry->stride, $child->geometry->alignment);
 			if ($track && ($member instanceof record_type_definition)
-				&& ($member->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+				&& ($member->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)) {
 				$completion[$name] = 0;
 			}
 		}
@@ -222,17 +222,27 @@ final class Physical_Storage
 		return new physical_lifetime($type->storage_facts());
 	}
 
+	/** Only canonical built-ins have ABI slots independent of a declaration generation.
+	 * @return array<string,type_definition> */
+	private static function fixed_providers(): array
+	{
+		static $providers;
+		return $providers ??= ['word'=>type_registry::integer(), 'text'=>type_string::instance(), 'bool'=>type_bool::instance()];
+	}
+
+	public static function fixed_provider(int|string $slot): ?type_definition
+	{
+		return is_string($slot) ? (self::fixed_providers()[$slot] ?? null) : null;
+	}
+
 	/** Match canonical declaration identity before considering the fixed provider slots.
 	 * @param array<int|string,type_definition> $binders */
 	public static function binding_position(type_definition $type, array $binders): int|string|null
 	{
 		$i = array_search($type, $binders, true);
-		return $i !== false ? $i : match ($type) {
-			type_registry::integer() => 'word',
-			type_string::instance() => 'text',
-			type_bool::instance() => 'bool',
-			default => null,
-		};
+		if ($i !== false) return $i;
+		$slot = array_search($type, self::fixed_providers(), true);
+		return $slot === false ? null : $slot;
 	}
 
 	/** An unbound parameter cannot borrow the promises of a similarly named declaration.

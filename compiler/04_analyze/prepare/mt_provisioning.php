@@ -123,9 +123,9 @@ final class Mt_Provisioning
 		$container = $owner->type_def();
 		if ($caller_segment) {
 			$record_grants = $range->root()->type_availability->runtime_worker_batch;
-			$family = $container instanceof record_type_definition ? $container->application?->origin->standard_family : null;
-			$element = in_array($family, ['vector', 'hash'], true) ? $container->application->arguments[0] : null;
-			$key = $family === 'hash' ? $container->application->arguments[1] : null;
+			$arguments = $container instanceof record_type_definition ? $container->standard_arguments() : null;
+			$element = $arguments?->collection_element();
+			$key = $arguments?->collection_key();
 			$type = $element ? new segment_type($element, $read_only, $key) : null;
 			$projection = $element !== null ? Preparation::structural_collection($container, $owner) : null;
 			if ($type === null || !$type->is_caller_grant($record_grants)
@@ -162,7 +162,7 @@ final class Mt_Provisioning
 		if (ast_writable_element::origin($owner->local_binding()) !== null) self::reject($range, 'Writable foreach element cannot supply segment storage');
 		$key = $container->segment_key_type();
 		$element = $container->iteration_value_type();
-		if ($key !== null && $key !== type_int64::instance() && $key !== type_string::instance())
+		if ($key !== null && !segment_type::supports_key($key))
 			self::reject($range, 'Hash segment keys must be int or string');
 		if ($expected === null) {
 			if (!thread_access::segment_element($element)) self::reject($range, 'Segment requires isolated inline elements');

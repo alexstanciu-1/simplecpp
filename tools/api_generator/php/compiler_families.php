@@ -28,6 +28,9 @@ function compilerCollectionTransport(object $catalog, array $definitions, array 
     }
     $groups = at($catalog, 'collection-transport-v1');
     $schema = [
+        'generator' => ['pinned_positions' => ['value'], 'pinned_entries' => ['value', 'key'], 'reads' => ['value']],
+        'sparse_cursor' => ['common' => ['value', 'key'], 'source' => ['value', 'key']],
+        'nullable_reserved' => ['positions' => ['value'], 'entries' => ['value', 'key']],
         'reset' => ['shared_value_keys' => ['key'], 'shared_key_values' => ['value'], 'weak_value_keys' => ['key'],
             'nested_shared_keys' => ['key', 'key'], 'callback_free_keys' => ['key'], 'nested_vector_elements' => ['value']],
         'result' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'compound_keys' => ['key'],
@@ -38,7 +41,8 @@ function compilerCollectionTransport(object $catalog, array $definitions, array 
             'readonly_positions' => ['value'], 'readonly_entries' => ['value', 'key']],
         'dispatch' => ['ref_entries' => ['value', 'key'], 'ref_scalars' => ['value']],
         'transform' => ['record_fields' => ['value', 'value'], 'identity_values' => ['value'], 'shared_value_keys' => ['key']],
-        'cooperative' => ['positions' => ['value'], 'entries' => ['value', 'key']],
+        'cooperative' => ['parameter_positions' => ['value'], 'parameter_entries' => ['value', 'key'],
+            'positions' => ['value'], 'entries' => ['value', 'key']],
         'counter' => ['keys' => ['key']],
     ];
     fields($groups, array_keys($schema));
@@ -444,14 +448,13 @@ function compilerIntegerFamily(object $compiler, array $definitions, array $type
         $out = in_array($context, $fromBinder, true) ? 'value_conversion::integer_widen' : 'null';
         if ($in !== $out) $casts .= "\t\t\tconversion_context::$context => \$to_binder ? $in : $out,\n";
     }
-    $unsupported = array_diff($operators, $wordWrites);
-    $reverse = $unsupported ? "\n\t\tif (\$compound && !\$left_binder && in_array(\$operator, ["
-        . implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $unsupported)) . "], true)) return null;" : '';
+    $permissions = static fn(array $allowed): string => implode(', ', array_map(
+        static fn(string $op): string => "binary_operator::$op", array_intersect($operators, $allowed)));
     return [
-        '@integer_reverse_limit@' => $reverse,
+        '@integer_word_compounds@' => $permissions($wordWrites),
         '@integer_common_max@' => (string)$commonMax,
-        '@integer_compounds@' => var_export($operators !== [] && !array_diff($operators, $writable), true),
-        '@integer_arithmetic@' => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $operators)),
+        '@integer_compounds@' => $permissions($writable),
+        '@integer_arithmetic@' => $permissions($operators),
         '@integer_strategies@' => $strategies,
         '@integer_conversions@' => $casts,
     ];

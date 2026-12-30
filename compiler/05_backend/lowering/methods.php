@@ -142,7 +142,7 @@ trait Lowered_Methods
 			$arguments = $this->arguments($source, $signature, true, $constructor);
 			$tmp = $this->function->place($slot->type);
 			$tracks_completion = $this->owner_tracks_completion($tmp);
-			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
+			if ($layout->needs_owner_initialization()) {
 				$this->register_owned_layout($layout);
 				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
 					allocated_type: $this->allocated_type($type), default_layout: $layout, constructing: $tracks_completion);
@@ -179,7 +179,7 @@ trait Lowered_Methods
 		foreach ($this->function->layouts[$place->type]->fields as $name => $type) {
 			$field = $this->function->field($place, $name);
 			if ($type === 'method') $this->function->instructions[] = new lowered_empty_field($field);
-			elseif (in_array($type, ['i64', 'u64', 'bool', 'f64', ...lowered_layout::NARROW_WORDS], true)) $this->function->store($field, 0);
+			elseif (in_array($type, ['bool', ...lowered_layout::DIRECT_WORDS], true)) $this->function->store($field, 0);
 			else $this->zero_payload($field);
 		}
 	}

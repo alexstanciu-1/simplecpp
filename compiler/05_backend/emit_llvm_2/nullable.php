@@ -261,7 +261,7 @@ IR;
 		$type = $this->record_type($record);
 		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $payload));
 		$retire = $this->bound_call($descriptor, physical_operation::retire);
-		$authored = $this->element_binding($record->name)->nullable_discard;
+		$authored = $this->element_binding($record->name)->private_discard;
 		$release = $authored ? "$name.release" : "$name.drop";
 		$policy = $authored ? ', i1 %published' : '';
 		$drop = !$authored ? '' : <<<IR

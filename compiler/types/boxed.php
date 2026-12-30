@@ -99,13 +99,6 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return null;
 	}
 
-	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
-	{
-		if ($needle->type_def() !== $this) $key = $this->box_cpp($needle, $key);
-		return '(' . $receiver . ').python_contains(' . $key . ')';
-	}
-
 	public function prepare_key(ast_expression $key): void
 	{
 		$type = $key->type_def();
@@ -134,11 +127,6 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function lower_cpp_empty(): string
 	{
 		return $this->cpp_type() . '::container()';
-	}
-
-	public function lower_cpp_empty_local(string $name): string
-	{
-		return "auto $name = " . $this->lower_cpp_empty();
 	}
 
 	/** Keep the selected Python receiver alive across an effectful index expression. */

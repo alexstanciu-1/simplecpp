@@ -5,7 +5,7 @@ final class @class@ extends vector_type_definition@interfaces@@segment_interface
 	use @entry_insert@;
 	use collection_keyed_store;
 	use @entry_presence@;
-@writable_iteration@@checked_slot_binding@
+@checked_slot_binding@
 @fill_binding@
 
 	/** @var array<string,runtime_function|null> Canonical signatures cached on this type, never on each call. */
@@ -33,12 +33,6 @@ final class @class@ extends vector_type_definition@interfaces@@segment_interface
 	public function lower_cpp_empty(): string
 	{
 		return $this->cpp_type() . '{}';
-	}
-
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value): string
-	{
-		$value = @element@->lower_cpp_exact_argument($element, $conversion, $value);
-		return $this->lower_cpp_append_value($receiver, $value);
 	}
 
 @append_method@

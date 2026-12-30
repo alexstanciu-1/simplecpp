@@ -88,7 +88,7 @@ final class standard_collection_application implements standard_collection_argum
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
 final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type, nullable_provider
 {
-	use nominal_async_task;
+	use concrete_async_task;
 	use collection_specializations;
 
 	/** PROPERTIES */
@@ -665,7 +665,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$flags = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
 		$lifetime = null;
 		if ($this->layout_ready()) {
-			$drop = $this->storage & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP);
+			$drop = $this->storage & Value_Storage::AUTHORED_DROP_MASK;
 			$transfer = !$drop || Generic_Policy::compact_buffers();
 			$retirement = !$drop || (Lifetime_Evidence::product($this)
 				&& (!$transfer || Element_Provider::members($this->declaration)));
@@ -777,7 +777,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	private function movable_layout(): bool
 	{
-		return $this->supports_storage() && !($this->storage & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+		return $this->supports_storage() && !($this->storage & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP_MASK));
 	}
 
 	/** Prove every possible alternative without inspecting inactive payloads at runtime. */
@@ -1174,7 +1174,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (!$this->supports_storage() || !$this->supports_inline_layout() || !$this->supports_value_copy()
 			|| $this->base() !== null || $this->application !== null || $this->declaration->kind !== record_kind::structure
 			|| $this->declaration->is_restricted_union
-			|| ($this->storage & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
+			|| ($this->storage & (Value_Storage::AUTHORED_DROP_MASK | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {

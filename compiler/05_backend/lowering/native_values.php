@@ -321,8 +321,7 @@ trait Lowered_Native_Values
 			$value = $this->opaque_slot($type->value_type);
 			$this->write_native_value($value, $type->value_type, $source, $conversion);
 		} else {
-			$value = $this->function->place('string');
-			$this->initialize_string($value, $source);
+			$value = $this->materialize_string($source);
 		}
 		return $value;
 	}

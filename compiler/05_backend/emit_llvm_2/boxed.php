@@ -237,7 +237,7 @@ IR;
 			binary_operator::subtract => scalar_opcode::float_subtract,
 			binary_operator::multiply => scalar_opcode::float_multiply,
 			binary_operator::divide => scalar_opcode::float_divide,
-			default => throw new LogicException('Unqualified boxed binary64 calculation'),
+			default => throw new \LogicException('Unqualified boxed binary64 calculation'),
 		};
 		return $text . $this->instruction(new scalar_instruction($instruction, "$name.real.value", ["$name.left.bits", "$name.right.bits"], null))
 			. ($preserve_kind ? $this->guard("$id.left.float", 'boxed_scalar_kind') : '')

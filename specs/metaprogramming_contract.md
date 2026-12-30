@@ -74,6 +74,20 @@ Never destroy a borrow. Relocation ends its source once. A change to a shared
 signature or its transitive physical needs invalidates dependent callers.
 Retire implementations when their last live demand disappears.
 
+### Operation requirements
+
+A symbolic type has the permissions of its declared constraints. Derive
+requirements separately for each binder and forward only those needed by the
+operation. The same source operation, including any conversion back to a
+writable destination, must be valid for every admitted substitution. Storage
+geometry and a borrowed address confer no additional permissions.
+
+Replacement must tolerate aliasing. Acquire the incoming value before
+retiring the old value. Publish the replacement before invoking displaced
+cleanup. A reentrant write to the same destination survives cleanup. Failure
+before publication preserves the original destination. A transfer from an
+independent stage consumes that stage exactly once.
+
 ### Direct calls to shared algorithms
 
 For eligible direct calls the bound family and ordered type arguments supply

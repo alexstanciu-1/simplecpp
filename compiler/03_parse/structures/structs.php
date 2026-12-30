@@ -398,15 +398,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public function specialize(array $arguments /** list<type_definition> */, symbol_entry $family,
 		Dependency_Watches $dependencies, bool $weak_cache = false): record_type_definition
 	{
-		if (Collection_Roles::is_sparse_cursor_provider($this) && $arguments !== [type_int64::instance(), type_int64::instance()]
-			&& !array_any($arguments, static fn(type_definition $type): bool => $type instanceof generic_parameter_type)) {
-			if ($this->installed || !in_array($arguments,
-				[[type_string::instance(), type_string::instance()], [type_string::instance(), type_int64::instance()]], true)) {
-				throw new diagnostic($this->source(), $this->byte_start(), $this->installed
-					? 'Sparse cursor provider requires integer key and value'
-					: 'Sparse source provider does not publish this key and value layout');
-			}
-		}
+		if (Collection_Roles::is_sparse_cursor_provider($this)) Collection_Roles::require_sparse_arguments($this, $arguments);
 		$index = $weak_cache ? ($this->weak_caches ??= new application_index()) : $this->specializations;
 		$type = $index->resolve($this, $arguments, $weak_cache);
 		$type->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
@@ -652,7 +644,7 @@ enum field_write_selection
 }
 
 /** Whole-value field access, e.g. $p->x or p.x. */
-class ast_field_expression extends ast_storage_root implements boxed_key_site, ast_member_site
+class ast_field_expression extends ast_storage_root implements ast_member_site
 {
 	/** PROPERTIES */
 	/** Native owning receiver. */
@@ -771,11 +763,6 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public function prepare_call_borrow(): void
 	{
 		$this->call_borrow = true;
-	}
-
-	public function index_operand(): ?ast_expression
-	{
-		return null;
 	}
 }
 

@@ -2,7 +2,7 @@
 import json
 import re
 
-from generic_checks import bodies
+from generic_checks import bodies, hash_bodies
 from managed_checks import FAILURE
 
 def keys(case,work,root,build):
@@ -193,7 +193,8 @@ run(false, true);
         provider = (gen / manifest['sources'][source.name]).read_text()
         advance = provider.split('define {i64, i64} @fn_Q_cursor_next_live_entries(', 1)[1].split('\n}', 1)[0]
         assert advance.count('icmp slt i64') == 2, advance
-        assert advance.count('@fn_Q_cursor_operation_live_entries_1(ptr %iteration.pin)') == 2, advance
+        pin = re.search(r'store ptr %pin\.owner\.[\d.]+, ptr (%local\.owner\.\d+)', advance)
+        assert pin and advance.count(f'@fn_Q_cursor_operation_live_entries_1(ptr {pin[1]})') == 2, advance
         for read in ('key_at', 'value_at'):
             assert 'RuntimeHash_member_' + str(len(read)) + '_' + read + '(' in provider
         assert 'call void @retain(ptr %pin.owner.' in advance
@@ -533,7 +534,7 @@ echo $first,"|",$again(1);
 unset($again);
 ''', out=success)
             # Fail environment allocation, each hash snapshot acquisition, and the final vector copy.
-            verify_rollback(name, range(10, 17), 'B', success)
+            verify_rollback(name, range(11, 18), 'B', success)
             case(name + '_failure', setup + '''
 try { $text=$alias(9); }
 finally { echo "K",$text; }
@@ -555,10 +556,10 @@ finally { echo "K",$text; }
 }
 '''
         map_cases = [
-            ('integer_value', 'hash<int,string>', '"a long heap-backed key abcdefghijklmnop"', '81', '42', '81', range(14, 22)),
-            ('byte_value', 'hash<byte,string>', '"a long heap-backed key abcdefghijklmnop"', '(byte)252', '(byte)42', '252', range(14, 22)),
+            ('integer_value', 'hash<int,string>', '"a long heap-backed key abcdefghijklmnop"', '81', '42', '81', range(15, 23)),
+            ('byte_value', 'hash<byte,string>', '"a long heap-backed key abcdefghijklmnop"', '(byte)252', '(byte)42', '252', range(15, 23)),
             ('integer_key', 'hash<string,int>', '4', '"saved heap-backed text abcdefghijklmnop"', '"replaced"',
-             'saved heap-backed text abcdefghijklmnop', range(11, 19)),
+             'saved heap-backed text abcdefghijklmnop', range(12, 20)),
         ]
         for kind, map_type, key, value, replacement, expected, acquisitions in map_cases:
             source.write_text(map_pair.replace('MAP_TYPE', map_type).replace('MAP_KEY', key)
@@ -685,8 +686,16 @@ def owned_row_staging(case, verify_ir, work):
         $left=$dst[1]; $right=$dst[2];
         echo "|",$left->left->read_initialized(0),"|",$right->right->read_initialized(0),"|",$right->tail;
     '''
-    case(name,source,out=('prior|ABF|2|2|first|first incoming value longer than inline|'
-                          'second incoming value longer than inline|second'))
+    expected = ('prior|ABF|2|2|first|first incoming value longer than inline|'
+                'second incoming value longer than inline|second')
+    # The 4120-byte row exceeds the shared activation budget. Keep it as a
+    # specialized control and inject each scratch failure in the shared body.
+    large = name + '_specialized'
+    case(large, source, out=expected)
+    specialized = ''.join(path.read_text() for path in (work/large/'gen').glob('llvm-*.ll'))
+    assert 'private constant %physical {i64 4120, i64 8' in specialized
+    assert '@fn_g.merge_table(' not in specialized
+    case(name, source.replace('buffer<string,85>', 'buffer<string,2>'), out=expected)
     shared_row = re.compile(r'^define i64 @fn_g\.merge_table\([^\n]*\{\n(.*?)^\}', re.M | re.S)
     ir = ''.join(path.read_text() for path in (work/name/'gen').glob('llvm-*.ll'))
     body, = shared_row.findall(ir)
@@ -694,7 +703,7 @@ def owned_row_staging(case, verify_ir, work):
     assert body.count('.backing = alloca i8') == 4
     assert 'alloca ' not in visits
     assert visits.count('call ptr @element.scratch(') == 4
-    assert 'private constant %physical {i64 4120, i64 8' in ir
+    assert 'private constant %physical {i64 136, i64 8' in ir
 
     def fail_stage(ir, stage):
         match = shared_row.search(ir)
@@ -716,7 +725,7 @@ def owned_row_staging(case, verify_ir, work):
         verify_ir(name,1,'prior|AF|1|2|prior',FAILURE,lambda ir: fail_stage(ir,stage))
 
 
-def embedded_authored_rows(case, verify_ir, inject):
+def embedded_authored_rows(case, verify_rollback):
     name = 'hash_embedded_authored_row_rollback'
     retired = 'E2D2E1D1E2D2P8E1D1P7'
     case(name, '''
@@ -778,17 +787,17 @@ function replacement():void {
 }
 replacement();
     ''', out='armed|saved:left2:22:8,right1:11:7,E1D1|exit|' + retired)
-    # The trailing heap text fails after acquiring the inline Row.
-    verify_ir(name, 1, 'armed|saved:left1:11:7,right1:11:7,E1D1|retry|' + retired,
-              FAILURE, lambda ir: inject(ir, 28))
+    # Include the trailing heap text after the inline row has been acquired.
+    verify_rollback(name, range(39, 48), 'armed|saved:left1:11:7,right1:11:7,E1D1|retry|' + retired,
+                    'armed|saved:left2:22:8,right1:11:7,E1D1|exit|' + retired)
 
 
-def maps(case,verify_ir,inject,work,root,build,check):
-    embedded_authored_rows(case, verify_ir, inject)
+def maps(case,verify_ir,verify_rollback,work,root,build,check):
+    embedded_authored_rows(case, verify_rollback)
     from composition_checks import map_factories, enum_storage, optional_storage
-    enum_storage(case,work,build)
+    enum_storage(case,work)
     optional_storage(case,work,build)
-    map_factories(case,verify_ir,inject,work)
+    map_factories(case,verify_rollback,work)
     owned_row_staging(case,verify_ir,work)
     case('map_authored_record_forward_range', '''
         data struct Row {
@@ -815,21 +824,22 @@ def maps(case,verify_ir,inject,work,root,build,check):
         $w hash<int,byte>;$w->put((byte)255,42);echo $w->at((byte)255);
         $a hash<vector<int>,string>;$v vector<int> = [1,2,3];$a->put("v",$v);$v->clear();echo $a->at("v")[1];
     ''',out='cae0911b422')
-    bodies(work,'map_shared',14)
+    hash_bodies(work, 'map_shared', ('size', 'clear', 'key_at', 'value_at', 'remove', 'remove_position'),
+                vector=('append', 'at', 'clear'))
     case('map_rollback','''
         $h hash<string,string> = ["abcdefghijklmnopqrstuvwxyz"=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
         $v vector<hash<string,string>>; $v->reserve(2);
         try{$v[]=$h;}finally{echo count($v),count($h);}
     ''',out='11')
-    for n in range(8,20):
-        verify_ir('map_rollback',1,'01',FAILURE,lambda ir:inject(ir,n))
+    # Across all units the snapshot copies four buffers and two heap strings.
+    verify_rollback('map_rollback', range(17, 23), '01', '11')
     # A failed owned read is not a missing entry. The fallback must stay silent.
     case('hit_copy','''
         function fallback():string{echo 9;return "fallback";}
         $h hash<string,int> = [0=>"abcdefghijklmnopqrstuvwxyz"];
         try{$s=$h[0]??fallback();echo $s;}finally{echo count($h);}
     ''',out='abcdefghijklmnopqrstuvwxyz1')
-    verify_ir('hit_copy',1,'1',FAILURE,lambda ir:inject(ir,3))
+    verify_rollback('hit_copy', (9,), '1', 'abcdefghijklmnopqrstuvwxyz1')
     case('nullable_text_elements','''
         $long="a text value longer than inline storage";
         $map hash<?string,string> =["empty"=>"", "null"=>null, "heap"=>$long];
@@ -852,7 +862,7 @@ def maps(case,verify_ir,inject,work,root,build,check):
         $sum=0;for($i=1;$i<500;$i+=2){$sum+=$h->at($i);}
         echo $h->size(),$sum,$h->key_at(0),$h->value_at(0);
     ''',out='2506325014')
-    bodies(work,'map_growth',10)
+    hash_bodies(work, 'map_growth', ('size', 'key_at', 'value_at', 'remove', 'remove_position'))
     # Force every key through the same fingerprint and full hash. This also
     # exercises deletion from a full group followed by index reconstruction.
     def collide(ir):
@@ -879,14 +889,13 @@ def maps(case,verify_ir,inject,work,root,build,check):
         try{$h->put($k,$v);}finally{echo $h->size(),$h->at("old"),$h->has($k);}
     ''',out='2safetrue')
     # Descriptor acquisitions include the value copy after the key has been constructed.
-    for n in range(1,6):
-        verify_ir('map_atomic',1,'1safefalse',FAILURE,lambda ir:inject(ir,n))
+    verify_rollback('map_atomic', range(7, 14), '1safefalse', '2safetrue')
+    verify_rollback('map_atomic', range(14, 17), '2safe', '2safetrue')
     case('map_update','''
         $h hash<string,string>;$h->put("old","safe");$v="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         try{$h->replace("old",$v);}finally{echo $h->at("old");}
     ''',out='ABCDEFGHIJKLMNOPQRSTUVWXYZ')
-    for n in (1,2):
-        verify_ir('map_update',1,'safe',FAILURE,lambda ir:inject(ir,n))
+    verify_rollback('map_update', (6, 7), 'safe', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
     source='$h hash<int,int>;$h->put(-3,4);echo $h->size();'
     path=root/'runtime_2/collections/hash.phs'
     original=path.read_text()
@@ -987,7 +996,8 @@ def walks(case,work,root,build,check):
         $h->clear();$k="abcdefghijklmnopqrstuvwxyz";
         echo $a[$k],$v[0][$k],$m[1][$k];
     ''',out='ABCDEFGHIJKLMNOPQRSTUVWXYZ'*3)
-    bodies(work,'map_recursive',12)
+    hash_bodies(work, 'map_recursive', ('clear', 'has', 'insert_initial'),
+                vector=('append', 'at'), helpers=('ident',))
     for op in ('$h->clear();','$h->remove(1);','$h[2]=3;'):
         build('$h hash<int,int> = [1=>5];foreach($h as &$x){'+op+'}',reject='Cannot structurally mutate')
 

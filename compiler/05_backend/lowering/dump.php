@@ -99,7 +99,7 @@ trait Lowered_Dumps
 				$matches = match ($member->shape) {
 					encoding_shape::record, encoding_shape::sequence, encoding_shape::optional, encoding_shape::owner => $member->storage === $storage,
 					encoding_shape::leaf => $storage === ($member->storage === 'bool' ? 'i64' : $member->storage),
-					encoding_shape::signed_integer, encoding_shape::unsigned_integer => in_array($storage, ['i64', 'u64', 'i32', 'u32', 'i16', 'u16', 'i8', 'u8'], true),
+					encoding_shape::signed_integer, encoding_shape::unsigned_integer => in_array($storage, ['i64', 'u64', ...lowered_layout::NARROW_WORDS], true),
 					default => false,
 				};
 				if (!$matches) Scalar_Lowering::unsupported($source);

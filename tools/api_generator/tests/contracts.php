@@ -21,6 +21,19 @@ foreach (['provider', 'release', 'failure'] as $field) {
     unset($invalid->{$field});
     rejects(fn() => physicalStorageHeader($invalid), 'Unsupported physical allocation pair');
 }
+// Resource inputs share the compiler's 32-bit reference masks with ordinary module functions.
+$resourceMasks = static function (int $arity): array {
+    $operation = (object)['native' => 'probe', 'general' => ['probe'], 'result' => 'void',
+        'parameters' => array_fill(0, $arity, 'file_stream'), 'mutable_parameters' => [0]];
+    $io = (object)['types' => (object)['file_stream' => (object)['carriers' => []]], 'operations' => [$operation]];
+    $plan = [];
+    prepareResourceModules((object)['resource_modules' => (object)['io' => $io]], $plan);
+    $binding = $plan['resource_modules']['io']['ops']['probe'];
+    return [$binding['mutable'], $binding['mask']];
+};
+requireThat($resourceMasks(32) === [1, 0xFFFFFFFE], 'Lost the final const reference or overlapped mutable storage');
+rejects(fn() => $resourceMasks(33), 'Too many module function parameters');
+
 $metadata = readFile($root.'/runtime/metadata/runtime.json');
 $hashes = readFile($root.'/tests/hash/publication.json');
 $datetime = readFile($root.'/tests/datetime/publication.json');

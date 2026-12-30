@@ -226,7 +226,10 @@ trait Lowered_Collections
 	{
 		$field = self::projected_values($source);
 		$buffer = $field->type_def();
-		if (!$owner) return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index, $buffer->element_type, $buffer->inline > 0);
+		if (!$owner) {
+			return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index,
+				$buffer->element_type, $this->buffer_layout($buffer->element_type, $buffer->inline > 0));
+		}
 		$values = $this->function->field($owner, $field->short_name);
 		$kind = $this->sequence_type($buffer);
 		$slot = $this->function->temporary_place($buffer->element_type instanceof buffer_type_definition ? 'sequence' : $kind);
@@ -281,8 +284,7 @@ trait Lowered_Collections
 			$item = $this->function->place('string');
 			$this->function->instructions[] = new lowered_string_result($item);
 			$this->emit_bound_call($read, $input, $item, $owner, null, null, [$key]);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-			++$this->next_guard;
+			$this->guard_native_slot($item);
 			$this->append_operand($item, $site->value, $site->conversion());
 		} else {
 			$old = $this->emit_bound_call($read, $input, null, $owner, null, null, [$key]);
@@ -392,8 +394,7 @@ trait Lowered_Collections
 				if ($kind === vector_storage_kind::text_rows) {
 					$args[] = new lowered_runtime_argument('vector_string', $this->string_vector_operand($value, true));
 				} elseif ($kind === vector_storage_kind::strings) {
-					$fill = $this->function->place('string');
-					$this->initialize_string($fill, $value, $site->conversion(2));
+					$fill = $this->materialize_string($value, $site->conversion(2));
 					$args[] = new lowered_runtime_argument('string', $fill);
 				} else {
 					$transport = self::payload_argument($type->element_type, 'exact_int');
@@ -740,8 +741,7 @@ trait Lowered_Collections
 				|| $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');
 			$this->numeric_recipe($recipe, $args, $item);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-			++$this->next_guard;
+			$this->guard_native_slot($item);
 			$this->append_operand($item, $site->value, $site->conversion());
 			$kind = 'string';
 		} else {
@@ -887,8 +887,7 @@ trait Lowered_Collections
 			$this->function->instructions[] = new lowered_hash_slot($select(), $key, $old);
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $item, $old);
 		} else $this->function->define(scalar_opcode::vector_read_string, [$select(), $key, $item]);
-		$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-		++$this->next_guard;
+		$this->guard_native_slot($item);
 		$this->append_operand($item, $site->value, $site->conversion());
 		if ($hash) {
 			$destination = $this->function->temporary_place('string');
@@ -970,10 +969,7 @@ trait Lowered_Collections
 		if ($coalesce && self::owner_hash_kind($type) !== null) {
 			$table = $this->collection_place($target->receiver);
 			$key = $this->hash_key($target->index);
-			$selected = $this->function->place('shared');
-			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
-			++$this->next_guard;
+			$selected = $this->empty_shared_slot();
 			$this->function->define(scalar_opcode::hash_probe, [$table, $key, $selected]);
 			$write = $this->label('absent');
 			$done = $this->label('present');
@@ -1037,8 +1033,7 @@ trait Lowered_Collections
 			}
 			$item = $this->function->place('string');
 			$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-			++$this->next_guard;
+			$this->guard_native_slot($item);
 			if ($coalesce) return;
 			$this->append_operand($item, $site->value, $site->conversion());
 		} else {
@@ -1104,8 +1099,7 @@ trait Lowered_Collections
 		$read = function () use ($header, $args): scalar_place {
 			$item = $this->function->place('string');
 			$this->function->instructions[] = new lowered_runtime_call('at', $header, $args, $item, native_access::method);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-			++$this->next_guard;
+			$this->guard_native_slot($item);
 			return $item;
 		};
 		$item = $read();
@@ -1119,12 +1113,15 @@ trait Lowered_Collections
 	/** Open an owned native vector slot before any operation that can fail while filling it. */
 	private function string_vector_slot(?scalar_place $source = null): scalar_place
 	{
-		$place = $this->function->place('vector_string');
+		return $this->open_vector_slot($this->function->place('vector_string'), $source);
+	}
+
+	/** Guard the initialized vector before any operation that may fail while filling it. */
+	private function open_vector_slot(scalar_place $place, scalar_place|string|null $source = null): scalar_place
+	{
 		if ($source === null) $this->function->define(scalar_opcode::vector_init, [$place]);
 		else $this->function->define(scalar_opcode::vector_copy, [$place, $source]);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector_string, $place);
-		++$this->next_guard;
-		return $place;
+		return $this->guard_native_slot($place);
 	}
 
 	/** Extract a checked vector before replacement, preserving the destination on failure. */
@@ -1277,18 +1274,14 @@ trait Lowered_Collections
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
 		if (($moved = self::moved_source($source)) !== null) {
-			$this->function->define(scalar_opcode::vector_init, [$place]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
-			++$this->next_guard;
+			$this->open_vector_slot($place);
 			$this->function->define(scalar_opcode::collection_move_replace, [$place, $this->reference($moved)]);
 			return;
 		}
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_ternary_expression && $source->when_true !== null
 			&& $source->type_def() === type_vector_int64::instance()) {
-			$this->function->define(scalar_opcode::vector_init, [$place]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
-			++$this->next_guard;
+			$this->open_vector_slot($place);
 			$this->write_vector_conditional($source, function (ast_expression $arm) use ($place) {
 				$selected = $this->function->place('vector');
 				$this->initialize_vector($selected, $arm);
@@ -1297,9 +1290,7 @@ trait Lowered_Collections
 			return;
 		}
 		if (self::nullable_native_vector($type = $source->type_def()) && $type->payload_type === type_vector_int64::instance()) {
-			$this->function->define(scalar_opcode::vector_init, [$place]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
-			++$this->next_guard;
+			$this->open_vector_slot($place);
 			$this->copy_nullable_vector_payload($place, $source);
 			return;
 		}
@@ -1311,14 +1302,12 @@ trait Lowered_Collections
 		$transform = $source instanceof ast_call_expression && ($source->runtime_binding() instanceof collection_transform_function || $source->runtime_binding()?->name() === 'vector_filled')
 			? $this->runtime_binding($source, $source->type_def()) : null;
 		$rows = self::mapped_rows($source);
-		if ($direct || $transform !== null || $rows !== null || $join || $hash_read || $source instanceof ast_collection_expression) $this->function->define(scalar_opcode::vector_init, [$place]);
+		if ($direct || $transform !== null || $rows !== null || $join || $hash_read || $source instanceof ast_collection_expression) $this->open_vector_slot($place);
 		else {
 			// A readonly variadic pack can also supply the elements of a by-value vector snapshot.
 			$from = $source instanceof ast_index_expression ? $this->sequence_source($source) : $this->pack($source);
-			$this->function->define(scalar_opcode::vector_copy, [$place, $from]);
+			$this->open_vector_slot($place, $from);
 		}
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
-		++$this->next_guard;
 		if ($rows !== null) $this->map_vector_entries($source, $rows, $place);
 		elseif ($transform !== null) $this->scoped(function () use ($transform, $source, $place) {
 			$this->function->instructions[] = $this->runtime_call($transform, $source, $place);
@@ -1418,8 +1407,7 @@ trait Lowered_Collections
 			} else {
 				$item = $this->function->place('string');
 				$this->function->define(scalar_opcode::vector_read_string, [$table, $index, $item]);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-				++$this->next_guard;
+				$this->guard_native_slot($item);
 			}
 			$this->locals[spl_object_id($s->value)] = $item;
 			if ($s->key !== null) $this->initialize($s->key, $index);
@@ -1461,7 +1449,7 @@ trait Lowered_Collections
 		$type = $s->value->type_def();
 		$payload = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;
 		if (!$payload instanceof record_type_definition
-			|| !($payload->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) return null;
+			|| !($payload->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)) return null;
 		if ($type instanceof nullable_record_type_definition) return $this->optional_iteration_slot($s, $type);
 		if ($s->delivery) return $this->locals[spl_object_id($s->destination)] ?? null;
 		$output = $this->locals[spl_object_id($s->value)] = $this->record_slot($type);

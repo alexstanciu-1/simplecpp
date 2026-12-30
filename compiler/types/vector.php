@@ -211,11 +211,6 @@ abstract class vector_type_definition extends dense_storage_type implements nati
 		return $facts;
 	}
 
-	public function lower_cpp_empty_local(string $name): string
-	{
-		return $this->cpp_type() . " $name{}";
-	}
-
 	public function structural_encoding(): ?encoding_shape
 	{
 		return encoding_shape::sequence;
@@ -259,36 +254,5 @@ abstract class vector_type_definition extends dense_storage_type implements nati
 			return "$floating >= -0x1p63 && $floating < 0x1p63 && static_cast<scpp::int64>($floating) == $integer"
 				. " && static_cast<double>(static_cast<scpp::int64>($floating)) == $floating";
 		} else return "static_cast<scpp::int64>($key) == static_cast<scpp::int64>($item)";
-	}
-
-	/**
-	 * Use the same cursor as foreach and return on the first match.
-	 * @param array<string,bool> $headers
-	 */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
-	{
-		$slot = $this->iteration_output_type();
-		$item = $slot === null ? 'item' : 'item.value';
-		$type = $needle->type_def();
-		$element = $this->element_type;
-		if ($type instanceof shared_record_type_definition && $element instanceof shared_record_type_definition) {
-			$match = "($key).ptr == $item.ptr";
-		} elseif ($type === type_null::instance() && $element instanceof shared_record_type_definition) {
-			$match = "((void)($key), $item.ptr == nullptr)";
-		} elseif ($type instanceof shared_record_type_definition && $element === type_null::instance()) {
-			$match = "($key).ptr == nullptr";
-		} elseif ($type === $element) {
-			$match = "$key == $item";
-		} elseif ((type_registry::is_numeric_scalar($element) || $element === type_bool::instance())
-			&& (type_registry::is_numeric_scalar($type) || $type === type_bool::instance())) {
-			$match = $this->numeric_membership_test($type, $key, $item);
-		} else {
-			return '((void)(' . $key . '), (void)(' . $receiver . '), false)';
-		}
-		$output = $slot ?? $element->cpp_type();
-		$next = $this->lower_cpp_iteration_next('sequence', 'item', null);
-		return '([&]() { const auto& sequence = ' . $receiver . '; ' . $output . ' item{}; '
-			. $this->lower_cpp_iteration_storage(false) . $this->lower_cpp_iteration_initialize('sequence')
-			. ' while (' . $next . ') { if (' . $match . ') return true; } return false; }())';
 	}
 }

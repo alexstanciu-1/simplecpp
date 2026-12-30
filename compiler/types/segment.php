@@ -49,7 +49,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 	/** The installed pool lends qualified hash and vector layouts. */
 	public function is_caller_grant(bool $worker_pool = false): bool
 	{
-		if ($this->key !== null && (!$worker_pool || !in_array($this->key, [type_int64::instance(), type_string::instance()], true))) return false;
+		if ($this->key !== null && (!$worker_pool || !self::supports_key($this->key))) return false;
 		return self::caller_vector_element($this->element, $worker_pool)
 			|| ($worker_pool && ($this->reads_vector_text() || thread_access::transferable($this->element) || self::caller_payload_enum($this->element)
 				|| (thread_access::segment_element($this->element) && Element_Provider::scalar_union_slot($this->element) !== null)));
@@ -111,6 +111,12 @@ final class segment_type extends type_definition implements python_index_read_ty
 	}
 
 	/** STATIC METHODS */
+	/** Only word and text keys have a published worker segment view. */
+	public static function supports_key(?type_definition $key): bool
+	{
+		return $key === type_int64::instance() || $key === type_string::instance();
+	}
+
 	public static function caller_vector_element(type_definition $element, bool $inline_records): bool
 	{
 		return $element === type_int64::instance()

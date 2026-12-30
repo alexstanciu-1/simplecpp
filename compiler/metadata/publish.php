@@ -186,20 +186,21 @@ try {
 		'result_or_false<nullable<int64>>' => 'authored-result-or-bool-nullable-int',
 		'result_or_bool<nullable<string>>' => 'authored-result-or-bool-nullable-string',
 	] as $family => $service) {
-		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
+		if (in_array($service, $facts['services'], true)) $authored_results[$family] = $service;
 	}
-	$authored_results['result_or_bool<string>'] = true;
+	// The scalar text protocol needs no separate service.
+	$authored_results['result_or_bool<string>'] = '';
 	// The same aggregate sentinel convention encloses a qualified managed hash.
 	if (isset($authored_results['result_or_false<vector<string>>']) && isset($nullable_storage['nullable_hash'])) {
-		$authored_results['result_or_false<hash<string,string>>'] = true;
-		$authored_results['result_or_false<hash<string,int64>>'] = true;
+		$authored_results['result_or_false<hash<string,string>>'] = 'authored-sentinel-hash-string';
+		$authored_results['result_or_false<hash<string,int64>>'] = 'authored-sentinel-hash-int-string';
 	}
 	if (isset($authored_results['result_or_false<vector<string>>']) && isset($nullable_storage['nullable_vector'])) {
-		$authored_results['result_or_false<vector<vector<string>>>'] = true;
-		$authored_results['result_or_false<vector<regex_offset_capture>>'] = true;
+		$authored_results['result_or_false<vector<vector<string>>>'] = 'authored-sentinel-vector-string-rows';
+		$authored_results['result_or_false<vector<regex_offset_capture>>'] = 'authored-sentinel-vector-regex-offset';
 	}
 	if (isset($authored_results['result_or_false<vector<vector<string>>>'], $authored_results['result_or_false<hash<string,string>>'])) {
-		$authored_results['result_or_false<vector<hash<string,string>>>'] = true;
+		$authored_results['result_or_false<vector<hash<string,string>>>'] = 'authored-sentinel-vector-named-rows';
 	}
 	$text_bindings = $facts['text']['binding'];
 	$canonical_string = in_array('canonical-string', $facts['services'], true);
@@ -248,12 +249,13 @@ try {
 	] + $text_bindings);
 	$stamp = [
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
+		'roles' => hash_file('sha256', __DIR__ . '/../types/sdk_roles.json'),
 		'target' => hash('sha256', $target_bytes),
 	];
 	if ($cooperative_words) {
 		$stamp['profile'] = 'cooperative-word-v1';
-		$stamp['registry'] = hash('sha256', $files['types/registry.php']);
 	}
+	$stamp['registry'] = hash('sha256', $files['types/registry.php']);
 	if ($inline_boxes) {
 		$stamp['inline_boxed_scalars'] = hash('sha256', $files['types/boxed.php'] . $files['types/registry.php']);
 	}

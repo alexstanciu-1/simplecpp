@@ -4,6 +4,29 @@ Doc Status: supporting
 
 Current representation: [native scalar aliases](../../specs/native_scalar_aliases.md) supersedes earlier scalar wrapper spellings and extraction adapters.
 
+## Physical evidence and semantic permission
+
+`Physical_Storage::describe()` takes a canonical definition and a storage
+position. Value, field and dense element uses can have different physical
+widths. Geometry records size, alignment and repeated stride. A lifetime
+proof describes valid initialization, acquisition, relocation and retirement.
+A layout alone cannot grant copying, default construction or indexing.
+
+During preparation, settle child representations before publishing the
+enclosing record's capabilities. An unresolved dependency stays pending.
+A symbolic binder describes its position and promises without inventing a
+byte width. Qualify the actual substitution and its use before selecting
+descriptor arguments. See [shared generic implementations](../../specs/metaprogramming_contract.md#shared-generic-implementations).
+
+The role declarations and transport permissions in [sdk_roles.json](../types/sdk_roles.json)
+serve different purposes. A declaration adopts methods with checked signatures.
+An individual transport also requires a published combination of associated
+types. Private access requires the authorized source or archive. For example,
+a readonly callback grant leaves writable callbacks and result delivery
+independent.
+
+## Canonical definitions
+
 The [scalar contract](../../specs/compiler_scalars_v0_2.md) owns semantics.
 The API generator emits canonical `type_int64`, `type_null`, `type_bool`,
 `type_uint8`, `type_float64` and `type_string` definitions plus `type_registry`. `int` and `int64` share one identity;

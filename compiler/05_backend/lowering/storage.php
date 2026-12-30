@@ -87,10 +87,7 @@ trait Lowered_Storage
 					break;
 				case 'mixed':
 				case 'dynamic':
-					$empty = $this->function->place($place->type);
-					$this->function->define(scalar_opcode::box_null, [$empty]);
-					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($place->type), $empty);
-					++$this->next_guard;
+					$empty = $this->empty_box(builtin_drop::from($place->type));
 					$this->function->define(scalar_opcode::box_assign, [$place, $empty]);
 					break;
 				case 'vector':
@@ -102,10 +99,7 @@ trait Lowered_Storage
 					$this->function->define(scalar_opcode::collection_assign, [$place, $empty]);
 					break;
 				case 'sequence':
-					$empty = $this->function->place('sequence');
-					$this->sequence_op(sequence_action::initialize, $type, $empty);
-					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $empty);
-					++$this->next_guard;
+					$empty = $this->empty_sequence_slot($type);
 					$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $place, $empty);
 					break;
 				case 'hash_int64':

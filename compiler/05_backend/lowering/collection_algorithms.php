@@ -240,9 +240,7 @@ trait Lowered_Collection_Algorithms
 		$source_index = $fn->source_index;
 		foreach ($site->arguments as $i => $argument) {
 			if (($site->named->slots[$i] ?? $i) === $source_index) {
-				$table = $argument instanceof ast_call_expression && $argument->reference_origin() === null
-					? $this->call($argument) : $this->collection_place($argument);
-				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($argument);
+				$table = $this->hash_lookup_receiver($argument);
 			} else $callback = $this->transform_closure($argument) ?? Scalar_Lowering::unsupported($argument);
 		}
 		$input_type = $fn->parameters[$source_index];

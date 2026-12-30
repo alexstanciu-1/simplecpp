@@ -96,7 +96,7 @@ final class shared_generic_plan
 	/** Compact construction or observation can expose a constant physical descriptor. */
 	public function owner_chain(): bool
 	{
-		return isset($this->record->providers['init']) || (bool)$this->record?->temporaries;
+		return $this->record?->initializes_owner() || (bool)$this->record?->temporaries;
 	}
 
 	/** Transitive providers belong to this publication, never the reusable prepared summary. */

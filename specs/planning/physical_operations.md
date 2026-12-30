@@ -88,7 +88,7 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | P07 | Verified | Typed physical descriptor generation on 577b4ea53. |
 | P08 | Verified | Metadata-driven Integer operations, casts and shared calculations on 3acaf87e8. |
 | P09 | Verified | Collection capabilities and published roles on 1486efb82. |
-| P10 | Pending | Final audit and qualification follow P09. |
+| P10 | Verified | File audit, cleanup, measurements and qualification on ddd203ee8. |
 
 ### P01 evidence
 
@@ -185,3 +185,62 @@ On dev002 the generic collection compatibility sweep matched all 126 outcomes (6
 
 Run python3 -B compiler/tests/physical_collections.py with the standalone Runtime 2 stage and with build/clang/runtime2-sdk/current. Both passed success, failing RHS and missing parent, with a single ordered evaluation of both keys, append after a mutating RHS, callback failure and destructor replacement. The installed typed filter debug and release runs each passed 24 inline/local combinations including accepts(), 103 allocation denials with zero live blocks, and equivalent fresh and warm LLVM.
 All four installed C++ and reference LLVM provider/client combinations passed collection_access, including unsupported transform callbacks, readonly and invalidation negatives, missing-index bounds and recovery. Both dev002 trees matched all 48 code and test files by checksum. The final default configure, build and ctest --preset default -j24 passed 1,010 of 1,010 tests. Local lint, generator tests, whitespace and compiler style (647 files) passed.
+
+### P10 publication and cleanup
+
+The matched baseline comes from git archive b32e85f84 with numeric and JSON publication enabled. The measurement harness uses the same unified composition workload and driver in both checkouts. It alternates order, discards the warmup and records individual samples as well as medians. A pilot established the harness works. Its times are excluded from acceptance.
+
+The audit found a single compound permission bit that lost independent operations on reduced Integer profiles. The generator now intersects write-back permissions by operator and by destination direction. The reduced fixture withdraws addition for one destination while retaining subtraction, ordinary addition and reverse write-back. Generated admission and focused Integer recovery passed.
+
+Runtime 2 now fingerprints the role catalog and all PHP units in lowering and LLVM 2 with stable relative paths. Standalone checks rejected stale roles, recovered after restoration and detected changes to both a sparse renderer and the physical resolver. The target ABI is unchanged. The broad test expected a previously supported initialized heap string to fail and two stale type diagnostics. For the latter, b32e85f84 and P09 both rejected the bool conversion to a one-word record vector and diagnosed an exact-storage mismatch for a readonly boolean vector. Added distinct negative controls for an unsupported managed record result and an unpublished archive argument.
+
+### P10 independent review and verification
+
+The [audit index](physical_audit_metadata.md) links the six reports. Review included the complete tokenizer, parser, preparation, lowering, type and LLVM 2 files and their publication dependencies. Frontend and lowering reviewers swapped responsibilities for independent checks. The review found an unchecked forwarded parameter in shared calls. A missing caller projection now fails before dependencies are published. Reordered Integer arguments and repeated hash and buffer binders retain their original ordering. The installed Runtime 2 sharing and owned fixtures each reported 11 shared application bodies and zero concrete copies in Debug and Release. Removal, restoration and a fresh build produced identical LLVM.
+
+Catalog review pinned the six v1 method contracts and both standard binding profiles independently in tests. Resource signatures reject a 33rd mask bit and accept 32 parameters. The 157 published resource and boxed PHP operations have at most six arguments. Independent comparison of 256 admitted Integer cases across PHP, C++, JavaScript and Python matched b32e85f84. Renderer changes preserved 3,765,314 bytes across 86 publication samples. The generated registry now carries authored result services through lowering to the LLVM 2 service list. Withdrawing the vector sentinel service withdrew all six dependent false-result shapes and preserved checked results. Restoring it restored all six. Stale registry bytes and stale role bytes each require republication.
+
+A dense nullable child test expected two extra temporary drops and failure ordinals past the last allocation. On dev002 the baseline and candidate both made 41 allocations, with matching success and post-arm traces. All 41 denial probes ran in each build. Denials 27 through 35 exercise assignment before publication. Later denials fail in the observation after commit. The oracle now verifies all nine assignment failures, the empty destination, the original source and reverse destruction.
+
+An admitted generator word call used directly in a yield could skip the yield. LLVM 2 now consumes the common word interface and unwinds a staged key on call failure. Debug and Release boxed cursor tests passed. The six instrumented cases denied 12, 14, 21, 8, 8 and 8 allocations with no outstanding storage. Direct and projected buffer range transfers now distinguish live member assignment, private discard and logical retirement. The range test passed all 20 allocation denials. Native and Runtime 2 record vector copy, assignment and replacement checks passed, including failure preservation. Native reference checks used the installed Clang 18 toolchain. The broader C++ sanitizer matrices use the previously documented libc++abi exception workaround.
+
+The dev002 P10 composition run passed all 48 groups and 1,144 native observations. Re-emission after the forwarding checks reproduced all 1,420 generated C++ and reference LLVM sources after removing instrumentation attributes. All four projected record and collection access provider/client pairs passed. Other passes include shared and composed generics, unified records and generics, eight Integer and two operator discovery combinations, the generic collection sweep, both capability modes, three collection and callback suites, range lifetime and edit checks, writable foreach, scoped borrows, six eligibility groups, four installed generics suites and operand projection. Typed filters passed Debug and Release with 103 allocation denials each. LLVM 2 and reference LLVM gave AD1R3D2D3|AD1R3D2D3 on the concrete and shared replacement probes.
+
+The standalone Integer comparison against b32e85f84 passed all five executable observations per mode. Concrete LLVM 2 output was byte identical at 48,350 bytes. Shared LLVM 2 output retained six bodies, three physical descriptors and 72,705 bytes with different temporary slot numbering. The removed destination friend required a one-line adjustment to the translated reference. Its isolated renderer and native consumer passed on dev002. After the nested owner correction the default configure, build and ctest --preset default -j24 passed all 1,010 tests on dev002 in 124.37 seconds of test time. Local style validation covered 648 PHP files.
+
+Nested compact, wide and inline buffer copies passed 31, 31 and 22 allocation denials respectively. Of these, 6, 6 and 4 reached the transfer itself. No unpublished row ran an authored destructor and all allocation balances returned to zero. Private discard now applies to descriptor leaves with owned children even when the descriptor has no member entries.
+
+The nullable hash baseline and candidate agreed across 372 allocation positions. Nested vector transfer probes compared 11, 27 and 19 positions and nullable replacement compared 30. Rollback probes now cover every emitted unit. The shared visibility check distinguishes application routines from internal always-inline slot helpers. Both b32e85f84 and the candidate retained the string in a copied enum case after replacing the source vector element. The former rejection fixture now checks this output directly.
+
+The 4,120-byte merge row specializes on both revisions. Retained it as a control and added the same behavior with a 136-byte row. The latter emits one shared merge routine with four scratch operations, no allocation instruction inside the traversal and two independent injected failures that preserve the destination.
+
+### P10 matched measurements
+
+On dev002, run `python3 -B compiler/tests/physical_measure.py BASELINE CANDIDATE EMPTY_PATH` with both numeric and JSON profiles built. The unified composition PHP-flavor fixture uses shared visibility. Preparation excludes initial module loading. Compiler wall time includes PHP startup, loading and writes. The native build uses Clang 18.1.3, libc++, -O2 -g0, one job, LLD with one thread, no LTO, PCH or compiler cache, fresh objects and reused runtime, JSON and LLVM support archives. The host was shared. One warmup per cell was discarded, then five paired measurements alternated checkout order. Each executable checked nine functions with 250,000 calls each on seven seeds. Execution reports the median of those seven sums per build. All counts and checksums passed.
+
+| Metric | Baseline C++ | Final C++ | Baseline reference LLVM | Final reference LLVM |
+| --- | ---: | ---: | ---: | ---: |
+| Preparation ms | 6.126 | 6.211 | 6.483 | 6.581 |
+| Lowering ms | 1.375 | 1.513 | 1.499 | 1.623 |
+| Emission ms | 1.057 | 0.997 | 0.764 | 0.778 |
+| Peak PHP bytes | 32,358,392 | 32,447,328 | 32,951,032 | 33,037,560 |
+| Source bytes | 24,900 | 25,002 | 14,719 | 14,719 |
+| Compiler wall ms | 150.13 | 156.50 | 156.92 | 160.42 |
+| Clang frontend ms | 1013.76 | 1018.22 | 927.98 | 921.05 |
+| Backend ms | 36.68 | 36.19 | 29.82 | 29.62 |
+| Optimizer ms | 17.80 | 17.59 | 12.98 | 13.12 |
+| Code generation ms | 16.13 | 15.80 | 14.18 | 13.78 |
+| Link ms | 40.57 | 41.60 | 40.68 | 39.17 |
+| Native wall ms | 1162.75 | 1167.08 | 1066.87 | 1061.31 |
+| Overall build wall ms | 1312.93 | 1323.58 | 1221.13 | 1223.02 |
+| Execution ms | 45.49 | 45.39 | 41.98 | 39.51 |
+
+All four cells emitted three shared bodies and six descriptors. Six unused-parameter annotations account for the added C++ bytes. Trace rows accumulate across translation units, including the driver. Optimizer and code generation are nested in backend time. Each median is independent. The observed build wall changes were +0.81% and +0.16%. Lowering took about 0.13 ms longer. The small shared-host sample supports no general speed claim. See the separate standalone LLVM 2 comparison above.
+
+### P10 standalone acceptance
+
+Ran the staged Runtime 2 integration checks on dev002. The package, incremental and recovery sequence ran separately from 21 isolated groups of failure and collection checks. A temporary runner checked coverage of the original invocation ranges and uniqueness of case names. Earlier serial runs with superseded fixtures were stopped. This verifies the combined coverage in separate workspaces and does not establish order independence in a single process.
+
+The runner reported 1,632 build attempts, 1,308 executions, 292 expected rejections and 1,064 distinct named cases. The 1,529 sanitizer executions include 1,065 ordinary checks (weak element lifetime is explicitly repeated) and 464 transformed checks. The final combined audit passed across 4,040 object and archive paths. Every inspected program depended only on libc. Cross-unit cursor cleanup symbols required a matching text definition in the same executable. No C++ sources were found. The separate native C++ exception matrices used `ASAN_OPTIONS=alloc_dealloc_mismatch=0` for the host libc++abi issue documented in [goal 10](unified_generics/goal10.md). Runtime 2 IR checks retained leak detection.
+
+Both remote trees matched the P10 compiler and test changes by checksum. The final test-only edits concerned standalone integration oracles. No compiler changes followed the default suite. No observed API retry or unexplained interval over four minutes was identified in the available timing evidence. Long native builds, the standalone checks and benchmark were command time.

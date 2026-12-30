@@ -125,6 +125,19 @@ final class Collection_Roles
 		return $family->name() === 'SparseProbe' && $family->root()->type_availability->sparse_cursor;
 	}
 
+	/** Only the common layout supports traversal. Source construction admits additional checked products.
+	 * @param list<type_definition> $arguments
+	 */
+	public static function require_sparse_arguments(ast_generic_record_declaration $family, array $arguments): void
+	{
+		if (array_any($arguments, static fn(type_definition $type): bool => $type instanceof generic_parameter_type)
+			|| Collection_Transport::matches('sparse_cursor', 'common', ...$arguments)) return;
+		if (!$family->installed && Collection_Transport::matches('sparse_cursor', 'source', ...$arguments)) return;
+		throw new diagnostic($family->source(), $family->byte_start(), $family->installed
+			? 'Sparse cursor provider requires integer key and value'
+			: 'Sparse source provider does not publish this key and value layout');
+	}
+
 	/** The verified source provider promises observations for its synthetic traversal operations. */
 	public static function sparse_traversal_observation(ast_generic_record_declaration $family, string $name): bool
 	{
@@ -137,15 +150,16 @@ final class Collection_Roles
 		$family = $type->application?->origin;
 		$integer = type_int64::instance();
 		if ($family === null || !self::is_sparse_cursor_provider($family)
-			|| $type->application->arguments !== [$integer, $integer]) return false;
+			|| !Collection_Transport::matches('sparse_cursor', 'common', ...$type->application->arguments)) return false;
 		$fields = $type->declaration->fields;
 		$slots = $fields['slots'] ?? null;
 		$plan = $fields['plan'] ?? null;
 		if (count($fields) !== 2 || !$slots?->is_private || !$plan?->is_private
 			|| !($storage = $slots->type_def()) instanceof sparse_buffer_type_definition
-			|| !($dense = $plan->type_def()) instanceof buffer_type_definition || $dense->element_type !== $integer || $dense->wide || $dense->inline
+			|| !Physical_Storage::compact_header($plan->type_def(), $integer)
 			|| !($entry = $storage->element_type) instanceof record_type_definition) return false;
-		if (array_keys($entry->declaration->fields) !== ['key', 'value'] || $storage->components() !== [$integer, $integer]) return false;
+		[$value, $key] = $type->application->arguments;
+		if (array_keys($entry->declaration->fields) !== ['key', 'value'] || $storage->components() !== [$key, $value]) return false;
 		foreach (self::SPARSE_TRAVERSAL as $name => $signature) {
 			$method = $family->method($name);
 			if (!$method || $method->is_private || $method->is_protected || $method->is_static || $method->is_async || $method->returns_reference) return false;

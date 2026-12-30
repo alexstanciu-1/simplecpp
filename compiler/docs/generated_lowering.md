@@ -4,6 +4,30 @@ Doc Status: supporting
 
 Current representation: [native scalar aliases](../../specs/native_scalar_aliases.md) supersedes earlier scalar wrapper spellings and extraction adapters.
 
+## Physical operation binding
+
+`Physical_Resolver` selects a primitive for an approved operation and operand
+role. A direct scalar, intrinsic handle, native provider, composed record and
+descriptor parameter use the same operation vocabulary. The binding holds
+the selected implementation and failure behavior. The caller sequences
+operand evaluation, acquires temporary owners and arranges unwind.
+
+| Destination | Borrowed input | Independent stage consumed |
+| --- | --- | --- |
+| Inactive | Acquire | Relocate |
+| Live | Replace | Commit |
+
+Initialization starts an empty slot. Retirement ends a live slot. Discard
+handles an abandoned stage. Acquire before publishing a replacement that
+may alias its input. Publish before retiring displaced owners so a reentrant
+destructor sees the new state and any further write survives. A failed
+acquisition leaves the old value live.
+
+The typed descriptor binding records a role and slot. The emitted symbol
+is an ABI spelling. Forwarding preserves binder order and each projection's
+role. LLVM 2 checks the selected physical recipe and emits the primitive.
+Preparation remains responsible for operator, conversion and write permissions.
+
 ## Agreed direction
 
 The runtime API generator also generates executable PHP traits for the C++ backend.

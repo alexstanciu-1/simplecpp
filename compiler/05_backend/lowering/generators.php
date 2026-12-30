@@ -136,8 +136,8 @@ final class lowered_cursor_contract
 	public static function snapshot_type(type_definition $type): ?type_definition
 	{
 		if (vector_storage_kind::of($type) === vector_storage_kind::strings) return $type;
-		return $type instanceof record_type_definition
-			&& ($type->application?->origin->standard_family !== null || Collection_Roles::sparse_cursor($type)) ? $type : null;
+		return Lowered_Declarations::collection_record($type)
+			|| ($type instanceof record_type_definition && Collection_Roles::sparse_cursor($type)) ? $type : null;
 	}
 }
 
@@ -1539,9 +1539,25 @@ final class lowered_generator
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
 	}
 
+	/** Both resume states and live cleanup indices occupy signed 32-bit frame fields. */
+	private function frame_indices_fit(): bool
+	{
+		return max(count($this->states), count($this->locals)) <= 0x7FFFFFFF;
+	}
+
+	/** These frames have no local slots for finalizer operands. */
+	private function only_nullary_finalizers(): bool
+	{
+		foreach ($this->locals as $local) {
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
+		}
+		return true;
+	}
+
 	/** Qualify the producer's direct scalar or text frame and its lexical cleanup. */
 	public function fits_scalar_frame(): bool
 	{
+		if (!$this->frame_indices_fit()) return false;
 		$captures = $this->contract->capture_types;
 		if ($captures === [] && $this->contract->key_type === 'string' && $this->contract->value_type === 'i64') {
 			return $this->fits_literal_key_frame();
@@ -1560,8 +1576,7 @@ final class lowered_generator
 		$local_word = ($captured_word_local || (!$captures && in_array($this->word_count(), [1, 2], true)))
 			&& !$this->owner_count() && !$this->text_count() && !$this->has_handles();
 		if (($captures !== [] && $captures !== ['i64'] && !$this->contract->owned_text_capture) || $this->contract->key_type !== null
-			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || ($this->word_count() && !$local_word)
-			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || ($this->word_count() && !$local_word)) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if ($local instanceof generator_record_guard) continue;
@@ -1607,11 +1622,8 @@ final class lowered_generator
 	/** Literal keys use the canonical advance staging slot without owning a capture. */
 	private function fits_literal_key_frame(): bool
 	{
-		if ($this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
-			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+		if ($this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_key && $step->value instanceof generator_string_value && $step->value->bytes !== null) continue;
 			if (is_int($step) || $step instanceof lowered_output || $step instanceof generator_finalizer
@@ -1642,10 +1654,8 @@ final class lowered_generator
 	{
 		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'shared'
 			|| $this->contract->key_type !== null || $this->word_count() || $this->owner_count() || $this->text_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+			|| $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_owner_yield) {
 				$source = $step->source;
@@ -1665,7 +1675,7 @@ final class lowered_generator
 	{
 		if ($this->contract->capture_types !== ['weak'] || $this->contract->value_type !== 'shared'
 			|| $this->contract->key_type !== null || $this->word_count() || $this->text_count() || $this->has_handles()
-			|| $this->owner_count() !== 2 || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->owner_count() !== 2) return false;
 		$weak = $shared = null;
 		foreach ($this->locals as $local) {
 			if ($local instanceof generator_owner_slot && !$local->parameter && !$local->iteration_pin) {
@@ -1706,10 +1716,8 @@ final class lowered_generator
 	{
 		if ($this->contract->capture_types !== ['unique'] || $this->contract->key_type !== 'string'
 			|| $this->contract->value_type !== 'i64' || $this->word_count() || $this->text_count() || $this->owner_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+			|| $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_key && $step->value instanceof generator_string_value && $step->value->bytes !== null) continue;
 			if ($step instanceof generator_test && $step->left instanceof generator_operation
@@ -1727,8 +1735,7 @@ final class lowered_generator
 	{
 		$computed_replacement = $this->contract->capture_types === ['unique', 'i64'];
 		if ($this->contract->value_type !== 'i64' || $this->owner_count() > ($computed_replacement ? 1 : 2)
-			|| $this->word_count() !== (int)$computed_replacement || $this->text_count() || $this->has_handles()
-			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->word_count() !== (int)$computed_replacement || $this->text_count() || $this->has_handles()) return false;
 		foreach ($this->locals as $local) {
 			if (self::unique_frame_local($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
@@ -1776,8 +1783,8 @@ final class lowered_generator
 			'u8' => $captures === ['shared'],
 			default => false,
 		};
-		if (!$supported || $this->contract->key_type !== null || $this->word_count() || $this->owner_count()
-			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		if (!$supported || $this->word_count() || $this->owner_count()
+			|| $this->text_count() || $this->has_handles()) return false;
 		foreach ($this->locals as $local) {
 			if ($captures !== ['shared'] || !$local instanceof lowered_destructor || $local->needs_receiver()) return false;
 		}
@@ -1810,8 +1817,7 @@ final class lowered_generator
 	private function fits_shared_field_frame(): bool
 	{
 		if ($this->contract->capture_types !== ['shared'] || $this->contract->value_type !== 'i64'
-			|| !in_array($this->contract->key_type, [null, 'i64'], true) || $this->text_count() || $this->has_handles()
-			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| !in_array($this->contract->key_type, [null, 'i64'], true) || $this->text_count() || $this->has_handles()) return false;
 		if ($this->owner_count()) return $this->fits_shared_owner_local_frame();
 		foreach ($this->locals as $local) {
 			// Receiver-free guards only need the active cleanup entry already in the frame.
@@ -1884,10 +1890,8 @@ final class lowered_generator
 	{
 		if ($this->contract->capture_types || $this->contract->value_type !== 'string'
 			|| $this->contract->key_type !== null || $this->word_count() || $this->text_count() || $this->owner_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+			|| $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_string_value && self::temporary_text_field_value($step)) continue;
 			if ($step instanceof lowered_output || $step instanceof generator_finalizer || $step instanceof generator_guard_activation
@@ -1901,10 +1905,8 @@ final class lowered_generator
 	private function fits_keyed_method_text_frame(): bool
 	{
 		if ($this->contract->capture_types !== ['shared'] || $this->word_count() || $this->text_count() || $this->owner_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+			|| $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_key && $step->value instanceof generator_string_value
 				&& self::captured_text_method_value($step->value)) continue;
@@ -1920,8 +1922,7 @@ final class lowered_generator
 	private function fits_packed_weak_selection_frame(): bool
 	{
 		if ($this->contract->capture_types !== ['i64', 'weak', 'weak'] || $this->contract->key_type !== null
-			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
-			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()) return false;
 		foreach ($this->locals as $local) {
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
 				|| !$this->packed_capture_operation($local->operation, 'i64')) return false;
@@ -1942,8 +1943,7 @@ final class lowered_generator
 	{
 		if ($this->contract->value_type === 'weak') return $this->fits_packed_weak_selection_frame();
 		if (!in_array($this->contract->key_type, [null, 'i64', 'string'], true) || $this->contract->value_type !== 'i64'
-			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()
-			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->word_count() || $this->text_count() || $this->owner_count() || $this->has_handles()) return false;
 		foreach ($this->locals as $local) {
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
 				|| !$this->packed_capture_operation($local->operation, 'i64')) return false;
@@ -2011,7 +2011,7 @@ final class lowered_generator
 		if ($this->contract->capture_types !== ['shared'] || ($keyed ? $this->contract->value_type !== 'i64'
 			: $this->contract->key_type !== null || $this->contract->value_type !== 'string')
 			|| $this->word_count() || ($keyed ? $this->text_count() > 1 : $this->text_count() !== 1) || $this->owner_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->has_handles()) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof generator_text_slot && !$local->parameter && $local->index === 0) continue;
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
@@ -2040,10 +2040,8 @@ final class lowered_generator
 	{
 		if ($this->contract->capture_types !== ['weak'] || $this->contract->key_type !== 'string'
 			|| $this->contract->value_type !== 'i64' || $this->word_count() || $this->text_count() || $this->owner_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+			|| $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_key && $step->value instanceof generator_string_value
 				&& self::captured_text_read($step->value->operation, 'weak')) continue;
@@ -2078,10 +2076,8 @@ final class lowered_generator
 		if (($text_key ? $this->contract->capture_types !== ['shared'] : ($this->contract->key_type !== 'i64'
 				|| $this->contract->capture_types !== ['weak', 'i64'] || !$this->contract->owned_word_capture))
 			|| $this->contract->value_type !== 'weak' || $this->word_count() || $this->text_count() || $this->owner_count()
-			|| $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
-		foreach ($this->locals as $local) {
-			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
-		}
+			|| $this->has_handles()) return false;
+		if (!$this->only_nullary_finalizers()) return false;
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step instanceof generator_key && !$step->format_integer) {
 				$key = $step->value;
@@ -2153,28 +2149,28 @@ final class lowered_generator
 		$owner_counts = $weak_capture ? [0, 1, 2, 3] : ($shared_capture ? [1] : [1, 2]);
 		if ((!$weak_capture && !$shared_capture && !$no_capture) || $this->contract->value_type !== 'weak'
 			|| $this->word_count() || $this->text_count() || $this->has_handles()
-			|| !in_array($this->owner_count(), $owner_counts, true) || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| !in_array($this->owner_count(), $owner_counts, true)) return false;
 		if ($weak_capture && $this->owner_count()) return $this->fits_captured_weak_locals_frame();
 		foreach ($this->locals as $local) {
-			if (!$weak_capture && self::weak_yield_local($local)) continue;
+			if (!$weak_capture && self::shared_frame_local($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void || $local->operation->arguments) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
-			if ($step instanceof generator_owner_write && !$weak_capture && self::weak_yield_local($step->target)) {
+			if ($step instanceof generator_owner_write && !$weak_capture && self::shared_frame_local($step->target)) {
 				$active = $step->activate;
 				if ($active !== null && ($this->locals[$active - 1] ?? null) !== $step->target) return false;
 				$source = $step->source;
 				if ($source === null) continue;
 				if ($source instanceof generator_owner_value) {
 					if ($shared_capture && $source->slot === null) continue;
-					if ($no_capture && !$source->require && self::weak_yield_local($source->slot)) continue;
+					if ($no_capture && !$source->require && self::shared_frame_local($source->slot)) continue;
 				}
 				if ($source instanceof generator_operation && !$source->arguments
 					&& $source->signature->owner_result() && $source->signature->output === 'shared') continue;
 			}
 			if ($step instanceof generator_owner_yield && $step->source instanceof generator_owner_value && !$step->source->require) {
 				$slot = $step->source->slot;
-				if ($weak_capture ? $slot === null : self::weak_yield_local($slot)) continue;
+				if ($weak_capture ? $slot === null : self::shared_frame_local($slot)) continue;
 			}
 			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume(false, 0)) continue;
 			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
@@ -2188,7 +2184,7 @@ final class lowered_generator
 	{
 		if ($this->contract->key_type !== null || $this->contract->value_type !== 'i64'
 			|| $this->word_count() > 1 || $this->text_count() > 1 || $this->owner_count() || $this->has_handles()
-			|| iterator_to_array($this->typed_slots()) !== [] || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| iterator_to_array($this->typed_slots()) !== []) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if ($local instanceof generator_text_slot && !$local->parameter && $local->index < $this->text_count()) continue;
@@ -2256,10 +2252,11 @@ final class lowered_generator
 	/** Qualify prepared operations borrowing a checked collection snapshot or a pinned shared receiver. */
 	public function fits_integer_collection_frame(): bool
 	{
+		if (!$this->frame_indices_fit()) return false;
 		if (!$this->contract->collection_frame() || $this->contract->capture_types !== ['shared']
 			|| (!in_array($this->contract->key_type, [null, 'i64'], true) && !$this->boxed_text_key())
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true)
-			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->text_count() || $this->has_handles()) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
 			if ($this->collection_pin($local)) continue;
@@ -2391,12 +2388,6 @@ final class lowered_generator
 	{
 		return $slot instanceof generator_owner_slot && !$slot->parameter && !$slot->iteration_pin
 			&& in_array($slot->kind, [builtin_drop::shared, builtin_drop::weak], true);
-	}
-
-	private static function weak_yield_local(mixed $slot): bool
-	{
-		return $slot instanceof generator_owner_slot && $slot->kind === builtin_drop::shared
-			&& !$slot->parameter && !$slot->iteration_pin;
 	}
 
 	private static function shared_text_field_value(generator_string_value $value): bool

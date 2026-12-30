@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../types/library_record.php';
+require_once __DIR__ . '/../05_backend/lowering/requirements.php';
 require_once __DIR__ . '/../04_analyze/prepare/collection_io.php';
 require_once __DIR__ . '/../04_analyze/prepare/authored_roles.php';
 
@@ -51,6 +52,35 @@ $types = new type_availability();
 $types->bind_source_collections(['bindings'=>['vector'=>'RuntimeVector'], 'requirements'=>['vector'=>[
 	'operations'=>[], 'projection'=>['values'=>'items'], 'element_access'=>true, 'writable_iteration'=>true,
 ]]], true);
+// Identical buffer permissions can belong to distinct source units.
+$vector = $types->with_buffer_operations(true, 'vector');
+if (!$vector->same_as($types->with_buffer_operations(true, 'vector'))
+	|| $vector->same_as($types->with_buffer_operations(true, 'hash'))
+	|| $vector->same_as($types->with_buffer_operations(true))
+	|| $vector->same_as($vector->with_sparse_cursor())) {
+	throw new \RuntimeException('Incremental availability lost the source family or sparse grant');
+}
+$archive = new type_availability();
+$field = clone $archive;
+$field->bind_archive_vector_field($types);
+$again = clone $field;
+$again->bind_archive_vector_field($types);
+if ($field->same_as($archive) || !$field->same_as($again)) {
+	throw new \RuntimeException('Archive field binding must be distinct and idempotent');
+}
+
+$publisher = (new type_availability())->with_library('runtime-io', []);
+$stream = clone $publisher;
+$stream->bind_runtime_io_stream_owner();
+$unix = clone $stream;
+$unix->bind_runtime_unix_endpoints();
+$second = clone $publisher;
+$second->bind_runtime_io_stream_owner();
+$second->bind_runtime_unix_endpoints();
+if ($publisher->same_as($stream) || $stream->same_as($unix) || !$unix->same_as($second)) {
+	throw new \RuntimeException('Stream and Unix grants must distinguish equivalent library owners');
+}
+
 $source = file_get_contents(__DIR__ . '/../../runtime_2/collections/vector.phs');
 prepare_provider($source, $types->with_buffer_operations(true, 'vector'));
 try {

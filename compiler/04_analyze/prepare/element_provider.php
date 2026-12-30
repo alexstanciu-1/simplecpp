@@ -26,10 +26,8 @@ final class Element_Provider
 		$payload = $type->payload_type;
 		$arguments = $payload->application?->arguments;
 		return match (nullable_record_type_definition::reserved_owner($payload)['payload'] ?? null) {
-			'vector' => in_array($arguments, [[type_registry::integer()], [type_string::instance()],
-				[type_uint8::instance()], [type_bool::instance()], [type_float64::instance()]], true),
-			'hash' => in_array($arguments[0] ?? null, [type_registry::integer(), type_string::instance()], true)
-				&& in_array($arguments[1] ?? null, [type_registry::integer(), type_uint8::instance(), type_string::instance()], true),
+			'vector' => Collection_Transport::matches('nullable_reserved', 'positions', ...$arguments),
+			'hash' => Collection_Transport::matches('nullable_reserved', 'entries', ...$arguments),
 			default => false,
 		};
 	}
@@ -40,7 +38,7 @@ final class Element_Provider
 		if (!Generic_Policy::projected_locals() || !$type instanceof nullable_record_type_definition) return false;
 		$payload = $type->payload_type;
 		$facts = $payload->storage_facts();
-		return ($facts & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+		return ($facts & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP_MASK))
 			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
@@ -142,8 +140,47 @@ final class Element_Provider
 			&& self::members($type->declaration);
 	}
 
+	/** Choose a published source reset before falling back to ordinary default initialization. */
+	public static function collection_reset(record_type_definition $type): ?reset_intent
+	{
+		$arguments = self::reset_arguments($type);
+		if (!$arguments) return null;
+		if (type_registry::AUTHORED_SHARED_COLLECTION_RESET && self::shared_collection_reset($type)) {
+			return reset_intent::restore_collection_before_release;
+		}
+		$value = $arguments->collection_element();
+		$key = $arguments->collection_key();
+		$family = $arguments->collection_family();
+		$scalar_reset = match ($family) {
+			'vector' => type_registry::AUTHORED_SCALAR_VECTOR_RESET,
+			'hash' => type_registry::AUTHORED_SCALAR_HASH_RESET,
+			default => false,
+		};
+		// The whole hash retires unsigned word keys through their qualified buffer.
+		if ($scalar_reset && $value instanceof default_reset_type && $value->scalar_kind() !== null
+			&& ($key === null || ($key->scalar_kind() !== null && ($key instanceof default_reset_type || $key === type_uint64::instance())))) {
+			return reset_intent::restore_default;
+		}
+		if (type_registry::AUTHORED_TEXT_RECORD_RESET && ($family === 'vector' || ($family === 'hash' && $key === type_string::instance()))
+			&& self::text_record_reset($value)) {
+			return reset_intent::restore_default;
+		}
+		return type_registry::AUTHORED_COMPOSED_COLLECTION_RESET && self::callback_free_collection_reset($type)
+			? reset_intent::restore_collection_before_release : null;
+	}
+
+	/** A weak cache hides its raw slots from ordinary observers. Reset retires the stored weak handles. */
+	private static function reset_arguments(record_type_definition $type): ?standard_collection_arguments
+	{
+		$application = $type->application;
+		if (!$application?->weak_cache) return $type->source_arguments();
+		$origin = $application->origin;
+		return $origin->standard_family !== null && $origin->root()->type_availability->source_collection === $origin->standard_family
+			? new standard_collection_application($application) : null;
+	}
+
 	/** A text-bearing record uses the existing composed range lifetime during owner reset. */
-	public static function text_record_reset(type_definition $type): bool
+	private static function text_record_reset(type_definition $type): bool
 	{
 		if (!$type instanceof record_type_definition || !$type->layout_ready()
 			|| $type->declaration->kind !== record_kind::structure || !self::composed_record($type)) return false;
@@ -195,16 +232,10 @@ final class Element_Provider
 	 */
 	private static function reset_owner(record_type_definition $type): ?standard_collection_arguments
 	{
-		$application = $type->application;
-		$family = $application?->origin->standard_family;
-		if ($family === null || !$type->layout_ready()) return null;
-		$availability = $application->origin->root()->type_availability;
-		if ($availability->source_collection !== $family) return null;
-		$arguments = $type->standard_arguments();
-		// A weak cache hides its raw slots from ordinary observers. Reset retires the stored weak handles.
-		if ($arguments === null && $application->weak_cache) $arguments = new standard_collection_application($application);
-		$projection = $type->collection_projection($availability);
-		if (!$arguments || !$projection || $type->declaration->method('__destruct') || !self::initialize($type)) return null;
+		$arguments = self::reset_arguments($type);
+		if (!$arguments || !$type->layout_ready()) return null;
+		$projection = $type->collection_projection($type->application->origin->root()->type_availability);
+		if (!$projection || $type->declaration->method('__destruct') || !self::initialize($type)) return null;
 		$lifetime = Physical_Storage::lifetime($type);
 		if (!$lifetime?->can_initialize() || !$lifetime->can_relocate() || !$lifetime->can_retire()) return null;
 		$fields = $type->declaration->fields;
@@ -234,7 +265,7 @@ final class Element_Provider
 					&& Collection_Transport::matches('reset', 'nested_vector_elements', $nested->collection_element());
 			}
 			return self::composed_record($type) && !$type->declaration instanceof ast_payload_enum_declaration
-				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				&& !($type->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
 				&& array_all($type->declaration->fields,
 					static fn(ast_instance_field $field): bool => self::callback_free_reset_element($field->storage_type()));
 		}

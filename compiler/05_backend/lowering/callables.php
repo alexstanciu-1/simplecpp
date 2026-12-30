@@ -335,8 +335,7 @@ trait Lowered_Closures
 				$inputs[] = $capture->by_reference ? 'place' : 'value';
 				if ($capture->by_reference) $place = $this->reference($capture->initializer);
 				else {
-					$place = $this->function->place('string');
-					$this->initialize_string($place, $capture->initializer);
+					$place = $this->materialize_string($capture->initializer);
 				}
 				$captures[] = $place;
 				continue;
@@ -588,11 +587,10 @@ trait Lowered_Closures
 			return count($signature->inputs) === 1 && $signature->input_mode(0) === passing_mode::value
 				&& Type_Resolution::authored_callback_collection($signature->inputs[0]);
 		}
-		$result = library_collection::authored($signature->result)?->name;
 		if ($signature->inputs === [$signature->result] && $signature->input_mode(0) === passing_mode::value) {
 			return Type_Resolution::authored_callback_collection($signature->result);
 		}
-		return $result === 'vector<int64>' && $signature->inputs === [type_int64::instance()];
+		return library_collection::authored_vector($signature->result, type_int64::instance()) && $signature->inputs === [type_int64::instance()];
 	}
 
 	/** A staged collection reader returns owning text through the ordinary tagged call. */
@@ -820,7 +818,7 @@ trait Lowered_Closures
 		$worker = new self($this->signatures, $this->declarations, requirements: $runtime_body ? $this->requirements : null);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
-		$managed = $env->has_native_fields() || in_array('shared', $fields, true);
+		$managed = $env->needs_owner_initialization();
 		if ($managed) {
 			$this->register_owned_layout($env);
 			$tmp = $this->function->place('shared');

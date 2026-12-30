@@ -209,7 +209,7 @@ final class lowered_task_frame_plan
 				'cleanup' => $edge?->suspension_actions() ?? [],
 			];
 		}
-		$this->size = ($this->size + self::ALIGNMENT - 1) & -self::ALIGNMENT;
+		$this->size = physical_geometry::align($this->size, self::ALIGNMENT);
 	}
 
 	/** METHODS */
@@ -225,7 +225,7 @@ final class lowered_task_frame_plan
 
 	private function add_slot(string $kind, string $role, int $size = 8, int $alignment = 8): int
 	{
-		$this->size = ($this->size + $alignment - 1) & -$alignment;
+		$this->size = physical_geometry::align($this->size, $alignment);
 		$index = count($this->slots);
 		$this->slots[] = ['kind' => $kind, 'offset' => $this->size, 'role' => $role];
 		$this->size += $size;

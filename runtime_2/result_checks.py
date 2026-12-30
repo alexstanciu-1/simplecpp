@@ -801,7 +801,10 @@ try { take($existing)=$stored; }
 finally { echo "K",count($existing),"|",$existing[0]; }
 ''', out='SF4K3|0')
         verify_ir('authored_vector_int_acquire', 1, 'SF4K1|42', 'allocation_failed\n', lambda ir: inject(ir, 1))
+        # A single word row has a composed result transport. A second managed field is outside that profile.
         build('struct Row { public int $id; } function unsupported():result<vector<Row>> {return false;}',
+              reject='Unsupported explicit conversion from bool_t to vector<Row>')
+        build('struct Row { public int $id; public string $text; } function unsupported():result<vector<Row>> {return false;}',
               reject='Unavailable runtime specialization: result<vector<Row>>')
         for declaration in (
             'async function unsupported():result<vector<int>> {}',

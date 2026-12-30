@@ -391,14 +391,18 @@ retire:
   ret void
 }
 define internal void @compound.retire(ptr %ctx, ptr %base, i64 %count) {
-  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 false)
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 false, i1 false)
   ret void
 }
 define internal void @compound.discard(ptr %ctx, ptr %base, i64 %count) {
-  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true)
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true, i1 true)
   ret void
 }
-define internal void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 %members_only) {
+define internal void @compound.assign_range(ptr %ctx, ptr %base, i64 %count) {
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true, i1 false)
+  ret void
+}
+define internal void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 %members_only, i1 %unpublished) {
 entry:
   %width = load i64, ptr %ctx
   %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
@@ -414,7 +418,7 @@ drop:
   %row = getelementptr i8, ptr %base, i64 %off
   br i1 %members_only, label %discard, label %retire
 discard:
-  call void @compound.release_members(ptr %ctx, ptr %row, i1 true)
+  call void @compound.release_members(ptr %ctx, ptr %row, i1 %unpublished)
   br label %next
 retire:
   call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 false, i1 false)

@@ -63,12 +63,17 @@ final class lowered_descriptor
 	}
 
 	/** STATIC METHODS */
-	/** Decode the owner policy only at the compact range boundary. */
+	/** A forward range changes retirement order while preserving its underlying element slot. */
+	public static function forward_slot(string $provider): ?string
+	{
+		return str_starts_with($provider, 'forward_') ? substr($provider, 8) : null;
+	}
+
 	public static function range(string $provider): self
 	{
-		return str_starts_with($provider, 'forward_')
-			? new self(descriptor_role::forward_buffer, substr($provider, 8))
-			: new self(descriptor_role::buffer, $provider);
+		$slot = self::forward_slot($provider);
+		return $slot === null ? new self(descriptor_role::buffer, $provider)
+			: new self(descriptor_role::forward_buffer, $slot);
 	}
 
 	/** Plain operands are names in the enclosing function. A concrete provider is always explicit. */
@@ -95,7 +100,7 @@ enum physical_element_kind
 	case unavailable;
 }
 
-/** Function-local evidence determines whether a private nullable payload needs a discard companion. */
+/** Guarded values and non-erased owners can need a separate operation for private copies. */
 final class physical_element_binding
 {
 	/** PROPERTIES */
@@ -104,21 +109,21 @@ final class physical_element_binding
 	public private(set) physical_element_kind $kind;
 	public private(set) ?string $owner;
 	public private(set) bool $integer;
-	public private(set) bool $nullable_discard;
+	public private(set) bool $private_discard;
 	public private(set) string $service;
 	public private(set) string $leaf_service;
 	public private(set) bool $trivial;
 
 	/** CONSTRUCTOR */
 	/** A nested owner requires composition in addition to the leaf's own service. */
-	public function __construct(string $slot, ?lowered_layout $record, physical_element_kind $kind, ?string $owner, bool $nullable_discard)
+	public function __construct(string $slot, ?lowered_layout $record, physical_element_kind $kind, ?string $owner, bool $private_discard)
 	{
 		$this->slot = $slot;
 		$this->record = $record;
 		$this->kind = $kind;
 		$this->owner = $owner;
 		$this->integer = $slot === 'i64' || in_array($slot, lowered_layout::NARROW_WORDS, true);
-		$this->nullable_discard = $nullable_discard;
+		$this->private_discard = $private_discard;
 		$this->leaf_service = $record || $kind === physical_element_kind::boxed ? 'composed-elements' : "buffer-element:$slot";
 		$this->service = $owner === null ? $this->leaf_service : 'composed-elements';
 		$this->trivial = $kind === physical_element_kind::trivial;

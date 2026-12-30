@@ -134,7 +134,7 @@ trait Element_Collections
 	private function slot_stride(type_definition $element): string
 	{
 		$plan = $this->function->signature->shared;
-		if ($plan->record) return 'stride' . record_projection::position($element, $this->binders);
+		if ($plan->record) return 'stride' . Physical_Storage::binding_position($element, $this->binders);
 		return isset($plan->uses['stride']) && $plan->collection === 'vector' ? 'stride0' : 'd0';
 	}
 

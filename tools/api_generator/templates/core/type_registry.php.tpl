@@ -28,7 +28,8 @@ enum integer_strategy
 final class type_registry
 {
 	public const int INTEGER_COMMON_MAX = @integer_common_max@;
-	public const bool INTEGER_COMPOUNDS = @integer_compounds@;
+	public const array INTEGER_COMPOUNDS = [@integer_compounds@];
+	public const array INTEGER_WORD_COMPOUNDS = [@integer_word_compounds@];
 	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
 	public const array COLLECTION_TRANSPORT = @collection_transport@;
 	public const array COLLECTION_ROLES = @collection_roles@;
@@ -54,7 +55,7 @@ final class type_registry
 	public const array NULLABLE_STORAGE = @nullable_storage@;
 
 	public const bool HAS_AGGREGATE_RESULTS = @aggregate_results@;
-	/** @var array<string,true> Exact authored aggregate result identities. */
+	/** @var array<string,string> Service by authored result identity. Empty for the built-in scalar protocol. */
 	public const array AUTHORED_AGGREGATE_RESULTS = @authored_aggregate_results@;
 	public const bool AUTHORED_ENUM_RESULTS = @authored_enum_results@;
 	public const bool AUTHORED_RECORD_RESULTS = @authored_record_results@;
@@ -165,7 +166,7 @@ final class type_registry
 		?int &$left_conversion, ?int &$right_conversion, ?int &$write_back): ?type_definition
 	{
 		if (!in_array($operator, self::INTEGER_ARITHMETIC, true)) return null;
-		if ($compound && $left_binder && !self::INTEGER_COMPOUNDS) return null;@integer_reverse_limit@
+		if ($compound && !in_array($operator, $left_binder ? self::INTEGER_COMPOUNDS : self::INTEGER_WORD_COMPOUNDS, true)) return null;
 		$left_conversion = $left_binder ? value_conversion::integer_widen : value_conversion::identity;
 		$right_conversion = $left_binder ? value_conversion::identity : value_conversion::integer_widen;
 		$write_back = $compound && $left_binder ? value_conversion::integer_checked : value_conversion::identity;

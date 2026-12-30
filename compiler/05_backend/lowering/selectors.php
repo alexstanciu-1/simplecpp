@@ -44,7 +44,7 @@ final class lowered_selector_field
 		$this->selected_type = $selected_type;
 		$this->slot = $slot;
 		$this->boolean = $boolean;
-		$this->nullable_scalar = str_starts_with($type, 'ir_nullable_');
+		$this->nullable_scalar = lowered_layout::nullable_word_name($type);
 		$this->optional = $optional;
 		$this->type = $type;
 		$this->children = $children;
@@ -136,8 +136,7 @@ final readonly class Lowered_Selector
 			$fact = $nodes[$id];
 			$nested = match ($type) {
 				'sequence', 'shared' => $this->layouts['r_' . Lowered_Declarations::symbol($fact->type->declaration->name())],
-				'ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64' => null,
-				default => isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]) ? null : ($this->layouts[$type] ?? null),
+				default => lowered_layout::nullable_word_name($type) ? null : ($this->layouts[$type] ?? null),
 			};
 			$leaf = isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]) ? lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]::instance() : $fact->type;
 			$bits = $leaf->integer_value_bits();
@@ -148,9 +147,9 @@ final readonly class Lowered_Selector
 				$native_integer = $unsigned ? "std::uint{$width}_t" : "std::int{$width}_t";
 			}
 			if ($type === 'i64' && $bits === null && $leaf !== type_bool::instance()) throw new \RuntimeException("Unsupported selector scalar $name");
-			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector', 'vector_string'], true) && !str_starts_with($type, 'ir_nullable_')) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
+			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector', 'vector_string'], true) && !lowered_layout::nullable_word_name($type)) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
 			$fields[] = new lowered_selector_field($parent, $path, $name, $type,
-				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $type === 'nullable_string' || str_starts_with($type, 'ir_nullable_') || ($fact->shared_handle !== null && !$fact->shared_handle->required),
+				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $type === 'nullable_string' || lowered_layout::nullable_word_name($type) || ($fact->shared_handle !== null && !$fact->shared_handle->required),
 				$model->name, $fact->storage_type->name, $fact->type->name, $slots[$name], $fact->type === type_bool::instance(),
 				$native_integer, $unsigned, $layout->sequence_elements[$name] ?? null);
 		}

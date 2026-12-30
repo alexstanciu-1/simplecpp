@@ -44,7 +44,8 @@ $two = symbolic_client(<<<'PHS'
 $unit = (new Lowering_Publication($two))->finish()[''];
 $calls = [];
 foreach ($unit->symbols as $symbol) array_push($calls, ...($symbol->body->shared_calls ?? []));
-if (count($calls) !== 2 || $calls[1]->descriptors !== ['element_u8', 'element_i64', 'element_i64']) {
+$names = static fn(scalar_signature $call): array => array_map(static fn(?lowered_descriptor $binding): ?string => $binding?->name, $call->bindings);
+if (count($calls) !== 2 || $names($calls[1]) !== ['element_u8', 'element_i64', 'element_i64']) {
 	throw new \RuntimeException('Expected separate value and writable providers for normalized booleans');
 }
 $signature = $calls[0];
@@ -60,10 +61,10 @@ $field = new scalar_place('compact', 'u8');
 $local = new scalar_place('normalized', 'i64');
 $left = $signature->for_destinations([$local, $field]);
 $right = $signature->for_destinations([$field, $local]);
-if ($left->descriptors !== ['element_u8', 'element_i64', 'element_u8']
-	|| $right->descriptors !== ['element_u8', 'element_u8', 'element_i64']
-	|| $signature->descriptors !== ['element_u8', 'element_u8', 'element_u8']
-	|| $left->projected_element(0) !== 'element_u8' || $signature->for_destinations([$field, $field]) !== $signature) {
+if ($names($left) !== ['element_u8', 'element_i64', 'element_u8']
+	|| $names($right) !== ['element_u8', 'element_u8', 'element_i64']
+	|| $names($signature) !== ['element_u8', 'element_u8', 'element_u8']
+	|| $left->projected_binding(0) !== $signature->bindings[0] || $left->projected_binding(0)->name !== 'element_u8' || $signature->for_destinations([$field, $field]) !== $signature) {
 	throw new \RuntimeException('A normalized writable destination changed a sibling or canonical descriptor');
 }
 

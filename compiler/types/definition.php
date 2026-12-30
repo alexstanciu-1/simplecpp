@@ -111,8 +111,6 @@ interface application_collection_type
 /** Concrete provider whose separate helper can construct a completed aggregate in spare storage. */
 interface destination_append_type extends application_collection_type, appendable_collection_type
 {
-	/** @param string[] $values Native helper template substitutions. */
-	public function destination_append_definition(array $values /** array<string,string> */): string;
 }
 
 /** Dense private storage supports the checked, loop-local self-append cursor. */
@@ -154,6 +152,7 @@ final class Value_Storage
 	/** Only an embedded authored destructor needs separate partial-construction guards. */
 	public const int AUTHORED_DROP /** uint16 */ = 512;
 	public const int NESTED_DROP /** uint16 */ = 4096;
+	public const int AUTHORED_DROP_MASK /** uint16 */ = self::AUTHORED_DROP | self::NESTED_DROP;
 	public const int MANAGED /** uint16 */ = 1024;
 	public const int OWNER /** uint16 */ = 2048;
 
@@ -543,8 +542,13 @@ enum generic_collection_layout: string
 	{
 		if ($this === self::sequence) return 'scpp_ir::sequence';
 		if ($this === self::hash_vector) return 'scpp_ir::vector_hash';
-		return 'scpp::' . match ($this) {
-			self::vector => 'vector_int64',
+		return 'scpp::' . ($this === self::vector ? 'vector_int64' : $this->table_policy());
+	}
+
+	/** Native table identifiers are independent of wrapper namespaces. */
+	public function table_policy(): string
+	{
+		return match ($this) {
 			self::hash_int64 => 'hash_int64_int64',
 			self::hash_string => 'hash_int64_string',
 			default => $this->value,
@@ -826,20 +830,11 @@ interface iterable_type
 /** A protected selection can lend its live slot for a synchronous call. */
 interface writable_iteration_type
 {
-	/** Begin traversal with a private selected key independent of the source loop variable. @param string[] $lines */
-	public function lower_cpp_writable_iteration_open(array &$lines /** list<string> */, string $receiver, int $loop_start): void;
-	public function lower_cpp_writable_iteration_close(): string;
-	public function lower_cpp_iteration_read(string $receiver, int $loop_start): string;
-	public function lower_cpp_iteration_replace(string $receiver, int $loop_start, string $value): string;
-	public function lower_cpp_iteration_reference(string $receiver, int $loop_start): string;
 }
 
 /** Published traversal that can advance without materializing a value. */
 interface key_iterable_type extends iterable_type
 {
-	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string;
-	/** Null when the selected value cannot be read from a slot by the emitter. */
-	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string;
 }
 
 /** Unary observations on a published collection. Native uint8. */
@@ -860,8 +855,6 @@ interface counted_collection_type
 interface membership_type
 {
 	public function membership_error(type_definition $needle): ?string;
-	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string;
 }
 
 /** This membership operation compares elements. */
@@ -877,10 +870,9 @@ interface indexed_presence_type
 	public function lower_cpp_key(ast_expression $syntax, string $key): string;
 }
 
-/** An application specialization supplies the associated key and native probe for a private overload. */
+/** An application specialization supplies a native probe for a private overload. */
 interface application_indexed_presence_type extends indexed_presence_type, application_collection_type
 {
-	public function entry_probe_key_type(): type_definition;
 	public function entry_presence_method(): string;
 }
 
@@ -987,7 +979,6 @@ interface python_snapshot_index_read_type extends python_index_read_type
 /** An immutable descriptor can reuse this provider's checked read while the owner is stable. */
 interface scoped_byte_read_type extends index_read_type
 {
-	public function byte_view_header(): string;
 	public function is_byte_length(runtime_function $function): bool;
 }
 
@@ -1000,11 +991,9 @@ interface indexed_collection_type extends index_read_type
 /** Metadata-approved ordered initialization, using the existing checked element and append contracts. */
 interface sequence_initializer_type extends indexed_collection_type
 {
-	public function lower_cpp_empty_local(string $name): string;
 	/** Null selects ordered append; a binding selects private bulk transport. */
 	public function list_initialization(): ?initialization_transport;
 	public function write_type(): type_definition;
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value): string;
 }
 
 /** Structural traversal selected by the canonical type and its publication. Native uint8. */
@@ -1452,7 +1441,7 @@ abstract class type_definition
 			|| $this instanceof type_nullable_string || $this instanceof type_result_int64 || $this instanceof type_result_string);
 		$available = type_registry::HAS_ASYNC_FRAMES || $direct;
 		if (!$available || !type_registry::async_value($this)) return null;
-		return $bindings[$this::class] = new async_task_binding($this->concrete_identity(), $split_scalar);
+		return $bindings[$this::class] = new async_task_binding(cooperative_split_scalar: $split_scalar);
 	}
 
 	/** Exact label domain for a single constant selection. */
@@ -1862,11 +1851,6 @@ abstract class type_definition
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported unary operand or operator');
 		}
 		$value->settle_unary($result);
-	}
-
-	public function lower_cpp_unary(unary_operator $operator, string $operand): string
-	{
-		throw new \LogicException('Unary lowering unavailable for type: ' . $this->name);
 	}
 
 	/** Conditions are a separate semantic boundary from typed boolean conversion. */

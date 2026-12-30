@@ -190,7 +190,7 @@ IR;
 		$record = $element->record;
 		$stem = "@element.forward_$slot";
 		$this->descriptor_types();
-		if ($element->nullable_discard) {
+		if ($element->kind === physical_element_kind::nullable && $element->private_discard) {
 			$this->requirements->need(Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD);
 			$life = $this->element_ops($element);
 			$retire = $this->bound_call($life, physical_operation::retire);
@@ -336,9 +336,9 @@ define internal i1 $life.replace(ptr %context, ptr %dst, ptr %src) {
 IR;
 		}
 		$trivial = $element->trivial ? 'true' : 'false';
-		// Guarded leaves reuse the zero-member discard companion for compound rollback.
+		// Leaf callbacks distinguish private rollback from ordinary retirement without changing the descriptor prefix.
 		$companion = 'null';
-		if ($element->nullable_discard) {
+		if ($element->private_discard) {
 			$companion = "$name.companion";
 			$callback = "$life.discard_one";
 			$this->globals[$callback] = <<<IR
@@ -470,8 +470,9 @@ IR;
 				$this->physical_descriptor($companion);
 				return "  call void @element.$range.discard_one(ptr %$action->name)\n";
 			}
-			return $this->element_binding($companion->slot)->nullable_discard
-				? "  call void {$this->nullable_ops($range)}.discard(ptr %$action->name)\n" : $ordinary;
+			$element = $this->element_binding($companion->slot);
+			return $element->private_discard
+				? "  call void {$this->element_ops($element)}.discard(ptr null, ptr %$action->name, i64 1)\n" : $ordinary;
 		}
 		$label = substr($id, 1);
 		return <<<IR

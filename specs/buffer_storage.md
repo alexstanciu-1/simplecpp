@@ -4,6 +4,14 @@ Doc Status: normative
 
 Dense storage, inline spill and sparse backing regions use the [qualified allocation pair](native_abi.md#allocation-and-call-boundaries). Each region has independent rollback. Failure to acquire a subsequent region releases earlier unpublished regions and preserves the original storage. Element lifetime, capacity policy and occupancy remain independent of provider selection.
 
+## Element evidence
+
+Determine element geometry for the dense or sparse slot in which it is used.
+The repeated stride includes alignment padding. A shared body obtains the
+required extent and lifetime operations through the selected descriptor.
+Prove storage, copying, transfer and retirement for the actual operation.
+A compact owner header alone grants no element access or mutation authority.
+
 ## Private sparse storage
 
 Only compiler-authorized runtime units may declare or operate on `sparse_buffer<T>`.

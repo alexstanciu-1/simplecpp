@@ -19,8 +19,7 @@ trait Lowered_Numeric
 		$out = $this->function->place();
 		$this->scoped(function () use ($source, $conversion, $target, $out) {
 			if ($conversion & value_conversion::EXTRACT) {
-				$slot = $this->function->place('string');
-				$this->initialize_string($slot, $source, value_conversion::EXTRACT | value_conversion::identity);
+				$slot = $this->materialize_string($source, value_conversion::EXTRACT | value_conversion::identity);
 			} else $slot = $this->string_operand($source);
 			$this->write_decimal_slot($target, $slot, $conversion, $out);
 		});
@@ -55,7 +54,6 @@ trait Lowered_Numeric
 			$this->scoped(fn() => $this->unbox_word($out, $target, $input, $this->box_operand($source), $conversion));
 			return $this->function->load($out);
 		}
-		$input = $source->type_def();
 		if (!in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
 			value_conversion::boolean_integer, value_conversion::integer_checked, value_conversion::numeric_floating,
 			value_conversion::integer_boolean, value_conversion::floating_boolean, value_conversion::floating_integer_proven,
@@ -127,11 +125,6 @@ trait Lowered_Numeric
 		$word = $this->function->place();
 		$this->function->store($word, $value);
 		$this->function->instructions[] = new lowered_element($binding->primitive, $to, $word, $binding->descriptor, $destination, storage: $storage);
-	}
-
-	private static function narrow_integer(type_definition $type): bool
-	{
-		return Lowered_Declarations::narrow_integer($type);
 	}
 
 	/**

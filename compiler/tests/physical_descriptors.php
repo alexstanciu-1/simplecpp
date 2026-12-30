@@ -15,9 +15,12 @@ Generic_Policy::select_projected_locals(true);
 $source = <<<'PHS'
 	function transfer<T>(T $x):T where T:Integer { return move($x); }
 	function relay<T>(T $x):T where T:Integer { return transfer<T>(move($x)); }
+	function combine<A,B>(A $a, B $b):int where A:Integer, B:Integer { return (int)$a - (int)$b; }
+	function reverse<X,Y>(X $x, Y $y):int where X:Integer, Y:Integer { return combine<Y,X>($y,$x); }
 	function keep<T>(const T &$value):T { return $value; }
 	function duplicate<T>(buffer<T,2> &$b):void { $b->grow_and_copy_from(5, 1, $b, 0, 2); }
 	function first<T>(const buffer<T> &$b):T { return $b->read_initialized(0); }
+	function via_buffer<T>(const buffer<T> &$b):T { return first<T>($b); }
 	function capacity_of<T>(const buffer<T> &$b):int { return $b->capacity(); }
 	class Item { public int $n = 9; }
 	struct Child { public ?Item $item; }
@@ -38,7 +41,7 @@ $source = <<<'PHS'
 	$b buffer<int>;
 	$b->grow_to(1);
 	$b->construct_next(3);
-	echo first<int>($b), capacity_of<int>($b);
+	echo first<int>($b), via_buffer<int>($b), capacity_of<int>($b), reverse<byte,int>($u, 3);
 	return 0;
 	PHS;
 $file = new source_file('main.phs', $source, flavor::php);
@@ -60,25 +63,39 @@ $word = [$element, 'i64'];
 if ($actual !== [
 	['relay', [$element, 'u8']], ['relay', $word], ['keep', [$element, 'f64']],
 	['keep', [$element, 'r_Row']], ['keep', [$element, 'shared']],
-	['duplicate', $range, null], ['first', $range, $word, $word], ['capacity_of'],
+	['duplicate', $range, null], ['first', $range, $word, $word],
+	['via_buffer', $range, $word, $word], ['capacity_of'], ['reverse', [$element, 'u8'], $word],
 ]) throw new \RuntimeException('Wrong concrete descriptor roles or projection order');
 $forwarded = $unit->operations['relay']->shared_calls;
-if (count($forwarded) !== 1 || $forwarded[0]->name !== 'transfer' || $forwarded[0]->descriptors !== ['d0']
+if (count($forwarded) !== 1 || $forwarded[0]->name !== 'transfer' || count($forwarded[0]->bindings) !== 1
+	|| $forwarded[0]->bindings[0]->name !== 'd0'
 	|| $forwarded[0]->bindings[0]->role !== descriptor_role::parameter) {
 	throw new \RuntimeException('Relay did not forward its Integer parameter');
 }
 
 // Reject incomplete provider sequences before recording dependencies or emitting any imported call.
 $requirements = new Runtime_Requirements();
-$broken = new scalar_signature('transfer', ['view'], null, false);
-$broken->forward_providers($forwarded[0]->shared, []);
-try {
-	$requirements->shared_call($broken);
-	throw new \RuntimeException('Missing forwarded descriptor accepted');
-} catch (\LogicException $error) {
-	if ($error->getMessage() !== 'Incomplete shared signature transfer' || $requirements->all()) throw $error;
+$parameters = $unit->operations['relay']->signature->shared->projections();
+foreach ([
+	[[], 'Incomplete shared signature transfer'],
+	[['d1'], 'Unbound transfer provider d1 at 0'],
+] as [$providers, $reason]) {
+	$broken = new scalar_signature('transfer', ['view'], null, false);
+	$broken->forward_providers($forwarded[0]->shared, $providers);
+	try {
+		$requirements->shared_call($broken, $parameters);
+		throw new \RuntimeException('Missing forwarded descriptor accepted');
+	} catch (\LogicException $error) {
+		if ($error->getMessage() !== $reason || $requirements->all()) throw $error;
+	}
 }
-$requirements->shared_call($forwarded[0]);
+$requirements->shared_call($forwarded[0], $parameters);
+foreach (['reverse'=>['d1', 'd0'], 'via_buffer'=>['layout0', 'd0', 'stride0']] as $name => $expected) {
+	$calls = $unit->operations[$name]->shared_calls;
+	if (count($calls) !== 1 || !$calls[0]->forwarded || array_column($calls[0]->bindings, 'name') !== $expected) {
+		throw new \RuntimeException("Wrong forwarded providers in $name");
+	}
+}
 if (array_keys($requirements->all()) !== ['generic-storage']) throw new \RuntimeException('Forwarding pulled in concrete storage');
 
 $fields = new lowered_layout('Tree', ['word'=>'i64', 'values'=>'sequence', 'wide'=>'sequence', 'ordered'=>'sequence'],
@@ -95,6 +112,8 @@ foreach ([
 	'%physical = type {i64,i64,ptr,ptr,ptr,i1,ptr,i64}',
 	'@physical.integer.1.1.0.255 = private constant {%physical, i64, i64}',
 	'call i64 @fn_g.transfer(ptr %d0,',
+	'call i64 @fn_g.combine(ptr %d1, ptr %d0,',
+	'call i64 @fn_g.first(ptr %layout0, ptr %d0, ptr %stride0,',
 	'call i64 @fn_g.keep(ptr @physical.trivial.8.8,',
 	'@physical.shared = private constant %physical {i64 8, i64 8, ptr @strong.acquire, ptr @strong.retire, ptr @compound.replace,',
 	'@physical.r_Row = private constant %physical {i64 16, i64 8, ptr @compound.acquire, ptr @compound.retire, ptr @compound.replace,',
@@ -111,6 +130,7 @@ $text = $cpp->finish_standalone();
 foreach ([
 	'g_element_u8{g_copy_1, 0, 255,', 'scpp_g_transfer(d0,', 'scpp_g_keep(&g_element_r_Row,',
 	'scpp_g_duplicate(&scpp_ir::buffer_owner<int64_t>::layout, nullptr,',
+	'scpp_g_combine(d1, d0,', 'scpp_g_first(layout0, d0, stride0,',
 	'scpp_g_first(&scpp_ir::buffer_owner<int64_t>::layout, &g_element_i64, &g_element_i64,',
 ] as $part) {
 	if (substr_count($text, $part) !== 1) throw new \RuntimeException("Expected one C++ descriptor fragment $part");

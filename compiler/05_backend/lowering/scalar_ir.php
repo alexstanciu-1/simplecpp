@@ -404,10 +404,6 @@ final class scalar_signature
 	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<?lowered_descriptor> Optional providers retain their position even when absent. */
 	public private(set) array $bindings = [];
-	/** @var list<?string> ABI spelling for the reference emitters. */
-	public array $descriptors {
-		get => array_map(static fn(?lowered_descriptor $binding): ?string => $binding?->name, $this->bindings);
-	}
 	/** @var array<int,string> Physical callback adapters by input position. */
 	public private(set) array $adapters = [];
 	/** A symbolic caller passes its own private parameters in the callee's projection order. */
@@ -483,7 +479,7 @@ final class scalar_signature
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
-			$this->void || ($template->return_type_def() instanceof record_type_definition && !isset($plan->record->providers['init'])), output: $this->output, buffers: $this->buffers);
+			$this->void || ($template->return_type_def() instanceof record_type_definition && !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers);
 		$physical->shared = $plan;
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
@@ -497,8 +493,7 @@ final class scalar_signature
 		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
-			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type))
-				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
+			$physical->bind_input_member($i, $type);
 		}
 		$this->projected = $physical;
 	}
@@ -528,11 +523,6 @@ final class scalar_signature
 		throw new \LogicException('Unbound projected result element');
 	}
 
-	public function projected_element(int|string $slot): string
-	{
-		return $this->projected_binding($slot)->name;
-	}
-
 	/** Bind the private calling convention after semantic substitution. */
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
@@ -542,10 +532,8 @@ final class scalar_signature
 			$result = $reference->slot === ($plan->collection === 'hash' ? 0 : $plan->result);
 			$this->bind_projection(projection_binding::resolve($plan, $reference, $type, $result));
 		}
-		foreach ($plan->inputs as $index => $slot) {
-			$input = $binding->parameter_type($index);
-			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input) && !Element_Provider::composed_record($input))
-				$this->input_members[$index] = current($input->declaration->fields)->short_name;
+		if (!$plan->storage_only) {
+			foreach (array_keys($plan->inputs) as $index) $this->bind_input_member($index, $binding->parameter_type($index));
 		}
 		foreach ($plan->callbacks as $index => $borrow) {
 			$input = $binding->parameter_type($index)->inputs[0];
@@ -597,6 +585,14 @@ final class scalar_signature
 		return $bound;
 	}
 
+	/** A transparent managed input uses its single member's descriptor. */
+	private function bind_input_member(int $index /** uint32 */, type_definition $type): void
+	{
+		if (Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type)) {
+			$this->input_members[$index] = current($type->declaration->fields)->short_name;
+		}
+	}
+
 	/** Apply only the result facts carried by this projection. Other providers may follow it. */
 	private function bind_projection(projection_binding $binding): void
 	{
@@ -625,11 +621,17 @@ final class scalar_signature
 		return !$this->async && $this->native_result_storage instanceof native_module_value && field_lifetime::guarded($this->output);
 	}
 
+	/** Select the caller-owned output convention independently of fresh construction. */
 	public function indirect_result(): bool
 	{
-		if ($this->native_result_storage !== null || $this->boxed_result()) return true;
-		return $this->native_task_carrier || $this->record_table !== null || $this->record_result || $this->return_origin === null && (isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output]) || lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null || in_array($this->output, ['optional_sequence', 'optional_owner_hash', 'text_builder', 'string_parts_builder', 'sequence', 'hash_owner', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_record', 'hash_record_string', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'vector', 'vector_string', 'string', 'nullable_string', 'exception', 'result_int64', 'result_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed'], true)
-			|| Generic_Policy::projected_locals() && lowered_word_result::tryFrom($this->output) !== null);
+		if ($this->native_result_storage !== null || $this->native_task_carrier || $this->record_table !== null || $this->record_result) return true;
+		if ($this->return_origin !== null) return false;
+		return $this->boxed_result() || isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output])
+			|| isset(lowered_layout::INDIRECT_PAYLOADS[$this->output]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$this->output])
+			|| lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null
+			|| in_array($this->output, [...lowered_layout::HASH_MEMBERS, 'hash_owner', 'text_builder', 'string_parts_builder',
+				'sequence', 'vector', 'vector_string', 'string', 'nullable_string', 'result_int64', 'result_or_false_mixed'], true)
+			|| Generic_Policy::projected_locals() && lowered_word_result::tryFrom($this->output) !== null;
 	}
 
 	/** These task results own a native payload until delivery or frame destruction. */

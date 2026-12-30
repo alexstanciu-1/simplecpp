@@ -24,6 +24,33 @@ def metadata(root, work):
         assert (run.returncode, run.stderr) == (1, 'Invalid reserved nullable layout nullable_vector\n'), run
     assert not (install/'compiler/generated').exists()
 
+    # A reduced target can withdraw a result protocol independently of owner storage.
+    shutil.copytree(root/'compiler', install/'compiler', dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('generated', 'metadata', 'tests'))
+    facts['nullable_storage']['nullable_vector'] = original
+    probe = r"""require 'compiler/boot.php';
+require_once 'compiler/05_backend/lowering/scalars.php';
+require_once 'compiler/05_backend/emit_llvm_2/target.php';
+echo json_encode([\scpp\compiler\type_registry::AUTHORED_AGGREGATE_RESULTS,
+                  \scpp\compiler\Llvm2_Target::services()], JSON_THROW_ON_ERROR);"""
+    php = os.getenv('PHP', 'php')
+    for enabled in (True, False, True):
+        selected = dict(facts)
+        if not enabled:
+            selected['services'] = [s for s in facts['services'] if s != 'authored-sentinel-vector-string']
+        target.write_text(json.dumps(selected))
+        subprocess.run([php, metadata_dir/'publish.php', install/'compiler/generated'], check=True, cwd=install)
+        bindings, services = json.loads(subprocess.check_output([php, '-r', probe], cwd=install))
+        assert bindings['result<vector<string>>'] == 'authored-result-vector-string'
+        assert 'authored-result-vector-string' in services
+        for payload, suffix in [('vector<string>', 'vector-string'), ('hash<string,string>', 'hash-string'),
+                                ('hash<string,int64>', 'hash-int-string'), ('vector<vector<string>>', 'vector-string-rows'),
+                                ('vector<hash<string,string>>', 'vector-named-rows'),
+                                ('vector<regex_offset_capture>', 'vector-regex-offset')]:
+            service = 'authored-sentinel-' + suffix
+            assert bindings.get(f'result_or_false<{payload}>') == (service if enabled else None)
+            assert (service in services) == enabled
+
 
 def verify_append_presence(case, verify_ir, inject, work, check, build):
     def ir(name):
@@ -295,12 +322,14 @@ def verify_nested_inline(case, verify_rollback):
              .replace('$rows[0]->value->left->id', '$rows[0]->value->read_initialized(0)->left->id'))
 
     def dense_trace(trace):
-        return trace.replace('ARM|', 'D2|D1|D4|D3|ARM|').replace('1D2|D1||', '1D2|D1|D2|D1||')
+        # Constructing the dense slots adds no temporary drops. Reading one in
+        # finally materializes a second owned pair of children for cleanup.
+        return trace.replace('1D2|D1||', '1D2|D1|D2|D1||')
 
     name = 'nullable_authored_children_dense_rollback'
     case(name, owner, out=dense_trace(success))
     # A completed dense field still owns a private prefix when its enclosing record fails.
-    verify_rollback(name, tuple(range(35, 44)), dense_trace(previous), dense_trace(success))
+    verify_rollback(name, tuple(range(27, 36)), dense_trace(previous), dense_trace(success))
 
 
 def verify_reserved_text_range(case, build, verify_rollback):
@@ -578,9 +607,10 @@ def verify(case, verify_ir, inject, work, root, module, check, build, *, verify_
             echo $rows[0][0],":",$map["k"][0],"|",$rows[2][1],":",$map["last"][1],"|",$from[2];
         }
     ''',out='90:90|11:11|92')
-    for acquisition, preserved in ((13, '10:10|11:11|92'), (15, '90:10|11:11|92')):
-        verify_ir('nested_nullable_vector_collection_replace', 1, preserved, 'allocation_failed\n',
-                  lambda ir: inject(ir, acquisition))
+    # The first 23 requests construct both owners and the incoming value.
+    # Fail each staged copy, then each map acquisition after the row has committed.
+    for acquisitions, preserved in [((24, 25), '10:10|11:11|92'), ((26, 27, 28), '90:10|11:11|92')]:
+        verify_rollback('nested_nullable_vector_collection_replace', acquisitions, preserved, '90:90|11:11|92')
     case('nullable_vector_replace', '''
         $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];
         $keep ?vector<string> =move($old);

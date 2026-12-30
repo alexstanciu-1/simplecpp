@@ -392,7 +392,7 @@ final class Function_Preparation
 					$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
 					if ($element === null) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
 					$key = $hash ? Type_Resolution::signature($key_syntax, $symbols, $declaration, $dependencies, watcher: $watcher) : null;
-					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
+					if ($hash && !segment_type::supports_key($key))
 						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
 					$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
 					if (!thread_access::segment_element($element) && !($caller_segment && $worker_pool && $parameter_type->reads_vector_text())) {
@@ -456,9 +456,8 @@ final class Function_Preparation
 				$cooperative_task = $declaration->is_async && async_task_binding::cooperative_words();
 				$arguments = $cooperative_task && $parameter_type instanceof record_type_definition ? $parameter_type->standard_arguments() : null;
 				$cooperative_collection = match ($arguments?->collection_family()) {
-					'vector' => in_array($arguments->collection_element(), [type_int64::instance(), type_bool::instance()], true),
-					'hash' => $arguments->collection_key() === type_int64::instance()
-						&& in_array($arguments->collection_element(), [type_string::instance(), type_int64::instance()], true),
+					'vector' => Collection_Transport::matches('cooperative', 'parameter_positions', $arguments->collection_element()),
+					'hash' => Collection_Transport::matches('cooperative', 'parameter_entries', $arguments->collection_element(), $arguments->collection_key()),
 					default => false,
 				};
 				$cooperative_record = $cooperative_task && $parameter_type instanceof record_type_definition

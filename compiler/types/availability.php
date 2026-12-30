@@ -2373,10 +2373,22 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->catalog_failures === $other->catalog_failures
+		// Unit-local grants and reconstructed archive fields can differ under the same module selection.
+		return $this->interface_digest === $other->interface_digest
+			&& $this->catalog_failures === $other->catalog_failures
 			&& $this->sparse_cursor === $other->sparse_cursor
-			&& $this->layout_products === $other->layout_products && $this->buffer_operations === $other->buffer_operations
-			&& $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
+			&& $this->source_collection === $other->source_collection
+			&& $this->layout_products === $other->layout_products
+			&& $this->buffer_operations === $other->buffer_operations
+			&& $this->byte_operations === $other->byte_operations
+			&& $this->standard_collections === $other->standard_collections
+			&& $this->private_collection_symbols === $other->private_collection_symbols
+			&& $this->explicit_collections === $other->explicit_collections
+			&& (bool)$this->runtime_io_stdout === (bool)$other->runtime_io_stdout
+			&& (bool)$this->runtime_io_stream_owner === (bool)$other->runtime_io_stream_owner
+			&& $this->publishes_unix_endpoints() === $other->publishes_unix_endpoints()
+			&& $this->native?->fingerprint === $other->native?->fingerprint
+			&& $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 
 	/** STATIC METHODS */

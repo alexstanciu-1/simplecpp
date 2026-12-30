@@ -76,7 +76,19 @@ final readonly class lowered_owner_require implements lowered_operation
 /** Resolve handle acquisition from prepared operand types and activate cleanup after success. */
 trait Lowered_Owners
 {
-	/** Replace an already constructed native field. */
+	/** Only the unused empty input of the weak-key adapter may omit the owner guard. */
+	private function empty_shared_slot(bool $guard = true): scalar_place
+	{
+		$slot = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		if ($guard) {
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
+			++$this->next_guard;
+		}
+		return $slot;
+	}
+
+	/** Publish owned child layouts before the enclosing payload. */
 	private function register_owned_layout(lowered_layout $layout): void
 	{
 		if (isset($this->function->owned_layouts[$layout->name])) return;
@@ -522,10 +534,7 @@ trait Lowered_Owners
 				$this->function->instructions[] = lowered_owner_write::publish($selected, true);
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
 				++$this->next_guard;
-				$source = $e->arguments[0];
-				$table = $source instanceof ast_call_expression && $source->reference_origin() === null
-					? $this->call($source) : $this->collection_place($source);
-				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($source);
+				$table = $this->hash_lookup_receiver($e->arguments[0]);
 				$this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($e->arguments[1]), $selected]);
 				$this->function->instructions[] = lowered_owner_write::publish($slot, false, $selected, consume: true);
 			});
@@ -599,7 +608,7 @@ trait Lowered_Owners
 				return;
 			}
 			$layout = $this->declarations->layout($record, $this->function, true);
-			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true) || $record->declaration->method('__destruct') !== null) {
+			if ($layout->needs_owner_initialization() || $record->declaration->method('__destruct') !== null) {
 				$this->initialize_owned_fields($slot, $record, $layout, $initialize, $e);
 				return;
 			}
@@ -629,7 +638,7 @@ trait Lowered_Owners
 			if ($private || $drop === null || $drop->needs_receiver() || array_any($record->methods,
 				static fn(ast_function_declaration $method): bool => $method->has_receiver() && !$method->is_destructor())) {
 				$layout ??= $this->declarations->layout($type, $this->function, true);
-				if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
+				if ($layout->needs_owner_initialization()) {
 					$this->initialize_owned_fields($slot, $type, $layout, $initialize);
 					return;
 				}

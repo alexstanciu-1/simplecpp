@@ -102,8 +102,27 @@ unset($metadata->compiler->modules->{'runtime-numeric'}, $metadata->compiler->pu
 $metadata->compiler->integer_operators->compounds->types = ['int64', 'uint8'];
 [$flags, $all, $extra] = compilerCapabilityFlags($metadata->compiler);
 [$roles, $standard] = compilerCollectionRoles(decode($catalogBytes, 'SDK roles'), $flags, $all);
-requireThat($roles['Map'][1]['at'] === [0, 1] && $standard['vector']['roles']['IndexReplaceable'] === [0, 'int']
-    && $standard['hash']['roles']['IndexReplaceable'] === [0, 1], 'Lost collection projection slots');
+// Source preparation and the SDK validator share one catalog. Pin v1 independently so a change
+// to either side's method order, binder constraints or operand slots requires an explicit ABI review.
+$rolesV1 = [
+    'Appendable' => [1, ['append' => ['void', 0]]],
+    'Collection' => [1, ['size' => ['int'], 'value_at' => [0, 'int']]],
+    'IndexInsertable' => [2, ['put' => ['void', 1, 0]]],
+    'IndexReplaceable' => [2, ['replace' => ['void', 1, 0]]],
+    'List' => [1, ['size' => ['int'], 'at' => [0, 'int']]],
+    'Map' => [2, ['size' => ['int'], 'at' => [0, 1], 'has' => ['bool', 1], 'key_at' => [1, 'int'], 'value_at' => [0, 'int']]],
+];
+$standardV1 = [
+    'vector' => [
+        'constraints' => ['Element'],
+        'roles' => ['List' => [0], 'Appendable' => [0], 'IndexReplaceable' => [0, 'int']],
+    ],
+    'hash' => [
+        'constraints' => ['Element', 'HashKey'],
+        'roles' => ['Map' => [0, 1], 'IndexInsertable' => [0, 1], 'IndexReplaceable' => [0, 1]],
+    ],
+];
+requireThat($roles === $rolesV1 && $standard === $standardV1, 'Collection v1 role or adoption ABI changed');
 foreach (['access', 'method', 'arity', 'missing', 'reversed'] as $fault) {
     $catalog = decode($catalogBytes, 'SDK roles');
     $declarations = $catalog->{'collection-roles-v1'};
@@ -494,8 +513,8 @@ $disabledCompounds->compiler->integer_operators->compounds->types = [];
 $disabledCompounds->compiler->power->compound = false;
 $disabledFiles = renderCompiler($disabledCompounds, $facts);
 $disabledCode = $disabledFiles['types/uint8.php'];
-requireThat(str_contains($disabledFiles['types/registry.php'], 'INTEGER_COMPOUNDS = false')
-    && str_contains($files['types/registry.php'], 'INTEGER_COMPOUNDS = true'), 'Generic compounds must follow the common group');
+requireThat(str_contains($disabledFiles['types/registry.php'], 'INTEGER_COMPOUNDS = []')
+    && str_contains($files['types/registry.php'], 'INTEGER_COMPOUNDS = [binary_operator::add,'), 'Generic compounds must follow the common group');
 requireThat(!str_contains(strstr(strstr($disabledCode, 'public function supports_compound'), 'public function binary_result', true), 'binary_operator::add')
     && str_contains($disabledCode, 'binary_operator::add'), 'Compound removal changed binary admission');
 foreach (['policy', 'permission'] as $change) {
@@ -553,11 +572,26 @@ $oneWayRegistry = renderCompiler($oneWay, $facts)['types/registry.php'];
 requireThat(str_contains($oneWayRegistry, 'conversion_context::explicit_cast => $to_binder ? null : value_conversion::integer_widen')
     && str_contains($oneWayRegistry, 'conversion_context::typed_destination => $to_binder ? value_conversion::integer_checked : null')
     && str_contains($oneWayRegistry, 'INTEGER_ARITHMETIC = [binary_operator::subtract]')
-    && str_contains($oneWayRegistry, 'INTEGER_COMPOUNDS = true')
-    && str_contains($oneWayRegistry, 'if ($compound && !$left_binder && in_array($operator, [binary_operator::subtract], true)) return null;'),
+    && str_contains($oneWayRegistry, 'INTEGER_COMPOUNDS = [binary_operator::subtract]')
+    && str_contains($oneWayRegistry, 'INTEGER_WORD_COMPOUNDS = []'),
     'Integer casts, promotions and directional write-back must be independent');
 requireThat(str_contains($asymmetricFiles['types/registry.php'], 'INTEGER_ARITHMETIC = []'),
     'A missing reverse promotion retained a universal Integer operation');
+// A missing write-back for one operator cannot take unrelated compound operators with it.
+$splitWrites = clone $rawMetadata;
+$splitWrites->compiler = compilerFamilyPlan($rawMetadata, $definitions, $integerTypes);
+unset($splitWrites->compiler->three_way);
+foreach ($splitWrites->compiler->promotions as $row) {
+    $row->operators = array_values(array_diff($row->operators, ['compare']));
+    if ($row->left === 'uint8' && $row->right === 'int64') {
+        $row->compound_operators = array_values(array_diff($row->compound_operators ?? [], ['add']));
+    }
+}
+$splitRegistry = renderCompiler($splitWrites, $facts)['types/registry.php'];
+requireThat(preg_match('/INTEGER_COMPOUNDS = \\[([^\\]]*)\\]/', $splitRegistry, $slots)
+    && str_contains($slots[1], 'binary_operator::subtract') && !str_contains($slots[1], 'binary_operator::add')
+    && str_contains($splitRegistry, 'INTEGER_WORD_COMPOUNDS = [binary_operator::add,')
+    && str_contains($splitRegistry, 'INTEGER_ARITHMETIC = [binary_operator::add,'), 'Partial compound write-back leaked across operations');
 // Exact fallback rows live beside the common family resolver, including those used by peers.
 $promotionBody = static function (array $files): string {
     $source = $files['types/registry.php'];
@@ -837,6 +871,8 @@ try {
     requireThat($type instanceof \scpp\compiler\default_reset_type, 'Integer literal provider omitted its default reset grant');
     requireThat(\scpp\compiler\type_registry::resolve('int') === $type && \scpp\compiler\type_registry::resolve('int64') === $type, 'Registration identity differs');
     requireThat(\scpp\compiler\type_registry::resolve('vector') === null, 'Out-of-scope type registered');
+    requireThat(\scpp\compiler\type_registry::COLLECTION_ROLES === $rolesV1
+        && \scpp\compiler\type_registry::STANDARD_COLLECTIONS === $standardV1, 'Generated collection v1 ABI changed');
     $matches = \scpp\compiler\Collection_Transport::matches(...);
     $byte = \scpp\compiler\type_uint8::instance();
     $text = \scpp\compiler\type_string::instance();

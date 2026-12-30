@@ -101,6 +101,13 @@ final class Syntax_Cursor
 		return $name;
 	}
 
+	/** Reserved record and enum names, independent of imports at the declaration site. */
+	public function reserved_type_name(string $name): bool
+	{
+		return Type_Resolution::registered_builtin($name) || $name === 'void'
+			|| ($this->tokens->source->flavor === flavor::php && $name === 'never') || $name === Iterator_Contract::NAME;
+	}
+
 	/** PHP admits these keywords in enum case name positions. */
 	public function enum_case_name(): string
 	{

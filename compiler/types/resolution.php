@@ -20,7 +20,7 @@ final class Type_Resolution
 	/** Runtime 2 builds this pack as the ordinary authored integer vector. */
 	public static function authored_int_pack(?type_definition $type): bool
 	{
-		return Generic_Policy::projected_locals() && library_collection::authored($type)?->name === 'vector<int64>';
+		return Generic_Policy::projected_locals() && library_collection::authored_vector($type, type_int64::instance());
 	}
 
 	/** Pack eligibility belongs to the source publication. Use the actual element identity in the body. */
@@ -362,7 +362,7 @@ final class Type_Resolution
 			$mode = $type->input_mode($index);
 			if ($mode === passing_mode::value && (Library_Opaque_Record::has_single_owner_layout($input)
 				|| in_array($input, [type_int64::instance(), type_bool::instance()], true))) continue;
-			if ($mode === passing_mode::readonly_reference && library_collection::authored($input)?->name === 'vector<int64>') continue;
+			if ($mode === passing_mode::readonly_reference && library_collection::authored_vector($input, type_int64::instance())) continue;
 			return false;
 		}
 		return true;
@@ -874,7 +874,7 @@ final class Type_Resolution
 		if ($authored_unique && !($syntax->parent instanceof ast_local_declaration || $syntax->parent instanceof ast_function_declaration)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
 		}
-		$authored_collection = aggregate_result_type_definition::authored_collection($family, $element)
+		$authored_collection = aggregate_result_type_definition::authored_collection_service($family, $element) !== null
 			|| ($element instanceof record_type_definition
 				&& $element->source_result_transport($family) === source_result_transport::compact_record
 				&& self::source_collection_result_site($syntax));
@@ -963,15 +963,6 @@ final class Type_Resolution
 		return $element->default_type()->collection_type($family, null);
 	}
 
-	/** Select a published specialization from already resolved arguments. */
-	private static function specialize(ast_type_reference $syntax, type_definition $element, ?type_definition $key = null): type_definition
-	{
-		$type = type_registry::specialize($syntax->name, $element, $key);
-		if ($type === null) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
-		}
-		return $type;
-	}
 	/** Resolve each written argument once and retain its own diagnostic location. */
 	private static function argument(ast_type_reference $syntax, ?scope $symbols, ?string $namespace,
 		?dependency_watcher $watcher, ?Dependency_Watches $dependencies): type_definition

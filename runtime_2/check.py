@@ -47,6 +47,36 @@ def check(source, code=0, out='', err='', name='test'):
     return report
 
 assert not any((root/x).exists() for x in ('runtime','runtime_next','build'))
+# An edit to the source roles or to the published result services invalidates the catalog.
+for component, relative in [('roles', 'types/sdk_roles.json'), ('registry', 'generated/types/registry.php')]:
+    unit = root / 'compiler' / relative
+    original = unit.read_bytes()
+    try:
+        unit.write_bytes(original + b'\n')
+        build('return 0;', name='stale_' + component, reject='Republish the standalone runtime_2 compiler catalog')
+    finally:
+        unit.write_bytes(original)
+    check('return 0;', name='stale_' + component)
+
+def backend_identity():
+    query = r'''require 'compiler/boot.php';
+require_once 'compiler/05_backend/lowering/scalars.php';
+require_once 'compiler/05_backend/emit_llvm_2/target.php';
+echo \scpp\compiler\Llvm2_Target::identity();'''
+    return subprocess.check_output([os.getenv('PHP', 'php'), '-r', query], text=True)
+
+
+generation = backend_identity()
+for relative in ('emit_llvm_2/sparse.php', 'lowering/physical_resolver.php'):
+    unit = root / 'compiler/05_backend' / relative
+    original = unit.read_bytes()
+    try:
+        unit.write_bytes(original + b'\n')
+        assert backend_identity() != generation, relative
+    finally:
+        unit.write_bytes(original)
+    assert backend_identity() == generation, relative
+
 launcher = work/'launcher_collections'
 launcher.mkdir()
 save(launcher/'module.json',module)
@@ -170,7 +200,7 @@ check('$n=2;$g=fn(int $x):int=>$n+$x;$read=fn():int=>$n;$n=9;echo $g(1),$read();
       out='32',name='lexical_scalar_capture')
 check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8',name='unique_storage')
 check('global $s string="x";echo $s;',out='x',name='inline_initialized_global_text')
-build('global $s string="abcdefghijklmnopqrstuvwxyz";echo $s;',reject='owned text global startup')
+check('global $s string="abcdefghijklmnopqrstuvwxyz";echo $s;',out='abcdefghijklmnopqrstuvwxyz',name='owned_initialized_global_text')
 check('try {echo 7;} catch(Exception $e){echo 8;}',out='7',name='root_catch_no_failure')
 check('class Child extends Exception{} try {echo 7;} catch(Child $e){echo 8;}',out='7',name='derived_catch_no_failure')
 check('$error=new Exception("deferred"); throw $error;',1,err='deferred\n',name='root_throw_named')
@@ -217,7 +247,12 @@ for path in objects:
     for line in inspect('nm','-u',path).splitlines():
         if line.strip().startswith('U '):
             symbol=line.split()[-1]
-            assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp','strlen','getenv','memchr') or symbol.startswith(('fn_', 'r2.')), (path, symbol)
+            if symbol.startswith('cursor_close_'):
+                # Generator cleanup can cross LLVM units. Require its definition in this executable.
+                program = path.parent.parent / 'program'
+                assert any(row.split()[-2:] == ['T', symbol] for row in inspect('nm', '--defined-only', program).splitlines()), (path, symbol)
+            else:
+                assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp','strlen','getenv','memchr') or symbol.startswith(('fn_', 'r2.')), (path, symbol)
             imports.add(symbol)
 assert not any(f.suffix in ('.cpp','.cc','.cxx','.hpp') for f in work.rglob('*'))
 assert {'dprintf','write','fn_compute'} <= imports, imports

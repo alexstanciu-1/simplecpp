@@ -95,9 +95,9 @@ trait Lowered_Record_Values
 		return $fn;
 	}
 
-	private function record_slot(record_type_definition $type, bool $staged_copy = false): scalar_place
+	private function record_slot(record_type_definition $type): scalar_place
 	{
-		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true), $staged_copy);
+		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
 	}
 
 	private function record_layout_slot(lowered_layout $layout, bool $staged_copy = false): scalar_place
@@ -275,7 +275,7 @@ trait Lowered_Record_Values
 	{
 		if (!$source instanceof ast_call_expression || !$source->has_direct_signature() || $source->reference_origin() !== null) return false;
 		$target = $source->implementation();
-		return $target instanceof generic_call_binding && isset($target->shared_plan?->record->providers['init']);
+		return $target instanceof generic_call_binding && $target->shared_plan?->record?->initializes_owner();
 	}
 
 	/** Resolve the RHS before a deferred field selection. Transfer only an owned source. */
@@ -374,9 +374,9 @@ trait Lowered_Record_Values
 	}
 
 	/** A by-value argument or capture owns its snapshot before evaluating later operands. */
-	private function snapshot_record(record_type_definition $type, ast_expression $source, bool $staged_copy = false): scalar_place
+	private function snapshot_record(record_type_definition $type, ast_expression $source): scalar_place
 	{
-		$slot = $this->record_slot($type, $staged_copy);
+		$slot = $this->record_slot($type);
 		if ($source->constructs_inline_record()) $this->initialize_record($slot, $source);
 		else $this->scoped(fn() => $this->initialize_record_value($slot, $source, fresh: true));
 		$this->complete_record($type, $slot, $source->constructs_inline_record());

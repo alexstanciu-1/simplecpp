@@ -350,19 +350,15 @@ IR;
 					$text .= $this->cursor_owner_yield($step, $generator->contract, $id, $i + 1, $key);
 				} elseif ($step instanceof generator_string_value) {
 					$text .= $this->cursor_text_yield($step, $generator->contract, $id, $i + 1, $key);
-				} elseif ($step instanceof generator_operation) {
-					$text .= $this->cursor_computed_value($step, $name, $id);
-					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);
-				} elseif ($step instanceof generator_word_slot || $step instanceof generator_word_binary || $step instanceof generator_box_integer) {
-					$value = $this->cursor_local_word($step, $name, "yield.$id", $text);
-					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
-				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
+				} elseif ($step instanceof generator_word || is_int($step) || $step === generator_scalar_step::capture) {
 					if ($step === generator_scalar_step::capture) {
 						$value = "%value.$id";
 						$text .= "  $value = load i64, ptr %input\n";
-					} else $value = (string)$step;
+					} else $value = $this->cursor_local_word($step, $name, $id, $text);
 					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
-				} else $text .= "  br label %complete\n";
+				} elseif ($step === generator_exit::complete) {
+					$text .= "  br label %complete\n";
+				} else throw new \LogicException('Unqualified cursor step');
 				$continues = false;
 				break;
 			}
@@ -395,7 +391,7 @@ IR;
 	}
 
 	/** Render an already qualified word expression in its prepared evaluation order. */
-	private function cursor_local_word(int|generator_word_slot|generator_word_binary|generator_operation|generator_box_integer|generator_boxed_limit|generator_word_call $value,
+	private function cursor_local_word(int|generator_word $value,
 		string $name, string $id, string &$text): string
 	{
 		if (is_int($value)) return (string)$value;
@@ -422,7 +418,7 @@ IR;
 			$place = $value->index === null ? '%input' : "%local.word.{$value->index}";
 			if ($value->parameter) $place = $this->cursor_binding($value, $name, "word.$id", $text);
 			$text .= "  %word.$id = load i64, ptr $place\n";
-		} else {
+		} elseif ($value instanceof generator_word_binary) {
 			$left = $this->cursor_local_word($value->left, $name, "left.$id", $text);
 			$right = $this->cursor_local_word($value->right, $name, "right.$id", $text);
 			$op = match ($value->op) {
@@ -431,7 +427,7 @@ IR;
 				scalar_opcode::multiply => 'mul',
 			};
 			$text .= "  %word.$id = $op nsw i64 $left, $right\n";
-		}
+		} else throw new \LogicException('Unqualified cursor word');
 		return "%word.$id";
 	}
 
@@ -542,8 +538,7 @@ IR;
 		$status = $layout->state($call);
 		$text .= "  $call = call " . $this->signature($signature, $args) . "\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %$id.fail, label %$id.ok\n$id.fail:\n"
-			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
-			. $this->cursor_advance_failed($name, $id) . "$id.ok:\n"
+			. $this->cursor_fail($name, $id, $status) . "$id.ok:\n"
 			. $layout->read($call, "value.$id");
 		return "value.$id";
 	}
