@@ -65,3 +65,7 @@ wsl2-x86_64	native	installed Wide selectors	9 selected outputs, 13 diagnostics, 
 macos-arm64	native	private Wide package	relocated SDK and detached application, selector verification and checked failures in both modes	20d09927 with 2d4a12b3 CI 52769647656 on macOS 15.8.3
 macos-arm64	ios-arm64-simulator	restored private payload	NeedsHost to Available to NeedsHost on iOS 18	20d09927 with 2d4a12b3 CI 52769647656
 macos-arm64	ios-arm64-device	restored private payload	unsigned device link	20d09927 with 2d4a12b3 CI 52769647656
+linux-x86_64	native	offline Core and Wide package	network-disabled clean Ubuntu, relocated selector tool digest, reuse and rollback, detached client in both profiles	361cbc7c CI 52771575817
+linux-arm64	native	offline Core and Wide package	network-disabled clean Ubuntu, relocated selector tool digest, reuse and rollback, detached client in both profiles	361cbc7c CI 52771575817
+windows11-x86_64	native	isolated Core and Wide consumer	explicit library sets, absent tool PATH, import rejection and recovery, missing engine override and cache ownership	20dce9a0 Windows build 26300 with Community libraries
+windows11-x86_64	native	joined WebView2	HTML, evaluation, replies, folder, isolated website, duplicate host, close in both profiles	5d1e7c79 Windows build 26300

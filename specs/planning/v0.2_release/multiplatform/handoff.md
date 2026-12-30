@@ -499,3 +499,28 @@ host testing and distribution review remain open.
 361cbc7c adds the relocated executable and hash check to the Linux
 offline selector fixture. Follow [run 52771575817](https://github.com/alexstanciu-1/simplecpp/actions/runs/52771575817)
 for Core and Wide on both architectures.
+
+## Offline package replay
+
+All four jobs in [52771575817](https://github.com/alexstanciu-1/simplecpp/actions/runs/52771575817)
+passed. Both Wide job logs report Debug and Release generator reuse,
+rollback, exact restoration and successful detached clients with no
+external compiler tools on PATH. The bundled PHP verified the relocated
+selector path and digest.
+
+5d1e7c79 joins the Windows consumer and browser changes from 20dce9a0.
+The worker isolated six Core and twenty Wide libraries on Windows 11,
+verified missing import rejection and recovery, and tested an empty fixed
+WebView runtime override. Two owned browser profiles retired normally.
+The supplied override and a preexisting sibling remained intact. The
+joined WebView2 replay passed Debug and Release with HTML, reply,
+evaluation, folder and loopback website clients. See [Windows](windows.md)
+for the remaining clean-host and Windows 10 gates and cleanup limits.
+
+The focused Linux preflight at 5d1e7c791dd2e402de49d990dfc76c86e6dc829a
+used PHP 8.5.12 and Clang 18.1.3 with libc++. The default CMake preset
+built scpp_standard_sdk and scpp_layout_facts at 24 jobs. All three
+focused CTests passed at -j24, including compiler_project,
+compiler_project_generator and compiler_native_abi_access. The generator
+test took 2.35 seconds. The full frozen-revision regression suite remains
+pending.
