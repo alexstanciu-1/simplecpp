@@ -129,3 +129,79 @@ adapter. The private check links each export using the NDK and inspects
 the resulting ELF library. Application lifecycle, packaging, signing and
 emulation stay outside the Mac package. The iPhone smoke payloads use
 their own [restore procedure](../../../qualification/mobile/iphone/PACKAGE.md).
+
+## Individual Wide clients
+
+The [independent client runner](parity.py) reuses the compiler's
+[installed module cases](../../../../compiler/tests/compiler_capabilities/standard_collections/independent_modules.py)
+and [service checks](../../../../compiler/tests/module_services.py).
+Run on an Apple Silicon Mac with a graphical session, the restored Wide
+package and the matching source checkout. The test driver needs Python
+with assertions, OpenSSL, the FastCGI client and a private MariaDB
+installation. The hosted job uses the keg-only
+[MariaDB 11.4 formula](https://formulae.brew.sh/formula/mariadb@11.4)
+without starting a Homebrew service. The test creates a disposable
+database under a temporary directory, with a private socket, a temporary
+certificate and TCP disabled. Database logs, keys and data stay there.
+
+```sh
+export PATH="$(brew --prefix mariadb@11.4)/bin:$(brew --prefix fcgi)/bin:$PATH"
+python3 -B runtime_2/platform/apple/tools/parity.py "$checkout" "$sdk"
+```
+
+Append case names to restrict the replay, for example `io.csv curl.headers`
+or `fcgi.live mysqli.live`. The app and its compiler get a fresh home,
+a system-only PATH and a sandbox blocking reads from Homebrew prefixes
+and outgoing IP traffic. The independent database and FastCGI drivers
+remain outside that sandbox. The script inspects actual Mach-O imports
+and exercises one selected module per project in Debug and Release.
+The Apple development push prefix `[macOS tools] [parity]` runs package
+preparation and these checks without repeating mobile and selector tests.
+
+The default set follows every label in `independent_modules.cases()`.
+The following adaptations keep the named checks meaningful on macOS.
+
+- The UI case runs the AppKit event and window ownership fixture. A
+  missing GTK display has no equivalent on this host. The extra WebView
+  case releases the initial view reference and checks event retention.
+- File URLs, socket names and the process working directory use the
+  actual scratch path. Darwin provides `true` at `/usr/bin/true`.
+  Fragment parsing uses PHP and the worker from the restored package.
+- The CSV case compares the shared exact byte string. The cURL service
+  uses the shared success and closed-handle oracle. The header test uses
+  its binary file fixture and exact success output.
+- Live FastCGI and MySQLi supplement the inert and failure checks. The
+  test peer resolves `cgi-fcgi` before clearing its PATH. Only this
+  separate peer and the database driver need the Homebrew executables.
+  The clients use their SDK's service libraries.
+
+## Evidence required from a second Mac
+
+A sandboxed replay on the producer shares the machine's filesystem and
+installed software. Empty PATH and HOME overrides do not remove other
+developer installations, framework search locations, build caches,
+system services, user keychain state or the GUI session. The sandbox
+rules block specific prefixes and outgoing IP traffic. The OS can still
+resolve absolute paths elsewhere, including the producer checkout and
+runner tool directories. The local deployment checks likewise establish
+only that the original SDK path can be retired on that machine.
+
+For a separate-host result after transfer approval, retain all of the
+following evidence in a text receipt.
+
+1. Record different producer and consumer machine identifiers, the tested
+   source revision, macOS build, CPU architecture, selected Xcode version
+   and SDK version. Use non-sensitive test labels for the machines.
+2. On the consumer, use a fresh local account, a graphical session and
+   the declared Xcode tools. Confirm that the checkout, producer workspace,
+   package manager installations and pre-populated compiler caches are
+   absent. Keep the network disconnected throughout the check.
+3. Match the archive SHA-256 to an independently trusted producer record,
+   run the offline procedure in a fresh directory and retain its output
+   and file-verification summary. Rebuilding the SDK changes the specimen.
+4. Save both application profiles' dependency listings. Repeat the detached
+   executable check with its adjacent runtime libraries after retiring the
+   SDK. Record any extra framework, runtime tool, permission prompt or
+   application launch exception required on that machine.
+5. Keep SDKs, applications, libraries, keys and database contents off the
+   public artifact service. Preserve only non-sensitive text results.

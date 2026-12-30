@@ -459,3 +459,45 @@ the library hashes. This check covers macOS production and linking only.
 A full joined replay can push the exact revision to
 `codex/v02-mp-apple-package-check` for one checkout containing both the
 harness and SDK source.
+
+### MP-07 transfer boundary
+
+The [macOS 15 package inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52776337442/artifacts/18252671567)
+records `review.redistribution = pending` and
+`review.source_archives_included = false` in `package/tools.json`.
+None of the 44 Homebrew inputs lacked a notice. The 172 notice and
+metadata file hashes cover license files, formulae and installation
+receipts. They do not establish redistribution permission. The rebased
+payload includes private PHP 8.5.14, LLVM 18.1.8 including libLTO,
+libgmp from GMP 6.3.0, libintl from gettext 1.0, libsybdb from FreeTDS
+1.6.5 and libmariadb from Connector/C 3.4.12. The manifest identifies
+original and installed bytes separately. It supplies no per-binary
+decision on source availability, relinking, modification notices or
+permission to transfer those exact inputs. The producer uses ad-hoc
+signatures. Xcode and Apple SDK files remain external.
+
+The qualification excludes uploads of unreviewed binaries. A second
+hosted job would need the very same archive or an approved local
+transfer. Rebuilding locally on another hosted machine yields a different
+producer. The workflow retains text receipts only. Keep the clean-host
+gate open until an approved transfer of one digest-pinned archive
+succeeds on a separate machine via the
+[offline procedure](../../../../runtime_2/platform/apple/tools/README.md#offline-mac-consumer).
+
+### Individual Wide clients on a freshly produced package
+
+The [2c62cdd trial](https://github.com/alexstanciu-1/simplecpp/actions/runs/52778772094/artifacts/18253073621)
+passed 34 of 36 checks. Live MariaDB passed both profiles. The FastCGI
+test peer failed to start because its driver cleared the Homebrew search
+path before resolving `cgi-fcgi`. The updated harness passes an absolute
+peer path through the existing exchange callback. Application isolation
+and the exact response comparisons remain in force.
+
+The [expanded check](../../../../runtime_2/platform/apple/tools/parity.py)
+enumerates all 28 independent labels and adds retained WebView readiness,
+live FastCGI and live MariaDB in each profile. The
+[Apple adaptations](../../../../runtime_2/platform/apple/tools/README.md#individual-wide-clients)
+include an AppKit event client in place of the GTK display-denial case.
+The [first expanded job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52782043734/job/163373140167)
+expired in the macOS ARM64 queue without running. Its cancellation
+supplies no evidence for the expanded set or the FastCGI peer fix.
