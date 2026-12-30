@@ -12,13 +12,14 @@ labels and required steps against the latest job list.
 ## Review disposition
 
 Hold the merge. The hosted matrix, dev002 support and regression suites,
-WSL2 trials and native Windows replay passed. Three gaps remain.
+WSL2 trials, native Windows replay and supplemental iOS 18.0 test
+passed. Retain the qualification changes through 606934df alongside the
+frozen SDK. Two gates remain.
 
-1. Observe the app on iOS 18.0 with the dedicated minimum check.
-2. Run the SDKs on independent clean Windows 11 and Apple Silicon
+1. Run the SDKs on independent clean Windows 11 and Apple Silicon
    consumers after arranging eligible hosts and approved private transfer.
    Producer isolation alone cannot establish clean installation.
-3. Close the distribution gates below before public package publication.
+2. Close the distribution gates below before public package publication.
    The tested archives are private qualification builds.
 
 Windows 10 remains experimental and optional. No physical iPhone or
@@ -119,9 +120,34 @@ boot command expired before launch. The [next trial](https://github.com/alexstan
 at fc95861f uses one 420-second boot and migration limit. Require the
 observed UIKit version and all three WebView states before crediting execution.
 GitHub cancelled attempts 1, 2 and 3 of run 52801132808 after 15 minutes
-each without acquiring an ARM64 runner. The new wait remains untested on
-a Mac. Retry this run when capacity returns, retaining the exact runtime
-and comparing the app report with the selected simulator.
+each without acquiring an ARM64 runner.
+
+The separate macOS 26 [first run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52809623927)
+built with LLVM 18.1.8 and installed iOS 18.0. A 20-second Xcode
+inspection timeout stopped it before boot. The [next run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52810830912/job/163490735817)
+booted build 22A3351. The installer reported `Have 18.0; need 18.0.0`
+and rejected the Simulator app before launch. The simulator shell had
+copied the three-component LLVM version to `MinimumOSVersion`. The
+device shell already used `18.0`.
+
+The [corrected trial](https://github.com/alexstanciu-1/simplecpp/actions/runs/52818603998)
+at 606934df reads back the two-component plist value before signing.
+It leaves the LLVM triple `arm64-apple-ios18.0.0-simulator`, the SDK and
+the WebView assertions unchanged. This test harness change is on the
+qualification branch and must accompany the SDK for the minimum smoke.
+
+Attempts 1 and 2 could not acquire an ARM64 runner. [Attempt 3](https://github.com/alexstanciu-1/simplecpp/actions/runs/52818603998/job/163516899660)
+passed on macOS 26.7.3, Xcode 26.6, Apple SDK 26.5 and LLVM 18.1.8.
+The simulator ran iOS 18.0 build 22A3351. UIKit, CoreSimulator,
+`MinimumOSVersion` and Mach-O `minos` all reported 18.0.
+The downloaded receipts matched GitHub SHA-256
+`61d574e18425345d1ab3d46dd6967cebbe1c0d7beaaa0eb83310cdf59a02e1f2`.
+Local replay of `verify.py report "$reports/minimum" --policy minimum`
+confirmed NeedsHost → Available → NeedsHost, text and vector results,
+preserved output on failure, successful retry and one cleanup per phase.
+The compiler, SDK and Runtime 2 implementation matched eb2d46ed.
+The Simulator harness differed, including the app version observation
+and plist fix. This supplemental job does not replace the macOS 15 gate.
 
 ## Linux regression
 
