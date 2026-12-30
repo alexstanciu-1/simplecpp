@@ -30,29 +30,31 @@ try {
 	}
 
 	Llvm2_Target::process_peak_rss();
-	Llvm2_Target::process_current_rss();
+	$current = Llvm2_Target::process_current_rss();
 	Llvm2_Target::process_shell();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-fsyntax-only', __DIR__ . '/process/peak_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0) {
-		throw new \RuntimeException("Incompatible Runtime 2 peak RSS ABI\n" . $probe->stderr);
+	if (!isset($current['sample'])) {
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-fsyntax-only', __DIR__ . '/process/peak_abi.c'], __DIR__);
+		if ($probe->exit_code !== 0) {
+			throw new \RuntimeException("Incompatible Runtime 2 peak RSS ABI\n" . $probe->stderr);
+		}
+
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-S', '-emit-llvm', '-o', '-', __DIR__ . '/process/current_abi.c'], __DIR__);
+		if ($probe->exit_code !== 0 || !preg_match('/^declare i32 @__isoc99_fscanf\(ptr(?: [^,]*)?, ptr(?: [^,]*)?, \.\.\.\)/m', $probe->stdout)) {
+			throw new \RuntimeException("Incompatible Runtime 2 current RSS scanner ABI\n" . $probe->stderr);
+		}
 	}
 
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-S', '-emit-llvm', '-o', '-', __DIR__ . '/process/current_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0 || !preg_match('/^declare i32 @__isoc99_fscanf\(ptr(?: [^,]*)?, ptr(?: [^,]*)?, \.\.\.\)/m', $probe->stdout)) {
-		throw new \RuntimeException("Incompatible Runtime 2 current RSS scanner ABI\n" . $probe->stderr);
-	}
-
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/process/shell_abi.c'], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 shell pipe ABI\n" . $probe->stderr);
 	}
 
-	$child = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$child = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', '-o', '-', __DIR__ . '/process/child.c'], __DIR__);
 	if ($child->exit_code !== 0 || $child->stdout === '') {
 		throw new \RuntimeException("Incompatible Runtime 2 managed child ABI\n" . $child->stderr);

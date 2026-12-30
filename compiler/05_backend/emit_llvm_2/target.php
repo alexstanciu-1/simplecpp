@@ -608,7 +608,7 @@ final class Llvm2_Target
 		if (isset($usage['sample'])) {
 			$wide = Sdk_Target::service('wide', $facts);
 			if ($usage !== ($wide['process_peak_rss'] ?? null) || $usage !== ['sample'=>'process_peak_kib']
-				|| $facts['external'][$usage['sample']] !== ['scpp_apple_peak_kib', 'i64', []]) {
+				|| array_slice($facts['external'][$usage['sample']] ?? [], 1) !== ['i64', []]) {
 				throw new \RuntimeException('Incompatible SDK peak RSS sample');
 			}
 			return $usage;
@@ -632,7 +632,7 @@ final class Llvm2_Target
 		if (isset($layout['sample'])) {
 			$wide = Sdk_Target::service('wide', $facts);
 			if ($layout !== ($wide['process_current_rss'] ?? null) || $layout !== ['sample'=>'process_current_pages']
-				|| $facts['external'][$layout['sample']] !== ['scpp_apple_current_pages', 'i64', ['ptr']]) {
+				|| array_slice($facts['external'][$layout['sample']] ?? [], 1) !== ['i64', ['ptr']]) {
 				throw new \RuntimeException('Incompatible SDK current RSS sample');
 			}
 			return $layout;
