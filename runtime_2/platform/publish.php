@@ -89,9 +89,12 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['odr_comdat'] = true;
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
-        array_push($facts['services'], 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        array_push($facts['services'], 'filesystem-mutation', 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
         foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
             $facts['external'][$binding] = $source['external'][$binding];
+        }
+        foreach ($descriptor['services']['filesystem']['mutations'] as $name => $binding) {
+            $facts['external']["filesystem_$name"] = $binding;
         }
         $facts['external']['filesystem_open'] = $descriptor['services']['filesystem']['open'];
         $facts['external']['filesystem_status'] = $descriptor['services']['filesystem']['status'];
@@ -100,7 +103,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
         $facts['filesystem_status'] = $catalog['targets'][$descriptor['triple']]['filesystem_status'];
         Sdk_Target::service('filesystem', $facts);
-        foreach (['output', 'stamp', 'file', 'clock', 'workers'] as $name) {
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

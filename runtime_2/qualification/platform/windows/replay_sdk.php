@@ -174,6 +174,12 @@ PHS);
 if (!fs_exists("before") || !fs_is_file("before") || fs_is_dir("before") || fs_is_link("before")) { return 32; }
 if (!fs_exists("paths") || !fs_is_dir("paths") || fs_is_file("paths") || fs_is_link("paths")) { return 33; }
 if (fs_exists("missing") || fs_exists("") || fs_exists("before\0suffix")) { return 34; }
+if (!fs_mkdir("移動") || fs_mkdir("移動") || unlink("移動")) { return 35; }
+if (!fs_touch("移動/first") || fs_size("移動/first") !== 0 || fs_rmdir("移動")) { return 36; }
+if (!fs_copy("before", "移動/first") || !fs_touch("移動/first") || fs_get("移動/first") !== "old") { return 37; }
+if (fs_copy("before", "before") || fs_rename("before", "after\0trailing")) { return 38; }
+if (!fs_rename("移動/first", "移動/second") || !unlink("移動/second") || !fs_rmdir("移動")) { return 39; }
+if (!fs_mkdir("empty") || !fs_remove("empty") || fs_exists("empty")) { return 40; }
 return 0;
 PHS, $lexical);
     file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));

@@ -33,7 +33,17 @@
       "sha256": "7db332c4ba8a92b21ea89b64eacb37965aed00c21ad7ccb982ad0c6f9b7ab9a1",
       "supplemental": [],
       "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents",
-                  "fs_exists", "fs_is_file", "fs_is_dir", "fs_is_link", "fs_size", "fs_mtime", "filesize", "filemtime", "fs_file_stamp"],
+                  "fs_exists", "fs_is_file", "fs_is_dir", "fs_is_link", "fs_size", "fs_mtime", "filesize", "filemtime", "fs_file_stamp",
+                  "fs_mkdir", "fs_rmdir", "fs_remove", "unlink", "fs_touch", "fs_rename", "fs_copy"],
+      "mutations": {
+        "mkdir": ["scpp_windows_mkdir", "i32", ["ptr"]],
+        "rmdir": ["scpp_windows_rmdir", "i32", ["ptr"]],
+        "remove": ["scpp_windows_remove", "i32", ["ptr"]],
+        "unlink": ["scpp_windows_unlink", "i32", ["ptr"]],
+        "touch": ["scpp_windows_touch", "i32", ["ptr"]],
+        "rename": ["scpp_windows_rename", "i32", ["ptr", "ptr"]],
+        "copy": ["scpp_windows_copy", "i32", ["ptr", "ptr"]]
+      },
       "open": ["scpp_windows_file_open", "ptr", ["ptr", "ptr"]],
       "status": ["scpp_windows_file_status", "i32", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]]
     }
