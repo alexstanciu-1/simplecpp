@@ -15,6 +15,14 @@ set_exception_handler(static function (\Throwable $error): never {
     exit(1);
 });
 
+$facts = "$root/metadata/linux-x86_64.json";
+if ($argc === 2 && str_starts_with($argv[1], '--embedded-target=')) {
+    Llvm2_Target::select_embedded(substr($argv[1], strlen('--embedded-target=')));
+    $facts = "$root/generated/target.json";
+    Llvm2_Target::facts($facts);
+} elseif ($argc !== 1) {
+    throw new \RuntimeException('Invalid canonical text publisher arguments');
+}
 Generic_Policy::select_compact(true);
 $session = (new Module_Loader(null, null, Llvm2_Target::abi(), [], false))->load(__DIR__ . '/string/module.json');
 $session->select_scalar_target();
@@ -22,7 +30,7 @@ $services = $session->services;
 unset($services['canonical-string']);
 $services['exceptions'] = 'catalog';
 $session->bind_value_abi(Llvm2_Target::abi(), services: $services);
-$program = (new Program_Frontend())->prepare($session, Native_Target::load("$root/metadata/linux-x86_64.json"));
+$program = (new Program_Frontend())->prepare($session, Native_Target::load($facts));
 $units = (new Lowering_Publication($program))->finish();
 $unit = reset($units);
 $contract = Llvm2_Target::facts()['text'];

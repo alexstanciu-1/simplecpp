@@ -1,0 +1,72 @@
+class CleanupCount {
+    public int $completed;
+}
+
+class SmokeTemporary {
+    public CleanupCount $counter;
+
+    public function __construct(CleanupCount $counter) {
+        $this->counter = $counter;
+    }
+
+    public function __destruct() {
+        $this->counter->completed++;
+    }
+}
+
+function replace_text(vector<string> &$values, int $index, string $next): string {
+    if ($index >= $values->size()) throw new Exception("replacement index is out of range");
+    $values->replace($index, $next);
+    return $values->at($index);
+}
+
+function check_failure(CleanupCount $count, vector<string> &$values, string &$output): bool {
+    try {
+        $temporary = new SmokeTemporary($count);
+        $output = replace_text($values, 3, "uncommitted value never becomes visible");
+        return false;
+    } catch (Exception $expected) {
+        return $values->size() === 1 && $output === $values->at(0);
+    }
+}
+
+export function observe_embedded_smoke(int $os, int $architecture, int $readiness): int {
+    try {
+        $info = platform_info($os, $architecture);
+        $webview = capability_status(RuntimeCapability::WebView, true, $readiness);
+        $omitted = capability_status(RuntimeCapability::WebView, false, 1);
+        if ($omitted !== RuntimeCapabilityStatus::NotInSdk || $info->os_version !== null) return -1;
+
+        $text string = "Runtime 2: authored ";
+        $text .= "heap text survives mobile embedding";
+        $text_ok = $text === "Runtime 2: authored heap text survives mobile embedding";
+        $values vector<string>;
+        $values->append($text);
+        $vector_ok = $values->size() === 1 && $values->at(0) === $text;
+        $output = $text;
+        $count = new CleanupCount();
+        $failure_ok = check_failure($count, $values, $output);
+        $output = replace_text($values, 0, "Runtime 2: replacement completed on retry");
+        $retry_ok = $output === "Runtime 2: replacement completed on retry"
+            && $values->size() === 1 && $values->at(0) === $output;
+        if (!$text_ok || !$vector_ok || !$failure_ok || !$retry_ok || $count->completed !== 1) return -2;
+
+        $status_word = 0;
+        if ($webview === RuntimeCapabilityStatus::NeedsHost) $status_word = 1;
+        if ($webview === RuntimeCapabilityStatus::Available) $status_word = 2;
+        if ($webview === RuntimeCapabilityStatus::NotInSdk) $status_word = 3;
+        $os_word = 0;
+        if ($info->os === RuntimePlatformOs::Linux) $os_word = 1;
+        if ($info->os === RuntimePlatformOs::Windows) $os_word = 2;
+        if ($info->os === RuntimePlatformOs::MacOS) $os_word = 3;
+        if ($info->os === RuntimePlatformOs::IOS) $os_word = 4;
+        if ($info->os === RuntimePlatformOs::Android) $os_word = 5;
+        $architecture_word = 0;
+        if ($info->architecture === RuntimePlatformArchitecture::X86_64) $architecture_word = 1;
+        if ($info->architecture === RuntimePlatformArchitecture::Arm64) $architecture_word = 2;
+        return $status_word + 4 * $os_word + 32 * $architecture_word
+            + 128 + 256 + 512 + 1024 + 2048 * $count->completed;
+    } catch (Exception $unexpected) {
+        return -3;
+    }
+}

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Scpp\Api;
 
+require_once __DIR__ . '/embedded_target.php';
+
 $generator = dirname(__DIR__, 2) . '/tools/api_generator/php';
 foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compiler', 'render_sequences', 'render_modules'] as $module) {
 	require_once "$generator/$module.php";
@@ -12,6 +14,10 @@ foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compi
 try {
 	requireThat(PHP_VERSION_ID >= 80500 && PHP_INT_SIZE === 8, 'The compiler requires 64-bit PHP 8.5 or later');
 	$selection = array_slice($argv, 2);
+	$embedded_target = null;
+	if (count($selection) === 1 && str_starts_with($selection[0], '--embedded-target=')) {
+		$embedded_target = substr(array_pop($selection), strlen('--embedded-target='));
+	}
 	$installed_async = end($selection) === '--cooperative-async';
 	if ($installed_async) array_pop($selection);
 	$profile = $selection[0] ?? '';
@@ -30,7 +36,8 @@ try {
 	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
-	$facts = json_decode(readFile(__DIR__ . '/linux-x86_64.json'), true, flags: JSON_THROW_ON_ERROR);
+	$target_bytes = \scpp\compiler\Embedded_Target::bytes($embedded_target);
+	$facts = json_decode($target_bytes, true, flags: JSON_THROW_ON_ERROR);
 	$unsigned_results = ['uint8' => 8, 'uint32' => 32];
 	foreach ($unsigned_results as $payload => $bits) {
 		$scalar = $metadata->types->$payload;
@@ -241,7 +248,7 @@ try {
 	] + $text_bindings);
 	$stamp = [
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
-		'target' => hash_file('sha256', __DIR__ . '/linux-x86_64.json'),
+		'target' => hash('sha256', $target_bytes),
 	];
 	if ($cooperative_words) {
 		$stamp['profile'] = 'cooperative-word-v1';
@@ -250,6 +257,7 @@ try {
 	if ($inline_boxes) {
 		$stamp['inline_boxed_scalars'] = hash('sha256', $files['types/boxed.php'] . $files['types/registry.php']);
 	}
+	if ($embedded_target !== null) $files['target.json'] = $target_bytes;
 	$files['fundamentals.json'] = json_encode($stamp, JSON_THROW_ON_ERROR);
 	publish($files, $argv[1], false, ['php', 'json']);
 } catch (\Throwable $error) {

@@ -1,0 +1,56 @@
+enum RuntimePlatformOs: int {
+    case Unknown = 0;
+    case Linux = 1;
+    case Windows = 2;
+    case MacOS = 3;
+    case IOS = 4;
+    case Android = 5;
+}
+
+enum RuntimePlatformArchitecture: int {
+    case Unknown = 0;
+    case X86_64 = 1;
+    case Arm64 = 2;
+}
+
+data struct RuntimePlatformInfo {
+    public RuntimePlatformOs $os;
+    public nullable<string> $os_version;
+    public RuntimePlatformArchitecture $architecture;
+}
+
+enum RuntimeCapabilityStatus: int {
+    case Unavailable = 0;
+    case NeedsHost = 1;
+    case Available = 2;
+    case NotInSdk = 3;
+}
+
+enum RuntimeCapability: int {
+    case WebView = 0;
+}
+
+function platform_info(int $observed_os, int $observed_architecture): RuntimePlatformInfo {
+    $os RuntimePlatformOs = RuntimePlatformOs::Unknown;
+    if ($observed_os === 1) $os = RuntimePlatformOs::Linux;
+    if ($observed_os === 2) $os = RuntimePlatformOs::Windows;
+    if ($observed_os === 3) $os = RuntimePlatformOs::MacOS;
+    if ($observed_os === 4) $os = RuntimePlatformOs::IOS;
+    if ($observed_os === 5) $os = RuntimePlatformOs::Android;
+
+    $architecture RuntimePlatformArchitecture = RuntimePlatformArchitecture::Unknown;
+    if ($observed_architecture === 1) $architecture = RuntimePlatformArchitecture::X86_64;
+    if ($observed_architecture === 2) $architecture = RuntimePlatformArchitecture::Arm64;
+
+    $info RuntimePlatformInfo = { os: $os, os_version: null, architecture: $architecture };
+    return $info;
+}
+
+function capability_status(RuntimeCapability $capability, bool $in_sdk, int $readiness): RuntimeCapabilityStatus {
+    if (!$in_sdk) return RuntimeCapabilityStatus::NotInSdk;
+    if ($capability === RuntimeCapability::WebView) {
+        if ($readiness === 0) return RuntimeCapabilityStatus::NeedsHost;
+        if ($readiness === 1) return RuntimeCapabilityStatus::Available;
+    }
+    return RuntimeCapabilityStatus::Unavailable;
+}
