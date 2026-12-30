@@ -108,3 +108,5 @@ linux-arm64	native	host input and notice checks	Core and Wide offline replay pas
 linux-x86_64	native	scalar metadata	19 general and PHP rows matched, full installed filesystem replay passed	6e589b97 dev002
 wsl2-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97
 windows11-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97 Windows build 26300
+macos-arm64	native	joined SDK package	relocated consumer, iPhone pair and optional Android transactions passed	2c62cdd2 CI 52778288795
+linux-x86_64	native	compiler and runtime preflight	default suite 994/994 at 24 jobs in 92.18s	6e589b97 dev002

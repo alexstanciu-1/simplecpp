@@ -663,3 +663,18 @@ architectures. The [source inventory](linux_sources.md) distinguishes
 these checks from source archive and redistribution review.
 5dcd2f89 lets the two Linux target runners work independently. A final
 job compares both pairs of executable digests.
+
+## Joined replay preparation
+
+The [joined macOS package](https://github.com/alexstanciu-1/simplecpp/actions/runs/52778288795)
+passed at 2c62cdd2 using the harness in the same commit, including detached
+iPhone restoration and optional Android packages. The isolated consumer
+still ran on the producer Mac. The independent module replay is separate.
+
+The default dev002 preflight at 6e589b97cfc3d100b423eb2a8fc610f6a13bf5f6
+built with the default CMake preset and passed 994 of 994 tests with
+`ctest --preset default -j24 --output-on-failure` in 92.18 seconds.
+No tests were moved out of the default suite. The hosted replay added
+at 2d2265b1 has local checks for all eleven workflow references and the
+aggregate step. The step rejected missing, failed, cancelled and skipped
+inputs. Its first hosted run and the frozen dev002 replay remain open.
