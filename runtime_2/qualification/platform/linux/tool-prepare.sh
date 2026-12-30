@@ -18,6 +18,8 @@ bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target"
 php8.5 "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"
 php8.5 "$sdk/publish_text.php"
 php8.5 "$sdk/publish_text_archive.php" "$work/text" -O2
+# The publisher creates these temporary files with mode 0600. Install for a distinct SDK user.
+chmod 0644 "$sdk"/compiler/generated/text-*.a "$sdk"/compiler/generated/text-*.O2.native.json
 python3 -B "$lane/../../../platform/linux/tools/bundle.py" "$sdk"
 mkdir evidence context
 git -C "$source_root" rev-parse HEAD > evidence/publisher.txt
