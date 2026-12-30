@@ -26,5 +26,15 @@
     "stdin": "stdin",
     "stdout": "stdout",
     "stderr": "stderr"
+  },
+  "cross": {
+    "family": "Linux",
+    "machines": [
+      "x86_64"
+    ],
+    "linker": "ld.lld-18",
+    "sysroot": "/",
+    "gcc_toolchain": "/usr",
+    "headers": "/usr/aarch64-linux-gnu/include"
   }
 }

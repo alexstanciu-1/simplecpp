@@ -21,7 +21,7 @@ try {
 	Llvm2_Target::filesystem_directory();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/filesystem/scan_abi.c'], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 directory iteration ABI\n" . $probe->stderr);
@@ -29,7 +29,7 @@ try {
 	$snapshot = Llvm2_Target::filesystem_snapshot();
 	Llvm2_Target::filesystem_touch();
 	Llvm2_Target::filesystem_copy();
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-DSCPP_STAT_BYTES=' . $snapshot['stat_bytes'], '-DSCPP_MODE_OFFSET=' . $snapshot['mode_offset'],
 		'-DSCPP_OPEN_NOFOLLOW=' . $snapshot['open_no_follow'],
 		'-fsyntax-only', __DIR__ . '/filesystem/snapshot_abi.c', __DIR__ . '/filesystem/pin_abi.c', __DIR__ . '/filesystem/lock_abi.c'], __DIR__);
@@ -38,7 +38,7 @@ try {
 	}
 
 	Llvm2_Target::filesystem_stage_flags();
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/filesystem/stage_abi.c'], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 filesystem reservation ABI\n" . $probe->stderr);

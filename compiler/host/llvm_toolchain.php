@@ -37,7 +37,7 @@ final class llvm_toolchain
 		$this->flags = $config->flags;
 		$this->link = $config->link_flags;
 		if ($config->runtime_2 && $config->llvm_executor !== 'threaded') {
-			$this->flags[] = '-march=' . Sdk_Target::descriptor()['cpu'];
+			array_push($this->flags, ...Sdk_Target::driver_flags());
 		}
 		if ($gc_sections) $this->link[] = '-Wl,--gc-sections';
 		$linker = null;
@@ -57,7 +57,8 @@ final class llvm_toolchain
 			$this->link[$i] = '--ld-path=' . $linker;
 		}
 		if ($linker === null) {
-			$linker = Native_Build::executable('ld');
+			$linker = Native_Build::executable($config->runtime_2 && !Sdk_Target::native()
+				? Sdk_Target::descriptor()['cross']['linker'] : 'ld');
 			$this->link[] = '--ld-path=' . $linker;
 		}
 		$this->link_files[] = $linker;

@@ -57,7 +57,7 @@ final class Llvm2_Target
 	{
 		static $facts;
 		$facts ??= json_decode(self::target_bytes(), true, flags: JSON_THROW_ON_ERROR);
-		if ((self::$embedded_target === null && !Sdk_Target::native())
+		if ((self::$embedded_target === null && !Sdk_Target::buildable())
 			|| ($path !== null && json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR) !== $facts)) {
 			throw new \RuntimeException('Incompatible runtime_2 target facts');
 		}

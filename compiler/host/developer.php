@@ -88,6 +88,9 @@ HELP;
 				self::starter($path);
 				return 0;
 			}
+			if ($runtime_2 && $exec && !Sdk_Target::native()) {
+				throw new \RuntimeException('Cannot execute a foreign SDK target. Use scpp build and run the product on its target.');
+			}
 			if ($missing_sdk !== null && $command !== 'clean') throw new \RuntimeException($missing_sdk);
 			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1), $runtime_2);
 		}
@@ -108,13 +111,13 @@ HELP;
 		}
 		echo $target['id'], " ", $target['triple'], "\n";
 		if (!$doctor) return 0;
-		if (!Sdk_Target::native()) throw new \RuntimeException('SDK target does not match the execution host');
+		if (!Sdk_Target::buildable()) throw new \RuntimeException('SDK target has no toolchain for this host');
 		require_once dirname(__DIR__) . '/boot.php';
 		require_once __DIR__ . '/native_build.php';
 		$clang = Native_Build::executable('clang');
-		$probe = Native_Build::execute([$clang, '-dumpmachine'], getcwd());
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(), '-dumpmachine'], getcwd());
 		if ($probe->exit_code !== 0 || trim($probe->stdout) !== $target['triple']) {
-			throw new \RuntimeException('Clang default target does not match the SDK');
+			throw new \RuntimeException('Clang target does not match the SDK');
 		}
 		echo 'PHP ', PHP_VERSION, "\nClang ", $clang, "\nTarget catalog verified\n";
 		return 0;

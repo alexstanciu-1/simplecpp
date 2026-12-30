@@ -84,6 +84,34 @@ final class Sdk_Target
 		return $row;
 	}
 
+	/** A cross toolchain may build a product even when this host cannot execute it. */
+	public static function buildable(): bool
+	{
+		if (self::native()) return true;
+		$cross = self::descriptor()['cross'] ?? null;
+		return ($cross['family'] ?? null) === PHP_OS_FAMILY && is_array($cross['machines'] ?? null)
+			&& in_array(php_uname('m'), $cross['machines'], true);
+	}
+
+	/** @return list<string> Trusted driver inputs shared by native objects, archives and links. */
+	public static function driver_flags(bool $headers = false): array
+	{
+		$target = self::descriptor();
+		$flags = ['-march=' . $target['cpu']];
+		if (self::native()) return $flags;
+		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');
+		$cross = $target['cross'];
+		foreach (['sysroot', 'gcc_toolchain', 'headers'] as $name) {
+			if (!is_string($cross[$name] ?? null) || !str_starts_with($cross[$name], '/') || !is_dir($cross[$name])) {
+				throw new \RuntimeException("Missing SDK cross toolchain directory for $name");
+			}
+		}
+		array_push($flags, '--target=' . $target['triple'], '--sysroot=' . $cross['sysroot'],
+			'--gcc-toolchain=' . $cross['gcc_toolchain']);
+		if ($headers) array_push($flags, '-nostdlibinc', '-isystem', $cross['headers']);
+		return $flags;
+	}
+
 	public static function native(): bool
 	{
 		$host = self::descriptor()['host'];
