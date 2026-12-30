@@ -129,6 +129,7 @@ final class Llvm_Coff
 			if (!is_dir($path)) throw new \RuntimeException("Missing Windows C headers at $path");
 			array_push($flags, '-isystem', $path);
 		}
+		if (is_dir("$kit/winrt")) array_push($flags, '-isystem', "$kit/winrt");
 		return $flags;
 	}
 
