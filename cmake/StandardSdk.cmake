@@ -51,4 +51,4 @@ add_custom_command(
   VERBATIM)
 add_custom_target(scpp_runtime2_sdk DEPENDS "${runtime2_sdk}/current/scpp")
 add_custom_target(scpp_sdk ALL)
-add_dependencies(scpp_sdk scpp_standard_sdk)
+add_dependencies(scpp_sdk scpp_runtime2_sdk)
