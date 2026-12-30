@@ -71,6 +71,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 
 ## Decisions and evidence still needed
 
+- [ ] **Beta priority 1** — Agree on the host and native target matrix, qualify WSL2 separately, and record the Core and Wide scope and test evidence for each approved platform. [Beta priorities](README.md#beta-priorities)
 - [ ] Publish exact flavor, module and target rows. Keep offline checks separate from live service claims.
 - [ ] Qualify retained frontend private artifacts without weakening SDK isolation. Resolve or explicitly restrict both mysqli variadic packs.
 - [ ] Classify raw native sources, model exports and the C++-only legacy `program` command.

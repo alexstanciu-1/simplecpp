@@ -26,6 +26,27 @@ These are release targets. The default preset publishes the authored SDK. The R0
 12. Investigate pathological scaling immediately. Schedule broad tuning after Alpha.
 13. Preserve and integrate the reviewed pre-switch checkpoint through the [release procedure](../../git_workflow_release_procedure.md) before changing defaults. Keep the provider and backend switches separately reversible.
 
+## Beta priorities
+
+1. **Multi-platform support.** Define the compiler host, native output target,
+   architecture and Core/Wide profiles for each proposed platform. Start by
+   qualifying the published Linux SDK on WSL2, then assess Linux ARM64, native
+   Windows and macOS. Review the Beta target list before committing to a port.
+2. **Applications (R06).** Qualify a representative portfolio against the
+   installed packages, with independent output checks and separate service
+   prerequisites.
+3. **Performance (R07).** Establish budgets from matched Alpha measurements on
+   dev002, including incremental builds and scalability.
+4. **Distribution (R08).** Qualify clean installation and upgrades on each
+   approved platform, then review dependency manifests, notices, checksums and
+   release automation.
+
+The published Alpha baseline is Linux x86-64. WSL2 development and staging
+provide preliminary evidence for the Linux build. The WSL2 installation and
+runtime profile needs its own qualification. Each proposed native target needs
+matching ABI and toolchain evidence, its own SDK execution checks, and an
+explicit Core/Wide scope.
+
 ## Completed foundations
 
 - [K-A](../boxed_values/ka_results.md), [K-B](../boxed_values/kb_results.md) and [K-C](../boxed_values/kc_results.md) qualified boxed storage, runtime kinds and shared lowering through the post-K revision `cbf347e51`. Boxed generic use remains limited to Element.
@@ -133,7 +154,7 @@ Freeze the supported scope, reconcile integration lines, create a reviewed relea
 
 ## Scope held for later
 
-Keep self-hosting for [v0.3](../v03_bootstrap_implementation_plan.md). Defer automatic constraint inference, general monomorphization, automatic borrowing, a general optimization scanner, arbitrary immovable source values and full uint64 arithmetic until independently approved. Broad platform expansion, full flavor parity, a UI framework, a full IDE, a tracing GC and a custom machine-code backend are outside this release. Importing C++ templates and rewriting every native helper are unnecessary for the distribution.
+Keep self-hosting for [v0.3](../v03_bootstrap_implementation_plan.md). Defer automatic constraint inference, general monomorphization, automatic borrowing, a general optimization scanner, arbitrary immovable source values and full uint64 arithmetic until independently approved. The [Beta platform review](#beta-priorities) defines which additional targets enter qualification. Full flavor parity, a UI framework, a full IDE, a tracing GC and a custom machine-code backend are outside this release. Importing C++ templates and rewriting every native helper are unnecessary for the distribution.
 
 ## Planning granularity
 
