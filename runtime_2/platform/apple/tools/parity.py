@@ -14,14 +14,10 @@ PROFILE = '''(version 1)
 (allow default)
 (deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))
 (deny network-outbound (remote ip "*:*"))'''
-CASES = (
-    'numeric.numbers', 'datetime.clock', 'filesystem.files', 'json.json', 'io.stream', 'io.csv',
-    'regex.regex', 'regex.callback_order', 'process.process', 'process.callbacks', 'process.channel',
-    'ui.ui', 'webview.webview', 'webview.attach', 'curl.curl', 'curl.headers', 'fcgi.live', 'mysqli.live',
-)
+EXTRA = ('webview.attach', 'fcgi.live', 'mysqli.live')
 
 
-def project(folder, module, case):
+def project(sdk, folder, module, case):
     app = folder / 'app'
     if case == 'live':
         shutil.copytree(TESTS / 'fixtures/lowered_ir' / (module + '_module'), app,
@@ -43,6 +39,14 @@ def project(folder, module, case):
     if module == 'process':
         source = source.replace('/proc/self/cwd', str(folder))
         source = source.replace('/bin/true', '/usr/bin/true')
+    if case == 'fragments':
+        # The shared source embeds the driver's PHP and checkout. Use the private worker pair.
+        source = source.replace(shutil.which('php'), str(sdk / 'host-tools/bin/php'))
+        source = source.replace(str(TESTS.parent / 'host/fragment_worker.php'),
+                                str(sdk / 'compiler/host/fragment_worker.php'))
+        assert str(sdk / 'compiler/host/fragment_worker.php') in source
+    if case == 'sentinels':
+        files.update(independent_modules.mysqli.HELPERS)
     if module == 'curl':
         source = source.replace('file:///proc/self/cwd', folder.as_uri())
         (folder / 'receipt.bin').write_bytes(b'A\0B')
@@ -71,7 +75,7 @@ def exchange(socket, body):
 
 def check(sdk, folder, module, case, mode):
     folder.mkdir()
-    app, expected = project(folder, module, case)
+    app, expected = project(sdk, folder, module, case)
     isolated = ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', 'TZ=UTC', 'HOME=' + str(folder),
                 '/usr/bin/sandbox-exec', '-p', PROFILE]
     flags = ['--release'] if mode == 'release' else []
@@ -86,14 +90,16 @@ def check(sdk, folder, module, case, mode):
         assert (library in links) == (module == owner), links
     # The fixture process is isolated. The separate database and CGI drivers need their host tools.
     binary = folder / 'run'
+    if case == 'fragments':
+        isolated.insert(2, 'MIBS=:')
     binary.write_text('#!/bin/sh\nexec ' + shlex.join([*isolated, str(product)]) + ' "$@"\n')
     binary.chmod(0o700)
-    if module == 'mysqli':
+    if module == 'mysqli' and case == 'live':
         database = folder / 'db'
         database.mkdir()
         with private_database(database, tls=True) as sock:
             check_mysqli(binary, folder, mode, sock)
-    elif module == 'fcgi':
+    elif module == 'fcgi' and case == 'live':
         check_fcgi(binary, folder, exchange=exchange)
     elif module == 'curl' and case == 'curl':
         check_curl(binary, folder, mode)
@@ -107,8 +113,6 @@ if __name__ == '__main__':
     if sys.platform != 'darwin' or not __debug__:
         raise RuntimeError('Expected native macOS Python with assertions')
     source, sdk = (Path(arg).resolve(strict=True) for arg in sys.argv[1:3])
-    selected = sys.argv[3:] or CASES
-    assert set(selected) <= set(CASES)
     TESTS = source / 'compiler/tests'
     FIXTURES = source / 'runtime_2/qualification'
     os.chdir(source)
@@ -117,6 +121,10 @@ if __name__ == '__main__':
     from module_services import check_curl, check_fcgi, check_mysqli
     import independent_modules
     SAMPLES = {(module, name): (text, expected) for module, name, text, expected in independent_modules.cases()}
+    labels = [f'{module}.{case}' for module, case in SAMPLES] + list(EXTRA)
+    selected = sys.argv[3:] or labels
+    assert set(selected) <= set(labels)
+    print(f'{len(selected)} clients per profile, {len(SAMPLES)} independent cases available', flush=True)
     failures = []
     with tempfile.TemporaryDirectory(dir='/tmp', prefix='scpp-wide-') as tmp:
         for mode in ('debug', 'release'):
