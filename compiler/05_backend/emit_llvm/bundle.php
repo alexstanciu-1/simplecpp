@@ -105,6 +105,7 @@ final class Llvm_Bundle
 	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null, ?string $text_archive = null): void
 	{
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
+		foreach ($program->session?->source_services ?? [] as [, , $object]) $links[] = $object;
 		$library_services = $program->session?->library_services ?? [];
 		if ($program->session?->type_availability->has_runtime_form() && !array_any($output->sources,
 			static fn(llvm_source_output $unit): bool => $unit->requirements->uses_runtime_form)) {

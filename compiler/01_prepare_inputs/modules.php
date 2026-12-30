@@ -30,6 +30,8 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
+	/** @var array<string,array{source_unit,native_abi_package,string}> */
+	public private(set) array $source_services = [];
 	/** @var array[]|null Installed physical roles shared across units of the SDK generation. */
 	public private(set) ?array $primitives = null;
 	/** @var array<string,string>|null Qualified resources of the isolated SDK. */
@@ -349,6 +351,38 @@ final class compilation_session
 		$this->runtime_sparse_cursor = $unit;
 	}
 
+	/** Grant only the exact, digest-checked SDK unit its private native declarations. */
+	public function attach_source_services(): void
+	{
+		$root = dirname(__DIR__, 2) . '/runtime_2';
+		foreach (Sdk_Target::descriptor()['source_services'] ?? [] as $name => $row) {
+			$module = $this->modules[$name] ?? null;
+			if (!$module || $module === $this->entry) continue;
+			$directory = $row['directory'] ?? '';
+			$stem = $row['stem'] ?? '';
+			if (!$this->runtime_2 || $this->type_availability->library !== null || $module->sources || $module->dependencies || $module->artifacts
+				|| !is_string($directory) || !preg_match('/^[a-z][a-z0-9_]*$/D', $directory)
+				|| !is_string($stem) || !preg_match('/^[a-z][a-z0-9_]*$/D', $stem)
+				|| $name !== "runtime-$directory" || $module->manifest !== realpath("$root/$directory.module.json")
+				|| $module->root !== realpath($root) || is_link("$root/$directory")) {
+				throw new \RuntimeException('Expected an installed SDK source module');
+			}
+			$base = "$root/$directory/$stem";
+			foreach (['json', 'h', 'phs', 'a'] as $ext) {
+				$file = "$base.$ext";
+				if (!is_file($file) || is_link($file) || hash_file('sha256', $file) !== ($row['files']["$stem.$ext"] ?? null)) {
+					throw new \RuntimeException("Incompatible SDK source service $name.$ext");
+				}
+			}
+			$unit = new source_unit($module, "$directory/$stem.phs", flavor::php, true, $row['files']["$stem.phs"]);
+			$package = native_abi_package::scalar_services("$base.json", "$base.h", "$directory/$stem.phs");
+			$module->sources[$unit->path] = $unit;
+			$this->source_services[$unit->key] = [$unit, $package, "$base.a"];
+			$this->entry->dependencies[$name] = $module;
+			$this->sdk_generation = hash('sha256', $this->sdk_generation . $package->fingerprint . $unit->content_digest);
+		}
+	}
+
 	/** Attach only the selected source object and its verified physical service to an application. */
 	public function attach_sparse_cursor(string $pin, string $digest): void
 	{
@@ -406,6 +440,8 @@ final class compilation_session
 	public function availability_for(source_unit $unit): type_availability
 	{
 		$types = $this->type_availability;
+		$service = $this->source_services[$unit->key] ?? null;
+		if ($service && $service[0] === $unit && $service[1]->allows($unit)) return $types->with_native($service[1]);
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if ($unit === $this->field_value_error) $types = $types->with_field_value_error();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);

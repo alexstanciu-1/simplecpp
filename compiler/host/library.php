@@ -52,6 +52,7 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
+			$session->attach_source_services();
 			if ($sparse instanceof library_package) $session->attach_sparse_archive($sparse);
 			elseif ($sparse !== null) $session->attach_sparse_cursor(...$sparse);
 			if ($session->type_availability->library === null && async_task_binding::cooperative_words()

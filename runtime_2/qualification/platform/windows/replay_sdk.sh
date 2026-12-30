@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Copy a WSL-staged SDK into fresh native storage. Publication never mutates the stage.
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "${2:-}" != --lexical && "${2:-}" != --datetime && "${2:-}" != --process && "${2:-}" != --pcre2-input=* ) || ! -f "$1/compiler/metadata/installed-target.json" ]]; then
-    echo "Usage: bash replay_sdk.sh STAGED_WINDOWS_SDK [--lexical|--datetime|--process|--pcre2-input=PATH]" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "${2:-}" != --lexical && "${2:-}" != --datetime && "${2:-}" != --platform && "${2:-}" != --process && "${2:-}" != --pcre2-input=* ) || ! -f "$1/compiler/metadata/installed-target.json" ]]; then
+    echo "Usage: bash replay_sdk.sh STAGED_WINDOWS_SDK [--lexical|--datetime|--process|--platform|--pcre2-input=PATH]" >&2
     exit 2
 fi
 if [[ "${2:-}" == --pcre2-input=* ]]; then

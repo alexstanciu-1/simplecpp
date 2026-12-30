@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../host/path.php';
+
 /** Verified C signature and source projections. Only the SDK loader creates these bindings. */
 final class native_abi_function extends runtime_function
 {
@@ -46,7 +48,7 @@ final class native_abi_package
 	/** METHODS */
 	public function allows(source_unit $unit): bool
 	{
-		return in_array($unit->path, $this->publication['units'], true) && realpath($unit->disk_path) === $unit->disk_path;
+		return in_array($unit->path, $this->publication['units'], true) && Host_Path::is_canonical($unit->disk_path);
 	}
 
 	public function resolve(string $key): ?native_abi_function
@@ -67,7 +69,7 @@ final class native_abi_package
 	}
 
 	/** Load no-argument signed-word observations from an SDK-owned source package. */
-	public static function scalar_services(string $metadata, string $header): self
+	public static function scalar_services(string $metadata, string $header, ?string $path = null): self
 	{
 		$row = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
 		$namespace = $row['namespace'] ?? '';
@@ -77,6 +79,7 @@ final class native_abi_package
 			|| !preg_match('/^[a-z][a-z0-9_]*$/D', substr($namespace, strlen('scpp\\native\\'))) || !is_array($row['calls'] ?? null) || !$row['calls']) {
 			throw new \RuntimeException('Invalid native observation catalog');
 		}
+		if ($path !== null && basename($path) !== $unit) throw new \RuntimeException('Mismatched native observation unit');
 		$calls = [];
 		foreach ($row['calls'] as $name => $binding) {
 			if (!is_string($name) || !preg_match('/^[a-z][a-z0-9_]*$/D', $name)
@@ -86,7 +89,7 @@ final class native_abi_package
 			$calls[$key] = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>[], 'args'=>[], 'result'=>'i64',
 				'release'=>null, 'read'=>null, 'record'=>null, 'write'=>[], 'output'=>null];
 		}
-		return self::embedded(['units'=>[$unit], 'headers'=>[basename($header)], 'calls'=>$calls], [$metadata, $header]);
+		return self::embedded(['units'=>[$path ?? $unit], 'headers'=>[basename($header)], 'calls'=>$calls], [$metadata, $header]);
 	}
 
 	/** Resolve only installed SDK manifests and check the offline qualification digest. */

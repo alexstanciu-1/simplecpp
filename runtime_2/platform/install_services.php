@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+// Publish the selected source and its private object together, before the SDK is fingerprinted.
+$root = $argv[1];
+$descriptor = "$root/compiler/metadata/installed-target.json";
+$target = json_decode(file_get_contents($descriptor), true, flags: JSON_THROW_ON_ERROR);
+$catalog = "$root/runtime_2/module.json";
+$modules = json_decode(file_get_contents($catalog), true, flags: JSON_THROW_ON_ERROR);
+$directory = "$root/runtime_2/platform";
+$files = [];
+foreach (['observation.json', 'observation.h', 'observation.phs'] as $name) {
+    if (!copy(__DIR__ . "/$name", "$directory/$name")) throw new RuntimeException('Cannot stage platform services');
+    $files[$name] = hash_file('sha256', "$directory/$name");
+}
+$cpu = $target['object']['format'] === 'macho' ? '-mcpu=' : '-march=';
+$object = "$directory/observation.o";
+$job = proc_open(['clang', '--target=' . $target['triple'], $cpu . $target['cpu'], '-ffreestanding',
+    '-x', 'c', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c', '-o', $object, '-'],
+    [['pipe', 'r'], STDOUT, STDERR], $pipes, $directory);
+if (!$job) throw new RuntimeException('Missing platform service compiler');
+fwrite($pipes[0], "#include \"observation.h\"\n");
+fclose($pipes[0]);
+if (proc_close($job) !== 0) throw new RuntimeException('Cannot build platform services');
+$archive = "$directory/observation.a";
+$ar = trim((string)shell_exec('clang -print-prog-name=llvm-ar'));
+$job = proc_open([$ar, 'rcsD', $archive, $object], [['null'], STDOUT, STDERR], $pipes);
+if (!$job || proc_close($job) !== 0 || !unlink($object)) throw new RuntimeException('Cannot archive platform services');
+$files['observation.a'] = hash_file('sha256', $archive);
+$target['source_services']['runtime-platform'] = ['directory'=>'platform', 'stem'=>'observation', 'files'=>$files];
+$modules['modules']['platform'] = 'platform.module.json';
+foreach ([$descriptor=>$target, $catalog=>$modules, "$root/runtime_2/platform.module.json"=>['name'=>'runtime-platform']] as $file=>$row) {
+    $data = json_encode($row, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+    if (file_put_contents($file, $data) !== strlen($data)) throw new RuntimeException('Cannot publish platform service receipt');
+}

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || (!in_array($argv[2], ['--lexical', '--datetime', '--process'], true) && !str_starts_with($argv[2], '--pcre2-input=')))) || !is_file($argv[1])) {
+if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || (!in_array($argv[2], ['--lexical', '--datetime', '--process', '--platform'], true) && !str_starts_with($argv[2], '--pcre2-input=')))) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
@@ -88,6 +88,10 @@ try {
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
+    if (($argv[2] ?? '') === '--platform') {
+        echo invoke(['python.exe', '-B', __DIR__ . '/../check_observation.py', $sdk]);
+        return;
+    }
     if (str_starts_with($argv[2] ?? '', '--pcre2-input=')) {
         echo invoke(['python.exe', '-B', __DIR__ . '/regex_json.py', $sdk, substr($argv[2], strlen('--pcre2-input='))]);
         return;
