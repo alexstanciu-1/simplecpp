@@ -433,7 +433,7 @@ final class Llvm2_Target
 			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, Sdk_Target::descriptor()['object']['machine']],
 		]) throw new \RuntimeException("Incompatible Runtime 2 $label target facts");
 		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $facts['target'],
-			"-print-file-name=$soname"], $directory);
+			...Sdk_Target::driver_flags(), "-print-file-name=$soname"], $directory);
 		$found = trim($result->stdout);
 		$library = $result->exit_code === 0 && str_starts_with($found, '/') ? realpath($found) : false;
 		$header = $library && is_file($library) ? @file_get_contents($library, false, null, 0, 20) : false;
