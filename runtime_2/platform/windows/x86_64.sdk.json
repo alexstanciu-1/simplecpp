@@ -18,6 +18,11 @@
   "cpu": "x86-64-v2",
   "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
   "services": {
+    "wide": {
+      "catalog": "windows/wide.json",
+      "sha256": "9d51cddddec262c901b7bb9717690b55a79fdb3d0d7db78b069e5614d101fe5c",
+      "supplemental": []
+    },
     "json_locale": {
       "catalog": "windows/json_locale.json",
       "sha256": "5daa63356ca36006443828612f4be5cba110cc45753afe066bb3728de7c25a5a",

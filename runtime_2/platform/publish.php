@@ -111,7 +111,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
         $facts += $catalog['targets'][$descriptor['triple']];
         Sdk_Target::service('filesystem', $facts);
-        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers', 'scan', 'stage', 'realpath', 'snapshot'] as $name) {
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers', 'scan', 'stage', 'realpath', 'snapshot', 'rss'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

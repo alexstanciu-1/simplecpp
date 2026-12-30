@@ -94,6 +94,19 @@ try {
         invoke([...$php, "$sdk/publish_$module.php"]);
         echo "$module published\n";
     }
+    check(copy(__DIR__ . '/publish_usage.php', "$sdk/publish_usage.php"), 'Cannot stage RSS qualification');
+    invoke([...$php, "$sdk/publish_usage.php"]);
+    mkdir('usage');
+    file_put_contents('usage/module.json', '{"name":"usage","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["process"]}}}');
+    file_put_contents('usage/main.phs', <<<'PHS'
+$before = memory_get_usage();
+$peak = memory_get_peak_usage(false);
+$payload = str_repeat("x", 16777216);
+$current = memory_get_usage(true);
+$after = memory_get_peak_usage();
+if ($before <= 0 || $peak < $before || $current <= $before || $after < $current || $after <= $peak) { return 1; }
+echo strlen($payload);
+PHS);
     mkdir('decimal');
     file_put_contents('decimal/module.json', '{"name":"decimal","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["json"]}}}');
     file_put_contents('decimal/main.phs', <<<'PHS'
@@ -114,6 +127,8 @@ PHS);
         'Cannot stage worker case');
     file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'usage', ...$flags]) === '16777216', "Wrong $profile working set");
+        echo "$profile passed process memory observations\n";
         check(invoke([...$scpp, 'run', 'decimal', ...$flags]) === '[1.25,-25]', 'Decimal round trip failed');
         $timer = trim(invoke([...$scpp, 'build', 'timers', ...$flags]));
         check(invoke([$timer, 'short']) === 'OIJMP2', "Wrong $profile timer order");

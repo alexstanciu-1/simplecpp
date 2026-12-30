@@ -496,7 +496,7 @@ final class type_availability
 	}
 
 	/** Grant RSS measurement and shell capture only to the trusted process publisher. */
-	public function bind_runtime_process_engine(): void
+	public function bind_runtime_process_engine(bool $usage_only = false): void
 	{
 		if ($this->library !== 'runtime-process' || $this->runtime_process_engine) {
 			throw new \LogicException('Expected an unbound private Runtime 2 process publisher');
@@ -510,6 +510,12 @@ final class type_availability
 				$word, 'process.peak_rss_kib', '', service_name: 'process-peak-rss'),
 			'func:process_current_rss_pages' => new runtime_function('process_current_rss_pages', [$word],
 				$word, 'process.current_rss_pages', '', reference_mask: 1, service_name: 'process-current-rss'),
+		];
+		if ($usage_only) {
+			$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-rss');
+			return;
+		}
+		$this->runtime_process_engine += [
 			'func:process_pipe_open' => new runtime_function('process_pipe_open', [$text],
 				$word, 'process.pipe_open', '', const_reference_mask: 1, synchronous_reader: true, service_name: $shell),
 			'func:process_pipe_read' => new runtime_function('process_pipe_read', [$word],
