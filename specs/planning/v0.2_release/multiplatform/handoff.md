@@ -438,3 +438,33 @@ with text published. The relocated 109 checks, provider removal, mismatched
 fields, failed partial writes, hidden service, rollback, restored publication
 and catalog recovery passed. Windows 11 build 26300 passed the installed
 Debug and Release datetime and numeric replay on 2947d366 as well.
+
+## Common sampler, file errors and selector portability
+
+8693ddd5 retires the remaining emitted realtime reader. UTC, clock, date
+and strtotime independently compile the private sample.phs unit. The four
+publishers rejected a 24-byte declaration in place of the qualified 16-byte
+record. A sibling source unit could not import the private reader. The
+clock and microtime checks, calendar catalog including all four allocation
+failures, PHP date, dt_format_now and strtotime passed on WSL2. The Windows
+datetime replay passed in both profiles. See [Linux Core](https://github.com/alexstanciu-1/simplecpp/actions/runs/52769902066),
+[Wide](https://github.com/alexstanciu-1/simplecpp/actions/runs/52769902148)
+and [cross execution](https://github.com/alexstanciu-1/simplecpp/actions/runs/52769901982).
+
+09964852 and 2d4f46a9 integrate the [offline Wide target replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763121765).
+The native x64 consumer and native ARM64 execution matched. See
+[Linux](linux.md) for the emulated producer and exact digest boundary.
+
+fe88b646 preserves the native error on file pin and lock operations.
+WSL2 Debug and Release replayed detached filesystem_lock and filesystem_pin,
+including injected stat, acquire, unlock, close and partial-read failures.
+The Windows platform replay held an exclusive byte lock while an alias read
+the pinned file. The failed read kept its previous destination and reported
+Win32 33. A fresh read succeeded after unlock. Missing pins and try-lock
+contention retained their ordinary outcomes.
+
+20d09927 and fa4556bd integrate the projection archive checks and
+host-specific generator publication. On WSL2 the three target object
+formats passed projection_archive.py. After configuring the default
+preset, build scpp_standard_sdk and scpp_layout_facts for the focused
+compiler_project_generator CTest. It passed twice in isolation.

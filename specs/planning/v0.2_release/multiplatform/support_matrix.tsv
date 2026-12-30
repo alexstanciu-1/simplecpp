@@ -51,3 +51,12 @@ windows11-x86_64	native	private Core and Wide host pack	relocated offline client
 wsl2-x86_64	native	clock record output	109 conversion and failure checks, record mismatch, staged write rollback, microtime and catalog recovery	2947d366
 windows11-x86_64	native	typed microtime	Debug and Release installed calendar, clock and datetime callers	5f2a0ba5 Windows build 26300
 windows11-x86_64	native	typed clock provider	installed datetime and numeric replay passed in Debug and Release	2947d366 Windows build 26300
+linux-x86_64	linux-arm64	optional Wide offline target	native x64 consumer installed prebuilt target, rejected incomplete receipt, rolled back, ARM64 ran matching builds	20c62094 CI 52763121765
+linux-x86_64	native	shared clock sampler	Core and Wide passed	8693ddd5 CI 52769902066 and 52769902148
+linux-arm64	native	shared clock sampler	Core and Wide passed	8693ddd5 CI 52769902066 and 52769902148
+linux-x86_64	linux-arm64	shared clock sampler	cross build and native execution passed	8693ddd5 CI 52769901982
+wsl2-x86_64	native	shared clock sampler	independent publishers, single sample, malformed ABI, scoped SDK access, catalog rollback, clock, date, local now and strtotime passed	8693ddd5
+windows11-x86_64	native	shared clock sampler	Debug and Release calendar, clock, local time, date and strtotime passed	8693ddd5 Windows build 26300
+wsl2-x86_64	native	typed file failures	EACCES stat and acquisition, EIO unlock, close and pin read, owner cleanup and retry	fe88b646 both modes
+windows11-x86_64	native	typed file failures	lock open, contention, locked byte read retained Win32 33, retry after unlock	fe88b646 Windows build 26300 both modes
+wsl2-x86_64	native	project generator	focused CTest passed twice with the standard SDK	fa4556bd
