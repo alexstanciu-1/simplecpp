@@ -15,6 +15,7 @@ ROOT = HERE.parents[3]
 TOOLS = ROOT / 'runtime_2/platform/windows/tools'
 sys.path.insert(0, str(TOOLS))
 from inventory import check, digest, read
+from guest import frozen_libraries
 
 
 def native(notices):
@@ -35,7 +36,8 @@ def native(notices):
             raise FileNotFoundError(name)
     shell = shutil.which('powershell.exe')
     subprocess.run([shell, '-NoProfile', '-NonInteractive', '-Command',
-                    "$ErrorActionPreference = 'Stop'; [void][scriptblock]::Create((Get-Content -Raw -LiteralPath 'standalone.ps1'))"],
+                    "$ErrorActionPreference = 'Stop'; foreach ($file in 'standalone.ps1','clean_consumer.ps1','host_loader.ps1') "
+                    "{ [void][scriptblock]::Create((Get-Content -Raw -LiteralPath $file)) }"],
                    cwd=HERE, check=True)
     os.chdir(ROOT)
     tests = ROOT / 'compiler/tests'
@@ -84,6 +86,9 @@ def replay(args):
     if not __debug__:
         raise RuntimeError('Expected WSL Python with assertions')
     private_inputs(args.wide, args.upstream)
+    directories = (args.vc, args.kit / 'ucrt/x64', args.kit / 'um/x64')
+    for profile in ('core', 'wide'):
+        frozen_libraries(profile, *directories)
     python = [args.python, '-B', '-X', 'utf8']
     host = json.loads(subprocess.check_output([*python, win(Path(__file__)), win(args.notices)]))
     print('Windows build', host['windows'], 'verified host pins and', len(host['labels']), 'independent cases')
@@ -121,6 +126,8 @@ def replay(args):
             sdk = work / 'retired'
             print(profile, 'manifest SHA-256', digest(sdk / 'host-tools/manifest.json'))
             subprocess.run([sys.executable, '-B', HERE / 'provenance.py', sdk, '--upstream', args.upstream], check=True)
+            test('guest.py', win(sdk), *map(win, directories), 'guest', '--frozen', '--replay')
+            test('link_inputs.py', 'guest')
             if wide:
                 test('provider_isolation.py', win(sdk))
                 for mode, flags in [('debug', []), ('release', ['--release'])]:
@@ -143,7 +150,7 @@ if __name__ == '__main__':
         native(Path(sys.argv[1]))
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        for option in ('python', 'wide', 'notices', 'upstream'):
+        for option in ('python', 'wide', 'notices', 'upstream', 'vc', 'kit'):
             parser.add_argument('--' + option, type=lambda s: Path(s).resolve(strict=True), required=True)
         parser.add_argument('--smoke', action='store_true')
         replay(parser.parse_args())

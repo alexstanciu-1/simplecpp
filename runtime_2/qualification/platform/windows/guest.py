@@ -18,6 +18,25 @@ def digest(path):
         return file_digest(stream, 'sha256').hexdigest()
 
 
+def frozen_libraries(profile, vc, ucrt, um):
+    """Match the reviewed trial bytes even if a different toolset is discoverable."""
+    record = json.loads(Path(__file__).with_name('guest-pins.json').read_bytes())
+    if record['format'] != 'scpp-windows-consumer-libraries-v1' or profile not in ('core', 'wide'):
+        raise ValueError('Unexpected guest library receipt')
+    pins = {}
+    for group, directory in [('vc', vc), ('ucrt', ucrt), ('um', um)]:
+        for name, pin in record['files'][group].items():
+            if group == 'um' and profile == 'core' and name not in ('kernel32.lib', 'uuid.lib'):
+                continue
+            if name in pins or digest(directory / name) != pin:
+                raise ValueError(f'Unexpected frozen {group} library {name}')
+            pins[name] = pin
+    if len(pins) != (20 if profile == 'wide' else 6):
+        raise ValueError('Incomplete frozen Windows library set')
+    print(profile, len(pins), 'library pins matched MSVC', record['msvc'], 'Kit', record['kit'], flush=True)
+    return pins
+
+
 def command(guest, without_browser):
     # Both replays use the same local script and leave machine policy unchanged.
     script = "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd 'clean_consumer.ps1')))) -Kit $pwd"
@@ -44,7 +63,7 @@ def replay(destination, without_browser):
         lock.chmod(0o666)
 
 
-def prepare(sdk, vc, ucrt, um, destination, without_browser):
+def prepare(sdk, vc, ucrt, um, destination, without_browser, frozen=False):
     if destination.exists() or destination.is_relative_to(sdk):
         raise ValueError('Expected a new private trial directory outside the pack')
     receipt = sdk / 'host-tools/manifest.json'
@@ -72,6 +91,8 @@ def prepare(sdk, vc, ucrt, um, destination, without_browser):
             shutil.copyfile(directory / name, libs / name)
             if digest(libs / name) != pins[name]:
                 raise ValueError(f'Changed library {name}')
+        if frozen and pins != frozen_libraries(manifest['profile'], libs, libs, libs):
+            raise ValueError('Pack and frozen library lists differ')
         shutil.copytree(sdk, inputs / 'SDK')
         shutil.copyfile(Path(__file__).with_name('clean_consumer.ps1'), inputs / 'clean_consumer.ps1')
         record = dict(format='scpp-private-consumer-v1', profile=manifest['profile'],
@@ -99,10 +120,11 @@ if __name__ == '__main__':
     parser.add_argument('ucrt', type=Path)
     parser.add_argument('um', type=Path)
     parser.add_argument('destination', type=Path)
+    parser.add_argument('--frozen', action='store_true', help='Require the reviewed MSVC and Kit library hashes')
     parser.add_argument('--without-browser', action='store_true', help='Expect no WebView2 runtime')
     parser.add_argument('--replay', action='store_true', help='Also replay locally with an isolated process environment')
     args = parser.parse_args()
     prepare(args.sdk.resolve(), args.vc.resolve(), args.ucrt.resolve(), args.um.resolve(), args.destination.resolve(),
             args.without_browser)
     if args.replay:
-        replay(args.destination.resolve(), args.without_browser)
+        replay(args.destination.resolve(), args.without_browser, args.frozen)

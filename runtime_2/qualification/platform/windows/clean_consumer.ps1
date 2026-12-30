@@ -22,6 +22,16 @@ if ($Kit) {
 }
 $tools = @('php.exe','clang.exe','lld-link.exe','llvm-ar.exe','ninja.exe','vswhere.exe','cl.exe','link.exe','rc.exe','python.exe')
 if ($RequireCleanGuest) {
+    if (![Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
+        throw 'Expected native x64 Windows PowerShell'
+    }
+    $os = Get-CimInstance -ClassName Win32_OperatingSystem
+    if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) {
+        throw 'Expected a Windows 11 desktop guest'
+    }
+    $vcRuntime = Test-Path -LiteralPath "$env:SystemRoot\System32\vcruntime140.dll"
+    "Guest $($os.Caption) $($os.Version), Windows PowerShell $($PSVersionTable.PSVersion), system VC runtime present=$vcRuntime"
+
     if ((Test-Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe") -or
         (Test-Path "${env:ProgramFiles(x86)}\Windows Kits\10\Lib") -or $env:LIB -or $env:INCLUDE) {
         throw 'Expected a guest without a developer installation'
