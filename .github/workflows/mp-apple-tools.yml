@@ -1,0 +1,80 @@
+name: Apple packaged tools
+on:
+  push:
+    branches: [codex/v02-platform-apple]
+    paths:
+      - '.github/workflows/mp-apple-tools.yml'
+      - 'runtime_2/platform/apple/tools/**'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: apple
+          sparse-checkout: |
+            runtime_2/platform/apple/tools
+            runtime_2/qualification/platform/apple
+            runtime_2/qualification/mobile/iphone
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: joined
+          ref: 20d0992731ac2ad778f4a113a77888da76630941
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Produce and move the native ARM64 SDK
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for formula in fcgi mariadb-connector-c coreutils ninja; do
+            if ! brew list --versions "$formula" >/dev/null; then
+              brew install --force-bottle "$formula"
+            fi
+          done
+          export SCPP_TIDY_NOTICE="$RUNNER_TEMP/tidy-license.md"
+          curl --retry 3 --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/htacg/tidy-html5/5.8.0/README/LICENSE.md -o "$SCPP_TIDY_NOTICE"
+          bash apple/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
+            2>&1 | tee "$RUNNER_TEMP/package.log"
+      - name: Restore and link detached iPhone packages
+        run: |
+          set -euo pipefail
+          bash apple/runtime_2/qualification/mobile/iphone/package.sh joined "$RUNNER_TEMP/package/retired" "$RUNNER_TEMP/phone" \
+            2>&1 | tee "$RUNNER_TEMP/phone.log"
+      - name: Verify the installed selector and detached ARM64 archive
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/package/retired"
+          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/package/home" "$(command -v python3)" -B \
+            apple/runtime_2/platform/apple/tools/selector_test.py joined "$sdk" "$RUNNER_TEMP/selector" \
+            2>&1 | tee "$RUNNER_TEMP/selector.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-package-receipts
+          path: |
+            ${{ runner.temp }}/package.log
+            ${{ runner.temp }}/package/*.txt
+            ${{ runner.temp }}/package/*.json
+            ${{ runner.temp }}/package/*.sha256
+            ${{ runner.temp }}/phone.log
+            ${{ runner.temp }}/phone/restored/moved pair/*.json
+            ${{ runner.temp }}/phone/restored/moved pair/*.sha256
+            ${{ runner.temp }}/phone/device/device.json
+            ${{ runner.temp }}/phone/ios-smoke/reports/*.json
+            ${{ runner.temp }}/selector.log
