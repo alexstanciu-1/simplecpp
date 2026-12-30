@@ -87,6 +87,7 @@ mkdir -p "$work/payload/lib/x86_64"
 lib="$work/payload/lib/x86_64/libscpp_mobile_smoke.so"
 apk="$work/mobile-smoke.apk"
 printf 'Building APK; log: %s\n' "$work/build.log"
+trap 'tail -n 40 "$work/build.log" >&2' ERR
 {
     "$clang" --version
     sha256sum "$archive"
@@ -117,7 +118,7 @@ printf 'Building APK; log: %s\n' "$work/build.log"
     (cd "$work/payload" && zip -q "$work/unsigned.apk" classes.dex lib/x86_64/libscpp_mobile_smoke.so)
     "$build_tools/zipalign" -f 4 "$work/unsigned.apk" "$work/aligned.apk"
     keytool -genkeypair -keystore "$work/debug.keystore" -storepass android -keypass android \
-        -alias scpp-smoke -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Simple C++ Android smoke'
+        -alias scpp-smoke -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=SimpleCpp Android smoke'
     "$build_tools/apksigner" sign --ks "$work/debug.keystore" --ks-pass pass:android --key-pass pass:android \
         --out "$apk" "$work/aligned.apk"
     "$build_tools/apksigner" verify "$apk"
@@ -134,6 +135,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
 PY
     sha256sum "$lib" "$apk"
 } > "$work/build.log" 2>&1
+trap - ERR
 
 export ANDROID_AVD_HOME="$work/avd"
 mkdir -- "$ANDROID_AVD_HOME"
