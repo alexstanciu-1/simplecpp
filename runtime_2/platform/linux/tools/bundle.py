@@ -42,6 +42,28 @@ def libraries(path):
             yield match[1] or source.name, source
 
 
+def link_inputs(files, multiarch):
+    # Clang discovers this directory beside its own executable on both Ubuntu hosts.
+    relative = Path("lib/gcc") / multiarch / "13"
+    for name in ("crtbegin.o", "crtbeginS.o", "crtendS.o", "libgcc.a", "libgcc_s.so"):
+        files[str(relative / name)] = Path("/usr") / relative / name
+    for name in ("Scrt1.o", "crti.o", "crtn.o", "libc_nonshared.a", "libpthread.a", "libc.so"):
+        files[str(relative / name)] = Path("/usr/lib") / multiarch / name
+
+
+def wide_libraries(sdk, multiarch):
+    # Use the same versioned ELF names as the compiler, without development symlinks.
+    names = {}
+    for file in sorted((sdk / "compiler/metadata").glob("*.json")):
+        service = json.loads(file.read_text())
+        if not isinstance(service, dict) or "soname" not in service:
+            continue
+        name = service["soname"]
+        path = Path("/usr/lib") / multiarch / name
+        names[name] = {"package": package(path), "sha256": digest(path), "observed": str(path.resolve(strict=True))}
+    return names
+
+
 def bundle(sdk, root):
     php = Path("/usr/bin/php8.5")
     extensions = Path(run(php, "-n", "-r", 'echo ini_get("extension_dir");'))
@@ -66,20 +88,36 @@ def bundle(sdk, root):
                 data["external"][soname] = {"observed": str(source), "sha256": digest(source),
                                             "package": package(registered)}
         data["links"][target] = dependencies
+    multiarch = platform.machine() + "-linux-gnu"
+    link_inputs(files, multiarch)
+    wide = "webview" in json.loads((sdk / "runtime_2/module.json").read_text())["modules"]
+    data["profile"] = "wide" if wide else "core"
+    data["application_libraries"] = wide_libraries(sdk, multiarch) if wide else {}
     for target, path in files.items():
         source = path.resolve(strict=True)
         owner = package(source)
         name = owner["name"]
         data["packages"][name] = owner
         destination = root / target
-        destination.parent.mkdir(exist_ok=True)
-        shutil.copy(source, destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if source.name == "libc.so":
+            # Use LLD's exact-file search for the adjacent static archive, retaining
+            # the distribution script's native loader and libc.so.6 paths.
+            original = source.read_text()
+            binding = f"/usr/lib/{multiarch}/libc_nonshared.a"
+            if original.count(binding) != 1:
+                raise SystemExit("Unrecognized Ubuntu libc linker script")
+            destination.write_text(original.replace(binding, "-l:libc_nonshared.a"))
+            data["libc_linker_script"] = {"original_sha256": digest(source), "binding": "-l:libc_nonshared.a"}
+        else:
+            shutil.copy(source, destination)
         data["bundled"][target] = {"origin": str(source), "package": name, "sha256": digest(destination)}
     notices = root / "notices"
     notices.mkdir()
     for name in sorted(data["packages"]):
         shutil.copyfile(Path("/usr/share/doc") / name / "copyright", notices / f"{name}.copyright")
-    for license_name in ("Apache-2.0", "LGPL", "LGPL-2", "LGPL-2.1"):
+    for license_name in ("Apache-2.0", "LGPL", "LGPL-2", "LGPL-2.1", "GPL", "GPL-2", "GPL-3",
+                         "Artistic", "GFDL-1.2", "GFDL-1.3"):
         shutil.copyfile(Path("/usr/share/common-licenses") / license_name, notices / license_name)
     data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
                        "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
@@ -89,8 +127,9 @@ def bundle(sdk, root):
                                  "-r", "echo json_encode([PHP_VERSION,get_loaded_extensions()]);"))
     if not data["php"][0].startswith("8.5.") or "ctype" not in data["php"][1]:
         raise SystemExit("Expected PHP 8.5 CLI and ctype")
-    data["prerequisites"] = sorted({"libc6-dev", "libgcc-13-dev", "libc-bin", "coreutils", "diffutils", "tzdata", "bash", "dash"} |
-                                   {row["package"]["name"] for row in data["external"].values()})
+    data["prerequisites"] = sorted({"libc-bin", "coreutils", "diffutils", "tzdata", "bash", "dash"} |
+                                   {row["package"]["name"] for row in data["external"].values()} |
+                                   {row["package"]["name"] for row in data["application_libraries"].values()})
     shutil.copyfile(Path(__file__).with_name("launcher.php"), root / "launcher.php")
     wrapper = Path(__file__).with_name("scpp")
     data["entry_points"] = {"scpp": digest(wrapper), "scpp-selector": digest(wrapper),
