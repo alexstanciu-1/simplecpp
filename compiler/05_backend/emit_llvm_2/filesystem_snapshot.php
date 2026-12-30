@@ -184,7 +184,10 @@ IR;
 		$inode = $layout['inode_offset'];
 		$identity_align = $layout['identity_alignment'];
 		$mode = $layout['mode_offset'];
-		$mode_align = $layout['mode_bytes'];
+		$load_mode = self::filesystem_stat_field('%mode', '%mode.addr', $layout['mode_bytes'], 32);
+		$device_bytes = $layout['device_bytes'] ?? 8;
+		$original_device = self::filesystem_stat_field('%original.device', '%original.device.addr', $device_bytes, 64);
+		$observed_device = self::filesystem_stat_field('%observed.device', '%observed.device.addr', $device_bytes, 64);
 		$size = $layout['size_offset'];
 		$mtime = $layout['mtime_seconds_offset'];
 		$word_align = $layout['word_alignment'];
@@ -194,7 +197,7 @@ IR;
 define internal i1 @filesystem.snapshot.match(ptr %observed, i64 %mtime, i64 %size) {
 entry:
   %mode.addr = getelementptr inbounds i8, ptr %observed, i64 $mode
-  %mode = load i32, ptr %mode.addr, align $mode_align
+  $load_mode
   %type = and i32 %mode, $mask
   %regular = icmp eq i32 %type, $regular
   %size.addr = getelementptr inbounds i8, ptr %observed, i64 $size
@@ -212,9 +215,9 @@ define internal i1 @filesystem.snapshot.same(ptr %original, ptr %observed, i64 %
 entry:
   %metadata.matches = call i1 @filesystem.snapshot.match(ptr %observed, i64 %mtime, i64 %size)
   %original.device.addr = getelementptr inbounds i8, ptr %original, i64 $device
-  %original.device = load i64, ptr %original.device.addr, align $identity_align
+  $original_device
   %observed.device.addr = getelementptr inbounds i8, ptr %observed, i64 $device
-  %observed.device = load i64, ptr %observed.device.addr, align $identity_align
+  $observed_device
   %device.matches = icmp eq i64 %original.device, %observed.device
   %original.inode.addr = getelementptr inbounds i8, ptr %original, i64 $inode
   %original.inode = load i64, ptr %original.inode.addr, align $identity_align

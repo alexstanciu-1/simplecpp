@@ -116,6 +116,8 @@ trait Llvm2_Filesystem_Pin
 			$input = "i32 $id.fd";
 		}
 		$label = substr($id, 1);
+		$load_device = self::filesystem_stat_field("$id.device", "$id.device.ptr", $facts['device_bytes'] ?? 8, 64);
+		$load_mode = self::filesystem_stat_field("$id.mode", "$id.mode.ptr", $facts['mode_bytes'], 32);
 		return $text . <<<IR
   $id.stat = alloca [{$facts['stat_bytes']} x i8], align {$facts['stat_alignment']}
   $id.result = call $host($input, ptr $id.stat)
@@ -125,9 +127,9 @@ $label.valid:
   $id.device.ptr = getelementptr inbounds i8, ptr $id.stat, i64 {$facts['device_offset']}
   $id.inode.ptr = getelementptr inbounds i8, ptr $id.stat, i64 {$facts['inode_offset']}
   $id.mode.ptr = getelementptr inbounds i8, ptr $id.stat, i64 {$facts['mode_offset']}
-  $id.device = load i64, ptr $id.device.ptr, align 8
+  $load_device
   $id.inode = load i64, ptr $id.inode.ptr, align 8
-  $id.mode = load i32, ptr $id.mode.ptr, align 4
+  $load_mode
   $id.type = and i32 $id.mode, {$facts['type_mask']}
   $id.regular = icmp eq i32 $id.type, {$facts['regular']}
   $id.word = zext i1 $id.regular to i64
@@ -206,9 +208,16 @@ IR;
 		} else {
 			$host = $this->external('pin_strerror', $external);
 			$strlen = $this->external('pin_strlen', $external);
-			$text .= "  $id.buffer = alloca [256 x i8], align 8\n"
-				. "  $id.data = call $host(i32 $id.arg, ptr $id.buffer, i64 256)\n"
-				. "  $id.count = call $strlen(ptr $id.data)\n";
+			$text .= "  $id.buffer = alloca [256 x i8], align 8\n";
+			if ($external['pin_strerror'][1] === 'i32') {
+				$fallback = $this->literal('Unknown error');
+				$text .= "  $id.status = call $host(i32 $id.arg, ptr $id.buffer, i64 256)\n"
+					. "  $id.success = icmp eq i32 $id.status, 0\n"
+					. "  $id.data = select i1 $id.success, ptr $id.buffer, ptr $fallback\n";
+			} else {
+				$text .= "  $id.data = call $host(i32 $id.arg, ptr $id.buffer, i64 256)\n";
+			}
+			$text .= "  $id.count = call $strlen(ptr $id.data)\n";
 		}
 		return "define internal i64 @filesystem.pin_$role($parameters) {\nentry:\n" . $text . <<<IR
   $id.used = add nuw i64 $id.count, 1
