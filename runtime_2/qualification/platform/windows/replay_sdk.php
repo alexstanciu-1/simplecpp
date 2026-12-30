@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || (!in_array($argv[2], ['--lexical', '--datetime', '--process', '--platform'], true) && !str_starts_with($argv[2], '--pcre2-input=')))) || !is_file($argv[1])) {
+$option = $argv[2] ?? '';
+$known = in_array($option, ['--lexical', '--datetime', '--process', '--platform'], true)
+    || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=');
+if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || !$known)) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
@@ -92,7 +95,11 @@ try {
         echo invoke(['python.exe', '-B', __DIR__ . '/../check_observation.py', $sdk]);
         return;
     }
-    if (str_starts_with($argv[2] ?? '', '--pcre2-input=')) {
+    if (str_starts_with($option, '--curl-input=')) {
+        echo invoke(['python.exe', '-B', __DIR__ . '/curl_client.py', $sdk, substr($option, strlen('--curl-input='))]);
+        return;
+    }
+    if (str_starts_with($option, '--pcre2-input=')) {
         echo invoke(['python.exe', '-B', __DIR__ . '/regex_json.py', $sdk, substr($argv[2], strlen('--pcre2-input='))]);
         return;
     }

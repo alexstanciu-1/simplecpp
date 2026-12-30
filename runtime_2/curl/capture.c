@@ -1,10 +1,11 @@
 #include "capture.h"
 #include <curl/curl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-_Static_assert(sizeof(void *) == 8 && sizeof(size_t) == 8 && sizeof(long) == 8, "LP64 curl capture");
+_Static_assert(sizeof(void *) == 8 && sizeof(size_t) == 8, "64-bit curl capture");
 _Static_assert(sizeof(curl_off_t) == 8 && (curl_off_t)-1 < 0 && sizeof(double) == 8, "curl scalar projection");
 _Static_assert(CURL_ERROR_SIZE == 256 && CURLE_OK == 0 && CURLE_FAILED_INIT == 2, "curl error contract");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&curl_easy_init), CURL *(*)(void)), "curl_easy_init");
@@ -76,6 +77,15 @@ struct scpp_curl_capture *scpp_curl_capture_run(const char *url, const char *met
     int64_t post, int64_t timeout, int64_t connect_timeout, int64_t follow, int64_t verify_peer, int64_t verify_host) {
     struct scpp_curl_capture *capture = calloc(1, sizeof(*capture));
     if (!capture) return NULL;
+#if LONG_MAX < INT64_MAX
+    if (timeout > LONG_MAX || connect_timeout > LONG_MAX || timeout < 0 || connect_timeout < 0
+        || follow < 0 || follow > LONG_MAX || verify_peer < 0 || verify_peer > LONG_MAX
+        || verify_host < 0 || verify_host > LONG_MAX) {
+        capture->result = CURLE_BAD_FUNCTION_ARGUMENT;
+        capture->error = "curl option exceeds native long range";
+        return capture;
+    }
+#endif
     CURL *easy = curl_easy_init();
     if (!easy) {
         capture->result = CURLE_FAILED_INIT;

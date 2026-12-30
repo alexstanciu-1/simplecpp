@@ -864,3 +864,29 @@ Debug and Release without a PCRE2 DLL import. The ordinary JSON document,
 pull reader composition and structural coexistence clients also passed in
 both profiles. The source, build products and scratch receipt stay outside
 the repository. Windows 10 and a release package remain unverified.
+
+### Static curl and Schannel
+
+The [native build](../../../../runtime_2/qualification/platform/windows/curl_input.py)
+uses the upstream curl 8.24.0 tar.xz release and checks the published
+SHA-256 before extraction. It selects a static x86-64-v2 clang-cl /MT
+build with Schannel and WinIDN. The private receipt includes the source
+URL, build options and digests for the archive, twelve public headers and
+COPYING. The publisher checks the header and library versions, Schannel
+backend, malformed URL and both oversized timeout cases. The native
+adapter uses InitOnceExecuteOnce and retains the first initialization
+result. It rejects oversized 64-bit timeouts before conversion to native
+32-bit long.
+
+On joined ab54ba60 with this change,
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --curl-input=PATH/input.json`
+passed on Windows 11 build 26300. The [local replay](../../../../runtime_2/qualification/platform/windows/curl_client.py)
+checked the installed notice, archive and changed-header rollback. It
+ran the shared lifecycle and binary file transfer clients in both profiles,
+including a missing file, an empty file, detached response and rollback.
+The test supplies drive URLs in libcurl's effective spelling `file://C:/...`.
+Only these clients selected the extra archive and Windows import role.
+Their PE imports were kernel32, ws2_32, normaliz, crypt32, secur32, bcrypt
+and iphlpapi. The unrelated control imported only kernel32. The Linux
+system-library publisher and C probe also passed. Network transfers,
+certificate validation, Windows 10 and a release package remain unverified.
