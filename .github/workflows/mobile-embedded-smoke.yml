@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SCPP_PHP_EXECUTABLE: php
+
 jobs:
   iphone-simulator:
     runs-on: macos-15
@@ -65,7 +68,10 @@ jobs:
       - name: Install Android API 35 SDK and emulator inputs
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install             "ndk;$SCPP_NDK_REVISION" "build-tools;$ANDROID_BUILD_TOOLS_VERSION"             "platforms;android-35" "system-images;android-35;google_apis;x86_64"             platform-tools emulator
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;$SCPP_NDK_REVISION" "build-tools;$ANDROID_BUILD_TOOLS_VERSION" \
+            "platforms;android-35" "system-images;android-35;google_apis;x86_64" \
+            platform-tools emulator
           test -c /dev/kvm
           if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm
