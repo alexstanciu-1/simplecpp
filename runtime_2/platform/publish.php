@@ -9,6 +9,7 @@ $metadata = $argv[1] . '/compiler/metadata';
 require_once "$metadata/sdk_target.php";
 $profile = match ($argv[2]) {
     'linux-x86_64' => "$metadata/linux-x86_64.sdk.json",
+    'macos-arm64' => __DIR__ . '/apple/arm64.sdk.json',
     'linux-arm64' => __DIR__ . '/linux/arm64.sdk.json',
     default => throw new RuntimeException('Unknown desktop SDK target'),
 };
@@ -17,6 +18,25 @@ if (file_exists("$metadata/installed-target.json") || !copy($profile, "$metadata
 }
 $descriptor = Sdk_Target::descriptor();
 if ($descriptor['id'] !== $argv[2]) throw new RuntimeException('Mismatched desktop SDK target');
+if ($descriptor['object']['format'] !== 'elf') {
+    // Bootstrap the scalar and text catalog without inheriting Linux service layouts.
+    $source = json_decode(file_get_contents("$metadata/linux-x86_64.json"), true, flags: JSON_THROW_ON_ERROR);
+    $common = ['fixed_integers', 'native_integers', 'double', 'schema', 'char_bits', 'pointer_bytes',
+        'owner_control', 'scalar_cursor', 'cli_helpers', 'return_abi', 'diagnostics', 'inline_boxed_scalars',
+        'nullable_storage', 'text'];
+    $facts = array_intersect_key($source, array_flip($common));
+    $facts['triple'] = $descriptor['triple'];
+    $facts['layout'] = $descriptor['layout'];
+    $facts['services'] = array_values(array_filter($source['services'], static fn(string $name): bool =>
+        !preg_match('/^(datetime-|filesystem-|process-|worker-|regex-)/D', $name)));
+    $facts['external'] = array_intersect_key($source['external'], array_flip([
+        'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
+    ]));
+    $bytes = json_encode($facts, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+    if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage native facts');
+    Sdk_Target::bytes();
+    exit(0);
+}
 $platform = $argv[1] . '/runtime_2/platform/linux';
 if (!mkdir($platform, 0755, true) || !copy(__DIR__ . '/linux/filesystem.json', "$platform/filesystem.json")) {
     throw new RuntimeException('Cannot stage the Linux filesystem catalog');

@@ -53,7 +53,7 @@ final class Llvm_Archive
 				$lines[] = "build $object: ir $source";
 			}
 		}
-		$ar = Native_Build::executable('ar');
+		$ar = Native_Build::executable(Sdk_Target::descriptor()['object']['format'] === 'elf' ? 'ar' : 'llvm-ar');
 		$keys['provider.a'] = llvm_toolchain::key([$keys, $ar, llvm_toolchain::digest($ar)]);
 		foreach ($keys as $path => $key)
 		{
@@ -79,7 +79,7 @@ final class Llvm_Archive
 				// Preserve completed siblings under the library lock even if another unit fails.
 				$accept = static function(string $temporary, string $object) use ($keys): void
 				{
-					if (!Llvm_Store::elf($temporary, true)) {
+					if (!Llvm_Store::binary($temporary, true)) {
 						throw new \RuntimeException('Invalid LLVM library object');
 					}
 					Cpp_Publication::replace($temporary, $object);
@@ -97,7 +97,7 @@ final class Llvm_Archive
 			throw new \RuntimeException($result->stdout . $result->stderr);
 		}
 		foreach ($keys as $path => $key) {
-			if (($path !== 'provider.a') && !Llvm_Store::elf($path, true)) {
+			if (($path !== 'provider.a') && !Llvm_Store::binary($path, true)) {
 				throw new \RuntimeException('Invalid LLVM library object');
 			}
 			if (($tools->threaded === null) || ($path === 'provider.a')) {

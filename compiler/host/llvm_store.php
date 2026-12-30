@@ -55,7 +55,7 @@ final class Llvm_Store
 	/** Complete objects survive subsequent failures, including failed links. */
 	public function accept(string $temporary, string $path): void
 	{
-		if (!self::elf($temporary, true)) {
+		if (!self::binary($temporary, true)) {
 			throw new \RuntimeException('Invalid LLVM object: ' . $temporary);
 		}
 		$digest = llvm_toolchain::digest($temporary);
@@ -99,7 +99,7 @@ final class Llvm_Store
 	public function publish(string $generation, string $key, array $inputs): void
 	{
 		$exe = $generation . '/program';
-		if (!self::elf($exe, false) || !is_executable($exe)) throw new \RuntimeException('Linker produced no executable');
+		if (!self::binary($exe, false) || !is_executable($exe)) throw new \RuntimeException('Linker produced no executable');
 		$record = ['previous' => $this->current, 'link' => $key, 'plan' => $inputs,
 			'objects' => $this->objects, 'digest' => llvm_toolchain::digest($exe)];
 		Cpp_Publication::write($generation . '/build.json', json_encode($record, \JSON_THROW_ON_ERROR));
@@ -163,6 +163,21 @@ final class Llvm_Store
 		$handle = fopen($lock, 'c');
 		if (!$handle || !flock($handle, \LOCK_EX)) throw new \RuntimeException('Cannot lock native directory');
 		return $handle;
+	}
+
+	/** Verify the target machine and artifact kind at every publication boundary. */
+	public static function binary(string $path, bool $object): bool
+	{
+		$format = Sdk_Target::descriptor()['object']['format'];
+		if ($format === 'macho') {
+			require_once __DIR__ . '/llvm_macho.php';
+			return Llvm_Macho::binary($path, $object);
+		}
+		if ($format === 'coff') {
+			require_once __DIR__ . '/llvm_coff.php';
+			return Llvm_Coff::binary($path, $object);
+		}
+		return self::elf($path, $object);
 	}
 
 	/** Require a matching ELF relocatable object, or an executable including PIE. */

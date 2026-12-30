@@ -26,8 +26,12 @@ final class Sdk_Target
 			|| !self::identifier($row['display'] ?? null) || !self::identifier($row['triple'] ?? null)
 			|| !self::identifier($host['family'] ?? null) || !is_array($host['machines'] ?? null)
 			|| !array_is_list($host['machines']) || !$host['machines'] || !array_all($host['machines'], self::identifier(...))
-			|| ($object['format'] ?? null) !== 'elf' || !is_int($object['machine'] ?? null)
-			|| $object['machine'] < 1 || $object['machine'] > 65535 || !self::identifier($object['emulation'] ?? null)) {
+			|| !is_int($object['machine'] ?? null) || !match ($object['format'] ?? null) {
+				'elf' => $object['machine'] >= 1 && $object['machine'] <= 65535 && self::identifier($object['emulation'] ?? null),
+				'macho' => $object['machine'] === 0x0100000c,
+				'coff' => $object['machine'] === 0x8664,
+				default => false,
+			}) {
 			throw new \RuntimeException('Invalid SDK target descriptor');
 		}
 		return $descriptor = $row;
@@ -97,6 +101,7 @@ final class Sdk_Target
 	public static function driver_flags(bool $headers = false): array
 	{
 		$target = self::descriptor();
+		if ($target['object']['format'] === 'macho') return ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
 		$flags = ['-march=' . $target['cpu']];
 		if (self::native()) return $flags;
 		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');
