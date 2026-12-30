@@ -137,7 +137,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	public private(set) ?ast_collection_call $position_probe = null;
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
-	/** Preparation proved that this inline vector selection can supply a place for its enclosing write. */
+	/** Prepared fact: this inline vector element can supply storage for its enclosing write. */
 	public private(set) bool $writable_vector_element = false;
 
 	/** CONSTRUCTOR */
@@ -161,6 +161,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		$this->writable_vector_element = true;
 	}
 
+	/** Retire indexed access and writable element facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
 		$this->writable_vector_element = false;
