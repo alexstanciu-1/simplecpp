@@ -1,0 +1,8 @@
+final class ClientFailure extends Exception {
+    public function __construct(string $ignored) {}
+}
+
+function missing_lock(string $path): result<bool> {
+    $out = fs_lock_empty();
+    return fs_lock_try($out, $path, true);
+}

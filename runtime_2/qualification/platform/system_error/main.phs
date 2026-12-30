@@ -1,0 +1,33 @@
+$args = cli_arguments();
+$path = $args[1];
+$missing = $path . "/missing.lock";
+$prior = true;
+try {
+    try {
+        take($prior, $error, $ok) = missing_lock($missing);
+        if ($ok) { return 1; }
+        throw $error;
+    } catch (Exception $root) {
+        $message = $root->get_message();
+        if (!str_contains($message, "lock open: ") || strlen($message) <= 11) { return 2; }
+        throw $root;
+    } finally { echo "finally|"; }
+} catch (SystemException $failure) {
+    if ($failure->status !== SystemStatus::NotFound) { return 3; }
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 4; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 5; }
+    }
+    echo $failure->get_message(), "|";
+}
+if (!$prior) { return 6; }
+$pin file_pin_handle = fs_pin_open($missing);
+if (fs_pin_present($pin)) { return 7; }
+$first = fs_lock_empty();
+$second = fs_lock_empty();
+$held bool = fs_lock_try($first, $path);
+$busy bool = fs_lock_try($second, $path);
+if (!$held || $busy || !(bool)fs_lock_release($first)) { return 8; }
+try { throw new ClientFailure("ordinary"); }
+catch (Exception $ordinary) { echo $ordinary->get_message(); }

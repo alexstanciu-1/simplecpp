@@ -49,6 +49,7 @@ final class compilation_session
 	/** Optional ordinary algorithms need catalogued failures alone. */
 	private ?source_unit $field_functions = null;
 	private ?source_unit $field_value_error = null;
+	private ?source_unit $system_error_source = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,library_package> Verified direct and default archive packages by name. */
@@ -351,6 +352,24 @@ final class compilation_session
 		$this->runtime_sparse_cursor = $unit;
 	}
 
+	/** One SDK declaration defines the shared error prefix for both producers and consumers. */
+	public function attach_system_error(): void
+	{
+		$name = 'r2_system_error';
+		$root = dirname(__DIR__, 2) . '/runtime_2/platform';
+		$path = "$root/system_error.phs";
+		$digest = Sdk_Target::descriptor()['system_error_source'] ?? null;
+		if (!$this->runtime_2 || isset($this->modules[$name]) || !is_string($digest) || is_link($root)
+			|| is_link($path) || !is_file($path) || hash_file('sha256', $path) !== $digest) {
+			throw new \RuntimeException('Incompatible SDK system error declaration');
+		}
+		$module = new module($name, $root);
+		$unit = new source_unit($module, 'system_error.phs', flavor::php, true, $digest);
+		$module->sources[$unit->path] = $this->system_error_source = $unit;
+		$this->entry->dependencies[$name] = $this->modules[$name] = $module;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':system-error:' . $digest);
+	}
+
 	/** Grant only the exact, digest-checked SDK unit its private native declarations. */
 	public function attach_source_services(): void
 	{
@@ -442,6 +461,7 @@ final class compilation_session
 		$types = $this->type_availability;
 		$service = $this->source_services[$unit->key] ?? null;
 		if ($service && $service[0] === $unit && $service[1]->allows($unit)) return $types->with_native($service[1]);
+		if ($unit === $this->system_error_source) return $types->with_error_message_parameter();
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if ($unit === $this->field_value_error) $types = $types->with_field_value_error();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);

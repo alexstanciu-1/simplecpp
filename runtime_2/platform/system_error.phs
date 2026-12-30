@@ -1,0 +1,34 @@
+enum SystemErrorDomain: int {
+    case Posix = 1;
+    case Win32 = 2;
+    case Winsock = 3;
+    case CRuntime = 4;
+}
+
+enum SystemStatus: int {
+    case Other = 0;
+    case NotFound = 1;
+    case PermissionDenied = 2;
+    case InvalidArgument = 3;
+    case AlreadyExists = 4;
+    case IoError = 5;
+    case NoSpace = 6;
+}
+
+data struct SystemError {
+    public SystemStatus $status;
+    public SystemErrorDomain $domain;
+    public int $native_code;
+}
+
+final class SystemException extends Exception {
+    public readonly SystemStatus $status;
+    public readonly SystemErrorDomain $domain;
+    public readonly int $native_code;
+
+    public function __construct(string $message, const SystemError &$error) {
+        $this->status = $error->status;
+        $this->domain = $error->domain;
+        $this->native_code = $error->native_code;
+    }
+}

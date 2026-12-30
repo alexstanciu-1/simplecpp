@@ -1,0 +1,4 @@
+function filesystem_open_error(int $code): SystemError {
+    $error SystemError = { status: filesystem_open_status($code), domain: SystemErrorDomain::Posix, native_code: $code };
+    return $error;
+}

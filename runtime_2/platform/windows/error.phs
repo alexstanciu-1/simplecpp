@@ -1,0 +1,11 @@
+use function scpp\native\filesystem\open_code;
+
+function filesystem_open_error(int $code): SystemError {
+    $native = open_code();
+    $error SystemError = { status: filesystem_open_status($code), domain: SystemErrorDomain::Win32, native_code: $native };
+    if ($native === 0) {
+        $error->domain = SystemErrorDomain::CRuntime;
+        $error->native_code = $code;
+    }
+    return $error;
+}

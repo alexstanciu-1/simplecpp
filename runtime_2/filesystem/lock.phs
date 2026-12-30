@@ -87,7 +87,8 @@ struct file_lock_handle {
         $owner = new FileLockState();
         $opened = $owner->open($path, $flags);
         if ($opened < 0) {
-            return new Exception("lock open: " . filesystem_pin_host_message(-$opened));
+            $failure = filesystem_open_error(-$opened);
+            return new SystemException("lock open: " . filesystem_pin_host_message(-$opened), $failure);
         }
 
         $device = 0;

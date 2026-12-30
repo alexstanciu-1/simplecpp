@@ -78,7 +78,12 @@ final class Library_Build
 			} elseif ($json !== null && inline_box_type_definition::has_private_json_probe()) {
 				$this->preflight_json_structural($loader, $session);
 			}
-			if (($filesystem = $loader->runtime_filesystem_package()) !== null) {
+			$filesystem = $loader->runtime_filesystem_package();
+			if ($filesystem !== null || isset($session->modules['runtime-platform'])
+				|| $session->type_availability->library === 'runtime-filesystem') {
+				$session->attach_system_error();
+			}
+			if ($filesystem !== null) {
 				$session->type_availability->bind_runtime_filesystem($filesystem);
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}

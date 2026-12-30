@@ -154,6 +154,7 @@ final class type_availability
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
 	private ?runtime_function $runtime_field_value_error = null;
+	public private(set) bool $error_message_parameter = false;
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
 	private array $runtime_field_exports = [];
 	private ?runtime_archive_collection_overloads $runtime_query = null;
@@ -1748,6 +1749,15 @@ final class type_availability
 	{
 		$copy = clone $this;
 		$copy->catalog_failures = true;
+		return $copy;
+	}
+
+	/** Only the installed error declaration initializes the root message from argument zero. */
+	public function with_error_message_parameter(): self
+	{
+		$copy = clone $this;
+		$copy->error_message_parameter = true;
+		$copy->interface_digest = hash('sha256', $this->interface_digest . '|error-message-parameter');
 		return $copy;
 	}
 

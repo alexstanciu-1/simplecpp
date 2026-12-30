@@ -14,6 +14,14 @@ accept either separator and return forward slashes. Explicit Windows
 namespace paths retain their native separator rules. File contents
 remain byte strings on every target.
 
+On desktop Runtime 2 a native failure while opening a lock or pin
+produces a [SystemException](exceptions_v0_2.md) in the existing error
+channel. A missing pin remains a successful absent handle and nonblocking
+lock contention remains successful `false`. A missing parent during lock
+open has status `SystemStatus::NotFound`. Its native code is POSIX
+`ENOENT` or the original Windows path error. Invalid source arguments and
+other failure sites retain their existing diagnostics.
+
 | General operation | PHP spelling | General result and contract |
 | --- | --- | --- |
 | `fs_get(path)` | `file_get_contents` | `result<string>` containing the exact bytes. |

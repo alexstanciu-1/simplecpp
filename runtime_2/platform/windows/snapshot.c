@@ -75,6 +75,14 @@ static int failure(int code, DWORD native)
     return -1;
 }
 
+// The open adapter saves the original code before translating it to errno.
+int64_t scpp_windows_open_code(void)
+{
+    unsigned long code = 0;
+    _get_doserrno(&code);
+    return code;
+}
+
 static int file_error(DWORD error)
 {
     int code;

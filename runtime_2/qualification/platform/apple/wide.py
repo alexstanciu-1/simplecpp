@@ -136,6 +136,7 @@ echo "verified";
         command = ['bash', runtime / 'stage.sh', installed, '--target=macos-arm64', '--boxed-sdk', '--wide',
                    '--cooperative-async', '--pcre2-input=' + str(engine / 'input.json'), '--threaded-workers']
         if record('ordinary_install', command, env=os.environ | {'C_INCLUDE_PATH': str(engine)}, timeout=240):
+            record('ordinary_system_error', [sys.executable, '-B', fixtures / 'platform/check_system_error.py', installed])
             record('ordinary_platform', [sys.executable, '-B', fixtures / 'platform/check_observation.py', installed])
             record('ordinary_capability', [sys.executable, '-B', fixtures / 'platform/check_webview.py', installed])
             record('ordinary_notice', [sys.executable, '-B', pcre2, installed, engine])

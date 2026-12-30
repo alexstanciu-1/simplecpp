@@ -20,6 +20,9 @@ try {
 	}
 	$clang = Native_Build::executable('clang');
 	$source = __DIR__ . '/filesystem';
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), '-std=c17', '-Wall', '-Wextra',
+		'-Werror', '-fsyntax-only', "$source/status_abi.c"], __DIR__);
+	if ($probe->exit_code !== 0) throw new \RuntimeException("Incompatible filesystem status codes\n" . $probe->stderr);
 	if (isset(Sdk_Target::descriptor()['services']['filesystem']['status'])) {
 		Llvm2_Target::filesystem_directory();
 		Llvm2_Target::filesystem_lock();
@@ -68,6 +71,9 @@ try {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
 		$session->type_availability->bind_runtime_filesystem_access();
+		if (isset(Sdk_Target::descriptor()['services']['filesystem']['status'])) {
+			$session->authorize_native_operations(native_abi_package::scalar_services("$source/error.json", "$source/snapshot.c"));
+		}
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));

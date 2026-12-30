@@ -43,6 +43,21 @@ overriding the native root's implementation. Root-typed access still uses the ro
 contract. Framework detail/code/cause fields have ordinary source-class semantics;
 this slice adds no language-level chaining protocol.
 
+The desktop Runtime 2 SDK publishes `SystemException` with the platform
+and filesystem modules. This final SDK descendant initializes the root
+message from its first constructor argument. A catch through `Exception`
+sees the same message as a typed catch. The SDK pins the declaration for
+both archive producers and callers. An application declaration with a
+similar constructor retains the ordinary source exception behavior.
+
+The allocation-free `SystemError` record contains a portable `SystemStatus`,
+a `SystemErrorDomain` and an integer `native_code`. The exception exposes
+those three values as readonly fields named `status`, `domain` and
+`native_code`. A status summarizes the operation, so callers should use
+the domain when interpreting the original code. A failed result keeps
+its existing representation. Use `take` to obtain the error and throw
+that object to select a typed catch.
+
 `throw expression;` evaluates its operand once. Shared preparation requires the
 registered canonical `Exception` or a shared source descendant, including aliases. Source
 shadowing cannot turn an unrelated class named `Exception` into a throwable. Scalars

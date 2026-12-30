@@ -25,7 +25,8 @@ struct file_pin_handle {
         $opened = $owner->acquire($path);
         if ($opened === -2) { return false; }
         if ($opened < 0) {
-            return new Exception("pin open: " . filesystem_pin_host_message(-$opened));
+            $failure = filesystem_open_error(-$opened);
+            return new SystemException("pin open: " . filesystem_pin_host_message(-$opened), $failure);
         }
 
         $device = 0;

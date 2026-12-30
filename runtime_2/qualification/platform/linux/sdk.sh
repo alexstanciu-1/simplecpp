@@ -18,6 +18,7 @@ sdk="$out/moved SDK"
 launcher="$sdk/scpp"
 "$launcher" targets | grep -F "$target "
 "$launcher" doctor --target="$target"
+python3 -B runtime_2/qualification/platform/check_system_error.py "$sdk"
 cp -r runtime_2/qualification/filesystem_lock "$out/lock"
 ln -s "$out/held" "$out/alias"
 [[ "$("$launcher" run "$out/lock" -- "$out/held" "$out/alias")" == verified ]]
