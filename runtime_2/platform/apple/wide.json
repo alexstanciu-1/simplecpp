@@ -8,8 +8,19 @@
         "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
       },
       "regex_pcre2": {"code_unit_bits": 8, "no_match": -1},
-      "services": ["datetime-utc-calendar", "datetime-local-calendar", "regex-pcre2"],
+      "process_peak_rss": {"sample": "process_peak_kib"},
+      "process_current_rss": {"sample": "process_current_pages"},
+      "process_shell": {
+        "target": "arm64-apple-macosx15.0.0", "mode": "r", "chunk_bytes": 8192,
+        "external": {
+          "process_pipe_open": ["popen", "ptr", ["ptr", "ptr"]],
+          "process_pipe_close": ["pclose", "i32", ["ptr"]]
+        }
+      },
+      "services": ["datetime-utc-calendar", "datetime-local-calendar", "regex-pcre2", "process-peak-rss", "process-current-rss"],
       "external": {
+        "process_peak_kib": ["scpp_apple_peak_kib", "i64", []],
+        "process_current_pages": ["scpp_apple_current_pages", "i64", ["ptr"]],
         "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
         "datetime_localtime_r": ["localtime_r", "ptr", ["ptr", "ptr"]],
         "regex_compile": ["pcre2_compile_8", "ptr", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]],

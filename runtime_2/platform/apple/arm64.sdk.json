@@ -22,7 +22,7 @@
   "services": {
     "wide": {
       "catalog": "apple/wide.json",
-      "sha256": "9295daa58c32a27ae232bc908d43a73ed38e72a20aa8d735080fce85c197bf6c",
+      "sha256": "c0487695e58550d4e54bc0e5c76cf8ef332b3a35745a2c3b2dbf1385fe80fba7",
       "supplemental": []
     },
     "filesystem": {
