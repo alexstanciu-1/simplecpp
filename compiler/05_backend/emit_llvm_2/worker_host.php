@@ -3,9 +3,10 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../lowering/requirements.php';
 require_once __DIR__ . '/target.php';
 
-/** Private Linux bridge for authored scheduling and synchronization. */
+/** Private pthread bridge for authored scheduling and synchronization. */
 final class Llvm2_Worker_Host
 {
 	/** @return array{thread:string,mutex:string,condition:string} Fixed opaque slots with target alignment. */
@@ -26,18 +27,26 @@ final class Llvm2_Worker_Host
 		[$count] = $external['process_current_sysconf'];
 		$alignment = $layout['thread_alignment'];
 		$online = $layout['online_processors'];
+		[$join, , $join_types] = $external['worker_thread_join'];
+		$token = $join_types[0];
+		// The authored pool stores one opaque word. Convert only at a pointer-valued pthread boundary.
+		$publish = match ($token) {
+			'i64' => "  %thread = load i64, ptr %fresh, align $alignment",
+			'ptr' => "  %native = load ptr, ptr %fresh, align $alignment\n  %thread = ptrtoint ptr %native to i64",
+			default => throw new \LogicException('Unqualified pthread token'),
+		};
 		$text = <<<IR
 declare i32 @$start(ptr, ptr, ptr, ptr)
 declare i64 @$count(i32)
 
 define hidden i32 @r2.worker.start(ptr %out, ptr %callback, ptr %context) {
 entry:
-  %fresh = alloca i64, align $alignment
+  %fresh = alloca $token, align $alignment
   %status = call i32 @$start(ptr %fresh, ptr null, ptr %callback, ptr %context)
   %started = icmp eq i32 %status, 0
   br i1 %started, label %publish, label %done
 publish:
-  %thread = load i64, ptr %fresh, align $alignment
+$publish
   store i64 %thread, ptr %out, align $alignment
   br label %done
 done:
@@ -63,6 +72,21 @@ IR;
 			'wake_one' => ['worker_condition_wake_one', '%condition'],
 			'wake_all' => ['worker_condition_wake_all', '%condition'],
 		];
+		if ($token === 'ptr')
+		{
+			unset($operations['join']);
+			$text .= <<<IR
+
+declare i32 @$join(ptr, ptr)
+define hidden i32 @r2.worker.join(i64 %thread) {
+entry:
+  %native = inttoptr i64 %thread to ptr
+  %status = call i32 @$join(ptr %native, ptr null)
+  ret i32 %status
+}
+
+IR;
+		}
 		foreach ($operations as $entry => $operation) {
 			[$native, $result, $types] = $external[$operation[0]];
 			$parameters = $operands = [];
