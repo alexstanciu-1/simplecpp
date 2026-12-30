@@ -1,0 +1,52 @@
+# Run from native Windows PowerShell with LLVM, VS C++ tools and Windows SDK installed.
+$ErrorActionPreference = 'Stop'
+$root = Join-Path ([IO.Path]::GetTempPath()) ("scpp windows " + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $root | Out-Null
+function Invoke-Checked {
+    param($tool)
+    & $tool @args
+    if ($LASTEXITCODE -ne 0) { throw "$tool failed ($LASTEXITCODE)" }
+}
+$oldInclude, $oldLib = $env:INCLUDE, $env:LIB
+Push-Location $root
+try {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $vs = Invoke-Checked $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    $dev = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+    $settings = Invoke-Checked cmd.exe /d /c "call `"$dev`" -no_logo -arch=x64 -host_arch=x64 && set"
+    foreach ($line in $settings) {
+        if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
+        if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
+    }
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
+    }
+    Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
+    Invoke-Checked clang --version
+    Invoke-Checked lld-link --version
+    $flags = @('--target=x86_64-pc-windows-msvc', '-march=x86-64-v2', '-O2', '-Werror')
+    Invoke-Checked clang @flags -S -emit-llvm provider.c -o provider.ll
+    $ir = Get-Content provider.ll
+    $ir | Select-String '^target |"target-cpu"'
+    if (!($ir -match '"target-cpu"="x86-64-v2"')) { throw 'Incorrect CPU baseline' }
+    $target = $ir -match "^target (triple|datalayout) ="
+    if (!($target -match "x86_64-pc-windows-msvc") -or !($target -match "e-m:w-")) { throw "Incorrect ABI" }
+    (Get-Content caller.ll) -replace "^; TARGET$", ($target -join "`n") | Set-Content caller.ll -Encoding Ascii
+    Invoke-Checked clang @flags -c provider.c filesystem.c caller.ll
+    Invoke-Checked llvm-ar rcs provider.lib provider.o filesystem.o
+    Invoke-Checked clang @flags -fuse-ld=lld caller.o provider.lib -o check.exe
+    $pe = Invoke-Checked llvm-readobj --file-headers --coff-imports check.exe
+    $pe | Select-String 'Machine:|^  Name:|SubsystemVersion:'
+    if (!($pe -match 'IMAGE_FILE_MACHINE_AMD64')) { throw 'Incorrect target' }
+    Invoke-Checked .\check.exe
+    if ($env:SCPP_PROBE_WEBVIEW2) {
+        $native = Join-Path $env:SCPP_PROBE_WEBVIEW2 'build\native'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desktop.c') -Destination $root
+        Invoke-Checked clang @flags -fuse-ld=lld -isystem "$native\include" desktop.c "$native\x64\WebView2LoaderStatic.lib" -luser32 -lole32 -ladvapi32 -lshell32 -lversion -o desktop.exe
+        Invoke-Checked .\desktop.exe
+    }
+} finally {
+    $env:INCLUDE, $env:LIB = $oldInclude, $oldLib
+    Pop-Location
+    Remove-Item -LiteralPath $root -Recurse -Force
+}
