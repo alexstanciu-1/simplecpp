@@ -1,0 +1,70 @@
+name: Windows native Core qualification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-platform-windows]
+    paths:
+      - '.github/workflows/mp-windows.yml'
+      - 'runtime_2/qualification/platform/windows/frozen.py'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lane
+          persist-credentials: false
+          sparse-checkout: runtime_2/qualification/platform/windows
+      - uses: actions/checkout@v4
+        with:
+          path: joined
+          ref: fc0a688032def94804401cad6299c4968979ae52
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Inventory native toolchain and require actual symbolic links
+        shell: pwsh
+        run: |
+          "C:\Program Files\LLVM\bin" >> $env:GITHUB_PATH
+          $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
+          git -C joined rev-parse HEAD
+          php -n -v
+          ninja --version
+          Get-Command clang, lld-link, llvm-ar, llvm-readobj, ninja, python | Select-Object Name, Source
+          $log = & ./joined/runtime_2/qualification/platform/windows/probe.ps1 | Tee-Object -FilePath "$env:RUNNER_TEMP/native.txt"
+          $log
+          if (($log -match 'SKIP') -or !($log -match 'PASS file, directory and dangling symbolic links')) {
+            throw 'Windows symbolic-link privilege required for this qualification'
+          }
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          path-type: inherit
+          install: rsync
+      - name: Stage the joined Windows SDK
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export SCPP_PHP_EXECUTABLE=php.exe
+          bash joined/runtime_2/stage.sh "$(cygpath -u "$RUNNER_TEMP")/sdk" --target=windows-x86_64
+      - name: Publish Core and compare all frozen results on Windows
+        shell: pwsh
+        run: |
+          python -B lane/runtime_2/qualification/platform/windows/frozen.py joined "$env:RUNNER_TEMP/sdk" "$env:RUNNER_TEMP/core"
