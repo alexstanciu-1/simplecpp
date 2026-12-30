@@ -17,7 +17,7 @@ git diff --exit-code --stat "$pin" "$drivers" -- compiler tools runtime runtime_
 source_root=$(mktemp -d)
 trap 'rm -rf -- "$source_root"' EXIT
 git archive "$pin" -- compiler tools runtime runtime_next runtime_2 | tar -xf - -C "$source_root"
-git archive "$drivers" -- "$lane"/{android,concurrency,link_inputs,replay_candidate}.py | tar -xf - -C "$source_root"
+git archive "$drivers" -- "$lane"/{android,concurrency,link_inputs,live_database,replay_candidate,wsl_launch}.py | tar -xf - -C "$source_root"
 echo "Windows MP-08 source $pin"
 echo "Windows supplemental qualification drivers $drivers"
 python3 -B -u "$source_root/$lane/replay_candidate.py" "$@"
