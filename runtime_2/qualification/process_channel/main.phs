@@ -119,13 +119,23 @@ if ($mode === "progress") {
 }
 $attempt_wire = $mode === "write-error" ? "wire" : $empty;
 if ($mode !== "unrenewed") { $channel->renew($mode === "timeout" ? 15 : 1000); }
+$native = false;
 try {
     try { $prior = $alias->step($attempt_wire, $sent); return 15; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix) { return 27; }
+        if ($mode === "write-error") {
+            if ($failure->native_code !== 32) { return 28; }
+        } elseif ($failure->native_code !== 5 || $failure->status !== SystemStatus::IoError) { return 29; }
+        $native = true;
+        throw $failure;
+    }
     finally { echo "finally|"; }
 } catch (Exception $expected) {
     echo $expected->get_message(), "|";
     if ($prior !== "prior" || $sent !== 0) { return 16; }
 }
+if ($native !== ($mode === "write-error" || $mode === "read-error" || $mode === "poll-error")) { return 30; }
 try { $channel->renew(10); return 17; }
 catch (Exception $expected) {
     if ($expected->get_message() !== "process_channel: invalid, inherited or closed channel") { return 18; }

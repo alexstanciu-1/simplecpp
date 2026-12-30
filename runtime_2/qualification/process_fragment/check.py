@@ -133,6 +133,11 @@ def success_run(exe):
 
 
 def failure_run(exe, native=False):
+    if not native:
+        output = run(exe, php, work/'valid_split.php', 'poll-error',
+                     stderr=b'1 reaped 0 native timeouts 0 accelerated polls\n',
+                     extra_env={'LD_PRELOAD':str(hook), 'SCPP_FRAGMENT_TEST_EXE':str(exe), 'SCPP_FRAGMENT_POLL_ERROR':'1'})
+        assert output == b'process_fragment: worker disconnected or timed out', output
     for name, output in cases.items():
         trace = b'1 reaped 0 native timeouts 0 accelerated polls\n'
         extra = {'LD_PRELOAD':str(hook), 'SCPP_FRAGMENT_TEST_EXE':str(exe)}

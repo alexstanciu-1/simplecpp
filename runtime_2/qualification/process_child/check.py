@@ -123,6 +123,9 @@ with tempfile.TemporaryDirectory(prefix='scpp-child-hook-') as interposer:
         assert run(native/'native-child-main', fixture, work) == expected
         simulate(native/'native-child-fault')
 
+    # The same diagnostic as a failed pread, but no native code was supplied.
+    cases.append(('short-read', b'process_result/read: Input/output error|prior',
+                  '6 files 2 pipes 2 forks 2 reaped 2 signals 4 preads 10/10 descriptors'))
     sources = stage/'process'
     detached = sources.rename(work/'detached authoring source')
     try:

@@ -1,3 +1,16 @@
+function verify_failure(Exception $error, int $code): void {
+    try { throw $error; }
+    catch (SystemException $failure) {
+        if ($code === 0 || $failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== $code
+            || ($code === 5 && $failure->status !== SystemStatus::IoError)) {
+            throw new Exception("unexpected native process failure");
+        }
+    }
+    catch (Exception $ordinary) {
+        if ($code !== 0) { throw new Exception("missing native process failure"); }
+    }
+}
+
 function drop_last(): void {
     $sleep vector<string> = ["10"];
     $process process_handle = process_start("/bin/sleep", $sleep, "", 0);
@@ -37,9 +50,11 @@ if ($kind === "lost") {
     $done = false;
     take($done, $error, $ok) = process_poll($process);
     if ($ok || $done || !str_starts_with($error->get_message(), "process_poll/waitid: ")) { return 13; }
+    verify_failure($error, 10);
     echo $error->get_message(), "|";
     take($done, $error, $ok) = process_wait($process);
     if ($ok || $done || $error->get_message() !== "process_poll: child wait ownership was lost") { return 14; }
+    verify_failure($error, 0);
     if (!is_success(process_close($process)) || !is_success(process_close($process))) { return 15; }
     echo "lost|closed";
     return 0;
@@ -56,6 +71,7 @@ if ($kind === "close-wait") {
     $closed = true;
     take($closed, $error, $ok) = process_close($alias);
     if ($ok || !$closed || $error->get_file() !== "" || $error->get_line() !== 0) { return 21; }
+    verify_failure($error, 5);
     echo $error->get_message(), "|";
     $stopped bool = process_stop($process);
     $done bool = process_wait($alias);
@@ -77,5 +93,6 @@ if (!$done || !$other_done) { return 16; }
 take($saved, $error, $ok) = process_result($next);
 if ($ok || !str_starts_with($error->get_message(), "process_result/read: ")
     || !str_ends_with($saved->stdout_text, "first") || $saved->stderr_text !== str_repeat("E\0", 65536)) { return 17; }
+verify_failure($error, $kind === "read" ? 5 : 0);
 echo $error->get_message(), "|prior";
 if (!is_success(process_close($next)) || !is_success(process_close($first))) { return 18; }
