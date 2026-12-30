@@ -30,14 +30,11 @@ jobs:
           ref: c49b28ecf1de0935187eeba49ef406e3f3a217be
           path: publisher
           persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.5'
-          coverage: none
       - name: Install producer tools
         run: |
+          sudo add-apt-repository --yes ppa:ondrej/php
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 ninja-build rsync
+          sudo apt-get install -y --no-install-recommends --reinstall php8.5-cli php8.5-common clang-18 llvm-18 lld-18 ninja-build rsync
       - name: Build locally and replay inside a fresh offline Ubuntu image
         run: bash runtime_2/qualification/platform/linux/tool-prepare.sh publisher "$RUNNER_TEMP/host"
       - name: Retain text evidence only

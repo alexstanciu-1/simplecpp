@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # All binary payloads stay on this runner. Only evidence leaves the job.
 set -euo pipefail
-export SCPP_PHP_EXECUTABLE=php
+export SCPP_PHP_EXECUTABLE=php8.5
 export PATH="/usr/lib/llvm-18/bin:$PATH"
 source_root=$(realpath "${1:?expected publisher checkout}")
 work=$(realpath -m "${2:?expected fresh result directory}")
@@ -13,13 +13,11 @@ case $(uname -m) in
 esac
 mkdir "$work"
 cd "$work"
-dpkg-query -S /usr/bin/php8.5 /usr/lib/php/*/ctype.so || true
-ldd /usr/bin/php8.5
 sdk="$work/producer"
 bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target"
-php "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"
-php "$sdk/publish_text.php"
-php "$sdk/publish_text_archive.php" "$work/text" -O2
+php8.5 "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"
+php8.5 "$sdk/publish_text.php"
+php8.5 "$sdk/publish_text_archive.php" "$work/text" -O2
 python3 -B "$lane/../../../platform/linux/tools/bundle.py" "$sdk"
 mkdir evidence context
 git -C "$source_root" rev-parse HEAD > evidence/publisher.txt
