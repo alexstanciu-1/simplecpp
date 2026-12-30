@@ -412,3 +412,29 @@ Core and Wide. The Wide replay used companion manifest SHA-256
 The original and boxed installed clients passed in Debug and Release.
 Changed receipts and notices, an incompatible provider and an existing
 destination were refused. The standalone host tools pack has a separate gate.
+
+## Private host pack and typed clocks
+
+5c5bd9d9 passed the Windows 11 Core and Wide private host tool replays
+on the coordinator workstation. See [Windows prerequisites](windows.md)
+for external MSVC and Windows SDK libraries and the pending redistribution
+review. The Linux [Core](https://github.com/alexstanciu-1/simplecpp/actions/runs/52768459191),
+[Wide](https://github.com/alexstanciu-1/simplecpp/actions/runs/52768459247)
+and [cross](https://github.com/alexstanciu-1/simplecpp/actions/runs/52768459151)
+jobs passed on that pin.
+
+5f2a0ba5 added a private signed-word output record for microtime. 2947d366
+uses that service across the five clock operations. The trusted publisher
+checks the target headers and binds realtime and monotonic selectors.
+The private data struct must match the field order, types and layout.
+The host writes into function-local scratch. Only a zero status commits it.
+Simple C++ checks the sample and rounds negative partial ticks. The emitter
+keeps a widened multiply-add and signed or unsigned range check. The other
+date archives still have a private realtime-parts entry point.
+
+On WSL2, run clock_check.py, clock_catalog_check.py and microtime_check.py
+from runtime_2/qualification/datetime_utc against independent fresh stages
+with text published. The relocated 109 checks, provider removal, mismatched
+fields, failed partial writes, hidden service, rollback, restored publication
+and catalog recovery passed. Native Windows passed the first microtime
+change. Track the expanded clock provider separately.

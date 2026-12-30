@@ -47,3 +47,6 @@ macos-arm64	native	standalone platform observer and Wide	staged SDK passed after
 linux-x86_64	linux-arm64	cross build and run	native execution passed after embedded publisher repair	d8870916 CI 52766530492
 linux-x86_64	native	Core and Wide	installed replays passed	d8870916 CI 52766530472 and 52766530459
 linux-arm64	native	Core and Wide	installed replays passed	d8870916 CI 52766530472 and 52766530459
+windows11-x86_64	native	private Core and Wide host pack	relocated offline clients, System32 PATH, missing tools and notices refused, standalone execution after SDK retirement	5c5bd9d9 Windows build 26300 with MSVC and Windows SDK libraries
+wsl2-x86_64	native	clock record output	109 conversion and failure checks, record mismatch, staged write rollback, microtime and catalog recovery	2947d366
+windows11-x86_64	native	typed microtime	Debug and Release installed calendar, clock and datetime callers	5f2a0ba5 Windows build 26300
