@@ -75,6 +75,7 @@ jobs:
           name: apple-receipts
           path: |
             ${{ runner.temp }}/apple/*.json
+            ${{ runner.temp }}/apple/filesystem-symbols.ll
             ${{ runner.temp }}/ios-sdk/manifest.json
             ${{ runner.temp }}/device/device.json
             ${{ runner.temp }}/ios-smoke/reports/*.json

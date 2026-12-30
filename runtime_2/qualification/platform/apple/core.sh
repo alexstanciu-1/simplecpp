@@ -2,6 +2,7 @@
 # Replay Core publishers in staging order while retaining each independent diagnostic.
 set -euo pipefail
 source_root=$(cd "$1" && pwd)
+checks=$(cd "$(dirname "$0")" && pwd)
 work=$2
 sdk="$work/sdk"
 export SCPP_PHP_EXECUTABLE=php XDEBUG_MODE=off
@@ -87,5 +88,14 @@ echo json_encode($value);
 return 0;
 PHS
   check_program decimal '[1.25,-25]'
+fi
+if grep -q $'^filesystem\tpass' results.tsv; then
+  if python3 -B "$checks/filesystem.py" "$sdk" "$source_root" "$work/files" >filesystem-run.log 2>&1; then
+    printf 'filesystem-run\tpass\n' | tee -a results.tsv
+  else
+    printf 'filesystem-run\tfail\n' | tee -a results.tsv
+    failed=1
+  fi
+  cat filesystem-run.log
 fi
 exit "$failed"
