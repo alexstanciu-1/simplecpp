@@ -81,8 +81,9 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | --- | --- | --- |
 | P01 | Verified | ea91939a6 based on origin/v0.2/develop-php. See evidence below. |
 | P02 | Verified | Common geometry, nested ABI validation and two corrections. See below. |
-| P03 | In progress | Lifetime evidence and publication. |
-| P04–P10 | Pending | Each awaits its preceding phase. |
+| P03 | Verified | Lifetime evidence and publication on 8d78eef47. |
+| P04 | In progress | Qualification by use. |
+| P05–P10 | Pending | Each awaits its preceding phase. |
 
 ### P01 evidence
 
@@ -101,3 +102,9 @@ Two corrections were required. String-backed enum buffers now store dense word o
 On dev002 the default suite passed 999/999. After final guard and split-carrier consolidation, both default and numeric plus JSON profiles passed the eight affected checks. Six native provider cases passed both backends. All four provider/client combinations passed deep, nested, nullable, budget and enum checks. Unified records passed specialization, sharing, visibility, inline, lifetime and edit checks. All 48 composition groups passed the matrix oracle (4,410 shared, 32 rejected, 76 unpublished). Eight selected groups passed 202 native checks. Both targets passed rollback and visible composition edits for functions and methods.
 
 The overflow fixture triggered the host libc++abi exception destruction mismatch under ASan. The native composition rerun used the existing workaround documented in [Goal 10](unified_generics/goal10.md), ASAN_OPTIONS=alloc_dealloc_mismatch=0. That sanitizer check remains unverified. It was independent of the nullable string failure, which reproduced without sanitizers and passed after the storage correction.
+
+### P03 evidence
+
+Published lifetime evidence alongside record capabilities. A pending layout has no proof. Guarded nullable retirement now consumes settled payload facts, and authored products consult only their children for provider eligibility. Physical relocation remains independent of public move and inactive storage remains independent of source construction.
+
+Focused tests cover nested dependency invalidation, failed declarations, recovery, access and nontransferable children. Compared 108 eligibility observations across projected and compact policies with 8d78eef47. The dev002 default suite passed 1,001/1,001. All four provider/client combinations passed retirement, exceptions, nullable, nested, callable and managed checks. Incremental storage and unified record edits passed. After final description and publication changes, 11 affected default checks, both eligibility matrices and the two native private rollback checks passed. The same host ASan exception workaround as P02 applies.

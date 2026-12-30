@@ -688,7 +688,7 @@ final class nullable_record_type_definition extends application_optional_type im
 	private function payload_lifetime(): int /** uint32 */
 	{
 		$facts = $this->payload_type->storage_facts();
-		return Element_Provider::nullable_inline_nested_payload($this->payload_type)
+		return Lifetime_Evidence::nested_payload($this->payload_type)
 			? $facts | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT : $facts;
 	}
 

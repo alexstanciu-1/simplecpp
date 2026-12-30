@@ -42,31 +42,8 @@ final class Element_Provider
 		if (!Generic_Policy::projected_locals() || !$type instanceof nullable_record_type_definition) return false;
 		$payload = $type->payload_type;
 		$facts = $payload->storage_facts();
-		if ($facts & Value_Storage::NESTED_DROP) return self::nullable_inline_nested_payload($payload);
-		return ($facts & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP))
-			&& self::composed_record($payload) && self::nullable_inline_fields($payload, managed_leaves: true);
-	}
-
-	/** A guarded optional can transfer a fully acquired, default-constructed record tree. */
-	public static function nullable_inline_nested_payload(record_type_definition $payload): bool
-	{
-		return Generic_Policy::projected_locals() && $payload->supports_storage()
-			&& ($payload->storage_facts() & Value_Storage::NESTED_DROP)
-			&& self::composed_record($payload) && self::nullable_inline_fields($payload, implicit_only: true);
-	}
-
-	/** Direct nullable text and shared fields have complete acquire and release under the outer guard. */
-	private static function nullable_inline_fields(record_type_definition $type, bool $implicit_only = false, bool $managed_leaves = false): bool
-	{
-		return $type->declaration->kind === record_kind::structure
-			&& (!$implicit_only || $type->constructor() === null)
-			&& array_all($type->declaration->fields, static function (ast_instance_field $field) use ($implicit_only, $managed_leaves): bool {
-				$child = $field->storage_type();
-				if ($child instanceof record_type_definition) return self::nullable_inline_fields($child, $implicit_only);
-				if ($managed_leaves && ($child instanceof shared_record_type_definition
-					|| ($child instanceof nullable_type_definition && $child->operand_payload() === type_string::instance()))) return true;
-				return $child === type_string::instance() || $child === type_bool::instance() || type_registry::is_numeric_scalar($child);
-			});
+		return ($facts & (Value_Storage::MANAGED | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
 	public static function value(type_definition $type, bool $addressable): bool
@@ -154,7 +131,8 @@ final class Element_Provider
 	public static function composed_record(type_definition $type): bool
 	{
 		return Generic_Policy::compact_buffers() && $type instanceof record_type_definition
-			&& Generic_Capabilities::supports_element($type) && self::record_lifetime($type);
+			&& Generic_Capabilities::supports_element($type) && Lifetime_Evidence::product($type)
+			&& self::members($type->declaration);
 	}
 
 	/** A text-bearing record uses the existing composed range lifetime during owner reset. */
@@ -253,27 +231,21 @@ final class Element_Provider
 			&& self::range($type);
 	}
 
-	/** Called while publishing the record's Element bit. Query settled children only.
-	 * The range provider moves into inactive storage and can shift by the same
-	 * nonthrowing field transfers after releasing the old physical slot.
+	/**
+	 * Check settled child providers only. The enclosing record has no published capability yet.
+	 * A field-specific inline box transport does not grant standalone Element operations.
 	 */
-	public static function record_lifetime(record_type_definition $type): bool
+	public static function members(ast_record_declaration $record): bool
 	{
-		if (!Generic_Policy::compact_buffers() || !$type->supports_inline_layout()
-			|| $type->polymorphic() || $type->base() || $type->declaration->is_restricted_union) return false;
-		if ($type->declaration instanceof ast_payload_enum_declaration) {
-			foreach ($type->declaration->variants as $variant) {
+		if ($record instanceof ast_payload_enum_declaration) {
+			foreach ($record->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
 					if (!Generic_Capabilities::supports_element($payload->type) || !self::range($payload->type)) return false;
 				}
 			}
 			return true;
 		}
-		if (!$type->declaration->fields) return $type->declaration->kind === record_kind::structure
-			&& $type->declaration->methods === [];
-		$drop = $type->declaration->method('__destruct');
-		if ($drop && ($drop->is_private || $drop->is_protected)) return false;
-		foreach ($type->declaration->fields as $field) {
+		foreach ($record->fields as $field) {
 			$t = $field->type_def();
 			if ($t instanceof record_type_definition) {
 				if (!self::composed_record($t)) return false;

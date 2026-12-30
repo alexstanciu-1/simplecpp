@@ -16,12 +16,14 @@ final class Physical_Storage
 	/** A rejected nested owner must propagate its budget failure through enclosing products. */
 	private bool $oversized = false;
 	private bool $projection;
+	private bool $with_lifetime;
 
 	/** CONSTRUCTOR */
 	/** A published projection uses the target's reserved nullable-text field. */
-	private function __construct(bool $projection = false)
+	private function __construct(bool $projection = false, bool $with_lifetime = false)
 	{
 		$this->projection = $projection;
+		$this->with_lifetime = $with_lifetime;
 	}
 
 	/** METHODS */
@@ -38,6 +40,14 @@ final class Physical_Storage
 		return $header->layout($stride, $alignment, $type->inline)['size'];
 	}
 
+	/** Geometry-only queries during layout preparation never request capability publication. */
+	private function description(type_definition $type, physical_representation $representation, physical_geometry $geometry,
+		?physical_encoding $encoding = null, int $guard_offset /** uint32 */ = 0, ?physical_composition $composition = null): physical_type_description
+	{
+		return new physical_type_description($representation, $geometry, $encoding, $guard_offset, $composition,
+			$this->with_lifetime ? self::lifetime($type) : null);
+	}
+
 	/** Select one physical representation without deriving any semantic permission. */
 	private function slot(type_definition $type, bool $field = false): ?physical_type_description
 	{
@@ -45,7 +55,7 @@ final class Physical_Storage
 		if ($type instanceof record_type_definition) return $this->record($type);
 		if ($type instanceof nullable_record_type_definition) return $this->optional_record($type);
 		if ($type instanceof sparse_buffer_type_definition) {
-			return new physical_type_description(physical_representation::buffer, new physical_geometry(24, 8));
+			return $this->description($type, physical_representation::buffer, new physical_geometry(24, 8));
 		}
 		if ($type instanceof buffer_type_definition)
 		{
@@ -55,14 +65,14 @@ final class Physical_Storage
 				$this->oversized = true;
 				return null;
 			}
-			return new physical_type_description(physical_representation::buffer, new physical_geometry($size, 8));
+			return $this->description($type, physical_representation::buffer, new physical_geometry($size, 8));
 		}
 		if ($type instanceof enum_type_definition) {
 			$slot = self::enum_slot($type, $field);
 			return $slot === null ? null : $this->slot($slot);
 		}
 		if (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) {
-			return new physical_type_description(physical_representation::handle, new physical_geometry(8, 8));
+			return $this->description($type, physical_representation::handle, new physical_geometry(8, 8));
 		}
 		$kind = $type instanceof native_snapshot_value ? $type->name : self::managed_kind($type);
 		if ($kind !== null)
@@ -72,15 +82,15 @@ final class Physical_Storage
 			$guard = $field ? self::guard_offset($kind) : 0;
 			$alignment = $profile['alignment'];
 			$geometry = new physical_geometry($profile['size'] + ($guard ? $alignment : 0), $alignment);
-			return new physical_type_description(physical_representation::opaque, $geometry, guard_offset: $guard);
+			return $this->description($type, physical_representation::opaque, $geometry, guard_offset: $guard);
 		}
 		if (($type instanceof record_owner_type) || ($type instanceof owned_callable_type)) {
-			return new physical_type_description(physical_representation::handle, new physical_geometry(8, 8));
+			return $this->description($type, physical_representation::handle, new physical_geometry(8, 8));
 		}
 		if ($type instanceof nullable_type_definition) return $this->optional_leaf($type);
 		if ($type->scalar_kind() === value_kind::string) {
 			$profile = type_registry::STRING_PROVIDER;
-			return new physical_type_description(physical_representation::opaque,
+			return $this->description($type, physical_representation::opaque,
 				new physical_geometry($profile['size'], $profile['alignment']));
 		}
 		$encoding = null;
@@ -92,7 +102,7 @@ final class Physical_Storage
 		elseif ($type->scalar_kind() === value_kind::boolean) $width = $field ? 8 : 1;
 		elseif ($type->scalar_kind() === value_kind::floating) $width = 8;
 		else return null;
-		return new physical_type_description(physical_representation::scalar, new physical_geometry($width, $width), $encoding);
+		return $this->description($type, physical_representation::scalar, new physical_geometry($width, $width), $encoding);
 	}
 
 	/** Published nullable text can reserve a byte inside the payload. Compact cells retain a handle. */
@@ -101,14 +111,14 @@ final class Physical_Storage
 		if (($type === type_nullable_string::instance()) && ($this->projection || Generic_Policy::projected_locals())) {
 			$layout = nullable_type_definition::reserved_layout('nullable_string');
 			if ($layout === null) return null;
-			return new physical_type_description(physical_representation::tagged,
+			return $this->description($type, physical_representation::tagged,
 				new physical_geometry($layout['size'], $layout['alignment']));
 		}
 		$payload = $type->operand_payload();
 		if (($type instanceof published_collection_optional) || ($payload->scalar_kind() === value_kind::string)) {
-			return new physical_type_description(physical_representation::handle, new physical_geometry(8, 8));
+			return $this->description($type, physical_representation::handle, new physical_geometry(8, 8));
 		}
-		return new physical_type_description(physical_representation::tagged, self::split_scalar($payload));
+		return $this->description($type, physical_representation::tagged, self::split_scalar($payload));
 	}
 
 	/** A reserved owner reuses the whole payload. Other optional records have a leading presence word. */
@@ -129,7 +139,7 @@ final class Physical_Storage
 			$geometry = $layout->geometry();
 			$composition = new physical_composition(['present'=>$present, 'payload'=>$offset], ['payload'=>$payload]);
 		}
-		return new physical_type_description(physical_representation::tagged, $geometry, composition: $composition);
+		return $this->description($type, physical_representation::tagged, $geometry, composition: $composition);
 	}
 
 	/** Cache settled products only within this layout query. Indirect storage ends inline recursion. */
@@ -153,11 +163,11 @@ final class Physical_Storage
 	private function compose(record_type_definition $type): ?physical_type_description
 	{
 		$record = $type->declaration;
-		if ($record instanceof ast_payload_enum_declaration) return $this->variants($record);
+		if ($record instanceof ast_payload_enum_declaration) return $this->variants($type, $record);
 		if ($record->is_restricted_union) {
 			$overlay = self::scalar_union_overlay($type);
 			if ($overlay === null) return null;
-			return new physical_type_description(physical_representation::tagged, new physical_geometry(...$overlay));
+			return $this->description($type, physical_representation::tagged, new physical_geometry(...$overlay));
 		}
 		$layout = new physical_layout_builder();
 		$offsets = $children = $completion = [];
@@ -176,12 +186,12 @@ final class Physical_Storage
 			}
 		}
 		foreach ($completion as $name => $_) $completion[$name] = $layout->append(8, 8);
-		return new physical_type_description(physical_representation::product, $layout->geometry(),
+		return $this->description($type, physical_representation::product, $layout->geometry(),
 			composition: new physical_composition($offsets, $children, $completion));
 	}
 
 	/** Alternatives share a payload position only within the same physical family. */
-	private function variants(ast_payload_enum_declaration $record): physical_type_description
+	private function variants(record_type_definition $type, ast_payload_enum_declaration $record): physical_type_description
 	{
 		$layout = new physical_layout_builder();
 		$offsets = $children = [];
@@ -196,11 +206,22 @@ final class Physical_Storage
 			$children[$field] = $child;
 			$offsets[$field] = $layout->append($child->geometry->stride, $child->geometry->alignment);
 		}
-		return new physical_type_description(physical_representation::tagged, $layout->geometry(),
+		return $this->description($type, physical_representation::tagged, $layout->geometry(),
 			composition: new physical_composition($offsets, $children));
 	}
 
 	/** STATIC METHODS */
+	/** A pending declaration has no physical proof. Handles never query the target allocation. */
+	public static function lifetime(type_definition $type): ?physical_lifetime
+	{
+		if ($type instanceof generic_parameter_type) return null;
+		if ($type instanceof record_type_definition) return $type->physical_lifetime();
+		if ($type instanceof nullable_record_type_definition) return Lifetime_Evidence::optional($type);
+		$payload = $type instanceof nullable_enum_type_definition ? $type->payload_type : $type;
+		if (($payload instanceof enum_type_definition) && !$payload->prepared()) return null;
+		return new physical_lifetime($type->storage_facts());
+	}
+
 	/** Dense string-backed enums carry an ordinal. Fields use the prepared compact storage. */
 	private static function enum_slot(enum_type_definition $type, bool $field): ?type_definition
 	{
@@ -219,7 +240,7 @@ final class Physical_Storage
 	/** A query owns its recursion state and never retains a declaration across edits. */
 	public static function describe(type_definition $type, physical_position $position): ?physical_type_description
 	{
-		return (new self())->slot($type, $position === physical_position::field);
+		return (new self(with_lifetime: true))->slot($type, $position === physical_position::field);
 	}
 
 	/** The inline intrinsic can use a retained cell without changing standalone nullable text. */
@@ -301,7 +322,7 @@ final class Physical_Storage
 	/** Only a materialized snapshot must fit the shared temporary, never the pointee of a borrow. */
 	public static function fits_snapshot(type_definition $type, int $limit /** uint32 */ = Generic_Capabilities::SLOT_BYTES): bool
 	{
-		$layout = self::describe($type, physical_position::value)?->geometry;
+		$layout = (new self())->slot($type)?->geometry;
 		return $layout && ($layout->stride <= $limit) && ($layout->alignment <= 8);
 	}
 

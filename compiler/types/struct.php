@@ -94,6 +94,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** PREP FACTS */
 	/** Prepared fact: aggregate operations folded as inline members settle. */
 	private int $storage /** uint32 */ = 0;
+	/** Prepared fact: owns the lifetime proof after layout publication. Null while pending or invalidated. */
+	private ?physical_lifetime $lifetime = null;
 	/** Prepared fact: semantic guarantees published with this layout, independent of the calling flavor. */
 	private int $capabilities /** uint32 */ = 0;
 	/** Prepared fact: local result payload transport, null for unqualified or pending layouts. */
@@ -259,6 +261,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->dependencies === $dependencies && $this->symbol === $symbol && $this->source_key === $source_key) return;
 		$this->dependencies?->forget($this);
 		$this->layout_state = record_layout_state::pending;
+		$this->lifetime = null;
 		$this->capabilities = 0;
 		$this->result_transport = null;
 		$this->task_binding = null;
@@ -293,6 +296,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		if ($this->layout_state !== record_layout_state::pending) $this->dependencies?->changed($this->symbol);
 		$this->layout_state = record_layout_state::pending;
+		$this->lifetime = null;
 		$this->capabilities = 0;
 		$this->result_transport = null;
 		$this->task_binding = null;
@@ -609,8 +613,20 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Layout work owns publication. Readers never mutate a foreign record or cache a pending result. */
 	private function publish_capabilities(): void
 	{
-		$this->capabilities = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
-		if ($this->layout_ready() && Generic_Capabilities::element_evidence($this)) $this->capabilities |= Generic_Capabilities::ELEMENT;
+		$flags = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
+		$lifetime = null;
+		if ($this->layout_ready()) {
+			$drop = $this->storage & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP);
+			$transfer = !$drop || Generic_Policy::compact_buffers();
+			$retirement = !$drop || (Lifetime_Evidence::product($this)
+				&& (!$transfer || Element_Provider::members($this->declaration)));
+			$lifetime = new physical_lifetime($this->storage, $retirement, $transfer);
+		}
+		if ($lifetime && Generic_Capabilities::element_storage($this, $lifetime)) {
+			$flags |= Generic_Capabilities::ELEMENT;
+		}
+		$this->lifetime = $lifetime;
+		$this->capabilities = $flags;
 		$this->result_transport = $this->prepare_result_transport();
 	}
 
@@ -663,6 +679,11 @@ final class record_type_definition extends inheritable_type_definition implement
 			default => false,
 		};
 		return $enabled ? $this->result_transport : null;
+	}
+
+	public function physical_lifetime(): ?physical_lifetime
+	{
+		return $this->lifetime;
 	}
 
 	public function layout_capabilities(): int /** uint32 */
@@ -743,7 +764,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function require_carrier_storage(ast_node $site): void
 	{
 		if ($this->layout_ready() && !$this->supports_carrier_storage()
-			&& !Element_Provider::nullable_inline_nested_payload($this)) {
+			&& !Lifetime_Evidence::nested_payload($this)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires inert backing and active cleanup: ' . $this->name);
 		}
 	}

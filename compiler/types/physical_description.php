@@ -109,15 +109,20 @@ final class physical_type_description
 	public private(set) ?physical_encoding $encoding;
 	/** Owns the ordered member layout for a composed representation. */
 	public private(set) ?physical_composition $composition;
+	/** Shares published lifetime evidence. Geometry-only queries and synthetic slots can omit it. */
+	public private(set) ?physical_lifetime $lifetime;
 	public private(set) int $guard_offset /** uint32 */;
 
+	/** Bind a representation to the selected storage convention and any requested operation evidence. */
 	public function __construct(physical_representation $representation, physical_geometry $geometry,
-		?physical_encoding $encoding = null, int $guard_offset /** uint32 */ = 0, ?physical_composition $composition = null)
+		?physical_encoding $encoding = null, int $guard_offset /** uint32 */ = 0, ?physical_composition $composition = null,
+		?physical_lifetime $lifetime = null)
 	{
 		$this->representation = $representation;
 		$this->geometry = $geometry;
 		$this->encoding = $encoding;
 		$this->guard_offset = $guard_offset;
 		$this->composition = $composition;
+		$this->lifetime = $lifetime;
 	}
 }

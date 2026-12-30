@@ -881,22 +881,15 @@ final class Generic_Capabilities
 			// A symbolic application is checked again once its actual provider is known.
 			if (self::symbolic($type)) return true;
 		}
-		$facts = $type->storage_facts();
-		if ($facts & Value_Storage::IN_PLACE_ONLY) return false;
-		// Physical transfer preserves the logical lifetime even when public move is unavailable.
-		// A nullable slot masks its payload's authored drop and must prove both states.
-		$inline = Resolved_Value::storage_mode($type) === value_storage_mode::inline && Resolved_Value::allows_absence($type)
-			? $type->resolved_payload() : $type;
-		if ($inline->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) {
-			if ($inline === $type) {
-				if (!$type instanceof record_type_definition || !Element_Provider::record_lifetime($type)) return false;
-			} elseif (!$type instanceof nullable_record_type_definition || !Element_Provider::range($type)) return false;
-		}
-		return $type->supports_storage() && $type->supports_value_copy() && $type->supports_copy_assignment()
-			&& Value_Storage::evidence($facts, 'copy_constructible') === true
-			&& Value_Storage::evidence($facts, 'nothrow_move_constructible') === true
-			&& Value_Storage::evidence($facts, 'nothrow_destructible') === true
-			&& (Value_Storage::evidence($facts, 'nothrow_move_assignable') === true || Value_Storage::can_replace($facts));
+		$lifetime = Physical_Storage::lifetime($type);
+		return $lifetime && self::element_storage($type, $lifetime);
+	}
+
+	/** Consume a complete physical proof before publishing the declaring record's semantic mask. */
+	public static function element_storage(type_definition $type, physical_lifetime $lifetime): bool
+	{
+		return $lifetime->supports_element_storage() && $type->supports_storage()
+			&& $type->supports_value_copy() && $type->supports_copy_assignment();
 	}
 
 	/** Representation alone does not grant arithmetic to transport types or enums. */
