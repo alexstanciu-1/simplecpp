@@ -407,7 +407,9 @@ bash runtime_2/qualification/platform/linux/wsl-wide-replay.sh \
 ```
 
 The three namespaces had separate homes, private networks, read-only host
-/usr and /etc, and no checkout. Host PHP 8.5, Ninja and LLVM 18 were masked.
+/usr and /etc, and no checkout. Host PHP 8.5, Ninja, LLVM 18,
+GCC libraries, headers and glibc development link inputs were masked.
+Bundled Clang resolved all eleven startup and link inputs within the SDK.
 The launcher received only HOME. The relocated read-only SDK at
 `/opt/Wide SDK` verified its catalog and listed only linux-x86_64.
 Both starter executables matched the Core hashes above and required only
@@ -428,8 +430,8 @@ With only the copied products and desktop runtime visible, both starters
 printed the expected line and both desktop processes printed
 `wide selection verified`. Xvfb reported DRI3 warnings. Hardware rendering
 was untested. This establishes private tool use and standalone execution on
-a provisioned desktop. The SDK still relies on the documented system link
-inputs, host libraries, external desktop libraries and their data files.
+a provisioned desktop. The SDK still relies on the system loader, libc, the other documented
+host libraries, external desktop libraries and their data files.
 No host packages were changed or binaries uploaded.
 
 | Product | SHA-256 |

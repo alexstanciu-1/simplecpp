@@ -27,6 +27,10 @@ if [[ ${1-} == --client ]]; then
         if pkg-config --exists "$name"; then echo "Unexpected development module $name"; exit 1; fi
     done
     [[ ! -e /usr/include/fcgiapp.h ]]
+    for name in crtbegin.o crtbeginS.o crtendS.o libgcc.a libgcc_s.so Scrt1.o crti.o crtn.o libc_nonshared.a libpthread.a libc.so; do
+        input=$(env -i "$sdk/host-tools/bin/clang" -print-file-name="$name")
+        [[ $(realpath -e "$input") == "$sdk/host-tools/lib/gcc/"* ]]
+    done
     launcher=(env -i HOME="$HOME" "$sdk/scpp")
     if [[ $2 == base ]]; then
         (cd "$sdk/host-tools" && sha256sum --quiet --check SHA256SUMS)
@@ -109,7 +113,12 @@ for phase in base desktop standalone; do
     for tool in /usr/bin/php8.5 /usr/bin/ninja; do
         if [[ -f $tool ]]; then mounts+=(--ro-bind /dev/null "$tool"); fi
     done
-    if [[ -d /usr/lib/llvm-18 ]]; then mounts+=(--tmpfs /usr/lib/llvm-18); fi
+    for directory in /usr/lib/llvm-18 /usr/lib/gcc /usr/include; do
+        if [[ -d $directory ]]; then mounts+=(--tmpfs "$directory"); fi
+    done
+    for input in /usr/lib/x86_64-linux-gnu/{Scrt1.o,crti.o,crtn.o,libc_nonshared.a,libpthread.a,libc.so}; do
+        if [[ -f $input ]]; then mounts+=(--ro-bind /dev/null "$input"); fi
+    done
     env -i PATH=/usr/bin:/bin "${wrapper[@]}" bwrap --die-with-parent --new-session \
         --unshare-user --unshare-net --unshare-pid --unshare-ipc --proc /proc --dev /dev \
         --tmpfs /tmp --tmpfs /run --ro-bind /usr /usr --ro-bind /etc /etc \
