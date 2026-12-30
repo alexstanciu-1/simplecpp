@@ -20,7 +20,6 @@
 #define _S_IWRITE 0x80
 #define EEXIST 17
 #define EINVAL 22
-#define EIO 5
 #define ENOMEM 12
 int *_errno(void);
 #define errno (*_errno())
@@ -81,8 +80,9 @@ int scpp_windows_stage_reserve(char *path, int inserted)
     DWORD native = 0;
     for (unsigned attempt = 0; attempt < 128; ++attempt) {
         unsigned random;
-        if (rand_s(&random)) {
-            code = EIO;
+        code = rand_s(&random);
+        if (code) {
+            // A prior collision's Win32 code does not describe this CRT failure.
             native = 0;
             break;
         }
