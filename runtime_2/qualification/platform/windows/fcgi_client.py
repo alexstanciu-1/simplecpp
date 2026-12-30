@@ -26,15 +26,15 @@ def frame(kind, data=b''):
     return struct.pack('!BBHHBB', 1, kind, 1, len(data), 0, 0) + data
 
 
-def request(body):
-    fields = {b'REQUEST_METHOD': b'POST', b'REQUEST_URI': b'/mounted?key=s', b'QUERY_STRING': b'key=s',
+def request(body, fields=None):
+    fields = fields or {b'REQUEST_METHOD': b'POST', b'REQUEST_URI': b'/mounted?key=s', b'QUERY_STRING': b'key=s',
               b'CONTENT_LENGTH': str(len(body)).encode(), b'HTTP_X_SAMPLE': b'abc'}
     params = b''.join(bytes([len(k), len(v)]) + k + v for k, v in fields.items())
     start = frame(1, struct.pack('!HB5x', 1, 0)) + frame(4, params) + frame(4)
     return start + (frame(5, body) if body else b'') + frame(5)
 
 
-def exchange(path, body):
+def exchange(path, body, fields=None):
     # CPython on Windows does not expose sockaddr_un through socket.connect.
     winsock = ctypes.WinDLL('ws2_32')
     winsock.connect.argtypes = [ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int]
@@ -43,7 +43,7 @@ def exchange(path, body):
         if winsock.connect(peer.fileno(), address, len(address)):
             raise OSError(winsock.WSAGetLastError(), 'AF_UNIX connect')
         peer.settimeout(4)
-        peer.sendall(request(body))
+        peer.sendall(request(body, fields))
         response = bytearray()
         with peer.makefile('rb') as stream:
             while True:
