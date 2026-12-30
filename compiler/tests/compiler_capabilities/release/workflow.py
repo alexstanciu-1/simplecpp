@@ -37,7 +37,7 @@ def qualify(work, runtime2_stage=None):
         package = install(consumer)
         modules = json.loads((package / 'interface.json').read_text())['modules']
         shutil.rmtree(consumer / 'compiler/05_backend/emit_cpp')
-        shutil.copy2(ROOT / 'scpp', consumer / 'scpp')
+        shutil.copy2(ROOT / 'scpp-preview', consumer / 'scpp')
         (consumer / 'build/clang/standard-sdk').rename(consumer / 'sdk')
         (consumer / 'build/clang/native-layout').rename(work / 'unused-layout')
         selection = consumer / 'sdk/selection.json'

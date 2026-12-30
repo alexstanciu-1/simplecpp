@@ -1,6 +1,7 @@
 #!/bin/bash
 # Stage host sources or publish a selected Runtime 2 SDK.
 set -eu
+php_driver=${SCPP_PHP_EXECUTABLE:-php8.5}
 cd "$(dirname "$0")/.."
 dest=$(realpath -m "${1:?expected a new staging directory}")
 shift
@@ -127,39 +128,39 @@ cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_re
 
 
 if [[ -n "$install_root" ]]; then
-  php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
-  php8.5 "$dest/publish_text.php"
-  php8.5 "$dest/publish_text_archive.php" "$install_root/text-archive" -O2 >/dev/null
-  php8.5 "$dest/publish_sparse_cursor.php" >/dev/null
-  php8.5 "$dest/publish_query.php" >/dev/null
+  "$php_driver" "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
+  "$php_driver" "$dest/publish_text.php"
+  "$php_driver" "$dest/publish_text_archive.php" "$install_root/text-archive" -O2 >/dev/null
+  "$php_driver" "$dest/publish_sparse_cursor.php" >/dev/null
+  "$php_driver" "$dest/publish_query.php" >/dev/null
   if $activate_boxed; then
-    php8.5 "$dest/publish_form.php" >/dev/null
-    php8.5 "$dest/publish_json.php"
-    php8.5 "$dest/publish_json_structural.php"
-    php8.5 "$dest/publish_filesystem.php"
-    php8.5 "$dest/publish_fields.php"
+    "$php_driver" "$dest/publish_form.php" >/dev/null
+    "$php_driver" "$dest/publish_json.php"
+    "$php_driver" "$dest/publish_json_structural.php"
+    "$php_driver" "$dest/publish_filesystem.php"
+    "$php_driver" "$dest/publish_fields.php"
   fi
   if $activate_wide; then
-    php8.5 "$dest/publish_json_document.php"
-    php8.5 "$dest/publish_json_document.php" --pull-reader
-    php8.5 "$dest/publish_datetime_utc.php" --activate
-    php8.5 "$dest/publish_datetime_clock.php" --activate
-    php8.5 "$dest/publish_datetime_date.php" --activate
-    php8.5 "$dest/publish_datetime_strtotime.php" --activate
-    php8.5 "$dest/publish_regex.php" "${pcre2_input[@]}"
-    php8.5 "$dest/publish_io.php"
-    php8.5 "$dest/publish_process_peak_rss.php" --activate
-    php8.5 "$dest/publish_curl.php" --activate
-    php8.5 "$dest/publish_mysqli.php" --activate
-    php8.5 "$dest/publish_ui.php" --activate
-    php8.5 "$dest/publish_ui.php" --activate-webview
-    php8.5 "$dest/publish_fcgi.php" --activate
+    "$php_driver" "$dest/publish_json_document.php"
+    "$php_driver" "$dest/publish_json_document.php" --pull-reader
+    "$php_driver" "$dest/publish_datetime_utc.php" --activate
+    "$php_driver" "$dest/publish_datetime_clock.php" --activate
+    "$php_driver" "$dest/publish_datetime_date.php" --activate
+    "$php_driver" "$dest/publish_datetime_strtotime.php" --activate
+    "$php_driver" "$dest/publish_regex.php" "${pcre2_input[@]}"
+    "$php_driver" "$dest/publish_io.php"
+    "$php_driver" "$dest/publish_process_peak_rss.php" --activate
+    "$php_driver" "$dest/publish_curl.php" --activate
+    "$php_driver" "$dest/publish_mysqli.php" --activate
+    "$php_driver" "$dest/publish_ui.php" --activate
+    "$php_driver" "$dest/publish_ui.php" --activate-webview
+    "$php_driver" "$dest/publish_fcgi.php" --activate
   fi
   if $activate_async; then
-    php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
+    "$php_driver" "$dest/publish_cooperative.php" --activate >/dev/null
   fi
   if $activate_workers; then
-    php8.5 "$dest/publish_worker_probe.php" --activate >/dev/null
+    "$php_driver" "$dest/publish_worker_probe.php" --activate >/dev/null
     rm -rf "$dest/worker-probe-build"
   fi
   mv -Tn -- "$dest" "$install_dest"

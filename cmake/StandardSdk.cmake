@@ -26,3 +26,29 @@ add_custom_command(
   COMMENT "Publishing the standard string and collections SDK"
   VERBATIM)
 add_custom_target(scpp_standard_sdk ALL DEPENDS "${standard_sdk}/selection.json")
+
+# The checkout exposes a public SDK target and keeps the Preview publisher
+# available for the native verification suite and the explicit Preview launcher.
+set(runtime2_sdk "${CMAKE_CURRENT_BINARY_DIR}/runtime2-sdk")
+file(GLOB_RECURSE runtime2_sdk_sources CONFIGURE_DEPENDS
+  runtime_2/* tools/api_generator/* compiler/*.php compiler/*.json)
+list(FILTER runtime2_sdk_sources EXCLUDE REGEX "/compiler/(generated|dependencies|tests|target)/|/runtime_2/qualification/")
+add_custom_command(
+  OUTPUT "${runtime2_sdk}/current/scpp"
+  COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/runtime_2/publish_checkout_sdk.sh"
+    "${runtime2_sdk}" "${PHP_EXECUTABLE}"
+  DEPENDS ${runtime2_sdk_sources}
+    runtime_2/qualification/rollback.py runtime_2/qualification/sparse/capacity.phs
+    compiler/tests/compiler_capabilities/rt2/provider/table.phs
+    compiler/tests/compiler_capabilities/libraries/generics.sh
+    compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutations/ops.phs
+    compiler/tests/compiler_capabilities/standard_collections/json_scalars.phs
+    compiler/tests/fixtures/lowered_ir/exception_field/main.phs
+    compiler/tests/fixtures/lowered_ir/hash_record_mixed/main.phs
+    runtime/src/regex/grapheme_pattern.inc tools/unicode/LICENSE.txt
+    runtime_next/src/fields/queries.phs "${PHP_EXECUTABLE}"
+  COMMENT "Publishing the Runtime 2 Core SDK"
+  VERBATIM)
+add_custom_target(scpp_runtime2_sdk DEPENDS "${runtime2_sdk}/current/scpp")
+add_custom_target(scpp_sdk ALL)
+add_dependencies(scpp_sdk scpp_standard_sdk)
