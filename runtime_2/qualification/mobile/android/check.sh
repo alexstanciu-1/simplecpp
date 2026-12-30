@@ -98,11 +98,29 @@ trap 'tail -n 40 "$work/build.log" >&2' ERR
     sha256sum "$archive"
     "$tools/llvm-nm" --defined-only --extern-only "$archive" > "$work/archive-symbols.txt"
     grep -E '[[:space:]]T[[:space:]]scpp_embedded_smoke_v1$' "$work/archive-symbols.txt"
-    "$clang" -std=c17 -Wall -Wextra -Werror -fPIC -fvisibility=hidden -shared \
-        -I "$work/sdk" "$here/app/host.c" "$archive" \
-        -Wl,--no-undefined -Wl,--exclude-libs,ALL \
-        -Xlinker -Map -Xlinker "$work/link-map.txt" -o "$lib"
-    grep -F "$archive(" "$work/link-map.txt" > "$work/linked-archive.txt"
+    if [[ -n ${SCPP_ANDROID_PRODUCER:-} ]]; then
+        python3 - "$sdk" "$expected_sha" "$lib" "$api" <<'PYTHON'
+import hashlib, json, os, sys
+from pathlib import Path
+
+sdk = Path(sys.argv[1])
+receipt = json.loads((sdk / 'linked.json').read_bytes())
+library = (sdk / 'libscpp_mobile_smoke.so').read_bytes()
+expected = dict(host=os.environ['SCPP_ANDROID_PRODUCER'], revision=os.environ['GITHUB_SHA'],
+                target='android-x86_64-api' + sys.argv[4], archive_sha256=sys.argv[2],
+                library_sha256=hashlib.sha256(library).hexdigest())
+if receipt != expected:
+    raise SystemExit('Wrong desktop producer, revision, archive or linked JNI bytes')
+Path(sys.argv[3]).write_bytes(library)
+print(receipt)
+PYTHON
+    else
+        "$clang" -std=c17 -Wall -Wextra -Werror -fPIC -fvisibility=hidden -shared \
+            -I "$work/sdk" "$here/app/host.c" "$archive" \
+            -Wl,--no-undefined -Wl,--exclude-libs,ALL \
+            -Xlinker -Map -Xlinker "$work/link-map.txt" -o "$lib"
+        grep -F "$archive(" "$work/link-map.txt" > "$work/linked-archive.txt"
+    fi
     "$tools/llvm-readelf" --file-header --dynamic --dyn-syms --wide "$lib" > "$work/elf.txt"
     grep -E '^ *Machine:.*X86-64' "$work/elf.txt"
     grep -E '^ *Type:.*DYN' "$work/elf.txt"
