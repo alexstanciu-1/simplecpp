@@ -342,3 +342,29 @@ The root message remained the ordinary source exception default.
 Publish one verified SDK declaration and supply the existing diagnostic
 to the root before replacing any provider failure. Preserve the ordinary
 source exception default and successful false for lock contention.
+
+## Installed typed system errors and Win32 UI
+
+At 41510cc3 the disposable exception experiment above became an installed
+SDK declaration. The [witness](../../../../runtime_2/qualification/platform/check_system_error.py)
+passed on WSL2 and Windows 11 build 26300 in Debug and Release. Throwing
+the failed lock result through a root catch and finally preserved the
+diagnostic and selected the derived catch. The same missing parent
+reported NotFound with POSIX code 2 or Win32 code 3. Missing pins and
+busy locks retained their existing success paths. Debug rejected a
+changed declaration and recovered after restoration. The WSL2 boxed
+SDK also passed the unchanged ten Core outcomes in each mode.
+
+The standalone Linux lock and pin regression scripts require a plain
+stage with metadata and text published. Both passed with the provider
+sources removed. The boxed SDK adds a default fields archive and does
+not match their single-archive assertion. Keep this distinction when
+replaying. Other filesystem and service failures still need review for
+typed system error delivery.
+
+The Windows UI replay on the same stage passed aliases, events, title
+validation, exit, final releases and the UI-only import plan in both
+modes. WebView2 has a separate provider and remains open.
+[Apple package attempt](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763664869)
+failed at the first platform consumer because the relocated LLVM inputs
+lacked libLTO.dylib. Recheck the full tool dependency closure after repair.
