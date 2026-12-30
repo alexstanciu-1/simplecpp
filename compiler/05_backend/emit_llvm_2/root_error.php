@@ -91,6 +91,7 @@ IR;
 
 	private function root_error_declaration(): void
 	{
+		if (Sdk_Target::descriptor()['object']['define_error_identities'] ?? false) $this->root_error_ops();
 		if (!isset($this->globals['root.error.finish'])) {
 			$this->globals['root.error.declaration'] = "declare extern_weak void @root.error.finish(ptr, i1)\n";
 		}
@@ -160,6 +161,7 @@ IR;
 	private function report_root_error(string $write): string
 	{
 		$this->language_error_membership();
+		if (Sdk_Target::descriptor()['object']['define_error_identities'] ?? false) $this->foreign_error_owner();
 		if (!isset($this->globals['foreign.error.wrap'])) {
 			$this->globals['foreign.error.declaration'] = "declare extern_weak void @foreign.error.finish(ptr, i1)\n";
 		}

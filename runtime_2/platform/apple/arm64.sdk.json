@@ -12,7 +12,8 @@
   "layout": "e-m:o-i64:64-i128:128-n32:64-S128",
   "object": {
     "format": "macho",
-    "machine": 16777228
+    "machine": 16777228,
+    "define_error_identities": true
   },
   "cpu": "apple-m1",
   "services": {},
