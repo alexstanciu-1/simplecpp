@@ -20,6 +20,117 @@ function compilerCapabilityFlags(object $compiler): array {
     return [array_slice($flags, 0, count($public), true), $flags, $implications];
 }
 
+/** Validate finite transport qualifications without granting type admission by spelling. */
+function compilerCollectionTransport(object $catalog, array $definitions, array $types): array {
+    $available = [];
+    foreach ($definitions as $definition) foreach ($definition['aliases'] as $name) {
+        $available[$name] = $definition;
+    }
+    $groups = at($catalog, 'collection-transport-v1');
+    $schema = [
+        'reset' => ['shared_value_keys' => ['key'], 'shared_key_values' => ['value'], 'weak_value_keys' => ['key'],
+            'nested_shared_keys' => ['key', 'key'], 'callback_free_keys' => ['key'], 'nested_vector_elements' => ['value']],
+        'result' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'compound_keys' => ['key'],
+            'nullable_text_keys' => ['key'], 'identity_values' => ['value'], 'nested_positions' => ['value'], 'nested_entries' => ['value']],
+        'snapshot' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'record_fields' => ['value', 'value'],
+            'shared_result_keys' => ['key']],
+        'callback' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'writable_positions' => ['value'],
+            'readonly_positions' => ['value'], 'readonly_entries' => ['value', 'key']],
+        'dispatch' => ['ref_entries' => ['value', 'key'], 'ref_scalars' => ['value']],
+        'transform' => ['record_fields' => ['value', 'value'], 'identity_values' => ['value'], 'shared_value_keys' => ['key']],
+        'cooperative' => ['positions' => ['value'], 'entries' => ['value', 'key']],
+        'counter' => ['keys' => ['key']],
+    ];
+    fields($groups, array_keys($schema));
+    $result = [];
+    foreach ($schema as $operation => $roles) {
+        $group = at($groups, $operation);
+        fields($group, array_keys($roles));
+        foreach ($roles as $role => $slots) {
+            $rows = listValue(at($group, $role));
+            $seen = $selected = [];
+            foreach ($rows as $row) {
+                $names = count($slots) === 1 ? [$row] : listValue($row);
+                requireThat(count($names) === count($slots), "Invalid collection transport arity: $operation/$role");
+                $classes = [];
+                $active = true;
+                foreach ($names as $i => $name) {
+                    requireThat(is_string($name) && (isset($available[$name]) || isset($types[$name])),
+                        "Unknown collection transport type: $operation/$role");
+                    // Reduced publications omit optional integer providers. Validate the entire tuple even then.
+                    if (!isset($available[$name])) {
+                        $active = false;
+                        $classes[] = $name;
+                        continue;
+                    }
+                    $definition = $available[$name];
+                    $classes[] = $definition['class'];
+                    $strategy = $definition['strategy'];
+                    requireThat(in_array($strategy, ['integer', 'string'], true)
+                        || ($strategy === 'transport' && isset($types[$definition['class']]))
+                        || ($slots[$i] === 'value' && in_array($strategy, ['boolean', 'floating'], true)),
+                        "Invalid collection transport {$slots[$i]}: $operation/$role");
+                }
+                $id = implode(',', $classes);
+                requireThat(!isset($seen[$id]), "Duplicate collection transport: $operation/$role");
+                $seen[$id] = true;
+                if ($active) $selected[] = $row;
+            }
+            $result[$operation][$role] = $selected;
+        }
+    }
+    return $result;
+}
+
+/** Resolve the compiler-owned role contracts once for source and installed providers. */
+function compilerCollectionRoles(object $catalog, array $constraints, array $flags): array {
+    $roles = $standard = [];
+    $declarations = object(at($catalog, 'collection-roles-v1'));
+    foreach ($declarations as $role => $contract) {
+        requireThat(isset($flags[$role]) && !isset($constraints[$role]) && is_array($contract) && count($contract) === 2
+            && !in_array($role, ['Countable', 'Iterable', 'KeyIterable', 'ElementAccess', 'WritableIteration'], true),
+            "Invalid collection role: $role");
+        [$arity, $methods] = $contract;
+        // The first missing method determines the diagnostic, so keep declaration order.
+        requireThat($methods instanceof \stdClass && in_array($arity, [1, 2], true), "Invalid collection role signature: $role");
+        $methods = get_object_vars($methods);
+        requireThat($methods !== [], "Empty collection role: $role");
+        foreach ($methods as $method => $signature) {
+            requireThat(recordIdentifier($method) && listValue($signature), "Invalid collection method: $method");
+            foreach ($signature as $i => $slot) {
+                requireThat((is_int($slot) && $slot >= 0 && $slot < $arity) || in_array($slot, ['bool', 'int'], true)
+                    || ($i === 0 && $slot === 'void'), "Invalid collection method slot: $role::$method");
+            }
+        }
+        $roles[$role] = [$arity, $methods];
+    }
+    $families = at($catalog, 'standard-collections-v1');
+    fields($families, ['vector', 'hash']);
+    // Preserve the installed SDK binding order independently of JSON object ordering.
+    foreach (['vector', 'hash'] as $family) {
+        $row = at($families, $family);
+        fields($row, ['constraints', 'roles']);
+        $binders = listValue(at($row, 'constraints'));
+        $adoptions = at($row, 'roles');
+        requireThat($adoptions instanceof \stdClass, "Invalid standard collection roles: $family");
+        $required = get_object_vars($adoptions);
+        $map = $family === 'hash';
+        requireThat(count($binders) === ($map ? 2 : 1) && count($required) === 3
+            && isset($required[$map ? 'Map' : 'List'], $required[$map ? 'IndexInsertable' : 'Appendable'],
+                $required['IndexReplaceable'], $roles['IndexReplaceable'][1]['replace']), "Invalid standard collection: $family");
+        foreach ($binders as $constraint) requireThat(is_string($constraint) && isset($constraints[$constraint]),
+            "Invalid standard collection constraint: $family");
+        foreach ($required as $role => $arguments) {
+            requireThat(isset($roles[$role]) && count(listValue($arguments)) === $roles[$role][0],
+                "Unknown or incomplete standard collection role: $family/$role");
+            foreach ($arguments as $i => $slot) requireThat($slot === (isset($binders[$i]) ? $i : 'int'),
+                "Invalid standard collection slot: $family/$role");
+        }
+        $standard[$family] = ['constraints' => $binders, 'roles' => $required];
+    }
+    return [$roles, $standard];
+}
+
 /** Generate the transitive closure once, including compiler-only observations. */
 function compilerGenericPromises(array $requirements): array {
     requireThat(count($requirements) <= 32, 'Generic capability mask overflow');

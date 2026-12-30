@@ -447,7 +447,7 @@ final class Preparation
 					if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
 						throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
 					}
-					if (!($type instanceof vector_type_definition || $type instanceof hash_type_definition || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
+					if (!($type instanceof native_index_storage_type || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
 						throw new diagnostic($source, $statement->byte_start(), 'Python indexed write requires a typed vector or hash, or a boxed collection');
 					}
 					$this->value($statement->index);
@@ -492,9 +492,9 @@ final class Preparation
 				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
 					self::prepare_fresh_append($statement, $type);
-				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
+				} elseif (Collection_Roles::standard($type, Generic_Capabilities::MAP | Generic_Capabilities::INSERT)
 					&& $type->application->arguments[1] === type_registry::integer()) {
-					$projection = $statement->root()->type_availability->collection_projections['hash'];
+					$projection = $type->collection_projection($statement->root()->type_availability);
 					$ordinal = isset($projection['ordinal']) ? $this->append_ordinal($statement, $type, $projection) : null;
 					$key = new ast_collection_position($statement->start, $statement->end, $projection, ordinal: $ordinal);
 					$key->attach($statement);
@@ -1219,9 +1219,11 @@ final class Preparation
 	private function pinnable_integer_collection(record_type_definition $type, int $roles /** uint32 */): bool
 	{
 		$integer = type_registry::integer();
-		$family = $type->application?->origin->standard_family;
-		return ($family === 'vector' && ($roles & Generic_Capabilities::POSITIONAL) && $type->application->arguments === [$integer])
-			|| ($family === 'hash' && ($roles & Generic_Capabilities::MAP) && $type->application->arguments === [$integer, $integer]);
+		$shape = $type->standard_arguments();
+		if ($shape?->collection_element() !== $integer) return false;
+		$key = $shape->collection_key();
+		return $key === null ? (bool) ($roles & Generic_Capabilities::POSITIONAL)
+			: ($key === $integer && ($roles & Generic_Capabilities::MAP));
 	}
 
 	/** Resolve produced types and ordinary assignments once; no iteration-dependent analysis or snapshots. */
@@ -1235,7 +1237,7 @@ final class Preparation
 			&& (($payload = Resolved_Value::implicit_nullable_payload($source_type)) instanceof native_sequence_type
 				|| ($payload && (Collection_Roles::mask($payload) & Generic_Capabilities::COLLECTION))
 				|| ($source_type instanceof nullable_owner_collection_type && $payload?->iteration() !== null)
-				|| ($payload instanceof hash_type_definition && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
+				|| ($payload instanceof native_index_storage_type && $payload->collection_key() !== null && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
 			$statement->source_value->prepare_member_borrow();
 			$source_type = $statement->source_value->member_type();
 		}
@@ -1354,7 +1356,7 @@ final class Preparation
 			throw new diagnostic($source, $statement->source_value->byte_start(),
 				$paired ? 'Python items traversal requires a typed hash' : 'JS for-in requires a typed hash');
 		}
-		if ($python && !$hash && !($roles & Generic_Capabilities::POSITIONAL) && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
+		if ($python && !$hash && !($roles & Generic_Capabilities::POSITIONAL) && !($source_type instanceof native_sequence_type || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment && !$statement->item_call) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
@@ -1422,7 +1424,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
-				if ($projected && !$weak_cache && !$suspended && $statement->item_call && !$statement->sparse_next
+				if ($projected && !$weak_cache && !$suspended
 					&& Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
 			finally {
@@ -1557,7 +1559,8 @@ final class Preparation
 		$payload = $type instanceof nullable_record_type_definition ? $type->payload_type : null;
 		$application = $payload?->application;
 		$call = $append->collection_call;
-		if ($application?->origin->standard_family !== 'vector' || $application->arguments !== [type_registry::integer()]
+		if (!$payload || !Collection_Roles::standard($payload, Generic_Capabilities::POSITIONAL | Generic_Capabilities::APPEND)
+			|| $application->arguments !== [type_registry::integer()]
 			|| nullable_record_type_definition::reserved_owner($payload) === null
 			|| $call === null || $call->receiver !== $append->receiver || $call->name !== 'append' || $call->interface_dispatch
 			|| !self::bound_vector_method($call, $payload)
@@ -2137,7 +2140,7 @@ final class Preparation
 			|| ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
 		$source = $expression->receiver;
 		$type = $source->type_def();
-		if (!$type instanceof vector_type_definition) {
+		if (!$type instanceof native_index_storage_type || $type->collection_key() !== null || $type->write_type() !== $element) {
 			$projection = self::structural_collection($type, $expression);
 			if ($projection === null || $projection->keys !== null || $projection->element !== $element
 				|| !(Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
@@ -2286,8 +2289,9 @@ final class Preparation
 		$receiver = $write->target->receiver;
 		$type = $receiver->member_type();
 		$projection = self::structural_collection($type, $receiver);
-		$native = $type instanceof hash_type_definition
-			&& ($type->key_type === type_int64::instance() || $type->key_type === type_string::instance());
+		$native = $type instanceof native_index_storage_type && $type instanceof inserting_index_store_type
+			&& $type instanceof conditional_index_store_type && $type instanceof nested_index_storage_type
+			&& $type->collection_key() !== null && Collection_Transport::matches('counter', 'keys', $type->collection_key());
 		$provider = $write->store_call !== null && $write->target->position_probe !== null && $projection?->keys !== null;
 		$root = $write->prepared_root ?? ast_index_expression::collection_storage_root($receiver);
 		if ($write->target->type_def() !== type_int64::instance() || (!$native && !$provider)
@@ -2407,7 +2411,7 @@ final class Preparation
 		if ($record?->application?->origin->standard_family !== null) {
 			$element = $record->application->arguments[0];
 			if ($syntax instanceof ast_keyed_collection_expression && $syntax->source()->flavor === flavor::php
-				&& $record->application->origin->standard_family === 'hash' && $element instanceof owned_callable_type
+				&& (Collection_Roles::mask($record) & Generic_Capabilities::MAP) && $element instanceof owned_callable_type
 				&& ($identity = Library_Regex_Callback::signature_identity($element->signature)) !== null
 				&& $syntax->root()->type_availability->publishes_regex_callback_table($identity)) {
 				$this->prepare_regex_table_literal($syntax, $record, $prepared_key, initializing: $initializing);
@@ -2832,10 +2836,10 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_ternary_expression) {
 			$collection_context = $destination instanceof nullable_type_definition && $syntax->when_true !== null
-				&& ($destination->payload_type instanceof vector_type_definition
+				&& ($destination->payload_type instanceof native_sequence_type
 					|| ($destination instanceof nullable_record_type_definition
 						&& nullable_record_type_definition::reserved_owner($destination->payload_type) !== null)
-					|| Type_Resolution::published_collection($destination->payload_type) instanceof vector_type_definition);
+					|| Type_Resolution::published_collection($destination->payload_type) instanceof native_sequence_type);
 			$this->ternary($syntax, $initializing, $collection_context ? $destination : null);
 			return;
 		}
@@ -3085,7 +3089,7 @@ final class Preparation
 				$field = $type->runtime_field($syntax->field);
 				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
 				$availability = $syntax->root()->type_availability;
-				if ($field instanceof vector_type_definition && $availability->standard_collections) {
+				if ($field instanceof native_sequence_type && $availability->standard_collections) {
 					$output = $availability->collection_fields[$type->name][$syntax->field] ?? throw $syntax->unknown_field($type);
 					$syntax->settle_field($this->runtime_collection($field, $syntax), $output);
 				} else $syntax->settle_field($field);
@@ -3144,9 +3148,10 @@ final class Preparation
 				$probe = $syntax->parent;
 				$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
 				$coalesce = $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
-				if ($type->application?->origin->standard_family === 'hash' && $syntax->source()->flavor === flavor::php
+				$projection = $type->collection_projection($syntax->root()->type_availability);
+				if (Collection_Roles::standard($type, Generic_Capabilities::MAP) && $syntax->source()->flavor === flavor::php
 					&& ($coalesce || ($isset && Resolved_Value::allows_absence($type->application->arguments[0])))) {
-					$direct = $coalesce && ($syntax->root()->type_availability->collection_projections['hash']['direct_coalesce'] ?? false)
+					$direct = $coalesce && ($projection['direct_coalesce'] ?? false)
 						&& !Resolved_Value::allows_absence($type->application->arguments[0]);
 					$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing, $direct);
 					$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
@@ -3154,7 +3159,7 @@ final class Preparation
 					$view->settle_runtime($lookup);
 					$syntax->select_collection_call($view);
 					$syntax->settle_element($lookup->return_type_def());
-				} elseif ($isset && ($presence = $syntax->root()->type_availability->collection_projections[$type->application?->origin->standard_family]['presence'] ?? null)
+				} elseif ($isset && ($presence = $projection['presence'] ?? null)
 					&& !Resolved_Value::allows_absence($type->application->arguments[0])) {
 					$this->collection_call($syntax, $syntax->receiver, $presence, [$syntax->index], $initializing);
 					$syntax->settle_element($type->application->arguments[0]);
@@ -3233,7 +3238,7 @@ final class Preparation
 			}
 			$schema = $source instanceof native_sequence_type ? $source->write_type() : $source;
 			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
-				&& $source instanceof record_type_definition && $source->application?->origin->standard_family === 'vector'
+				&& Collection_Roles::standard($source, Generic_Capabilities::POSITIONAL)
 				&& ($list = self::structural_collection($source, $syntax)) !== null && $list->keys === null
 				&& $type->exports_scalar($list->element)) {
 				$this->watch_encode_schema($source);
@@ -3414,7 +3419,7 @@ final class Preparation
 				$error = $receiver->membership_error($syntax->left->type_def());
 				if ($error !== null) throw new diagnostic($syntax->source(), $syntax->left->byte_start(), $error);
 				$probe = null;
-				if ($target !== $receiver && $receiver instanceof hash_type_definition) {
+				if ($target !== $receiver && $receiver instanceof key_presence_type) {
 					$probe = new ast_collection_call($syntax->start, $syntax->end, 'has', token_kind::member, [$syntax->left], $syntax->right);
 					$probe->attach($syntax);
 					$this->call($probe, $initializing);
@@ -3884,8 +3889,9 @@ final class Preparation
 		$context = $value instanceof ast_collection_expression ? $this->callback_binding($group, $value, type_mixed::instance())->parameters[0] : null;
 		$this->value($value, destination: $context);
 		$table = $value->type_def();
-		$callback = $table instanceof hash_type_definition ? $table->value_type : null;
-		if ($table instanceof record_type_definition && $table->application?->origin->standard_family === 'hash') $callback = $table->application->arguments[0];
+		$arguments = $table instanceof record_type_definition ? $table->standard_arguments() : $table;
+		$callback = $arguments instanceof standard_collection_arguments && $arguments->collection_key() !== null
+			? $arguments->collection_element() : null;
 		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
@@ -3966,7 +3972,7 @@ final class Preparation
 		} else {
 			$context = $argument instanceof ast_collection_expression ? ($rule_types[type_vector_string::class] ?? null)
 				: ($typed ? type_string::instance() : null);
-			if ($compact && $context instanceof vector_type_definition) $context = $this->runtime_collection($context, $argument);
+			if ($compact && $context instanceof native_sequence_type) $context = $this->runtime_collection($context, $argument);
 			$this->value($argument, destination: $context);
 		}
 		$type = $typed ? $argument->value_type() : $argument->type_def();
@@ -4031,13 +4037,12 @@ final class Preparation
 	}
 
 	/** Resolve only the selected declaration in this source generation. */
-	private function runtime_collection(vector_type_definition|hash_type_definition|library_collection $type, ast_node $site, ?type_definition $element = null): record_type_definition
+	private function runtime_collection(standard_collection_arguments $type, ast_node $site, ?type_definition $element = null): record_type_definition
 	{
-		$map = $type instanceof hash_type_definition;
-		$family = $type instanceof library_collection ? $type->family : ($map ? 'hash' : 'vector');
-		$key = $type instanceof library_collection ? $type->key : ($map ? $type->key_type : null);
-		$element ??= $type instanceof library_collection ? $type->element : ($map ? $type->value_type : $type->element_type);
-		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition || $element instanceof library_collection) {
+		$family = $type->collection_family();
+		$key = $type->collection_key();
+		$element ??= $type->collection_element();
+		if ($element instanceof standard_collection_arguments) {
 			$element = $this->runtime_collection($element, $site);
 		} elseif (($row = Library_Regex_Callback::archive_row($element)) !== null) {
 			$element = Library_Regex_Callback::type($this->runtime_collection($row, $site));
@@ -4240,7 +4245,7 @@ final class Preparation
 					$context = $selected instanceof ast_collection_literal ? $runtime->list_context : null;
 					if ($context instanceof library_collection) {
 						$context = $this->runtime_collection($context, $call);
-					} elseif ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
+					} elseif ($availability->collection_io && $context instanceof native_index_storage_type
 						&& isset($variants[$context::class]) && Collection_IO::published($variants[$context::class], $availability, $arity)) {
 						$context = $this->runtime_collection($context, $call);
 					}
@@ -4739,8 +4744,8 @@ final class Preparation
 		}
 		foreach ($record->declaration->data_constructor->parameters as $field) {
 			$type = $field->type_def();
-			if ($availability->json_record_encoders() && $type instanceof record_type_definition
-				&& $type->application?->origin->standard_family === 'vector' && ($projection = self::structural_collection($type, $site))) {
+			if ($availability->json_record_encoders() && Collection_Roles::standard($type, Generic_Capabilities::POSITIONAL)
+				&& ($projection = self::structural_collection($type, $site))) {
 				$lists[$type->name] = $projection;
 				$leaf = $projection->element;
 			} else $leaf = self::structural_leaf($type, $site, "encoder for $record->name::\$$field->short_name", $lists);
@@ -5103,7 +5108,7 @@ final class Preparation
 		$read = new ast_collection_call($site->start, $site->end, 'value_at', token_kind::member, [$index], $receiver);
 		$read->attach($site);
 		$this->call($read, $initializing);
-		$values = $site->root()->type_availability->collection_projections['hash']['values'];
+		$values = $receiver->member_type()->collection_projection($site->root()->type_availability)['values'];
 		$erase = null;
 		if ($application->weak_cache) {
 			$erase_position = new ast_collection_position($site->start, $site->end);
@@ -5297,7 +5302,7 @@ final class Preparation
 					$inferred = $family = null;
 					if ($record instanceof record_type_definition) {
 						$family = $record->declaration->generic_origin;
-						if ($family?->standard_family === 'hash' && !$call instanceof ast_collection_call) {
+						if (Collection_Roles::standard($record, Generic_Capabilities::MAP) && !$call instanceof ast_collection_call) {
 							if ($record->application?->weak_cache && !$static && !$call instanceof ast_named_call && $call->generic_arguments === []) {
 								if ($name === 'lock' && count($call->arguments) === 1) {
 									$this->require_weak_cache_write($call, $receiver);
@@ -5330,7 +5335,7 @@ final class Preparation
 								&& !isset($profile->collection_methods[$family->standard_family][$name])) {
 								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
 							}
-							if (!$static && $family->standard_family === 'vector' && $name === 'compact'
+							if (!$static && ($family->role_mask & Generic_Capabilities::POSITIONAL) && $name === 'compact'
 								&& !$call->arguments && !$call->generic_arguments) {
 								$zero = new ast_integer_expression($call->start, $call->end);
 								$zero->attach($call);
@@ -5601,7 +5606,7 @@ final class Preparation
 				$receiver = $call->arguments[0];
 				$this->value($receiver, $initializing);
 				$type = $receiver->type_def();
-				if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash') {
+				if (Collection_Roles::standard($type, Generic_Capabilities::MAP)) {
 					$value = $type->application->arguments[0];
 					if ($lookup === 'key_presence') {
 						$method = $type->application?->weak_cache ? 'live_has' : 'has';
@@ -5610,8 +5615,7 @@ final class Preparation
 						return;
 					}
 					if (($lookup === 'shared_lookup' && $value instanceof shared_record_type_definition)
-						|| ($lookup === 'copied_lookup' && self::copied_lookup_available($value, $type->application->arguments[1],
-							$call->root()->type_availability))) {
+						|| ($lookup === 'copied_lookup' && self::copied_lookup_available($type, $call->root()->type_availability))) {
 						$call->settle_runtime($this->map_lookup($call, $receiver, $call->arguments[1], $initializing));
 						return;
 					}
@@ -6217,9 +6221,10 @@ final class Preparation
 		if ($call instanceof ast_named_call) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 		$implicit_filter = $operation === runtime_factory::array_filter && count($call->arguments) === 1;
 		if (!$implicit_filter && count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $operation->name . ' requires a collection and a callback');
-		$callback_first = $operation === runtime_factory::array_map;
-		$source = $call->arguments[$callback_first ? 1 : 0];
-		$callback = $call->arguments[$callback_first ? 0 : 1] ?? null;
+		$source_index = $operation->collection_source_index();
+		$callback_first = $source_index === 1;
+		$source = $call->arguments[$source_index];
+		$callback = $call->arguments[1 - $source_index] ?? null;
 		$this->value($source, $initializing);
 		$input = $source->type_def();
 		$filter = in_array($operation, [runtime_factory::array_filter, runtime_factory::collection_filter, runtime_factory::sequence_filter, runtime_factory::keyed_filter], true);
@@ -6251,29 +6256,30 @@ final class Preparation
 			&& ($operation === runtime_factory::array_filter || $callback_first);
 		$named_dense = $named_keyed = $dense_record_map = $named_int_map_input = $inline_filter_input = $lexical_record_filter = false;
 		if (Generic_Policy::projected_locals() && !$fixed_bytes && !$boxed) {
-			$origin = $input instanceof record_type_definition ? $input->application?->origin : null;
-			$standard = $origin?->standard_family;
-			$key = $standard === 'hash' ? $input->application->arguments[1] : null;
+			$arguments = $input instanceof record_type_definition ? $input->source_arguments() : null;
+			$key = $arguments?->collection_key();
+			$dense = $arguments && $key === null && ($roles & Generic_Capabilities::POSITIONAL);
+			$keyed = $key !== null && ($roles & Generic_Capabilities::MAP);
 			$named = $callback instanceof ast_callable_reference;
-			$named_dense = $named && $standard === 'vector' && in_array($operation, [runtime_factory::collection_filter,
+			$named_dense = $named && $dense && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::sequence_filter, runtime_factory::collection_map, runtime_factory::sequence_map], true);
-			$dense_record_map = $standard === 'vector' && in_array($operation, [runtime_factory::array_map,
+			$dense_record_map = $dense && in_array($operation, [runtime_factory::array_map,
 				runtime_factory::sequence_map, runtime_factory::collection_map], true);
-			$named_keyed = $named && $standard === 'hash' && in_array($operation, [runtime_factory::collection_filter,
+			$named_keyed = $named && $keyed && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::keyed_filter, runtime_factory::collection_map, runtime_factory::keyed_map], true);
 			$lexical_filter = $filter && $callback instanceof ast_lambda_expression
 				&& !$callback->explicit_receiver && !generator_type_definition::produces($this->owner->parent);
 			$inline_filter = $lexical_filter && $callback->captures === [];
-			$inline_dense = $inline_filter && $standard === 'vector'
+			$inline_dense = $inline_filter && $dense
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
-			$lexical_record_filter = $lexical_filter && $standard === 'vector'
+			$lexical_record_filter = $lexical_filter && $dense
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true)
 				&& self::runtime_scalar_transform_record($element)
 				&& !($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
-			$inline_keyed = $inline_filter && $standard === 'hash'
+			$inline_keyed = $inline_filter && $keyed
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::keyed_filter], true);
 			$identity_key = ($named_keyed || $inline_keyed) && $key !== null && self::runtime_required_class_transform_element($key)
-				&& $element === type_int64::instance();
+				&& Collection_Transport::matches('transform', 'identity_values', $element);
 			$inline_filter_input = ($inline_dense && self::runtime_dense_transform_element($element, inline_filter: true))
 				|| ($inline_keyed && $identity_key);
 			$scan_roles = Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::POSITIONAL | Generic_Capabilities::APPEND;
@@ -6285,10 +6291,10 @@ final class Preparation
 				&& Type_Resolution::lexical_value_transport($element);
 			$qualified_input = $positional_filter || ($named_dense && (self::runtime_dense_transform_element($element)
 					|| ($filter && self::runtime_scalar_transform_record($element))))
-				|| ($named_keyed && $key === type_string::instance() && self::runtime_required_class_transform_element($element))
+				|| ($named_keyed && Collection_Transport::matches('transform', 'shared_value_keys', $key) && self::runtime_required_class_transform_element($element))
 				|| $inline_filter_input || $lexical_record_filter;
 			$named_int_map_input = !$filter && ($qualified_input || $identity_key);
-			if (!in_array($standard, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $standard
+			if ((!$dense && !$keyed)
 				|| (!$identity_key && $key !== null && $key !== type_string::instance() && !type_registry::is_numeric_scalar($key))
 				|| (!$qualified_input && !self::runtime_scalar_transform_element($element))) {
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
@@ -6440,7 +6446,7 @@ final class Preparation
 		} else {
 			$invoke = null;
 			if ($signature) {
-				$operand = $site->arguments[$operation === runtime_factory::array_map ? 0 : 1];
+				$operand = $site->arguments[1 - $operation->collection_source_index()];
 				$invoke = new ast_call_expression($site->start, $site->end, '@transform', null, [$ref($item)]);
 				$invoke->attach($site);
 				$callback = $local('callback', $operand->type_def() instanceof owned_callable_type ? $operand->type_def() : $signature);
@@ -6887,11 +6893,11 @@ final class Preparation
 				continue;
 			}
 			if ($owners && $leaf instanceof shared_record_type_definition
-				&& ($list === null || ($leaf->required && $input->application?->origin->standard_family === 'vector'))
+				&& ($list === null || ($leaf->required && Collection_Roles::standard($input, Generic_Capabilities::POSITIONAL)))
 				&& ($field->initializer === null || ($list === null && !$leaf->required && $field->initializer->type_def() === type_null::instance()))) {
 				self::check_nominal_json_tree($leaf->payload, $site, $lists, $active, $validated, $owners, $recursive, $immediate, $can_stream);
 			} elseif ($leaf instanceof record_type_definition
-				&& ($list === null || $input->application?->origin->standard_family === 'vector')
+				&& ($list === null || Collection_Roles::standard($input, Generic_Capabilities::POSITIONAL))
 				&& $field->initializer === null) {
 				if ($list !== null && ($leaf->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
 					&& ((!$class && !$movable_root && !$authored_root) || !$can_stream
@@ -6917,8 +6923,7 @@ final class Preparation
 	{
 		$input = $field->storage_type();
 		$element = ($lists[$input->name] ?? null)?->element;
-		return $field->initializer === null && $input instanceof record_type_definition
-			&& $input->application?->origin->standard_family === 'vector'
+		return $field->initializer === null && Collection_Roles::standard($input, Generic_Capabilities::POSITIONAL)
 			&& Value_Storage::can_replace($input->storage_facts()) && $element instanceof record_type_definition
 			&& ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
 			&& self::streamable_json_vector_record($element, $leaves);
@@ -6958,7 +6963,7 @@ final class Preparation
 			|| !Element_Provider::range($type)) return false;
 		if (!($type->storage_facts() & Value_Storage::MANAGED)) return !$inline_filter && Element_Provider::fixed_slot($type);
 		$fields = array_map(static fn(ast_instance_field $field): type_definition => $field->storage_type(), $type->declaration->fields);
-		return count($fields) === 2 && in_array(type_int64::instance(), $fields, true) && in_array(type_string::instance(), $fields, true);
+		return count($fields) === 2 && Collection_Transport::matches('transform', 'record_fields', ...array_values($fields));
 	}
 
 	/** Use the existing record copy and cleanup plan for values with scalar fields. */
@@ -7089,15 +7094,16 @@ final class Preparation
 	}
 
 	/** Read only the published lookup permission. Never use a legacy implementation or storage layout. */
-	private static function copied_lookup_available(type_definition $value, type_definition $key, type_availability $profile): bool
+	private static function copied_lookup_available(record_type_definition $map, type_availability $profile): bool
 	{
-		if (in_array($value->name, $profile->collection_projections['hash']['copied_lookup_payloads'] ?? [], true)
+		[$value, $key] = $map->application->arguments;
+		if (in_array($value->name, $map->collection_projection($profile)['copied_lookup_payloads'] ?? [], true)
 			&& type_registry::resolve($value->name) === $value) return Type_Resolution::nullable_value($value) !== null;
 		if ($value instanceof record_type_definition && ($family = $value->application?->origin->standard_family)) {
 			$value = type_registry::specialize($family, ...$value->application->arguments);
 			if (!$value) return false;
 		}
-		return type_registry::specialize('hash', $value, $key) instanceof key_lookup_type;
+		return type_registry::specialize($map->application->origin->standard_family, $value, $key) instanceof key_lookup_type;
 	}
 
 	/** Start with the ordinary empty record. Each call consumes original syntax exactly once.
@@ -7106,10 +7112,10 @@ final class Preparation
 		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
 		?array $tail /** list<uint16>|null */ = null): void
 	{
-		$family = $type->application->origin->standard_family;
 		$keyed = $literal instanceof ast_keyed_collection_expression;
-		if ($literal instanceof ast_tuple_expression || ($keyed && $family !== 'hash')
-			|| (!$keyed && $literal->elements && $family !== 'vector')) {
+		$required = $keyed ? Generic_Capabilities::MAP | Generic_Capabilities::INSERT
+			: Generic_Capabilities::POSITIONAL | Generic_Capabilities::APPEND;
+		if ($literal instanceof ast_tuple_expression || (($keyed || $literal->elements) && !Collection_Roles::standard($type, $required))) {
 			throw new diagnostic($literal->source(), $literal->byte_start(), 'Invalid initializer for ' . $type->diagnostic_name());
 		}
 		$construction = new ast_data_construction($literal->start, $literal->end, [], new Named_Arguments([]));
@@ -7155,14 +7161,13 @@ final class Preparation
 	{
 		$source = $site->receiver;
 		$value = $site->value;
-		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)
-			|| !$source instanceof ast_name_expression || !($local = $source->local_binding())
+		if (!$type instanceof record_type_definition || !$source instanceof ast_name_expression || !($local = $source->local_binding())
 			|| $local::class !== ast_local_declaration::class || $local->type_def() !== $type
 			|| !$value instanceof ast_call_expression || $value->receiver || !$value->has_direct_signature()
 			|| !($fn = $value->runtime_binding()) || !$fn->synchronous_reader || $value->suspending_operands
 			|| !$value->type_def() instanceof private_value_transfer_type || $value->type_def()->scalar_kind() !== value_kind::string
 			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
-		$projection = $site->root()->type_availability->collection_projections[$family] ?? null;
+		$projection = $type->collection_projection($site->root()->type_availability);
 		if (!($projection['fresh_append'] ?? false)) return;
 		$field = $projection['values'];
 		$buffer = $type->declaration->fields[$field]->type_def();
@@ -7208,15 +7213,15 @@ final class Preparation
 	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
 	public static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
 	{
-		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)) return null;
-		$projection = $site->root()->type_availability->collection_projections[$family] ?? [];
+		if (!$type instanceof record_type_definition) return null;
+		$projection = $type->collection_projection($site->root()->type_availability);
 		if (!isset($projection['values'])) return null;
 		$values = $type->declaration->fields[$projection['values']]->type_def();
-		if (!$values instanceof buffer_type_definition || $values->inline || $values->wide) return null;
+		if (!Physical_Storage::compact_header($values)) return null;
 		$keys = $projection['keys'] ?? null;
 		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
 		$index = $type->declaration->fields[$keys]->type_def();
-		if (!$index instanceof buffer_type_definition || $index->inline || $index->wide) return null;
+		if (!Physical_Storage::compact_header($index)) return null;
 		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type);
 	}
 
@@ -7383,7 +7388,7 @@ final class Preparation
 		}
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
-			if ($nominal_text && $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
+			if ($nominal_text && Collection_Roles::standard($type, Generic_Capabilities::POSITIONAL)
 				&& ($projection = self::structural_collection($type, $site))) {
 				$lists[$type->name] = $projection;
 				$leaf = $projection->element;

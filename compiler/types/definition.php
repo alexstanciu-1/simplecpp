@@ -67,6 +67,34 @@ interface keyed_initializer_type
 	public function write_type(): type_definition;
 }
 
+/** Finite provider qualifications supplement the ordinary copy and lifetime checks. */
+final class Collection_Transport
+{
+	/** Compare canonical identities, never user-defined names or aliases supplied by an application. */
+	public static function matches(string $operation, string $role, type_definition ...$types): bool
+	{
+		$rows = type_registry::COLLECTION_TRANSPORT[$operation][$role] ?? throw new \LogicException('Unknown collection transport');
+		foreach ($rows as $row) {
+			$names = (array)$row;
+			if (count($names) !== count($types)) continue;
+			foreach ($names as $i => $name) {
+				if (type_registry::resolve($name) !== $types[$i]) continue 2;
+			}
+			return true;
+		}
+		return false;
+	}
+}
+
+/** Associated types of a published collection. A null key denotes dense positions.
+ * Resolving arguments alone grants no operations on an archive or source declaration. */
+interface standard_collection_arguments
+{
+	public function collection_family(): string;
+	public function collection_element(): type_definition;
+	public function collection_key(): ?type_definition;
+}
+
 /** Generated concrete collection contract; canonical arguments serve layout planning, recipe data serves private lowering. */
 interface application_collection_type
 {
@@ -836,6 +864,12 @@ interface membership_type
 	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string;
 }
 
+/** This membership operation compares elements. */
+interface element_membership_type extends membership_type
+{
+	public function membership(type_definition $needle): vector_membership;
+}
+
 /** Probe a normalized key without insertion and observe the selected value's presence. */
 interface indexed_presence_type
 {
@@ -1034,6 +1068,24 @@ interface index_replace_type extends index_write_type
 interface indexed_mutation_type extends indexed_collection_type, index_replace_type
 {
 	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string;
+}
+
+/** Physical indexing is independent of permission to read, insert, or replace a slot. */
+enum native_index_layout
+{
+	case dense;
+	case table;
+
+	public static function of(?type_definition $type): ?self
+	{
+		if (!$type instanceof native_index_storage_type) return null;
+		return $type->collection_key() === null ? self::dense : self::table;
+	}
+}
+
+/** Native checked slots retain separate permissions for insertion and replacement. */
+interface native_index_storage_type extends standard_collection_arguments, indexed_mutation_type, readonly_index_lookup_type
+{
 }
 
 /** Member names use the same normalized keys and slot operations as bracket access. */

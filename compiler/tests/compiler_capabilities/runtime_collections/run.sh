@@ -9,13 +9,13 @@ if [[ ${KEEP:-0} == 1 ]]; then echo "Scratch $work"; else trap 'rm -rf "$work"' 
 cd "$work"
 mkdir app
 cp -R "$root/runtime_next/src/collections" lib
-echo '{"cxx":"clang++","flags":["-std=c++23","-stdlib=libc++","-I","'$root'/runtime/generated/public","-I","'$root'/compiler/05_backend/native"],"cache":"'$root'/build/clang/native-qualification"}' >config.json
+echo '{"runtime_provider":"native-reference","cxx":"clang++","flags":["-std=c++23","-stdlib=libc++","-I","'$root'/runtime/generated/public","-I","'$root'/compiler/05_backend/native"],"cache":"'$root'/build/clang/native-qualification"}' >config.json
 
 manifest() {
     echo '{"name":"app","general_api":true,"sources":["main.phs"],"dependencies":{"collections":{"path":"../'$1'"}}}' >app/module.json
 }
 build() {
-    php "$root/compiler/main.php" build "$1" "$root/build/clang/native-layout/facts.json" "$2/gen" "$2/bin" "$work/config.json" "--ir-$3" >report 2>&1 || {
+    php "$tests/build.php" "$1" "$root/build/clang/native-layout/facts.json" "$2/gen" "$2/bin" "$work/config.json" "$3" >report 2>&1 || {
         echo "$1 -> $2 ($3) failed"; tail -c 2400 report; return 1;
     }
 }

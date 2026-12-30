@@ -55,15 +55,11 @@ final class async_task_binding
 	{
 		if (!self::cooperative_words() || !Generic_Policy::compact_buffers()
 			|| !$type instanceof record_type_definition || !$type->supports_inline_layout() || !$type->supports_value_copy()) return false;
-		$kind = $type->application?->origin->standard_family;
-		$arguments = $type->application?->arguments ?? [];
-		$word = type_int64::instance();
-		$text = type_string::instance();
-		return match ($kind) {
-			'vector' => $arguments === [$word] || $arguments === [$text],
-			'hash' => in_array($arguments, [[$word, $word], [$word, $text], [$text, $text], [$text, $word], [type_uint8::instance(), $word]], true),
-			default => false,
-		};
+		$shape = $type->standard_arguments();
+		if (!$shape) return false;
+		$key = $shape->collection_key();
+		return $key === null ? Collection_Transport::matches('cooperative', 'positions', $shape->collection_element())
+			: Collection_Transport::matches('cooperative', 'entries', $shape->collection_element(), $key);
 	}
 
 	public static function header_path(string $task): string

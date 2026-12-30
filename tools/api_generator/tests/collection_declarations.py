@@ -56,6 +56,8 @@ def store_paths(family, nested):
 def prove(work):
     generator = work / 'tools/api_generator'
     shutil.copytree(GENERATOR.parent, generator)
+    (work / 'compiler/types').mkdir(parents=True)
+    shutil.copyfile(ROOT / 'compiler/types/sdk_roles.json', work / 'compiler/types/sdk_roles.json')
     (work / 'runtime').symlink_to(ROOT / 'runtime', target_is_directory=True)
     generated = work / 'generated'
     boot = work / 'boot.php'

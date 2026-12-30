@@ -56,6 +56,9 @@ FAILURES = {
         ('$v vector<byte> = [(byte)255]; try {$v[0]+=1;} finally {echo (int)$v[0];}',
          '255', 'integer_cast_out_of_range'),
         ('$v vector<int> = [3]; try {$v[0]/=0;} finally {echo $v[0];}', '3', 'division_by_zero'),
+        ('struct Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value=3;', '', 'sequence_index_out_of_range'),
+        (PROBE + 'class Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value+=unexpected();',
+         '', 'sequence_index_out_of_range'),
     ],
     'conditional': [
         ('$v vector<vector<?string>>=[[null]]; try {echo empty($v[0][0]);} finally {echo "F";}',
@@ -126,11 +129,18 @@ def exercise(client, groups, symbols, sanitized, host_exception):
                 edits(client, source, expected)
             print(client.name, label, 'passed', flush=True)
         if group == 'writes':
-            for key, source in (
-                ('inline', 'struct Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value=3;'),
-                ('update', 'class Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value+=3;'),
+            # A scalar field of an inline element needs a stable address through the RHS.
+            for key, operation, update in (
+                ('replace', '$next Row; $xs[0]=$next;', '='),
+                ('clear', '$xs->clear();', '+='),
             ):
-                client.build('indexed-owner-' + key, source, error='Field assignment requires writable local storage')
+                source = ('struct Row {public int $value;} '
+                          'function change(vector<Row> &$xs):int {' + operation + 'return 3;} '
+                          '$row Row; $xs vector<Row>=[$row]; $xs[0]->value' + update + 'change($xs);')
+                client.build('indexed-owner-' + key, source,
+                             error='Cannot prove the selected inline vector element survives the right-hand side')
+            client.build('indexed-owner-readonly', 'class Row {public readonly int $value=1;} '
+                         '$xs vector<Row>=[new Row()]; $xs[0]->value+=3;', error='Cannot modify readonly property value')
         if group == 'borrows':
             client.build('borrowed-capture', '$v vector<int> = [2,3]; '
                          '$clear=function() use (&$v):void {$v->clear();}; '

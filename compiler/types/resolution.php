@@ -303,7 +303,7 @@ final class Type_Resolution
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
 		// The published vector call adapters also serve profiles without compact collection slots.
-		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)
+		if (self::callback_position($type, 'positions')
 			|| self::authored_callback_hash($type)) return true;
 		return self::authored_value_call_collection($type);
 	}
@@ -312,18 +312,22 @@ final class Type_Resolution
 	public static function authored_callback_hash(type_definition $type): bool
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
-		$application = $type->application;
-		$origin = $application?->origin;
-		return $origin?->standard_family === 'hash'
-			&& $origin->root()->type_availability->source_collection === 'hash'
-			&& $application->arguments === [type_int64::instance(), type_string::instance()];
+		$arguments = $type->source_arguments();
+		return $arguments?->collection_key() !== null
+			&& Collection_Transport::matches('callback', 'entries', $arguments->collection_element(), $arguments->collection_key());
+	}
+
+	private static function callback_position(type_definition $type, string $role): bool
+	{
+		$shape = library_collection::authored($type);
+		return $shape && $shape->collection_key() === null && Collection_Transport::matches('callback', $role, $shape->collection_element());
 	}
 
 	/** The writable callback argument uses an existing verified collection slot. */
 	public static function writable_callback_collection(?type_definition $type): bool
 	{
 		return $type !== null && Generic_Policy::projected_locals() && (self::authored_callback_hash($type)
-			|| library_collection::authored($type)?->name === 'vector<int64>');
+			|| self::callback_position($type, 'writable_positions'));
 	}
 
 	/** One readonly view and one writable reference can alias the same ordinary slot. */
@@ -340,13 +344,12 @@ final class Type_Resolution
 	{
 		if (!Generic_Policy::projected_locals()) return false;
 		if (self::authored_callback_hash($type)
-			|| in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
-		return self::authored_value_call_collection($type) && in_array($type->application->arguments, [
-			[type_uint8::instance()],
-			[type_string::instance(), type_string::instance()],
-			[type_int64::instance(), type_int64::instance()],
-			[type_int64::instance(), type_uint8::instance()],
-		], true);
+			|| self::callback_position($type, 'positions')) return true;
+		if (!self::authored_value_call_collection($type)) return false;
+		$arguments = $type->source_arguments();
+		$key = $arguments->collection_key();
+		return $key === null ? Collection_Transport::matches('callback', 'readonly_positions', $arguments->collection_element())
+			: Collection_Transport::matches('callback', 'readonly_entries', $arguments->collection_element(), $key);
 	}
 
 	/** An owned callable can stage verified managed inputs and return one owned record slot. */
@@ -487,11 +490,9 @@ final class Type_Resolution
 	/** Inspect a published contract without leaking its native storage into a provider application. */
 	public static function published_collection(type_definition $type): ?type_definition
 	{
-		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)
-			|| $type->application->weak_cache) return null;
-		$arguments = $type->application->arguments;
-		$element = self::published_collection($arguments[0]) ?? $arguments[0];
-		return self::collection($kind, $element, $arguments[1] ?? null);
+		if (!$type instanceof record_type_definition || !($arguments = $type->standard_arguments())) return null;
+		$element = $arguments->collection_element();
+		return self::collection($arguments->collection_family(), self::published_collection($element) ?? $element, $arguments->collection_key());
 	}
 
 	/** Qualified compact collections use ordinary managed record call slots. */
@@ -499,30 +500,18 @@ final class Type_Resolution
 	{
 		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
 			|| !$type->supports_value_copy() || ($type->storage_facts() & Value_Storage::MANAGED) === 0) return false;
-		$application = $type->application;
-		$family = $application?->origin->standard_family;
-		if ($family === null || $application->origin->root()->type_availability->source_collection !== $family) return false;
-		$arguments = $application->arguments;
-		if ($dispatch_result && ($family === 'vector' || ($family === 'hash' && $arguments[1] === type_string::instance()))) {
-			// These direct results already snapshot retained class elements through their compact buffers.
-			$element = $arguments[0];
+		$arguments = $type->source_arguments();
+		if (!$arguments) return false;
+		$element = $arguments->collection_element();
+		$key = $arguments->collection_key();
+		if ($dispatch_result && ($key === null || Collection_Transport::matches('snapshot', 'shared_result_keys', $key))) {
+			// Retained class results need a separate range lifetime proof.
 			$owner = Resolved_Value::record_owner($element);
 			if ($owner instanceof shared_record_type_definition && $owner->required
 				&& $owner->payload->declaration->kind === record_kind::class_type && Element_Provider::range($element)) return true;
 		}
-		if ($family === 'hash') {
-			return in_array($arguments, [
-				[type_int64::instance(), type_string::instance()],
-				[type_string::instance(), type_string::instance()],
-				[type_uint8::instance(), type_string::instance()],
-				[type_int64::instance(), type_int64::instance()],
-				[type_int64::instance(), type_uint8::instance()],
-				[type_string::instance(), type_int64::instance()],
-			], true);
-		}
-		if ($family !== 'vector') return false;
-		$element = $arguments[0];
-		return in_array($element, [type_int64::instance(), type_string::instance(), type_uint8::instance(), type_float64::instance()], true)
+		if ($key !== null) return Collection_Transport::matches('snapshot', 'entries', $element, $key);
+		return Collection_Transport::matches('snapshot', 'positions', $element)
 			|| self::authored_value_call_vector_record($element);
 	}
 
@@ -533,8 +522,7 @@ final class Type_Resolution
 			|| $element->declaration->method('__construct') || $element->declaration->method('__destruct')
 			|| !Element_Provider::composed_record($element)) return false;
 		$fields = array_values($element->declaration->fields);
-		return count($fields) === 2 && $fields[0]->storage_type() === type_int64::instance()
-			&& $fields[1]->storage_type() === type_string::instance();
+		return count($fields) === 2 && Collection_Transport::matches('snapshot', 'record_fields', $fields[0]->storage_type(), $fields[1]->storage_type());
 	}
 
 	/** These synchronous writable parameters use ordinary caller-owned places. */
@@ -544,13 +532,11 @@ final class Type_Resolution
 		if (!Generic_Policy::projected_locals() || !$method instanceof ast_function_declaration
 			|| $method->is_async || $method->returns_reference || $parameter->mode !== passing_mode::reference) return false;
 		$type = $resolved_type ?? $parameter->type_def();
-		if (in_array($type, [type_int64::instance(), type_float64::instance(), type_bool::instance(),
-			type_string::instance(), type_uint8::instance()], true)) return true;
+		if (Collection_Transport::matches('dispatch', 'ref_scalars', $type)) return true;
 		if (!$type instanceof record_type_definition || !$type->supports_inline_layout()) return false;
-		$application = $type->application;
-		return $application?->origin->standard_family === 'hash'
-			&& $application->origin->root()->type_availability->source_collection === 'hash'
-			&& $application->arguments === [type_bool::instance(), type_string::instance()];
+		$arguments = $type->source_arguments();
+		return $arguments?->collection_key() !== null
+			&& Collection_Transport::matches('dispatch', 'ref_entries', $arguments->collection_element(), $arguments->collection_key());
 	}
 
 	/** The erased input slot receives the caller's independent managed snapshot. */

@@ -287,7 +287,7 @@ class ast_binary_expression extends ast_expression
 	/** METHODS */
 	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
 	{
-		$this->membership = $receiver instanceof vector_type_definition ? $receiver->membership($this->left->type_def()) : $probe;
+		$this->membership = $receiver instanceof element_membership_type ? $receiver->membership($this->left->type_def()) : $probe;
 		$this->settle_binary(type_bool::instance(), $receiver);
 	}
 

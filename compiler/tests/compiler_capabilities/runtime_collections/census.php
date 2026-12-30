@@ -4,12 +4,25 @@ declare(strict_types=1);
 
 use scpp\compiler\{entry_target, Lowering_Publication, Module_Loader, Program_Frontend};
 
-require_once __DIR__ . '/../../../boot.php';
+require_once __DIR__ . '/provider.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 
 // A concrete call signature or layout is permitted. A new concrete method
 // implementation is not. Inspect preparation and lowering before native DCE.
-$program = (new Program_Frontend())->prepare((new Module_Loader())->load($argv[1]), new entry_target(63));
+$session = (new Module_Loader())->load($argv[1]);
+if ($argv[2] === 'provider') {
+	// Neither the module name nor compact storage grants private runtime operations.
+	try {
+		(new Program_Frontend())->prepare($session, new entry_target(63));
+		throw new RuntimeException('An ordinary source library received runtime operations');
+	}
+	catch (scpp\compiler\compiler_diagnostic $error) {
+		if (!str_contains($error->getMessage(), 'Unknown function: __runtime_bits')
+			|| !str_contains($error->getMessage(), 'Unknown buffer method construct_repeated')) throw $error;
+	}
+}
+if ($argv[2] === 'provider' || str_starts_with($argv[2], 'vector-')) $session = scpp\compiler\collection_fixture($argv[1]);
+$program = (new Program_Frontend())->prepare($session, new entry_target(63));
 $owners = $concrete = $methods = 0;
 foreach ((new Lowering_Publication($program))->finish() as $unit) $owners += count($unit->algorithms);
 foreach ($program->files as $file) {

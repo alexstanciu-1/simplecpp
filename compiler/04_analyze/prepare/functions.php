@@ -43,6 +43,7 @@ final class Function_Preparation
 				continue;
 			}
 			if ($statement instanceof ast_foreach_statement) {
+				$statement->traversal(null, null, null);
 				$statement->destination = null;
 				$statement->conversion = null;
 				$statement->keys_only = false;
@@ -453,16 +454,13 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cursor parameters require an ordinary synchronous free function and a fixed owned or writable borrow parameter');
 				}
 				$cooperative_task = $declaration->is_async && async_task_binding::cooperative_words();
-				$cooperative_collection = $cooperative_task && $parameter_type instanceof record_type_definition
-					&& match ($parameter_type->application?->origin->standard_family) {
-						'vector' => in_array($parameter_type->application->arguments, [
-							[type_int64::instance()], [type_bool::instance()],
-						], true),
-						'hash' => in_array($parameter_type->application->arguments, [
-							[type_string::instance(), type_int64::instance()], [type_int64::instance(), type_int64::instance()],
-						], true),
-						default => false,
-					};
+				$arguments = $cooperative_task && $parameter_type instanceof record_type_definition ? $parameter_type->standard_arguments() : null;
+				$cooperative_collection = match ($arguments?->collection_family()) {
+					'vector' => in_array($arguments->collection_element(), [type_int64::instance(), type_bool::instance()], true),
+					'hash' => $arguments->collection_key() === type_int64::instance()
+						&& in_array($arguments->collection_element(), [type_string::instance(), type_int64::instance()], true),
+					default => false,
+				};
 				$cooperative_record = $cooperative_task && $parameter_type instanceof record_type_definition
 					&& $parameter_type->supports_cooperative_word_parameter();
 				$cooperative_box = $cooperative_task && $parameter_type instanceof inline_box_type_definition

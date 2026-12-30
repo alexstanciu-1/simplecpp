@@ -39,9 +39,9 @@ final class compact_buffer
 	 */
 	public static function forward_values(record_type_definition $record): ?ast_instance_field
 	{
-		$family = $record->application?->origin->standard_family;
-		if (!$family || !isset(Collection_Roles::of($record)['Map'])) return null;
-		$values = $record->declaration->root()->type_availability->collection_projections[$family]['values'];
+		if (!(Collection_Roles::mask($record) & Generic_Capabilities::MAP)) return null;
+		$values = $record->collection_projection($record->declaration->root()->type_availability)['values'] ?? null;
+		if ($values === null) return null;
 		$field = $record->declaration->fields[$values];
 		$type = $field->type_def()->element_type;
 		if ($type instanceof nullable_record_type_definition) $type = $type->payload_type;
@@ -533,7 +533,7 @@ trait Lowered_Sequences
 		$handle = Lowered_Declarations::sequence_handle($element);
 		$optional = self::optional_collection_element($element);
 		$optional_record = $element instanceof nullable_record_type_definition;
-		$borrow = $s->value instanceof ast_writable_element;
+		$borrow = $s->mode === iteration_delivery::borrowed_write;
 		$addressable = self::vector_word($element) !== null || $element instanceof record_type_definition || $handle !== null || $nested_vector
 			|| ($optional !== null && lowered_layout::carrier_layout_name($optional));
 		if ((!$addressable && ($borrow || (!$nested_vector && $optional === null && !$optional_record)))
@@ -712,28 +712,14 @@ trait Lowered_Sequences
 	}
 
 	/**
-	 * Resolve the callback and its captured operands once before traversal.
-	 * @return array{scalar_signature,list<int|string|scalar_place>}
-	 */
-	private function record_callback(ast_expression $callback): array
-	{
-		$closure = $callback instanceof ast_lambda_expression ? $this->closure($callback)
-			: ($callback instanceof ast_name_expression && $callback->type_def() instanceof lambda_type_definition ? $this->locals[spl_object_id($callback->local_binding())] : null);
-		if ($closure === null && !$callback instanceof ast_callable_reference) Scalar_Lowering::unsupported($callback);
-		$signature = $closure?->entry ?? $this->function->signatures[$this->callback_operand($callback)->name];
-		$captures = $closure?->captures ?? [];
-		return [$signature, $captures];
-	}
-
-	/**
 	 * Select the live vector and evaluate captures in written argument order.
-	 * @return array{scalar_place|string,scalar_signature,list<int|string|scalar_place>}
+	 * @return array{scalar_place|string,lowered_closure}
 	 */
 	private function record_transform_operands(ast_call_expression $site, int $source_index): array
 	{
 		foreach ($site->arguments as $i => $argument) {
 			if (($site->named->slots[$i] ?? $i) !== $source_index) {
-				[$signature, $captures] = $this->record_callback($argument);
+				$callback = $this->transform_closure($argument) ?? Scalar_Lowering::unsupported($argument);
 			} elseif ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof shared_record_type_definition) {
 				$type = $argument->receiver->type_def();
 				$owner = $this->owner_snapshot(builtin_drop::shared, $argument->receiver);
@@ -749,14 +735,14 @@ trait Lowered_Sequences
 				$this->initialize_vector($source, $argument);
 			}
 		}
-		return [$source, $signature, $captures];
+		return [$source, $callback];
 	}
 
 	/** A native callback adapter cannot pass nested vectors. Reuse the checked record cursor. */
 	private static function mapped_rows(ast_expression $site): ?vector_type_definition
 	{
 		if (!$site instanceof ast_call_expression || !($fn = $site->runtime_binding()) instanceof collection_transform_function || $fn->filter) return null;
-		$type = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
+		$type = $fn->parameters[$fn->source_index];
 		if (!$type instanceof vector_type_definition) return null;
 		if (vector_storage_kind::of($type->element_type) === vector_storage_kind::strings || self::application_callback_row($type)) return $type;
 		return $type->element_type instanceof record_type_definition && $site->type_def() === type_vector_string::instance() ? $type : null;
@@ -787,7 +773,7 @@ trait Lowered_Sequences
 		$element = $type->element_type;
 		if ($element instanceof record_type_definition && (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($site);
 		$this->scoped(function () use ($site, $type, $result) {
-			[$source, $signature, $captures] = $this->record_transform_operands($site, $site->runtime_binding()->name() === 'array_map' ? 1 : 0);
+			[$source, $callback] = $this->record_transform_operands($site, $site->runtime_binding()->source_index);
 			$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
 			$position = $this->function->place();
 			$this->function->store($position, 0);
@@ -801,13 +787,13 @@ trait Lowered_Sequences
 			$this->function->instructions[] = $check;
 			$this->scoped(fn() => $this->function->instructions[] = new lowered_branch('slt', $index, $this->function->define(scalar_opcode::sequence_size, [$source]), $body, $done));
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($source, $signature, $captures, $type, $index, $result, $site) {
+			$this->scoped(function () use ($source, $callback, $type, $index, $result, $site) {
 				$item = $this->function->temporary_place($this->sequence_type($type));
 				$this->sequence_op(sequence_action::select, $type, $source, $item, $index);
 				$input = $type->element_type instanceof record_type_definition ? $this->function->load($item) : $this->callback_row_copy($type->element_type, $item);
 				if ($site->runtime_binding()->filter) {
 					$private = $this->callback_row_copy($type->element_type, $input);
-					$answer = $this->function->define(scalar_opcode::call, [$private, ...$captures], $signature);
+					$answer = $this->function->define(scalar_opcode::call, [$private, ...$callback->captures], $callback->entry);
 					$keep = $this->label('keep');
 					$next = $this->label('next');
 					$this->function->instructions[] = new lowered_branch('ne', $answer, 0, $keep, $next);
@@ -818,11 +804,11 @@ trait Lowered_Sequences
 					return;
 				}
 				if ($result->type === 'vector') {
-					$value = $this->function->define(scalar_opcode::call, [$input, ...$captures], $signature);
+					$value = $this->function->define(scalar_opcode::call, [$input, ...$callback->captures], $callback->entry);
 					$this->function->define(scalar_opcode::vector_append, [$result, $value]);
 					return;
 				}
-				$text = $this->mapped_text($signature, [$input, ...$captures]);
+				$text = $this->mapped_text($callback->entry, [$input, ...$callback->captures]);
 				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
 			});
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
@@ -834,9 +820,9 @@ trait Lowered_Sequences
 	/** Map each visited integer into fresh application-record storage. */
 	private function map_record_vector(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
 	{
-		$source_index = $fn->name() === 'array_map' ? 1 : 0;
+		$source_index = $fn->source_index;
 		if ($fn->parameters[$source_index] !== type_vector_int64::instance() || !$type->element_type instanceof record_type_definition) Scalar_Lowering::unsupported($site);
-		[$input, $signature, $captures] = $this->record_transform_operands($site, $source_index);
+		[$input, $callback] = $this->record_transform_operands($site, $source_index);
 		$limit = $this->function->define(scalar_opcode::vector_size, [$input]);
 		$position = $this->function->place();
 		$item = $this->function->place();
@@ -848,9 +834,9 @@ trait Lowered_Sequences
 		$ready = $this->function->define(scalar_opcode::vector_next, [$input, $position, $limit, $item]);
 		$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $done);
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($signature, $captures, $item, $type, $result) {
+		$this->scoped(function () use ($callback, $item, $type, $result) {
 			$record = $this->function->place($this->sequence_type($type));
-			$this->function->store($record, $this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature));
+			$this->function->store($record, $this->function->define(scalar_opcode::call, [$this->function->load($item), ...$callback->captures], $callback->entry));
 			$drop = $this->declarations->destructors[$type->element_type->declaration->name()] ?? null;
 			if ($drop !== null) {
 				$this->function->instructions[] = new lowered_cleanup_local($drop, $record);
@@ -870,18 +856,18 @@ trait Lowered_Sequences
 			$this->map_record_vector($site, $fn, $type, $result);
 			return;
 		}
-		if ($fn->parameters[0] !== $type || count($fn->parameters) !== 2) Scalar_Lowering::unsupported($site);
+		if ($fn->parameters[$fn->source_index] !== $type || count($fn->parameters) !== 2) Scalar_Lowering::unsupported($site);
 		if (self::application_callback_row($type)) {
 			$this->map_vector_entries($site, $type, $result);
 			return;
 		}
-		[$source, $signature, $captures] = $this->record_transform_operands($site, 0);
+		[$source, $callback] = $this->record_transform_operands($site, $fn->source_index);
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
 		$start = $this->label('filter_first');
 		$end = $this->label('filter_done');
 		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $start, $end);
 		$this->function->instructions[] = $start;
-		$this->scoped(function () use ($type, $source, $signature, $captures, $limit, $result) {
+		$this->scoped(function () use ($type, $source, $callback, $limit, $result) {
 			$kind = $this->sequence_type($type);
 			// A by-value predicate may change its parameter. Keep the original visited value for insertion.
 			$snapshot = $kind === 'nullable_string' ? $this->native_value_slot($kind) : null;
@@ -901,7 +887,7 @@ trait Lowered_Sequences
 			$done = $this->label('exhausted');
 			$this->function->instructions[] = $visit;
 			if ($snapshot) $this->function->instructions[] = new lowered_nullable_string_write($snapshot, $item);
-			$accepted = $this->function->define(scalar_opcode::call, [$snapshot ?? $this->function->load($item), ...$captures], $signature);
+			$accepted = $this->function->define(scalar_opcode::call, [$snapshot ?? $this->function->load($item), ...$callback->captures], $callback->entry);
 			$this->function->instructions[] = new lowered_branch('ne', $accepted, 0, $keep, $next);
 			$this->function->instructions[] = $keep;
 			$this->scoped(fn() => $this->sequence_op(sequence_action::append, $type, $result, $item));

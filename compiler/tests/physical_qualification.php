@@ -18,7 +18,8 @@ function check_owner_initialization(bool $standard): void
 	$frontend = new Source_Frontend();
 	$publication = new Symbol_Publication();
 	$source = file_get_contents(__DIR__ . '/../../runtime_2/collections/vector.phs');
-	$client = $standard ? '$values vector<int> = [];' : '$values RuntimeVector<int>;';
+	$client = 'class Subject { public int $n; } ' . ($standard ? '$values vector<int> = []; $owners vector<Subject>;'
+		: '$values RuntimeVector<int>; $owners RuntimeVector<Subject>;');
 	$files = [
 		'vector'=>$frontend->collect(new source_file('vector.phs', $source, flavor::php), $publication,
 			$types->with_buffer_operations(true, $standard ? 'vector' : null)),
@@ -26,10 +27,57 @@ function check_owner_initialization(bool $standard): void
 	];
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
 	$type = $program->entry->body()->statements[0]->type_def();
+	$owners = $program->entry->body()->statements[1]->type_def();
 	if (!Collection_Roles::mask($type) || !Physical_Storage::compact_header($type->declaration->fields['items']->type_def(), type_int64::instance())
 		|| Physical_Storage::owner_offsets($type) !== ($standard ? ['items'=>0] : null)
-		|| Element_Provider::initialize($type) !== $standard) {
+		|| Element_Provider::initialize($type) !== $standard || Element_Provider::callback_free_collection_reset($type) !== $standard
+		|| Element_Provider::shared_collection_reset($owners) !== $standard) {
 		throw new \RuntimeException('Compact owner initialization requires a standard family binding');
+	}
+}
+
+/** All these types have compact owners. Only the published reset profiles authorize retirement. */
+function check_collection_reset(): void
+{
+	$types = new type_availability(['runtime-numeric'], true);
+	$common = ['operations'=>[], 'element_access'=>true, 'writable_iteration'=>true];
+	$types->bind_source_collections(['bindings'=>['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'], 'requirements'=>[
+		'vector'=>$common + ['projection'=>['values'=>'items']],
+		'hash'=>$common + ['projection'=>['values'=>'values', 'keys'=>'keys', 'ordinal'=>'runtime_hash_next_index']],
+	]], true);
+	$frontend = new Source_Frontend();
+	$publication = new Symbol_Publication();
+	$files = [];
+	foreach (['vector', 'hash'] as $family) {
+		$source = file_get_contents(__DIR__ . "/../../runtime_2/collections/$family.phs");
+		$files[$family] = $frontend->collect(new source_file("$family.phs", $source, flavor::php), $publication,
+			$types->with_buffer_operations(true, $family));
+	}
+	$client = <<<'PHS'
+		class Item { public int $n; }
+		data struct Row { public ?string $name; }
+		struct Drop { public int $x; public function __destruct() { echo "D"; } }
+		PHS;
+	$shared = [
+		'vector<Item>', 'hash<Item,string>', 'hash<Item,uint32>', 'hash<string,Item>',
+		'hash<weak<Item>,uint32>', 'weak_hash<Item,uint32>', 'hash<hash<Item,string>,string>',
+		'hash<hash<Item,uint64>,string>', 'hash<hash<Item,string>,uint32>',
+	];
+	$composed = ['hash<Row,string>', 'vector<vector<int>>', 'vector<vector<string>>', 'vector<?int>'];
+	$denied = [
+		'hash<Item,int>', 'hash<int,Item>', 'weak_hash<Item,string>', 'hash<hash<Item,uint64>,uint32>',
+		'hash<Row,int>', 'vector<vector<uint32>>', 'vector<Drop>',
+	];
+	$cases = [...$shared, ...$composed, ...$denied];
+	foreach ($cases as $index => $shape) $client .= " \$v$index $shape;";
+	$files['entry'] = $frontend->collect(new source_file('entry.phs', $client . ' return 0;', flavor::php), $publication, $types);
+	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
+	foreach ($cases as $index => $shape) {
+		$type = $program->entry->body()->statements[$index]->type_def();
+		if (!Element_Provider::initialize($type) || Element_Provider::shared_collection_reset($type) !== in_array($shape, $shared, true)
+			|| Element_Provider::callback_free_collection_reset($type) !== in_array($shape, $composed, true)) {
+			throw new \RuntimeException("Unexpected reset eligibility for $shape");
+		}
 	}
 }
 
@@ -132,4 +180,5 @@ if (Library_Opaque_Record::record($lookalike, 'runtime-json-document', true) !==
 putenv('SCPP_SHARED_GENERICS=unified');
 check_owner_initialization(true);
 check_owner_initialization(false);
+check_collection_reset();
 echo "Physical qualification passed\n";

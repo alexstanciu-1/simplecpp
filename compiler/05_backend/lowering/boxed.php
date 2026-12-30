@@ -224,7 +224,7 @@ trait Lowered_Boxes
 		$kind = self::box_kind($site->type_def()) ?? Scalar_Lowering::unsupported($site);
 		$out = $this->empty_box($kind);
 		$this->scoped(function () use ($plan, $site, $kind, $out) {
-			$callback_first = $plan->source !== $site->arguments[0];
+			$callback_first = $plan->source_index === 1;
 			$operand = $site->arguments[$callback_first ? 0 : 1];
 			if ($callback_first) $this->bind_transform_callback($plan->callback, $operand);
 			$source = $plan->source instanceof ast_field_expression ? $this->collection_place($plan->source) : $this->box_operand($plan->source);

@@ -301,9 +301,9 @@ trait Lowered_Runtime_Calls
 		if (($fn->receiver_method && !$native_presence && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
 			|| $fn->symbol === '' || ($fn->header === '' && $fn->service_name === null && !$private_clear) || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
 		if ($fn instanceof collection_transform_function) {
-			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
+			$source = $fn->parameters[$fn->source_index];
 			if (self::box_kind($source) !== null) return $fn;
-			if (!$source instanceof vector_type_definition && !$source instanceof hash_type_definition && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
+			if (!$source instanceof native_index_storage_type && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
 			if (count($fn->parameters) === 2 && self::transform_row($source) !== null) {
 				if ($fn->filter) return $source === $output ? $fn : null;
 				if (self::mapped_rows($site) !== null) return null;
@@ -528,15 +528,11 @@ trait Lowered_Runtime_Calls
 					continue;
 				}
 			}
-			if ($fn instanceof collection_transform_function && count($fn->parameters) === 2 && $slot === ($fn->name() === 'array_map' ? 0 : 1)) {
-				$closure = match (true) {
-					$argument instanceof ast_lambda_expression => $this->closure($argument),
-					$argument->type_def() instanceof owned_callable_type => $this->runtime_renderer($argument, $argument->type_def()),
-					$argument instanceof ast_name_expression && $argument->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($argument->local_binding())],
-					default => null,
-				};
-				$input = $fn->parameters[1 - $slot]->iteration_value_type();
-				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[1 - $slot]);
+			if ($fn instanceof collection_transform_function && count($fn->parameters) === 2 && $slot !== $fn->source_index) {
+				$closure = $argument->type_def() instanceof owned_callable_type
+					? $this->runtime_renderer($argument, $argument->type_def()) : $this->transform_closure($argument);
+				$input = $fn->parameters[$fn->source_index]->iteration_value_type();
+				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[$fn->source_index]);
 				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type() === type_string::instance();
 				$kind = $row !== null ? ($string_output ? "callback_$row" : $row . '_word_callback')
 					: ($string_output ? 'word_string_callback' : 'word_callback');

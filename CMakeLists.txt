@@ -247,7 +247,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
       -DOUTPUT=${compiler_generated}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/PublishCompiler.cmake
     BYPRODUCTS ${compiler_generated}/types/registry.php ${compiler_generated}/bindings/entry.php ${compiler_generated}/inventory.json
-    DEPENDS scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/compiler/types/sdk_roles.json scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
     VERBATIM)
   add_dependencies(scpp_runtime scpp_compiler_publication)
   if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
@@ -562,6 +562,9 @@ if(BUILD_TESTING)
   add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php)
   add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
   add_test(NAME compiler_physical_integer COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_integer.php)
+  add_test(NAME compiler_physical_roles COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_roles.php)
+  add_test(NAME compiler_physical_collections_incremental COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_collections_incremental.php ${CMAKE_CURRENT_BINARY_DIR}/physical-collections-incremental)
   scpp_fixture_test(physical_operations concrete shared)
   add_test(NAME compiler_physical_symbolic COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_symbolic.php)
   add_test(NAME compiler_physical_symbolic_incremental COMMAND ${PHP_EXECUTABLE}

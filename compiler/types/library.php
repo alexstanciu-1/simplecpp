@@ -27,7 +27,7 @@ final class Link_Identity
 }
 
 /** Archive declaration placeholder resolved against the consuming collection generation. */
-final class library_collection extends type_definition
+final class library_collection extends type_definition implements standard_collection_arguments
 {
 	/** CONSTANTS */
 	public const string NULLABLE_NUMBERED_MATRIX = 'vector<vector<nullable<string>>>';
@@ -58,6 +58,21 @@ final class library_collection extends type_definition
 	}
 
 	/** METHODS */
+	public function collection_family(): string
+	{
+		return $this->family;
+	}
+
+	public function collection_element(): type_definition
+	{
+		return $this->element;
+	}
+
+	public function collection_key(): ?type_definition
+	{
+		return $this->key;
+	}
+
 	public function cpp_type(): string
 	{
 		throw new \LogicException('Unresolved standard collection archive slot');

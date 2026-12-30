@@ -49,6 +49,49 @@ foreach (['text_builder' => ['text_builders' => ['text_builder' => []]],
         if ($error->getMessage() !== "Missing native storage: $kind") throw $error;
     }
 }
+// Distinct transport rows grant independent operations. Optional widths require an active scalar provider.
+$catalogBytes = readFile("$root/compiler/types/sdk_roles.json");
+$catalog = decode($catalogBytes, 'SDK roles');
+$transportTypes = registry($metadata, $facts);
+$transportDefinitions = compilerTypePlan(compilerProviderMetadata($metadata), $facts, $transportTypes);
+$transportDefinitions['uint64'] = ['class' => 'uint64', 'strategy' => 'transport', 'aliases' => ['uint64']];
+$fullTransport = compilerCollectionTransport($catalog, $transportDefinitions, $transportTypes);
+$reducedDefinitions = array_diff_key($transportDefinitions, array_flip(['int16', 'uint32', 'uint64']));
+$reducedTransport = compilerCollectionTransport($catalog, $reducedDefinitions, $transportTypes);
+requireThat(in_array(['string', 'int16'], $fullTransport['result']['entries'], true)
+    && !in_array(['string', 'int16'], $reducedTransport['result']['entries'], true)
+    && in_array(['string', 'uint64'], $fullTransport['reset']['nested_shared_keys'], true)
+    && $reducedTransport['reset']['nested_shared_keys'] === [['string', 'string']]
+    && $reducedTransport['reset']['weak_value_keys'] === [], 'Unavailable collection provider granted transport');
+$catalog->{'collection-transport-v1'}->callback->writable_positions = [];
+$restricted = compilerCollectionTransport($catalog, $transportDefinitions, $transportTypes);
+$expected = $fullTransport;
+$expected['callback']['writable_positions'] = [];
+requireThat($restricted === $expected && $fullTransport['callback']['writable_positions'] === ['int'],
+    'Withdrawing writable transport changed an independent grant');
+foreach (['missing', 'extra', 'arity', 'unknown', 'alias', 'inactive', 'nested', 'key', 'null'] as $fault) {
+    $catalog = decode($catalogBytes, 'SDK roles');
+    $groups = $catalog->{'collection-transport-v1'};
+    switch ($fault) {
+        case 'missing': unset($groups->callback->readonly_positions); break;
+        case 'extra': $groups->snapshot->writable_positions = ['int']; break;
+        case 'arity': $groups->result->entries[] = ['int']; break;
+        case 'unknown': $groups->result->positions[] = 'integer_lookalike'; break;
+        case 'alias': $groups->snapshot->positions[] = 'uint8'; break;
+        case 'inactive': $groups->reset->weak_value_keys[] = 'uint32'; break;
+        case 'nested': $groups->reset->nested_shared_keys[] = ['uint32', 'float']; break;
+        case 'key': $groups->callback->entries[] = ['int', 'bool']; break;
+        case 'null': $groups->dispatch->ref_scalars[] = 'null'; break;
+    }
+    try {
+        compilerCollectionTransport($catalog, $reducedDefinitions, $transportTypes);
+        throw new \LogicException("Accepted invalid collection transport: $fault");
+    } catch (\RuntimeException $error) {
+        if (!str_contains($error->getMessage(), match ($fault) {
+            'missing' => 'Missing metadata field', 'extra' => 'Unknown field', default => 'collection transport',
+        })) throw $error;
+    }
+}
 // Keep the legacy core matrix fixture deliberately core-only; optional activation has its own proofs.
 $optionalWidths = $metadata->compiler->modules->{'runtime-numeric'}->types;
 foreach ($optionalWidths as $identity) {
@@ -58,6 +101,27 @@ foreach ($optionalWidths as $identity) {
 unset($metadata->compiler->modules->{'runtime-numeric'}, $metadata->compiler->published_transport_types);
 $metadata->compiler->integer_operators->compounds->types = ['int64', 'uint8'];
 [$flags, $all, $extra] = compilerCapabilityFlags($metadata->compiler);
+[$roles, $standard] = compilerCollectionRoles(decode($catalogBytes, 'SDK roles'), $flags, $all);
+requireThat($roles['Map'][1]['at'] === [0, 1] && $standard['vector']['roles']['IndexReplaceable'] === [0, 'int']
+    && $standard['hash']['roles']['IndexReplaceable'] === [0, 1], 'Lost collection projection slots');
+foreach (['access', 'method', 'arity', 'missing', 'reversed'] as $fault) {
+    $catalog = decode($catalogBytes, 'SDK roles');
+    $declarations = $catalog->{'collection-roles-v1'};
+    $family = $catalog->{'standard-collections-v1'}->hash;
+    switch ($fault) {
+        case 'access': $declarations->ElementAccess = $declarations->List; break;
+        case 'method': $declarations->List[1]->at = [1, 'int']; break;
+        case 'arity': $family->roles->IndexInsertable = [0]; break;
+        case 'missing': unset($family->roles->IndexReplaceable); break;
+        case 'reversed': $family->roles->Map = [1, 0]; break;
+    }
+    try {
+        compilerCollectionRoles($catalog, $flags, $all);
+        throw new \LogicException("Accepted invalid collection metadata: $fault");
+    } catch (\RuntimeException $error) {
+        if (!str_contains($error->getMessage(), 'collection')) throw $error;
+    }
+}
 requireThat(!isset($flags['Map']) && count($flags) === 7, 'Internal capability became a source constraint');
 foreach (['List', 'Map'] as $name) {
     requireThat($extra[$all[$name]] === ($all['Collection'] | $all['Countable'] | $all['Iterable'] | $all['KeyIterable']),
@@ -773,6 +837,16 @@ try {
     requireThat($type instanceof \scpp\compiler\default_reset_type, 'Integer literal provider omitted its default reset grant');
     requireThat(\scpp\compiler\type_registry::resolve('int') === $type && \scpp\compiler\type_registry::resolve('int64') === $type, 'Registration identity differs');
     requireThat(\scpp\compiler\type_registry::resolve('vector') === null, 'Out-of-scope type registered');
+    $matches = \scpp\compiler\Collection_Transport::matches(...);
+    $byte = \scpp\compiler\type_uint8::instance();
+    $text = \scpp\compiler\type_string::instance();
+    requireThat(\scpp\compiler\type_registry::COLLECTION_TRANSPORT === $reducedTransport,
+        'Generated collection transport differs from the active provider selection');
+    requireThat($matches('snapshot', 'positions', $byte) && !$matches('callback', 'writable_positions', $byte)
+        && $matches('callback', 'readonly_positions', $byte) && $matches('callback', 'writable_positions', $type)
+        && $matches('callback', 'entries', $type, $text) && !$matches('callback', 'entries', $text, $type)
+        && !$matches('callback', 'entries', $type) && !$matches('reset', 'weak_value_keys', $type),
+        'Generated lookup confused transport permission, argument order or arity');
     requireThat($type::MINIMUM === PHP_INT_MIN && $type::MAXIMUM === PHP_INT_MAX, 'Generated bounds differ');
     requireThat($type->cpp_type() === 'scpp::int64', 'Wrong native type');
     requireThat($type->integer_is_signed() && !\scpp\compiler\type_uint8::instance()->integer_is_signed(), 'Wrong generated integer signedness');

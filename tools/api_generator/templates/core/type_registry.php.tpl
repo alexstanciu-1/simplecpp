@@ -30,6 +30,9 @@ final class type_registry
 	public const int INTEGER_COMMON_MAX = @integer_common_max@;
 	public const bool INTEGER_COMPOUNDS = @integer_compounds@;
 	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
+	public const array COLLECTION_TRANSPORT = @collection_transport@;
+	public const array COLLECTION_ROLES = @collection_roles@;
+	public const array STANDARD_COLLECTIONS = @standard_collections@;
 	public const array GENERIC_FLAGS = @generic_flags@;
 	public const array CAPABILITY_FLAGS = @capability_flags@;
 	public const int CONSTRAINT_MASK = @constraint_mask@;

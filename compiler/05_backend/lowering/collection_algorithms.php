@@ -53,7 +53,7 @@ trait Lowered_Collection_Algorithms
 		$receiver = $source->type_def();
 		if ($receiver instanceof record_type_definition) {
 			$owner = $this->record_source($source);
-			$field = $source->root()->type_availability->collection_projections[$receiver->application->origin->standard_family]['values'];
+			$field = $receiver->collection_projection($source->root()->type_availability)['values'];
 			$table = $this->function->field($owner, $field);
 			$storage = $receiver->declaration->fields[$field]->type_def();
 			$count = $this->function->place();
@@ -133,7 +133,7 @@ trait Lowered_Collection_Algorithms
 		} else {
 			$out = $destination ?? $this->record_slot($site->type_def());
 			if ($scan->callback) {
-				$first = $scan->source !== $site->arguments[0];
+				$first = $scan->source_index === 1;
 				$operand = $site->arguments[$first ? 0 : 1];
 				$capture = fn() => $this->bind_transform_callback($scan->callback, $operand);
 				if ($first) $capture();
@@ -141,10 +141,8 @@ trait Lowered_Collection_Algorithms
 			}
 		}
 		$cursor = null;
-		$element = $scan->read?->type_def();
-		if ($scan->predicate && !$scan->needle && $element instanceof record_type_definition
-			&& Lowered_Declarations::collection_record($scan->source->member_type())
-			&& ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+		if ($scan->delivery === scan_delivery::cursor) {
+			$element = $scan->read->type_def();
 			$cursor = $this->record_slot($element);
 			$this->defer_record($element, $cursor);
 		}
@@ -155,8 +153,7 @@ trait Lowered_Collection_Algorithms
 			} elseif ($scan->key) $this->initialize($scan->key, $index);
 			if ($scan->read) {
 				$this->locals[spl_object_id($scan->read->arguments[0])] = $index;
-				$element = $scan->read->type_def();
-				if ($element instanceof record_type_definition && Lowered_Declarations::collection_record($scan->source->member_type())) {
+				if ($scan->delivery !== scan_delivery::read) {
 					// Keep the snapshot independent of callback mutations without publishing a source local.
 					$slot = $this->projected_slot($owner, $scan->source, $index, 'buffer_list');
 					if ($cursor) $this->publish_iteration_record($cursor, $slot);
@@ -184,13 +181,9 @@ trait Lowered_Collection_Algorithms
 	/** Select the callable once at its source evaluation position. */
 	private function bind_transform_callback(ast_produced_binding $binding, ast_expression $operand): void
 	{
-		$this->locals[spl_object_id($binding)] = match (true) {
-			$operand instanceof ast_callable_reference => $this->named_closure($operand),
-			$operand instanceof ast_lambda_expression => $this->closure($operand),
-			$operand->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($operand->local_binding())],
-			$operand->type_def() instanceof owned_callable_type => $this->owner_snapshot(builtin_drop::shared, $operand),
-			default => $this->callback_operand($operand),
-		};
+		$this->locals[spl_object_id($binding)] = $this->transform_closure($operand)
+			?? ($operand->type_def() instanceof owned_callable_type ? $this->owner_snapshot(builtin_drop::shared, $operand)
+				: $this->callback_operand($operand));
 	}
 
 	/** A nested application table publishes each managed value into an owned iteration slot. */
@@ -200,7 +193,7 @@ trait Lowered_Collection_Algorithms
 		$storage = lowered_hash_storage::tryFrom(self::application_hash_field($source) ?? '');
 		if ($storage === null) return null;
 		$kind = $storage->entry_lifetime();
-		$row = $source->value_type;
+		$row = $source->collection_element();
 		$input = Lowered_Declarations::native_vector_storage($row) ?? self::native_integer_hash($row)?->value;
 		return $input === $kind?->value ? $kind : null;
 	}
@@ -208,27 +201,28 @@ trait Lowered_Collection_Algorithms
 	/** Select the IR cursor for mapped results without a native adapter ABI. */
 	private static function uses_lowered_hash_cursor(collection_transform_function $fn): bool
 	{
-		$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
+		$source = $fn->parameters[$fn->source_index];
 		$output = $fn->return_type_def();
-		if (!$output instanceof hash_type_definition || (!$source instanceof hash_type_definition && !($fn->filter && $source instanceof vector_type_definition))
-			|| ($source instanceof hash_type_definition ? $source->key_type : type_int64::instance()) !== $output->key_type) return false;
-		if (self::cursor_row($source) !== null && count($fn->parameters) === 2) {
-			return $fn->filter ? $source === $output : $output->value_type === type_int64::instance() || self::string_hash($output);
+		if (count($fn->parameters) !== 2 || !$output instanceof hash_type_definition || !$source instanceof native_index_storage_type
+			|| (!$fn->filter && $source->collection_key() === null)
+			|| ($source->collection_key() ?? type_int64::instance()) !== $output->collection_key()) return false;
+		if (self::cursor_row($source) !== null) {
+			return $fn->filter ? $source === $output : $output->collection_element() === type_int64::instance() || self::string_hash($output);
 		}
 		// Application word tables use the same cursor as inline record maps. The generated
 		// adapter only has a native return ABI for published specializations.
-		if (!$fn->filter && count($fn->parameters) === 2 && $source instanceof hash_type_definition
+		if (!$fn->filter && $source instanceof hash_type_definition
 			&& self::word_hash_storage($source) === builtin_drop::hash_string
 			&& self::word_hash_storage($output) === builtin_drop::hash_string && self::native_integer_hash($output) === null
-			&& $source->value_type === type_int64::instance()) return true;
+			&& $source->collection_element() === type_int64::instance()) return true;
 		$has_record = false;
-		foreach ([$source->write_type(), $output->value_type] as $entry) {
+		foreach ([$source->collection_element(), $output->collection_element()] as $entry) {
 			if ($entry === type_int64::instance()) continue;
 			if (!$entry instanceof record_type_definition || $entry->declaration->kind !== record_kind::structure
 				|| Lowered_Declarations::managed_record($entry) || $entry->declaration->method('__destruct') !== null) return false;
 			$has_record = true;
 		}
-		return $has_record && count($fn->parameters) === 2;
+		return $has_record;
 	}
 
 	/** @param list<int|string|scalar_place> $arguments */
@@ -243,17 +237,17 @@ trait Lowered_Collection_Algorithms
 	/** Snapshot one entry and preserve its key while executing the callback. */
 	private function transform_hash_entries(ast_call_expression $site, collection_transform_function $fn, scalar_place $out): void
 	{
-		$source_index = $fn->name() === 'array_map' ? 1 : 0;
+		$source_index = $fn->source_index;
 		foreach ($site->arguments as $i => $argument) {
 			if (($site->named->slots[$i] ?? $i) === $source_index) {
 				$table = $argument instanceof ast_call_expression && $argument->reference_origin() === null
 					? $this->call($argument) : $this->collection_place($argument);
 				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($argument);
-			} else [$signature, $captures] = $this->record_callback($argument);
+			} else $callback = $this->transform_closure($argument) ?? Scalar_Lowering::unsupported($argument);
 		}
 		$input_type = $fn->parameters[$source_index];
-		$vector = $input_type instanceof vector_type_definition;
-		$element = $input_type->write_type();
+		$vector = $input_type->collection_key() === null;
+		$element = $input_type->collection_element();
 		$row = self::cursor_row($input_type);
 		$snapshot = null;
 		if ($row !== null) {
@@ -264,7 +258,7 @@ trait Lowered_Collection_Algorithms
 				$this->guard_native_slot($slot);
 			}
 		} else $item = $element instanceof record_type_definition ? $this->record_slot($element) : $this->function->place();
-		$key = !$vector && $input_type->key_type === type_string::instance() ? $this->string_literal_slot('') : $this->function->place();
+		$key = $input_type->collection_key() === type_string::instance() ? $this->string_literal_slot('') : $this->function->place();
 		$position = $this->function->place();
 		$this->function->store($position, 0);
 		$limit = $this->function->define($vector ? scalar_opcode::sequence_size : scalar_opcode::hash_limit, [$table]);
@@ -291,22 +285,22 @@ trait Lowered_Collection_Algorithms
 			$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $done);
 		}
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($fn, $signature, $captures, $item, $key, $out, $test, $row, $snapshot) {
+		$this->scoped(function () use ($fn, $callback, $item, $key, $out, $test, $row, $snapshot) {
 			$value = $row ? $item : $this->function->load($item);
 			// A filter stores the visited value even if its predicate changes the private parameter.
 			if ($snapshot) $this->function->define(scalar_opcode::collection_assign, [$snapshot, $item]);
 			if (self::string_hash($fn->return_type_def())) {
-				$text = $this->mapped_text($signature, [$value, ...$captures]);
+				$text = $this->mapped_text($callback->entry, [$value, ...$callback->captures]);
 				$this->set_text_entry($fn->return_type_def(), $out, $key->type === 'string' ? $key : $this->function->load($key), $text);
 				return;
 			}
-			$answer = $this->function->define(scalar_opcode::call, [$snapshot ?? $value, ...$captures], $signature);
+			$answer = $this->function->define(scalar_opcode::call, [$snapshot ?? $value, ...$callback->captures], $callback->entry);
 			if ($fn->filter) {
 				$keep = $this->label('keep');
 				$this->function->instructions[] = new lowered_branch('ne', $answer, 0, $keep, $test);
 				$this->function->instructions[] = $keep;
 			}
-			$output = $fn->return_type_def()->value_type;
+			$output = $fn->return_type_def()->collection_element();
 			if ($output instanceof record_type_definition) {
 				$selected = $item;
 				if (!$fn->filter) {
@@ -323,8 +317,8 @@ trait Lowered_Collection_Algorithms
 	/** @param lowered_runtime_argument[] $args */
 	private function collection_transform_call(collection_transform_function $fn, array $args, ?scalar_place $destination): lowered_runtime_call
 	{
-		$first = $fn->name() === 'array_map';
-		$type = $fn->parameters[$first ? 1 : 0];
+		$first = $fn->source_index === 1;
+		$type = $fn->parameters[$fn->source_index];
 		$callback = $fn->parameters[$first ? 0 : 1] ?? null;
 		$output = $fn->return_type_def();
 		$element = $type->iteration_value_type();

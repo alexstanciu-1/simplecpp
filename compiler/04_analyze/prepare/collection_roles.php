@@ -11,14 +11,7 @@ final class Collection_Roles
 		'iteration_capacity'=>['int'], 'next_live'=>['int', 'int'], 'key_at'=>['K', 'int'], 'value_at'=>['V', 'int'],
 	];
 
-	private const array ROLES = [
-		'Collection' => [1, ['size'=>['int'], 'value_at'=>[0, 'int']]],
-		'List' => [1, ['size'=>['int'], 'at'=>[0, 'int']]],
-		'Map' => [2, ['size'=>['int'], 'at'=>[0, 1], 'has'=>['bool', 1], 'key_at'=>[1, 'int'], 'value_at'=>[0, 'int']]],
-		'Appendable' => [1, ['append'=>['void', 0]]],
-		'IndexReplaceable' => [2, ['replace'=>['void', 1, 0]]],
-		'IndexInsertable' => [2, ['put'=>['void', 1, 0]]],
-	];
+	private const array ROLES = type_registry::COLLECTION_ROLES;
 
 	public static function observation(string $role, string $method): bool
 	{
@@ -70,30 +63,41 @@ final class Collection_Roles
 		}
 	}
 
+	/** Bind role arguments to the declaration's actual binder names, independently of storage access.
+	 * @param list<string> $binders @param array<string,list<string>> $roles
+	 */
+	public static function missing_standard_role(string $family, array $binders, array $roles): ?string
+	{
+		foreach (type_registry::STANDARD_COLLECTIONS[$family]['roles'] as $role => $slots) {
+			$expected = array_map(static fn($slot) => is_int($slot) ? $binders[$slot] : $slot, $slots);
+			if (($roles[$role] ?? null) !== $expected) return $role;
+		}
+		return null;
+	}
+
 	/** Validate the selected source before granting direct access to private storage. */
 	public static function bind_source(ast_generic_record_declaration $family): void
 	{
 		$types = $family->root()->type_availability;
 		$name = $types->source_collection;
 		$args = array_keys($family->generic_parameters);
-		$projection = $types->collection_projections[$name];
-		$map = isset($projection['keys']);
-		$fields = [$projection['values']=>$args[0] ?? null];
-		if ($map) $fields[$projection['keys']] = $args[1] ?? null;
-		foreach ($fields as $field => $type) {
-			$member = $family->fields[$field] ?? null;
-			if (!$member?->is_private || $member->type_reference->spelling() !== "buffer<$type>") {
+		$contract = type_registry::STANDARD_COLLECTIONS[$name] ?? null;
+		$projection = $types->collection_projections[$name] ?? null;
+		$map = isset($contract['roles']['Map']);
+		if (!$contract || $family->name() !== ($types->standard_collections[$name] ?? null)
+			|| count($args) !== count($contract['constraints']) || !is_string($projection['values'] ?? null)
+			|| $map !== isset($projection['keys']) || ($map && (!is_string($projection['keys']) || $projection['keys'] === $projection['values']))
+			|| (!$map && count($family->fields) !== 1) || self::missing_standard_role($name, $args, $family->roles) !== null) {
+			throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
+		}
+		$fields = $map ? [$projection['values'], $projection['keys']] : [$projection['values']];
+		foreach ($contract['constraints'] as $i => $constraint) {
+			$type = $args[$i];
+			$member = $family->fields[$fields[$i]] ?? null;
+			if (Generic_Capabilities::closure($family->generic_parameters[$type]) !== Generic_Capabilities::closure(Generic_Capabilities::FLAGS[$constraint])
+				|| !$member?->is_private || $member->type_reference->spelling() !== "buffer<$type>") {
 				throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
 			}
-		}
-		if ($family->name() !== $types->standard_collections[$name] || count($args) !== ($map ? 2 : 1)
-			|| Generic_Capabilities::closure($family->generic_parameters[$args[0]]) !== Generic_Capabilities::closure(Generic_Capabilities::ELEMENT)
-			|| ($map && Generic_Capabilities::closure($family->generic_parameters[$args[1]]) !== Generic_Capabilities::closure(Generic_Capabilities::HASH_KEY))
-			|| (!$map && count($family->fields) !== count($fields))
-			|| ($family->roles[$map ? 'Map' : 'List'] ?? null) !== $args
-			|| ($family->roles[$map ? 'IndexInsertable' : 'Appendable'] ?? null) !== $args
-			|| ($family->roles['IndexReplaceable'] ?? null) !== [$args[0], $args[1] ?? 'int']) {
-			throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
 		}
 		foreach ($family->methods as $method) {
 			if ($method->is_static || $method->is_private || $method->returns_reference || $method->is_async) {
@@ -151,6 +155,13 @@ final class Collection_Roles
 			self::require_method($family, 'sparse cursor', $name, [], $signature);
 		}
 		return true;
+	}
+
+	/** Private provider operations require both a bound standard declaration and the requested roles. */
+	public static function standard(type_definition $type, int $required /** uint32 */): bool
+	{
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null
+			&& (self::mask($type) & $required) === $required;
 	}
 
 	/** Only explicit adoptions dispatch through authored methods. */

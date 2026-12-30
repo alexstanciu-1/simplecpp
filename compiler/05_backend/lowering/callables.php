@@ -20,9 +20,8 @@ final class Lowered_Callables
 		if (Library_Opaque_Record::has_single_owner_layout($capture)) return true;
 		if (Type_Resolution::process_output_callback($type->signature) && Library_Inline_Record::is_process_output($capture)) return true;
 		if (!$capture instanceof record_type_definition) return false;
-		$application = $capture->application;
-		return $application?->origin->standard_family === 'vector'
-			&& ($application->arguments[0] ?? null) instanceof shared_record_type_definition;
+		$arguments = $capture->standard_arguments();
+		return $arguments && $arguments->collection_key() === null && $arguments->collection_element() instanceof shared_record_type_definition;
 	}
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
@@ -38,7 +37,7 @@ final class Lowered_Callables
 		if (!$owned && $collections && $type->result === type_bool::instance() && count($type->inputs) === 1
 			&& $type->input_mode(0) === passing_mode::readonly_reference
 			&& ($input = $type->inputs[0]) instanceof record_type_definition
-			&& $input->application?->origin->standard_family === 'vector'
+			&& Collection_Roles::standard($input, Generic_Capabilities::POSITIONAL)
 			&& Type_Resolution::authored_readonly_callback_collection($input)) return true;
 		$single_word_reader = $type->result === type_int64::instance() && count($type->inputs) === 1;
 		foreach ($type->inputs as $i => $input) {
@@ -278,7 +277,7 @@ final readonly class lowered_view_invoke implements lowered_operation
 trait Lowered_Closures
 {
 	/** Reuse the physical copy operations for private, read-only lexical snapshots. */
-	private function collection_capture(ast_closure_capture $capture, vector_type_definition|hash_type_definition $type): scalar_place
+	private function collection_capture(ast_closure_capture $capture, native_index_storage_type $type): scalar_place
 	{
 		$source = $capture->initializer;
 		$kind = vector_storage_kind::of($type);
@@ -310,7 +309,9 @@ trait Lowered_Closures
 					: $this->owner_snapshot($owner, $capture->initializer, $capture->initialization());
 				continue;
 			}
-			if (Lowered_Declarations::managed_record($type) || $type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+			// A prepared foreach borrow retains its selected record slot, including through nested reference captures.
+			if (Lowered_Declarations::managed_record($type) || $type instanceof native_index_storage_type
+				|| ($type instanceof record_type_definition && ast_writable_element::origin($capture) !== null)) {
 				$slot = match (true) {
 					$capture->by_reference => $this->reference($capture->initializer),
 					$type instanceof record_type_definition => $this->snapshot_record($type, $capture->initializer),
@@ -458,8 +459,18 @@ trait Lowered_Closures
 	/** A synchronous named callback needs only its existing entry. */
 	private function named_closure(ast_callable_reference $reference): lowered_closure
 	{
-		[$entry] = $this->record_callback($reference);
+		$entry = $this->function->signatures[$this->callback_operand($reference)->name];
 		return new lowered_closure($entry, $entry, []);
+	}
+
+	/** An inline transform captures here. A local predicate reuses its original environment. */
+	private function transform_closure(ast_expression $operand): ?lowered_closure
+	{
+		if ($operand instanceof ast_callable_reference) return $this->named_closure($operand);
+		if ($operand instanceof ast_lambda_expression) return $this->closure($operand);
+		if (!$operand instanceof ast_name_expression || !$operand->type_def() instanceof lambda_type_definition) return null;
+		$closure = $this->locals[spl_object_id($operand->local_binding())] ?? null;
+		return $closure instanceof lowered_closure ? $closure : Scalar_Lowering::unsupported($operand);
 	}
 
 	/** A named function has no captures. Its adapter consumes the callable header receiver. */
@@ -621,13 +632,12 @@ trait Lowered_Closures
 	private static function collection_reader_capture_kind(type_definition $type): ?string
 	{
 		if (($collection = library_collection::authored($type)) !== null) return $collection->name;
-		$application = $type instanceof record_type_definition ? $type->application : null;
-		$family = $application?->origin->standard_family;
-		if ($family === null || $application->origin->root()->type_availability->source_collection !== $family
-			|| !Generic_Policy::compact_buffers() || !Lowered_Declarations::managed_record($type) || !$type->supports_value_copy()) return null;
-		return match (true) {
-			$family === 'vector' && $application->arguments === [type_uint8::instance()] => 'vector<uint8>',
-			$family === 'hash' && $application->arguments === [type_uint8::instance(), type_string::instance()] => 'hash<uint8,string>',
+		$arguments = $type instanceof record_type_definition ? $type->source_arguments() : null;
+		if (!$arguments || !Generic_Policy::compact_buffers() || !Lowered_Declarations::managed_record($type) || !$type->supports_value_copy()
+			|| $arguments->collection_element() !== type_uint8::instance()) return null;
+		return match ($arguments->collection_key()) {
+			null => 'vector<uint8>',
+			type_string::instance() => 'hash<uint8,string>',
 			default => null,
 		};
 	}

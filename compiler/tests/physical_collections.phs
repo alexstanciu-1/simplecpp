@@ -1,0 +1,99 @@
+// Encode evaluation order as well as the number of evaluations.
+function outer_key(int &$visits, string $part):string {
+    $visits = $visits * 10 + 1;
+    return $part;
+}
+function leaf_key(int &$visits, string $part):string {
+    $visits = $visits * 10 + 2;
+    return $part;
+}
+function zero():int { return 0; }
+
+$divisor = zero();
+$rows hash<hash<int,string>,string> = ["row" => ["hit" => 0]];
+$visits = 0;
+if (cli_argc() === 2) {
+    try { ($rows[outer_key($visits, "row")][leaf_key($visits, "absent")] ??= 1 % $divisor)++; }
+    finally { echo $visits, count($rows["row"]), $rows["row"]["hit"]; }
+    return 2;
+}
+if (cli_argc() === 3) {
+    try { ($rows[outer_key($visits, "missing")][leaf_key($visits, "absent")] ??= 1 % $divisor)--; }
+    finally { echo $visits, count($rows), count($rows["row"]); }
+    return 3;
+}
+$hit = ($rows[outer_key($visits, "row")][leaf_key($visits, "hit")] ??= 1 % $divisor)++;
+$miss = ($rows[outer_key($visits, "row")][leaf_key($visits, "absent")] ??= 7)--;
+echo $hit, $miss, $rows["row"]["hit"], $rows["row"]["absent"], "|", $visits, "|";
+
+// The RHS changes the next append key.
+function append_peer(hash<int,int> &$table):int {
+    $table[9] = 42;
+    return 12;
+}
+$table hash<int,int> = [2 => 4];
+$table[] = append_peer($table);
+echo count($table), ":", $table[9], ":", $table[10], "|";
+
+$limit = 4;
+$visits = 0;
+$words hash<string,string> = ["lost" => "gone", "keep" => "a heap-backed original longer than inline", "short" => "tiny"];
+$words->remove("lost");
+$words["tail"] = "second heap-backed original longer than inline";
+$test = function(string $value) use ($limit, &$visits):bool {
+    $visits++;
+    $keep = strlen($value) > $limit;
+    $value = "changed";
+    return $keep;
+};
+$limit = 100;
+$local = keyed_filter($words, $test);
+$inline = collection_filter($words, fn(string $value):bool => strlen($value) > $limit);
+echo $visits, "|", count($local), "|", count($inline), "|";
+
+// Throw after staging the first surviving string. The earlier result must survive.
+try {
+    $local = keyed_filter($words, function(string $value) use (&$visits):bool {
+        $visits++;
+        if ($value === "tiny") { throw new Exception("stop"); }
+        return true;
+    });
+    return 4;
+} catch (Exception $error) { echo $error->get_message(), $visits, "|"; }
+foreach ($words as $key => &$word) {
+    $word .= "!";
+    echo $key, strlen($word), "|";
+}
+$words->clear();
+foreach ($local as $key => $text) { echo $key, ":", $text, "|"; }
+foreach ($local as $text) { $text = "private"; }
+echo strlen($local["keep"]), "|";
+
+// Retiring item 1 must expose item 2 and preserve the destructor's replacement.
+class Bucket { public hash<Item,string> $items; }
+class Item {
+    public int $id;
+    public weak<Bucket> $bucket;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() {
+        echo "D", $this->id;
+        if ($this->id === 1) {
+            $owner = lock($this->bucket);
+            if ($owner !== null) {
+                echo "S", $owner->items["k"]->id;
+                $owner->items["k"] = new Item(3);
+            }
+        }
+    }
+}
+function populate(Bucket $owner):void {
+    $old = new Item(1);
+    $old->bucket = weak($owner);
+    $owner->items["k"] = $old;
+}
+$owner = new Bucket();
+populate($owner);
+$owner->items["k"] = new Item(2);
+echo "F", $owner->items["k"]->id;
+$owner->items->clear();
+return 0;

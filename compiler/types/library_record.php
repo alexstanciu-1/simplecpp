@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/record_storage.php';
+require_once __DIR__ . '/library_generic.php';
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
 require_once __DIR__ . '/../04_analyze/prepare/record_projection.php';
 
@@ -46,12 +47,8 @@ final class Library_Record
 			if (!$family instanceof ast_generic_record_declaration || !$family->exported) continue;
 			$fields = $methods = $binders = [];
 			foreach ($family->generic_parameters as $name => $flags) {
-				$binders[$name] = match ($flags) {
-					Generic_Capabilities::IMPLICIT_ELEMENT, Generic_Capabilities::ELEMENT => 'Element',
-					Generic_Capabilities::HASH_KEY => 'HashKey',
-					Generic_Capabilities::INTEGER => 'Integer',
-					default => throw new \RuntimeException("Unsupported record constraint: $name"),
-				};
+				$binders[$name] = library_constraint_profile::record->constraint($flags)
+					?? throw new \RuntimeException("Unsupported record constraint: $name");
 			}
 			$storage = Record_Storage::fields($family);
 			$physical = array_any($storage, static fn(array $field): bool => $field['owner'] === 'sparse');
@@ -304,7 +301,7 @@ final class Library_Record
 		$text = $parts ? 'namespace ' . implode('\\', $parts) . '; ' : '';
 		$where = [];
 		foreach ($row['binders'] as $binder => $constraint) {
-			if (!in_array($constraint, ['Element', 'HashKey', 'Integer'], true)) throw $invalid;
+			if (library_constraint_profile::record->flags($constraint) === null) throw $invalid;
 			$where[] = self::identifier($binder) . ':' . self::identifier($constraint);
 		}
 		$types = $row['storage'] === 'physical32' ? Record_Storage::declarations($name, $row, implode(',', $where), $text, $private) : [];
@@ -379,8 +376,11 @@ final class Library_Record
 				if (self::method_symbol($plan, $session->runtime_2) !== $api['symbol']) throw new \RuntimeException('Invalid member identity');
 				$plans[$key] = $plan;
 			}
-			$standard = array_search($name, $session->type_availability->standard_collections, true);
-			$family->install($plans, $standard === false ? null : $standard, $session->type_availability->collection_access[$standard] ?? 0);
+			// Only records from the selected collections archive can inherit its access grants.
+			$standard = !$session->runtime_2 && $module === 'collections'
+				? array_search($name, $session->type_availability->standard_collections, true) : false;
+			$grants = $standard === false ? 0 : $session->type_availability->collection_access[$standard];
+			$family->install($plans, $standard === false ? null : $standard, $grants);
 			if ($sink) foreach ($file->published_declarations() as $declaration) $sink->discovered($declaration);
 			$files[$path] = $file;
 		}

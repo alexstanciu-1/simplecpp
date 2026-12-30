@@ -308,6 +308,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     $providers = $runtime['submodules'] ?? submodulePlan($metadata);
     $metadata = compilerProviderMetadata($metadata, $providers);
     $types = registry($metadata, $facts);
+    $registeredTypes = $types;
     $compiler = at($metadata, 'compiler');
     fields($compiler, ['capability_flags', 'positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'optional_collection_abi', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
     $phpAdmission = object($compiler->php_builtin_admission ?? new \stdClass());
@@ -1063,6 +1064,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $asyncTypes[] = 'published_collection_optional::class';
     }
     [$genericFlags, $capabilities, $implications] = compilerCapabilityFlags($compiler);
+    $catalog = decode(readFile(dirname(__DIR__, 3) . '/compiler/types/sdk_roles.json'), 'SDK roles');
+    [$collectionRoles, $standardCollections] = compilerCollectionRoles($catalog, $genericFlags, $capabilities);
     $numericScalars = [];
     foreach ($definitions as $definition) {
         if ($definition['strategy'] === 'integer' || $definition['strategy'] === 'floating') {
@@ -1094,6 +1097,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         ...$integerFamily,
         '@constraint_mask@' => (string)array_sum($genericFlags),
         '@capability_flags@' => var_export($capabilities, true),
+        '@collection_transport@' => var_export(compilerCollectionTransport($catalog, $definitions, $registeredTypes), true),
+        '@collection_roles@' => var_export($collectionRoles, true),
+        '@standard_collections@' => var_export($standardCollections, true),
         '@generic_flags@' => var_export($genericFlags, true),
         '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),

@@ -155,80 +155,85 @@ final class Element_Provider
 			});
 	}
 
-	/** Reset a qualified collection by moving its complete set of compact owners into empty storage. */
+	/** A required owner may run an authored callback when its last reference is released. */
 	public static function shared_collection_reset(record_type_definition $type): bool
 	{
-		$family = $type->application?->origin->standard_family;
-		$arguments = $type->application?->arguments;
-		$value = $arguments[0] ?? null;
-		$key = $arguments[1] ?? null;
-		$shared_value = $value instanceof shared_record_type_definition && $value->required;
-		$qualified = match ($family) {
-			'vector' => $shared_value,
-			'hash' => ($shared_value && in_array($key, [type_string::instance(), type_uint32::instance()], true))
-				|| ($value === type_string::instance() && $key instanceof shared_record_type_definition
-					&& $key->required && $key->has_hash_policy())
-				|| self::managed_hash_reset($value, $key),
-			default => false,
-		};
-		return $qualified && self::compact_reset_owner($type, $family);
-	}
-
-	/** Retire the verified weak slot or a complete nested hash of strong slots. */
-	private static function managed_hash_reset(type_definition $value, type_definition $key): bool
-	{
-		if ($value instanceof weak_record_type_definition) {
-			return $key === type_uint32::instance() && self::range($value);
+		$arguments = self::reset_owner($type);
+		if (!$arguments) return false;
+		$value = $arguments->collection_element();
+		$key = $arguments->collection_key();
+		if ($value instanceof shared_record_type_definition && $value->required) {
+			return $key === null || Collection_Transport::matches('reset', 'shared_value_keys', $key);
 		}
-		if (!$value instanceof record_type_definition || ($application = $value->application) === null
-			|| $application->origin->standard_family !== 'hash'
-			|| $application->origin->root()->type_availability->source_collection !== 'hash') return false;
-		[$inner_value, $inner_key] = $application->arguments;
-		if (!$inner_value instanceof shared_record_type_definition || !$inner_value->required || !self::range($inner_value)) return false;
-		$keys = match ($key) {
-			type_string::instance() => in_array($inner_key, [type_string::instance(), type_uint64::instance()], true),
-			type_uint32::instance() => $inner_key === type_string::instance(),
-			default => false,
-		};
-		return $keys && self::compact_reset_owner($value, 'hash');
+		if ($key === null) return false;
+		if ($key instanceof shared_record_type_definition && $key->required && $key->has_hash_policy()) {
+			return Collection_Transport::matches('reset', 'shared_key_values', $value);
+		}
+		if ($value instanceof weak_record_type_definition) {
+			return self::range($value) && Collection_Transport::matches('reset', 'weak_value_keys', $key);
+		}
+		if (!$value instanceof record_type_definition) return false;
+		$inner = self::reset_owner($value);
+		$inner_key = $inner?->collection_key();
+		$inner_value = $inner?->collection_element();
+		return $inner_key !== null && $inner_value instanceof shared_record_type_definition && $inner_value->required && self::range($inner_value)
+			&& Collection_Transport::matches('reset', 'nested_shared_keys', $key, $inner_key);
 	}
 
-	/** Qualify compact vector and text-keyed hash elements with callback-free retirement. */
+	/** Qualify compact owners whose elements can be retired without authored callbacks. */
 	public static function callback_free_collection_reset(record_type_definition $type): bool
 	{
-		$family = $type->application?->origin->standard_family;
-		$arguments = $type->application?->arguments;
-		return ($family === 'vector' || ($family === 'hash' && $arguments[1] === type_string::instance()))
-			&& self::compact_reset_owner($type, $family) && self::callback_free_reset_element($arguments[0]);
+		$arguments = self::reset_owner($type);
+		if (!$arguments) return false;
+		$key = $arguments->collection_key();
+		return ($key === null || Collection_Transport::matches('reset', 'callback_free_keys', $key))
+			&& self::callback_free_reset_element($arguments->collection_element());
 	}
 
-	/** An empty collection has one defaulted compact buffer for each physical field. */
-	private static function compact_reset_owner(record_type_definition $type, string $family): bool
+	/** The source projection identifies the dense owners. Reset moves the old headers aside,
+	 * publishes empty storage and retires the displaced owners after publication.
+	 */
+	private static function reset_owner(record_type_definition $type): ?standard_collection_arguments
 	{
-		if (!$type->layout_ready() || $type->declaration->method('__destruct') !== null || !self::composed_record($type)) return false;
+		$application = $type->application;
+		$family = $application?->origin->standard_family;
+		if ($family === null || !$type->layout_ready()) return null;
+		$availability = $application->origin->root()->type_availability;
+		if ($availability->source_collection !== $family) return null;
+		$arguments = $type->standard_arguments();
+		// A weak cache hides its raw slots from ordinary observers. Reset retires the stored weak handles.
+		if ($arguments === null && $application->weak_cache) $arguments = new standard_collection_application($application);
+		$projection = $type->collection_projection($availability);
+		if (!$arguments || !$projection || $type->declaration->method('__destruct') || !self::initialize($type)) return null;
+		$lifetime = Physical_Storage::lifetime($type);
+		if (!$lifetime?->can_initialize() || !$lifetime->can_relocate() || !$lifetime->can_retire()) return null;
 		$fields = $type->declaration->fields;
-		return count($fields) === ($family === 'vector' ? 1 : 4)
-			&& array_all($fields, static function (ast_instance_field $field): bool {
-				$owner = $field->storage_type();
-				return $field->initializer === null && Physical_Storage::compact_header($owner);
-			});
+		$key = $arguments->collection_key();
+		// The qualified ABI owns one values header, plus keys, saved hashes and buckets for a map.
+		if (count($fields) !== ($key === null ? 1 : 4)
+			|| !array_all($fields, static fn(ast_instance_field $field): bool => $field->initializer === null)) return null;
+		$values = $fields[$projection['values']] ?? null;
+		$keys = $fields[$projection['keys'] ?? ''] ?? null;
+		if (!$values || !Physical_Storage::compact_header($values->storage_type(), $arguments->collection_element())
+			|| ($key !== null && (!$keys || !Physical_Storage::compact_header($keys->storage_type(), $key)))) return null;
+		return $arguments;
 	}
 
-	/** Retain the proven scalar, nullable, record and nested vector lifetime paths. */
+	/** A nullable slot must also prove callback-free retirement of its live payload. */
 	private static function callback_free_reset_element(type_definition $type): bool
 	{
+		if (!Physical_Storage::lifetime($type)?->can_retire()) return false;
 		if ($type instanceof nullable_type_definition) {
 			return $type->supports_collection_copy() && self::range($type)
 				&& self::callback_free_reset_element($type->operand_payload());
 		}
 		if ($type instanceof record_type_definition) {
-			$family = $type->application?->origin->standard_family;
-			if ($family !== null) {
-				return $family === 'vector' && self::compact_reset_owner($type, $family)
-					&& in_array($type->application->arguments, [[type_registry::integer()], [type_string::instance()]], true);
+			if ($type->standard_arguments() !== null || $type->application?->weak_cache) {
+				$nested = self::reset_owner($type);
+				return $nested && $nested->collection_key() === null
+					&& Collection_Transport::matches('reset', 'nested_vector_elements', $nested->collection_element());
 			}
-			return $type->layout_ready() && self::composed_record($type)
-				&& !$type->declaration instanceof ast_payload_enum_declaration
+			return self::composed_record($type) && !$type->declaration instanceof ast_payload_enum_declaration
 				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
 				&& array_all($type->declaration->fields,
 					static fn(ast_instance_field $field): bool => self::callback_free_reset_element($field->storage_type()));

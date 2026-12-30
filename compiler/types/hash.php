@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Published hash<V,K> identity; e.g. hash<int,string>. Empty construction, keyed writes and value-copy reads are supported. */
-abstract class hash_type_definition extends type_definition implements readonly_index_lookup_type, indexed_mutation_type, counted_collection_type, membership_type, retained_element_provider
+abstract class hash_type_definition extends type_definition implements native_index_storage_type, counted_collection_type, membership_type, retained_element_provider
 {
 	use indexed_entry_read;
 	use checked_indexed_mutation;
@@ -25,6 +25,21 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
+	public function collection_family(): string
+	{
+		return 'hash';
+	}
+
+	public function collection_element(): type_definition
+	{
+		return $this->value_type;
+	}
+
+	public function collection_key(): ?type_definition
+	{
+		return $this->key_type;
+	}
+
 	public function supports_element_arguments(): bool
 	{
 		return Generic_Capabilities::supports_element($this->value_type) && $this->key_type->has_hash_policy()

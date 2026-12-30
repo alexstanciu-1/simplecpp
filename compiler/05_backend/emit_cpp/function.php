@@ -355,7 +355,8 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_vector_binding) {
 				$source = $this->value($step->source);
-				$text .= "    auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
+				// A loop may transfer control without using its checked element binding.
+				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
 				continue;
 			}
 			if ($step instanceof lowered_hash_slot) {
@@ -369,7 +370,7 @@ trait Scalar_Cpp_Function
 				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)
 					|| lowered_weak_hash::tryFrom($step->table->type)?->iteration_slot() === builtin_drop::weak) $current .= '.control';
 				if (in_array($step->table->type, ['hash_record', 'hash_record_string'], true)) $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
-				$text .= "    auto& {$step->slot->name} = $current;\n";
+				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = $current;\n";
 				continue;
 			}
 			if ($step instanceof lowered_destination_append) {
