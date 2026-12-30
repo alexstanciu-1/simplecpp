@@ -26,6 +26,7 @@ def expected_jobs():
                                   'Verify the installed selector and detached ARM64 archive',
                                   'Replay archive without Homebrew or outgoing IP connections',
                                   'Qualify optional Android packages on macOS',
+                                  'Verify independent Wide modules and private services',
                                   'Require captured notices from all producer inputs'),
     }
     for runner, cpu in [(linux, 'x86_64'), (arm, 'aarch64')]:

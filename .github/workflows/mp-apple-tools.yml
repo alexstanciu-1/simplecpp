@@ -15,7 +15,7 @@ jobs:
     env:
       PARITY_ONLY: ${{ github.ref == 'refs/heads/codex/v02-platform-apple' && startsWith(github.event.head_commit.message, '[macOS tools] [parity]') }}
       HARNESS: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/v02-platform-apple' && 'apple' || 'joined' }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         if: env.HARNESS == 'apple'
