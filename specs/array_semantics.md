@@ -11,6 +11,8 @@ before using its payload as a `foreach` source. The extracted payload follows
 its collection's traversal and ownership rules, including mixed copy-on-write
 and dynamic shared mutations.
 
+For typed map and filter operations, see the [collection traversal contract](collection_traversal.md#typed-map-and-filter).
+
 ## PHP flat destructuring assignment
 
 A standalone `[$x, $y] = expression;` reads integer keys 0 and 1. A keyed form such as
