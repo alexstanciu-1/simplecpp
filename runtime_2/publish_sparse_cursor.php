@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/compiler/host/path.php';
+
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
 require_once "$root/metadata/sdk_target.php";
@@ -36,7 +38,7 @@ function publish_sparse_archive(string $root, string $provider, string $seed): s
 	$pin = basename(dirname($report['interface']));
 	$archive = Llvm2_Sparse_Provider::archive_input($pin, $package);
 	$generation = "$provider/$pin";
-	if ((!is_dir($generation) && !mkdir($generation, 0777, true)) || realpath($generation) !== $generation) {
+	if ((!is_dir($generation) && !mkdir($generation, 0777, true)) || !Host_Path::is_canonical($generation)) {
 		throw new \RuntimeException('Cannot stage the Runtime 2 sparse cursor archive');
 	}
 	Library_Build::write("$generation/" . basename($archive), file_get_contents($archive));
@@ -53,7 +55,7 @@ function publish_sparse_source(string $provider, string $source): string
 	$pin = hash('sha256', $interface);
 	$generation = "$provider/$pin";
 	if ((!is_dir($generation) && !@mkdir($generation, 0777, true) && !is_dir($generation))
-		|| realpath($generation) !== $generation) {
+		|| !Host_Path::is_canonical($generation)) {
 		throw new \RuntimeException('Cannot stage the Runtime 2 sparse cursor provider');
 	}
 	Library_Build::write("$generation/table.phs", $source);

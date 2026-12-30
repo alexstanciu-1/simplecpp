@@ -29,6 +29,13 @@ final class Host_Path
 		return !str_contains($path, "\0") && self::root(self::separators($path)) !== '';
 	}
 
+	/** Compare the physical path without changing its components or accepting link redirection. */
+	public static function is_canonical(string $path): bool
+	{
+		$physical = realpath($path);
+		return $physical !== false && self::separators($physical) === self::separators($path);
+	}
+
 	/** Compare two realpath results with a complete component boundary. */
 	public static function contains_file(string $directory, string $file): bool
 	{

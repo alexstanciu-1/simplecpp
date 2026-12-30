@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/compiler/host/path.php';
+
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
 require_once "$root/metadata/sdk_target.php";
@@ -50,7 +52,7 @@ try {
 	if ($reader) Authored_Roles::runtime_json_pull_reader($package);
 	else Authored_Roles::runtime_json_document($package);
 	$directory = "$output/$generation";
-	if ((!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) || realpath($directory) !== $directory) {
+	if ((!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) || !Host_Path::is_canonical($directory)) {
 		throw new \RuntimeException('Cannot install the checked Runtime 2 JSON document generation');
 	}
 	foreach ([$report['interface'], ...$package->artifacts] as $file) {
