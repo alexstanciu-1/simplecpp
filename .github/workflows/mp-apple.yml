@@ -1,0 +1,53 @@
+name: Apple platform qualification
+on:
+  push:
+    branches: [codex/v02-platform-apple]
+    paths:
+      - '.github/workflows/mp-apple.yml'
+      - 'runtime_2/qualification/platform/apple/**'
+permissions:
+  contents: read
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - name: Check Darwin headers, ARM64 objects and native linkage
+        run: python3 runtime_2/qualification/platform/apple/probe.py "$RUNNER_TEMP/apple"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Publish and run the authored embedded fixture
+        env:
+          SCPP_PHP_EXECUTABLE: php
+        run: |
+          set -euo pipefail
+          llvm="$(brew --prefix llvm@18)/bin"
+          export SCPP_MOBILE_CLANG="$llvm/clang" SCPP_MOBILE_AR="$llvm/llvm-ar"
+          "$SCPP_MOBILE_CLANG" --version
+          mobile=runtime_2/qualification/mobile
+          sdk="$RUNNER_TEMP/ios-sdk"
+          bash "$mobile/publish.sh" ios-arm64-simulator "$sdk"
+          cat "$sdk/manifest.json"
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available --json | jq -er '
+            [.devices | to_entries[] | select(.key | contains(".iOS-18-")) |
+             .value[] | select(.isAvailable and (.name | startswith("iPhone")))] | first.udid')
+          bash "$mobile/iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$RUNNER_TEMP/ios-smoke" "$udid"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apple-receipts
+          path: |
+            ${{ runner.temp }}/apple/*.json
+            ${{ runner.temp }}/ios-sdk/manifest.json
+            ${{ runner.temp }}/ios-smoke/reports/*.json
+            ${{ runner.temp }}/ios-smoke/*.log
