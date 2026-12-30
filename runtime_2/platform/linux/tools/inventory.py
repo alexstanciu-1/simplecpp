@@ -56,7 +56,6 @@ def record_inventory(sdk, root, data, digest, package):
               f"notice={details['notice']['sha256']} indexed={name in indexed}")
     data["review"] = {"redistribution": "pending", "source_archives_included": False,
                       "unindexed_packages": sorted(packages.keys() - indexed.keys())}
-    data["notice_checksums"] = {file.name: digest(file) for file in sorted((root / "notices").iterdir())}
     if data["profile"] == "wide":
         regex = sdk / "runtime_2/regex"
         generation = regex / json.loads((regex / "module.json").read_text())["publication"]
@@ -69,3 +68,36 @@ def record_inventory(sdk, root, data, digest, package):
             raise SystemExit("Expected the installed PCRE2 engine receipt and matching notice")
         data["regex"] = {"directory": str(generation.relative_to(sdk)), "engine": receipt,
                          "unicode": {"version": "14.0.0", "sha256": digest(unicode)}}
+
+
+def verify_links(root, data, libraries):
+    """Match the relocated tools' actual dependency closure to the receipt."""
+    private = {Path(path).name: root / path for path in data["bundled"] if Path(path).parent == Path("lib")}
+    external = data["external"]
+    if set(private) & set(external):
+        raise ValueError("A host library cannot be both bundled and external")
+    resolved = set()
+    for file, recorded in data["links"].items():
+        actual = dict(libraries(root / file))
+        if set(actual) != set(recorded):
+            raise ValueError(f"Changed host dependencies: {file}")
+        for name, path in actual.items():
+            if name in private:
+                if path != private[name]:
+                    raise ValueError(f"Expected bundled host library: {name}")
+            elif name not in external or path.is_relative_to(root):
+                raise ValueError(f"Unclassified host library: {name}")
+            resolved.add(name)
+    if resolved != set(private) | set(external):
+        raise ValueError("Host library inventory differs from the resolved closure")
+    owners = {item["package"]["name"] for item in [*external.values(), *data["application_libraries"].values()]}
+    if not owners.issubset(data["prerequisites"]):
+        raise ValueError("Missing external library package in the prerequisite list")
+    loader = {"x86_64": "ld-linux-x86-64.so.2", "aarch64": "ld-linux-aarch64.so.1"}[data["machine"]]
+    if (set(data["application_base"]) != {loader, "libc.so.6"} or set(data["application_base"]) - set(external)
+            or "libm.so.6" not in data["application_libraries"]):
+        raise ValueError("Missing Linux application loader, libc or numeric power dependency")
+    print("Bundled host libraries:", *sorted(private))
+    print("External host libraries:", *sorted(external))
+    print("External application base:", *data["application_base"])
+    print("External application companions:", *sorted(data["application_libraries"]))

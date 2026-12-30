@@ -11,7 +11,8 @@ import shutil
 import subprocess
 import tempfile
 
-from inventory import record_inventory
+from inventory import record_inventory, verify_links
+from notices import inventory
 from target_package import detach
 
 
@@ -85,10 +86,12 @@ def cross_target(sdk, files, data):
     }}
 
 
-def wide_libraries(sdk, multiarch):
+def application_libraries(sdk, multiarch, wide):
     # Use the same versioned ELF names as the compiler, without development symlinks.
     names = {}
     for file in sorted((sdk / "compiler/metadata").glob("*.json")):
+        if not wide and file.name != "numeric_power_math.json":
+            continue
         service = json.loads(file.read_text())
         if not isinstance(service, dict) or "soname" not in service:
             continue
@@ -131,7 +134,9 @@ def bundle(sdk, root):
     cross_target(sdk, files, data)
     wide = "webview" in json.loads((sdk / "runtime_2/module.json").read_text())["modules"]
     data["profile"] = "wide" if wide else "core"
-    data["application_libraries"] = wide_libraries(sdk, multiarch) if wide else {}
+    loader = {"x86_64": "ld-linux-x86-64.so.2", "aarch64": "ld-linux-aarch64.so.1"}[data["machine"]]
+    data["application_base"] = [loader, "libc.so.6"]
+    data["application_libraries"] = application_libraries(sdk, multiarch, wide)
     for target, path in files.items():
         source = path.resolve(strict=True)
         owner = package(source)
@@ -155,9 +160,6 @@ def bundle(sdk, root):
     notices.mkdir()
     for name in sorted(data["packages"]):
         shutil.copyfile(Path("/usr/share/doc") / name / "copyright", notices / f"{name}.copyright")
-    for license_name in ("Apache-2.0", "LGPL", "LGPL-2", "LGPL-2.1", "GPL", "GPL-2", "GPL-3",
-                         "Artistic", "GFDL-1.2", "GFDL-1.3"):
-        shutil.copyfile(Path("/usr/share/common-licenses") / license_name, notices / license_name)
     data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
                        "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
     if data["machine"] == "x86_64" and not wide:
@@ -178,6 +180,8 @@ def bundle(sdk, root):
                             "scpp-selector.php": digest(sdk / "scpp-selector")}
     record_inventory(sdk, root, data, digest, package)
     detach(sdk, root, data, digest)
+    inventory(sdk, root, data, wide, install=True)
+    verify_links(root, data, libraries)
     (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
     (root / "packages.txt").write_text("\n".join(data["prerequisites"]) + "\n")
     (root / "SHA256SUMS").write_text("".join(
