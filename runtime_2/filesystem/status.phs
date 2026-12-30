@@ -1,4 +1,4 @@
-function filesystem_open_status(int $code): SystemStatus {
+function filesystem_error_status(int $code): SystemStatus {
     if ($code === 2) { return SystemStatus::NotFound; }
     if ($code === 13 || $code === 1) { return SystemStatus::PermissionDenied; }
     if ($code === 22) { return SystemStatus::InvalidArgument; }

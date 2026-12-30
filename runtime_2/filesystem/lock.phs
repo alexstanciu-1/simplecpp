@@ -40,7 +40,8 @@ class FileLockState {
 
         $status = filesystem_lock_apply($this->descriptor, 8);
         if ($status !== 0) {
-            return new Exception("lock release: " . filesystem_pin_host_message($status));
+            $failure = filesystem_host_error($status);
+            return new SystemException("lock release: " . filesystem_pin_host_message($status), $failure);
         }
 
         $descriptor = $this->descriptor;
@@ -48,7 +49,8 @@ class FileLockState {
         $this->held = false;
         $status = filesystem_lock_host_close($descriptor);
         if ($status !== 0) {
-            return new Exception("lock close: " . filesystem_pin_host_message($status));
+            $failure = filesystem_close_error($status);
+            return new SystemException("lock close: " . filesystem_pin_host_message($status), $failure);
         }
         return true;
     }
@@ -87,7 +89,7 @@ struct file_lock_handle {
         $owner = new FileLockState();
         $opened = $owner->open($path, $flags);
         if ($opened < 0) {
-            $failure = filesystem_open_error(-$opened);
+            $failure = filesystem_host_error(-$opened);
             return new SystemException("lock open: " . filesystem_pin_host_message(-$opened), $failure);
         }
 
@@ -96,7 +98,8 @@ struct file_lock_handle {
         $regular = 0;
         $status = filesystem_pin_host_fstat($opened, $device, $inode, $regular);
         if ($status !== 0) {
-            return new Exception("lock stat: " . filesystem_pin_host_message($status));
+            $failure = filesystem_host_error($status);
+            return new SystemException("lock stat: " . filesystem_pin_host_message($status), $failure);
         }
         if ($regular === 0) { return new Exception("lock requires a regular file"); }
 
@@ -106,7 +109,8 @@ struct file_lock_handle {
         $status = filesystem_lock_apply($opened, $operation);
         if (!$wait && $status === filesystem_lock_host_would_block()) { return false; }
         if ($status !== 0) {
-            return new Exception("lock acquisition: " . filesystem_pin_host_message($status));
+            $failure = filesystem_host_error($status);
+            return new SystemException("lock acquisition: " . filesystem_pin_host_message($status), $failure);
         }
 
         $owner->mark_held();

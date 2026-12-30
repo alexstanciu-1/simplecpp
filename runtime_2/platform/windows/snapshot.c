@@ -75,8 +75,8 @@ static int failure(int code, DWORD native)
     return -1;
 }
 
-// The open adapter saves the original code before translating it to errno.
-int64_t scpp_windows_open_code(void)
+// The file adapters save the original code before translating it to errno.
+int64_t scpp_windows_file_code(void)
 {
     unsigned long code = 0;
     _get_doserrno(&code);
@@ -148,6 +148,7 @@ int scpp_windows_snapshot_lstat(const char *path, file_observation *out)
 int scpp_windows_snapshot_fstat(int fd, file_observation *out)
 {
     if (!out || fd < 0) return file_error(ERROR_INVALID_PARAMETER);
+    _set_doserrno(0);
     intptr_t raw = _get_osfhandle(fd);
     if (raw == -1) return -1;
     DWORD error = observe((HANDLE)raw, out);
@@ -204,6 +205,7 @@ int scpp_windows_lock_apply(int fd, int operation)
     // The authored owner requests shared (1), exclusive (2), nonblocking (4) or unlock (8).
     if (fd < 0 || (operation != 1 && operation != 2 && operation != 5 && operation != 6 && operation != 8))
         return file_error(ERROR_INVALID_PARAMETER);
+    _set_doserrno(0);
     intptr_t raw = _get_osfhandle(fd);
     if (raw == -1) return -1;
     // Lock a single byte beyond ordinary file contents so access to data stays independent.
@@ -224,6 +226,7 @@ int scpp_windows_lock_apply(int fd, int operation)
 static int64_t read_bytes(int fd, void *out, uint64_t count, OVERLAPPED *position)
 {
     if (fd < 0 || !out || count > UINT32_MAX) return file_error(ERROR_INVALID_PARAMETER);
+    _set_doserrno(0);
     intptr_t raw = _get_osfhandle(fd);
     if (raw == -1) return -1;
     DWORD taken;

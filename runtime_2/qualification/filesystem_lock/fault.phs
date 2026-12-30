@@ -3,6 +3,34 @@ $path string = $args[1];
 $mode string = $args[2];
 $destination = fs_lock_empty();
 $owner = fs_lock_empty();
+if ($mode === "stat" || $mode === "acquire" || $mode === "pin-stat") {
+    $expected = $mode === "stat" ? "lock stat: " : "lock acquisition: ";
+    try {
+        if ($mode === "pin-stat") {
+            $expected = "pin stat: ";
+            $pin file_pin_handle = fs_pin_open($path . ".missing");
+            take($pin, $pin_error, $pin_ok) = fs_pin_open($path);
+            if ($pin_ok || fs_pin_present($pin)) { return 8; }
+            throw $pin_error;
+        }
+        $prior = true;
+        take($prior, $error, $ok) = fs_lock_try($owner, $path);
+        if ($ok || !$prior || is_success(fs_lock_transfer($owner))) { return 9; }
+        throw $error;
+    } catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 13
+            || $failure->status !== SystemStatus::PermissionDenied
+            || !str_contains($failure->get_message(), $expected)) { return 10; }
+    }
+    if ($mode === "pin-stat") {
+        $restored file_pin_handle = fs_pin_open($path);
+        if (!fs_pin_present($restored)) { return 11; }
+    } else {
+        if (!(bool)fs_lock_try($owner, $path) || !(bool)fs_lock_release($owner)) { return 12; }
+    }
+    echo "verified";
+    return 0;
+}
 $held bool = fs_lock_try($owner, $path);
 if (!$held) { return 1; }
 $alias = $owner;
@@ -17,7 +45,16 @@ if ($mode === "allocation") {
 if ($mode === "inherited") {
     if (is_success(fs_lock_release($alias)) || is_success(fs_lock_transfer($owner))) { return 2; }
 } else {
-    if (is_success(fs_lock_release($alias))) { return 3; }
+    $prior = true;
+    take($prior, $error, $ok) = fs_lock_release($alias);
+    if ($ok || !$prior) { return 3; }
+    try { throw $error; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 5
+            || $failure->status !== SystemStatus::IoError) { return 6; }
+        $prefix = $mode === "close" ? "lock close: " : "lock release: ";
+        if (!str_contains($failure->get_message(), $prefix)) { return 7; }
+    }
     $released bool = fs_lock_release($owner);
     if (!$released) { return 4; }
 }

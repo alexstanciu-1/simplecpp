@@ -1,4 +1,8 @@
-function filesystem_open_error(int $code): SystemError {
-    $error SystemError = { status: filesystem_open_status($code), domain: SystemErrorDomain::Posix, native_code: $code };
+function filesystem_host_error(int $code): SystemError {
+    $error SystemError = { status: filesystem_error_status($code), domain: SystemErrorDomain::Posix, native_code: $code };
     return $error;
+}
+
+function filesystem_close_error(int $code): SystemError {
+    return filesystem_host_error($code);
 }

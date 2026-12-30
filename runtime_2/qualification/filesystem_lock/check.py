@@ -49,7 +49,7 @@ for profile, flags in [('debug', ()), ('release', ('--release',))]:
 
     shutil.copyfile(here/'fault.phs', app/'main.phs')
     executable = build(flags)
-    for mode in ('unlock', 'close', 'inherited', 'allocation'):
+    for mode in ('unlock', 'close', 'inherited', 'allocation', 'stat', 'acquire', 'pin-stat'):
         run = subprocess.run([executable,original,mode], capture_output=True, timeout=15,
                              env=os.environ | {'LD_PRELOAD':str(hook),'SCPP_TRACE_LOCK':mode})
         expected = (1, b'prior', b'allocation_failed\n') if mode == 'allocation' else (0, b'verified', b'')

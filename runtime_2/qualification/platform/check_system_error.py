@@ -7,6 +7,43 @@ import sys
 import tempfile
 
 
+def locked_pin(launch, work):
+    import msvcrt
+
+    client = work/'locked pin'
+    client.mkdir()
+    (client/'module.json').write_text('{"name":"locked_pin","general_api":true,"dependencies":{"runtime":{"modules":["filesystem"]}}}')
+    (client/'main.phs').write_text("""
+$args = cli_arguments();
+$pin file_pin_handle = fs_pin_open($args[1]);
+$alias = $pin;
+$out = "prior";
+take($out, $error, $ok) = fs_pin_read($alias);
+if ($args[2] === "retry") {
+    if (!$ok || $out !== "contents") { return 1; }
+    return 0;
+}
+if ($ok || $out !== "prior" || !fs_pin_present($pin)) { return 2; }
+try { throw $error; }
+catch (SystemException $failure) {
+    if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 33
+        || $failure->status !== SystemStatus::IoError || !str_contains($failure->get_message(), "pin read: ")) { return 3; }
+}
+""")
+    path = work/'locked.bin'
+    path.write_bytes(b'contents')
+    for flags in [[], ['--release']]:
+        exe = os.fsdecode(subprocess.check_output([*launch, 'build', client, *flags], timeout=60).strip())
+        with path.open('r+b') as held:
+            msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                subprocess.run([exe, path, 'busy'], check=True, timeout=15)
+            finally:
+                msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
+        subprocess.run([exe, path, 'retry'], check=True, timeout=15)
+    print('Win32 locked pin read retained native code 33 and prior output, then read after unlock')
+
+
 def check(sdk, work):
     app = work / 'client'
     shutil.copytree(Path(__file__).with_name('system_error'), app)
@@ -34,6 +71,9 @@ def check(sdk, work):
                 declaration.write_bytes(original)
             verify()
         print(mode, 'typed lock error, message, prior output, missing pin and contention passed', flush=True)
+
+    if sys.platform == 'win32':
+        locked_pin(launch, work)
 
 
 if __name__ == '__main__':

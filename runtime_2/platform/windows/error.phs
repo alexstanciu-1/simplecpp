@@ -1,11 +1,17 @@
-use function scpp\native\filesystem\open_code;
+use function scpp\native\filesystem\file_code;
 
-function filesystem_open_error(int $code): SystemError {
-    $native = open_code();
-    $error SystemError = { status: filesystem_open_status($code), domain: SystemErrorDomain::Win32, native_code: $native };
+function filesystem_host_error(int $code): SystemError {
+    $native = file_code();
+    $error SystemError = { status: filesystem_error_status($code), domain: SystemErrorDomain::Win32, native_code: $native };
     if ($native === 0) {
         $error->domain = SystemErrorDomain::CRuntime;
         $error->native_code = $code;
     }
+    return $error;
+}
+
+// The selected close service reports the C runtime error directly.
+function filesystem_close_error(int $code): SystemError {
+    $error SystemError = { status: filesystem_error_status($code), domain: SystemErrorDomain::CRuntime, native_code: $code };
     return $error;
 }
