@@ -31,6 +31,21 @@ catch (SystemException $failure) {
     if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 33
         || $failure->get_message() !== "fs_get: cannot read file") { return 5; }
 }
+$stamp file_stamp = fs_file_stamp($args[1]);
+take($out, $snapshot_error, $snapshot_ok) = fs_read_snapshot($args[1], $stamp->mtime, $stamp->size);
+if ($snapshot_ok || $out !== "prior") { return 6; }
+try { throw $snapshot_error; }
+catch (SystemException $failure) {
+    if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 33
+        || $failure->get_message() !== "fs_read_snapshot: read failed") { return 7; }
+}
+take($out, $stale, $matched) = fs_read_snapshot($args[1], $stamp->mtime, $stamp->size + 1);
+if ($matched || $out !== "prior") { return 8; }
+try { throw $stale; }
+catch (SystemException $unexpected) { return 9; }
+catch (Exception $expected) {
+    if ($expected->get_message() !== "fs_read_snapshot: initial metadata mismatch") { return 10; }
+}
 try { throw $error; }
 catch (SystemException $failure) {
     if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 33
@@ -48,7 +63,7 @@ catch (SystemException $failure) {
             finally:
                 msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
         subprocess.run([exe, path, 'retry'], check=True, timeout=15)
-    print('Win32 locked pin read retained native code 33 and prior output, then read after unlock')
+    print('Win32 locked pin, byte and snapshot reads retained code 33 and prior output, stale metadata stayed ordinary')
 
 
 def check(sdk, work):

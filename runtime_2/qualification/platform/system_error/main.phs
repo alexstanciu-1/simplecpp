@@ -52,11 +52,12 @@ for ($i = 0; $i < 2; ++$i) {
 }
 $resolved = "prior";
 $written = -9;
-for ($kind = 0; $kind < 4; ++$kind) {
+for ($kind = 0; $kind < 5; ++$kind) {
     $message = "fs_realpath: cannot resolve path";
     if ($kind === 1) { $message = "fs_get: cannot open file"; }
     if ($kind === 2) { $message = "fs_stage: cannot reserve file"; }
     if ($kind === 3) { $message = "fs_put: cannot open file"; }
+    if ($kind === 4) { $message = "fs_read_snapshot: initial metadata mismatch"; }
     try {
         if ($kind === 3) {
             take($written, $put_error, $saved) = fs_put($missing, "data");

@@ -20,7 +20,9 @@ Desktop Runtime 2 reports native lookup failures from `fs_size`,
 the same error channel. This also covers native failures during
 `fs_realpath`, directory enumeration in `fs_scan`, reservation or sealing
 in `fs_stage`, and opening, reading or writing files in `fs_get` and
-`fs_put`. Capture the failure before cleanup. A later close or unlink
+`fs_put`. Native failures in `fs_read_snapshot` use the same channel.
+Stale snapshot observations remain ordinary checked failures.
+Capture the failure before cleanup. A later close or unlink
 cannot replace the original error. Invalid inputs such as embedded NUL
 remain ordinary checked failures. The PHP aliases retain their false
 sentinels. For example, a missing parent directory during

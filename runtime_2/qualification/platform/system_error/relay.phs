@@ -19,5 +19,6 @@ function missing_measure(string $path, bool $size): result<int> {
 function missing_text(string $path, int $kind): result<string> {
     if ($kind === 1) { return fs_get($path); }
     if ($kind === 2) { return fs_stage($path); }
+    if ($kind === 4) { return fs_read_snapshot($path, 0, 0); }
     return fs_realpath($path);
 }
