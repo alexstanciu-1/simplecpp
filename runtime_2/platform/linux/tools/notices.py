@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import shutil
 
+from inventory import check_installed, package as notice_package
+
 
 def sha(path):
     if path.is_symlink() or not path.is_file() or not path.stat().st_size:
@@ -66,16 +68,29 @@ def inventory(sdk, root, data, wide, *, install):
     if {file.name for file in directory.glob("*.copyright")} != {file.name for file in notices.values()}:
         raise ValueError("Untracked package copyright file")
     links = references(notices | {name: sdk / name for name in runtime})
-    for name in sorted({item for items in links.values() for item in items}):
+    sources = data.get("common_license_sources", {}).copy()
+    required = {item for items in links.values() for item in items}
+    for name in sorted(required):
         destination = directory / name
         if install:
             original = Path("/usr/share/common-licenses") / name
+            if name not in sources:
+                source = original.resolve(strict=True)
+                owner = notice_package(source)
+                check_installed(owner["name"], [source])
+                sources[name] = {"origin": str(source), "package": owner.copy(), "sha256": sha(source)}
             if not destination.exists():
                 shutil.copyfile(original, destination)
             if original.read_bytes() != destination.read_bytes():
                 raise ValueError(f"Changed common license text: {name}")
-        sha(destination)
-    expected = {"runtime_notices": runtime, "common_license_references": links,
+        if sha(destination) != sources.get(name, {}).get("sha256"):
+            raise ValueError(f"Incorrect common license origin: {name}")
+    untracked = {item.name for item in directory.iterdir()} - required - {file.name for file in notices.values()}
+    if untracked:
+        raise ValueError(f"Untracked notice files: {sorted(untracked)}")
+    if set(sources) != required:
+        raise ValueError("Unexpected common license origins")
+    expected = {"runtime_notices": runtime, "common_license_sources": sources, "common_license_references": links,
                 "notice_checksums": {path.name: sha(path) for path in sorted(directory.iterdir())}}
     if install:
         data.update(expected)

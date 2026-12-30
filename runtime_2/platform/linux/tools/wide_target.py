@@ -46,7 +46,7 @@ def service_inputs(destination, manifest):
         shutil.copyfile(notice, copied)
         packages[name] = dict(owner, roles=["cross-link"], notice={
             "path": str(copied.relative_to(destination)), "sha256": digest(copied),
-            "owner": notice_owner["name"], "version": notice_owner["version"]})
+            "owner": notice_owner["name"], "version": notice_owner["version"], "package": notice_owner.copy()})
         print(f"ARM64 link input {soname} from {name} {owner['version']} {digest(source)}")
     indexed = archive_index(packages)
     for name, row in packages.items():

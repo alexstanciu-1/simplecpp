@@ -97,3 +97,32 @@ Clang C/C++ resource headers,
 optional PHP modules and the retained service remain outside this package
 qualification. Release work includes locking producer versions and reviewing
 licenses and corresponding source obligations.
+
+## Reconcile a local source and notice inventory
+
+Run the offline check from the source checkout against a freshly extracted
+host SDK or a detached Linux ARM64 target. It reads the package without
+executing its binaries or consulting the producer's APT state.
+
+```sh
+python3 -B runtime_2/platform/linux/tools/source_review.py "$sdk" > sources.json
+python3 -B runtime_2/platform/linux/tools/source_review.py "$sdk" --sources "$source_dir" > checked.json
+```
+
+The first command groups the actual bundled inputs, static PCRE2 package,
+copyright owners and Ubuntu common license files by source package and exact
+version. It checks copied files, the native libc linker script transformation,
+tool symlinks, detached Wide link libraries and notice checksums. External
+consumer libraries remain in the SDK manifest. The report lists any shipped
+binary packages missing from the producer's APT index. A null `source_files`
+means no local source archive check was requested.
+
+The second command requires a flat, separately verified directory containing
+every listed source version's Debian `.dsc` and all files in its
+`Checksums-Sha256` field. Descriptor filenames omit the epoch. The checker
+matches the full version inside the descriptor and checks member sizes and
+SHA-256 without extracting or running source packages. It does not verify
+signatures or establish that a source builds a particular binary. Verify the
+archive and descriptor origins independently. Source package verification
+does not cover the project's own sources or replace review of vendored
+timelib, Unicode data and other third-party inputs.

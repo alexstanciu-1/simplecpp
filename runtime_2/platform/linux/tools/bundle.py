@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import tempfile
 
-from inventory import record_inventory, verify_links
+from inventory import package, record_inventory, verify_links
 from notices import inventory
 from target_package import detach
 
@@ -24,15 +24,6 @@ def run(*args):
 def digest(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
-
-
-@functools.cache
-def package(path):
-    owner = run("dpkg-query", "-S", str(path)).split(": ")[0]
-    name, version, source, source_version, architecture = run(
-        "dpkg-query", "-W", "-f=${Package} ${Version} ${source:Package} ${source:Version} ${Architecture}", owner
-    ).split()
-    return dict(name=name, version=version, source=source, source_version=source_version, architecture=architecture)
 
 
 def libraries(path):

@@ -50,6 +50,7 @@ if [[ $phase == cross ]]; then
     mkdir transfer
     tar -xzf scpp-linux-arm64-target-wide.tar.gz -C transfer
 fi
+python3 -B "$tools/source_review.py" transfer/wide > wide-sources.json
 # Drop a single service from the receipt without altering the intact files or archive.
 cp -al transfer/wide incomplete
 jq 'del(.application_libraries["libcurl.so.4"])' transfer/wide/target.json > incomplete-receipt

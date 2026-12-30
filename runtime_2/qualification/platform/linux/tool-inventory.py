@@ -12,6 +12,7 @@ from bundle import libraries
 from inventory import verify_links
 from notices import inventory
 from wide_target import service_inputs
+from source_review import digest, payload, review, source_files
 
 
 def reject(reason, call):
@@ -25,7 +26,23 @@ def reject(reason, call):
     raise AssertionError(f"Expected rejection for {reason}")
 
 
+def source_fixture(stage):
+    member = stage / "trial_1.tar.xz"
+    member.write_bytes(b"input")
+    descriptor = stage / "trial_1.dsc"
+    descriptor.write_text(f"Source: trial\nVersion: 2:1\nChecksums-Sha256:\n {digest(member)} 5 {member.name}\n")
+    checked = source_files(stage, "trial", "2:1")
+    if checked != {member.name: digest(member), descriptor.name: digest(descriptor)}:
+        raise ValueError("Incomplete source coverage")
+    member.write_bytes(b"other")
+    reject("Source input differs", lambda: source_files(stage, "trial", "2:1"))
+    member.unlink()
+    reject("Missing regular package input", lambda: source_files(stage, "trial", "2:1"))
+
+
 def check(sdk):
+    report = review(sdk)
+    print("Source inventory:", json.dumps(report, sort_keys=True))
     if (sdk / "target.json").exists():
         data = json.loads((sdk / "target.json").read_bytes())
         if data["format"] != "scpp-linux-arm64-core-v1":
@@ -60,6 +77,13 @@ def check(sdk):
     reject("Missing external library package", lambda: verify_links(root, incomplete, libraries))
     with tempfile.TemporaryDirectory() as temp:
         stage = Path(temp)
+        source_fixture(stage)
+        incomplete = deepcopy(data)
+        del incomplete["bundled"]["bin/clang"]
+        reject("Bundled package list differs", lambda: payload(root, incomplete, False))
+        changed = deepcopy(data)
+        changed["bundled"]["bin/clang"]["input_sha256"] = "0" * 64
+        reject("Incorrect package input digest", lambda: payload(root, changed, False))
         docs = stage / "notices"
         shutil.copytree(root / "notices", docs)
         (docs / "Apache-2.0").unlink()

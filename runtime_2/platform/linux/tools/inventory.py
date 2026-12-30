@@ -1,11 +1,24 @@
 """Record installed package evidence for local review. This does not grant redistribution rights."""
 
+import functools
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
 import tempfile
+
+
+@functools.cache
+def package(path):
+    def query(*args):
+        return subprocess.check_output(args, text=True).strip()
+
+    owner = query("dpkg-query", "-S", str(path)).split(": ")[0]
+    name, version, source, source_version, architecture = query(
+        "dpkg-query", "-W", "-f=${Package} ${Version} ${source:Package} ${source:Version} ${Architecture}", owner
+    ).split()
+    return dict(name=name, version=version, source=source, source_version=source_version, architecture=architecture)
 
 
 def archive_index(packages):
@@ -69,7 +82,7 @@ def record_inventory(sdk, root, data, digest, package, engine_package=None):
         owner = package(notice)
         check_installed(owner["name"], [notice])
         details["notice"] = {"path": f"notices/{name}.copyright", "sha256": digest(notice),
-                             "owner": owner["name"], "version": owner["version"]}
+                             "owner": owner["name"], "version": owner["version"], "package": owner.copy()}
         details["apt_index"] = indexed.get(name)
         details["roles"] = sorted({"cross-link" if path.startswith("sysroot/") else
                                    "native-link" if path.startswith("lib/gcc/") else "host" for path in members})
