@@ -216,9 +216,13 @@ final class Llvm_Bundle
 							|| (!$dlls && !in_array($service, $data['runtime_import_services'] ?? [], true))) {
 							throw new \RuntimeException("Missing pinned static companion for $service");
 						}
-						if ($dlls) $data['runtime_dll_services'][] = $service;
+						if ($dlls && !in_array($service, $data['runtime_dll_services'] ?? [], true)) {
+							$data['runtime_dll_services'][] = $service;
+						}
 						continue;
 					}
+					// One selected import plan replaces every system library marker for this service.
+					if (in_array($service, $data['runtime_import_services'] ?? [], true)) continue;
 					$data[$marker] = true;
 				}
 			}
