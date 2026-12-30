@@ -22,6 +22,7 @@ python3 -B runtime_2/qualification/platform/check_observation.py "$sdk"
 python3 -B runtime_2/qualification/platform/check_handles.py "$sdk" "$SCPP_PHP_EXECUTABLE"
 python3 -B runtime_2/qualification/platform/check_system_error.py "$sdk"
 PHP="$SCPP_PHP_EXECUTABLE" python3 -B runtime_2/qualification/filesystem_scan/native_errors.py "$sdk"
+python3 -B runtime_2/qualification/authored_scheduler/check_installed.py --host-fault-sdk "$sdk" --work "$out/timer"
 cp -r runtime_2/qualification/filesystem_lock "$out/lock"
 ln -s "$out/held" "$out/alias"
 [[ "$("$launcher" run "$out/lock" -- "$out/held" "$out/alias")" == verified ]]
