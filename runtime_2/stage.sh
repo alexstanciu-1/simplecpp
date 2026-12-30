@@ -138,7 +138,7 @@ cp -r runtime_2/ui runtime_2/webview runtime_2/publish_ui.php "$dest/"
 if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/{ui.c,ui_probe.c} "$dest/ui/"
   if $with_webview; then
-    cp runtime_2/platform/windows/{webview.c,webview_json.h,webview_assets.h,path.h} "$dest/webview/"
+    cp runtime_2/platform/windows/{webview.c,webview_json.h,webview_assets.h,webview_profile.h,path.h} "$dest/webview/"
   fi
 fi
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"

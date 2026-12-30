@@ -9,6 +9,7 @@
 #include <wchar.h>
 #include "webview_json.h"
 #include "webview_assets.h"
+#include "webview_profile.h"
 
 extern HWND scpp_ui_host_native_window(void *);
 extern void scpp_ui_host_require_owner(void);
@@ -47,7 +48,15 @@ static _Thread_local int64_t attachments;
 static _Thread_local BOOL initialized;
 static _Thread_local unsigned long profile_id;
 
-int64_t scpp_webview_host_attached(void) { return attachments != 0; }
+int64_t scpp_webview_host_attached(void)
+{
+    if (attachments) return 1;
+    LPWSTR version = NULL;
+    HRESULT status = GetAvailableCoreWebView2BrowserVersionString(NULL, &version);
+    BOOL ready = SUCCEEDED(status) && version && *version;
+    CoTaskMemFree(version);
+    return ready ? 0 : -1;
+}
 
 static void release_page(struct page *page)
 {
@@ -262,6 +271,7 @@ void scpp_webview_host_event_drop(struct observation *event)
 static void end_apartment(void)
 {
     if (initialized) RoUninitialize();
+    retire_profile();
 }
 
 static struct page *stage(BOOL app, HANDLE folder)
@@ -295,10 +305,8 @@ void *scpp_webview_host_stage_folder(const char *folder)
 
 static BOOL create_controller(struct page *page)
 {
-    WCHAR path[MAX_PATH + 64];
-    DWORD size = GetTempPathW(MAX_PATH, path);
-    if (!size || size >= MAX_PATH) return FALSE;
-    swprintf_s(path + size, ARRAYSIZE(path) - size, L"SimpleCpp-WebView2-%lu", GetCurrentProcessId());
+    const WCHAR *path;
+    if (!user_data_folder(&path)) return FALSE;
     ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *env = environment_new(page);
     if (!env) return FALSE;
     HRESULT status = CreateCoreWebView2EnvironmentWithOptions(NULL, path, NULL, env);
@@ -323,7 +331,9 @@ static BOOL create_controller(struct page *page)
         options->lpVtbl->Release(options);
     }
     factory->lpVtbl->Release(factory);
-    return wait_setup(page, status) && page->view;
+    if (!wait_setup(page, status) || !page->view) return FALSE;
+    remember_browser(page->view);
+    return TRUE;
 }
 
 static void resize(struct page *page)

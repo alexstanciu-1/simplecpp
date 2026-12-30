@@ -1183,3 +1183,71 @@ Invoice consumer. The separate failing generator reported
 ordinary Wide clients still matched. The replay used LLVM 22.1.3 and
 System32 alone on PATH. Windows 10 and other native Clang versions remain
 unverified for this change.
+
+## Windows consumer with explicit library inputs
+
+The [consumer replay](../../../../runtime_2/qualification/platform/windows/clean_consumer.ps1)
+runs under Windows PowerShell with a private host pack and three library
+directories. No source tree, Python, PHP, Ninja or LLVM installation is
+required by that script. It uses the SDK's own developer commands. The
+shell copies only the selected libraries to temporary storage, verifies
+and reports SHA-256 values, and sets LIB to that single directory. It
+removes inherited developer settings, masks the installation lookup path
+for vswhere and checks that System32 alone cannot find the external tools.
+The environment changes last for this replay only.
+
+Microsoft documents [standalone C++ Build Tools](https://learn.microsoft.com/en-us/cpp/build/building-on-the-command-line?view=msvc-170)
+and the [Build Tools component catalog](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022).
+For the tested toolset family, the relevant components are
+`Microsoft.VisualStudio.Component.VC.Tools.x86.x64` and
+`Microsoft.VisualStudio.Component.Windows11SDK.26100`. The standalone
+Build Tools product can supply the libraries without the Visual Studio IDE.
+The following example assumes existing Build Tools and SDK directories.
+Use the actual version subdirectories on the consumer.
+
+```powershell
+$vc = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\lib\x64"
+$kit = "${env:ProgramFiles(x86)}\Windows Kits\10\Lib\10.0.26100.0"
+.\clean_consumer.ps1 -Sdk 'C:\private Wide' -VCLib $vc -UCRTLib "$kit\ucrt\x64" -UMLib "$kit\um\x64"
+```
+
+For normal consumer builds an x64 developer prompt supplies LIB.
+Alternatively, set `$env:LIB = "$vc;$kit\ucrt\x64;$kit\um\x64"` in the
+current shell. Core needs `libcmt.lib`, `oldnames.lib`, `libvcruntime.lib`,
+`libucrt.lib`, `kernel32.lib` and `uuid.lib`. Wide can also request the
+fourteen distinct provider imports in the installed target descriptor.
+The libraries remain external prerequisites. No copies enter the pack.
+
+On Windows 11 build 26300 the Core and Wide packs based on 509bdb01
+passed the PowerShell replay with x64 libraries from the existing Community
+2022 installation and Windows SDK 10.0.26100.0. Fresh Debug and Release
+applications saw only System32 on PATH. The Core probe returned NotInSdk
+and the Wide platform-only probe returned NeedsHost. Requesting the twelve
+Wide modules together failed when the private copy of `normaliz.lib` was
+withheld and succeeded when it was restored. The project received its
+pinned Connector/C DLL. These are isolated process checks on a developer
+machine. A genuinely clean machine with only standalone Build Tools,
+a host with no installed browser engine, and Windows 10 22H2 execution
+remain pending. No installer ran and no binary was distributed.
+
+## Browser readiness and private storage
+
+The linked provider checks the runtime version through the WebView2 loader.
+An attached view remains Available. A linked provider without a usable
+engine reports Unavailable. The replay points the documented
+[WebView2 runtime override](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl?view=webview2-1.0.3967.48)
+at an empty directory in its process, then checks that view creation fails
+without publishing an attachment. Use `-WithoutBrowser` on a host where
+the engine is genuinely absent to require the same result without an
+override. This switch was not used for the Windows 11 receipt.
+
+The [profile helper](../../../../runtime_2/platform/windows/webview_profile.h)
+reserves a new GUID-named folder for the process. It leaves caller-supplied
+user-data folders alone. At normal exit it waits at most three seconds
+for the recorded browser process, skips reparse points and only cleans
+the reserved tree. Occupied, inaccessible or overlong paths, a timed-out
+browser, and abnormal exits can leave files behind. The checks exercise
+two separate ordinary launches, a preexisting sibling and a caller
+override. The existing native WebView replay also passed ready retention,
+HTML messaging and replies, evaluation, asset access, a loopback-only
+website, duplicate attachment and close in Debug and Release.
