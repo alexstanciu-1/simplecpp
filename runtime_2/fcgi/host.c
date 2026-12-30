@@ -1,6 +1,7 @@
 #define _GNU_SOURCE 1
 
 #include <errno.h>
+#include <fcntl.h>
 #include <fcgiapp.h>
 #include <limits.h>
 #include <poll.h>
@@ -13,8 +14,12 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-_Static_assert(sizeof(int) == 4 && sizeof(void *) == 8, "FastCGI host is Linux LP64");
+_Static_assert(sizeof(int) == 4 && sizeof(void *) == 8, "FastCGI host is LP64");
+#if defined(__APPLE__)
+_Static_assert(sizeof(dev_t) == 4 && sizeof(ino_t) == 8, "FastCGI socket identity words");
+#else
 _Static_assert(sizeof(dev_t) == 8 && sizeof(ino_t) == 8, "FastCGI socket identity words");
+#endif
 
 struct scpp_fcgi_request {
     FCGX_Request native;
@@ -31,7 +36,7 @@ static void initialize(void) {
 static void unlink_bound(const char *path, uint64_t device, uint64_t inode) {
     struct stat status;
     if (lstat(path, &status) == 0 && S_ISSOCK(status.st_mode)
-        && status.st_dev == device && status.st_ino == inode) {
+        && (uint64_t)status.st_dev == device && status.st_ino == inode) {
         (void)unlink(path);
     }
 }
@@ -52,7 +57,17 @@ int64_t scpp_fcgi_host_listen(const char *path, uint64_t *device, uint64_t *inod
     if (path[0] != '/' || size >= sizeof(address.sun_path)) return FCGI_LISTEN_UNAVAILABLE;
     if (pthread_once(&init_once, initialize) != 0 || init_status != 0) return FCGI_LISTEN_INIT;
     memcpy(address.sun_path, path, size);
+#if defined(__APPLE__)
+    address.sun_len = sizeof(address);
+    const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
+        *error = errno;
+        (void)close(fd);
+        return FCGI_LISTEN_SOCKET;
+    }
+#else
     const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#endif
     if (fd < 0) {
         *error = errno;
         return FCGI_LISTEN_SOCKET;

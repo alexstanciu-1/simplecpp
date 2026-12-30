@@ -25,11 +25,14 @@ try {
 	$prepared = "$work/package";
 	$output = dirname($catalog) . '/fcgi';
 	if (!is_dir($work) && !mkdir($work)) throw new \RuntimeException('Cannot stage the Runtime 2 FastCGI provider');
-	$include = getenv('SCPP_FCGI_INCLUDE');
-	$command = [$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror', '-O1', '-fvisibility=hidden'];
+	$darwin = Sdk_Target::descriptor()['object']['format'] === 'macho';
+	$include = $darwin ? dirname($companion, 2) . '/include' : getenv('SCPP_FCGI_INCLUDE');
+	$command = [$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror', '-O1', '-fvisibility=hidden'];
+	if ($darwin && !is_file("$include/fcgiapp.h")) throw new \RuntimeException('Missing matching FastCGI header');
 	if (is_string($include) && $include !== '') array_push($command, '-I', $include);
 	$host = __DIR__ . '/fcgi/host.c';
-	$probe = Native_Build::execute([...$command, '-fPIC', '-shared', '-Wl,-z,defs', $host, $companion, '-o', "$work/host.so"], $work);
+	$link = $darwin ? ['-dynamiclib', '-Wl,-undefined,error'] : ['-shared', '-Wl,-z,defs'];
+	$probe = Native_Build::execute([...$command, '-fPIC', ...$link, $host, $companion, '-o', "$work/host.so"], $work);
 	if ($probe->exit_code !== 0) throw new \RuntimeException("Incompatible Runtime 2 FastCGI dependency\n" . $probe->stderr);
 	$ir = Native_Build::execute([...$command, '-S', '-emit-llvm', $host, '-o', '-'], $work);
 	if ($ir->exit_code !== 0 || $ir->stdout === '') throw new \RuntimeException("Incompatible Runtime 2 FastCGI host ABI\n" . $ir->stderr);
