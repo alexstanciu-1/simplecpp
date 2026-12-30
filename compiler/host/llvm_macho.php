@@ -22,7 +22,7 @@ final class Llvm_Macho
 		if (!is_file("$sdk/SDKSettings.json") || !is_executable($linker)) {
 			throw new \RuntimeException('Expected macOS developer SDK and linker');
 		}
-		return ['flags' => ['--target=' . self::TARGET, '-isysroot', $sdk],
+		return ['flags' => ['--target=' . self::TARGET, '-isysroot', $sdk, '--sysroot=' . $sdk],
 			'link' => ['--ld-path=' . $linker], 'linker' => $linker];
 	}
 
@@ -106,7 +106,7 @@ final class Llvm_Macho
 			'components' => $components, 'libraries' => $libraries];
 		$codegen = llvm_toolchain::key(['macos-ir-v1', $abi, self::TARGET, self::LAYOUT, $context,
 			str_replace($output[1], '<object>', $jobs[0][2]), $flags, getcwd()]);
-		preg_match_all('/"([^"]+\.a)"/', $jobs[1][2], $archives);
+		preg_match_all('/"([^"]+\.(?:a|dylib))"/', $jobs[1][2], $archives);
 		$inputs = self::components([$linker, "$sdk/usr/lib/libSystem.tbd", ...$archives[1]]);
 		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan), $inputs]);
 		$record = "$cache/llvm-ir-$key";
