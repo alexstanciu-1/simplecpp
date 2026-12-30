@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# ARM64 publishes its real providers and runs the final bytes. Only the x64 host tools are emulated.
+set -euo pipefail
+[[ $(uname -m) == aarch64 ]]
+lane=$(realpath "$(dirname "$0")")
+tools=$(realpath "$lane/../../../platform/linux/tools")
+work=$(realpath "${2:?expected target qualification directory}")
+phase=${1:?expected native or cross}
+cd "$work"
+if [[ $phase == native ]]; then
+    bash "$tools/package.sh" --wide "$work/arm-native"
+    cd arm-native
+    sha256sum --check SHA256SUMS
+    tar -xzf scpp-linux-arm64-wide.tar.gz
+    python3 -B - "$tools" <<'PYTHON'
+import json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from wide_target import service_inputs
+with tempfile.TemporaryDirectory() as temporary:
+    directory = Path(temporary)
+    (directory / "sysroot/usr/aarch64-linux-gnu/lib").mkdir(parents=True)
+    (directory / "notices").mkdir()
+    service_inputs(directory, json.loads(Path("manifest.json").read_text()))
+PYTHON
+    [[ ! -e /tmp/service_app ]]
+    cp -r "$lane/target-wide" /tmp/service_app
+    for mode in debug release; do
+        flags=()
+        if [[ $mode == release ]]; then flags+=(--release); fi
+        product=$(env -i PATH= "$PWD/scpp/scpp" build /tmp/service_app "${flags[@]}")
+        cp -L "$product" "service-$mode"
+        readelf -d "$product" | grep -F 'Shared library: [libcurl.so.4]'
+        sha256sum "service-$mode"
+    done
+    exit 0
+fi
+[[ $phase == cross ]]
+python3 -B "$tools/wide_target.py" linux-arm64 arm-native/scpp wide
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -czf scpp-linux-arm64-target-wide.tar.gz wide
+sha256sum scpp-linux-arm64-target-wide.tar.gz > wide.sha256
+sha256sum --check wide.sha256
+mkdir transfer
+tar -xzf scpp-linux-arm64-target-wide.tar.gz -C transfer
+docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+    --user "$(id -u):$(id -g)" --tmpfs /tmp:exec,mode=1777 \
+    --mount "type=bind,src=$work/scpp,dst=/opt/SDK trial,readonly" \
+    --mount "type=bind,src=$work/scpp/targets,dst=/opt/SDK trial/targets" \
+    -v "$work/linux-arm64:/core:ro" -v "$work/transfer/wide:/wide:ro" -v "$work/products:/products" \
+    -v "$lane/target-wide:/project:ro" -v "$lane/target-wide-consume.sh:/consume.sh:ro" \
+    --entrypoint /bin/bash scpp-consumer /consume.sh
+docker build --platform linux/arm64 -t scpp-arm64-runtime -f "$lane/target-wide-runtime.Dockerfile" "$lane"
+for mode in debug release; do
+    file="service-$mode"
+    sha256sum "arm-native/$file" "products/$file"
+    cmp "arm-native/$file" "products/$file"
+    readelf -h -d "products/$file" > "$file.elf"
+    grep -Eq 'Machine: +AArch64' "$file.elf"
+    grep -F 'Shared library: [libcurl.so.4]' "$file.elf"
+    if grep -Eq 'NEEDED.*(libstdc\+\+|libc\+\+|libpcre2)' "$file.elf"; then exit 1; fi
+    docker run --rm --platform linux/arm64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+        --user 1000:1000 -v "$work/products/$file:/program:ro" scpp-arm64-runtime \
+        /usr/bin/env -i /program | cmp - <(printf '{"route":"c"}|closed')
+    echo "Native ARM64 matched the emulated x86-64 cross build and executed Wide $mode offline"
+done

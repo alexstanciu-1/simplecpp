@@ -8,6 +8,7 @@ on:
       - '.github/workflows/mp-linux-target.yml'
       - 'runtime_2/platform/linux/tools/**'
       - 'runtime_2/qualification/platform/linux/target*'
+      - 'runtime_2/qualification/platform/linux/target-wide/**'
 
 permissions:
   contents: read
@@ -30,11 +31,26 @@ jobs:
   native-arm64:
     needs: native-x64
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Install producer tools
+        run: |
+          sudo add-apt-repository --yes ppa:ondrej/php
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends --reinstall php8.5-cli php8.5-common clang-18 llvm-18 lld-18 \
+            libclang-cpp18 libllvm18 libc6-dev libgcc-13-dev ninja-build rsync jq
+      - name: Install Wide producer libraries
+        run: |
+          sudo apt-get install -y --no-install-recommends jq pkg-config \
+            libcurl4-openssl-dev libmariadb-dev libpcre2-dev libfcgi-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev
+      - name: Publish Wide on native ARM64 and build reference applications
+        run: |
+          mkdir "$RUNNER_TEMP/native-wide"
+          bash runtime_2/qualification/platform/linux/target-wide-check.sh native "$RUNNER_TEMP/native-wide"
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: amd64
@@ -43,3 +59,7 @@ jobs:
         env:
           NATIVE_X64_DIGEST: ${{ needs.native-x64.outputs.digest }}
         run: bash runtime_2/qualification/platform/linux/target-check.sh . "$RUNNER_TEMP/target"
+      - name: Install Wide offline under emulated x86-64 and execute matching bytes on native ARM64
+        run: |
+          mv "$RUNNER_TEMP/native-wide/arm-native" "$RUNNER_TEMP/target/"
+          bash runtime_2/qualification/platform/linux/target-wide-check.sh cross "$RUNNER_TEMP/target"
