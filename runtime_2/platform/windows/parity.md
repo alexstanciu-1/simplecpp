@@ -173,3 +173,19 @@ It reports source and manifest digests and removes temporary trials
 on completion or ordinary failure. A successful smoke only confirms
 the orchestration. The full local run still uses the installed OS and
 cannot certify a clean guest. The log and private inputs stay local.
+
+## Native clock and wait errors
+
+Run the following separately from the ordinary package replay. The driver
+exports the candidate and test sources from the same commit, changes only
+the temporary clock adapter, and publishes the resulting test SDK.
+
+```bash
+bash runtime_2/qualification/platform/windows/clock_errors.sh "$pin"
+```
+
+Debug and Release exercise clock reads, direct sleep and a timer-only
+cooperative client. Each client checks Win32 code 4, a high-bit DWORD,
+failure without a native code, invalid parameters and a real retry.
+The timer client also checks that both frames retire before the catch.
+The injected SDK is discarded and never used for the ordinary package run.

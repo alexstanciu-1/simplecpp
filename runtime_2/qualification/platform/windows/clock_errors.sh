@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../../../.."
 if (( $# > 1 )); then echo 'Expected at most one local Git commit' >&2; exit 2; fi
 pin=$(git rev-parse --verify --end-of-options "${1:-HEAD}^{commit}")
 lane=runtime_2/qualification/platform/windows
+git show "$pin:$lane/clock_errors.sh" | cmp - "$lane/clock_errors.sh"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 echo "Windows clock failure probe on $pin"
@@ -38,4 +39,4 @@ cp "$work/runtime_2/qualification/authored_scheduler/retirement/worker.phs" "$wo
 tar -C "$work/sdk" -cf "$work/stage.tar" .
 powershell=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 python_path=$("$powershell" -NoProfile -NonInteractive -Command '(Get-Command python.exe -ErrorAction Stop).Source' | tr -d '\r')
-"$(wslpath -u "$python_path")" -B "$(wslpath -w "$lane/clock_errors.py")" "$(wslpath -w "$work/stage.tar")"
+"$(wslpath -u "$python_path")" -B "$(wslpath -w "$work/$lane/clock_errors.py")" "$(wslpath -w "$work/stage.tar")"
