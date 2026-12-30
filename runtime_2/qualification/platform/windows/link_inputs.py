@@ -59,7 +59,7 @@ def audit(trace, inputs, app, library_pins, manifest):
           'packaged inputs and', objects, 'application objects verified')
 
 
-def check(trial):
+def verified_trial(trial):
     inputs = trial / 'inputs'
     sdk = inputs / 'SDK'
     record = json.loads((inputs / 'trial.json').read_bytes())
@@ -80,12 +80,23 @@ def check(trial):
     for name in libraries:
         if digest(inputs / 'libs' / name) != record['libraries'][name]:
             raise ValueError(f'Changed trial library {name}')
+    return inputs, record, manifest
+
+
+def trial_environment(inputs, work):
+    system = Path(os.environ['SystemRoot']) / 'System32'
+    env = {name: os.environ[name] for name in ('SystemRoot', 'WINDIR', 'COMSPEC', 'PATHEXT')}
+    env.update(PATH=str(system), TEMP=str(work), TMP=str(work), LIB=str(inputs / 'libs'))
+    return env
+
+
+def check(trial):
+    inputs, record, manifest = verified_trial(trial)
+    sdk = inputs / 'SDK'
     with tempfile.TemporaryDirectory(prefix='link audit ') as scratch:
         work = Path(scratch)
-        system = Path(os.environ['SystemRoot']) / 'System32'
-        env = {name: os.environ[name] for name in ('SystemRoot', 'WINDIR', 'COMSPEC', 'PATHEXT')}
-        env.update(PATH=str(system), TEMP=scratch, TMP=scratch, LIB=str(inputs / 'libs'))
-        shell = system / 'WindowsPowerShell/v1.0/powershell.exe'
+        env = trial_environment(inputs, work)
+        shell = Path(env['PATH']) / 'WindowsPowerShell/v1.0/powershell.exe'
         observer = Path(__file__).with_name('host_loader.ps1').read_text()
         subprocess.run([shell, '-NoProfile', '-NonInteractive', '-Command', observer],
                        cwd=sdk / 'host-tools/bin', env=env, check=True, timeout=30)

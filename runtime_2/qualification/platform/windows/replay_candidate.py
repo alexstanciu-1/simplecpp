@@ -152,6 +152,7 @@ def replay(args):
             subprocess.run([sys.executable, '-B', HERE / 'provenance.py', sdk, '--upstream', args.upstream], check=True)
             test('guest.py', win(sdk), *map(win, directories), 'guest', '--frozen', '--replay')
             test('link_inputs.py', 'guest')
+            test('concurrency.py', 'guest')
             if wide:
                 test('provider_isolation.py', win(sdk))
                 for mode, flags in [('debug', []), ('release', ['--release'])]:
