@@ -41,6 +41,10 @@ These are release targets. The default preset publishes the authored SDK. The R0
 4. **Distribution (R08).** Qualify clean installation and upgrades on each
    approved platform, then review dependency manifests, notices, checksums and
    release automation.
+5. **Compiler diagnostics.** Reproduce the seven PHS fixtures from the
+   [v0.2 diagnostics hotfix handoff](../v02_diagnostics_hotfix_handoff.md) with
+   an installed cooperative Runtime 2 SDK. Improve source locations and
+   wording for confirmed limitations while preserving which programs compile.
 
 The published Alpha baseline is Linux x86-64. WSL2 development and staging
 provide preliminary evidence for the Linux build. The WSL2 installation and
