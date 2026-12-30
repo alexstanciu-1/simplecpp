@@ -94,7 +94,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: 80772290bb6a7676ccb3d94651485306b5ddb7e7
+          ref: 6f583147cddb24f5ea01d3261245b636e8869f2c
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -114,12 +114,25 @@ jobs:
       - name: Inventory the joined Core publishers
         if: ${{ !cancelled() }}
         run: bash apple/runtime_2/qualification/platform/apple/core.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/core"
+      - name: Install ordinary Core and execute the frozen fixture
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
+          export SCPP_PHP_EXECUTABLE=php XDEBUG_MODE=off
+          sdk="$RUNNER_TEMP/ordinary"
+          bash joined/runtime_2/stage.sh "$sdk" --target=macos-arm64 --boxed-sdk --cooperative-async --threaded-workers \
+            2>&1 | tee "$RUNNER_TEMP/ordinary.log"
+          python3 -B apple/runtime_2/qualification/platform/apple/frozen.py joined "$sdk" "$RUNNER_TEMP/frozen" \
+            2>&1 | tee "$RUNNER_TEMP/frozen.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: macos-staged-sdk
           path: |
             ${{ runner.temp }}/stage.log
+            ${{ runner.temp }}/ordinary.log
+            ${{ runner.temp }}/frozen.log
             ${{ runner.temp }}/stage/*.txt
             ${{ runner.temp }}/core/*.log
             ${{ runner.temp }}/core/*.tsv
