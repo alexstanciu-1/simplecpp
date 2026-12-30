@@ -31,14 +31,8 @@ static FILE *open_error(int code, DWORD native)
     return NULL;
 }
 
-// The caller rejects interior NUL and lends terminated strings. It owns fclose
-// on success. On failure capture errno and _get_doserrno immediately.
-FILE *scpp_windows_file_open(const char *path, const char *mode)
+static FILE *open_binary(const char *path, char base, int update)
 {
-    if (!path || !mode || !mode[0] || mode[1] != 'b' || mode[2] ||
-        (mode[0] != 'r' && mode[0] != 'w' && mode[0] != 'a'))
-        return open_error(EINVAL, ERROR_INVALID_PARAMETER);
-
     win_path name;
     DWORD error = win_path_prepare(&name, path, strlen(path));
     if (error) {
@@ -50,7 +44,7 @@ FILE *scpp_windows_file_open(const char *path, const char *mode)
     }
 
     // Binary, non-inheritable. Ordinary reads and writes take no exclusive lock.
-    const WCHAR flags[] = {(WCHAR)mode[0], L'b', L'N', 0};
+    const WCHAR flags[] = {(WCHAR)base, L'b', update ? L'+' : L'N', update ? L'N' : 0, 0};
     _set_doserrno(0);
     FILE *stream = _wfsopen(name.text, flags, _SH_DENYNO);
     if (!stream) {
@@ -62,4 +56,34 @@ FILE *scpp_windows_file_open(const char *path, const char *mode)
     }
     win_path_release(&name);
     return stream;
+}
+
+// The caller rejects interior NUL and lends terminated strings. It owns fclose
+// on success. On failure capture errno and _get_doserrno immediately.
+FILE *scpp_windows_file_open(const char *path, const char *mode)
+{
+    if (!path || !mode || !mode[0] || mode[1] != 'b' || mode[2] ||
+        (mode[0] != 'r' && mode[0] != 'w' && mode[0] != 'a'))
+        return open_error(EINVAL, ERROR_INVALID_PARAMETER);
+
+    return open_binary(path, mode[0], 0);
+}
+
+// Authored stream_open admits binary and update spellings. Even the modes
+// without 'b' must preserve raw byte positions, line endings and Ctrl-Z.
+FILE *scpp_windows_stream_open(const char *path, const char *mode)
+{
+    if (!path || !mode || (mode[0] != 'r' && mode[0] != 'w' && mode[0] != 'a'))
+        return open_error(EINVAL, ERROR_INVALID_PARAMETER);
+    const char *suffix = mode + 1;
+    if (*suffix == 'b') {
+        ++suffix;
+        if (!*suffix) return open_binary(path, mode[0], 0);
+        if (*suffix == '+' && !suffix[1]) return open_binary(path, mode[0], 1);
+    } else {
+        if (!*suffix) return open_binary(path, mode[0], 0);
+        if (*suffix == '+' && (!suffix[1] || (suffix[1] == 'b' && !suffix[2])))
+            return open_binary(path, mode[0], 1);
+    }
+    return open_error(EINVAL, ERROR_INVALID_PARAMETER);
 }

@@ -17,6 +17,24 @@ try {
         Invoke-Checked clang @flags "$PSScriptRoot\rss_check.c" $source -o rss.exe
         Invoke-Checked .\rss.exe
     }
+    Invoke-Checked clang @flags -Wno-unused-command-line-argument -fsyntax-only "$windows\io_abi.c"
+    $inputBytes = [byte[]](65, 0, 13, 10, 26, 10, 195, 169, 0)
+    [IO.File]::WriteAllBytes("$root\input.bin", $inputBytes)
+    $pairs = @(@{file="$windows\file.c"; stdio="$windows\stdio.c"})
+    if ($env:SCPP_PROBE_FILE_OBJECT -and $env:SCPP_PROBE_STDIO_OBJECT) {
+        $pairs += @{file=$env:SCPP_PROBE_FILE_OBJECT; stdio=$env:SCPP_PROBE_STDIO_OBJECT}
+    }
+    foreach ($pair in $pairs) {
+        Invoke-Checked clang @flags "$PSScriptRoot\io_check.c" $pair.file $pair.stdio -o io.exe
+        & cmd.exe /d /c 'io.exe <input.bin >output.bin 2>error.bin'
+        if ($LASTEXITCODE -ne 0) { throw "Stream check failed ($LASTEXITCODE) $(Get-Content error.bin)" }
+        foreach ($file in 'output.bin', 'error.bin') {
+            if (([IO.File]::ReadAllBytes("$root\$file") -join ',') -ne ($inputBytes -join ',')) {
+                throw "Changed bytes in $file"
+            }
+        }
+        'PASS borrowed binary stdin/out/err, 15 modes, sparse offsets, EOF, aliases and cleanup'
+    }
 } finally {
     Pop-Location
     Remove-Item -LiteralPath $root -Recurse -Force
