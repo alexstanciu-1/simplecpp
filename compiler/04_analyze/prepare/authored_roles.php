@@ -478,9 +478,8 @@ final class Authored_Roles
 		];
 		$selected = Sdk_Target::descriptor()['services']['filesystem']['exports'] ?? null;
 		if ($selected !== null) {
-			$operations = [];
 			$access = array_intersect_key($access, array_flip($selected));
-			if (count($package->exports) !== count($selected) || count($access) !== count($selected)) {
+			if (count($package->exports) !== count($selected) || count($operations) + count($access) !== count($selected)) {
 				throw new \RuntimeException('Incompatible SDK filesystem selection');
 			}
 		}

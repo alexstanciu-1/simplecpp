@@ -129,6 +129,11 @@ try {
             && file_get_contents("$app/build/$profile/keep") === 'foreign', "Incorrect $profile cleanup");
     }
     invoke([...$php, "$sdk/publish_filesystem.php"]);
+    mkdir('paths');
+    $lexical = file_get_contents(__DIR__ . '/lexical_check.phs');
+    file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));
+    file_put_contents('paths/module.json', json_encode(['name'=>'paths', 'general_api'=>true, 'sources'=>['main.phs'],
+        'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
     foreach (['stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
               'reader'=>['filesystem_read/main.phs'], 'writer'=>['filesystem_read/put.phs']] as $name => $sources) {
         mkdir($name);
@@ -144,6 +149,7 @@ try {
         '[IO.File]::SetLastWriteTimeUtc("$PWD\before",[DateTimeOffset]::FromUnixTimeSeconds(-4).UtcDateTime);'
         . '[IO.File]::SetLastWriteTimeUtc("$PWD\after",[DateTimeOffset]::FromUnixTimeSeconds(9).UtcDateTime)']);
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'paths', ...$flags]) === '', 'Incorrect lexical paths');
         foreach (['stamp', 'reader', 'writer'] as $name) {
             $products[$name] = trim(invoke([...$scpp, 'build', $name, ...$flags]));
         }

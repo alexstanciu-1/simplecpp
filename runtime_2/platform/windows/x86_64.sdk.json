@@ -18,7 +18,7 @@
   "cpu": "x86-64-v2",
   "services": {
     "filesystem": {
-      "exports": ["fs_get", "file_get_contents", "fs_put", "file_put_contents", "fs_file_stamp"],
+      "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents", "fs_file_stamp"],
       "open": ["scpp_windows_file_open", "ptr", ["ptr", "ptr"]],
       "stamp": ["scpp_windows_file_stamp", "i32", ["ptr", "i64", "ptr", "ptr"]]
     }
