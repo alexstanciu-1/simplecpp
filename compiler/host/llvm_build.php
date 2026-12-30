@@ -80,6 +80,20 @@ final class Llvm_Build
 					array_push($libraries, ...$imports);
 					array_push($group, ...$imports);
 				}
+				$dlls = [];
+				if (isset($manifest['runtime_dll_services'])) {
+					$roles = $manifest['runtime_dll_services'];
+					if (!$config->runtime_2 || Sdk_Target::descriptor()['object']['format'] !== 'coff'
+						|| !is_array($roles) || !array_is_list($roles) || !$roles) throw new \RuntimeException('Invalid SDK DLL selection');
+					foreach ($roles as $role) {
+						foreach (Llvm_Coff::runtime_files($role, $manifest['link_inputs']) as $name => [$file, $digest]) {
+							if (isset($dlls[$name]) && $dlls[$name][1] !== $digest) throw new \RuntimeException('Conflicting runtime DLLs');
+							$dlls[$name] = [$file, $digest];
+							$libraries[] = $file;
+							$libraries[] = dirname($file) . '/runtime-dlls.json';
+						}
+					}
+				}
 				$frameworks = $runtime_inputs = [];
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service]) {
 					if (!isset($manifest[$marker])) continue;
@@ -126,6 +140,12 @@ final class Llvm_Build
 				}
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
+				if (!$link && $dlls) {
+					$active = Windows_Publication::current();
+					foreach ($dlls as $name => [, $digest]) {
+						if (is_link("$active/$name") || @hash_file('sha256', "$active/$name") !== $digest) $link = true;
+					}
+				}
 				$planned = hrtime(true);
 				if ($link) {
 					if (!mkdir($generation)) throw new \RuntimeException('Cannot stage executable');
@@ -135,7 +155,12 @@ final class Llvm_Build
 					if ($tools->link_plan($ordered, $libraries, $group) !== $inputs) {
 						throw new \RuntimeException('Native inputs changed during link, retry');
 					}
-					$store->publish($generation, $key, $inputs);
+					foreach ($dlls as $name => [$file, $digest]) {
+						if (!copy($file, "$generation/$name") || hash_file('sha256', "$generation/$name") !== $digest) {
+							throw new \RuntimeException("Cannot stage Windows runtime DLL: $name");
+						}
+					}
+					$store->publish($generation, $key, $inputs, array_map(static fn(array $row): string => $row[1], $dlls));
 				} else {
 					$store->expose();
 				}

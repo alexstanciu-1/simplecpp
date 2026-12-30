@@ -211,10 +211,12 @@ final class Llvm_Bundle
 					$static = Sdk_Target::descriptor()['static_companions'][$service] ?? null;
 					if ($static !== null) {
 						$archives = $program->session->modules[$static]->artifacts ?? [];
+						$dlls = isset(Sdk_Target::descriptor()['runtime_dlls'][$service]);
 						if ($package !== $static || count($archives) < 2 || array_diff($archives, $links)
-							|| !in_array($service, $data['runtime_import_services'] ?? [], true)) {
+							|| (!$dlls && !in_array($service, $data['runtime_import_services'] ?? [], true))) {
 							throw new \RuntimeException("Missing pinned static companion for $service");
 						}
+						if ($dlls) $data['runtime_dll_services'][] = $service;
 						continue;
 					}
 					$data[$marker] = true;

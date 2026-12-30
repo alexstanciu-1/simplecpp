@@ -53,10 +53,17 @@ final class Sdk_Target
 				throw new \RuntimeException('Invalid SDK import library binding');
 			}
 		}
+		$dlls = $row['runtime_dlls'] ?? [];
+		if (!is_array($dlls) || ($dlls && $object['format'] !== 'coff')) throw new \RuntimeException('Invalid SDK DLL table');
+		foreach ($dlls as $role => $names) {
+			if (!self::identifier($role) || !isset($row['static_companions'][$role]) || !is_array($names) || !array_is_list($names) || !$names
+				|| !array_all($names, static fn($name) => is_string($name) && preg_match('/^[a-z0-9_][a-z0-9_-]*[.]dll$/D', $name))
+				|| count($names) !== count(array_unique($names))) throw new \RuntimeException('Invalid SDK DLL names');
+		}
 		$static = $row['static_companions'] ?? [];
 		if (!is_array($static)) throw new \RuntimeException('Invalid SDK static companion table');
 		foreach ($static as $role => $package) {
-			if (!isset($imports[$role]) || !is_string($package) || !preg_match('/^runtime-[a-z][a-z0-9-]*$/D', $package)) {
+			if ((!isset($imports[$role]) && !isset($dlls[$role])) || !is_string($package) || !preg_match('/^runtime-[a-z][a-z0-9-]*$/D', $package)) {
 				throw new \RuntimeException('Invalid SDK static companion binding');
 			}
 		}

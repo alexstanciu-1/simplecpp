@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/path.php';
+
 /** Qualify native Win64 Clang IR jobs and the static MSVC C startup selected by LLD. */
 final class Llvm_Coff
 {
@@ -12,7 +14,7 @@ final class Llvm_Coff
 	private const STARTUP = ['libcmt.lib', 'oldnames.lib', 'libvcruntime.lib', 'libucrt.lib', 'kernel32.lib', 'uuid.lib'];
 
 	/** Check the COFF header and section table, including the PE32+ wrapper for an executable. */
-	public static function binary(string $path, bool $object): bool
+	public static function binary(string $path, bool $object, bool $dll = false): bool
 	{
 		if (!is_file($path) || is_link($path)) return false;
 		$file = @fopen($path, 'rb');
@@ -29,7 +31,7 @@ final class Llvm_Coff
 			$header = fread($file, 20);
 			if ($header === false || strlen($header) !== 20) return false;
 			$info = unpack('vmachine/vsections/x12/voptional/vflags', $header);
-			if ($info['machine'] !== 0x8664 || !$info['sections'] || ($info['flags'] & 0x2000)
+			if ($info['machine'] !== 0x8664 || !$info['sections'] || (bool)($info['flags'] & 0x2000) !== $dll
 				|| $offset + 20 + $info['optional'] + 40 * $info['sections'] > fstat($file)['size']) return false;
 			if ($object) return $info['optional'] === 0 && !($info['flags'] & 2);
 			return ($info['flags'] & 2) !== 0 && $info['optional'] >= 112 && fread($file, 2) === "\x0b\x02";
@@ -37,6 +39,42 @@ final class Llvm_Coff
 		finally {
 			fclose($file);
 		}
+	}
+
+	/** Resolve only the DLLs of a selected, installed provider and bind its import archive.
+	 * @param list<string> $archives
+	 * @return array<string,array{string,string}>
+	 */
+	public static function runtime_files(string $role, array $archives): array
+	{
+		$target = Sdk_Target::descriptor();
+		$names = $target['runtime_dlls'][$role] ?? throw new \RuntimeException('Unknown Windows DLL service');
+		$module = substr($target['static_companions'][$role], strlen('runtime-'));
+		$root = dirname(__DIR__, 2) . '/runtime_2/' . $module;
+		$pin = json_decode(file_get_contents("$root/module.json"), true, flags: JSON_THROW_ON_ERROR)['publication'] ?? null;
+		if (!is_string($pin) || !preg_match('/^[a-f0-9]{64}$/D', $pin)) throw new \RuntimeException('Invalid Windows DLL generation');
+		$directory = "$root/$pin";
+		$receipt = "$directory/runtime-dlls.json";
+		if (!Host_Path::is_canonical($receipt)) throw new \RuntimeException('Missing Windows DLL receipt');
+		$data = json_decode(file_get_contents($receipt), true, flags: JSON_THROW_ON_ERROR);
+		$hash = $data['archive_sha256'] ?? null;
+		$rows = $data['files'] ?? null;
+		if (($data['format'] ?? null) !== 'runtime-2-dlls-v1' || !is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)
+			|| !is_array($rows) || !array_is_list($rows) || count($rows) !== count($names) || array_column($rows, 'name') !== $names) {
+			throw new \RuntimeException('Invalid Windows DLL receipt');
+		}
+		$archive = "$directory/$hash.a";
+		if (!Host_Path::is_canonical($archive) || !in_array(realpath($archive), array_map('realpath', $archives), true)
+			|| hash_file('sha256', $archive) !== $hash) throw new \RuntimeException('Mismatched Windows import archive');
+		$files = [];
+		foreach ($rows as $item) {
+			$name = $item['name'];
+			$file = "$directory/$name";
+			if (!Host_Path::is_canonical($file) || !self::binary($file, false, true)
+				|| hash_file('sha256', $file) !== ($item['sha256'] ?? null)) throw new \RuntimeException("Invalid Windows runtime DLL: $name");
+			$files[$name] = [$file, $item['sha256']];
+		}
+		return $files;
 	}
 
 	public static function manifest(): string

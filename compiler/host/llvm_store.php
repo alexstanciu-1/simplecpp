@@ -101,13 +101,15 @@ final class Llvm_Store
 
 	/** The only switch visible to readers is the final same-directory rename of the current pointer.
 	 * @param array<string,mixed> $inputs
+	 * @param array<string,string> $dlls
 	 */
-	public function publish(string $generation, string $key, array $inputs): void
+	public function publish(string $generation, string $key, array $inputs, array $dlls = []): void
 	{
 		$exe = $generation . '/' . self::product_name();
 		if (!self::binary($exe, false) || !is_executable($exe)) throw new \RuntimeException('Linker produced no executable');
 		$record = ['previous' => $this->current, 'link' => $key, 'plan' => $inputs,
 			'objects' => $this->objects, 'digest' => llvm_toolchain::digest($exe)];
+		if ($dlls) $record['dlls'] = $dlls;
 		Cpp_Publication::write($generation . '/build.json', json_encode($record, \JSON_THROW_ON_ERROR));
 		if (DIRECTORY_SEPARATOR === '\\') {
 			Windows_Publication::activate($generation);
@@ -158,6 +160,13 @@ final class Llvm_Store
 		}
 		foreach (glob('llvm-generations/*') as $path) {
 			if ($path === $this->current || $path === $previous || is_link($path) || !self::owned($path)) continue;
+			if (DIRECTORY_SEPARATOR === '\\') {
+				$old = is_link("$path/build.json") ? null : json_decode((string)@file_get_contents("$path/build.json"), true);
+				foreach ($old['dlls'] ?? [] as $name => $hash) {
+					if (is_string($name) && preg_match('/^[a-z0-9_][a-z0-9_-]*[.]dll$/D', $name)
+						&& !is_link("$path/$name") && @hash_file('sha256', "$path/$name") === $hash) @unlink("$path/$name");
+				}
+			}
 			foreach (['program', 'program.exe', 'program.pdb', 'build.json'] as $file) {
 				if (is_file("$path/$file") || is_link("$path/$file")) unlink("$path/$file");
 			}

@@ -69,8 +69,10 @@ final class Windows_Publication
 		return getcwd() . '/' . $generation . '/program.exe';
 	}
 
-	/** Revalidate the chosen generation before copying outside the native writer lock. */
-	private static function verify(string $generation): string
+	/** Revalidate the chosen generation before copying outside the native writer lock.
+	 * @param array<string,string>|null $dlls
+	 */
+	private static function verify(string $generation, ?array &$dlls = null): string
 	{
 		$exe = "$generation/program.exe";
 		$record = "$generation/build.json";
@@ -78,6 +80,14 @@ final class Windows_Publication
 		$data = json_decode((string)@file_get_contents($record), true);
 		$digest = hash_file('sha256', $exe);
 		if (!$digest || ($data['digest'] ?? null) !== $digest) throw new \RuntimeException('Windows executable changed before publication');
+		$dlls = $data['dlls'] ?? [];
+		if (!is_array($dlls)) throw new \RuntimeException('Invalid Windows DLL generation');
+		foreach ($dlls as $name => $hash) {
+			if (!is_string($name) || !preg_match('/^[a-z0-9_][a-z0-9_-]*[.]dll$/D', $name)
+				|| !Llvm_Coff::binary("$generation/$name", false, true) || hash_file('sha256', "$generation/$name") !== $hash) {
+				throw new \RuntimeException('Windows DLL changed before publication');
+			}
+		}
 		return $digest;
 	}
 
@@ -124,7 +134,7 @@ final class Windows_Publication
 		$entries = json_decode((string)@file_get_contents($file), true);
 		if (!is_array($entries)) throw new \RuntimeException('Invalid Windows product receipt');
 		foreach ($entries as $name => $digest) {
-			if (!is_string($name) || !preg_match('~^(?:program\.exe|module\.json|[0-9a-f]{64}/(?:[0-9a-f]{64}\.a|interface\.json|LICENSE\.timelib\.rst))$~D', $name)
+			if (!is_string($name) || !preg_match('~^(?:program\.exe|module\.json|[0-9a-f]{64}/(?:program[.]exe|[a-z0-9_][a-z0-9_-]*[.]dll|[0-9a-f]{64}\.a|interface\.json|LICENSE\.timelib\.rst))$~D', $name)
 				|| !is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D', $digest)) {
 				throw new \RuntimeException('Invalid Windows product receipt');
 			}
@@ -152,6 +162,48 @@ final class Windows_Publication
 		}
 	}
 
+	/** Publish a complete executable and DLL set with one directory rename.
+	 * @param array<string,string> $files
+	 * @param array<string,string> $owned
+	 */
+	private static function executable_set(string $generation, string $path, string $marker, array $files, array $owned): string
+	{
+		$id = hash('sha256', json_encode($files, JSON_THROW_ON_ERROR));
+		$base = "$path/$id";
+		if (is_link($path) || is_link($base) || (!is_dir($path) && !@mkdir($path))) {
+			throw new \RuntimeException("Invalid Windows product directory: $path");
+		}
+		if (is_dir($base)) {
+			foreach ($files as $name => $digest) {
+				if (($owned["$id/$name"] ?? null) !== $digest || is_link("$base/$name")
+					|| @hash_file('sha256', "$base/$name") !== $digest) throw new \RuntimeException("Foreign product: $base/$name");
+			}
+			return "$base/program.exe";
+		}
+		$stage = "$path/.scpp-" . bin2hex(random_bytes(12));
+		if (!mkdir($stage)) throw new \RuntimeException('Cannot stage Windows executable set');
+		$next = $owned;
+		try {
+			foreach ($files as $name => $digest) {
+				if (!copy("$generation/$name", "$stage/$name") || hash_file('sha256', "$stage/$name") !== $digest) {
+					throw new \RuntimeException("Cannot stage Windows product: $name");
+				}
+				$next["$id/$name"] = $digest;
+			}
+			Cpp_Publication::write($marker, json_encode($next, JSON_THROW_ON_ERROR));
+			if (!@rename($stage, $base)) {
+				Cpp_Publication::write($marker, json_encode($owned, JSON_THROW_ON_ERROR));
+				throw new \RuntimeException("Cannot publish Windows product: $base");
+			}
+		} finally {
+			if (is_dir($stage)) {
+				foreach ($files as $name => $_) if (is_file("$stage/$name")) unlink("$stage/$name");
+				rmdir($stage);
+			}
+		}
+		return "$base/program.exe";
+	}
+
 	/** Copy to a staged sibling so failed replacement leaves the last executable or manifest intact. */
 	private static function copy_product(string $work, string $path, ?string $executable): string
 	{
@@ -169,7 +221,8 @@ final class Windows_Publication
 				|| is_link("$native/llvm-current")
 				|| @file_get_contents("$native/llvm-current") !== 'llvm-generations/' . basename($generation)
 				|| basename($executable) !== 'program.exe') throw new \RuntimeException('Unexpected Windows executable path');
-			$files = ['program.exe'=>self::verify($generation)];
+			$files = ['program.exe'=>self::verify($generation, $dlls)];
+			if ($dlls) return self::executable_set($generation, $path, $marker, $files + $dlls, $owned);
 		} else {
 			$files = self::package($native);
 			if (is_link($path) || (file_exists($path) && !array_diff_key($owned, ['program.exe'=>true]))) {
@@ -225,6 +278,6 @@ final class Windows_Publication
 			if (str_contains($name, '/')) $dirs[dirname($target)] = true;
 		}
 		foreach ($dirs as $dir => $_) @rmdir($dir);
-		if (isset($entries['module.json']) && !is_link($path)) @rmdir($path);
+		if ($dirs && !is_link($path)) @rmdir($path);
 	}
 }
