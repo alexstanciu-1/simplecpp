@@ -360,3 +360,23 @@ a separate live group stopped with signal 9. XNU
 [excludes zombies when signaling an explicit group](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_sig.c#L1612-L1622)
 and [proc_listpgrppids returns a member count](https://github.com/apple-oss-distributions/xnu/blob/main/libsyscall/wrappers/libproc/libproc.c#L70-L78).
 The duplex timeout persisted on this revision.
+
+### Green native macOS replay
+
+[SDK job 163299551581](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/job/163299551581)
+used harness `c867844` and an independent checkout of
+`6a505f4a9d321f467417d71449104d47a7cfa53b`. The
+[Core and starter receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/artifacts/18245737370)
+and [all forty Wide records](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/artifacts/18246281256)
+passed. A fresh ordinary Wide install exercised the unchanged original and
+boxed twelve-module programs in Debug and Release. The run covered the
+installed desktop and native dependency clients described above.
+
+The parent endpoint now enables nonblocking I/O at socket creation.
+[XNU's stream send-space check](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/uipc_socket.c#L1844-L1850)
+can wait despite MSG_DONTWAIT alone. The native probe filled the channel
+after 8192 bytes and observed the private retry result -11 while the child
+remained live. Close succeeded. The installed duplex client exchanged
+262146 bytes including NUL and non-UTF-8 data and closed through aliases.
+The results describe a macOS 15 Apple Silicon runner with Homebrew and
+Xcode present. Desktop package portability is a separate check.
