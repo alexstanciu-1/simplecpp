@@ -53,6 +53,7 @@ if [[ $phase == cross ]]; then
 fi
 python3 -B "$tools/source_review.py" transfer/wide --core linux-arm64 > wide-sources.json
 jq '{inputs,receipt_sha256,unindexed_packages,sources:(.sources|keys),runtime_notices}' wide-sources.json
+jq -e '.unindexed_packages == []' wide-sources.json
 # Hard-link the immutable inputs. Replace the receipt separately for each negative fixture.
 cp -al transfer/wide incomplete
 # First retain the payload but change only the source-package version. The

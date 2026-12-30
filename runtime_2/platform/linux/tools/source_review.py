@@ -151,6 +151,33 @@ def compare_core(data, core):
             raise ValueError(f"Different Core source and Wide runtime notices: {name}")
 
 
+def cross_inputs(packages):
+    """Include the GCC and glibc revisions named by Ubuntu's cross binary versions."""
+    result = {}
+    for package, row in packages.items():
+        wrapper = row["source"]
+        if wrapper == "cross-toolchain-base" and package in {"libc6-arm64-cross", "libc6-dev-arm64-cross"}:
+            source = "glibc"
+        elif re.fullmatch(r"gcc-[0-9]+-cross", wrapper) and package.startswith("libgcc-"):
+            source = wrapper.removesuffix("-cross")
+        else:
+            raise ValueError(f"Unknown cross source: {package} from {wrapper}")
+        match = re.fullmatch(r"([0-9a-zA-Z.+:~-]+)cross[0-9]+", row["version"])
+        if not match or (source.startswith("gcc-") and not match[1].startswith(source[4:] + ".")):
+            raise ValueError(f"Unexpected cross binary version: {package} {row['version']}")
+        result[package] = (source, match[1])
+    return result
+
+
+def indexed(row):
+    index = row["apt_index"]
+    if index is None:
+        return False
+    if not (index["filename"].startswith("pool/") and re.fullmatch("[a-f0-9]{64}", index["sha256"])):
+        raise ValueError(f"Invalid APT identity: {row['name']}")
+    return True
+
+
 def review(sdk, sources=None, core=None):
     detached = (sdk / "target.json").is_file()
     root = sdk if detached else sdk / "host-tools"
@@ -161,12 +188,12 @@ def review(sdk, sources=None, core=None):
     if detached:
         detached_files(root, data, wide)
     if core is not None:
-        review(core)
+        core_report = review(core)
         compare_core(data, json.loads((core / "target.json").read_bytes()))
     groups = {}
 
-    def record(row, role):
-        name, version = row["source"], row["source_version"]
+    def record(row, role, source=None):
+        name, version = source or (row["source"], row["source_version"])
         if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", name) or not re.fullmatch(r"[0-9a-zA-Z.+:~-]+", version):
             raise ValueError(f"Invalid source identity: {name} {version}")
         key = f"{name}={version}"
@@ -176,13 +203,16 @@ def review(sdk, sources=None, core=None):
         groups[key]["packages"].setdefault(binary, []).append(role)
 
     packages = data["packages"] | data.get("service_packages", {})
-    missing = sorted(name for name, row in packages.items() if not row["apt_index"])
+    missing = sorted(name for name, row in packages.items() if not indexed(row))
     if sorted(data["review"]["unindexed_packages"]) != missing:
         raise ValueError("Incomplete package index report")
+    upstream = cross_inputs(data["packages"]) if detached else {}
     for name, row in sorted(packages.items()):
         if row["name"] != name:
             raise ValueError(f"Wrong package identity: {name}")
         record(row, "payload")
+        if name in upstream:
+            record(row, "cross-build-source", upstream[name])
         notice = row["notice"]
         owner = notice["package"]
         if (owner["name"], owner["version"]) != (notice["owner"], notice["version"]):
@@ -198,11 +228,17 @@ def review(sdk, sources=None, core=None):
         receipt = json.loads((sdk / regex["directory"] / "pcre2-notice.json").read_bytes())
         engine = regex["package"]
         identity = f"{engine['name']}:{engine['architecture']} {engine['version']}"
-        if receipt != regex["engine"] or receipt["origin"] != identity or not engine["apt_index"]:
+        if receipt != regex["engine"] or receipt["origin"] != identity or not indexed(engine):
             raise ValueError("Mismatched PCRE2 package")
         if regex["unicode"]["sha256"] != data["runtime_notices"][regex["directory"] + "/LICENSE.unicode.txt"]:
             raise ValueError("Changed Unicode notice identity")
         record(engine, "static-engine")
+    if core is not None:
+        for key, group in core_report["sources"].items():
+            larger = groups.get(key, {}).get("packages", {})
+            for package, roles in group["packages"].items():
+                if not set(roles).issubset(larger.get(package, [])):
+                    raise ValueError(f"Missing Core source in Wide: {key} {package}")
     return {"format": "scpp-linux-source-review-v1", "inputs": count, "sources": groups,
             "receipt_sha256": digest(root / ("target.json" if detached else "manifest.json")),
             "unindexed_packages": data["review"]["unindexed_packages"], "runtime_notices": data["runtime_notices"]}

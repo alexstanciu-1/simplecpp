@@ -137,3 +137,25 @@ The replay keeps the two reports on the runner and logs their source versions,
 unindexed binary package names and receipt digests. Source archive contents
 remain unchecked unless a separately verified directory is supplied through
 `--sources`. A successful comparison establishes internal consistency only.
+
+The target workflow checks both reports for unindexed binary packages. Only
+the native ARM64 runner downloads source archives. It requests the Wide
+union once, after the offline replay, and checks that every Core source
+version, binary package and role is also present. The additional
+`cross-build-source` rows map the Ubuntu cross binary versions back to GCC
+and glibc revisions by removing the final `crossN` suffix. They supplement
+the cross-toolchain-base and gcc-N-cross wrapper sources. This mapping
+identifies candidate source revisions for inspection. It does not establish
+which source trees the distribution build actually used.
+
+To replay the offline part with the same archive directory, run
+
+```sh
+python3 -B runtime_2/platform/linux/tools/source_review.py wide \
+  --core linux-arm64 --sources "$source_archives" > checked.json
+jq -e '.unindexed_packages == []' checked.json
+```
+
+The check requires matching source descriptors and every listed member,
+including their byte counts and SHA-256 digests. Source archives remain
+on the runner. The workflow logs the digests only.

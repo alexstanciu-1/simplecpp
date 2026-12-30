@@ -12,7 +12,7 @@ from bundle import libraries
 from inventory import verify_links
 from notices import inventory
 from wide_target import service_inputs
-from source_review import detached_files, digest, payload, review, source_files
+from source_review import cross_inputs, detached_files, digest, indexed, payload, review, source_files
 
 
 def reject(reason, call):
@@ -58,6 +58,19 @@ def check(sdk):
         incomplete = deepcopy(data)
         del incomplete["bundled"]["sysroot/usr/aarch64-linux-gnu/lib/crtn.o"]
         reject("Incomplete ARM64 cross sysroot", lambda: payload(sdk, incomplete, True))
+        upstream = cross_inputs(data["packages"])
+        if {name for name, _ in upstream.values()} != {"glibc", "gcc-13", "gcc-14"}:
+            raise ValueError("Incomplete cross-build source coverage")
+        for package, (source, version) in upstream.items():
+            roles = report["sources"][f"{source}={version}"]["packages"]
+            if not any(key.startswith(package + ":") and "cross-build-source" in value for key, value in roles.items()):
+                raise ValueError(f"Missing cross-build source role: {package}")
+        incomplete = deepcopy(data["packages"])
+        incomplete["libc6-arm64-cross"]["version"] += ".wrong"
+        reject("Unexpected cross binary version", lambda: cross_inputs(incomplete))
+        broken = deepcopy(data["packages"]["libc6-arm64-cross"])
+        broken["apt_index"] = {"filename": "pool/package.deb", "sha256": "bad"}
+        reject("Invalid APT identity", lambda: indexed(broken))
         print("Detached ARM64 Core packages:", *sorted(data["packages"]))
         print("Detached ARM64 notices:", *sorted(data["notice_checksums"]))
         return

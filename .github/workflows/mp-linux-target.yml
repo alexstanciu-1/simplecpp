@@ -51,6 +51,7 @@ jobs:
           persist-credentials: false
       - name: Install producer tools
         run: |
+          sudo sed -i -E 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
           sudo add-apt-repository --yes ppa:ondrej/php
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends --reinstall php8.5-cli php8.5-common clang-18 llvm-18 lld-18 \
@@ -76,6 +77,12 @@ jobs:
         run: |
           mv "$RUNNER_TEMP/native-wide/arm-native" "$RUNNER_TEMP/target/"
           bash runtime_2/qualification/platform/linux/target-wide-check.sh cross "$RUNNER_TEMP/target"
+
+      - name: Check both detached targets against one source archive set on native ARM64
+        run: |
+          work="$RUNNER_TEMP/target"
+          bash runtime_2/qualification/platform/linux/tool-sources.sh "$work/transfer/wide" "$work" "$work/linux-arm64"
+          jq '{inputs,receipt_sha256,sources:(.sources | map_values(.source_files))}' "$work/source-receipt.json"
 
   compare:
     needs: [native-x64, native-arm64]
