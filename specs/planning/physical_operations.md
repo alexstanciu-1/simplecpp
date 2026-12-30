@@ -79,9 +79,10 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 
 | Phase | State | Evidence |
 | --- | --- | --- |
-| P01 | Verified | Base verified against origin/v0.2/develop-php. See evidence below. |
-| P02 | In progress | Consolidate description consumers and cover dense string ordinals. |
-| P03–P10 | Pending | Each awaits its preceding phase. |
+| P01 | Verified | ea91939a6 based on origin/v0.2/develop-php. See evidence below. |
+| P02 | Verified | Common geometry, nested ABI validation and two corrections. See below. |
+| P03 | In progress | Lifetime evidence and publication. |
+| P04–P10 | Pending | Each awaits its preceding phase. |
 
 ### P01 evidence
 
@@ -90,3 +91,13 @@ Verified the physical leaf changes on b32e85f84. Local PHP lint and style (625 f
 On dev002, isolated Clang 18, libc++ and PHP 8.5.12 default builds passed compiler_style, compiler_physical_description, compiler_physical_description_incremental, compiler_optional_integers, compiler_integer_promotion and compiler_compact_layout_native (6/6). Native eligibility profiles reported two default and six numeric plus JSON entries. The JSON leaf test also passed. No source admission or emitted implementation was changed.
 
 Existing mismatch for P02. A string-backed enum uses compact field storage and dense signed 64-bit ordinals. The legacy element query takes integer_stride of string and obtains zero. Both 255 and 256 inline entries with 32-bit capacity reproduce an internal layout failure. Migrate the consumer with boundary tests and restore unconditional snapshot parity.
+
+### P02 evidence
+
+Folded record offsets, variant order, guards, dense element selection and optional layout into physical descriptions. Verified identical output for eight C++ and LLVM 2 units against ea91939a6 (266,512 bytes). Negative ABI checks cover reordered and widened fields including a nested reorder. Fresh and retained compilation agree across PHP, C++ and JS syntax, including illegal inline recursion and recovery.
+
+Two corrections were required. String-backed enum buffers now store dense word ordinals. Both emitters accepted 255 compact and 254 wide inline entries at the 2,048-byte limit and diagnosed one more entry. The budget fixture exposed a pre-existing nonprojected nullable string failure. Control and candidate produced identical failing binaries before the fix. Buffer operations and owners now share the compact-cell policy. All combinations of heap and inline storage with both projection policies have a lowering regression check.
+
+On dev002 the default suite passed 999/999. After final guard and split-carrier consolidation, both default and numeric plus JSON profiles passed the eight affected checks. Six native provider cases passed both backends. All four provider/client combinations passed deep, nested, nullable, budget and enum checks. Unified records passed specialization, sharing, visibility, inline, lifetime and edit checks. All 48 composition groups passed the matrix oracle (4,410 shared, 32 rejected, 76 unpublished). Eight selected groups passed 202 native checks. Both targets passed rollback and visible composition edits for functions and methods.
+
+The overflow fixture triggered the host libc++abi exception destruction mismatch under ASan. The native composition rerun used the existing workaround documented in [Goal 10](unified_generics/goal10.md), ASAN_OPTIONS=alloc_dealloc_mismatch=0. That sanitizer check remains unverified. It was independent of the nullable string failure, which reproduced without sanitizers and passed after the storage correction.

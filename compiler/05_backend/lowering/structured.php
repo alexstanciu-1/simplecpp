@@ -14,18 +14,30 @@ class lowered_slot_layout
 	public const int TEXT_WORDS = type_registry::STRING_PROVIDER['words'];
 	public const string TEXT_TYPE = type_registry::STRING_PROVIDER['symbol'];
 
+	/** PROPERTIES */
+	/** Shares the settled slot geometry with the selected physical description. */
+	public private(set) physical_geometry $geometry;
+	public int $stride /** uint32 */ {
+		get => $this->geometry->stride;
+	}
+	public int $alignment /** uint32 */ {
+		get => $this->geometry->alignment;
+	}
+
 	/** CONSTRUCTOR */
-	public function __construct(public private(set) int $stride, public private(set) int $alignment)
+	public function __construct(physical_geometry $geometry)
 	{
+		$this->geometry = $geometry;
 	}
 
 	/** METHODS */
 	/** The inline optional prefixes the payload with its ordinary presence word. */
 	public function with_record_presence(): self
 	{
-		$alignment = max(8, $this->alignment);
-		$payload = (8 + $this->alignment - 1) & -$this->alignment;
-		return new self(($payload + $this->stride + $alignment - 1) & -$alignment, $alignment);
+		$layout = new physical_layout_builder();
+		$layout->append(8, 8);
+		$layout->append($this->stride, $this->alignment);
+		return new self($layout->geometry());
 	}
 
 	/** STATIC METHODS */
@@ -35,18 +47,15 @@ class lowered_slot_layout
 	 */
 	public static function cooperative_record(array $fields): self
 	{
-		$size = 0;
-		$alignment = 1;
+		$layout = new physical_layout_builder();
 		foreach ($fields as $field) {
-			[$stride, $align] = match ($field) {
-				'i64', 'f64' => [8, 8],
-				'string' => [self::TEXT_STRIDE, self::TEXT_ALIGNMENT],
+			match ($field) {
+				'i64', 'f64' => $layout->append(8, 8),
+				'string' => $layout->append(self::TEXT_STRIDE, self::TEXT_ALIGNMENT),
 				default => throw new \LogicException("Unqualified cooperative record field $field"),
 			};
-			$alignment = max($alignment, $align);
-			$size = (($size + $align - 1) & -$align) + $stride;
 		}
-		return new self(max(1, ($size + $alignment - 1) & -$alignment), $alignment);
+		return new self($layout->geometry());
 	}
 
 	protected static function width(string $word): int
@@ -149,7 +158,7 @@ final class structured_unit
 		}
 		if (str_starts_with($kind, 'copy_')) {
 			$bytes = (int)substr($kind, 5);
-			$this->descriptors[$kind] = new lowered_slot_layout($bytes, $bytes);
+			$this->descriptors[$kind] = new lowered_slot_layout(new physical_geometry($bytes, $bytes));
 			return;
 		}
 		$layout = str_starts_with($kind, 'compact_') ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);

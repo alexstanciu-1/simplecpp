@@ -213,13 +213,14 @@ final class lowered_task_frame_plan
 	}
 
 	/** METHODS */
+	/** Use the same split scalar geometry for task captures and suspended locals. */
 	private function add_nullable_slot(string $kind, string $role, ?lowered_layout $layout): int
 	{
 		if ($layout?->fields !== lowered_layout::scalar_carrier($kind)->fields)
 			throw new \LogicException('Unqualified cooperative nullable scalar layout');
-		$payload = lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind] ?? null;
-		$alignment = $payload === null ? 8 : Physical_Storage::integer_stride($payload::instance());
-		return $this->add_slot($kind, $role, 2 * $alignment, $alignment);
+		$payload = lowered_layout::SPLIT_PAYLOADS[$kind]::instance();
+		$geometry = Physical_Storage::split_scalar($payload);
+		return $this->add_slot($kind, $role, $geometry->stride, $geometry->alignment);
 	}
 
 	private function add_slot(string $kind, string $role, int $size = 8, int $alignment = 8): int

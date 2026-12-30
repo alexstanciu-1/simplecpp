@@ -11,9 +11,7 @@ require_once __DIR__ . '/../host/compilation.php';
 function check_enum_positions(Incremental_Project $project, int $bytes /** uint8 */, bool $signed): void
 {
 	$type = $project->session()->entry->entry->ast->main()->body()->statements[0]->type_def();
-	// The legacy snapshot query still lacks dense string ordinals.
-	if ($type->backing()->integer_fits_int64()
-		&& (Physical_Storage::fits_snapshot($type, 7) || !Physical_Storage::fits_snapshot($type, 8))) {
+	if (Physical_Storage::fits_snapshot($type, 7) || !Physical_Storage::fits_snapshot($type, 8)) {
 		throw new \RuntimeException('Expected an eight-byte enum snapshot');
 	}
 	foreach ([physical_position::field, physical_position::dense_element] as $position)
@@ -69,7 +67,7 @@ foreach ([flavor::php, flavor::cpp, flavor::js] as $flavor)
 				}
 				$file = $build->session()->entry->sources["provider.$extension"]->ast;
 				$enum = array_find($file->declaration_nodes, static fn($node): bool => $node instanceof ast_enum_declaration);
-				if ($enum->definition->prepared()
+				if ($enum->definition->prepared() || Physical_Storage::fits_snapshot($enum->definition)
 					|| Physical_Storage::describe($enum->definition, physical_position::field) !== null
 					|| Physical_Storage::describe($enum->definition, physical_position::dense_element) !== null) {
 					throw new \RuntimeException('Failed declaration published enum geometry');
@@ -89,4 +87,44 @@ foreach ([flavor::php, flavor::cpp, flavor::js] as $flavor)
 			throw new \RuntimeException('Unchanged caller lost syntax or preparation reuse');
 		}
 	}
+}
+
+// Both counter widths leave room for their count and tag at the end of the exact-fit owner.
+$root = $argv[1] . '/inline-enum';
+if (!is_dir($root)) {
+	mkdir($root, 0777, true);
+}
+file_put_contents($root . '/module.json', '{"entry":"main.phs","general_api":true,"sources":["main.phs"]}');
+$previous = Generic_Policy::select_compact(true);
+try
+{
+	$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+	$stamp = time();
+	foreach ([[32, 255], [64, 254]] as [$bits, $limit])
+	{
+		foreach ([$limit, $limit + 1, $limit] as $slots)
+		{
+			$path = $root . '/main.phs';
+			file_put_contents($path, 'enum Tag: string { case Low = "red"; case High = "blue"; }'
+				. '$tags buffer<Tag,' . $slots . ',' . $bits . '>; $tags->construct_next(Tag::High);'
+				. 'if ($tags->read_initialized(0) !== Tag::High) { return 1; } return 0;');
+			touch($path, ++$stamp);
+			try {
+				$project->run();
+			}
+			catch (diagnostic|diagnostic_group $error) {
+				if ($slots === $limit || !str_contains($error->getMessage(), 'Inline buffer exceeds local storage budget')) {
+					throw $error;
+				}
+				continue;
+			}
+			$buffer = $project->session()->entry->entry->ast->main()->body()->statements[0]->type_def();
+			if ($slots !== $limit || $buffer->storage_bound() !== Generic_Capabilities::FRAME_BYTES) {
+				throw new \RuntimeException("Wrong inline enum budget for $bits-bit counters");
+			}
+		}
+	}
+}
+finally {
+	Generic_Policy::select_compact($previous);
 }

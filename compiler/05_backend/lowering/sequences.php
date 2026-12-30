@@ -285,7 +285,7 @@ trait Lowered_Sequences
 		$element = $type->element_type;
 		if ($element instanceof nullable_record_type_definition) {
 			$layout = $this->optional_record_layout($element, $element->payload_type->declaration);
-			if ($type instanceof buffer_type_definition) $layout->require_range($this->function->layouts);
+			if ($type instanceof buffer_type_definition) $layout->require_range($this->function->layouts, type: $element);
 			return $layout->name;
 		}
 		if ($element instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $this->sequence_type($element);
@@ -297,9 +297,9 @@ trait Lowered_Sequences
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
-		if ($type instanceof buffer_type_definition && $layout->composed_range) {
-			$layout->require_range($this->function->layouts);
-			return $layout->name;
+		if ($type instanceof buffer_type_definition) {
+			$layout->require_range($this->function->layouts, type: $element);
+			if ($layout->composed_range) return $layout->name;
 		}
 		$compact = $type instanceof buffer_type_definition && Generic_Policy::compact_buffers();
 		if ($layout->stored_value === null && $layout->fields

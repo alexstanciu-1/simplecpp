@@ -107,7 +107,9 @@ trait Element_Collections
 	{
 		if (!Generic_Policy::compact_buffers()) return null;
 		$plan = $this->function->signature->shared;
-		if (!$plan) return 'buffer_' . ($inline && $element === type_nullable_string::instance() ? 'shared' : compact_buffer::slot($element));
+		if (!$plan) {
+			return 'buffer_' . (Physical_Storage::compact_text_cell($element, $inline) ? 'shared' : compact_buffer::slot($element));
+		}
 		$prefix = $inline && Generic_Policy::projected_locals() ? 'inline_layout' : 'layout';
 		return $prefix . (record_projection::position($element, $this->binders)
 			?? throw new \LogicException("Unbound buffer layout $element->name"));

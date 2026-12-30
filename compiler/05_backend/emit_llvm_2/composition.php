@@ -48,11 +48,12 @@ trait Llvm2_Composition
 		if (!$r) return new lowered_element_layout($slot);
 		if ($r->scalar_union_slot !== null) {
 			$this->record_type($r);
-			return $this->dimensions[$slot] = $r->scalar_union_slot;
+			return $this->dimensions[$slot] = self::verified_slot($r, $r->scalar_union_slot->geometry);
 		}
 		if ($r->nullable_reserved_element) {
 			$this->record_type($r);
-			return $this->dimensions[$slot] = $this->geometry($r->fields['payload']);
+			$payload = $this->geometry($r->fields['payload']);
+			return $this->dimensions[$slot] = self::verified_slot($r, $payload->geometry);
 		}
 		// Copying inactive bytes is safe only when no payload operation
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
@@ -64,24 +65,45 @@ trait Llvm2_Composition
 			throw new \RuntimeException("Unsupported composed storage $slot");
 		}
 		$this->visiting[$slot] = true;
-		$bytes = $r->fields === [] ? 1 : 0;
-		$alignment = 1;
+		$product = new physical_layout_builder();
+		$composition = $r->physical?->composition;
+		$offsets = $composition?->offsets;
+		foreach ($composition?->completion ?? [] as $field => $offset) {
+			$flag = $r->owned_subobjects[$field] ?? throw new \LogicException("Missing completion word $slot.$field");
+			$offsets[$flag] = $offset;
+		}
+		if ($offsets !== null && count($offsets) !== count($r->fields)) throw new \LogicException("Physical field count mismatch: $slot");
 		foreach ($r->physical_fields() as $field => [$kind, $mode]) {
 			if ($mode !== lowered_layout::DIRECT_FIELD) {
 				$key = $r->buffer_slot($field);
 				if (!$key || !in_array($mode, [32, 64], true)) throw new \RuntimeException("Unsupported composed buffer $slot.$field");
-				$member = new lowered_slot_layout(compact_buffer::bytes($key), 8);
+				$member = new physical_geometry(compact_buffer::bytes($key), 8);
 			} elseif ($this->supports_slot($kind)) {
-				$member = $this->geometry($kind);
+				$member = $this->geometry($kind)->geometry;
 			} else throw new \RuntimeException("Unsupported composed field $slot.$field ($kind)");
-			$alignment = max($alignment, $member->alignment);
-			$bytes = (($bytes + $member->alignment - 1) & -$member->alignment) + $member->stride;
+			$offset = $product->append($member->stride, $member->alignment);
+			if ($offsets !== null && ($offsets[$field] ?? null) !== $offset) {
+				throw new \LogicException("Physical field offset mismatch: $slot.$field");
+			}
+			$selected = $composition->children[$field]->geometry ?? null;
+			if ($selected !== null && ($selected->size !== $member->size || $selected->alignment !== $member->alignment)) {
+				throw new \LogicException("Physical field geometry mismatch: $slot.$field");
+			}
 		}
-		$bytes = ($bytes + $alignment - 1) & -$alignment;
 		unset($this->visiting[$slot]);
-		if ($alignment > 8) throw new \RuntimeException("Unsupported composite alignment: $slot");
 		$this->record_type($r);
-		return $this->dimensions[$slot] = new lowered_slot_layout($bytes, $alignment);
+		return $this->dimensions[$slot] = self::verified_slot($r, $product->geometry());
+	}
+
+	/** Use selected geometry only after checking the actual LLVM field representation. */
+	private static function verified_slot(lowered_layout $record, physical_geometry $emitted): lowered_slot_layout
+	{
+		if ($emitted->alignment > 8) throw new \RuntimeException("Unsupported composite alignment: $record->name");
+		$selected = $record->physical?->geometry;
+		if ($selected !== null && ($selected->size !== $emitted->size || $selected->alignment !== $emitted->alignment)) {
+			throw new \LogicException("Physical slot geometry mismatch: $record->name");
+		}
+		return new lowered_slot_layout($selected ?? $emitted);
 	}
 
 	/** A statically bound operation can pass its constant directly. Leaf bodies ignore context. */

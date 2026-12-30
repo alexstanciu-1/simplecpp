@@ -9,8 +9,12 @@ namespace scpp\compiler;
 final class Physical_Storage
 {
 	/** PROPERTIES */
-	/** @var array<int,array{int,int}> Settled children within this query only. */
+	/** @var array<int,physical_type_description> Owns settled children within this query only. */
 	private array $records = [];
+	/** @var array<int,true> Active inline layout dependencies. */
+	private array $building = [];
+	/** A rejected nested owner must propagate its budget failure through enclosing products. */
+	private bool $oversized = false;
 	private bool $projection;
 
 	/** CONSTRUCTOR */
@@ -26,109 +30,174 @@ final class Physical_Storage
 	{
 		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
 		if (!$type->inline) return $header->size();
-		$layout = self::compact_nullable_text($type) ? [8, 8] : $this->element($type->element_type);
-		if (!$layout) return 0;
-		[$stride, $alignment] = $layout;
+		$layout = self::compact_nullable_text($type) ? new physical_geometry(8, 8) : $this->slot($type->element_type)?->geometry;
+		if (!$layout) return $this->oversized ? Generic_Capabilities::FRAME_BYTES + 1 : 0;
+		$stride = $layout->stride;
+		$alignment = $layout->alignment;
 		if ($stride > intdiv(Generic_Capabilities::FRAME_BYTES, $type->inline)) return Generic_Capabilities::FRAME_BYTES + 1;
 		return $header->layout($stride, $alignment, $type->inline)['size'];
 	}
 
-	/** A dense scalar retains its width. Record members use addressable words except for byte and enum storage.
-	 * @return array{int,int}|null Stride and alignment after binding.
-	 */
-	private function element(type_definition $type, bool $field = false): ?array
+	/** Select one physical representation without deriving any semantic permission. */
+	private function slot(type_definition $type, bool $field = false): ?physical_type_description
 	{
 		if ($type instanceof generic_parameter_type) return null;
-		if ($type instanceof sparse_buffer_type_definition) return [24, 8];
-		if (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) return [8, 8];
-		if ($type instanceof buffer_type_definition) {
-			$size = $this->owner_bytes($type);
-			return $size ? [$size, 8] : null;
-		}
 		if ($type instanceof record_type_definition) return $this->record($type);
-		if ($type instanceof nullable_record_type_definition) {
-			$layout = $this->record($type->payload_type);
-			if ($layout !== null && ($owner = nullable_record_type_definition::reserved_owner($type->payload_type)) !== null) {
-				return $layout === [$owner['size'], $owner['alignment']] ? $layout : null;
+		if ($type instanceof nullable_record_type_definition) return $this->optional_record($type);
+		if ($type instanceof sparse_buffer_type_definition) {
+			return new physical_type_description(physical_representation::buffer, new physical_geometry(24, 8));
+		}
+		if ($type instanceof buffer_type_definition)
+		{
+			$size = $this->owner_bytes($type);
+			if (!$size) return null;
+			if ($size > Generic_Capabilities::FRAME_BYTES) {
+				$this->oversized = true;
+				return null;
 			}
-			return $layout ? [8 + (($layout[0] + 7) & -8), 8] : null;
+			return new physical_type_description(physical_representation::buffer, new physical_geometry($size, 8));
+		}
+		if ($type instanceof enum_type_definition) {
+			$slot = self::enum_slot($type, $field);
+			return $slot === null ? null : $this->slot($slot);
+		}
+		if (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) {
+			return new physical_type_description(physical_representation::handle, new physical_geometry(8, 8));
 		}
 		$kind = $type instanceof native_snapshot_value ? $type->name : self::managed_kind($type);
-		if ($kind !== null) {
-			$profile = type_registry::NATIVE_STORAGE[$kind] ?? type_registry::BOXED_STORAGE[$kind];
+		if ($kind !== null)
+		{
+			$profile = type_registry::NATIVE_STORAGE[$kind] ?? type_registry::BOXED_STORAGE[$kind] ?? null;
+			if ($profile === null) return null;
+			$guard = $field ? self::guard_offset($kind) : 0;
 			$alignment = $profile['alignment'];
-			$guard = $field && self::guard_offset($kind) ? $alignment : 0;
-			return [$profile['size'] + $guard, $alignment];
+			$geometry = new physical_geometry($profile['size'] + ($guard ? $alignment : 0), $alignment);
+			return new physical_type_description(physical_representation::opaque, $geometry, guard_offset: $guard);
 		}
-		if ($type instanceof nullable_type_definition) {
-			$payload = $type->operand_payload();
-			if ($type === type_nullable_string::instance() && ($this->projection || Generic_Policy::projected_locals())) {
-				$geometry = nullable_type_definition::reserved_layout('nullable_string');
-				return $geometry === null ? null : [$geometry['size'], $geometry['alignment']];
-			}
-			if ($type instanceof published_collection_optional || $payload->scalar_kind() === value_kind::string) return [8, 8];
-			$width = $payload->integer_value_bits() === null ? 8 : self::integer_stride($payload);
-			return [2 * $width, $width];
+		if (($type instanceof record_owner_type) || ($type instanceof owned_callable_type)) {
+			return new physical_type_description(physical_representation::handle, new physical_geometry(8, 8));
 		}
+		if ($type instanceof nullable_type_definition) return $this->optional_leaf($type);
 		if ($type->scalar_kind() === value_kind::string) {
-			return [type_registry::STRING_PROVIDER['size'], type_registry::STRING_PROVIDER['alignment']];
+			$profile = type_registry::STRING_PROVIDER;
+			return new physical_type_description(physical_representation::opaque,
+				new physical_geometry($profile['size'], $profile['alignment']));
 		}
-		$width = match (true) {
-			$type instanceof enum_type_definition => self::integer_stride($field ? $type->storage() : $type->backing()),
-			$field => self::byte_member($type) ? 1 : 8,
-			$type->scalar_kind() === value_kind::boolean => 1,
-			$type->integer_value_bits() !== null => self::integer_stride($type),
-			default => 8,
-		};
-		return [$width, $width];
+		$encoding = null;
+		if ($type->integer_value_bits() !== null) {
+			$width = self::integer_stride($type);
+			$encoding = new physical_encoding(8 * $width, $type->integer_is_signed());
+			if ($field && !self::byte_member($type)) $width = 8;
+		}
+		elseif ($type->scalar_kind() === value_kind::boolean) $width = $field ? 8 : 1;
+		elseif ($type->scalar_kind() === value_kind::floating) $width = 8;
+		else return null;
+		return new physical_type_description(physical_representation::scalar, new physical_geometry($width, $width), $encoding);
 	}
 
-	/** Count the discriminant and unique payload positions, or align ordinary fields in declaration order.
-	 * @param array<string,int>|null $offsets
-	 * @return array{int,int}|null
-	 */
-	private function record(record_type_definition $type, ?array &$offsets = null): ?array
+	/** Published nullable text can reserve a byte inside the payload. Compact cells retain a handle. */
+	private function optional_leaf(nullable_type_definition $type): ?physical_type_description
+	{
+		if (($type === type_nullable_string::instance()) && ($this->projection || Generic_Policy::projected_locals())) {
+			$layout = nullable_type_definition::reserved_layout('nullable_string');
+			if ($layout === null) return null;
+			return new physical_type_description(physical_representation::tagged,
+				new physical_geometry($layout['size'], $layout['alignment']));
+		}
+		$payload = $type->operand_payload();
+		if (($type instanceof published_collection_optional) || ($payload->scalar_kind() === value_kind::string)) {
+			return new physical_type_description(physical_representation::handle, new physical_geometry(8, 8));
+		}
+		return new physical_type_description(physical_representation::tagged, self::split_scalar($payload));
+	}
+
+	/** A reserved owner reuses the whole payload. Other optional records have a leading presence word. */
+	private function optional_record(nullable_record_type_definition $type): ?physical_type_description
+	{
+		$payload = $this->record($type->payload_type);
+		if ($payload === null) return null;
+		$geometry = $payload->geometry;
+		$owner = nullable_record_type_definition::reserved_owner($type->payload_type);
+		if ($owner !== null) {
+			if (($geometry->size !== $owner['size']) || ($geometry->alignment !== $owner['alignment'])) return null;
+			$composition = new physical_composition(['payload'=>0], ['payload'=>$payload]);
+		}
+		else {
+			$layout = new physical_layout_builder();
+			$present = $layout->append(8, 8);
+			$offset = $layout->append($geometry->stride, $geometry->alignment);
+			$geometry = $layout->geometry();
+			$composition = new physical_composition(['present'=>$present, 'payload'=>$offset], ['payload'=>$payload]);
+		}
+		return new physical_type_description(physical_representation::tagged, $geometry, composition: $composition);
+	}
+
+	/** Cache settled products only within this layout query. Indirect storage ends inline recursion. */
+	private function record(record_type_definition $type): ?physical_type_description
 	{
 		$key = spl_object_id($type);
 		if (isset($this->records[$key])) return $this->records[$key];
+		if (isset($this->building[$key]) || !$type->layout_ready()) return null;
+		$this->building[$key] = true;
+		try {
+			$result = $this->compose($type);
+			if ($result !== null) $this->records[$key] = $result;
+			return $result;
+		}
+		finally {
+			unset($this->building[$key]);
+		}
+	}
+
+	/** Align ordinary members in declaration order. Completion words follow all ordinary fields. */
+	private function compose(record_type_definition $type): ?physical_type_description
+	{
 		$record = $type->declaration;
-		if ($record instanceof ast_payload_enum_declaration) {
-			$widths = ['case_tag' => 8];
-			foreach ($record->variants as $variant) {
-				foreach ($variant->payloads as $position => $payload) {
-					[$field, $kind] = self::variant($payload->type, $position);
-					$widths[$field] ??= $kind === 'string' ? type_registry::STRING_PROVIDER['size'] : 8;
-				}
+		if ($record instanceof ast_payload_enum_declaration) return $this->variants($record);
+		if ($record->is_restricted_union) {
+			$overlay = self::scalar_union_overlay($type);
+			if ($overlay === null) return null;
+			return new physical_type_description(physical_representation::tagged, new physical_geometry(...$overlay));
+		}
+		$layout = new physical_layout_builder();
+		$offsets = $children = $completion = [];
+		$track = Generic_Policy::projected_locals() && $type->tracks_struct_subobjects();
+		foreach ($record->fields as $field)
+		{
+			$member = $field->type_def();
+			$child = $this->slot($member, true);
+			if ($child === null) return null;
+			$name = $field->short_name;
+			$children[$name] = $child;
+			$offsets[$name] = $layout->append($child->geometry->stride, $child->geometry->alignment);
+			if ($track && ($member instanceof record_type_definition)
+				&& ($member->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+				$completion[$name] = 0;
 			}
-			return $this->records[$key] = [array_sum($widths), 8];
 		}
-		if (($overlay = self::scalar_union_overlay($type)) !== null) return $this->records[$key] = $overlay;
-		$alignment = 1;
-		// Match the addressable byte used by LLVM 2 for an empty record slot.
-		$bytes = $record->fields === [] ? 1 : 0;
-		$track_subobjects = Generic_Policy::projected_locals() && $type->tracks_struct_subobjects();
-		$completed = 0;
-		foreach ($record->fields as $field) {
-			$field_type = $field->type_def();
-			if ($track_subobjects && $field_type instanceof record_type_definition
-				&& ($field_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
-				++$completed;
-			}
-			$child = $this->element($field_type, true);
-			if (!$child) return null;
-			[$stride, $align] = $child;
-			$alignment = max($alignment, $align);
-			$bytes = ($bytes + $align - 1) & -$align;
-			if ($offsets !== null) $offsets[$field->short_name] = $bytes;
-			$bytes += $stride;
-			if ($bytes > Generic_Capabilities::FRAME_BYTES) break;
+		foreach ($completion as $name => $_) $completion[$name] = $layout->append(8, 8);
+		return new physical_type_description(physical_representation::product, $layout->geometry(),
+			composition: new physical_composition($offsets, $children, $completion));
+	}
+
+	/** Alternatives share a payload position only within the same physical family. */
+	private function variants(ast_payload_enum_declaration $record): physical_type_description
+	{
+		$layout = new physical_layout_builder();
+		$offsets = $children = [];
+		foreach (self::variant_fields($record) as $field => $kind)
+		{
+			$child = match ($kind) {
+				'string' => $this->slot(type_string::instance()),
+				'shared' => new physical_type_description(physical_representation::handle, new physical_geometry(8, 8)),
+				'f64' => $this->slot(type_float64::instance()),
+				'i64' => $this->slot(type_int64::instance()),
+			};
+			$children[$field] = $child;
+			$offsets[$field] = $layout->append($child->geometry->stride, $child->geometry->alignment);
 		}
-		// Completion words are appended by lowering after the ordinary field layout.
-		if ($completed) {
-			$alignment = max(8, $alignment);
-			$bytes = (($bytes + 7) & -8) + 8 * $completed;
-		}
-		return $this->records[$key] = [($bytes + $alignment - 1) & -$alignment, $alignment];
+		return new physical_type_description(physical_representation::tagged, $layout->geometry(),
+			composition: new physical_composition($offsets, $children));
 	}
 
 	/** STATIC METHODS */
@@ -140,66 +209,29 @@ final class Physical_Storage
 		return $slot->scalar_kind() === value_kind::string ? type_int64::instance() : $slot;
 	}
 
-	/**
-	 * Describe settled physical leaves. Aggregate layout and open parameters are separate queries.
-	 * A field's addressable width can exceed the logical width of its integer.
-	 */
+	/** Split scalar carriers reserve one payload-width slot for presence and one for the value. */
+	public static function split_scalar(type_definition $payload): physical_geometry
+	{
+		$width = $payload->integer_value_bits() === null ? 8 : self::integer_stride($payload);
+		return new physical_geometry(2 * $width, $width);
+	}
+
+	/** A query owns its recursion state and never retains a declaration across edits. */
 	public static function describe(type_definition $type, physical_position $position): ?physical_type_description
 	{
-		$field = $position === physical_position::field;
-		$guard = 0;
-		$integer = null;
-		if ($type instanceof enum_type_definition) {
-			$integer = self::enum_slot($type, $field);
-			if ($integer === null) return null;
-			$type = $integer;
-			$field = false;
-			$representation = physical_representation::scalar;
-		}
-		elseif (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) {
-			$representation = physical_representation::handle;
-		}
-		elseif (($kind = $type instanceof native_snapshot_value ? $type->name : self::managed_kind($type)) !== null) {
-			if (!isset(type_registry::NATIVE_STORAGE[$kind]) && !isset(type_registry::BOXED_STORAGE[$kind])) return null;
-			$representation = physical_representation::opaque;
-			if ($field) $guard = self::guard_offset($kind);
-		}
-		elseif ($type instanceof record_owner_type || $type instanceof owned_callable_type) {
-			$representation = physical_representation::handle;
-		}
-		elseif ($type instanceof nullable_type_definition)
-		{
-			$payload = $type->operand_payload();
-			if ($payload->scalar_kind() === value_kind::string) {
-				$representation = $type === type_nullable_string::instance() && Generic_Policy::projected_locals()
-					? physical_representation::tagged : physical_representation::handle;
-			}
-			elseif ($payload->scalar_kind() === value_kind::boolean || $payload->scalar_kind() === value_kind::floating
-				|| $payload->integer_value_bits() !== null) $representation = physical_representation::tagged;
-			else return null;
-		}
-		elseif ($type->scalar_kind() === value_kind::string) $representation = physical_representation::opaque;
-		elseif ($type->integer_value_bits() !== null) {
-			$integer = $type;
-			$representation = physical_representation::scalar;
-		}
-		elseif ($type->scalar_kind() === value_kind::boolean || $type->scalar_kind() === value_kind::floating) {
-			$representation = physical_representation::scalar;
-		}
-		else return null;
-
-		$layout = (new self())->element($type, $field);
-		if ($layout === null) return null;
-		[$size, $alignment] = $layout;
-		$encoding = $integer === null ? null : new physical_encoding(8 * self::integer_stride($integer), $integer->integer_is_signed());
-		return new physical_type_description($representation, new physical_geometry($size, $alignment), $encoding, $guard);
+		return (new self())->slot($type, $position === physical_position::field);
 	}
 
 	/** The inline intrinsic can use a retained cell without changing standalone nullable text. */
 	public static function compact_nullable_text(buffer_type_definition $type): bool
 	{
-		return Generic_Policy::projected_locals() && $type->inline > 0
-			&& $type->element_type === type_nullable_string::instance();
+		return self::compact_text_cell($type->element_type, $type->inline > 0);
+	}
+
+	/** The owner and its operations must agree on the projected inline encoding. */
+	public static function compact_text_cell(type_definition $element, bool $inline): bool
+	{
+		return $inline && Generic_Policy::projected_locals() && ($element === type_nullable_string::instance());
 	}
 
 	/** Scalar and inline signed-word record arms share a word-aligned payload after the tag.
@@ -219,11 +251,10 @@ final class Physical_Storage
 				|| $arm->polymorphic() || $arm->declaration->methods !== [] || !$arm->declaration->fields
 				|| !array_all($arm->declaration->fields, static fn(ast_instance_field $member): bool =>
 					in_array($member->type_def(), [type_int64::instance(), type_int16::instance()], true))) return null;
-			$offsets = [];
-			$layout = (new self())->record($arm, $offsets);
-			if ($layout === null || $layout[1] !== 8 || $layout[0] > Generic_Capabilities::FRAME_BYTES - 8) return null;
-			if (array_values($offsets) !== range(0, $layout[0] - 8, 8)) return null;
-			$bytes = max($bytes, $layout[0]);
+			$layout = (new self())->record($arm);
+			if (!$layout || ($layout->geometry->alignment !== 8) || ($layout->geometry->size > Generic_Capabilities::FRAME_BYTES - 8)) return null;
+			if (array_values($layout->composition->offsets) !== range(0, $layout->geometry->size - 8, 8)) return null;
+			$bytes = max($bytes, $layout->geometry->size);
 		}
 		return [8 + (($bytes + 7) & -8), 8];
 	}
@@ -238,20 +269,18 @@ final class Physical_Storage
 			$child = $field->type_def();
 			if (!$child instanceof buffer_type_definition || $child->inline || $child->wide) return null;
 		}
-		$offsets = [];
-		$layout = (new self())->record($type, $offsets);
-		if (!$layout || $layout[0] > Generic_Capabilities::FRAME_BYTES) return null;
-		$width = $layout[0];
-		return $offsets;
+		$layout = (new self())->record($type);
+		if (!$layout || ($layout->geometry->size > Generic_Capabilities::FRAME_BYTES)) return null;
+		$width = $layout->geometry->size;
+		return $layout->composition?->offsets;
 	}
 
 	/** @return array{size:int,alignment:int,offsets:array<string,int>}|null */
 	public static function projection_geometry(record_type_definition $type): ?array
 	{
-		$offsets = [];
-		$layout = (new self(projection: true))->record($type, $offsets);
-		if ($layout === null || $layout[0] > Generic_Capabilities::FRAME_BYTES) return null;
-		return ['size'=>$layout[0], 'alignment'=>$layout[1], 'offsets'=>$offsets];
+		$layout = (new self(projection: true))->record($type);
+		if (!$layout || ($layout->geometry->size > Generic_Capabilities::FRAME_BYTES)) return null;
+		return ['size'=>$layout->geometry->size, 'alignment'=>$layout->geometry->alignment, 'offsets'=>$layout->composition?->offsets ?? []];
 	}
 
 	public static function owner(buffer_type_definition $type): int
@@ -264,22 +293,23 @@ final class Physical_Storage
 	{
 		if (record_type_definition::struct_field_type($type) !== $type) return false;
 		$layout = new self();
-		$value = $layout->element($type);
-		return $value !== null && $value === $layout->element($type, true);
+		$value = $layout->slot($type)?->geometry;
+		$field = $layout->slot($type, true)?->geometry;
+		return $value && $field && ($value->stride === $field->stride) && ($value->alignment === $field->alignment);
 	}
 
 	/** Only a materialized snapshot must fit the shared temporary, never the pointee of a borrow. */
 	public static function fits_snapshot(type_definition $type, int $limit /** uint32 */ = Generic_Capabilities::SLOT_BYTES): bool
 	{
-		$layout = (new self())->element($type);
-		return $layout && $layout[0] <= $limit && $layout[1] <= 8;
+		$layout = self::describe($type, physical_position::value)?->geometry;
+		return $layout && ($layout->stride <= $limit) && ($layout->alignment <= 8);
 	}
 
 	/** Charge each independently aligned temporary against the shared activation budget. */
 	public static function fits_record(record_type_definition $type, int $count /** uint32 */): bool
 	{
-		$layout = (new self())->record($type);
-		return $layout && $layout[0] + $layout[1] - 1 <= intdiv(Generic_Capabilities::FRAME_BYTES, $count);
+		$layout = (new self())->record($type)?->geometry;
+		return $layout && ($layout->size + $layout->alignment - 1 <= intdiv(Generic_Capabilities::FRAME_BYTES, $count));
 	}
 
 	public static function byte_member(type_definition $type): bool
@@ -300,6 +330,26 @@ final class Physical_Storage
 	{
 		$profile = type_registry::NATIVE_STORAGE[$kind] ?? null;
 		return $profile && !$profile['inert_default'] ? $profile['size'] : 0;
+	}
+
+	/**
+	 * Preserve the published order of text, owner and word slots, followed by the discriminant.
+	 * @return array<string,string>
+	 */
+	public static function variant_fields(ast_payload_enum_declaration $record): array
+	{
+		$text = $owners = $fields = [];
+		foreach ($record->variants as $variant)
+		{
+			foreach ($variant->payloads as $position => $payload) {
+				[$field, $kind] = self::variant($payload->type, $position);
+				if ($kind === 'string') $text[$field] = $kind;
+				elseif ($kind === 'shared') $owners[$field] = $kind;
+				else $fields[$field] = $kind;
+			}
+		}
+		$fields['case_tag'] = 'i64';
+		return $text + $owners + $fields;
 	}
 
 	/** Variant payloads at the same position share storage within their physical family.

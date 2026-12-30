@@ -18,6 +18,8 @@ enum physical_representation
 	case handle;
 	case opaque;
 	case tagged;
+	case product;
+	case buffer;
 }
 
 /** Concrete byte extents for one slot and its repetition in a range. */
@@ -36,6 +38,51 @@ final class physical_geometry
 		$this->size = $size;
 		$this->alignment = $alignment;
 		$this->stride = ($size + $alignment - 1) & -$alignment;
+	}
+}
+
+/** Accumulate natural field offsets and the trailing padding of a physical product. */
+final class physical_layout_builder
+{
+	private int $bytes /** uint32 */ = 0;
+	private int $alignment /** uint32 */ = 1;
+
+	public function append(int $stride /** uint32 */, int $alignment /** uint32 */): int /** uint32 */
+	{
+		$start = ($this->bytes + $alignment - 1) & -$alignment;
+		$this->alignment = max($this->alignment, $alignment);
+		$this->bytes = $start + $stride;
+		return $start;
+	}
+
+	/** Empty records occupy one addressable byte. */
+	public function geometry(): physical_geometry
+	{
+		$size = max(1, ($this->bytes + $this->alignment - 1) & -$this->alignment);
+		return new physical_geometry($size, $this->alignment);
+	}
+}
+
+/** Ordered physical fields. Completion words follow the ordinary fields. */
+final class physical_composition
+{
+	/** @var array<string,int> Byte offsets by physical field name. */
+	public private(set) array $offsets;
+	/** @var array<string,physical_type_description> Shared ownership of settled children. */
+	public private(set) array $children;
+	/** @var array<string,int> Completion word offsets by field name. */
+	public private(set) array $completion;
+
+	/**
+	 * @param array<string,int> $offsets
+	 * @param array<string,physical_type_description> $children
+	 * @param array<string,int> $completion
+	 */
+	public function __construct(array $offsets, array $children, array $completion = [])
+	{
+		$this->offsets = $offsets;
+		$this->children = $children;
+		$this->completion = $completion;
 	}
 }
 
@@ -60,14 +107,17 @@ final class physical_type_description
 	public private(set) physical_geometry $geometry;
 	/** Owns the integer encoding when the slot carries an integer domain. */
 	public private(set) ?physical_encoding $encoding;
+	/** Owns the ordered member layout for a composed representation. */
+	public private(set) ?physical_composition $composition;
 	public private(set) int $guard_offset /** uint32 */;
 
 	public function __construct(physical_representation $representation, physical_geometry $geometry,
-		?physical_encoding $encoding, int $guard_offset /** uint32 */)
+		?physical_encoding $encoding = null, int $guard_offset /** uint32 */ = 0, ?physical_composition $composition = null)
 	{
 		$this->representation = $representation;
 		$this->geometry = $geometry;
 		$this->encoding = $encoding;
 		$this->guard_offset = $guard_offset;
+		$this->composition = $composition;
 	}
 }

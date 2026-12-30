@@ -21,21 +21,21 @@ final class lowered_element_layout extends lowered_slot_layout
 		$this->aggregate = str_starts_with($word, 'r_') || str_starts_with($word, 'ir_nullable_') || str_starts_with($word, Lowered_Declarations::OPTIONAL_RECORD_PREFIX);
 		$this->owner = self::owner_slot($word);
 		if ($this->aggregate || $this->owner) {
-			parent::__construct($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8);
+			parent::__construct(new physical_geometry($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8));
 			$this->copy = $word;
 			$this->native = null;
 			$this->low = $this->high = 0;
 			return;
 		}
 		if ($profile = self::native_profile($word)) {
-			parent::__construct($profile['size'], $profile['alignment']);
+			parent::__construct(new physical_geometry($profile['size'], $profile['alignment']));
 			$this->copy = $word;
 			$this->native = "scpp::$word";
 			$this->low = $this->high = 0;
 			return;
 		}
 		if (str_starts_with($word, 'compact_')) {
-			parent::__construct(compact_buffer::bytes(substr($word, 8)), 8);
+			parent::__construct(new physical_geometry(compact_buffer::bytes(substr($word, 8)), 8));
 			$this->copy = $word;
 			$this->native = null;
 			$this->low = $this->high = 0;
@@ -44,7 +44,7 @@ final class lowered_element_layout extends lowered_slot_layout
 		$collection = generic_collection_layout::tryFrom($word);
 		$this->native = $word === 'string' ? self::TEXT_TYPE : $collection?->cpp();
 		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
-		parent::__construct($bytes, $word === 'string' ? self::TEXT_ALIGNMENT : min(8, $bytes));
+		parent::__construct(new physical_geometry($bytes, $word === 'string' ? self::TEXT_ALIGNMENT : min(8, $bytes)));
 		$this->copy = $this->native ? $word : self::physical_copy($bytes);
 		// Full unsigned words are opaque Element slots outside the shared Integer domain.
 		[$this->low, $this->high] = $this->native || in_array($word, ['f64', 'u64'], true)
