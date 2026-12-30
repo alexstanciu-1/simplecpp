@@ -1,6 +1,6 @@
 namespace runtime_workers;
 
-// Keep each opaque slot large enough for both qualified Linux ABIs. A live slot stays at its original address.
+// Keep each opaque slot large enough for all qualified desktop ABIs. A live slot stays at its original address.
 data struct WorkerMutex {
     private int $word0;
     private int $word1;
@@ -8,6 +8,8 @@ data struct WorkerMutex {
     private int $word3;
     private int $word4;
     private int $word5;
+    private int $word6;
+    private int $word7;
 }
 data struct WorkerCondition {
     private int $word0;

@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/worker_host.php';
 
-/** Bind the closed authored worker host unit to compiler-owned Linux operations. */
+/** Bind the closed authored worker host unit to qualified host operations. */
 final class Llvm2_Worker_Binding
 {
 	public const string MODULE = 'runtime-worker-probe';
@@ -37,7 +37,7 @@ final class Llvm2_Worker_Binding
 		$mutex = self::worker_record('WorkerMutex');
 		$condition = self::worker_record('WorkerCondition');
 		$definitions = [
-			"$mutex = type { i64, i64, i64, i64, i64, i64 }",
+			"$mutex = type { i64, i64, i64, i64, i64, i64, i64, i64 }",
 			"$condition = type { i64, i64, i64, i64, i64, i64 }",
 			"$frame = type { $mutex, $condition, i64, i64, i64, i64 }",
 		];

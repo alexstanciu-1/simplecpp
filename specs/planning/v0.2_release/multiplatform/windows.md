@@ -408,3 +408,59 @@ long path errors, sharing conflicts, read failure versus EOF, buffered
 close failure and retry. Handle counts stayed steady over 32 iterations.
 The probe covers the private adapter and CRT calls. Full module publication
 and general stream modes remain separate work.
+
+## Windows lexical paths
+
+The [authored implementation](../../../../runtime_2/platform/windows/lexical.phs)
+uses ordinary slash or backslash separators and emits forward slashes.
+Drive-relative `D:leaf` has parent `D:`. A complete UNC share is a root.
+Its basename is empty and its parent preserves any terminating separator
+run. The parent of `//host/share/leaf` is `//host/share/`. An incomplete
+`//host` also stays intact. A run of three initial slashes remains a
+separator run. Explicit verbatim and device namespaces treat only backslash
+as a separator and retain their original spelling.
+
+Lexical operations have no failure channel. These checks preserve malformed
+UTF-8, embedded NUL, case and decomposed Unicode as literal bytes. Physical
+operations validate UTF-8 separately. The [fixture](../../../../runtime_2/qualification/platform/windows/lexical_check.phs)
+covers 30 pairs and the Windows platform flag.
+
+```bash
+bash runtime_2/qualification/platform/windows/replay_sdk.sh "$windows_stage" --lexical
+```
+
+The focused replay publishes the three exports, detaches the producing
+source, builds an ordinary archive consumer and runs the AMD64 PE with
+only System32 on PATH. It passed on Windows 11 build 26300 with the joined
+11adb93 worktree plus pending Windows archive path fixes. The earlier
+4a09fd0 stage rejected a Windows archive path during LLVM input validation.
+The same cases passed on Linux with the Windows sources selected explicitly.
+This isolates the authored behavior from public filesystem module selection.
+
+## Windows filesystem predicates and measurements
+
+The [status adapter](../../../../runtime_2/platform/windows/stamp.c) exports
+`scpp_windows_file_status` as `i32(ptr,i64,i32,ptr,ptr,ptr)`. Pass the
+UTF-8 span, no-follow flag and three disjoint writable slots for i32 kind,
+i64 whole Unix seconds and i64 byte size. Zero means success. On failure
+the Win32 code survives cleanup and all three outputs remain unchanged.
+The existing stamp ABI delegates to the following lookup.
+
+Use flag zero for target predicates and measurements. A successful lookup
+means the target exists. Kind 1 denotes a regular file, 2 a directory,
+3 a symbolic link and 0 another kind. The caller accepts size only for
+kind 1 and accepts mtime for any successful target. Use flag one for
+`is_link`. Only the final component opens as a reparse point. One handle
+provides both metadata fields and, for an inspected reparse point, the
+tag that distinguishes symbolic links from junctions.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/status_check.c)
+runs under probe.ps1 with the same SCPP_PROBE_STAMP_OBJECT override.
+Native Clang 22 and WSL Clang 18 objects passed on Windows 11 build 26300.
+Both observed a hard-linked regular file, pre-epoch mtime, a directory,
+and a live junction with an accessible child. After target removal the
+junction retained directory kind on entry inspection and following failed
+with ERROR_FILE_NOT_FOUND. Invalid paths, unsupported metadata on NUL
+and invalid output slots preserved prior values. Handle counts remained
+stable. CreateSymbolicLinkW reported ERROR_PRIVILEGE_NOT_HELD. File,
+directory and dangling symbolic-link cases remain conditional and unverified.

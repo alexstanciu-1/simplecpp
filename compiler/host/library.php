@@ -44,7 +44,7 @@ final class Library_Build
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
 			if ($sparse !== null) unset($remaining[Llvm2_Sparse_Provider::MODULE]);
 			foreach ($remaining as $name => $module) {
-				if (!$module->sources && !$module->artifacts && $module->manifest && dirname($module->manifest) === $catalog) {
+				if (!$module->sources && !$module->artifacts && $module->manifest && dirname($module->manifest) === realpath($catalog)) {
 					unset($remaining[$name]);
 				}
 			}

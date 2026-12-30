@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-if (PHP_OS_FAMILY !== 'Windows' || $argc !== 2 || !is_file($argv[1])) {
+if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || $argv[2] !== '--lexical')) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
 /** Keep all streams binary. A text pipeline would hide CRLF translation and NUL loss. */
-function invoke(array $command, int $status = 0): string
+function invoke(array $command, int $status = 0, ?string $diagnostic = null): string
 {
     $out = tmpfile();
     $err = tmpfile();
@@ -22,7 +22,9 @@ function invoke(array $command, int $status = 0): string
         if ($result !== $status || ($status === 0 && $stderr !== '')) {
             throw new RuntimeException(implode(' ', $command) . " exited $result\n$stdout\n$stderr");
         }
-        if ($status !== 0 && ($stdout !== '' || !(json_decode($stderr, true)['diagnostics'] ?? []))) {
+        if ($diagnostic !== null) {
+            check($stderr === $diagnostic, "Unexpected runtime diagnostic: $stderr");
+        } elseif ($status !== 0 && ($stdout !== '' || !(json_decode($stderr, true)['diagnostics'] ?? []))) {
             throw new RuntimeException("Missing compiler diagnostic: $stderr");
         }
         return $stdout;
@@ -83,6 +85,11 @@ try {
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
+    if ($argc === 3) {
+        require __DIR__ . '/lexical.php';
+        check_lexical($sdk, $root);
+        return;
+    }
     $targets = trim(invoke([...$scpp, 'targets']));
     $doctor = invoke([...$scpp, 'doctor', "--target=$target"]);
     check($targets === "$target $triple" && str_starts_with($doctor, $targets)
@@ -120,6 +127,44 @@ try {
         check(!file_exists("$app/build/$profile/hello app.exe") && !file_exists("$app/tests/build/$profile/tests.exe")
             && !file_exists("$app/.scpp/$profile/compiler") && !file_exists("$app/tests/.scpp/$profile/compiler")
             && file_get_contents("$app/build/$profile/keep") === 'foreign', "Incorrect $profile cleanup");
+    }
+    invoke([...$php, "$sdk/publish_filesystem.php"]);
+    mkdir('paths');
+    $lexical = file_get_contents(__DIR__ . '/lexical_check.phs');
+    file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));
+    file_put_contents('paths/module.json', json_encode(['name'=>'paths', 'general_api'=>true, 'sources'=>['main.phs'],
+        'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
+    foreach (['stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
+              'reader'=>['filesystem_read/main.phs'], 'writer'=>['filesystem_read/put.phs']] as $name => $sources) {
+        mkdir($name);
+        $files = array_map('basename', $sources);
+        $files[0] = 'main.phs';
+        foreach ($sources as $i => $file) check(copy(__DIR__ . "/../../$file", "$name/$files[$i]"), 'Cannot copy fixture');
+        file_put_contents("$name/module.json", json_encode(['name'=>$name, 'general_api'=>true,
+            'sources'=>$files, 'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
+    }
+    file_put_contents('before', 'old');
+    file_put_contents('after', '123456789');
+    invoke(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+        '[IO.File]::SetLastWriteTimeUtc("$PWD\before",[DateTimeOffset]::FromUnixTimeSeconds(-4).UtcDateTime);'
+        . '[IO.File]::SetLastWriteTimeUtc("$PWD\after",[DateTimeOffset]::FromUnixTimeSeconds(9).UtcDateTime)']);
+    foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'paths', ...$flags]) === '', 'Incorrect lexical paths');
+        foreach (['stamp', 'reader', 'writer'] as $name) {
+            $products[$name] = trim(invoke([...$scpp, 'build', $name, ...$flags]));
+        }
+        check(invoke([$products['stamp'], 'before', 'after']) === '1:9:9', 'Wrong selected stamp');
+        check(invoke([$products['stamp'], 'before', 'missing'], 1, "carrier_no_value\n") === '1:-4:3', 'Lost prior stamp');
+        $binary = str_repeat("A\0B\xff", 4000);
+        check(invoke([$products['writer'], 'payload', 'full']) === 'ok:16000|done|16000'
+            && file_get_contents('payload') === $binary, 'Wrong binary write');
+        check(invoke([$products['reader'], 'payload']) === "ok:16000:$binary|done|delivered", 'Wrong binary read');
+        check(invoke([$products['writer'], 'payload', 'nul']) === 'fs_put: path contains a NUL byte|done|-37'
+            && file_get_contents('payload') === $binary, 'NUL write damaged file');
+        check(invoke([$products['reader'], 'missing']) === 'error:keep:fs_get: cannot open file|done|keep', 'Lost prior text');
+        check(invoke([$products['writer'], 'payload', 'empty']) === 'ok:0|done|0'
+            && invoke([$products['reader'], 'payload']) === 'ok:0:|done|delivered', 'Empty truncate failed');
+        echo "$profile passed stamp, binary read/write, rollback and empty truncate\n";
     }
     echo "Windows SDK replay passed\n";
 } finally {

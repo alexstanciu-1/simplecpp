@@ -493,6 +493,28 @@ final class Llvm2_Target
 		return self::datetime_local() + ['tm_isdst_offset' => 32];
 	}
 
+	/** @return array{numeric_mask:int,free_result:string} Qualified POSIX numeric locale operations. */
+	public static function json_locale(): array
+	{
+		$target = Sdk_Target::descriptor();
+		$locale = $target['json_locale'] ?? null;
+		if ($locale === null && $target['object']['format'] === 'elf') {
+			return ['numeric_mask'=>2, 'free_result'=>'void'];
+		}
+		if ($locale !== ['numeric_mask'=>16, 'free_result'=>'i32']) {
+			throw new \RuntimeException('Incompatible SDK numeric locale ABI');
+		}
+		return $locale;
+	}
+
+	/** @return array<string,mixed> Exact layouts from the installed Core catalog. */
+	private static function core_services(): array
+	{
+		static $core;
+		if (!isset(Sdk_Target::descriptor()['services']['core'])) return [];
+		return $core ??= Sdk_Target::service('core', self::facts());
+	}
+
 	/** Verify the opaque pthread objects and fixed POSIX entry points used by the private bridge.
 	 * @return array{thread_bytes:int,thread_alignment:int,mutex_bytes:int,mutex_alignment:int,condition_bytes:int,condition_alignment:int,online_processors:int}
 	 */
@@ -516,14 +538,21 @@ final class Llvm2_Target
 			'worker_condition_wake_all' => ['pthread_cond_broadcast', 'i32', ['ptr']],
 			'process_current_sysconf' => ['sysconf', 'i64', ['i32']],
 		];
+		$core = self::core_services();
+		$thread = $facts['external']['worker_thread_join'][2][0] ?? null;
+		if ($core && in_array($thread, ['ptr', 'i64'], true)) $expected['worker_thread_join'][2][0] = $thread;
+		$online = $core['worker_host']['online_processors'] ?? 84;
+		$unavailable = $core['worker_startup_status']['resource_unavailable'] ?? 11;
 		$mutex = Sdk_Target::descriptor()['workers']['mutex_bytes'] ?? null;
-		if (!in_array($mutex, [40, 48], true) || $layout !== [
+		if (!is_int($online) || !is_int($unavailable) || $unavailable <= 1
+			|| !in_array($mutex, $core ? [40, 48, 64] : [40, 48], true) || $layout !== [
 			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => $mutex, 'mutex_alignment' => 8,
-			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => 84,
-		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>11, 'operation_not_permitted'=>1]) {
+			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => $online,
+		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>$unavailable, 'operation_not_permitted'=>1]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 worker storage');
 		}
 		foreach ($expected as $role => $binding) {
+			if ($core && isset($facts['external'][$role][0])) $binding[0] = $facts['external'][$role][0];
 			if (($facts['external'][$role] ?? null) !== $binding) {
 				throw new \RuntimeException("Incompatible private Runtime 2 worker binding: $role");
 			}
@@ -538,11 +567,15 @@ final class Llvm2_Target
 	{
 		$facts = self::facts();
 		$clock = $facts['datetime_clock'] ?? null;
-		if ($clock !== [
-			'realtime' => 0, 'monotonic' => 1, 'timespec_bytes' => 16, 'timespec_alignment' => 8,
+		$core = self::core_services();
+		$monotonic = $core['datetime_clock']['monotonic'] ?? 1;
+		$now = $core ? $facts['external']['datetime_clock_gettime'][0] : 'clock_gettime';
+		$sleep = $core ? $facts['external']['datetime_clock_nanosleep'][0] : 'clock_nanosleep';
+		if (!is_int($monotonic) || $monotonic === 0 || $clock !== [
+			'realtime' => 0, 'monotonic' => $monotonic, 'timespec_bytes' => 16, 'timespec_alignment' => 8,
 			'seconds_offset' => 0, 'nanos_offset' => 8, 'interrupted' => 4,
-		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== ['clock_gettime', 'i32', ['i32', 'ptr']]
-			|| ($facts['external']['datetime_clock_nanosleep'] ?? null) !== ['clock_nanosleep', 'i32', ['i32', 'i32', 'ptr', 'ptr']]) {
+		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== [$now, 'i32', ['i32', 'ptr']]
+			|| ($facts['external']['datetime_clock_nanosleep'] ?? null) !== [$sleep, 'i32', ['i32', 'i32', 'ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 host clock layout');
 		}
 		return $clock;

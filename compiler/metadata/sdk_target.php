@@ -34,6 +34,20 @@ final class Sdk_Target
 			}) {
 			throw new \RuntimeException('Invalid SDK target descriptor');
 		}
+		$filesystem = $row['services']['filesystem'] ?? [];
+		if (isset($filesystem['exports']) || isset($filesystem['stamp'])) {
+			$stamp = $filesystem['stamp'] ?? null;
+			$open = $filesystem['open'] ?? null;
+			if (($filesystem['exports'] ?? null) !== [
+				'fs_basename', 'fs_dirname', 'fs_is_windows', 'fs_get', 'file_get_contents', 'fs_put', 'file_put_contents', 'fs_file_stamp',
+			]
+				|| !is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
+				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($stamp)
+				|| !is_string($stamp[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_stamp$/D', $stamp[0])
+				|| $stamp !== [$stamp[0], 'i32', ['ptr', 'i64', 'ptr', 'ptr']]) {
+				throw new \RuntimeException('Invalid SDK filesystem stamp binding');
+			}
+		}
 		return $descriptor = $row;
 	}
 
@@ -71,7 +85,7 @@ final class Sdk_Target
 	/**
 	 * Read a versioned service row from the installed SDK.
 	 * @param array<string,mixed> $facts
-	 * @return array<string,array<string,int>>
+	 * @return array<string,mixed>
 	 */
 	public static function service(string $name, array $facts /** array<string,mixed> */): array
 	{
@@ -89,6 +103,21 @@ final class Sdk_Target
 		$row = $catalog['targets'][$facts['triple']] ?? null;
 		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
 			throw new \RuntimeException("Unsupported SDK service target for $name");
+		}
+		if ($name === 'core') {
+			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
+				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {
+				throw new \RuntimeException('Incompatible SDK Core selection');
+			}
+			foreach ($row['external'] as $role => $binding) {
+				if (($facts['external'][$role] ?? null) !== $binding || !self::identifier($binding[0] ?? null)) {
+					throw new \RuntimeException("Incompatible SDK Core binding for $role");
+				}
+			}
+			unset($row['services'], $row['workers'], $row['external']);
+			if (!isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
+				throw new \RuntimeException('Incomplete SDK Core layout');
+			}
 		}
 		foreach ($row as $operation => $fields) {
 			if (!array_key_exists($operation, $facts) && in_array($operation, $binding['supplemental'], true)) continue;
@@ -127,7 +156,15 @@ final class Sdk_Target
 	public static function driver_flags(bool $headers = false): array
 	{
 		$target = self::descriptor();
-		if ($target['object']['format'] === 'macho') return ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
+		if ($target['object']['format'] === 'macho') {
+			$flags = ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
+			if ($headers) {
+				$sdk = trim((string)shell_exec('/usr/bin/xcrun --sdk macosx --show-sdk-path'));
+				if (!$sdk || !is_file("$sdk/SDKSettings.json")) throw new \RuntimeException('Missing macOS SDK');
+				array_push($flags, '-isysroot', $sdk, '--sysroot=' . $sdk);
+			}
+			return $flags;
+		}
 		$flags = ['-march=' . $target['cpu']];
 		if (self::native()) return $flags;
 		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');

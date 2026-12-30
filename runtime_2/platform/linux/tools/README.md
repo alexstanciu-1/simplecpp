@@ -3,7 +3,7 @@
 This private qualification builds native Ubuntu 24.04 host tools for the machine
 running the producer, either x86-64 or ARM64. It does not publish binaries.
 Use a fresh discardable SDK stage. The following command installs a shell
-launcher at `scpp`, retains the existing PHP entry point as `scpp.php`, and
+launcher at `scpp` and `scpp-selector`, preserves the selector PHP entry, and
 creates `host-tools/` beside it.
 
 ```sh
@@ -22,6 +22,27 @@ Package copyright files and referenced common license texts live in `notices/`.
 Checksums provide a local integrity check. Package versions are not locked and
 the inventory does not establish redistribution permission or source availability.
 
+## Package and relocate Core
+
+Run `bash runtime_2/platform/linux/tools/package.sh /tmp/linux-package` with
+a new output path. A second argument optionally selects a separate source
+checkout. This runs the ordinary boxed SDK installer with cooperative async
+and threaded workers, normalizes packaged data permissions for other users,
+and emits the compressed SDK, checksums, manifest and prerequisite list.
+Use the archive only on trusted local systems pending distribution review.
+
+```sh
+cd /tmp/linux-package
+sha256sum --check SHA256SUMS
+tar -xzf scpp-*-core.tar.gz
+(cd scpp/host-tools && sha256sum --check SHA256SUMS)
+env -i PATH= ./scpp/scpp doctor
+```
+
+Source packages and licenses are identified inside each bundle. Neither these
+checksums nor the launcher manifest check establishes external trust. Verify
+the package origin separately before use.
+
 ## Consumer requirements
 
 Install the native Ubuntu packages listed in `host-tools/packages.txt` before
@@ -39,8 +60,13 @@ read-only mount with a space in its path. A fresh Ubuntu container runs without
 network access, privileges or incoming tool paths. It builds and tests Debug
 and Release starters and publishes a library. Only text evidence leaves CI.
 
-This trial stages text and compiler metadata. It does not include C/C++ SDK
-headers from Clang, foreign sysroots, Wide development packages, optional PHP
-modules or the retained service. The wrapper prepends private binaries to PATH
-for the whole command, including child programs. Production integration still
-needs scoped tool resolution and a review of licenses and source obligations.
+The Core test exercises the existing multi-file filesystem application and both
+worker wait strategies. The launcher leaves the caller's environment intact.
+Private tool lookup is scoped to compilation and SDK inspection. Tests verify
+absent, empty and custom PATH values across application, test, standalone and
+failed-build paths. A colon in the installation path is unsupported.
+
+Foreign sysroots, Wide development packages, Clang C/C++ resource headers,
+optional PHP modules and the retained service remain outside this package
+qualification. Release work includes locking producer versions and reviewing
+licenses and corresponding source obligations.

@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: c49b28ecf1de0935187eeba49ef406e3f3a217be
+          ref: 269caead5efdbfb275ddfc49d1ad002018f7aaac
           path: publisher
           persist-credentials: false
       - name: Install producer tools
@@ -45,6 +45,7 @@ jobs:
           path: |
             ${{ runner.temp }}/host/evidence/manifest.json
             ${{ runner.temp }}/host/evidence/SHA256SUMS
+            ${{ runner.temp }}/host/evidence/tool-checksums.txt
             ${{ runner.temp }}/host/evidence/packages.txt
             ${{ runner.temp }}/host/evidence/publisher.txt
             ${{ runner.temp }}/host/evidence/replay.txt
