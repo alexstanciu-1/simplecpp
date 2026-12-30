@@ -75,7 +75,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 - [ ] Qualify retained frontend private artifacts without weakening SDK isolation. Resolve or explicitly restrict both mysqli variadic packs.
 - [ ] Classify raw native sources, model exports and the C++-only legacy `program` command.
 - [ ] Complete [Simple C++ selector catalog publication and consumers](runtime_2_alpha_joined_review.md#alpha-selector-compatibility-decision). The preview native C++ caller API and generated consumer header are an approved Alpha compatibility change.
-- [ ] Record provider and backend switch commits, independent rollback tests and proof of no silent fallback.
+- [x] [Runtime 2 and LLVM 2 default switches](runtime_2_default_switch_qualification.md) record both commits, independent rollback, checked missing-SDK behavior and fresh Core and Wide qualification.
 - [ ] Confirm the release package omits the C++ application emitter while keeping native runtime support.
 - [ ] Approve measured budgets including qualification time, managed record traversal and ordered hash complexity.
 
