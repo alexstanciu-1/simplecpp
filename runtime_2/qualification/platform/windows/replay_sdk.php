@@ -82,7 +82,7 @@ try {
     $receipt = json_decode(file_get_contents("$sdk/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
     check($receipt['id'] === $target && $receipt['cpu'] === 'x86-64-v2' && $receipt['triple'] === $triple,
         'Expected a Windows x86-64-v2 stage');
-    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--cooperative-async"]);
+    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
     if ($argc === 3) {
@@ -90,6 +90,19 @@ try {
         check_lexical($sdk, $root);
         return;
     }
+    foreach (['sparse_cursor', 'query', 'form', 'json', 'json_structural', 'fields'] as $module) {
+        invoke([...$php, "$sdk/publish_$module.php"]);
+        echo "$module published\n";
+    }
+    mkdir('decimal');
+    file_put_contents('decimal/module.json', '{"name":"decimal","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["json"]}}}');
+    file_put_contents('decimal/main.phs', <<<'PHS'
+$value dynamic = null;
+take($value,$error,$ok) = json_decode("[1.25,-2.5e1]");
+if (!$ok) return 1;
+echo json_encode($value);
+return 0;
+PHS);
     invoke([...$php, "$sdk/publish_cooperative.php", '--activate']);
     invoke([...$php, "$sdk/publish_worker_probe.php", '--activate']);
     mkdir('timers');
@@ -101,6 +114,7 @@ try {
         'Cannot stage worker case');
     file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'decimal', ...$flags]) === '[1.25,-25]', 'Decimal round trip failed');
         $timer = trim(invoke([...$scpp, 'build', 'timers', ...$flags]));
         check(invoke([$timer, 'short']) === 'OIJMP2', "Wrong $profile timer order");
         $worker = trim(invoke([...$scpp, 'build', 'workers', ...$flags]));

@@ -493,18 +493,33 @@ final class Llvm2_Target
 		return self::datetime_local() + ['tm_isdst_offset' => 32];
 	}
 
-	/** @return array{numeric_mask:int,free_result:string} Qualified POSIX numeric locale operations. */
+	/** Private locale creation takes a category or a mask and optional base locale.
+	 * @return array{numeric_mask:int,free_result:string,external:array<string,array{string,string,list<string>}>}
+	 */
 	public static function json_locale(): array
 	{
 		$target = Sdk_Target::descriptor();
+		$invalid = new \RuntimeException('Incompatible SDK numeric locale ABI');
+		if (isset($target['services']['json_locale'])) {
+			$row = Sdk_Target::service('json_locale', self::facts())['json_locale'];
+			$external = $row['external'] ?? [];
+			if (($row['locale_bytes'] ?? null) !== 8 || ($row['numeric_category'] ?? null) !== 4
+				|| $external !== [
+					'json_locale_create'=>['_create_locale', 'ptr', ['i32', 'ptr']],
+					'json_locale_free'=>['_free_locale', 'void', ['ptr']],
+					'json_strtod_l'=>['_strtod_l', 'double', ['ptr', 'ptr', 'ptr']],
+				]) throw $invalid;
+			return ['numeric_mask'=>$row['numeric_category'], 'free_result'=>'void', 'external'=>$external];
+		}
 		$locale = $target['json_locale'] ?? null;
 		if ($locale === null && $target['object']['format'] === 'elf') {
-			return ['numeric_mask'=>2, 'free_result'=>'void'];
-		}
-		if ($locale !== ['numeric_mask'=>16, 'free_result'=>'i32']) {
-			throw new \RuntimeException('Incompatible SDK numeric locale ABI');
-		}
-		return $locale;
+			$locale = ['numeric_mask'=>2, 'free_result'=>'void'];
+		} elseif ($locale !== ['numeric_mask'=>16, 'free_result'=>'i32']) throw $invalid;
+		return $locale + ['external'=>[
+			'json_locale_create'=>['newlocale', 'ptr', ['i32', 'ptr', 'ptr']],
+			'json_locale_free'=>['freelocale', $locale['free_result'], ['ptr']],
+			'json_strtod_l'=>['strtod_l', 'double', ['ptr', 'ptr', 'ptr']],
+		]];
 	}
 
 	/** @return array<string,mixed> Exact layouts from the installed Core catalog. */

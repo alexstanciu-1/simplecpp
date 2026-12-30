@@ -105,6 +105,7 @@ final class Sdk_Target
 		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
 			throw new \RuntimeException("Unsupported SDK service target for $name");
 		}
+		if ($name === 'json_locale') $row = ['json_locale'=>$row];
 		if ($name === 'core') {
 			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
 				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {

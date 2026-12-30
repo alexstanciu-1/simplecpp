@@ -60,6 +60,11 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['adapter_objects'] = ['clock.o' => hash_file('sha256', "$metadata/clock.o")];
     }
     if ($descriptor['object']['format'] === 'coff') {
+        $file = 'windows/json_locale.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage decimal ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts['json_locale'] = $catalog['targets'][$descriptor['triple']];
+        Sdk_Target::service('json_locale', $facts);
         $facts['native_integers']['long'] = $facts['native_integers']['int'];
         $facts['fixed_integers']['int64']['native_name'] = 'long long';
         $facts['fixed_integers']['uint64']['native_name'] = 'unsigned long long';
