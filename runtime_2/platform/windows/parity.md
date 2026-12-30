@@ -75,3 +75,51 @@ MySQLi sentinels, process callbacks, duplex channels and the installed
 fragment worker. Release also covered regex callback order, MySQLi batches
 and inert FastCGI handles. The [combined replay](../../qualification/wide_selection/check.py)
 and [consumer replay](consumer.md) cover simultaneous module selection.
+
+## Independent selection follow-up
+
+The Windows 11 follow-up used a fresh private Wide pack from the same
+source stage. The targeted checks above and the follow-up together covered
+all 28 independent case labels in Debug and Release. This is cumulative
+evidence from focused runs. The Win32 UI case exercises real windows in
+place of the GTK-specific headless denial. The file URL, filesystem and
+child process substitutions described above remain in effect.
+
+| Module | Independent labels |
+| --- | --- |
+| numeric, datetime, filesystem, json | numbers, clock, files, json |
+| io | stream, csv |
+| regex | regex, rows, overloads, cells, keyed, outputs, nested, named, flagged, callback_order |
+| process | process, callbacks, channel, fragments |
+| curl | curl, headers |
+| mysqli | batch, statement, sentinels |
+| ui, fcgi, webview | ui, fcgi, webview |
+
+The first flagged-capture replay exposed a Windows harness error. Python
+decoded UTF-8 through the host code page, changing the byte offset of the
+Greek and accented input. The Windows driver now selects UTF-8 before
+loading the shared cases and writes the source bytes without newline
+conversion. A direct comparison confirmed unchanged bytes for this fixture.
+Both modes passed the original offset assertions.
+
+[selection.py](../../qualification/platform/windows/selection.py) checks each
+isolated build's LLVM manifest and selected provider generations. It
+expects only the requested Wide module, the default packages and permitted
+datetime or JSON companions. Numeric has no standalone archive. Each
+selected archive must match the installed interface and its SHA-256 name.
+The checker also requires the exact import services, permits the pinned
+adjacent Connector/C DLL only for mysqli and rejects unrelated DLLs,
+external provider markers and application native sources. Each of the
+twelve providers was checked with these rules in at least one mode.
+
+The [isolation replay](../../qualification/platform/windows/provider_isolation.py)
+uses a temporary copy of the pack. Without regex selected the caller
+received an unknown-function diagnostic. Removing the selected PCRE2
+archive caused a checked build failure, preserved the existing executable
+and allowed an unrelated filesystem build. Corrupt bytes were rejected.
+Restoring the original archive allowed the regex application to run again.
+
+```powershell
+python.exe -B runtime_2/qualification/platform/windows/provider_isolation.py $sdk
+python.exe -B $check $sdk C:\trial\captures regex.named regex.flagged regex.callback_order --release
+```

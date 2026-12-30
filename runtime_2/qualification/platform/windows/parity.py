@@ -5,12 +5,14 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import time
 import uuid
 
 from fcgi_client import exchange
 from process import run
+from selection import inspect
 
 
 HERE = Path(__file__).resolve().parent
@@ -103,10 +105,11 @@ def independent(sdk, folder, module, name, mode, flags):
     app.mkdir()
     files['main.phs'] = source
     for filename, text in files.items():
-        (app / filename).write_text(text, encoding='utf-8')
+        (app / filename).write_bytes(text.encode('utf-8'))
     (app / 'module.json').write_text(json.dumps(dict(name='app', entry='main.phs', general_api=True,
         sources=list(files), dependencies={'runtime': {'modules': [module]}})))
     product = Path(os.fsdecode(run([sdk / 'scpp.cmd', 'build', app, *flags], folder)))
+    inspect(sdk, app, mode, product, module)
     if expected is None:
         from module_services import check_curl
         check_curl(product, folder, mode)
@@ -137,6 +140,7 @@ def replay(sdk, work, services, mode, database):
         app = folder / 'app'
         prepare(service, app, folder, pipe)
         product = Path(os.fsdecode(run([sdk / 'scpp.cmd', 'build', app, *flags], folder)))
+        inspect(sdk, app, mode, product, service)
         if service == 'curl':
             check_curl(product, folder, mode)
         elif service == 'fcgi':
@@ -153,6 +157,10 @@ def replay(sdk, work, services, mode, database):
 if __name__ == '__main__':
     if sys.platform != 'win32' or not __debug__:
         raise RuntimeError('Expected native Python with assertions')
+    # Shared preview loaders read UTF-8 sources with Python's default encoding.
+    # Preserve the source byte offsets on Windows with a legacy ANSI code page.
+    if not sys.flags.utf8_mode:
+        sys.exit(subprocess.call([sys.executable, '-B', '-X', 'utf8', *sys.argv]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', type=Path)
     parser.add_argument('work', type=Path)
