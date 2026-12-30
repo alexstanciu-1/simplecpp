@@ -31,6 +31,28 @@ Windows 10 execution as a gate in earlier checkpoints. Continue the SDK
 import checks and qualify native Windows 11 Core and Wide. No Windows 10
 VM or self-hosted runner is required for the merge review.
 
+## Recovery after frozen qualification
+
+Use the [current disposition](qualification.md#review-disposition) before
+reading the historical checkpoints below. The joined suite at eb2d46ed
+passed all 30 hosted jobs, the aggregate validator, the dev002 default
+suite and all 19 installed support rows. Native Windows 11 and WSL2
+passed at that SDK revision. Keep the 606934df iOS minimum harness fix,
+the 353d9445 Mac consumer checks and the f442954c Windows replay wrapper
+when preparing the review. The SDK branch alone predates these checks.
+
+The original hosted Mac package and temporary Windows trials were
+disposable. Do not expect to recover private binaries from GitHub text
+receipts. Once a private handoff and independent machines are available,
+produce fresh specimens at the frozen SDK revision and retain their new
+hashes, source identities and external input versions. Use the same
+verified specimen on each corresponding consumer. Follow the
+[Mac consumer procedure](../../../../runtime_2/platform/apple/tools/README.md#offline-mac-consumer)
+and [Windows guest procedure](../../../../runtime_2/platform/windows/consumer.md#validate-a-prepared-offline-guest).
+Record separate producer and consumer evidence. No transfer or publication
+has been approved. The [Linux source inventory](linux_sources.md#frozen-eb2d46ed-source-retention)
+covers the frozen package inputs only.
+
 ## Initial checkpoint
 
 MP-01 is open. The local Windows host reports Windows 11 Pro build 26300.

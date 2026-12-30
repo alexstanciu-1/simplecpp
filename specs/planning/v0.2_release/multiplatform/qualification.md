@@ -13,8 +13,9 @@ labels and required steps against the latest job list.
 
 Hold the merge. The hosted matrix, dev002 support and regression suites,
 WSL2 trials, native Windows replay and supplemental iOS 18.0 test
-passed. Retain the qualification changes through 606934df alongside the
-frozen SDK. Two gates remain.
+passed. Retain the supplemental checks described in the
+[recovery handoff](handoff.md#recovery-after-frozen-qualification)
+alongside the frozen SDK. Two gates remain.
 
 1. Run the SDKs on independent clean Windows 11 and Apple Silicon
    consumers after arranging eligible hosts and approved private transfer.
@@ -110,6 +111,23 @@ passed. The Invoice provider took 19.81 seconds initially, 5.62 unchanged,
 6.35 edited and 5.03 restored in this run. The offline trial masked
 Homebrew and outgoing IP connections on the producer. A separate clean
 consumer remains open.
+
+## Supplemental Mac standalone replay
+
+[The 353d9445 run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52826627906/job/163525531677)
+used macOS 15.8.3 and Xcode 16.4. The consumer matched the producer's SDK
+archive SHA-256 `8dd4d9fc53d85e8a45483f0cbb4522d29677cf7ed75c27073f05cc9c2978dd3c`.
+This was a fresh archive with its own revision and digest. After moving
+the SDK, project and original home, both detached Wide executables ran
+successfully with their adjacent libraries. Both dependency listings
+showed FastCGI and MariaDB through `@rpath` and system WebKit, with no
+direct PHP, LLVM, C++ runtime or Homebrew references. The 31 independent
+clients per mode passed again. The package recorded no missing notices.
+
+The text receipt ZIP matched GitHub SHA-256
+`1f32e71e12b31be566e85255dac0a84f5ed99378c1b621ac1ae3105b60012ad2`.
+The consuming workspace and the producer shared the same machine.
+Repeat the procedure on a separate clean Mac with a private specimen.
 
 ## Supplemental iOS minimum
 

@@ -164,3 +164,4 @@ macos-arm64	native	staged Core and Wide	passed on macOS 15.8.3	eb2d46ed CI 52793
 macos-arm64	ios-arm64-simulator	WebView lifecycle	passed on 18.x, minimum tracked separately	eb2d46ed CI 52793520594
 macos-arm64	ios-arm64-device	device link	passed, no physical execution claim	eb2d46ed CI 52793520594
 macos-arm64	ios-arm64-simulator	iOS 18.0 observed minimum	22A3351 WebView transitions, rollback, retry and cleanup passed	eb2d46ed SDK with 606934df harness CI 52818603998 attempt 3
+macos-arm64	native	supplemental offline consumer	detached Debug and Release Wide passed on producer, 62 clients passed	353d9445 CI 52826627906
