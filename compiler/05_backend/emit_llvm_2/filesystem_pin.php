@@ -19,6 +19,10 @@ trait Llvm2_Filesystem_Pin
 		if ($step->result?->type !== 'i64') throw new \LogicException('Expected a file lock host result');
 		$out = self::operand($step->result);
 		$layout = Llvm2_Target::filesystem_lock();
+		if ($role === 'would_block') {
+			$code = $layout['would_block'] ?? 11;
+			return "  store i64 $code, ptr $out\n";
+		}
 		if (in_array($role, ['open_base', 'open_no_follow', 'open_readwrite', 'open_create'], true)) {
 			$flag = $role === 'open_base' ? $layout['open_close_on_exec'] | $layout['open_nonblocking'] : $layout[$role];
 			return "  store i64 $flag, ptr $out\n";
