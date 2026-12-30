@@ -2,15 +2,15 @@ name: iOS 18.0 minimum Simulator
 on:
   workflow_dispatch:
   push:
-    branches: [codex/v02-mp-ios18-check]
+    branches: [codex/v02-mp-ios18-check, codex/v02-mp-ios18-tahoe]
 permissions:
   contents: read
 jobs:
   minimum:
-    runs-on: macos-15
+    runs-on: ${{ github.ref_name == 'codex/v02-mp-ios18-tahoe' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      DEVELOPER_DIR: ${{ github.ref_name == 'codex/v02-mp-ios18-tahoe' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_16.4.app/Contents/Developer' }}
       SCPP_PHP_EXECUTABLE: php
       SCPP_IOS_REQUIRE_MINIMUM: '1'
     steps:
@@ -31,6 +31,9 @@ jobs:
           test "$(uname -m)" = arm64
           mobile=runtime_2/qualification/mobile
           python3 -B "$mobile/iphone/check_simulator.py"
+          if ! brew list --versions llvm@18 >/dev/null; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install --force-bottle llvm@18
+          fi
           llvm="$(brew --prefix llvm@18)/bin"
           export SCPP_MOBILE_CLANG="$llvm/clang" SCPP_MOBILE_AR="$llvm/llvm-ar"
           {
