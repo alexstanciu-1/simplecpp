@@ -91,7 +91,12 @@ IR;
 	private function datetime_mktime_helper(): void
 	{
 		$layout = Llvm2_Target::datetime_mktime();
-		$this->globals['mktime'] = "declare i64 @mktime(ptr)\n";
+		if (isset(Llvm2_Target::facts()['external']['datetime_mktime'])) {
+			$mktime = $this->external('datetime_mktime');
+		} else {
+			$this->globals['mktime'] = "declare i64 @mktime(ptr)\n";
+			$mktime = 'i64 @mktime';
+		}
 		$parameters = [];
 		$store = $load = '';
 		foreach ($layout['tm_offsets'] as $name => $offset) {
@@ -114,7 +119,7 @@ entry:
   store $geometry zeroinitializer, ptr %calendar, align $alignment
   %daylight = getelementptr inbounds i8, ptr %calendar, i64 {$layout['tm_isdst_offset']}
   store i32 -1, ptr %daylight, align 4
-{$store}  %epoch = call i64 @mktime(ptr %calendar)
+{$store}  %epoch = call $mktime(ptr %calendar)
   %ambiguous = icmp eq i64 %epoch, -1
   br i1 %ambiguous, label %normalized, label %done
 normalized:
