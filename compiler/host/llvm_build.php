@@ -72,9 +72,14 @@ final class Llvm_Build
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
 				$text_index = count($libraries) - 1;
 				$group = $config->link_group($libraries);
-				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => $_) {
+				$frameworks = [];
+				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service]) {
 					if (!isset($manifest[$marker])) continue;
 					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 system companion link selection');
+					if (isset(Llvm2_Target::facts()['framework_plans'][$service])) {
+						$frameworks[$service] = true;
+						continue;
+					}
 					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
 					if (Sdk_Target::descriptor()['object']['format'] !== 'elf' && in_array($companion, $libraries, true)) continue;
 					$libraries[] = $companion;
@@ -83,6 +88,11 @@ final class Llvm_Build
 						continue;
 					}
 					array_push($group, '-Wl,--push-state,--as-needed', $companion, '-Wl,--pop-state');
+				}
+				if ($frameworks) {
+					$framework_plan = Sdk_Target::framework_plan(...array_keys($frameworks));
+					array_push($libraries, ...$framework_plan['inputs']);
+					array_push($group, ...$framework_plan['arguments']);
 				}
 				$inputs = $tools->link_plan($ordered, $libraries, $group);
 				if ($text !== null && $inputs['inputs'][$text_index][1] !== $text['sha256']) {

@@ -204,6 +204,48 @@ final class Sdk_Target
 		return $sdk;
 	}
 
+	/** Select framework arguments and the SDK files whose contents affect the link.
+	 * @return array{arguments:list<string>,inputs:list<string>}
+	 */
+	public static function framework_plan(string ...$services): array
+	{
+		$plans = self::service('wide', Llvm2_Target::facts())['framework_plans'] ?? [];
+		$plan = ['frameworks'=>[], 'libraries'=>[]];
+		foreach ($services as $service) {
+			$row = $plans[$service] ?? null;
+			if (!is_array($row) || array_keys($row) !== array_keys($plan) || !$row['frameworks']) {
+				throw new \RuntimeException("Missing SDK framework selection for $service");
+			}
+			foreach ($row as $kind => $names) {
+				if (!is_array($names) || !array_is_list($names)) throw new \RuntimeException("Invalid SDK $kind");
+				foreach ($names as $name) {
+					if (!is_string($name) || !preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $name)) {
+						throw new \RuntimeException("Invalid SDK dependency in $kind");
+					}
+					$plan[$kind][$name] = $name;
+				}
+			}
+		}
+		$root = realpath(self::developer_sdk());
+		$arguments = $inputs = [];
+		foreach ($plan as $kind => $names) {
+			foreach ($names as $name) {
+				if ($kind === 'frameworks') {
+					$path = "$root/System/Library/Frameworks/$name.framework/$name.tbd";
+					array_push($arguments, '-framework', $name);
+				} else {
+					$path = "$root/usr/lib/lib$name.tbd";
+					$arguments[] = "-l$name";
+				}
+				$file = realpath($path);
+				if (!$root || !$file || !str_starts_with($file, "$root/") || !is_file($file) || !filesize($file)
+					|| in_array($file, $inputs, true)) throw new \RuntimeException("Invalid SDK link input for $name");
+				$inputs[] = $file;
+			}
+		}
+		return ['arguments'=>$arguments, 'inputs'=>$inputs];
+	}
+
 	/** Resolve the selected link input from the validated service catalog.
 	 * @param array<string,mixed> $facts Staged target and service data.
 	 */
