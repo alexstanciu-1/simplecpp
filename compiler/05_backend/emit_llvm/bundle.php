@@ -193,6 +193,11 @@ final class Llvm_Bundle
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
 			if ($worker_pin !== null) $data['private_worker_pin'] = $worker_pin;
 			if ($program->session?->runtime_2) {
+				foreach (Sdk_Target::descriptor()['import_libraries'] ?? [] as $service => $_) {
+					if (array_any($library_services, static fn(?array $roles): bool => in_array($service, $roles ?? [], true))) {
+						$data['runtime_import_services'][] = $service;
+					}
+				}
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service, $package]) {
 					$from_library = array_any($library_services,
 						static fn(?array $roles): bool => in_array($service, $roles ?? [], true));

@@ -96,7 +96,11 @@ try {
     }
     check(copy(__DIR__ . '/publish_usage.php', "$sdk/publish_usage.php"), 'Cannot stage RSS qualification');
     invoke([...$php, "$sdk/publish_usage.php"]);
-    invoke([...$php, "$sdk/publish_io.php", '--qualify-streams']);
+    invoke([...$php, "$sdk/publish_io.php"]);
+    mkdir('endpoint');
+    foreach (['main.phs', 'listener.phs', 'module.json'] as $file) {
+        check(copy(__DIR__ . "/../../io_unix_endpoint/$file", "endpoint/$file"), 'Cannot stage endpoint case');
+    }
     mkdir('streams');
     file_put_contents('streams/module.json', '{"name":"streams","general_api":true,"entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["io"]}}}');
     file_put_contents('streams/main.phs', <<<'PHS'
@@ -145,6 +149,9 @@ PHS);
         'Cannot stage worker case');
     file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        $endpoint = trim(invoke([...$scpp, 'build', 'endpoint', ...$flags]));
+        check(invoke([$endpoint, 'local.sock']) === 'verified' && !file_exists('local.sock'), "Wrong $profile endpoint result");
+        echo "$profile passed local socket and cleanup\n";
         $stream = trim(invoke([...$scpp, 'build', 'streams', ...$flags]));
         check(invoke([$stream]) === "A\0B\n\r\n\x1a:42true:" && file_get_contents('λ-data') === "A\0B\n\r\n\x1a",
             "Wrong $profile stream bytes");

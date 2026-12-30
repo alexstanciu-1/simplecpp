@@ -4,6 +4,7 @@
     "x86_64-pc-windows-msvc19.33.0": {
       "stdio": {"stdin": 0, "stdout": 1, "stderr": 2},
       "external": {
+        "io_unix_close": ["scpp_unix_close", "void", ["i64"]],
         "io_standard_stream": ["scpp_windows_standard_stream", "ptr", ["i32"]],
         "io_open": ["scpp_windows_stream_open", "ptr", ["ptr", "ptr"]],
         "io_tell": ["_ftelli64", "i64", ["ptr"]],

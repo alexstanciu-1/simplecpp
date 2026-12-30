@@ -45,6 +45,14 @@ final class Sdk_Target
 			}) {
 			throw new \RuntimeException('Invalid SDK target descriptor');
 		}
+		$imports = $row['import_libraries'] ?? [];
+		if (!is_array($imports) || ($imports && $object['format'] !== 'coff')) throw new \RuntimeException('Invalid SDK imports');
+		foreach ($imports as $role => $names) {
+			if (!self::identifier($role) || !is_array($names) || !array_is_list($names) || !$names
+				|| !array_all($names, static fn($name) => is_string($name) && preg_match('/^[a-zA-Z0-9_]+[.]lib$/D', $name))) {
+				throw new \RuntimeException('Invalid SDK import library binding');
+			}
+		}
 		$filesystem = $row['services']['filesystem'] ?? [];
 		if (isset($filesystem['status']) || isset($filesystem['open'])) {
 			$status = $filesystem['status'] ?? null;
@@ -148,6 +156,7 @@ final class Sdk_Target
 		}
 		if ($name === 'io') {
 			$roles = [
+				'io_unix_close'=>['void', ['i64']],
 				'io_standard_stream'=>['ptr', ['i32']], 'io_open'=>['ptr', ['ptr', 'ptr']],
 				'io_tell'=>['i64', ['ptr']], 'io_seek'=>['i32', ['ptr', 'i64', 'i32']],
 				'stdout_format_word'=>['i32', ['ptr', 'i64', 'ptr', 'i64']],

@@ -115,7 +115,10 @@ cp tools/unicode/LICENSE.txt "$dest/regex/LICENSE.unicode.txt"
 cp -r runtime_2/query runtime_2/publish_query.php "$dest/"
 cp runtime_next/src/fields/queries.phs "$dest/query/typed.phs"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"
-if [[ "$sdk_target" == windows-x86_64 ]]; then cp runtime_2/platform/windows/io_abi.c "$dest/io/abi.c"; fi
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/io_abi.c "$dest/io/abi.c"
+  cp runtime_2/platform/windows/unix_endpoint.c "$dest/io/unix_endpoint.c"
+fi
 cp -r runtime_2/ui runtime_2/webview runtime_2/publish_ui.php "$dest/"
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"
 cp -r runtime_2/curl runtime_2/publish_curl.php "$dest/"

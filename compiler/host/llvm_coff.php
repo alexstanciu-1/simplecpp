@@ -103,6 +103,30 @@ final class Llvm_Coff
 		return $flags;
 	}
 
+	/** Resolve only imports of the selected services beside the SDK startup libraries.
+	 * @param string[] $roles
+	 * @return string[]
+	 */
+	public static function imports(array $roles /** list<string> */): array /** list<string> */
+	{
+		$bindings = Sdk_Target::descriptor()['import_libraries'] ?? [];
+		$paths = self::library_paths();
+		$files = [];
+		foreach ($roles as $role) {
+			if (!is_string($role) || !isset($bindings[$role])) throw new \RuntimeException('Unknown SDK import service');
+			foreach ($bindings[$role] as $name) {
+				foreach ($paths as $path) {
+					if (is_file("$path/$name") && ($file = realpath("$path/$name")) !== false) {
+						$files[$name] = $file;
+						continue 2;
+					}
+				}
+				throw new \RuntimeException("Missing SDK import library: $name");
+			}
+		}
+		return array_values($files);
+	}
+
 	/** @param string[] $paths
 	 * @return array<string,string>
 	 */

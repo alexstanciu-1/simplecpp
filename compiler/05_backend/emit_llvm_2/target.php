@@ -231,8 +231,8 @@ final class Llvm2_Target
 		$bindings = [];
 		if (isset(Sdk_Target::descriptor()['services']['io'])) {
 			$bindings = Sdk_Target::service('io', $facts)['external'];
-			if (array_intersect_key($facts['external'], $bindings) != $bindings) {
-				throw new \RuntimeException('Mismatched installed stream declarations');
+			foreach ($bindings as $role => $binding) {
+				if (($facts['external'][$role] ?? null) !== $binding) throw new \RuntimeException("Mismatched stream role $role");
 			}
 		} elseif (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible SDK file stream open');

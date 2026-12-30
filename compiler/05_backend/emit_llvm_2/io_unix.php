@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Marshal canonical bytes and descriptors into Linux Unix stream operations. */
+/** Marshal canonical bytes and descriptors into local stream operations. */
 trait Llvm2_Io_Unix
 {
 	/** Select the qualified Unix stream role and its checked host argument and output handling. */
@@ -22,6 +22,11 @@ trait Llvm2_Io_Unix
 				. $this->guard("$id.valid", $message, Llvm2_Target::io_unix_diagnostics()[$message]);
 		}
 		if ($role === 'close') {
+			$bindings = Llvm2_Target::io_stream_external();
+			if (isset($bindings['io_unix_close'])) {
+				$close = $this->external('io_unix_close', $bindings);
+				return "  call $close(i64 " . self::operand($step->arguments[0]->value) . ")\n";
+			}
 			$close = $this->external('filesystem_snapshot_close');
 			$fd = self::operand($step->arguments[0]->value);
 			return "  $id.fd = trunc i64 $fd to i32\n  call $close(i32 $id.fd)\n";

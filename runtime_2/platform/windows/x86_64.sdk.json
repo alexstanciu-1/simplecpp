@@ -17,10 +17,13 @@
   },
   "cpu": "x86-64-v2",
   "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
+  "import_libraries": {
+    "io-unix-endpoints-v1": ["ws2_32.lib", "advapi32.lib"]
+  },
   "services": {
     "io": {
       "catalog": "windows/io.json",
-      "sha256": "7a6a41e771ecd9392b701be8962dec101a4e433249b3d41cc9a98820717ffbe2",
+      "sha256": "8d0af73e292c3abd705b1f719839aafff972874e43f0add92f5f12140a6fc786",
       "supplemental": []
     },
     "wide": {

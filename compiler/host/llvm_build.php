@@ -72,6 +72,14 @@ final class Llvm_Build
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
 				$text_index = count($libraries) - 1;
 				$group = $config->link_group($libraries);
+				if (isset($manifest['runtime_import_services'])) {
+					$roles = $manifest['runtime_import_services'];
+					if (!$config->runtime_2 || Sdk_Target::descriptor()['object']['format'] !== 'coff'
+						|| !is_array($roles) || !array_is_list($roles) || !$roles) throw new \RuntimeException('Invalid SDK import selection');
+					$imports = Llvm_Coff::imports($roles);
+					array_push($libraries, ...$imports);
+					array_push($group, ...$imports);
+				}
 				$frameworks = [];
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service]) {
 					if (!isset($manifest[$marker])) continue;
