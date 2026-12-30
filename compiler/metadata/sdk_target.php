@@ -178,6 +178,13 @@ final class Sdk_Target
 				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {
 				throw new \RuntimeException('Incompatible SDK service selection');
 			}
+			if ($name === 'wide') {
+				foreach (['datetime_gmtime_r', 'datetime_localtime_r', 'datetime_mktime'] as $role) {
+					if (($facts['external'][$role] ?? null) !== ($row['external'][$role] ?? null)) {
+						throw new \RuntimeException("Unexpected SDK calendar binding for $role");
+					}
+				}
+			}
 			foreach ($row['external'] as $role => $binding) {
 				if (($facts['external'][$role] ?? null) !== $binding || !self::identifier($binding[0] ?? null)) {
 					throw new \RuntimeException("Incompatible SDK service binding for $role");

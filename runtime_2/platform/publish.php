@@ -48,7 +48,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing SDK service profile');
         $facts['external'] = array_replace($facts['external'], $core['external']);
         $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
-        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc', 'regex_pcre2', 'system_stubs', 'dynamic_libraries', 'framework_plans',
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc', 'regex_pcre2', 'system_stubs', 'startup_libraries', 'dynamic_libraries', 'framework_plans',
             'process_peak_rss', 'process_current_rss', 'process_shell']));
         Sdk_Target::service($group, $facts);
     }
@@ -115,7 +115,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
         $facts += $catalog['targets'][$descriptor['triple']];
         Sdk_Target::service('filesystem', $facts);
-        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers', 'scan', 'stage', 'realpath', 'snapshot', 'rss', 'stdio'] as $name) {
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers', 'scan', 'stage', 'realpath', 'snapshot', 'rss', 'stdio', 'calendar'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

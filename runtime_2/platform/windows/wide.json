@@ -2,10 +2,22 @@
   "revision": 1,
   "targets": {
     "x86_64-pc-windows-msvc19.33.0": {
+      "datetime_utc": {
+        "time_t_bytes": 8, "time_t_alignment": 8, "time_t_signed": true,
+        "tm_bytes": 36, "tm_alignment": 4,
+        "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
+      },
+      "startup_libraries": {
+        "binary64-power": "libucrt.lib",
+        "datetime-strtotime-companion": "libucrt.lib"
+      },
       "process_peak_rss": {"sample": "process_peak_kib"},
       "process_current_rss": {"sample": "process_current_pages"},
-      "services": ["process-peak-rss", "process-current-rss"],
+      "services": ["datetime-utc-calendar", "datetime-local-calendar", "process-peak-rss", "process-current-rss"],
       "external": {
+        "datetime_gmtime_r": ["scpp_windows_gmtime_r", "ptr", ["ptr", "ptr"]],
+        "datetime_localtime_r": ["scpp_windows_localtime_r", "ptr", ["ptr", "ptr"]],
+        "datetime_mktime": ["_mktime64", "i64", ["ptr"]],
         "process_peak_kib": ["scpp_windows_peak_kib", "i64", []],
         "process_current_pages": ["scpp_windows_current_pages", "i64", ["ptr"]]
       }

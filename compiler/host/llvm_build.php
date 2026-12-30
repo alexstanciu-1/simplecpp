@@ -89,6 +89,7 @@ final class Llvm_Build
 						continue;
 					}
 					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
+					if (isset(Llvm2_Target::facts()['startup_libraries'][$service])) continue;
 					if (Sdk_Target::descriptor()['object']['format'] !== 'elf' && in_array($companion, $libraries, true)) continue;
 					$libraries[] = $companion;
 					if (Sdk_Target::descriptor()['object']['format'] !== 'elf') {

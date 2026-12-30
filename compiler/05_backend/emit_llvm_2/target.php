@@ -445,6 +445,11 @@ final class Llvm2_Target
 		[$service, , $name, $soname, $label] = self::SYSTEM_COMPANIONS[$marker]
 			?? throw new \RuntimeException('Unknown Runtime 2 system companion');
 		if (Sdk_Target::descriptor()['object']['format'] === 'macho') return Sdk_Target::system_library($service, self::facts());
+		if (Sdk_Target::descriptor()['object']['format'] === 'coff') {
+			require_once dirname(__DIR__, 2) . '/host/llvm_coff.php';
+			$wide = Sdk_Target::service('wide', self::facts());
+			return Llvm_Coff::startup_library($wide['startup_libraries'][$service] ?? '');
+		}
 		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
 		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
 		if ($facts !== [
@@ -480,13 +485,16 @@ final class Llvm2_Target
 	public static function datetime_utc(): array
 	{
 		$facts = self::facts();
-		if (isset(Sdk_Target::descriptor()['services']['wide'])) Sdk_Target::service('wide', $facts);
+		$bound = isset(Sdk_Target::descriptor()['services']['wide']);
+		if ($bound) Sdk_Target::service('wide', $facts);
 		$calendar = $facts['datetime_utc'] ?? null;
+		$compact = $bound && ($calendar['tm_bytes'] ?? null) === 36;
+		$utc = $bound ? ($facts['external']['datetime_gmtime_r'][0] ?? '') : 'gmtime_r';
 		if ($calendar !== [
 			'time_t_bytes' => 8, 'time_t_alignment' => 8, 'time_t_signed' => true,
-			'tm_bytes' => 56, 'tm_alignment' => 8,
+			'tm_bytes' => $compact ? 36 : 56, 'tm_alignment' => $compact ? 4 : 8,
 			'tm_offsets' => ['year' => 20, 'month' => 16, 'day' => 12, 'hour' => 8, 'minute' => 4, 'second' => 0],
-		] || ($facts['external']['datetime_gmtime_r'] ?? null) !== ['gmtime_r', 'ptr', ['ptr', 'ptr']]) {
+		] || ($facts['external']['datetime_gmtime_r'] ?? null) !== [$utc, 'ptr', ['ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 UTC calendar layout');
 		}
 		return $calendar;
@@ -497,7 +505,9 @@ final class Llvm2_Target
 	 */
 	public static function datetime_local(): array
 	{
-		if ((self::facts()['external']['datetime_localtime_r'] ?? null) !== ['localtime_r', 'ptr', ['ptr', 'ptr']]) {
+		$external = self::facts()['external'];
+		$local = isset(Sdk_Target::descriptor()['services']['wide']) ? ($external['datetime_localtime_r'][0] ?? '') : 'localtime_r';
+		if (($external['datetime_localtime_r'] ?? null) !== [$local, 'ptr', ['ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 local calendar layout');
 		}
 		return self::datetime_utc();
@@ -509,7 +519,13 @@ final class Llvm2_Target
 	 */
 	public static function datetime_mktime(): array
 	{
-		return self::datetime_local() + ['tm_isdst_offset' => 32];
+		$calendar = self::datetime_local();
+		$binding = self::facts()['external']['datetime_mktime'] ?? null;
+		if (($binding !== null || $calendar['tm_bytes'] === 36)
+			&& (!isset(Sdk_Target::descriptor()['services']['wide']) || !isset($binding[0]) || $binding !== [$binding[0], 'i64', ['ptr']])) {
+			throw new \RuntimeException('Incompatible runtime_2 calendar conversion');
+		}
+		return $calendar + ['tm_isdst_offset' => 32];
 	}
 
 	/** Private locale creation takes a category or a mask and optional base locale.

@@ -103,6 +103,12 @@ final class Llvm_Coff
 		return $flags;
 	}
 
+	/** Look up a companion already covered by the qualified C startup receipt. */
+	public static function startup_library(string $name): string
+	{
+		return self::startup(self::library_paths())[$name] ?? throw new \RuntimeException('Unknown SDK startup library');
+	}
+
 	/** Resolve only imports of the selected services beside the SDK startup libraries.
 	 * @param string[] $roles
 	 * @return string[]
