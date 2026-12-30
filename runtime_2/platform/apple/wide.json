@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "targets": {
+    "arm64-apple-macosx15.0.0": {
+      "datetime_utc": {
+        "time_t_bytes": 8, "time_t_alignment": 8, "time_t_signed": true,
+        "tm_bytes": 56, "tm_alignment": 8,
+        "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
+      },
+      "services": ["datetime-utc-calendar", "datetime-local-calendar"],
+      "external": {
+        "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
+        "datetime_localtime_r": ["localtime_r", "ptr", ["ptr", "ptr"]]
+      }
+    }
+  }
+}
