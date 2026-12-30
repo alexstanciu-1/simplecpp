@@ -3,10 +3,7 @@ name: Windows native Core qualification
 on:
   workflow_dispatch:
   push:
-    branches: [codex/v02-platform-windows]
-    paths:
-      - '.github/workflows/mp-windows.yml'
-      - 'runtime_2/qualification/platform/windows/frozen.py'
+    branches: [codex/v02-platform-windows, codex/v02-mp-windows-check]
 
 permissions:
   contents: read
@@ -14,7 +11,11 @@ permissions:
 jobs:
   windows:
     if: github.event.repository.private == false
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
       GIT_CONFIG_COUNT: '1'
