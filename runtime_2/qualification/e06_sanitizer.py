@@ -15,7 +15,8 @@ from support_replay import VARIANTS, artifact_record, compiler_inputs, digest, g
 from support_witnesses import RELEASE, physical_export_symbols, reference
 
 
-CHECKS = ('-O1', '-g', '-Wno-override-module', '-fsanitize=address,undefined',
+CPU = '-march=x86-64-v2'
+CHECKS = ('--no-default-config', '-O1', '-g', CPU, '-Wno-override-module', '-fsanitize=address,undefined',
           '-fno-sanitize-recover=all', '-fno-omit-frame-pointer')
 IR_DEFINITION = re.compile(r'^(define [^\n]*?\)(?: [\w.]+)*) \{', re.M)
 PTRACE = re.compile(rb'==\d+==LeakSanitizer has encountered a fatal error\.\n'
@@ -113,7 +114,7 @@ def build_instrumented_provider(directory, primary, work):
     clang = shutil.which('clang')
     if clang is None:
         raise ValueError('The ordinary Clang driver is unavailable')
-    flags = ['--no-default-config', '-O0', '-g', '-Qunused-arguments', '-Wno-override-module', '-x', 'ir']
+    flags = ['--no-default-config', '-O0', '-g', CPU, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir']
     rule = re.search(r'^  command = (.*) -c \$in -o \$out$', (directory / 'build.ninja').read_text(), re.M)
     if rule is None:
         raise ValueError('Expected the ordinary Debug publisher code generation rule')
@@ -175,6 +176,9 @@ def observe(work, generated, receipt, primary, instrumented, symbols, expected, 
 def verify(args):
     replay, row, selected = read_replay(args.replay, args.case, args.mode or list(VARIANTS))
     sdk = Path(replay['sdks']['core']['path']).resolve()
+    target = json.loads((sdk / 'compiler/metadata/installed-target.json').read_bytes())
+    if target['id'] != 'linux-x86_64' or '-march=' + target['cpu'] != CPU:
+        raise ValueError('Expected the Linux x86-64-v2 SDK for the E06 instrumentation replay')
     root = args.replay.parent
     if any(args.work.is_relative_to(path) or path.is_relative_to(args.work) for path in (sdk, root)):
         raise ValueError('Use a new work directory separate from the SDK and replay')
