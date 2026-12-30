@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	package="dev.simplecpp.smoke">
+	<uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35" />
+	<application
+		android:debuggable="true"
+		android:extractNativeLibs="true"
+		android:theme="@style/ScppSmokeTheme"
+		android:label="Simple C++ Mobile Smoke">
+		<activity android:name=".ScppMobileSmokeActivity" android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>

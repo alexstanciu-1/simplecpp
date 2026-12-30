@@ -6,8 +6,9 @@ namespace scpp\compiler;
 require_once __DIR__ . '/cooperative_archive.php';
 require_once __DIR__ . '/sparse_provider.php';
 require_once __DIR__ . '/worker_archive.php';
+require_once __DIR__ . '/../../metadata/embedded_target.php';
 
-/** The pilot has one compiler-owned physical contract. A project cannot supply its own bindings. */
+/** Compiler-owned physical contracts. Projects cannot supply their own bindings. */
 final class Llvm2_Target
 {
 	/** CONSTANTS */
@@ -32,14 +33,31 @@ final class Llvm2_Target
 
 	/** STATIC PROPERTIES */
 	private static ?string $text_generation = null;
+	private static ?string $embedded_target = null;
+	private static ?string $target_bytes = null;
+
+	/** Select an allowlisted target before the private embedded publisher reads any facts. */
+	public static function select_embedded(string $target): void
+	{
+		if (self::$target_bytes !== null || self::$embedded_target !== null
+			|| ($target !== 'linux-x86_64' && !isset(Embedded_Target::TARGETS[$target]))) {
+			throw new \RuntimeException('Invalid embedded target selection');
+		}
+		self::$embedded_target = $target;
+	}
+
+	private static function target_bytes(): string
+	{
+		return self::$target_bytes ??= Embedded_Target::bytes(self::$embedded_target);
+	}
 
 	/** STATIC METHODS */
 	/** Validate the selected target against the compiler catalog. @return array<string,mixed> */
 	public static function facts(?string $path = null): array
 	{
 		static $facts;
-		$facts ??= json_decode(file_get_contents(__DIR__ . '/../../metadata/linux-x86_64.json'), true, flags: JSON_THROW_ON_ERROR);
-		if (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64'
+		$facts ??= json_decode(self::target_bytes(), true, flags: JSON_THROW_ON_ERROR);
+		if ((self::$embedded_target === null && (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64'))
 			|| ($path !== null && json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR) !== $facts)) {
 			throw new \RuntimeException('Incompatible runtime_2 target facts');
 		}
@@ -723,7 +741,7 @@ final class Llvm2_Target
 	/** Bind the target digest to the selected boxed storage contract. */
 	public static function abi(): string
 	{
-		$target = hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
+		$target = hash('sha256', self::target_bytes());
 		// The profile pins row interpretation and owner history as well as slot geometry.
 		if (inline_box_type_definition::has_private_packed_history()) {
 			$target = hash('sha256', $target . ':boxed-packed-history-proof-v1');
@@ -772,7 +790,7 @@ final class Llvm2_Target
 		$stamp = @file_get_contents($root . '/generated/fundamentals.json');
 		$published = [
 			'catalog' => hash_file('sha256', $root . '/metadata/fundamental.json'),
-			'target' => hash_file('sha256', $root . '/metadata/linux-x86_64.json'),
+			'target' => hash('sha256', self::target_bytes()),
 		];
 		if (async_task_binding::cooperative_words()) {
 			$published['profile'] = 'cooperative-word-v1';

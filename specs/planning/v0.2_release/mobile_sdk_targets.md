@@ -56,6 +56,32 @@ interop needed by each app shell.
   runtime dependencies and exported C interface. [Apple XCFramework format](https://developer.apple.com/documentation/xcode/creating-a-multiplatform-binary-framework-bundle) ·
   [Android NDK ABI guide](https://developer.android.com/ndk/guides/abis)
 
+## Approved first capability
+
+`platform_info()` returns the running app's OS, optional version string, and
+architecture. `capability_status(WebView)` returns one of four results.
+
+| Status | Meaning |
+| --- | --- |
+| `Available` | A compatible provider is bound and a suitable native app host is attached. |
+| `NeedsHost` | The provider is available for attachment to a native app host. |
+| `NotInSdk` | The SDK omits this capability. |
+| `Unavailable` | The SDK includes the capability and Runtime 2 cannot use its provider in the current environment. |
+
+Runtime 2 owns provider selection and the capability query. The compiler
+consumes the SDK's target ABI facts and ordinary authored interfaces. Each host
+shell calls a private fixture entry to obtain the Runtime 2 observation, then
+writes the test report. The C boundary for this fixture carries an adapter
+observation and caller-owned bytes. A public embedded interface can be
+designed separately.
+
+Both shells exercise `NeedsHost → Available → NeedsHost` by attaching and
+detaching a real native view. The authored fixture also verifies text and
+vector results, checked failure, retry and cleanup. The iPhone slice uses an
+ARM64 Simulator. The Android slice uses an API 35 x86-64 emulator. A successful
+probe establishes those environments' capability transitions. The WebView
+navigation and message-round-trip qualification follows separately.
+
 ## Qualification sequence
 
 1. **Hosted library probe.** From a clean SDK, compile a small Simple C++ module
