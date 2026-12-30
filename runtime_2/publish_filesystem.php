@@ -18,30 +18,44 @@ try {
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)) {
 		throw new \RuntimeException('Expected the staged Runtime 2 catalog');
 	}
-	Llvm2_Target::filesystem_directory();
-	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-fsyntax-only', __DIR__ . '/filesystem/scan_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0) {
-		throw new \RuntimeException("Incompatible Runtime 2 directory iteration ABI\n" . $probe->stderr);
-	}
-	$snapshot = Llvm2_Target::filesystem_snapshot();
-	Llvm2_Target::filesystem_touch();
-	Llvm2_Target::filesystem_copy();
-	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-DSCPP_STAT_BYTES=' . $snapshot['stat_bytes'], '-DSCPP_MODE_OFFSET=' . $snapshot['mode_offset'],
-		'-DSCPP_OPEN_NOFOLLOW=' . $snapshot['open_no_follow'],
-		'-fsyntax-only', __DIR__ . '/filesystem/snapshot_abi.c', __DIR__ . '/filesystem/pin_abi.c', __DIR__ . '/filesystem/lock_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0) {
-		throw new \RuntimeException("Incompatible Runtime 2 filesystem snapshot ABI\n" . $probe->stderr);
-	}
+	$selection = Sdk_Target::descriptor()['services']['filesystem']['exports'] ?? null;
+	$source = __DIR__ . '/filesystem';
+	if ($selection !== null) {
+		$sources = ['read.phs', 'write.phs', 'stamp.phs'];
+		$source = __DIR__ . '/filesystem-selected';
+		if (!is_dir($source) && !mkdir($source)) throw new \RuntimeException('Cannot stage filesystem sources');
+		Library_Build::write("$source/module.json", json_encode([
+			'name'=>'runtime-filesystem', 'kind'=>'library', 'sources'=>$sources,
+		], JSON_THROW_ON_ERROR));
+		foreach ($sources as $file) {
+			if (!copy(__DIR__ . "/filesystem/$file", "$source/$file")) throw new \RuntimeException("Cannot stage $file");
+		}
+	} else {
+		Llvm2_Target::filesystem_directory();
+		$target = Llvm2_Target::facts()['triple'];
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-fsyntax-only', __DIR__ . '/filesystem/scan_abi.c'], __DIR__);
+		if ($probe->exit_code !== 0) {
+			throw new \RuntimeException("Incompatible Runtime 2 directory iteration ABI\n" . $probe->stderr);
+		}
+		$snapshot = Llvm2_Target::filesystem_snapshot();
+		Llvm2_Target::filesystem_touch();
+		Llvm2_Target::filesystem_copy();
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-DSCPP_STAT_BYTES=' . $snapshot['stat_bytes'], '-DSCPP_MODE_OFFSET=' . $snapshot['mode_offset'],
+			'-DSCPP_OPEN_NOFOLLOW=' . $snapshot['open_no_follow'],
+			'-fsyntax-only', __DIR__ . '/filesystem/snapshot_abi.c', __DIR__ . '/filesystem/pin_abi.c', __DIR__ . '/filesystem/lock_abi.c'], __DIR__);
+		if ($probe->exit_code !== 0) {
+			throw new \RuntimeException("Incompatible Runtime 2 filesystem snapshot ABI\n" . $probe->stderr);
+		}
 
-	Llvm2_Target::filesystem_stage_flags();
-	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-fsyntax-only', __DIR__ . '/filesystem/stage_abi.c'], __DIR__);
-	if ($probe->exit_code !== 0) {
-		throw new \RuntimeException("Incompatible Runtime 2 filesystem reservation ABI\n" . $probe->stderr);
+		Llvm2_Target::filesystem_stage_flags();
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-fsyntax-only', __DIR__ . '/filesystem/stage_abi.c'], __DIR__);
+		if ($probe->exit_code !== 0) {
+			throw new \RuntimeException("Incompatible Runtime 2 filesystem reservation ABI\n" . $probe->stderr);
+		}
 	}
 
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
@@ -49,15 +63,15 @@ try {
 	$work = __DIR__ . '/filesystem-build';
 	$output = "$catalog/filesystem";
 	$config->bind_sdk($facts, $output);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $source) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		$session = $libraries->session(__DIR__ . '/filesystem', $work);
+		$session = $libraries->session($source, $work);
 		$session->type_availability->bind_runtime_filesystem_access();
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/filesystem", 'runtime-filesystem', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_filesystem($package)) !== 38) {
+	if (count(Authored_Roles::runtime_filesystem($package)) !== ($selection === null ? 38 : count($selection))) {
 		throw new \RuntimeException('Expected the Runtime 2 staged filesystem exports');
 	}
 	$runtime['modules']['filesystem'] = 'filesystem';

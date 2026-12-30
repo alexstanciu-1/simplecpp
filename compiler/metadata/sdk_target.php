@@ -34,6 +34,18 @@ final class Sdk_Target
 			}) {
 			throw new \RuntimeException('Invalid SDK target descriptor');
 		}
+		$filesystem = $row['services']['filesystem'] ?? [];
+		if (isset($filesystem['exports']) || isset($filesystem['stamp'])) {
+			$stamp = $filesystem['stamp'] ?? null;
+			$open = $filesystem['open'] ?? null;
+			if (($filesystem['exports'] ?? null) !== ['fs_get', 'file_get_contents', 'fs_put', 'file_put_contents', 'fs_file_stamp']
+				|| !is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
+				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($stamp)
+				|| !is_string($stamp[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_stamp$/D', $stamp[0])
+				|| $stamp !== [$stamp[0], 'i32', ['ptr', 'i64', 'ptr', 'ptr']]) {
+				throw new \RuntimeException('Invalid SDK filesystem stamp binding');
+			}
+		}
 		return $descriptor = $row;
 	}
 

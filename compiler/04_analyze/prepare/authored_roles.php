@@ -476,10 +476,18 @@ final class Authored_Roles
 			'fs_lock_release' => ['filesystem_lock_release', [$lock], $lock_result, [$lock_service]],
 			'fs_lock_transfer' => ['filesystem_lock_transfer', [$lock], aggregate_result_type_definition::of('result', $lock), [$lock_service]],
 		];
+		$selected = Sdk_Target::descriptor()['services']['filesystem']['exports'] ?? null;
+		if ($selected !== null) {
+			$operations = [];
+			$access = array_intersect_key($access, array_flip($selected));
+			if (count($package->exports) !== count($selected) || count($access) !== count($selected)) {
+				throw new \RuntimeException('Incompatible SDK filesystem selection');
+			}
+		}
 		$access_count = count($package->exports) - count($operations) - (int)($default !== null);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
 		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, $touch_count, $copy_count, $stamp_count, $pin_count, count($access)];
-		$records = $access_count > $copy_count
+		$records = ($selected !== null ? isset($access['fs_file_stamp']) : $access_count > $copy_count)
 			? [Library_Inline_Record::FILE_STAMP=>Library_Inline_Record::FILE_STAMP_HEADER] : [];
 		if ($access_count > $stamp_count) $records['file_pin_handle'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($access_count > $pin_count) $records['file_lock_handle'] = ['storage'=>Library_Opaque_Record::STORAGE];
@@ -487,7 +495,7 @@ final class Authored_Roles
 		if (($lock !== null) !== ($default !== null)) throw $invalid;
 		if ($default !== null && (!$default instanceof library_function || $default->parameters !== [$lock, $text]
 			|| $default->return_type_def() !== $lock_result || !$default->is_reference(0) || !$default->is_const_reference(1))) throw $invalid;
-		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
+		if ($access_count < 0 || ($selected === null && $access_count > $byte_count && !in_array($access_count, $complete_counts, true))
 			|| $package->records !== $records || (($access_count > $stamp_count) !== ($pin !== null))
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];

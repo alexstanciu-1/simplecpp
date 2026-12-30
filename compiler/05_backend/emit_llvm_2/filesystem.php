@@ -218,6 +218,20 @@ IR;
 			}
 			$args[] = 'ptr ' . self::operand($word);
 		}
+		$stamp = Sdk_Target::descriptor()['services']['filesystem']['stamp'] ?? null;
+		if ($stamp !== null) {
+			if ((Llvm2_Target::facts()['external']['filesystem_stamp'] ?? null) !== $stamp) {
+				throw new \RuntimeException('Incompatible SDK filesystem stamp service');
+			}
+			$call = $this->external('filesystem_stamp');
+			$output = self::operand($step->result);
+			return $this->view($path, $id)
+				. "  $id.empty = icmp eq i64 $id.size, 0\n  $id.count = sub i64 $id.size, 1\n"
+				. "  $id.length = select i1 $id.empty, i64 0, i64 $id.count\n"
+				. "  $id.status = call $call(ptr $id.data, i64 $id.length, $args[1], $args[2])\n"
+				. "  $id = icmp eq i32 $id.status, 0\n  $id.word = zext i1 $id to i64\n"
+				. "  store i64 $id.word, ptr $output\n";
+		}
 		if (!isset($this->globals[$step->operation])) {
 			$layout = Llvm2_Target::filesystem_status();
 			$this->filesystem_lookup_helper($layout);

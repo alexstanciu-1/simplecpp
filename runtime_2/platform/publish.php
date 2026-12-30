@@ -40,12 +40,20 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['odr_comdat'] = true;
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
-        $adapter = "$metadata/output.obj";
-        $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
-            '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
-            __DIR__ . '/windows/output.c', '-o', $adapter], [['null'], STDOUT, STDERR], $pipes);
-        if (!$process || proc_close($process) !== 0) throw new RuntimeException('Cannot publish the Windows output adapter');
-        $facts['adapter_objects'] = ['output.obj' => hash_file('sha256', $adapter)];
+        array_push($facts['services'], 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
+            $facts['external'][$binding] = $source['external'][$binding];
+        }
+        $facts['external']['filesystem_open'] = $descriptor['services']['filesystem']['open'];
+        $facts['external']['filesystem_stamp'] = $descriptor['services']['filesystem']['stamp'];
+        foreach (['output', 'stamp', 'file'] as $name) {
+            $adapter = "$metadata/$name.obj";
+            $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
+                '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
+                __DIR__ . "/windows/$name.c", '-o', $adapter], [['null'], STDOUT, STDERR], $pipes);
+            if (!$process || proc_close($process) !== 0) throw new RuntimeException("Cannot publish the Windows $name adapter");
+            $facts['adapter_objects']["$name.obj"] = hash_file('sha256', $adapter);
+        }
     }
     $bytes = json_encode($facts, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
     if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage native facts');
