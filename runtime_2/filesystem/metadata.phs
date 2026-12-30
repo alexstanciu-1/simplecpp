@@ -1,5 +1,11 @@
 namespace filesystem;
 
+function host_failure(string $message, int $code, int $native): \Exception {
+    if ($code <= 0 && $native === 0) { return new \Exception($message); }
+    $error = \filesystem_saved_error($code, $native);
+    return new \SystemException($message, $error);
+}
+
 function path_failure(string $message, int $code): \Exception {
     if ($code <= 0) { return new \Exception($message); }
     $error = \filesystem_stat_error($code);

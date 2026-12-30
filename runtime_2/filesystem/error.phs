@@ -3,6 +3,10 @@ function filesystem_host_error(int $code): SystemError {
     return $error;
 }
 
+function filesystem_saved_error(int $code, int $native): SystemError {
+    return filesystem_host_error($code);
+}
+
 function filesystem_close_error(int $code): SystemError {
     return filesystem_host_error($code);
 }

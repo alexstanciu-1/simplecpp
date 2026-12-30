@@ -114,6 +114,39 @@ def check_reservations(work, trace, engines):
               "close and rollback, and 12 distinct simultaneous reservations")
 
 
+def check_typed(work, trace, engine):
+    # Exercise heap-backed path storage on both sides of the descriptor ownership boundary.
+    directory = (("d" * 128 + "/") * 2) + "destination"
+    (work/directory).mkdir(parents=True, exist_ok=True)
+
+    def verify(args, message, events=b"", **fault):
+        seen = subprocess.run([engine, *args], cwd=work, capture_output=True, timeout=5, umask=0o022,
+                              env=dict(os.environ, LD_PRELOAD=str(trace), **fault))
+        assert (seen.returncode, seen.stdout, seen.stderr) == (0, message.encode(), events), seen
+
+    for args in ([""], [directory, "nul"]):
+        verify(args, "fs_stage: invalid directory|ordinary")
+    reserve = "fs_stage: cannot reserve file|"
+    verify([directory + "/absent"], reserve + f"{errno.ENOENT}|missing", b"reservation failed\n")
+    for code, status in ((errno.ENOMEM, "other"), (errno.ENOSPC, "space"), (errno.EACCES, "denied"),
+                         (errno.EEXIST, "exists")):
+        verify([directory], reserve + f"{code}|{status}", b"reservation failed\n", STAGE_RESERVE_ERRNO=str(code))
+    assert not list((work/directory).iterdir())
+
+    for denied in (False, True):
+        faults = {"STAGE_CLOSE_FAULT": "1"}
+        events = b"reserved:cloexec=1:mode=600:size=0\nclosed\nclose fault\nrollback unlink\n"
+        if denied:
+            faults["STAGE_UNLINK_FAULT"] = "1"
+            events += b"unlink fault\n"
+        verify([directory], f"fs_stage: cannot seal reservation|{errno.EIO}|io", events, **faults)
+        remaining = list((work/directory).iterdir())
+        assert len(remaining) == int(denied), remaining
+        for path in remaining:
+            path.unlink()
+    print(engine, "ordinary invalid input, typed reserve errors and first seal error after rollback passed")
+
+
 def run(command, *, cwd):
     return subprocess.run(command, cwd=cwd, capture_output=True, timeout=45)
 
@@ -133,16 +166,17 @@ def deny(stage, app, diagnostic):
     assert b"Fatal error" not in result.stderr, result
 
 
-def build(stage, app, archive):
-    result = run([PHP, stage/"scpp", "build", app], cwd=stage)
+def build(stage, app, archive, mode="debug"):
+    flags = ["--release"] if mode == "release" else []
+    result = run([PHP, stage/"scpp", "build", app, *flags], cwd=stage)
     assert result.returncode == 0, result
-    manifest = json.loads((app/".scpp/debug/compiler/generated/llvm-manifest.json").read_text())
+    manifest = json.loads((app/".scpp"/mode/"compiler/generated/llvm-manifest.json").read_text())
     assert manifest["link_inputs"] == [str(archive)], manifest["link_inputs"]
     for field in ("native_sources", "helper_calls", "bindings", "support_sources"):
         assert not manifest[field], (field, manifest[field])
     assert not any(manifest["adapters"].values())
     assert "@runtime_2/text" in manifest["sources"]
-    return app/".scpp/debug/compiler/native/program"
+    return app/".scpp"/mode/"compiler/native/program"
 
 
 def main():
@@ -190,6 +224,9 @@ def main():
             cases = work/"cases"
             cases.mkdir()
             check_reservations(cases, trace, engines)
+            typed = project(work, "typed", (HERE/"typed.phs").read_text())
+            for mode in ("debug", "release"):
+                check_typed(cases, trace, build(stage, typed, archive, mode))
             lifetime = build(stage, project(work, "lifetime", (HERE/"lifetime.phs").read_text()), archive)
             result = run([lifetime], cwd=cases)
             assert (result.returncode, result.stdout, result.stderr) == (0, b"owned|removed", b""), result

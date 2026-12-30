@@ -80,7 +80,8 @@ final class Sdk_Target
 			$signatures = [
 				'filesystem_scan_open'=>['ptr', ['ptr']], 'filesystem_scan_next'=>['ptr', ['ptr']],
 				'filesystem_scan_close'=>['i32', ['ptr']], 'filesystem_scan_errno'=>['ptr', []],
-				'filesystem_path_error'=>['i32', []], 'filesystem_realpath'=>['ptr', ['ptr', 'ptr']], 'filesystem_stage_reserve'=>['i32', ['ptr', 'i32']],
+				'filesystem_file_code'=>['i64', []], 'filesystem_path_error'=>['i32', []],
+				'filesystem_realpath'=>['ptr', ['ptr', 'ptr']], 'filesystem_stage_reserve'=>['i32', ['ptr', 'i32']],
 				'filesystem_snapshot_open'=>['i32', ['ptr', 'i32']], 'filesystem_snapshot_lstat'=>['i32', ['ptr', 'ptr']],
 				'filesystem_snapshot_fstat'=>['i32', ['i32', 'ptr']], 'filesystem_snapshot_read'=>['i64', ['i32', 'ptr', 'i64']],
 				'filesystem_snapshot_errno'=>['ptr', []], 'pin_pread'=>['i64', ['i32', 'ptr', 'i64', 'i64']],

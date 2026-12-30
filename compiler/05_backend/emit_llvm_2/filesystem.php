@@ -12,9 +12,7 @@ trait Llvm2_Filesystem
 		$path = $step->arguments[0]->value;
 		$result = $step->result;
 		$service = match ($step->operation) {
-			'filesystem.read' => 'filesystem-read',
 			'filesystem.snapshot' => 'filesystem-snapshot',
-			'filesystem.stage' => 'filesystem-stage',
 		};
 		if ($result?->type !== 'result_string' || !$path instanceof scalar_place || $path->type !== 'string'
 			|| ($step->declaration[0] ?? null) !== $service) {
@@ -32,9 +30,7 @@ trait Llvm2_Filesystem
 		}
 		if (!isset($this->globals[$step->operation])) {
 			match ($step->operation) {
-				'filesystem.read' => $this->filesystem_read_helper(),
 				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
-				'filesystem.stage' => $this->filesystem_stage_helper(),
 			};
 		}
 		$type = $this->text_result_type();
@@ -48,51 +44,62 @@ trait Llvm2_Filesystem
 			. $this->propagate($id) . "$label.ok:\n  store i64 $id, ptr $destination\n";
 	}
 
-	/** A complete write publishes the existing compact word result after checking propagation. */
+	/** @return list<string> Writable diagnostic output operands. */
+	private static function filesystem_words(lowered_runtime_call $step, int $offset): array
+	{
+		$args = [];
+		foreach (array_slice($step->arguments, $offset) as $argument) {
+			if ($argument->kind !== 'int_ref' || !$argument->value instanceof scalar_place || $argument->value->type !== 'i64') {
+				throw new \LogicException('Expected a filesystem diagnostic word');
+			}
+			$args[] = self::operand($argument->value);
+		}
+		return $args;
+	}
+
+	/** Return a count or a private failure reason to the authored provider. */
 	private function filesystem_write(lowered_runtime_call $step, string $id): string
 	{
 		$path = $step->arguments[0]->value;
 		$data = $step->arguments[1]->value;
 		$result = $step->result;
-		if ($result?->type !== 'result_int64' || !$path instanceof scalar_place || $path->type !== 'string'
+		if ($result?->type !== 'i64' || count($step->arguments) !== 4 || !$path instanceof scalar_place || $path->type !== 'string'
 			|| !$data instanceof scalar_place || $data->type !== 'string'
 			|| ($step->declaration[0] ?? null) !== 'filesystem-write') {
 			throw new \LogicException('Unqualified Runtime 2 filesystem write');
 		}
 		if (!isset($this->globals['filesystem.write'])) $this->filesystem_write_helper();
-		return $this->filesystem_word_call('filesystem.write',
-			'ptr ' . self::operand($path) . ', ptr ' . self::operand($data), $result, $id);
+		$args = [self::operand($path), self::operand($data), ...self::filesystem_words($step, 2)];
+		return "  $id = call i64 @filesystem.write(ptr " . implode(', ptr ', $args) . ")\n"
+			. "  store i64 $id, ptr " . self::operand($result) . "\n";
 	}
 
 	/** Publish the checked text-write helper that closes the host stream on completion or failure. */
 	private function filesystem_write_helper(): void
 	{
 		$this->filesystem_path_helper();
-		$this->filesystem_error_helper();
+		$this->filesystem_capture_helper();
 		$ops = $this->text_ops();
 		$open_file = $this->external('filesystem_open');
 		$write_file = $this->external('filesystem_write');
 		$close_file = $this->external('filesystem_close');
 		$mode = $this->literal('wb');
 		$empty = $this->literal('');
-		$nul = $this->text_input('fs_put: path contains a NUL byte');
-		$open = $this->text_input('fs_put: cannot open file');
-		$write = $this->text_input('fs_put: cannot write complete file');
-		$delivery = Llvm2_Return::compact_word();
-		$type = $delivery->type();
-		$success = $delivery->send('0', '%written');
-		$failure = $delivery->send('%error.state', '0');
-		$return = $delivery->finish();
 		$this->globals['filesystem.write'] = <<<IR
-define internal $type @filesystem.write(ptr %path.owner, ptr %data.owner) {
+define internal i64 @filesystem.write(ptr %path.owner, ptr %data.owner, ptr %code, ptr %native) {
 entry:
   %path = call ptr @filesystem.path(ptr %path.owner)
   %valid = icmp ne ptr %path, null
-  br i1 %valid, label %open, label %error
+  br i1 %valid, label %open, label %invalid
+invalid:
+  ret i64 -1
 open:
   %file = call $open_file(ptr %path, ptr $mode)
   %opened = icmp ne ptr %file, null
-  br i1 %opened, label %write, label %error
+  br i1 %opened, label %write, label %open.error
+open.error:
+  call void @filesystem.capture(ptr %code, ptr %native)
+  ret i64 -2
 write:
   %data = call {ptr,i64,i64} $ops.view(ptr %data.owner)
   %data.ptr = extractvalue {ptr,i64,i64} %data, 0
@@ -102,31 +109,24 @@ write:
   %data.without.sentinel = sub i64 %data.used, 1
   %data.size = select i1 %data.empty, i64 0, i64 %data.without.sentinel
   %written = call $write_file(ptr %data.bytes, i64 1, i64 %data.size, ptr %file)
-  %closed = call $close_file(ptr %file)
   %written.all = icmp eq i64 %written, %data.size
+  br i1 %written.all, label %close, label %short
+short:
+  call void @filesystem.capture(ptr %code, ptr %native)
+  call $close_file(ptr %file)
+  ret i64 -3
+close:
+  %closed = call $close_file(ptr %file)
   %closed.ok = icmp eq i32 %closed, 0
-  %complete.write = and i1 %written.all, %closed.ok
-  br i1 %complete.write, label %success, label %error
+  br i1 %closed.ok, label %success, label %close.error
+close.error:
+  call void @filesystem.capture(ptr %code, ptr %native)
+  ret i64 -3
 success:
-$success
-error:
-  %message = phi ptr [$nul, %entry], [$open, %open], [$write, %write]
-  %error.state = call i64 @filesystem.error(ptr %message)
-$failure$return}
+  ret i64 %written
+}
 
 IR;
-	}
-
-	/** Publish only a completed scalar result. Propagation leaves its destination inactive. */
-	private function filesystem_word_call(string $target, string $arguments, scalar_place $result, string $id): string
-	{
-		$delivery = Llvm2_Return::compact_word();
-		$type = $delivery->type();
-		$label = substr($id, 1);
-		return "  $id = call $type @$target($arguments)\n"
-			. $delivery->check($id)
-			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-			. $this->propagate($delivery->state($id)) . "$label.ok:\n  store $type $id, ptr " . self::operand($result) . "\n";
 	}
 
 	/** Read only the qualified field and widen its bit pattern before testing flags or identity. */
@@ -510,20 +510,60 @@ IR;
 		return "  %address = call $errno()\n  %native = load i32, ptr %address, align 4\n";
 	}
 
-	/** The provider receives owned text and an independent native code. Only acquisition failure unwinds. */
-	private function filesystem_resolve(lowered_runtime_call $step, string $id): string
+	/** Snapshot both the C diagnostic and any native companion code before cleanup. */
+	private function filesystem_capture_helper(): void
+	{
+		if (isset($this->globals['filesystem.capture'])) return;
+		$errno = $this->external('filesystem_snapshot_errno');
+		$source = Sdk_Target::descriptor()['services']['filesystem']['external']['filesystem_file_code'] ?? null;
+		$native = '0';
+		$load = '';
+		if ($source !== null) {
+			if ((Llvm2_Target::facts()['external']['filesystem_file_code'] ?? null) !== $source) {
+				throw new \RuntimeException('Mismatched filesystem diagnostic service');
+			}
+			$call = $this->external('filesystem_file_code');
+			$load = "  %original = call $call()\n";
+			$native = '%original';
+		}
+		$this->globals['filesystem.capture'] = <<<IR
+define internal void @filesystem.capture(ptr %code, ptr %native) {
+entry:
+  %location = call $errno()
+  %raw = load i32, ptr %location, align 4
+  %word = sext i32 %raw to i64
+{$load}  store i64 %word, ptr %code, align 8
+  store i64 $native, ptr %native, align 8
+  ret void
+}
+
+IR;
+	}
+
+	/** The provider receives owned text and failure details. Only acquisition failure unwinds. */
+	private function filesystem_owned_text(lowered_runtime_call $step, string $id): string
 	{
 		$path = $step->arguments[0]->value;
-		$code = $step->arguments[1] ?? null;
-		if (($step->declaration[0] ?? null) !== 'filesystem-realpath' || count($step->arguments) !== 2
-			|| !$path instanceof scalar_place || $path->type !== 'string' || $step->result?->type !== 'string'
-			|| $code?->kind !== 'int_ref' || !$code->value instanceof scalar_place || $code->value->type !== 'i64') {
-			throw new \LogicException('Unqualified Runtime 2 path resolution');
+		[$service, $outputs] = match ($step->operation) {
+			'filesystem.realpath' => ['filesystem-realpath', 1],
+			'filesystem.stage' => ['filesystem-stage', 3],
+			'filesystem.read' => ['filesystem-read', 3],
+		};
+		if (($step->declaration[0] ?? null) !== $service || count($step->arguments) !== 1 + $outputs
+			|| !$path instanceof scalar_place || $path->type !== 'string' || $step->result?->type !== 'string') {
+			throw new \LogicException('Unqualified Runtime 2 path operation');
 		}
-		if (!isset($this->globals[$step->operation])) $this->filesystem_realpath_helper();
+		$args = [self::operand($step->result), self::operand($path)];
+		array_push($args, ...self::filesystem_words($step, 1));
+		if (!isset($this->globals[$step->operation])) {
+			match ($step->operation) {
+				'filesystem.realpath' => $this->filesystem_realpath_helper(),
+				'filesystem.stage' => $this->filesystem_stage_helper(),
+				'filesystem.read' => $this->filesystem_read_helper(),
+			};
+		}
 		$label = substr($id, 1);
-		return "  $id = call i64 @filesystem.realpath(ptr " . self::operand($step->result) . ', ptr ' . self::operand($path)
-			. ', ptr ' . self::operand($code->value) . ")\n  $id.failed = icmp ne i64 $id, 0\n"
+		return "  $id = call i64 @{$step->operation}(ptr " . implode(', ptr ', $args) . ")\n  $id.failed = icmp ne i64 $id, 0\n"
 			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. $this->propagate($id) . "$label.ok:\n";
 	}
@@ -609,7 +649,7 @@ IR;
 		$bytes = compact_buffer::bytes($key);
 		$ops = $this->text_ops();
 		$this->filesystem_path_helper();
-		$this->filesystem_error_helper();
+		$this->filesystem_capture_helper();
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
 		$open_file = $this->external('filesystem_open');
@@ -617,12 +657,8 @@ IR;
 		$read_error = $this->external('filesystem_read_error');
 		$close_file = $this->external('filesystem_close');
 		$mode = $this->literal('rb');
-		$nul = $this->text_input('fs_get: path contains a NUL byte');
-		$open = $this->text_input('fs_get: cannot open file');
-		$read = $this->text_input('fs_get: cannot read file');
-		$large = $this->text_input('fs_get: file is too large');
 		$this->globals['filesystem.read'] = <<<IR
-define internal i64 @filesystem.read(ptr %out, ptr %path.owner) {
+define internal i64 @filesystem.read(ptr %out, ptr %path.owner, ptr %code, ptr %native, ptr %operation) {
 entry:
   %fresh = alloca $text, align 8
   %chunk = alloca [8193 x i8], align 16
@@ -633,7 +669,10 @@ entry:
 open:
   %file = call $open_file(ptr %c.path, ptr $mode)
   %opened = icmp ne ptr %file, null
-  br i1 %opened, label %start, label %error
+  br i1 %opened, label %start, label %open.error
+open.error:
+  call void @filesystem.capture(ptr %code, ptr %native)
+  br label %error
 start:
   call void $ops.init(ptr %fresh)
   br label %read
@@ -643,6 +682,7 @@ read:
   %short = icmp ult i64 %count, 8192
   br i1 %short, label %read.status, label %length
 read.status:
+  call void @filesystem.capture(ptr %code, ptr %native)
   %read.error = call $read_error(ptr %file)
   %read.ok = icmp eq i32 %read.error, 0
   br i1 %read.ok, label %empty.chunk, label %close.read.error
@@ -684,9 +724,10 @@ close.large:
   call void $ops.drop(ptr %fresh)
   br label %error
 error:
-  %message = phi ptr [$nul, %entry], [$open, %open], [$read, %close.read.error], [$large, %close.large]
-  %error.state = call i64 @filesystem.error(ptr %message)
-  ret i64 %error.state
+  %reason = phi i64 [-1, %entry], [1, %open.error], [2, %close.read.error], [-2, %close.large]
+  store i64 %reason, ptr %operation, align 8
+  call void $ops.init(ptr %out)
+  ret i64 0
 }
 
 IR;

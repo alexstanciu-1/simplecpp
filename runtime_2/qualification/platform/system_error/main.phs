@@ -51,19 +51,32 @@ for ($i = 0; $i < 2; ++$i) {
     }
 }
 $resolved = "prior";
-take($resolved, $path_error, $found) = missing_resolution($missing);
-if ($found || $resolved !== "prior") { return 19; }
-try { throw $path_error; }
-catch (SystemException $failure) {
-    if ($failure->get_message() !== "fs_realpath: cannot resolve path" || $failure->status !== SystemStatus::NotFound
-        || $failure->get_file() !== "" || $failure->get_line() !== 0) { return 20; }
-    if (fs_is_windows()) {
-        if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 21; }
-    } else {
-        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 22; }
+$written = -9;
+for ($kind = 0; $kind < 4; ++$kind) {
+    $message = "fs_realpath: cannot resolve path";
+    if ($kind === 1) { $message = "fs_get: cannot open file"; }
+    if ($kind === 2) { $message = "fs_stage: cannot reserve file"; }
+    if ($kind === 3) { $message = "fs_put: cannot open file"; }
+    try {
+        if ($kind === 3) {
+            take($written, $put_error, $saved) = fs_put($missing, "data");
+            if ($saved || $written !== -9) { return 26; }
+            throw $put_error;
+        }
+        take($resolved, $path_error, $found) = missing_text($missing, $kind);
+        if ($found || $resolved !== "prior") { return 19; }
+        throw $path_error;
+    } catch (SystemException $failure) {
+        if ($failure->get_message() !== $message || $failure->status !== SystemStatus::NotFound
+            || $failure->get_file() !== "" || $failure->get_line() !== 0) { return 20; }
+        if (fs_is_windows()) {
+            if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 21; }
+        } else {
+            if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 22; }
+        }
     }
 }
-take($resolved, $invalid, $found) = missing_resolution($missing . "\0suffix");
+take($resolved, $invalid, $found) = missing_text($missing . "\0suffix", 0);
 if ($found || $resolved !== "prior") { return 23; }
 try { throw $invalid; }
 catch (SystemException $unexpected) { return 24; }

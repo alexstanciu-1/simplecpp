@@ -11,7 +11,7 @@ trait Llvm2_Filesystem_Stage
 	{
 		$flags = Llvm2_Target::filesystem_stage_flags();
 		$this->filesystem_path_helper();
-		$this->filesystem_error_helper();
+		$this->filesystem_capture_helper();
 		$key = $this->text_key();
 		$text = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
@@ -37,14 +37,12 @@ trait Llvm2_Filesystem_Stage
 		$suffix = $this->literal($filename);
 		$suffix_bytes = strlen($filename) + 1;
 		$maximum_directory = PHP_INT_MAX - $suffix_bytes - 1;
-		$invalid = $this->text_input('fs_stage: invalid directory');
-		$unreserved = $this->text_input('fs_stage: cannot reserve file');
-		$unsealed = $this->text_input('fs_stage: cannot seal reservation');
 		$allocation_failed = self::diagnostic('allocation_failed');
 
 		$this->globals['filesystem.stage'] = <<<IR
-define internal i64 @filesystem.stage(ptr %out, ptr %directory.owner) {
+define internal i64 @filesystem.stage(ptr %out, ptr %directory.owner, ptr %code, ptr %native, ptr %operation) {
 entry:
+  store i64 0, ptr %operation, align 8
   %fresh = alloca $text, align 8
   %view = alloca {ptr,i64,i64}, align 8
   %inline = alloca [256 x i8], align 1
@@ -83,11 +81,11 @@ prepare:
   call void @llvm.memcpy.p0.p0.i64(ptr %tail, ptr $suffix, i64 $suffix_bytes, i1 false)
 $separator  %descriptor = call $reserve(ptr %path, i32 $flags)
   %reserved = icmp sge i32 %descriptor, 0
-  br i1 %reserved, label %seal, label %reserve.failed
+  br i1 %reserved, label %seal, label %host.failed
 seal:
   %closed = call $close(i32 %descriptor)
   %sealed = icmp eq i32 %closed, 0
-  br i1 %sealed, label %copy, label %seal.failed
+  br i1 %sealed, label %copy, label %host.failed
 copy:
   call void $ops.init(ptr %fresh)
 $recount  %range.0 = insertvalue {ptr,i64,i64} poison, ptr %path, 0
@@ -104,27 +102,28 @@ deliver:
 copy.failed:
   call void $ops.drop(ptr %fresh)
   br label %rollback
-seal.failed:
-  br label %rollback
+host.failed:
+  %failure = phi i64 [1, %prepare], [2, %seal]
+  call void @filesystem.capture(ptr %code, ptr %native)
+  store i64 %failure, ptr %operation, align 8
+  br i1 %reserved, label %rollback, label %reserve.failed
 rollback:
-  %pending = phi i64 [%copied, %copy.failed], [0, %seal.failed]
+  %pending = phi i64 [%copied, %copy.failed], [0, %host.failed]
   %ignored = call $unlink(ptr %path)
   call $release(ptr %storage)
   %close.failure = icmp eq i64 %pending, 0
-  br i1 %close.failure, label %seal.error, label %propagate
+  br i1 %close.failure, label %empty.result, label %propagate
 propagate:
   ret i64 %pending
 reserve.failed:
   call $release(ptr %storage)
-  br label %error
-seal.error:
-  br label %error
+  br label %empty.result
 preflight:
-  br label %error
-error:
-  %message = phi ptr [$invalid, %preflight], [$unreserved, %reserve.failed], [$unsealed, %seal.error]
-  %error.state = call i64 @filesystem.error(ptr %message)
-  ret i64 %error.state
+  store i64 -1, ptr %operation, align 8
+  br label %empty.result
+empty.result:
+  call void $ops.init(ptr %out)
+  ret i64 0
 acquisition.failed:
   ret i64 $allocation_failed
 }

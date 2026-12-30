@@ -1281,16 +1281,16 @@ final class type_availability
 		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null || $read === null || $write === null) {
 			throw new \LogicException('Expected an unbound Runtime 2 filesystem publisher');
 		}
-		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [$text],
-			$read, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
-		$this->runtime_filesystem_write = new runtime_function('filesystem_write_bytes', [$text, $text],
-			$write, 'filesystem.write', '', const_reference_mask: 3, synchronous_reader: true, service_name: 'filesystem-write');
+		$word = type_int64::instance();
+		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [$text, $word, $word, $word],
+			$text, 'filesystem.read', '', reference_mask: 14, const_reference_mask: 1, service_name: 'filesystem-read');
+		$this->runtime_filesystem_write = new runtime_function('filesystem_write_bytes', [$text, $text, $word, $word],
+			$word, 'filesystem.write', '', reference_mask: 12, const_reference_mask: 3, service_name: 'filesystem-write');
 		foreach (['exists', 'is_file', 'is_dir', 'is_link'] as $kind) {
 			$name = 'filesystem_path_' . $kind;
 			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, [$text], type_bool::instance(),
 				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-status');
 		}
-		$word = type_int64::instance();
 		$this->runtime_filesystem_operations['func:filesystem_path_stat_words'] = new runtime_function('filesystem_path_stat_words',
 			[$text, $word, $word, $word], $word, 'filesystem.stat_words', '', reference_mask: 14,
 			const_reference_mask: 1, service_name: 'filesystem-measure');
@@ -1305,15 +1305,16 @@ final class type_availability
 			$text, 'filesystem.realpath', '', reference_mask: 2, const_reference_mask: 1, service_name: 'filesystem-realpath');
 		$names = library_collection::for_identity('vector<string>');
 		$this->runtime_filesystem_operations['func:filesystem_scan_into'] = new runtime_function('filesystem_scan_into', [$names, $text],
-			$write, 'filesystem.scan_into', '', reference_mask: 1, const_reference_mask: 2, service_name: 'filesystem-scan-bridge');
+			$word, 'filesystem.scan_into', '', reference_mask: 1, const_reference_mask: 2, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_scan_compare'] = new runtime_function('filesystem_scan_compare', [$names, $word, $word],
 			$word, 'filesystem.scan_compare', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_scan_swap'] = new runtime_function('filesystem_scan_swap', [$names, $word, $word],
 			type_void::instance(), 'filesystem.scan_swap', '', reference_mask: 1, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot', [$text, $word, $word],
 			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
-		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path', [$text],
-			$read, 'filesystem.stage', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-stage');
+		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path',
+			[$text, $word, $word, $word], $text, 'filesystem.stage', '', reference_mask: 14,
+			const_reference_mask: 1, service_name: 'filesystem-stage');
 		$pin = Runtime_Requirements::FILE_PIN;
 		$unit = type_void::instance();
 		$text_roles = [

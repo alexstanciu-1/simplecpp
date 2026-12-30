@@ -1,7 +1,15 @@
 namespace filesystem;
 
 export function read_bytes(const string &$path): result<string> {
-    return filesystem_read_bytes($path);
+    $code = 0;
+    $native = 0;
+    $operation = 0;
+    $bytes = filesystem_read_bytes($path, $code, $native, $operation);
+    if ($operation === -1) { return host_failure("fs_get: path contains a NUL byte", 0, 0); }
+    if ($operation === -2) { return host_failure("fs_get: file is too large", 0, 0); }
+    if ($operation === 1) { return host_failure("fs_get: cannot open file", $code, $native); }
+    if ($operation === 2) { return host_failure("fs_get: cannot read file", $code, $native); }
+    return move($bytes);
 }
 
 export function read_bytes_or_false(const string &$path): result_or_false<string> {

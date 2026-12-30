@@ -1,7 +1,10 @@
 use function scpp\native\filesystem\file_code;
 
 function filesystem_host_error(int $code): SystemError {
-    $native = file_code();
+    return filesystem_saved_error($code, file_code());
+}
+
+function filesystem_saved_error(int $code, int $native): SystemError {
     $error SystemError = { status: filesystem_error_status($code), domain: SystemErrorDomain::Win32, native_code: $native };
     if ($native === 0) {
         $error->domain = SystemErrorDomain::CRuntime;

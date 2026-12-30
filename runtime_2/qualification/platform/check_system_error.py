@@ -24,6 +24,13 @@ if ($args[2] === "retry") {
     return 0;
 }
 if ($ok || $out !== "prior" || !fs_pin_present($pin)) { return 2; }
+take($out, $read_error, $read_ok) = fs_get($args[1]);
+if ($read_ok || $out !== "prior") { return 4; }
+try { throw $read_error; }
+catch (SystemException $failure) {
+    if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 33
+        || $failure->get_message() !== "fs_get: cannot read file") { return 5; }
+}
 try { throw $error; }
 catch (SystemException $failure) {
     if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 33
@@ -70,7 +77,7 @@ def check(sdk, work):
             finally:
                 declaration.write_bytes(original)
             verify()
-        print(mode, 'typed lock, stamp, size, mtime and realpath errors, message, prior output, missing pin and contention passed', flush=True)
+        print(mode, 'typed filesystem metadata, read, write, stage and lock errors, message, prior output, missing pin and contention passed', flush=True)
 
     if sys.platform == 'win32':
         locked_pin(launch, work)
