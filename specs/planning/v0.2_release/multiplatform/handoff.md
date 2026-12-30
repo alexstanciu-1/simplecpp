@@ -304,3 +304,13 @@ the prior product and retained a user-edited file during clean. Products
 requiring DLLs use a versioned directory with program.exe and the DLLs
 published together. The launcher prints the selected executable path.
 The Connector/C application still needs its own native Windows replay.
+
+## Darwin process follow-up
+
+The [native macOS 15 run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52760447511/job/163299551581)
+tested 6a505f4a with harness c867844. All 40 Wide records passed, including
+managed child cleanup, nonblocking channel backpressure, the 262,146-byte
+duplex case and ordinary Wide installation. Both original and boxed
+selection clients matched in Debug and Release. The joined harness adds
+platform discovery and WebView transitions to the next replay. Portable
+SDK relocation remains a separate gate.

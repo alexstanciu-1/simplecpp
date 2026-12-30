@@ -1,0 +1,16 @@
+$args = cli_arguments();
+$exe string = $args[1];
+$cwd string = $args[2];
+$input string = str_repeat("input\0", 16384);
+$literal vector<string> = ["", 'literal ;$ argv', $cwd];
+$started = process_start($exe, $literal, $input, 0, $cwd);
+if (!is_success($started)) { echo $started->error()->get_message(); return 1; }
+$proc process_handle = $started;
+$wait = process_wait($proc);
+if (!is_success($wait)) { echo $wait->error()->get_message(); return 2; }
+$output = process_result($proc);
+if (!is_success($output)) { echo $output->error()->get_message(); return 3; }
+$first process_output = $output;
+echo $first->exit_code, "|", strlen($first->stdout_text), "|", strlen($first->stderr_text);
+$closed = process_close($proc);
+if (!is_success($closed)) { echo $closed->error()->get_message(); return 4; }

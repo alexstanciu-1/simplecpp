@@ -13,11 +13,11 @@ def inventory(source, core, work):
     shutil.copytree(core, sdk, symlinks=True)
     records = {}
 
-    def record(name, command, expected=None, env=None):
+    def record(name, command, expected=None, env=None, timeout=90):
         log = work / (name + '.log')
         with log.open('wb') as out:
             try:
-                status = subprocess.run(command, cwd=work, stdout=out, stderr=subprocess.STDOUT, env=env, timeout=90).returncode
+                status = subprocess.run(command, cwd=work, stdout=out, stderr=subprocess.STDOUT, env=env, timeout=timeout).returncode
             except subprocess.TimeoutExpired:
                 status = 'timeout'
         if status == 0 and expected is not None and log.read_bytes() != expected:
@@ -93,6 +93,9 @@ echo dt_format_iso_utc($epoch);
                                sdk, fixtures, work / 'process-tests'])
     xcode = ['xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
              '-std=c17', '-Wall', '-Wextra', '-Werror']
+    if record('child_link', [*xcode, runtime / 'process/child.c', Path(__file__).with_name('process_group.c').resolve(),
+                             '-o', work / 'child-host']):
+        record('child_host', [work / 'child-host'])
     if record('unix_link', [*xcode, runtime / 'io/unix_endpoint.c', Path(__file__).with_name('unix.c').resolve(),
                             '-o', work / 'unix-host']):
         record('unix_host', [work / 'unix-host'], b'Darwin Unix endpoint lifecycle verified\n')
@@ -125,8 +128,19 @@ echo "verified";
         fcgi = Path(__file__).with_name('fcgi.py').resolve()
         record('fcgi_run', [sys.executable, '-B', fcgi, sdk, fixtures / 'fcgi', work / 'fcgi-client',
                             '/opt/homebrew/opt/fcgi/bin/cgi-fcgi'])
-    if not any(records.values()):
+    publishers = ('json_document', 'json_reader', 'datetime_utc', 'datetime_clock', 'datetime_date',
+                  'datetime_strtotime', 'regex', 'io', 'process_peak_rss', 'curl', 'mysqli', 'ui', 'webview', 'fcgi')
+    if all(records.get(key) == 0 for key in publishers):
         client('selection', fixtures / 'wide_selection', expected=b'wide selection verified')
+        installed = work / 'Wide SDK'
+        command = ['bash', runtime / 'stage.sh', installed, '--target=macos-arm64', '--boxed-sdk', '--wide',
+                   '--cooperative-async', '--pcre2-input=' + str(engine / 'input.json'), '--threaded-workers']
+        if record('ordinary_install', command, env=os.environ | {'C_INCLUDE_PATH': str(engine)}, timeout=240):
+            record('ordinary_platform', [sys.executable, '-B', fixtures / 'platform/check_observation.py', installed])
+            record('ordinary_capability', [sys.executable, '-B', fixtures / 'platform/check_webview.py', installed])
+            record('ordinary_notice', [sys.executable, '-B', pcre2, installed, engine])
+            record('ordinary_selection', [sys.executable, '-B', fixtures / 'wide_selection/check.py',
+                                          installed, work / 'wide-selection'])
     shutil.copyfile(sdk / 'runtime_2/module.json', work / 'catalog.json')
     if any(records.values()):
         print('Wide publication incomplete', flush=True)

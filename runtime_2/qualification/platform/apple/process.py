@@ -38,16 +38,31 @@ echo "resident";
     run(rss, [], b'resident')
     run(project('shell'), [], b'arg|literal stdout|A\0B|empty|16386', b'inherited stderr\n')
     driver = ['xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0'] if sys.platform == 'darwin' else ['clang']
+    failures = []
     for kind, file in [('child', 'fixture.c'), ('channel', 'worker.c')]:
         source = fixtures / ('process_' + kind) / file
         helper = work / (kind + '-worker')
         subprocess.run([*driver, '-std=c17', '-Wall', '-Wextra', '-Werror', source, '-o', helper],
                        check=True, timeout=20)
-        if kind == 'child':
-            run(project(kind), [helper, work],
-                b'process_start/exec: No such file or directory|127|snapshot|timeout|stop')
-        else:
-            run(project(kind), ['duplex', helper, work], b'duplex|closed', b'inherited\n')
+        try:
+            if kind == 'child':
+                run(project(kind), [helper, work],
+                    b'process_start/exec: No such file or directory|127|snapshot|timeout|stop')
+            else:
+                run(project(kind), ['duplex', helper, work], b'duplex|closed', b'inherited\n')
+        except (SystemExit, subprocess.TimeoutExpired) as error:
+            print(error, flush=True)
+            failures.append(kind)
+            if kind == 'child':
+                trace = work / 'trace'
+                trace.mkdir()
+                shutil.copyfile(fixtures / 'process_child/module.json', trace / 'module.json')
+                shutil.copyfile(Path(__file__).with_name('child_trace.phs'), trace / 'main.phs')
+                result = subprocess.run([sdk / 'scpp', 'run', trace, '--release', '--', helper, work],
+                                        cwd=work, capture_output=True, timeout=30)
+                print('Managed process trace:', result, flush=True)
+    if failures:
+        raise SystemExit('Failed installed process checks: ' + ', '.join(failures))
 
 
 if __name__ == '__main__':

@@ -11,7 +11,7 @@ windows10-x86_64	native	Wide run	pending	-
 windows11-x86_64	native	Core run	timers, workers and JSON passed	e4e1ad3 Windows build 26300
 windows11-x86_64	native	Wide run	filesystem, IO, process, numeric, datetime, JSON, regex and local curl focused passes	0eb0fc30, 1fc8e1b3, 82d04dbd and 7185a1b8 Windows build 26300
 macos-arm64	native	Core run	10 cases both modes	6f58314 CI 52751147567
-macos-arm64	native	Wide run	four combined selections passed, separate duplex timed out	bccd1f4 CI 52758292814
+macos-arm64	native	Wide run	40 checks including duplex and ordinary selections passed	6a505f4a CI 52760447511
 linux-x86_64	linux-arm64	cross build and run	starter passed	08b5994 CI 52745816783
 macos-arm64	ios-arm64-simulator	run	probe passed	40ea70bf CI 52759689479
 macos-arm64	ios-arm64-device	link	probe passed	5d8b03c CI 52742462807
