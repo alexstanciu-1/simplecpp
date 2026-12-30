@@ -299,3 +299,39 @@ NUL, LF, CRLF and UTF-8 bytes. Missing and read-only handles failed before
 successful retry on pipes and restored standard handles. INT64_MIN and
 UINT64_MAX used exactly 20 bytes and one terminator without changing the
 next byte. Short capacity and an unsupported format failed.
+
+## Staged SDK on Windows 11
+
+The joined stage at `4a09fd0` passed the
+[WSL to Windows replay](../../../../runtime_2/qualification/platform/windows/replay_sdk.sh).
+From the joined checkout, use a fresh WSL directory and the native tools
+listed above, including php.exe, Ninja, llvm-readobj and tar.exe.
+
+```bash
+work=$(mktemp -d)
+bash runtime_2/stage.sh "$work/sdk" --target=windows-x86_64
+bash runtime_2/qualification/platform/windows/replay_sdk.sh "$work/sdk"
+```
+
+The WSL stage had these SHA-256 receipts before native publication.
+
+| File under compiler/metadata | SHA-256 |
+| --- | --- |
+| installed-target.json | `bc2aa5766255ff29d27de95ce41e52c8211ef3f607b1c7babf51cd8dc11f5554` |
+| windows-x86_64.json | `1b7aded6a7d2d2d75f405207c982be1156635e05ce948833c8c69323e1112de7` |
+| output.obj | `19e19db67262b18ae7c9b505c8afb0ec74529e6dec505a25ccc54da0f034e1de` |
+
+The harness copied the stage into fresh native storage. PHP 8.5.4 with
+`-n` published metadata, text and the optimized text archive. Targets and
+doctor verified the installed target. A new spaced project passed check,
+build, run and test in both profiles. Direct launches with System32 alone
+in PATH preserved the expected bytes, including NUL, UTF-8, LF and a
+negative integer outside 32 bits. All four PE32+ AMD64 products imported
+only KERNEL32.dll. An invalid edit produced a structured diagnostic and
+left the previous hash and behavior intact. Correcting it changed the
+output in both profiles. Clean removed the application and test products
+and private compiler directories while preserving unrelated files.
+
+This qualifies these named operations on the tested Windows 11 machine
+with external tools. A bundled distribution, Windows 10 execution,
+minimum CPU validation and the rest of the module matrix remain open.
