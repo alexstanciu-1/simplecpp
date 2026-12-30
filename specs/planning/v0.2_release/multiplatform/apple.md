@@ -279,3 +279,22 @@ directory scans, copies, snapshot identity, touch and temporary reservation.
 Worker wait modes, nested timers and decimal JSON passed again.
 The [staging receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751147567/artifacts/18239948752)
 cover runner-hosted tools. Offline packaging and Wide remain separate.
+
+### Wide publication evidence
+
+The [4720cfd inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52752484212/artifacts/18241327382)
+passed document and reader publication, a document client, UTC, clock
+and date publication, leap-day formatting, Unix endpoint publication
+and the installed Unix client. The native descriptor probe verified peer
+shutdown and cleanup. Xcode emitted direct references to Darwin's three
+standard stream globals. A separate direct curl probe linked to
+`/usr/lib/libcurl.4.dylib` and ran successfully. The ordinary curl publisher
+still lacked companion facts on this revision. The same gap affected
+math and strtotime. Process, PCRE2, Connector/C, FastCGI and desktop hosts
+also needed additional bindings.
+
+The [a240f92 inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52753250003/artifacts/18241604621)
+added an independently hashed Homebrew PCRE2 10.49 input, installed archive
+and notice verification, and the general callback fixture. All three checks
+passed. The provider input is a static 8-bit archive. These checks do not
+establish offline dependency availability or full Wide qualification.

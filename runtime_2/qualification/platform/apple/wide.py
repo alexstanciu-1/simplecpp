@@ -117,12 +117,16 @@ if ($db->connect_errno === 0 || $db->connect_error !== "invalid connection argum
 echo "verified";
 ''')
         record('mysqli_run', [sdk / 'scpp', 'run', mysql, '--release'], b'verified')
-    publish('ui', '--activate')
-    publish('webview', '--activate-webview', script='ui')
+    desktop = Path(__file__).with_name('desktop_client.py').resolve()
+    for module, option in [('ui', '--activate'), ('webview', '--activate-webview')]:
+        if publish(module, option, script='ui'):
+            record(module + '_run', [sys.executable, '-B', desktop, sdk, fixtures / module, work / (module + '-client')])
     if publish('fcgi', '--activate'):
         fcgi = Path(__file__).with_name('fcgi.py').resolve()
         record('fcgi_run', [sys.executable, '-B', fcgi, sdk, fixtures / 'fcgi', work / 'fcgi-client',
                             '/opt/homebrew/opt/fcgi/bin/cgi-fcgi'])
+    if not any(records.values()):
+        client('selection', fixtures / 'wide_selection', expected=b'wide selection verified')
     shutil.copyfile(sdk / 'runtime_2/module.json', work / 'catalog.json')
     if any(records.values()):
         print('Wide publication incomplete', flush=True)
