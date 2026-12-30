@@ -1,6 +1,7 @@
 name: Runtime 2 embedded mobile smoke
 
 on:
+  workflow_dispatch:
   push:
     branches: [codex/runtime2-mobile-integration]
 
