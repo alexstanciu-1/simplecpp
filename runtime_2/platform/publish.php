@@ -48,7 +48,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing SDK service profile');
         $facts['external'] = array_replace($facts['external'], $core['external']);
         $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
-        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc']));
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc', 'regex_pcre2']));
         Sdk_Target::service($group, $facts);
     }
     if ($descriptor['object']['format'] === 'macho') {
@@ -63,6 +63,9 @@ if ($descriptor['object']['format'] !== 'elf') {
         foreach ($source['external'] as $role => $binding) {
             if (str_starts_with($role, 'filesystem_')) $facts['external'][$role] = $binding;
         }
+        $resolve = $descriptor['services']['filesystem']['realpath'] ?? null;
+        if ($resolve !== 'realpath$DARWIN_EXTSN') throw new RuntimeException('Unexpected Darwin realpath binding');
+        $facts['external']['filesystem_realpath'][0] = $resolve;
         foreach (['filesystem_scan_errno', 'filesystem_snapshot_errno'] as $role) {
             $facts['external'][$role][0] = $descriptor['services']['filesystem']['errno'];
         }

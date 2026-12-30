@@ -22,7 +22,7 @@
   "services": {
     "wide": {
       "catalog": "apple/wide.json",
-      "sha256": "342b457bc8359aeedff949c52ec2816f2796af4ee33fa5d55a348c6e782a3cae",
+      "sha256": "9295daa58c32a27ae232bc908d43a73ed38e72a20aa8d735080fce85c197bf6c",
       "supplemental": []
     },
     "filesystem": {
@@ -30,6 +30,7 @@
       "sha256": "862207240b9e8205ec906650f0296e80c0451f2d4fd834776940ea409581af43",
       "supplemental": [],
       "errno": "__error",
+      "realpath": "realpath$DARWIN_EXTSN",
       "strerror_result": "i32",
       "probe": "filesystem_abi.c"
     },
