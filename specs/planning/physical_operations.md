@@ -5,6 +5,8 @@ Doc Status: planning
 Base `v0.2/develop-php` at `b32e85f84a4491d68205d126d8ed3de02e9f5c83`. Work on `codex/physical-operations`.
 The [generic contract](../metaprogramming_contract.md), [buffer contract](../buffer_storage.md) and [evaluation contract](../expression_evaluation.md) govern behavior.
 
+The [v0.3 capability plan](v03_compiler_capabilities.md) tracks four follow-up proposals.
+
 ## Ownership and acceptance
 
 Preparation decides legality, conversions, effects and destination semantics on existing AST nodes. Derive representation evidence from metadata, target policy and settled children. A description belongs to a qualified storage position. Semantic capabilities and use-specific transport requirements remain independent. Lowering selects a binding by operation and sequences evaluation, acquisition, publication and cleanup. LLVM 2 emits primitives and checks ABI consistency. Preserve the existing shared ABI and the C++ reference path.

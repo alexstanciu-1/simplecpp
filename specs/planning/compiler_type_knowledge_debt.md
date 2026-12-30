@@ -51,7 +51,7 @@ cannot substitute for a source permission.
   first parameter to discover the row overload. Preserve contextual literal typing
   and exact conversion to the published ordered string-keyed hash signature.
   Other storage providers would need an ordered-entry adapter for that native ABI.
-* **User-defined collections (future work).** Define public registration and validation
+* **[User-defined types and collections (v0.3)](v03_compiler_capabilities.md).** Define public registration and validation
   of provider capabilities. Source-family aliases currently reuse existing storage.
 
 MT segment borrowing and the join result now use metadata. The collection inventory
