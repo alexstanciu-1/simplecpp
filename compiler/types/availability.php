@@ -1239,12 +1239,12 @@ final class type_availability
 		];
 		if ($service === Runtime_Requirements::IO_STREAM) {
 			if (!$handles) throw new \LogicException('Expected private stream handle bindings');
-			$this->bind_handle_operations($this->runtime_io_stream_owner, $handles, 0);
 			foreach (['stdin', 'stdout', 'stderr'] as $name) {
 				$role = 'io_host_' . $name;
 				$this->runtime_io_stream_owner["func:$role"] = new runtime_function($role, [],
 					$word, "io.stream_$name", '', service_name: Runtime_Requirements::IO_STDIO);
 			}
+			$this->bind_handle_operations($this->runtime_io_stream_owner, $handles, 0);
 		}
 	}
 

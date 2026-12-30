@@ -17,6 +17,9 @@ def check(sdk, php, streams=False):
         ('stream', 'io_host_stream_getc($this->token)', 'io_host_stream_getc($remaining)', 'borrow'),
         ('stream', 'io_host_stream_close($this->token)', 'io_host_stream_close(0)', 'close'),
         ('stream', 'io_host_stream_flush($this->token)', 'io_host_stream_close($this->token)', 'close'),
+        ('standard', '$this->token = io_host_stdin()', '$raw = io_host_stdin()', 'attach'),
+        ('standard', 'io_host_stdout()', 'io_host_stderr()', 'attach'),
+        ('standard', '$this->token = io_host_stderr();', '$this->token = 1;', 'Missing'),
     ] if streams else [
         ('pin', 'filesystem_pin_host_close($this->descriptor);', '', 'Missing'),
         ('pin', 'filesystem_pin_host_close($this->descriptor);', 'filesystem_pin_host_close($this->descriptor); ' * 2, 'Duplicate'),

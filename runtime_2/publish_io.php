@@ -55,6 +55,9 @@ try {
 			$effect = match ($name) { 'open'=>'acquire', 'close'=>'close', default=>'borrow' };
 			$handles['io_host_stream_' . $name] = [$effect, ['StreamState'=>['unit'=>'stream.phs', 'field'=>'token', 'method'=>$method]]];
 		}
+		foreach (['stdin'=>'input', 'stdout'=>'output', 'stderr'=>'error'] as $name => $kind) {
+			$handles['io_host_' . $name] = ['attach', ['StreamState'=>['unit'=>'standard.phs', 'field'=>'token', 'method'=>'attach_' . $kind]]];
+		}
 		$session->type_availability->bind_runtime_io_stream_owner($handles);
 		$session->type_availability->bind_runtime_unix_endpoints();
 		return $libraries->publish($session, $work, $output, unix_ir: $unix->stdout);

@@ -10,8 +10,8 @@ final class native_handle_operation extends runtime_function
 	/** @param array<string,array{unit:string,field:string,method:string}> $owners */
 	public function __construct(runtime_function $binding, private string $effect, private array $owners, private int $empty)
 	{
-		if (!$owners || !in_array($effect, ['acquire', 'borrow', 'close', 'drop'], true)
-			|| ($effect === 'acquire' ? $binding->return_type_def() : ($binding->parameters[0] ?? null)) !== type_int64::instance()
+		if (!$owners || !in_array($effect, ['acquire', 'attach', 'borrow', 'close', 'drop'], true)
+			|| (in_array($effect, ['acquire', 'attach'], true) ? $binding->return_type_def() : ($binding->parameters[0] ?? null)) !== type_int64::instance()
 			|| !in_array($empty, [-1, 0], true) || $binding->is_reference(0)) {
 			throw new \LogicException('Invalid native handle signature');
 		}
@@ -27,7 +27,7 @@ final class native_handle_operation extends runtime_function
 		$plan = $owner instanceof ast_record_declaration ? ($this->owners[$owner->name()] ?? null) : null;
 		$field = $plan ? ($owner->fields[$plan['field']] ?? null) : null;
 		$site = $call->parent;
-		$operand = $this->effect === 'acquire'
+		$operand = in_array($this->effect, ['acquire', 'attach'], true)
 			? ($site instanceof ast_field_assignment && $site->value === $call ? $site->target : null)
 			: ($call->arguments[0] ?? null);
 		if (!$field || !$field->is_private || $field->type_def() !== type_int64::instance()

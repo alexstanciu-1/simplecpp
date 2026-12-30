@@ -1,23 +1,20 @@
 class StreamState {
+    use StandardStreams;
+
     private int $token = 0;
     private bool $writable = false;
     private bool $readable = false;
     private bool $borrowed = false;
 
     public function acquire(const string &$path, const string &$mode): bool {
+        if ($this->active()) { return false; }
+        $this->borrowed = false;
         $this->token = io_host_stream_open($path, $mode);
         $update = str_contains($mode, "+");
         $reader = str_starts_with($mode, "r");
         $this->writable = !$reader || $update;
         $this->readable = $reader || $update;
         return $this->token !== 0;
-    }
-
-    public function borrow(int $token, bool $readable): void {
-        $this->token = $token;
-        $this->readable = $readable;
-        $this->writable = !$readable;
-        $this->borrowed = true;
     }
 
     public function __destruct() {
@@ -120,9 +117,7 @@ struct file_stream {
         return true;
     }
 
-    public function borrow(int $token, bool $readable): void {
-        $owner = new StreamState();
-        $owner->borrow($token, $readable);
+    public function attach(StreamState $owner): void {
         $this->state = move($owner);
     }
 
