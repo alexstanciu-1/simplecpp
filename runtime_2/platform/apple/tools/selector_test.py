@@ -1,0 +1,52 @@
+"""Publish an installed selector, then use its detached Invoice archive on Darwin."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+def check(source, sdk, work):
+    sys.path.insert(0, str(source / 'runtime_2/qualification/selector_customer'))
+    import installed_selector_check as invoice
+    from projection_check import MODES, publish, receipt
+
+    work.mkdir()
+    provider = work / 'source library'
+    invoice.provider(provider)
+    launcher = sdk / 'scpp'
+    artifact = publish(launcher, provider, None)
+    generated, state = invoice.generation(sdk, provider)
+    assert publish(launcher, provider, None) == artifact
+    assert invoice.generation(sdk, provider) == (generated, state)
+    detached = work / 'detached selector'
+    shutil.copytree(artifact, detached)
+    provider.rename(work / 'retired provider')
+    assert all(path.suffix in ('.a', '.json') for path in detached.rglob('*') if path.is_file())
+    interface, archives = receipt(detached)
+    assert interface['functions'][invoice.DECODE]['result'] == 'result<InvoiceDeepProjection>'
+    assert interface['functions'][invoice.ENCODE]['result'] == 'result<string>'
+    for archive in archives:
+        assert subprocess.check_output(['/usr/bin/xcrun', 'lipo', '-archs', archive]).strip() == b'arm64'
+        symbols = subprocess.check_output(['/usr/bin/xcrun', 'nm', '-gU', archive])
+        assert b'_fn_' in symbols, symbols[:500]
+        print(archive.name, 'ARM64 exports checked', flush=True)
+    app = invoice.detached_app(work, detached)
+    invoice.deny_application_generator(sdk, app)
+    for mode, flags in MODES:
+        executable = Path(invoice.run(launcher, 'build', app, *flags).decode().strip())
+        manifest = json.loads((app / '.scpp' / mode / 'compiler/generated/llvm-manifest.json').read_bytes())
+        assert set(map(str, archives)) <= set(manifest['link_inputs']), manifest['link_inputs']
+        assert not any(manifest.get(key) for key in ('native_sources', 'support_sources', 'helper_calls', 'bindings'))
+        dependencies = invoice.run('/usr/bin/xcrun', 'otool', '-L', executable)
+        assert b'libSystem.B.dylib' in dependencies and b'libc++' not in dependencies
+        wire = '{"Number":"A","Items":[{"Description":"detail"}]}'
+        expected = b'ok|' + wire.encode()
+        for operation in ('encode', 'local'):
+            assert invoice.run(executable, operation, wire) == expected
+        assert invoice.run(executable, 'encode', '{"Items":null}').startswith(b'error|')
+        print(mode, 'detached installed selector, typed consumer and checked error passed', flush=True)
+
+
+if __name__ == '__main__':
+    check(*(Path(arg).resolve() for arg in sys.argv[1:]))

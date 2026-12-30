@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: d88709163503b1f8b9fb74b12a35d788610df83f
+          ref: 20d0992731ac2ad778f4a113a77888da76630941
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -55,6 +55,14 @@ jobs:
           set -euo pipefail
           bash apple/runtime_2/qualification/mobile/iphone/package.sh joined "$RUNNER_TEMP/package/retired" "$RUNNER_TEMP/phone" \
             2>&1 | tee "$RUNNER_TEMP/phone.log"
+      - name: Verify the installed selector and detached ARM64 archive
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/package/retired"
+          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/package/home" "$(command -v python3)" -B \
+            apple/runtime_2/platform/apple/tools/selector_test.py joined "$sdk" "$RUNNER_TEMP/selector" \
+            2>&1 | tee "$RUNNER_TEMP/selector.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,3 +77,4 @@ jobs:
             ${{ runner.temp }}/phone/restored/moved pair/*.sha256
             ${{ runner.temp }}/phone/device/device.json
             ${{ runner.temp }}/phone/ios-smoke/reports/*.json
+            ${{ runner.temp }}/selector.log
