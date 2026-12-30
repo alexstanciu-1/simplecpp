@@ -1,0 +1,84 @@
+"""Measure one Linux host. This does not select or qualify an installed SDK."""
+
+import argparse
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+RUNTIME = HERE.parents[2]
+BASELINES = {"x86_64": "x86-64-v2", "aarch64": "armv8-a"}
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def check_host(environment, arch):
+    release = platform.freedesktop_os_release()
+    require(platform.system() == "Linux" and platform.machine() == arch, "Wrong OS or architecture")
+    require((release["ID"], release["VERSION_ID"]) == ("ubuntu", "24.04"), "Expected Ubuntu 24.04")
+    kernel = platform.release().lower()
+    if environment == "wsl2":
+        require("wsl2" in kernel and arch == "x86_64", "Expected an x86-64 WSL2 guest")
+    else:
+        require("microsoft" not in kernel and "wsl" not in kernel, "WSL requires a separate run")
+    if arch == "x86_64":
+        required = set("cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2".split())
+        flags = re.findall(r"^flags\s*:\s*(.*)$", Path("/proc/cpuinfo").read_text(), re.M)
+        require(flags and all(required <= set(row.split()) for row in flags), "Missing x86-64-v2 flags")
+    return release["PRETTY_NAME"]
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("environment", choices=("linux", "wsl2"))
+    parser.add_argument("arch", choices=BASELINES)
+    args = parser.parse_args()
+    os_name = check_host(args.environment, args.arch)
+    php = run("php", "-r", "echo PHP_VERSION;")
+    require(php.startswith("8.5."), "Expected PHP 8.5")
+    flags = ["-O2", "-march=" + BASELINES[args.arch], "-Wall", "-Wextra", "-Werror"]
+    cc = ["clang-18", "-std=c17", *flags]
+    witnesses = ["datetime/clock_abi", "datetime/utc_abi", "filesystem/scan_abi",
+                 "filesystem/stage_abi", "filesystem/pin_abi", "filesystem/lock_abi",
+                 "io/abi", "json/boxed_number_abi", "process/current_abi",
+                 "process/peak_abi", "process/shell_abi"]
+    if args.arch == "x86_64":
+        witnesses.append("filesystem/snapshot_abi")
+    run(*cc, "-fsyntax-only", *(RUNTIME / (name + ".c") for name in witnesses))
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        ir = root / "stamp.ll"
+        run(*cc, "-S", "-emit-llvm", HERE / "stamp.c", "-o", ir)
+        target = dict(re.findall(r'^target (\w+) = "([^"]+)"', ir.read_text(), re.M))
+        require(re.fullmatch(args.arch + r"-\w+-linux-gnu", target["triple"]), "Unexpected target")
+        run("clang-18", *flags, "-c", ir, "-o", root / "stamp.o")
+        run("llvm-ar-18", "rcs", root / "libstamp.a", root / "stamp.o")
+        run("clang++-18", "-std=c++23", "-stdlib=libc++", "--ld-path=ld.lld-18", *flags,
+            HERE / "probe.cpp", root / "libstamp.a", "-o", root / "probe")
+        facts = json.loads(subprocess.check_output([root / "probe"], cwd=root))
+    alpha = json.loads((RUNTIME.parent / "compiler/metadata/linux-x86_64.json").read_text())
+    reference = {**alpha["filesystem_status"], **alpha["filesystem_directory"],
+                 **alpha["filesystem_snapshot"], **alpha["process_peak_rss"]}
+    differences = {k: reference[k] for k, v in facts.items() if v != reference[k]}
+    if args.arch == "x86_64":
+        require(not differences and target == {"triple": alpha["triple"], "datalayout": alpha["layout"]},
+                f"Mismatch with x86-64 target: {target} {facts}")
+    print(json.dumps(dict(environment=args.environment, os=os_name, kernel=platform.release(),
+                          baseline=BASELINES[args.arch], php=php, clang=run("clang-18", "--version").splitlines()[0],
+                          linker=run("ld.lld-18", "--version"), libc=run("getconf", "GNU_LIBC_VERSION"),
+                          target=target, observed=facts, differing_x86_64_values=differences,
+                          header_witnesses=witnesses), indent=2))
+
+
+if __name__ == "__main__":
+    main()

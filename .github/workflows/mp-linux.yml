@@ -1,0 +1,44 @@
+name: Runtime 2 Linux ABI feasibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-platform-linux]
+    paths:
+      - '.github/workflows/mp-linux.yml'
+      - 'runtime_2/qualification/platform/linux/**'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Install native LLVM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 libc++-18-dev libc++abi-18-dev
+      - name: Measure native ABI and run filesystem checks
+        run: |
+          set -eo pipefail
+          python3 runtime_2/qualification/platform/linux/check.py linux ${{ matrix.arch }} | tee linux.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-abi-${{ matrix.arch }}
+          path: linux.json
