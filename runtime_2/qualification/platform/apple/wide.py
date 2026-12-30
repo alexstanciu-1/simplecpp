@@ -93,6 +93,9 @@ echo dt_format_iso_utc($epoch);
                                sdk, fixtures, work / 'process-tests'])
     xcode = ['xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
              '-std=c17', '-Wall', '-Wextra', '-Werror']
+    if record('child_link', [*xcode, runtime / 'process/child.c', Path(__file__).with_name('process_group.c').resolve(),
+                             '-o', work / 'child-host']):
+        record('child_host', [work / 'child-host'])
     if record('unix_link', [*xcode, runtime / 'io/unix_endpoint.c', Path(__file__).with_name('unix.c').resolve(),
                             '-o', work / 'unix-host']):
         record('unix_host', [work / 'unix-host'], b'Darwin Unix endpoint lifecycle verified\n')
