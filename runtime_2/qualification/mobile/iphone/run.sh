@@ -76,10 +76,10 @@ if grep -Eq 'libc\+\+|libstdc\+\+' "$output/libraries.log"; then
   exit 1
 fi
 run_for 30 codesign --force --sign - "$app"
-if [[ "$state" == Shutdown ]]; then
-  run_for 30 xcrun simctl boot "$device"
-fi
-run_for 180 xcrun simctl bootstatus "$device" -b
+# A newly imported runtime can spend more than 30 seconds starting CoreSimulator.
+# Let bootstatus start a shut-down device and wait for migration in one bounded call.
+echo "Waiting for iPhone Simulator $device (initial state $state)"
+run_for 420 xcrun simctl bootstatus "$device" -b 2>&1 | tee "$reports/boot.log"
 run_for 120 xcrun simctl install "$device" "$app"
 finish() {
   local result=$?
