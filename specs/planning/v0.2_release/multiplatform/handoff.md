@@ -531,3 +531,48 @@ focused CTests passed at -j24, including compiler_project,
 compiler_project_generator and compiler_native_abi_access. The generator
 test took 2.35 seconds. The full frozen-revision regression suite remains
 pending.
+
+## Desktop handle and offline target checkpoint
+
+The signed descriptor slice in 0ea34d81 keeps pin and lock access inside
+private Simple C++ owners. The trusted filesystem publisher declares the
+unit, class, field, method and effect of each native operation. Preparation
+checks the direct receiver, private signed storage, initial sentinel and
+the single service site in each declared method. The interface fingerprint
+includes those declarations. The Simple C++ code owns retry, transfer,
+explicit close and destructor paths. This check is specific to signed
+descriptors. It does not prove arbitrary pointer ownership or every control
+flow path through an authored destructor.
+
+On WSL2, the installed pin and lock fixtures passed identity, aliasing,
+blocking, transfer, inherited cleanup and injected I/O failures. On
+Windows 11 build 26300 the native replay preserved error code 33 and the
+prior destination during contention and read successfully after unlock.
+These focused runs preceded the additional missing and duplicate site checks.
+After relocation at c619b7e1, [check_handles.py](../../../../runtime_2/qualification/platform/check_handles.py)
+rejected ten invalid source changes without changing the catalog. Restoring
+the source reproduced the publication. All ten unchanged Core cases passed
+in both modes on WSL2. Use a disposable staged SDK with its filesystem
+publisher sources present for that negative test.
+
+The [Linux Android replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52773458602)
+on 69a30011 passed Core on API 33 and 35 and Wide on API 35. Every job
+installed, rolled back and removed detached targets and linked all three
+JNI libraries. Separate emulator runners exercised the exported x86-64
+libraries. The [Windows replay](../../../../runtime_2/platform/windows/android.md)
+at fdc4aa40 verified the same target operations and identical linked bytes
+between Core and Wide. That replay did not launch an emulator. c619b7e1
+integrates the shared installation transaction from that Windows change.
+
+[Windows Server 2022 and 2025](https://github.com/alexstanciu-1/simplecpp/actions/runs/52773730557)
+at 44f65fef passed the Windows-adjusted frozen fixture and UTF-8 checks.
+The [Linux inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774166206)
+at d4a0ff1f passed four relocated hosts and detached ARM64 Core.
+3eb24271 joins the inventory with the shared installer. Follow the
+[distribution inventory](../../../../runtime_2/platform/linux/distribution.md)
+for external host requirements and the outstanding distribution review.
+
+At c619b7e1, both [Ubuntu architectures](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774922831)
+and both [Windows Server images](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774923114)
+reported all ten invalid bindings rejected and publication restored. Both
+Windows jobs also matched all ten Core outcomes in Debug and Release.

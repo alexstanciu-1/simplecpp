@@ -69,3 +69,16 @@ linux-x86_64	native	offline Core and Wide package	network-disabled clean Ubuntu,
 linux-arm64	native	offline Core and Wide package	network-disabled clean Ubuntu, relocated selector tool digest, reuse and rollback, detached client in both profiles	361cbc7c CI 52771575817
 windows11-x86_64	native	isolated Core and Wide consumer	explicit library sets, absent tool PATH, import rejection and recovery, missing engine override and cache ownership	20dce9a0 Windows build 26300 with Community libraries
 windows11-x86_64	native	joined WebView2	HTML, evaluation, replies, folder, isolated website, duplicate host, close in both profiles	5d1e7c79 Windows build 26300
+windows-server-2022-x86_64	native	supplementary installed Core	Windows-adjusted frozen cases and UTF-8 passed	44f65fef CI 52773730557
+windows-server-2025-x86_64	native	supplementary installed Core	Windows-adjusted frozen cases and UTF-8 passed	44f65fef CI 52773730557
+linux-x86_64	android-x86_64-api33	offline Core target	add, doctor, JNI export, emulation, rollback and removal passed	69a30011 CI 52773458602
+linux-x86_64	android-x86_64-api35	offline Core and Wide target	add, doctor, JNI export, emulation, rollback and removal passed	69a30011 CI 52773458602
+linux-x86_64	android-arm64-api33	offline Core and Wide target	JNI link passed	69a30011 CI 52773458602
+windows11-x86_64	android-arm64-api33	offline Core and Wide target	identical JNI link across profiles	fdc4aa40 Windows build 26300
+windows11-x86_64	android-x86_64-api33	offline Core and Wide target	identical JNI link across profiles	fdc4aa40 Windows build 26300
+windows11-x86_64	android-x86_64-api35	offline Core and Wide target	identical JNI link across profiles	fdc4aa40 Windows build 26300
+wsl2-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 unchanged Core cases in both modes	c619b7e1 relocated SDK
+linux-x86_64	native	private descriptor ownership	10 rejected mutations and catalog recovery	c619b7e1 CI 52774922831
+linux-arm64	native	private descriptor ownership	10 rejected mutations and catalog recovery	c619b7e1 CI 52774922831
+windows-server-2022-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 Windows Core cases in both modes	c619b7e1 CI 52774923114
+windows-server-2025-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 Windows Core cases in both modes	c619b7e1 CI 52774923114
