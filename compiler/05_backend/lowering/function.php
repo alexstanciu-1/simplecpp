@@ -59,6 +59,9 @@ final class Scalar_Function_Lowering
 
 	/** PROPERTIES */
 	private scalar_function $function;
+	/** @var array<int,ast_statement|null> Borrowed statement at each async storage boundary during lowering only. */
+	private array $task_origins = [];
+	private ?ast_statement $task_statement = null;
 	private ?Destination_Plan $destination = null;
 	private ?type_definition $native_return_storage = null;
 	private ?dense_storage_type $sequence_return_storage = null;
@@ -387,8 +390,40 @@ final class Scalar_Function_Lowering
 			Exact_Ownership::settle($this->function, $this->requirements?->provides('private-exact-unique') ?? false);
 			(new Cleanup_Planner())->finish($this->function);
 		}
-		if ($this->function->signature->async && async_task_binding::cooperative_words()) $this->function->publish_task_frame();
+		if ($this->function->signature->async && async_task_binding::cooperative_words()) {
+			try {
+				$this->function->publish_task_frame();
+			} catch (missing_task_slot $failure) {
+				throw $this->task_slot_error($fn, $failure);
+			} finally {
+				$this->task_origins = [];
+			}
+		}
 		return $this->function;
+	}
+
+	/** Keep the physical type in the chained failure and show the source operation to the caller. */
+	private function task_slot_error(ast_function_declaration $fn, missing_task_slot $failure): \RuntimeException
+	{
+		$site = $fn;
+		foreach ($this->task_origins as $first => $statement) {
+			if ($first > $failure->index) break;
+			$site = $statement ?? $fn;
+		}
+		$operation = 'planning async storage for ' . $fn->name() . '()';
+		if ($site instanceof ast_local_declaration) {
+			$operation = 'initializing async local ' . $site->name();
+			$site = $site->initializer;
+			if ($site instanceof ast_call_expression) $operation .= ' from ' . $site->name . '()';
+			elseif ($site instanceof ast_field_expression) $operation .= ' from field ' . $site->diagnostic_field();
+		} elseif ($site instanceof ast_field_assignment && $site->target instanceof ast_field_expression) {
+			$value = $site->value instanceof ast_collection_expression && !$site->value->elements ? '[] to ' : '';
+			$operation = 'assigning ' . $value . 'field ' . $site->target->diagnostic_field() . ' in an async function';
+		}
+		$source = $site->source();
+		$location = $source->location($site->byte_start());
+		return new \RuntimeException($source->path . ':' . $location->line . ':' . $location->column
+			. ': Internal compiler error while ' . $operation . ': missing async frame slot', previous: $failure);
 	}
 
 	/**
@@ -442,7 +477,12 @@ final class Scalar_Function_Lowering
 	 */
 	private function statements(array $statements): void
 	{
+		$outer = $this->task_statement;
 		foreach ($statements as $statement) {
+			if ($this->function->signature->async) {
+				$this->task_statement = $statement;
+				$this->task_origins[count($this->function->places)] = $statement;
+			}
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->vector_output
 				&& $statement->type_def() instanceof vector_type_definition) {
@@ -1040,6 +1080,10 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_return_statement && $statement->value !== null) {
 				$this->return_value($statement);
 			} else Scalar_Lowering::unsupported($statement);
+		}
+		if ($this->function->signature->async) {
+			$this->task_statement = $outer;
+			$this->task_origins[count($this->function->places)] = $outer;
 		}
 	}
 

@@ -62,7 +62,7 @@ def qualify(sdk, work):
         for example in examples:
             (unsupported / 'main.phs').write_text(example + '\n')
             denial = run(launcher, 'build', unsupported, *flags, expected=1)
-            assert not denial.stdout and b'Private direct task await requires a standalone delivery' in denial.stderr, denial
+            assert not denial.stdout and b'This compiler version does not support await in this expression' in denial.stderr, denial
         print(profile, 'six traces, original owner-input block, and three outside-shape denials', pin.strip(), archive.stem)
 
 

@@ -1314,6 +1314,10 @@ final class Preparation
 			$named = $input instanceof ast_name_expression && $input->local_binding();
 			if ((!$projected && (!$named || $source->flavor !== flavor::php))
 				|| ($suspended && (!$standard || (!$pinned && !$named) || $input->type_def() !== $source_type))) {
+				if ($function->is_async && $input instanceof ast_field_expression) {
+					throw new diagnostic($source, $input->byte_start(),
+						'This compiler version does not support foreach directly over collection field ' . $input->diagnostic_field() . ' in an async function');
+				}
 				throw new diagnostic($source, $input->byte_start(), 'Static traversal requires a synchronous named PHS collection');
 			}
 			$position = new ast_collection_position($input->start, $input->end);
@@ -2106,6 +2110,12 @@ final class Preparation
 		if ($root instanceof ast_index_expression && $root->receiver->type_def() instanceof segment_type) return $field;
 		if (!($root instanceof ast_this_expression)
 			&& (!($root instanceof ast_name_expression) || $root->local_binding() === null)) {
+			if ($assignment?->target instanceof ast_field_expression && $owner instanceof ast_index_expression
+				&& $owner->type_def() instanceof shared_record_type_definition
+				&& $assignment->target->type_def() instanceof type_nullable_string && $this->owner->parent->is_async) {
+				throw new diagnostic($assignment->target->source(), $assignment->target->byte_start(),
+					'This compiler version does not support writing nullable string field ' . $assignment->target->field . ' directly on an indexed object in this async function');
+			}
 			throw new diagnostic($root->source(), $root->byte_start(), 'Field assignment requires writable local storage');
 		}
 		return $field;
@@ -3573,7 +3583,7 @@ final class Preparation
 			$target = $this->async_producer($syntax->operand, $initializing,
 				$suspends ? dependency_use::async_task : dependency_use::async_wait, $syntax);
 			if ($expected !== null && $target->return_type_def() !== $expected) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
+				throw self::unsupported_await($syntax);
 			}
 			if ($target->return_type_def() === type_void::instance() && $destination !== type_void::instance() && !($syntax->parent instanceof ast_discard_statement)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
@@ -5028,7 +5038,7 @@ final class Preparation
 			|| $parent instanceof ast_return_statement || $parent instanceof ast_discard_statement
 			|| $parent instanceof ast_assignment_statement && $parent::class === ast_assignment_statement::class)) {
 			$expected = $cooperative_argument || self::await_word_predicate($syntax) ? type_int64::instance() : self::prepare_await_field_store($syntax);
-			if ($expected === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
+			if ($expected === null) throw self::unsupported_await($syntax);
 		}
 		for ($context = $syntax->parent; $context instanceof ast_expression || $context instanceof ast_match_arm
 			|| $context instanceof ast_keyed_entry; $context = $context->parent) {
@@ -6673,6 +6683,21 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Describe the rejected use without re-evaluating the operand or resolving an unfinished call. */
+	private static function unsupported_await(ast_await_expression $await): diagnostic
+	{
+		$parent = $await->parent;
+		$operation = match (true) {
+			$parent instanceof ast_index_compound => 'an awaited value in an indexed compound assignment',
+			$parent instanceof ast_field_assignment && $parent->target instanceof ast_field_expression =>
+				'an awaited value assigned directly to ' . ($parent->target->receiver instanceof ast_index_expression ? 'indexed object ' : '')
+				. 'field ' . $parent->target->diagnostic_field(),
+			$parent instanceof ast_call_expression => 'await in this argument to ' . $parent->name . '()',
+			default => 'await in this expression',
+		};
+		return new diagnostic($await->source(), $await->byte_start(), 'This compiler version does not support ' . $operation);
+	}
+
 	/** A branch compares the delivered word and a literal before entering another lazy operand. */
 	private static function await_word_predicate(ast_await_expression $await): bool
 	{

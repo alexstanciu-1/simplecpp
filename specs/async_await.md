@@ -2,6 +2,10 @@
 
 Doc Status: normative
 
+The installed Runtime 2 and LLVM 2 cooperative SDK has **limited** v0.2 support.
+See the [verified SDK limitations](../runtime_2/README.md#cooperative-async-limitations)
+for cases that still fail to compile.
+
 ## v0.2 direct-call contract
 
 In all four v0.2 syntax flavors, task-producing calls must be consumed directly

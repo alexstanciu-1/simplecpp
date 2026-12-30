@@ -134,3 +134,31 @@ remain runtime guards.
    before/after examples, test evidence, remaining release checks and any
    separate compiler defects. List any case that needs wider work rather
    than expanding this hotfix.
+
+## Focused replay
+
+The v0.2 decision keeps cooperative async limited. Missing functionality stays
+documented in the [SDK limitations](../../runtime_2/README.md#cooperative-async-limitations).
+No new operations are part of this hotfix.
+
+The local baseline used `cc1d53be6498f90da8c52094bdb40e3c8a170a66`, PHP 8.5.7,
+the installed cooperative SDK and filesystem publication for the lock case.
+Debug and Release each retained 14 successful programs and 16 rejected programs
+across the seven cases and their controls. All successful outputs and LLVM files
+matched with identical fixture inputs, including the lock path. All rejections
+now include an authored location.
+
+| Case | Baseline | Updated diagnostic in producer.phs |
+|---|---|---|
+| 8.3 | Standalone delivery | 5:30 names the direct awaited assignment and string field. |
+| 8.4.A.D | Standalone delivery | 5:17 identifies the awaited argument to `add()`. |
+| 8.4.B.2 | Standalone delivery or writable local storage | 6:31 identifies the indexed string write. 6:5 identifies the nullable field write. |
+| 8.4.B.3 | Standalone delivery | 4:22 identifies the indexed compound assignment. Reading before or after suspension produced 42 or 102 in the two controls. |
+| 8.4.B.5 | Missing slot without a location | 5:5 identifies assignment of `[]` and the declared vector or hash type. |
+| 8.4.C.2 | Traversal rejection, missing slot or generated parameter type | 4:14 identifies either the collection field or the local initializer. 2:22 names the parameter and `vector<Customer>`. |
+| 8.4.D.7 | Missing slot for `result_bool_t` without a location | 3:16 identifies the initializer using `fs_lock_try()`. |
+
+Missing frame slots remain internal compiler errors. The chained exception
+retains the physical type. The [focused check](../../runtime_2/qualification/authored_scheduler/check_diagnostics.py)
+also verifies an invalid field name and compares recovered LLVM with a fresh
+build in both profiles. Full release qualification remains separate.

@@ -110,7 +110,7 @@ def qualifier(stage, default_stage, work):
     for name, source, expected in [
         ('managed-result', 'async function reject():vector<bool> {return [];}', b'Unpublished async result:'),
         ('byte-reference', 'async function reject(byte &$value):int {return (int)$value;}',
-         b'Async parameters require a supported owned by-value type: uint8'),
+         b'Async parameters require a supported owned by-value type: byte for parameter value'),
         ('export', 'export async function reject():int {return 1;}', b'Expected individual function export'),
     ]:
         app = work / name

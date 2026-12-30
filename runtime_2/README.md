@@ -126,6 +126,9 @@ separate qualification. See the [switch rehearsal](qualification/README.md).
 
 ## Installed cooperative async
 
+**v0.2 support is limited.** See the [verified limitations](#cooperative-async-limitations)
+before relying on suspension inside a write, call argument or traversal.
+
 Create an opt-in SDK in a new directory, then run an existing async application
 with that SDK's launcher.
 
@@ -149,6 +152,35 @@ uses unchanged managed fixtures. A permanent host wait failure cancels the
 pending async frames and raises a checked error to the synchronous caller.
 Its destination remains unchanged and normal catch and finally rules apply.
 See the [wait behavior comparison](../specs/planning/runtime_2_installed_cooperative_archive.md).
+
+### Cooperative async limitations
+
+These cases describe the v0.2 Runtime 2 and LLVM 2 cooperative SDK in PHS.
+The [language contract](../specs/async_await.md) defines evaluation and lifetime
+rules for accepted programs. An internal compiler error below identifies a
+compiler defect. It does not make the corresponding source operation invalid.
+
+| Operation | Verified boundary |
+|---|---|
+| Awaited field assignment | Assigning an awaited string directly to `$order->customer->name` rejects for a `string` field. The same shared receiver with a nullable string field works. Saving the receiver before suspension and assigning the delivered local also works in this example. |
+| Awaited argument | `add($total, await amount())` rejects when synchronous `add` takes the named total by reference. Passing a separately awaited amount worked for this local. |
+| Indexed object field | Direct assignment of an awaited string to `$list->items[$id]->name` rejects for vector and hash receivers with either string or nullable string fields. The nullable vector case also rejects a literal write after suspension. Saving the vector element owner before awaiting worked for both field types. |
+| Indexed compound update | `$cart->qty[0] += await adjust($cart)` rejects. A rewrite that reads the old value after suspension can produce a different answer if the producer mutates the cart. |
+| Empty collection assignment | Assigning `[]` after suspension to a `vector<Customer>` or `hash<Customer,string>` field triggers an internal frame error. The tested synchronous reset helpers worked. |
+| Traversal | Direct `foreach` over the customer collection field in an async function rejects. A local copy of that vector triggers an internal frame error, and a by-value async parameter of that type rejects even without a loop. A `vector<int>` parameter worked with suspension inside the loop. |
+| Filesystem lock | Initializing `$ok bool = fs_lock_try($lock, $path);` before suspension triggers an internal frame error. An empty handle and a handle acquired in a synchronous helper both survived suspension. |
+
+The examples use a shared `Customer` class. Their passing variants are controls,
+not general rewrites. Preserve receiver selection, key evaluation, old values,
+failure behavior and cleanup when splitting an expression.
+
+Run the [focused diagnostic checks](qualification/authored_scheduler/check_diagnostics.py)
+with a fresh cooperative stage and a new work directory.
+
+```bash
+php8.5 "$stage/publish_filesystem.php"
+python3 runtime_2/qualification/authored_scheduler/check_diagnostics.py "$stage" "$work/diagnostics"
+```
 
 ## Installed checked sparse cursors
 
