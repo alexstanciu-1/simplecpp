@@ -18,12 +18,36 @@ from inventory import check, digest, read
 from guest import frozen_libraries
 
 
+def check_frozen_trial():
+    """Reject changed library bytes even when no replay was requested."""
+    with tempfile.TemporaryDirectory() as name:
+        work = Path(name)
+        sdk = work / 'pack'
+        (sdk / 'host-tools').mkdir(parents=True)
+        (sdk / 'targets').mkdir()
+        (sdk / 'targets/.lock').touch()
+        files = read(HERE / 'guest-pins.json')['files']
+        external = dict(msvc_x64=list(files['vc']), windows_sdk_x64=['libucrt.lib', 'kernel32.lib', 'uuid.lib'])
+        for group in external.values():
+            for library in group:
+                (work / library).write_bytes(b'changed')
+        manifest = dict(format='scpp-windows-host-tools-v1', target='windows-x86_64',
+                        profile='core', private=True, external=external)
+        (sdk / 'host-tools/manifest.json').write_text(json.dumps(manifest))
+        trial = work / 'trial'
+        result = subprocess.run([sys.executable, '-B', HERE / 'guest.py', sdk, work, work, work, trial, '--frozen'],
+                                capture_output=True, timeout=30)
+        if not result.returncode or b'Unexpected frozen vc library' not in result.stderr or trial.exists():
+            raise RuntimeError('Expected frozen trial rejection before publication', result)
+
+
 def native(notices):
     from bundle import installed_tools
     from selection import WIDE
     if not __debug__ or not sys.flags.utf8_mode:
         raise RuntimeError('Expected native Python with UTF-8 and assertions')
     inputs = read(TOOLS / 'inputs.json')
+    check_frozen_trial()
     tools = installed_tools(notices)
     if tools.keys() != inputs['sha256'].keys():
         raise ValueError('Unexpected host tool set')

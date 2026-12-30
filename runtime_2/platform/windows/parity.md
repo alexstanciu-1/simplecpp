@@ -148,7 +148,8 @@ the compiler, tools and runtime trees directly from that commit. It
 creates disposable directories under WSL and the native Windows temporary
 directory. The smoke checks the reviewed manifest and provider files,
 vendor archive hashes, native tool and notice pins, the six Core and
-twenty Wide library hashes, PowerShell observer syntax, all 28 case
+twenty Wide library hashes, rejection of changed libraries before a trial
+is published, PowerShell observer syntax, all 28 case
 labels, both source stages, native extraction and installer syntax. It never starts the database or builds an application.
 
 For the approved candidate replay omit `--smoke`. Keep both output
