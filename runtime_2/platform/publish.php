@@ -50,6 +50,24 @@ if ($descriptor['object']['format'] !== 'elf') {
         Sdk_Target::service('core', $facts);
     }
     if ($descriptor['object']['format'] === 'macho') {
+        $file = 'apple/filesystem.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage Apple filesystem ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts += $catalog['targets'][$descriptor['triple']];
+        $facts['filesystem_mutation'] = ['mkdir_mode'=>0777];
+        foreach ($source['services'] as $name) {
+            if (str_starts_with($name, 'filesystem-')) $facts['services'][] = $name;
+        }
+        foreach ($source['external'] as $role => $binding) {
+            if (str_starts_with($role, 'filesystem_')) $facts['external'][$role] = $binding;
+        }
+        foreach (['filesystem_scan_errno', 'filesystem_snapshot_errno'] as $role) {
+            $facts['external'][$role][0] = $descriptor['services']['filesystem']['errno'];
+        }
+        foreach (['filesystem_mkdir', 'filesystem_copy_chmod'] as $role) {
+            $facts['external'][$role][2][1] = 'i16 zeroext';
+        }
+        Sdk_Target::service('filesystem', $facts);
         $flags = ['clang', ...Sdk_Target::driver_flags(true),
             '-std=c17', '-Wall', '-Wextra', '-Werror'];
         foreach ([['-fsyntax-only', __DIR__ . '/apple/pthread_abi.c'],
@@ -60,19 +78,29 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['adapter_objects'] = ['clock.o' => hash_file('sha256', "$metadata/clock.o")];
     }
     if ($descriptor['object']['format'] === 'coff') {
+        $file = 'windows/json_locale.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage decimal ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts['json_locale'] = $catalog['targets'][$descriptor['triple']];
+        Sdk_Target::service('json_locale', $facts);
         $facts['native_integers']['long'] = $facts['native_integers']['int'];
         $facts['fixed_integers']['int64']['native_name'] = 'long long';
         $facts['fixed_integers']['uint64']['native_name'] = 'unsigned long long';
         $facts['odr_comdat'] = true;
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
-        array_push($facts['services'], 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        array_push($facts['services'], 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
         foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
             $facts['external'][$binding] = $source['external'][$binding];
         }
         $facts['external']['filesystem_open'] = $descriptor['services']['filesystem']['open'];
-        $facts['external']['filesystem_stamp'] = $descriptor['services']['filesystem']['stamp'];
-        foreach (['output', 'stamp', 'file'] as $name) {
+        $facts['external']['filesystem_status'] = $descriptor['services']['filesystem']['status'];
+        $file = 'windows/filesystem.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage filesystem ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts['filesystem_status'] = $catalog['targets'][$descriptor['triple']]['filesystem_status'];
+        Sdk_Target::service('filesystem', $facts);
+        foreach (['output', 'stamp', 'file', 'clock', 'workers'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

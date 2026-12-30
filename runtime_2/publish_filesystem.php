@@ -22,7 +22,7 @@ try {
 	$selection = Sdk_Target::descriptor()['services']['filesystem']['exports'] ?? null;
 	$source = __DIR__ . '/filesystem';
 	if ($selection !== null) {
-		$sources = ['lexical.phs', 'platform.phs', 'read.phs', 'write.phs', 'stamp.phs'];
+		$sources = ['lexical.phs', 'platform.phs', 'read.phs', 'write.phs', 'predicates.phs', 'metadata.phs', 'stamp.phs'];
 		$source = __DIR__ . '/filesystem-selected';
 		if (!is_dir($source) && !mkdir($source)) throw new \RuntimeException('Cannot stage filesystem sources');
 		Library_Build::write("$source/module.json", json_encode([
@@ -31,6 +31,14 @@ try {
 		foreach ($sources as $file) {
 			if (!copy(__DIR__ . "/filesystem/$file", "$source/$file")) throw new \RuntimeException("Cannot stage $file");
 		}
+	} elseif ((Sdk_Target::descriptor()['services']['filesystem']['probe'] ?? null) === 'filesystem_abi.c') {
+		Llvm2_Target::filesystem_directory();
+		Llvm2_Target::filesystem_touch();
+		Llvm2_Target::filesystem_lock();
+		Llvm2_Target::filesystem_stage_flags();
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), '-std=c17', '-Wall', '-Wextra',
+			'-Werror', '-fsyntax-only', "$source/filesystem_abi.c"], __DIR__);
+		if ($probe->exit_code !== 0) throw new \RuntimeException("Incompatible filesystem ABI\n" . $probe->stderr);
 	} else {
 		Llvm2_Target::filesystem_directory();
 		$target = Llvm2_Target::facts()['triple'];

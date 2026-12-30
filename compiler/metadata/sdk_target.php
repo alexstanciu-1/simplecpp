@@ -35,17 +35,18 @@ final class Sdk_Target
 			throw new \RuntimeException('Invalid SDK target descriptor');
 		}
 		$filesystem = $row['services']['filesystem'] ?? [];
-		if (isset($filesystem['exports']) || isset($filesystem['stamp'])) {
-			$stamp = $filesystem['stamp'] ?? null;
+		if (isset($filesystem['status']) || isset($filesystem['open'])) {
+			$status = $filesystem['status'] ?? null;
 			$open = $filesystem['open'] ?? null;
 			if (($filesystem['exports'] ?? null) !== [
-				'fs_basename', 'fs_dirname', 'fs_is_windows', 'fs_get', 'file_get_contents', 'fs_put', 'file_put_contents', 'fs_file_stamp',
+				'fs_basename', 'fs_dirname', 'fs_is_windows', 'fs_get', 'file_get_contents', 'fs_put', 'file_put_contents',
+				'fs_exists', 'fs_is_file', 'fs_is_dir', 'fs_is_link', 'fs_size', 'fs_mtime', 'filesize', 'filemtime', 'fs_file_stamp',
 			]
 				|| !is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
-				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($stamp)
-				|| !is_string($stamp[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_stamp$/D', $stamp[0])
-				|| $stamp !== [$stamp[0], 'i32', ['ptr', 'i64', 'ptr', 'ptr']]) {
-				throw new \RuntimeException('Invalid SDK filesystem stamp binding');
+				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($status)
+				|| !is_string($status[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_status$/D', $status[0])
+				|| $status !== [$status[0], 'i32', ['ptr', 'i64', 'i32', 'ptr', 'ptr', 'ptr']]) {
+				throw new \RuntimeException('Invalid SDK filesystem status binding');
 			}
 		}
 		return $descriptor = $row;
@@ -104,6 +105,7 @@ final class Sdk_Target
 		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
 			throw new \RuntimeException("Unsupported SDK service target for $name");
 		}
+		if ($name === 'json_locale') $row = ['json_locale'=>$row];
 		if ($name === 'core') {
 			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
 				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {

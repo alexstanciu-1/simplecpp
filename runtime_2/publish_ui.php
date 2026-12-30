@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/compiler/host/path.php';
+
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
 require_once "$root/metadata/sdk_target.php";
@@ -81,7 +83,7 @@ try {
 	$package = library_package::load($prepared, 'runtime-ui', $pin, Llvm2_Target::abi());
 	Authored_Roles::runtime_ui($package, $webview);
 	$generation = "$output/$pin";
-	if ((!is_dir($generation) && !@mkdir($generation, 0777, true) && !is_dir($generation)) || realpath($generation) !== $generation) {
+	if ((!is_dir($generation) && !@mkdir($generation, 0777, true) && !is_dir($generation)) || !Host_Path::is_canonical($generation)) {
 		throw new \RuntimeException("Cannot install the checked Runtime 2 $alias generation");
 	}
 	foreach ([$report['interface'], ...$package->artifacts] as $file) {

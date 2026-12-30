@@ -1,0 +1,14 @@
+{
+  "revision": 1,
+  "targets": {
+    "x86_64-pc-windows-msvc19.33.0": {
+      "numeric_category": 4,
+      "locale_bytes": 8,
+      "external": {
+        "json_locale_create": ["_create_locale", "ptr", ["i32", "ptr"]],
+        "json_locale_free": ["_free_locale", "void", ["ptr"]],
+        "json_strtod_l": ["_strtod_l", "double", ["ptr", "ptr", "ptr"]]
+      }
+    }
+  }
+}

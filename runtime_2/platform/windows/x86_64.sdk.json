@@ -16,11 +16,26 @@
     "machine": 34404
   },
   "cpu": "x86-64-v2",
+  "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
   "services": {
+    "json_locale": {
+      "catalog": "windows/json_locale.json",
+      "sha256": "5daa63356ca36006443828612f4be5cba110cc45753afe066bb3728de7c25a5a",
+      "supplemental": []
+    },
+    "core": {
+      "catalog": "windows/core.json",
+      "sha256": "09a3e223aca1cf85d7d609d50c6d75b83a7628c9eb63e731e912bdc56799b6ec",
+      "supplemental": []
+    },
     "filesystem": {
-      "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents", "fs_file_stamp"],
+      "catalog": "windows/filesystem.json",
+      "sha256": "7db332c4ba8a92b21ea89b64eacb37965aed00c21ad7ccb982ad0c6f9b7ab9a1",
+      "supplemental": [],
+      "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents",
+                  "fs_exists", "fs_is_file", "fs_is_dir", "fs_is_link", "fs_size", "fs_mtime", "filesize", "filemtime", "fs_file_stamp"],
       "open": ["scpp_windows_file_open", "ptr", ["ptr", "ptr"]],
-      "stamp": ["scpp_windows_file_stamp", "i32", ["ptr", "i64", "ptr", "ptr"]]
+      "status": ["scpp_windows_file_status", "i32", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]]
     }
   },
   "library_target": "Windows-x86_64-llp64-tagged-v1"

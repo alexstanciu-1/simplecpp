@@ -464,3 +464,90 @@ with ERROR_FILE_NOT_FOUND. Invalid paths, unsupported metadata on NUL
 and invalid output slots preserved prior values. Handle counts remained
 stable. CreateSymbolicLinkW reported ERROR_PRIVILEGE_NOT_HELD. File,
 directory and dangling symbolic-link cases remain conditional and unverified.
+
+## Cooperative clock and worker host
+
+The [Core facts](../../../../runtime_2/platform/windows/core.json) describe
+the private Win64 ABI. Both clock selectors return two signed 64-bit words
+aligned to 8. The [clock](../../../../runtime_2/platform/windows/clock.c)
+uses precise FILETIME for UTC and the performance counter for monotonic time.
+The scheduler owns day chunking and continuation state. A relative sleep
+rounds up to whole milliseconds and rechecks monotonic elapsed time after
+each non-alertable wait. Windows cannot produce a POSIX remainder. A native
+error of 4 becomes status −1 so the caller never retries from unwritten
+storage. GetLastError retains the original code. A failed clock API that
+reports zero likewise returns −1.
+
+The [thread adapter](../../../../runtime_2/platform/windows/workers.c) uses
+a UCRT thread trampoline. A successful launch transfers the small callback
+record to the new worker, which releases it before borrowing its stable
+frame. A failed launch releases the record and leaves the thread slot
+untouched. Join waits for completion and closes the handle. SRW locks and
+condition variables occupy the first word of the authored 40 and 48 byte
+slots respectively. The scheduler retains its command predicates, atomics,
+wait policy and shutdown protocol. Processor count covers all active groups.
+
+Build clock.c and workers.c using the WSL flags above into clock.o and
+workers.o. Set SCPP_PROBE_CORE_OBJECTS to their Windows directory to run
+the cross-built variants alongside native objects in probe.ps1. All 14
+adapter declarations matched Clang 18 LLVM IR. On Windows 11 build 26300,
+native Clang 22 and cross-built objects passed UTC conversion, monotonic
+nondecrease, a short wait, invalid durations and unchanged remainder.
+Three workers parked and resumed with single and broadcast wakes. A rejected
+join preserved the handle for retry. Four further rounds left handle count
+unchanged. Injected failures checked native code 4, UCRT memory and permission
+errors and untouched output slots. These checks cover the physical bridge.
+Published scheduler and pool replay require the shared SDK bindings.
+
+## Boxed JSON numeric locale
+
+The [Windows locale facts](../../../../runtime_2/platform/windows/json_locale.json)
+bind three UCRT calls directly. Create a private locale with
+`_create_locale(LC_NUMERIC, "C")` using category 4. A null result is an
+allocation failure. Pass the terminated token, end-pointer slot and locale
+to `_strtod_l`. Release the locale with `_free_locale` after conversion.
+The authored scanner owns decimal grammar. The emitter checks the end pointer
+against the full token length and rejects nonfinite values before publishing.
+Underflow, including negative zero, remains valid.
+
+The [ABI probe](../../../../runtime_2/platform/windows/boxed_number_abi.c)
+checks installed headers natively and the selected Win64 declarations when
+staged with `-ffreestanding`. Compile [number.ll](../../../../runtime_2/qualification/platform/windows/number.ll)
+with the WSL target and CPU flags and set SCPP_PROBE_NUMBER_OBJECT to its
+Windows object path to include the cross-built caller in probe.ps1.
+Both callers passed on Windows 11 build 26300. A private C locale parsed
+dot decimals while the calling thread retained a German comma separator.
+Checks covered exact halfway rounding, the next double, signed zero,
+underflow, minimum subnormal, minimum normal, maximum finite double,
+signed integer overflow fallback, NaN, negative infinity with ERANGE,
+partial exponents, embedded NUL and trailing bytes. The harness also
+matched the three LLVM declarations against the Windows locale facts.
+Full boxed codec publication remains a separate integration check.
+
+## Private Windows tool relocation
+
+The [scratch probe](../../../../runtime_2/platform/windows/tools/probe.ps1)
+accepts a tar of the staged SDK as `-StageArchive`. It copies local tools,
+records SHA-256 values and PE imports, publishes text, relocates the SDK
+and runs a fresh project through [scpp.cmd](../../../../runtime_2/platform/windows/tools/scpp.cmd).
+The probe removes its scratch directory on exit and produces no release
+artifact. The launcher prepends its own tools for the child process.
+
+Windows 11 build 26300 passed on the 4a09fd0 stage with PHP 8.5.4 ZTS,
+Clang and LLD 22.1.3, llvm-ar and Ninja 1.13.2. The incoming PATH held
+only System32 and both LIB and INCLUDE were unset. PHP ran with `-n`.
+The CLI and php8ts.dll provided JSON and tokenizer without loading any
+extension DLLs. The proof included app-local vcruntime140.dll from the
+installed x64 VC143 redist. The selected LLVM tools and Ninja imported
+only Windows system DLLs. Doctor identified the relocated Clang. A fresh
+project built, ran and tested. After moving the SDK again the resulting
+application ran with only System32 on PATH and imported only KERNEL32.dll.
+
+MSVC x64 and Windows Kits remain installed prerequisites. The compiler
+uses vswhere and the installed libraries libcmt, oldnames, libvcruntime,
+libucrt, kernel32 and uuid. The probe copies PHP license.txt and
+readme-redist-bins.txt. The installed LLVM and Ninja locations did not
+supply adjacent license files in this inventory. Obtain version-matched
+notices and review redistribution of all tool components, including the
+VC runtime, before packaging for others. A clean host and Windows 10
+remain unverified. No third-party binary is checked in.

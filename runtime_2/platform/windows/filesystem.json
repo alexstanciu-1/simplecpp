@@ -1,0 +1,12 @@
+{
+  "revision": 1,
+  "targets": {
+    "x86_64-pc-windows-msvc19.33.0": {
+      "filesystem_status": {
+        "stat_bytes": 24, "stat_alignment": 8, "mode_offset": 0, "mode_bytes": 4,
+        "mtime_seconds_offset": 8, "size_offset": 16, "word_alignment": 8,
+        "no_follow": 1, "type_mask": 3, "regular": 1, "directory": 2, "symbolic_link": 3
+      }
+    }
+  }
+}

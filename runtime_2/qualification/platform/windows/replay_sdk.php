@@ -82,13 +82,52 @@ try {
     $receipt = json_decode(file_get_contents("$sdk/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
     check($receipt['id'] === $target && $receipt['cpu'] === 'x86-64-v2' && $receipt['triple'] === $triple,
         'Expected a Windows x86-64-v2 stage');
-    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated"]);
+    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
     if ($argc === 3) {
         require __DIR__ . '/lexical.php';
         check_lexical($sdk, $root);
         return;
+    }
+    foreach (['sparse_cursor', 'query', 'form', 'json', 'json_structural', 'fields'] as $module) {
+        invoke([...$php, "$sdk/publish_$module.php"]);
+        echo "$module published\n";
+    }
+    mkdir('decimal');
+    file_put_contents('decimal/module.json', '{"name":"decimal","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["json"]}}}');
+    file_put_contents('decimal/main.phs', <<<'PHS'
+$value dynamic = null;
+take($value,$error,$ok) = json_decode("[1.25,-2.5e1]");
+if (!$ok) return 1;
+echo json_encode($value);
+return 0;
+PHS);
+    invoke([...$php, "$sdk/publish_cooperative.php", '--activate']);
+    invoke([...$php, "$sdk/publish_worker_probe.php", '--activate']);
+    mkdir('timers');
+    foreach (['main.phs', 'module.json'] as $file) {
+        check(copy(__DIR__ . "/../../authored_scheduler/timers/$file", "timers/$file"), 'Cannot stage timer case');
+    }
+    mkdir('workers');
+    check(copy(__DIR__ . '/../../../../compiler/tests/compiler_capabilities/release/workers.phs', 'workers/main.phs'),
+        'Cannot stage worker case');
+    file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
+    foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        check(invoke([...$scpp, 'run', 'decimal', ...$flags]) === '[1.25,-25]', 'Decimal round trip failed');
+        $timer = trim(invoke([...$scpp, 'build', 'timers', ...$flags]));
+        check(invoke([$timer, 'short']) === 'OIJMP2', "Wrong $profile timer order");
+        $worker = trim(invoke([...$scpp, 'build', 'workers', ...$flags]));
+        $previous = getenv('SCPP_MT_WAIT');
+        try {
+            foreach (['active', 'sleep'] as $wait) {
+                putenv("SCPP_MT_WAIT=$wait");
+                check(invoke([$worker]) === '48|95|59|3', "Wrong $profile $wait worker output");
+            }
+        } finally {
+            putenv($previous === false ? 'SCPP_MT_WAIT' : "SCPP_MT_WAIT=$previous");
+        }
+        echo "$profile passed nested timers and active/sleep workers\n";
     }
     $targets = trim(invoke([...$scpp, 'targets']));
     $doctor = invoke([...$scpp, 'doctor', "--target=$target"]);
@@ -131,10 +170,17 @@ try {
     invoke([...$php, "$sdk/publish_filesystem.php"]);
     mkdir('paths');
     $lexical = file_get_contents(__DIR__ . '/lexical_check.phs');
+    $lexical = str_replace('return 0;', <<<'PHS'
+if (!fs_exists("before") || !fs_is_file("before") || fs_is_dir("before") || fs_is_link("before")) { return 32; }
+if (!fs_exists("paths") || !fs_is_dir("paths") || fs_is_file("paths") || fs_is_link("paths")) { return 33; }
+if (fs_exists("missing") || fs_exists("") || fs_exists("before\0suffix")) { return 34; }
+return 0;
+PHS, $lexical);
     file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));
     file_put_contents('paths/module.json', json_encode(['name'=>'paths', 'general_api'=>true, 'sources'=>['main.phs'],
         'dependencies'=>['runtime'=>['modules'=>['filesystem']]]], JSON_THROW_ON_ERROR));
-    foreach (['stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
+    foreach (['measure'=>['filesystem_read/metadata_checked.phs'], 'sentinel'=>['filesystem_read/metadata_alias.phs'],
+              'stamp'=>['filesystem_stamp_cast/main.phs', 'filesystem_stamp_cast/paths.phs'],
               'reader'=>['filesystem_read/main.phs'], 'writer'=>['filesystem_read/put.phs']] as $name => $sources) {
         mkdir($name);
         $files = array_map('basename', $sources);
@@ -150,11 +196,19 @@ try {
         . '[IO.File]::SetLastWriteTimeUtc("$PWD\after",[DateTimeOffset]::FromUnixTimeSeconds(9).UtcDateTime)']);
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
         check(invoke([...$scpp, 'run', 'paths', ...$flags]) === '', 'Incorrect lexical paths');
-        foreach (['stamp', 'reader', 'writer'] as $name) {
+        foreach (['stamp', 'reader', 'writer', 'measure', 'sentinel'] as $name) {
             $products[$name] = trim(invoke([...$scpp, 'build', $name, ...$flags]));
         }
         check(invoke([$products['stamp'], 'before', 'after']) === '1:9:9', 'Wrong selected stamp');
         check(invoke([$products['stamp'], 'before', 'missing'], 1, "carrier_no_value\n") === '1:-4:3', 'Lost prior stamp');
+        foreach (['measure', 'sentinel'] as $name) {
+            check(invoke([$products[$name], 'before', 'time']) === 'ok:-4|done|-4', 'Wrong pre-epoch time');
+            check(invoke([$products[$name], 'after', 'size']) === 'ok:9|done|9', 'Wrong size');
+            foreach ([['paths', 'size'], ['missing', 'size'], ['after', 'size', 'nul']] as $args) {
+                $failure = $name === 'measure' ? 'fs_size: cannot determine file size[]:0' : 'false';
+                check(invoke([$products[$name], ...$args]) === "$failure|done|-37", 'Size failure changed prior output');
+            }
+        }
         $binary = str_repeat("A\0B\xff", 4000);
         check(invoke([$products['writer'], 'payload', 'full']) === 'ok:16000|done|16000'
             && file_get_contents('payload') === $binary, 'Wrong binary write');

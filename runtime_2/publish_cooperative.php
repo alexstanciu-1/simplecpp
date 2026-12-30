@@ -74,7 +74,9 @@ try {
 	$bridge = strtr(file_get_contents(__DIR__ . '/cooperative/adapter.ll.in'), $bindings);
 	Library_Build::write("$work/adapter.ll", $bridge);
 	$target = Llvm2_Target::facts()['triple'];
-	$abi = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$headers = Sdk_Target::driver_flags(true);
+	if (Sdk_Target::descriptor()['object']['format'] === 'coff') $headers[] = '-ffreestanding';
+	$abi = Native_Build::execute([$clang, ...$headers, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		'-fsyntax-only', __DIR__ . '/datetime/clock_abi.c'], $work);
 	if ($abi->exit_code !== 0) throw new \RuntimeException("Incompatible Runtime 2 host sleep ABI\n" . $abi->stderr);
 	foreach ([
