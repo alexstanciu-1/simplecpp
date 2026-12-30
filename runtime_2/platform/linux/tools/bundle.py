@@ -49,7 +49,8 @@ def bundle(sdk, root):
     files = {"bin/php": php, "extensions/ctype.so": extensions / "ctype.so",
              "bin/clang": llvm / "clang", "bin/llvm-ar": llvm / "llvm-ar",
              "bin/ld.lld": llvm / "ld.lld", "bin/ninja": Path("/usr/bin/ninja")}
-    data = {"platform": platform.freedesktop_os_release()["PRETTY_NAME"], "machine": platform.machine(),
+    data = {"format": "scpp-linux-host-tools-v1",
+            "platform": platform.freedesktop_os_release()["PRETTY_NAME"], "machine": platform.machine(),
             "bundled": {}, "external": {}, "links": {}, "packages": {}}
     for target, path in list(files.items()):
         dependencies = {}
