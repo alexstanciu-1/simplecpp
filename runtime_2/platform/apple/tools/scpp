@@ -1,7 +1,11 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH='' cd -P -- "${0%/*}" && pwd)
-tools="$root/host-tools"
+if [ "${0##*/}" = manage-target ]; then
+  tools=$root
+else
+  tools="$root/host-tools"
+fi
 # Homebrew PHP initializes Net-SNMP even with -n. Skip optional MIB files
 # during startup and restore the caller's setting before running any tools.
 set -- "${MIBS+x}" "${MIBS-}" "${0##*/}" "$@"

@@ -8,6 +8,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -166,10 +167,15 @@ class Package:
         write(self.root / 'runtime/manifest.json', dict(revision=1, files=files, services=services))
 
 
-def bundle(sdk, root):
+def bundle(sdk, root, shared):
     installed = json.loads((sdk / 'compiler/metadata/installed-target.json').read_text())
     if platform.machine() != 'arm64' or platform.system() != 'Darwin' or installed['id'] != 'macos-arm64':
         raise SystemExit('Expected macOS ARM64 producer and native SDK')
+    sys.path.insert(0, str(shared))
+    from sdk_identity import compiler_identity
+    for name in ('target_install.php', 'android.php'):
+        shutil.copyfile(shared / name, root / name)
+    (sdk / 'targets').mkdir(exist_ok=True)
     package = Package(root)
     llvm = Path(run('brew', '--prefix', 'llvm@18'))
     for name in ('clang', 'llvm-ar'):
@@ -201,6 +207,7 @@ def bundle(sdk, root):
                     identity=identity, entries=package.entries, packages=package.kegs, os=run('sw_vers', '-productVersion'),
                     xcode=run('xcodebuild', '-version'), clang=run(root / 'bin/clang', '--version'),
                     ninja=run(root / 'bin/ninja', '--version'), ar=run(root / 'bin/llvm-ar', '--version'))
+    metadata['compiler_sha256'] = compiler_identity(sdk, digest)
     metadata['aliases'] = {name: '/bin/' + name for name in ('mv', 'rm')}
     metadata['notices'] = {str(path.relative_to(root)): digest(path)
                            for path in sorted((root / 'notices').rglob('*')) if path.is_file()}
@@ -211,7 +218,7 @@ def bundle(sdk, root):
     root.chmod(0o755)
     root.rename(sdk / 'host-tools')
     (sdk / 'scpp-selector').rename(sdk / 'scpp-selector.php')
-    for name in ('scpp', 'scpp-selector'):
+    for name in ('scpp', 'scpp-selector', 'host-tools/manage-target'):
         shutil.copyfile(Path(__file__).with_name('scpp'), sdk / name)
         (sdk / name).chmod(0o755)
     paths = sorted(path for path in sdk.rglob('*') if path.is_file() and not path.is_symlink())
@@ -221,9 +228,11 @@ def bundle(sdk, root):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', type=Path)
-    sdk = parser.parse_args().sdk.resolve(strict=True)
+    parser.add_argument('--shared-tools', type=Path, default=Path(__file__).resolve().parents[2] / 'tools')
+    args = parser.parse_args()
+    sdk = args.sdk.resolve(strict=True)
     if any((sdk / name).exists() for name in ('host-tools', 'scpp-selector.php', 'SHA256SUMS')) or any(
             (sdk / name).is_symlink() or not (sdk / name).is_file() for name in ('scpp', 'scpp-selector')):
         raise SystemExit('Expected a fresh staged SDK')
     with tempfile.TemporaryDirectory(dir=sdk) as work:
-        bundle(sdk, Path(work))
+        bundle(sdk, Path(work), args.shared_tools.resolve(strict=True))
