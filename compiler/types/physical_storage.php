@@ -222,6 +222,28 @@ final class Physical_Storage
 		return new physical_lifetime($type->storage_facts());
 	}
 
+	/** Match canonical declaration identity before considering the fixed provider slots.
+	 * @param array<int|string,type_definition> $binders */
+	public static function binding_position(type_definition $type, array $binders): int|string|null
+	{
+		$i = array_search($type, $binders, true);
+		return $i !== false ? $i : match ($type) {
+			type_registry::integer() => 'word',
+			type_string::instance() => 'text',
+			type_bool::instance() => 'bool',
+			default => null,
+		};
+	}
+
+	/** An unbound parameter cannot borrow the promises of a similarly named declaration.
+	 * @param array<int|string,type_definition> $binders */
+	public static function symbolic(type_definition $type, array $binders): ?physical_binder
+	{
+		if (!$type instanceof generic_parameter_type) return null;
+		$slot = self::binding_position($type, $binders);
+		return $slot === null ? null : new physical_binder($type, $slot);
+	}
+
 	/** Dense string-backed enums carry an ordinal. Fields use the prepared compact storage. */
 	private static function enum_slot(enum_type_definition $type, bool $field): ?type_definition
 	{

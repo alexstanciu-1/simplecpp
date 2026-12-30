@@ -190,7 +190,7 @@ trait Scalar_Llvm_Function
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
-		$compact = $s->buffer !== null;
+		$compact = $s->uses_buffer();
 		$wide = $s->receiver->wide_header;
 		$n = $s->receiver->inline_slots;
 		$view = '';

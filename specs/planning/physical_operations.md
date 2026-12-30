@@ -83,8 +83,9 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | P02 | Verified | Common geometry, nested ABI validation and two corrections. See below. |
 | P03 | Verified | Lifetime evidence and publication on 8d78eef47. |
 | P04 | Verified | Qualification by use on 619ca4d51. |
-| P05 | In progress | Symbolic descriptions and projections. |
-| P06–P10 | Pending | Each awaits its preceding phase. |
+| P05 | Verified | Symbolic descriptions and projections on 5987e1ff4. |
+| P06 | In progress | Physical operation resolver. |
+| P07–P10 | Pending | Each awaits its preceding phase. |
 
 ### P01 evidence
 
@@ -117,3 +118,11 @@ Separated borrowing, fixed ABI recipes, projection, owner initialization, staged
 No intentional admission change. A 32-byte record can be borrowed and relocated but cannot occupy a 24-byte snapshot. A four-byte record fits the snapshot yet lacks a fixed recipe. A pointer-sized unique owner gains neither. Checked standard and unbound copies of the same source provider. The JSON profile reserves the opaque SDK name, so its negative control uses a local name and the same private owner shape. Tested three syntax flavors through width changes, authored retirement, failed declarations, deletion, recovery and no-op with fresh output comparisons. Review against 619ca4d51 covered 30 field cases, ten local types and four JSON providers under both projection policies. A separate 172-case frame comparison retained the prior limits.
 
 On dev002 all 48 composition groups passed (4,410 shared, 32 rejected, 76 unpublished). All 572 generated modules passed on each backend at -O0 with ASan and UBSan, including 118 checked failures across the two. The P02 host ASan exception workaround still applies to composition. Generic capabilities passed 249 checks and 16 storage checks. Both backends passed generic collections, composed body counts and lifetime, private rollback and 86 visible composition edits apiece. All 13 eligibility groups passed with all four provider/client combinations using the previously published SDKs. After consolidating native slot geometry, reran the managed, document and exception groups for all four pairs, both eligibility matrices (332 cases), all six native profile and provider fixtures on each backend, and the default suite (1,002/1,002).
+
+### P05 evidence
+
+Declaration-relative symbolic descriptions carry promises with no invented geometry. Typed projections distinguish a binder or nested path, operation and destination parameter. Ordered ABI names and serialized convention tuples remain stable. Preparation, forwarding, output fields, SDK interfaces and all emitters now consume the typed entries. Checked independent same-name binders, mixed normalized destinations and missing import requirements. An unsupported local body still specializes. Count and capacity on non-inline shared buffers now carry a header-only operation without a fictitious element layout. SDK publication caught that dependency and a lazy enum loading issue. The projection vocabulary now loads with the physical descriptions.
+
+Compared 12 conventions and interfaces, version 1 and 2 digests, map output, header reads, inline capacity, reversed destinations and projected field results against 5987e1ff4. All 252 generated files from incremental and fresh runs matched the control. PHP, C++, JS and Python callers used the same PHS bridge through changed, swapped and extended binder obligations, failure, recovery and no-op. Checked selective re-emission after body-only and same-arity contract edits.
+
+On dev002 all 48 composition groups passed the matrix oracle. Shared and composed counts, revisions, visibility, unified generics, record bindings and edits, collections, native lifetimes and both SDK publications passed. Six eligibility groups passed with each of four provider/client pairs. The library client suite passed source and archive imports across C++ and LLVM, including changed imports and invalid packages. These client runs reused the P02 SDKs. The default suite passed 1,004/1,004. After extending the test assertions for normalized destinations and header-only observations, both symbolic checks and style passed again. The same host ASan exception workaround as P02 applies to the native generic runs.

@@ -33,11 +33,10 @@ trait Llvm2_Descriptors
 				throw new \LogicException("Inconsistent shared signature $s->name");
 			}
 			foreach ($s->descriptors as $i => $id) {
-				[$slot, $kind] = $projections[$providers[$i]];
+				[$slot, $kind] = $projections[$providers[$i]]->tuple();
 				if ($kind === generic_projection::delivery) {
-					$index = array_search("d$slot", $providers, true);
-					$descriptor = $index === false ? null : $s->descriptors[$index];
-					if ($id === null || $descriptor === null) throw new \LogicException('Unpaired projected delivery');
+					$descriptor = $s->projected_element($slot);
+					if ($id === null) throw new \LogicException('Unpaired projected delivery');
 					$args[] = 'ptr ' . $this->bound_delivery($s, $id, $descriptor);
 					continue;
 				}
@@ -128,9 +127,10 @@ trait Llvm2_Descriptors
 	{
 		if ($call->forwarded) {
 			$providers = $this->function->signature->shared?->record?->providers;
-			[$slot, $kind] = $providers[$input] ?? [null, null];
-			if ($kind === generic_projection::delivery && ($providers[$descriptor] ?? null) === [$slot, generic_projection::element]) return "%$input";
-			if ($kind !== generic_projection::element || $input !== $descriptor) throw new \LogicException('Inconsistent forwarded delivery');
+			$projection = $providers[$input] ?? null;
+			if ($projection?->kind === generic_projection::delivery
+				&& ($providers[$descriptor] ?? null)?->matches($projection->slot, generic_projection::element)) return "%$input";
+			if ($projection?->kind !== generic_projection::element || $input !== $descriptor) throw new \LogicException('Inconsistent forwarded delivery');
 			return $this->delivery_adapter(false);
 		}
 		$required = $input === 'element_required';
@@ -541,11 +541,11 @@ IR;
 			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
 		};
 		$providers = $this->function->signature->shared?->record?->providers;
-		if (($providers[$d][1] ?? null) === generic_projection::delivery) {
-			$slot = $providers[$d][0];
+		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
+			$element = physical_projection::name_in($providers, $providers[$d]->slot, generic_projection::element);
 			if ($op !== 'acquire' || isset($this->function->staged_storage[$step->to->name])
-				|| ($providers["d$slot"] ?? null) !== [$slot, generic_projection::element]) throw new \LogicException('Unqualified projected delivery');
-			return $this->sparse_status($id, "call i64 %$d(ptr %d$slot, ptr $to, ptr $from)");
+				|| $element === null) throw new \LogicException('Unqualified projected delivery');
+			return $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");
 		}
 		$count = $op === 'acquire' ? ', i64 1' : '';
 		if (str_starts_with($d, 'element_')) {

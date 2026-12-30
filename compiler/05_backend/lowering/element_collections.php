@@ -45,18 +45,26 @@ final class lowered_buffer_range implements lowered_operation
 /** Prepared physical leaf. A selected address never survives a structural mutation. */
 final class collection_leaf implements lowered_operation
 {
+	/** PROPERTIES */
 	public private(set) ?scalar_place $window = null;
 	public private(set) ?int $member /** uint32 */;
 
+	/** CONSTRUCTOR */
 	public function __construct(public private(set) string $op, public private(set) scalar_place $receiver,
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
 		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
 		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null,
-		?int $member /** uint32 */ = null)
+		?int $member /** uint32 */ = null, public private(set) bool $header_only = false)
 	{
 		$this->member = $member;
+	}
+
+	/** METHODS */
+	public function uses_buffer(): bool
+	{
+		return $this->header_only || $this->buffer !== null;
 	}
 
 	public function bind_window(scalar_place $index): void
@@ -110,16 +118,15 @@ trait Element_Collections
 		if (!$plan) {
 			return 'buffer_' . (Physical_Storage::compact_text_cell($element, $inline) ? 'shared' : compact_buffer::slot($element));
 		}
-		$prefix = $inline && Generic_Policy::projected_locals() ? 'inline_layout' : 'layout';
-		return $prefix . (record_projection::position($element, $this->binders)
-			?? throw new \LogicException("Unbound buffer layout $element->name"));
+		$kind = $inline && Generic_Policy::projected_locals() ? generic_projection::inline_buffer : generic_projection::buffer;
+		return $this->projection_name($element, $kind) ?? throw new \LogicException("Unbound buffer layout $element->name");
 	}
 
 	/** An inline buffer can have an independent slot-to-value transport. */
 	private function buffer_codec(type_definition $element): string
 	{
-		return 'inline_codec' . (record_projection::position($element, $this->binders)
-			?? throw new \LogicException("Unbound inline buffer codec $element->name"));
+		return $this->projection_name($element, generic_projection::inline_codec)
+			?? throw new \LogicException("Unbound inline buffer codec $element->name");
 	}
 
 	/** Vector slots can be wider than their standalone values, in particular integer enums. */
@@ -229,6 +236,14 @@ trait Element_Collections
 		$compact_text = Physical_Storage::compact_nullable_text($type);
 		$this->require_buffer_element($type, $call);
 		$base->bind_policy($type->wide, $type->inline);
+		// Header observations do not demand an element projection for a heap-only owner.
+		if (!$type->inline && $this->function->signature->shared && Generic_Policy::compact_buffers()
+			&& in_array($call->name, ['initialized_count', 'capacity'], true)) {
+			$out = $this->function->place();
+			$op = $call->name === 'initialized_count' ? 'count' : 'capacity';
+			$this->function->instructions[] = new collection_leaf($op, $base, output: $out, header_only: true);
+			return $this->function->load($out);
+		}
 		$compare = $call->name === 'compare_range';
 		if ($compare) {
 			// A byte range has a fixed stride even inside a shared generic caller.

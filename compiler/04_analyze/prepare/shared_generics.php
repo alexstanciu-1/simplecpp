@@ -3,25 +3,6 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Distinct projections of the same binder may coexist in one private signature. */
-enum generic_projection
-{
-	case element;
-	case delivery;
-	case equality;
-	case hashing;
-	case table;
-	case entry;
-	case storage;
-	case stride;
-	case buffer;
-	case inline_buffer;
-	case inline_codec;
-	case transfer;
-	case initialize;
-
-}
-
 /** Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
@@ -168,64 +149,66 @@ final class shared_generic_plan
 		return true;
 	}
 
-	/** @return array<string,array{int|string,generic_projection}> Stable descriptor names in binder order. */
+	/** @return array<string,physical_projection> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
 		$providers = $this->value_projections();
-		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = [$slot, generic_projection::element];
+		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = new physical_projection($slot, generic_projection::element, $index);
 		return $providers;
 	}
 
-	/** @return array<string,array{int|string,generic_projection}> */
+	/** @return array<string,physical_projection> */
 	public function value_projections(): array
 	{
 		// Projected calls already rebound every child layout through its own call edge.
 		// A transitive use says nothing about the caller's result binder.
 		if ($this->record) return $this->record->providers;
 		$layouts = [];
-		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = [$this->result, generic_projection::buffer];
+		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = new physical_projection($this->result, generic_projection::buffer);
 		if (isset($this->uses['inline-buffer'])) {
-			$layouts['inline_layout' . $this->result] = [$this->result, generic_projection::inline_buffer];
-			$layouts['inline_codec' . $this->result] = [$this->result, generic_projection::inline_codec];
+			$layouts['inline_layout' . $this->result] = new physical_projection($this->result, generic_projection::inline_buffer);
+			$layouts['inline_codec' . $this->result] = new physical_projection($this->result, generic_projection::inline_codec);
 		}
 		return $layouts + $this->value_arguments();
 	}
 
-	/** @return array<string,array{int|string,generic_projection}> */
+	/** @return array<string,physical_projection> */
 	private function value_arguments(): array
 	{
 		if ($this->callbacks || $this->vector_output) {
 			$providers = [];
-			foreach ($this->needs as $i) $providers["d$i"] = [$i, generic_projection::element];
+			foreach ($this->needs as $i) $providers["d$i"] = new physical_projection($i, generic_projection::element);
 			if ($this->vector_output) {
-				$providers['dv'] = [$this->result, generic_projection::storage];
-				$providers['init'] = [$this->result, generic_projection::initialize];
+				$providers['dv'] = new physical_projection($this->result, generic_projection::storage);
+				$providers['init'] = new physical_projection($this->result, generic_projection::initialize);
 			}
 			return $providers;
 		}
 		if ($this->collection === 'header') return [];
 		if ($this->collection === 'hash') {
-			$projections = $this->table_only ? [] : ['d0' => [0, generic_projection::element]];
-			if ($this->key_snapshot) $projections['d1'] = [1, generic_projection::storage];
-			$projections['table'] = [1, generic_projection::table];
-			if (isset($this->uses['entry'])) $projections['entry_table'] = [1, generic_projection::entry];
+			$projections = $this->table_only ? [] : ['d0' => new physical_projection(0, generic_projection::element)];
+			if ($this->key_snapshot) $projections['d1'] = new physical_projection(1, generic_projection::storage);
+			$projections['table'] = new physical_projection(1, generic_projection::table);
+			if (isset($this->uses['entry'])) $projections['entry_table'] = new physical_projection(1, generic_projection::entry);
 			return $projections;
 		}
 		if (!$this->whole) {
-			$ordered = ['d0' => [$this->result, generic_projection::element]];
-			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = [$this->result, generic_projection::stride];
-			if ($this->equality) $ordered['eq'] = [$this->result, generic_projection::equality];
+			$ordered = ['d0' => new physical_projection($this->result, generic_projection::element)];
+			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = new physical_projection($this->result, generic_projection::stride);
+			if ($this->equality) $ordered['eq'] = new physical_projection($this->result, generic_projection::equality);
 			return $ordered;
 		}
 		$ordered = [];
-		foreach ($this->needs as $i) $ordered["d$i"] = [$i, $this->shapes ? generic_projection::storage : generic_projection::element];
+		foreach ($this->needs as $i) $ordered["d$i"] = new physical_projection($i, $this->shapes ? generic_projection::storage : generic_projection::element);
 		return $ordered;
 	}
 
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
+		// Compare the ordered obligations by value across independent preparations.
+		$projections = array_map(static fn(physical_projection $projection): array => $projection->tuple(), $this->projections());
+		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 

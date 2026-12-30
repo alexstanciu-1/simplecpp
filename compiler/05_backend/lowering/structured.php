@@ -115,7 +115,7 @@ final class structured_unit
 	public array $record_providers = [];
 	/** @var array<string,lowered_layout> */
 	public array $provider_layouts = [];
-	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
+	/** @var array<string,array{array<string,physical_projection>,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */

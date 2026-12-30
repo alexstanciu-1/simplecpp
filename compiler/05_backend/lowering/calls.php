@@ -198,10 +198,11 @@ trait Scalar_Calls
 						? $this->descriptor_for($target->descriptor_type($plan, $i)) : 'd0';
 				} else {
 					$providers = [];
-					foreach ($plan->value_projections() as $name => [$i, $projection]) {
+					foreach ($plan->value_projections() as $name => $reference) {
+						$projection = $reference->kind;
 						$providers[] = in_array($projection, [generic_projection::buffer, generic_projection::inline_buffer], true)
-							? $this->buffer_layout($target->descriptor_type($plan, $i), $projection === generic_projection::inline_buffer)
-							: ($projection === generic_projection::inline_codec ? $this->buffer_codec($target->descriptor_type($plan, $i)) : $name);
+							? $this->buffer_layout($target->projection_type($plan, $reference), $projection === generic_projection::inline_buffer)
+							: ($projection === generic_projection::inline_codec ? $this->buffer_codec($target->projection_type($plan, $reference)) : $name);
 					}
 				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
@@ -894,7 +895,6 @@ trait Scalar_Calls
 			if ($physical->shared->destinations) $physical = $physical->for_destinations($ordered);
 			$out = $physical->void && !$signature->void ? ($destination ?? $this->function->place($signature->output)) : null;
 			$inputs = $commits = [];
-			$providers = array_combine(array_keys($physical->shared->projections()), $physical->descriptors);
 			foreach ($physical->shared->record->places as [$source, $field]) {
 				if ($source === 'out') {
 					$target = $site->implementation();
@@ -902,7 +902,7 @@ trait Scalar_Calls
 					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
 					$index = record_projection::position($type, record_projection::binders($template));
 					$slot = $this->function->field($out, $field);
-					$commit = $this->function->projected_output($slot, $providers["d$index"]);
+					$commit = $this->function->projected_output($slot, $physical->projected_element($index));
 					$inputs[] = $commit->source;
 					$commits[] = $commit;
 					continue;

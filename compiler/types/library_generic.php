@@ -107,7 +107,7 @@ final class library_generic extends ast_function_declaration
 			$params[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'binder'=>$slot];
 		}
 		if (array_search($fn->return_type_def(), $types, true) !== $plan->result) throw $error;
-		foreach ($plan->projections() as [$slot, $kind]) $projections[] = [$slot, $kind->name];
+		foreach ($plan->projections() as $projection) $projections[] = [$projection->slot, $projection->kind->name];
 		$abi = $standalone
 			? ['version'=>2, 'symbol'=>'fn_' . $plan->tagged_link_name(), 'return'=>'tagged-i64', 'destination'=>'fresh-trailing-pointer']
 			: ['version'=>1, 'symbol'=>'scpp_g_' . Link_Identity::symbol($plan->link_name)];

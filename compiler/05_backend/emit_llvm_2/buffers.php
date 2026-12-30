@@ -392,11 +392,11 @@ IR;
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$layout = $step->buffer;
-		if ($layout !== null && str_starts_with($layout, 'inline_layout')) {
-			$codec = 'inline_codec' . substr($layout, strlen('inline_layout'));
-			if (($this->function->signature->shared?->projections()[$codec][1] ?? null) !== generic_projection::inline_codec) {
-				throw new \LogicException("Missing inline buffer codec $codec");
-			}
+		$providers = $layout !== null ? $this->function->signature->shared?->projections() : null;
+		$reference = $providers[$layout] ?? null;
+		if ($reference && $reference->kind === generic_projection::inline_buffer) {
+			$codec = physical_projection::name_in($providers, $reference->slot, generic_projection::inline_codec)
+				?? throw new \LogicException("Missing inline buffer codec for $layout");
 			if ($step->op === 'read_inline_buffer') return $this->read_projected_inline_buffer($step, $id, $layout, $codec);
 			if ($step->op === 'append' || $step->op === 'replace') {
 				$label = substr($id, 1);

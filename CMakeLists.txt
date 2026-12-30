@@ -559,6 +559,9 @@ if(BUILD_TESTING)
   add_test(NAME compiler_physical_description COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_description.php)
   add_test(NAME compiler_physical_nullable_storage COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_nullable_storage.php)
   add_test(NAME compiler_physical_abi COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_abi.php)
+  add_test(NAME compiler_physical_symbolic COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_symbolic.php)
+  add_test(NAME compiler_physical_symbolic_incremental COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_symbolic_incremental.php ${CMAKE_CURRENT_BINARY_DIR}/physical-symbolic-incremental)
   add_test(NAME compiler_physical_qualification COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_qualification.php)
   add_test(NAME compiler_physical_lifetime COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_lifetime.php)
   add_test(NAME compiler_physical_lifetime_incremental COMMAND ${PHP_EXECUTABLE}

@@ -22,7 +22,9 @@ trait Lowered_Field_Places
 {
 	/** @var array<int|string,array<string,scalar_place>> */
 	private array $field_places = [];
-	/** @var list<type_definition> */
+	/** @var array<string,physical_projection> Ordered signature of this body, including parameter overrides. */
+	private array $body_projections = [];
+	/** @var array<int|string,type_definition> Canonical parameters and their nested positions. */
 	private array $binders = [];
 	/** @var array<string,ast_function_declaration> Current publication, independent of cached call syntax. */
 	private array $shared_owners = [];
@@ -38,14 +40,24 @@ trait Lowered_Field_Places
 		}
 	}
 
+	/** Match the prepared position and operation. Multiple writable parameters can share a value binder. */
+	private function projection_name(type_definition $type, generic_projection $kind): ?string
+	{
+		$slot = Physical_Storage::binding_position($type, $this->binders);
+		return $slot === null ? null : physical_projection::name_in($this->body_projections, $slot, $kind);
+	}
+
 	private function descriptor_for(type_definition $type): string
 	{
-		return 'd' . (record_projection::position($type, $this->binders) ?? throw new \LogicException("Unbound descriptor $type->name"));
+		return $this->projection_name($type, generic_projection::element)
+			?? $this->projection_name($type, generic_projection::storage)
+			?? throw new \LogicException("Unbound descriptor $type->name");
 	}
 
 	private function equality_for(type_definition $type): string
 	{
-		return 'eq' . record_projection::position($type, $this->binders);
+		return $this->projection_name($type, generic_projection::equality)
+			?? throw new \LogicException("Unbound equality $type->name");
 	}
 
 	/** Arm the private owner before any of its prepared initializer calls can fail. */
@@ -129,8 +141,7 @@ trait Lowered_Field_Places
 		}
 		$descriptor = $this->descriptor_for($value->type_def());
 		if ($value instanceof ast_field_expression && $value->type_def() instanceof generic_parameter_type) {
-			$delivery = 'read' . record_projection::position($value->type_def(), $this->binders);
-			if (isset($this->function->signature->shared->record->providers[$delivery])) $descriptor = $delivery;
+			$descriptor = $this->projection_name($value->type_def(), generic_projection::delivery) ?? $descriptor;
 		}
 		$this->function->instructions[] = new lowered_element(element_action::copy, $to, $from, $descriptor, address_of_source: $address);
 	}
@@ -225,11 +236,13 @@ trait Lowered_Field_Places
 		$plan = $owner->shared_plan;
 		$types = record_projection::body_binders($fn);
 		$providers = [];
-		foreach ($plan->value_projections() as [$slot, $kind]) {
+		foreach ($plan->value_projections() as $reference) {
+			$slot = $reference->slot;
+			$kind = $reference->kind;
 			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::transfer) {
 				$types[$slot] ??= record_projection::provider_type($fn, $slot, $kind);
 			}
-			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
+			if ($reference->table_input()) {
 				if (!$plan->record) $policy = $this->table_policy($site->arguments[0]);
 				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);
 				else $policy = $this->function->signature->shared->record->tables[$slot];
@@ -237,11 +250,12 @@ trait Lowered_Field_Places
 			} elseif ($kind === generic_projection::initialize) {
 				$providers[] = $types[$slot] === ($this->binders['result'] ?? null) ? 'init' : $this->descriptor_for($types[$slot]);
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
-				$index = record_projection::position($types[$slot], $this->binders);
-				$providers[] = (is_int($index) ? 'read' : 'd') . $index;
-			} elseif ($kind === generic_projection::hashing) $providers[] = 'hash' . record_projection::position($types[$slot], $this->binders);
+				$providers[] = $this->projection_name($types[$slot], $kind) ?? $this->descriptor_for($types[$slot]);
+			} elseif ($kind === generic_projection::hashing) $providers[] = $this->projection_name($types[$slot], $kind)
+				?? throw new \LogicException('Unbound key hash');
 			elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
-			elseif ($kind === generic_projection::transfer) $providers[] = 'transfer' . record_projection::position($types[$slot], $this->binders);
+			elseif ($kind === generic_projection::transfer) $providers[] = $this->projection_name($types[$slot], $kind)
+				?? throw new \LogicException('Unbound private transfer');
 			elseif (($kind === generic_projection::buffer) && $plan->record?->is_sparse($slot)) {
 				$providers[] = 'layout' . $slot;
 			}

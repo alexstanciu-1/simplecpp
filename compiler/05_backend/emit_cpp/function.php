@@ -277,9 +277,9 @@ trait Scalar_Cpp_Function
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;
-				if ($step->buffer !== null || str_starts_with($step->op, 'sparse_') || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
+				if ($step->uses_buffer() || str_starts_with($step->op, 'sparse_') || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.
-				if ($step->policy === null && $step->buffer === null) $this->module_headers['dense_vector'] = $this->header('scpp/detail/shared_vector_storage.hpp');
+				if ($step->policy === null && !$step->uses_buffer()) $this->module_headers['dense_vector'] = $this->header('scpp/detail/shared_vector_storage.hpp');
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
 				continue;
 			}

@@ -239,6 +239,12 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $type;
 	}
 
+	/** A free table operation observes its receiver. Value projections substitute a binder or composed input. */
+	public function projection_type(shared_generic_plan $plan, physical_projection $reference): type_definition
+	{
+		return $reference->table_input() ? $this->parameter_type(0) : $this->descriptor_type($plan, $reference->slot);
+	}
+
 	/** Translate a symbolic demand back to the exact canonical type supplied by this call. */
 	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
 	{

@@ -221,12 +221,13 @@ trait Lowered_Elements
 	{
 		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
+		$this->body_projections = $plan->projections();
 		$this->binders = record_projection::body_binders($fn) + ($plan->record?->temporaries ?? []);
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
 		$element = $this->binders[$plan->result] ?? null;
 		$this->integer_element = $plan->record
-			? array_any($this->binders, static fn($type) => $type instanceof generic_parameter_type && $type->promises(Generic_Capabilities::INTEGER))
-			: !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
+			? array_any($this->binders, fn($type): bool => Physical_Storage::symbolic($type, $this->binders)?->integer() === true)
+			: !$plan->whole && $element && Physical_Storage::symbolic($element, $this->binders)?->integer();
 		$signature = new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);
 		return $this->body($fn, signature: $signature);
@@ -356,7 +357,7 @@ trait Lowered_Elements
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		if ($plan->staged_scratch || $staged_iteration) {
-			if (($plan->projections()[$descriptor][1] ?? null) !== generic_projection::element
+			if (($this->body_projections[$descriptor]->kind ?? null) !== generic_projection::element
 				|| !($value::class === ast_name_expression::class || $value::class === ast_call_expression::class
 				|| ($staged_iteration && $value instanceof ast_collection_call))) {
 				throw new \LogicException('Unqualified shared scratch acquisition');
@@ -366,8 +367,7 @@ trait Lowered_Elements
 		// Forwarding a private argument is an acquisition, not a new source local.
 		$range = null;
 		if ($forwarding && $plan->record && $target instanceof generic_parameter_type) {
-			$provider = $this->buffer_layout($target);
-			if (isset($plan->record->providers[$provider])) $range = $provider;
+			$range = $this->projection_name($target, generic_projection::buffer);
 		}
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor, $range), $slot);
 		++$this->next_guard;

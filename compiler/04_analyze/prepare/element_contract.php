@@ -1072,8 +1072,8 @@ final class Element_Contract
 
 	private function staged_binder(type_definition $type): bool
 	{
-		return $type instanceof generic_parameter_type && in_array($type, $this->binders, true)
-			&& $type->promises(Generic_Capabilities::ELEMENT) && !$type->promises(Generic_Capabilities::INTEGER);
+		$binder = Physical_Storage::symbolic($type, $this->binders);
+		return $binder && $binder->element() && !$binder->integer();
 	}
 
 	/** A direct call may construct the slot after evaluating its named operands in source order. */

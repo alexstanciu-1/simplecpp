@@ -195,7 +195,7 @@ final class Scalar_Function_Lowering
 		$result = $fn->return_type_def();
 		$this->sequence_return_storage = $result instanceof dense_storage_type ? $result : null;
 		if ($signature?->shared && !$signature->shared->fixed_result && !$signature->shared->optional
-			&& $result instanceof generic_parameter_type && $result->promises(Generic_Capabilities::ELEMENT)
+			&& Physical_Storage::symbolic($result, $this->binders)?->element()
 			&& !$this->integer_element && $body instanceof ast_function_body) {
 			$this->result_local = Last_Use_Transfer::fresh_result($body);
 		}

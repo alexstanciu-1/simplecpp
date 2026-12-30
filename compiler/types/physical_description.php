@@ -132,3 +132,100 @@ final class physical_type_description
 		$this->lifetime = $lifetime;
 	}
 }
+
+/** Distinct projections of the same binder may coexist in one private signature. */
+enum generic_projection
+{
+	case element;
+	case delivery;
+	case equality;
+	case hashing;
+	case table;
+	case entry;
+	case storage;
+	case stride;
+	case buffer;
+	case inline_buffer;
+	case inline_codec;
+	case transfer;
+	case initialize;
+}
+
+/** A declaration-relative demand. Destination overrides belong to a parameter, even for equal binders. */
+final class physical_projection
+{
+	/** PROPERTIES */
+	public private(set) int|string $slot;
+	public private(set) generic_projection $kind;
+	public private(set) ?int $destination /** uint32 */;
+
+	/** CONSTRUCTOR */
+	/** Table and entry slots refer to the source input. Other slots refer to a binder or composed path. */
+	public function __construct(int|string $slot, generic_projection $kind, ?int $destination /** uint32 */ = null)
+	{
+		$this->slot = $slot;
+		$this->kind = $kind;
+		$this->destination = $destination;
+	}
+
+	/** METHODS */
+	/** Stable convention data for comparison across preparation generations.
+	 * @return array{int|string,generic_projection} */
+	public function tuple(): array
+	{
+		return [$this->slot, $this->kind];
+	}
+
+	public function matches(int|string $slot, generic_projection $kind): bool
+	{
+		return $this->destination === null && $this->slot === $slot && $this->kind === $kind;
+	}
+
+	public function table_input(): bool
+	{
+		return $this->kind === generic_projection::table || $this->kind === generic_projection::entry;
+	}
+
+	/** STATIC METHODS */
+	/** Locate a companion demand without decoding an ABI identifier.
+	 * @param array<string,physical_projection> $providers */
+	public static function name_in(array $providers, int|string $slot, generic_projection $kind): ?string
+	{
+		foreach ($providers as $name => $reference) {
+			if ($reference->matches($slot, $kind)) return $name;
+		}
+		return null;
+	}
+}
+
+/** An open description borrows its declaration's promises. No layout or concrete provider is implied. */
+final class physical_binder
+{
+	/** PROPERTIES */
+	/** Identity is local to the owning declaration and never serialized. */
+	public private(set) generic_parameter_type $parameter;
+	public private(set) int|string $slot;
+
+	/** CONSTRUCTOR */
+	public function __construct(generic_parameter_type $parameter, int|string $slot)
+	{
+		$this->parameter = $parameter;
+		$this->slot = $slot;
+	}
+
+	/** METHODS */
+	public function element(): bool
+	{
+		return $this->parameter->promises(Generic_Capabilities::ELEMENT);
+	}
+
+	public function integer(): bool
+	{
+		return $this->parameter->promises(Generic_Capabilities::INTEGER);
+	}
+
+	public function projection(generic_projection $kind): physical_projection
+	{
+		return new physical_projection($this->slot, $kind);
+	}
+}

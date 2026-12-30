@@ -482,7 +482,9 @@ final class scalar_signature
 		$physical->shared = $plan;
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
-		foreach ($plan->projections() as [$i, $kind]) {
+		foreach ($plan->projections() as $reference) {
+			$i = $reference->slot;
+			$kind = $reference->kind;
 			$type = record_projection::provider_type($fn, $i, $kind);
 			if ($values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type) {
 				$physical->descriptors[] = 'buffer_forward_' . compact_buffer::slot($type);
@@ -510,13 +512,22 @@ final class scalar_signature
 		$this->forward_providers($plan, array_keys($plan->projections()));
 	}
 
+	/** A result field takes its binder's value provider independently of writable parameter overrides. */
+	public function projected_element(int|string $slot): string
+	{
+		foreach (array_values($this->shared->projections()) as $position => $reference) {
+			if ($reference->matches($slot, generic_projection::element)) return $this->descriptors[$position];
+		}
+		throw new \LogicException('Unbound projected result element');
+	}
+
 	/** Bind the private calling convention after semantic substitution. */
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
 		$this->shared = $plan;
-		foreach ($plan->projections() as [$i, $projection]) {
-			$type = $projection === generic_projection::table || $projection === generic_projection::entry ? $binding->parameter_type(0) : $binding->descriptor_type($plan, $i);
-			$this->bind_projection($projection, $type, $i === ($plan->collection === 'hash' ? 0 : $plan->result));
+		foreach ($plan->projections() as $reference) {
+			$type = $binding->projection_type($plan, $reference);
+			$this->bind_projection($reference->kind, $type, $reference->slot === ($plan->collection === 'hash' ? 0 : $plan->result));
 		}
 		foreach ($plan->inputs as $index => $slot) {
 			$input = $binding->parameter_type($index);
@@ -559,15 +570,15 @@ final class scalar_signature
 	public function for_destinations(array $arguments): self
 	{
 		$bound = $this;
-		$position = count($this->descriptors) - count($this->shared->destinations);
-		foreach ($this->shared->destinations as $index => $_) {
+		foreach (array_values($this->shared->projections()) as $position => $reference) {
+			$index = $reference->destination;
+			if ($index === null) continue;
 			$place = $arguments[$index];
 			if ($place instanceof scalar_place && $place->type === 'i64'
 				&& in_array(substr($this->descriptors[$position], strlen('element_')), lowered_layout::NARROW_WORDS, true)) {
 				if ($bound === $this) $bound = clone $this;
 				$bound->descriptors[$position] = 'element_i64';
 			}
-			++$position;
 		}
 		return $bound;
 	}
