@@ -1,0 +1,14 @@
+{
+  "revision": 1,
+  "targets": {
+    "x86_64-pc-windows-msvc19.33.0": {
+      "process_peak_rss": {"sample": "process_peak_kib"},
+      "process_current_rss": {"sample": "process_current_pages"},
+      "services": ["process-peak-rss", "process-current-rss"],
+      "external": {
+        "process_peak_kib": ["scpp_windows_peak_kib", "i64", []],
+        "process_current_pages": ["scpp_windows_current_pages", "i64", ["ptr"]]
+      }
+    }
+  }
+}

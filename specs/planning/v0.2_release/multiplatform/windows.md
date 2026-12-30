@@ -463,7 +463,7 @@ junction retained directory kind on entry inspection and following failed
 with ERROR_FILE_NOT_FOUND. Invalid paths, unsupported metadata on NUL
 and invalid output slots preserved prior values. Handle counts remained
 stable. CreateSymbolicLinkW reported ERROR_PRIVILEGE_NOT_HELD. File,
-directory and dangling symbolic-link cases remain conditional and unverified.
+directory and dangling symbolic-link cases passed on the hosted runner below.
 
 ## Cooperative clock and worker host
 
@@ -665,7 +665,7 @@ a positioned sparse read above 4 GiB, non-inheritance and stable handle
 counts. The [failure fixture](../../../../runtime_2/qualification/platform/windows/snapshot_failure.c)
 injected a symbolic-link tag, an unrepresentable identifier and rejected
 descriptor transfer. All preserved ownership. The host denied creation
-of actual symbolic links, so live link rejection remains unverified.
+of actual symbolic links. The hosted runner below exercised live link rejection.
 
 ## Windows lock host
 
@@ -693,5 +693,45 @@ Repeated acquisition and release kept the handle count stable. An
 [injected unlock error](../../../../runtime_2/qualification/platform/windows/lock_failure.c)
 left the lock held until retry. Injected symbolic-link metadata rejected
 waiting opens and allowed try-open to advance to descriptor transfer.
-Actual symbolic links remain unverified. Host qualification excludes the
+The hosted runner below also verified actual link behavior. Host qualification excludes the
 shared authored transfer and exception paths.
+
+## Hosted Core qualification
+
+[Run 52754184651](https://github.com/alexstanciu-1/simplecpp/actions/runs/52754184651)
+used worker c6fe354 and joined dd96efd on Windows Server 2025 Datacenter.
+The runner used Clang 20.1.8, MSVC 14.52.37025 and SDK 10.0.26100.0.
+The [workflow](../../../../.github/workflows/mp-windows.yml) requires
+actual symbolic links. Native file, directory, dangling link, snapshot
+and lock cases passed without skips. Waiting locks rejected the final
+link and a nonblocking writer followed it and observed contention.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/frozen.py)
+reverses the POSIX platform assertion in a scratch copy. It reuses the
+ten frozen cases and exact byte, status and filesystem checks. Debug
+and Release matched all ten. Both PE32+ AMD64 executables imported
+only KERNEL32.dll. The previous joined fc0a688 failed with CLI status 83.
+Embedding the UTF-8 active code page fixed argv and getenv. Both builds
+recorded the manifest digest and passed an additional test with accented
+letters, Japanese text and a supplementary character. This runner does
+not cover Windows 10 22H2 or its x86-64-v2 minimum hardware.
+
+## Wide provider inventory and working sets
+
+The local Windows installation has VS CMake, vcpkg with no installed
+triplets in the VS directory, NuGet, WebView2 SDK 1.0.4022.49 and
+EdgeWebView 159.0.4402.78. The Windows curl command uses Schannel.
+Git ships MinGW libcurl and PCRE2 DLLs. The checked VS, MSYS, Git
+and NuGet locations yielded no matched MSVC development packages for
+PCRE2-8, libcurl, Connector/C or libfcgi. No system libraries were
+changed or selected for redistribution.
+
+The authored process peak and current functions can retain the sampled
+roles from the Darwin catalog. The [Windows adapter](../../../../runtime_2/platform/windows/rss.c)
+uses K32GetProcessMemoryInfo for working set bytes and GetSystemInfo
+for page size. It returns peak KiB and current pages with a page size
+out parameter. Failure returns zero and clears the page size. Both
+native Clang 22 and WSL Clang 18 objects passed native checks of a
+touched 16 MiB allocation, page size and peak retention after release.
+The [catalog](../../../../runtime_2/platform/windows/wide.json) is a draft
+until selected and validated by the installed SDK.
