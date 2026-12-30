@@ -83,6 +83,14 @@ ownership, record layouts and scoped byte projections under the existing
 [private native ABI contract](../../native_abi.md). Application imports do
 not grant native access.
 
+Represent native failures internally with an allocation-free record carrying
+a portable status, native domain and original code. Capture native errors
+before cleanup can change them. Expose these details through public
+`SystemException` derived from `Exception` where a system failure already
+uses an exception channel. Preserve existing result layouts, sentinels and
+ordinary outcomes, including successful false on try-lock contention.
+Providers translate native errors in the context of the operation.
+
 Keep CPU specialization optional. If measurements justify it, group the few
 CPU-sensitive routines in separately compiled libraries behind the same calls.
 Runtime 2 could select or load a compatible implementation while retaining a
