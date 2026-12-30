@@ -133,3 +133,7 @@ macos-arm64	native	independent Wide	62 client checks passed, separate selector p
 linux-x86_64	linux-arm64	Wide host offline link	missing ld.lld-18, digest comparison skipped	138ebf66 CI 52785370790
 windows11-x86_64	native	snapshot failure	Win32 33 retained, stale observation ordinary in both modes	b95669fd Windows build 26300
 wsl2-x86_64	native	typed filesystem	cross-unit snapshot checks passed in both modes	b95669fd WSL2
+windows11-x86_64	native	private Core and Wide replay	all 64 Wide checks and four standalone applications passed	78965bd7 Windows build 26300
+windows11-x86_64	native	clock, sleep and nested wait	Win32 failure, no-code fallback and retry passed in both modes	1c4334b2 Windows build 26300
+linux-x86_64	native	Wide clock errors	24 injected cases across four publishers passed	5fc6d878 CI 52791364216
+linux-arm64	native	Wide clock errors	24 injected cases across four publishers passed	5fc6d878 CI 52791364216

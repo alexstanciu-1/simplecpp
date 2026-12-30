@@ -1316,3 +1316,36 @@ PowerShell consumer replays passed with only System32 on PATH, MSVC
 runtime handling and profile cleanup. The scope excludes dynamic lookup
 inside third-party binaries, CPU instruction coverage and actual loader
 behavior on Windows 10. Execution on build 19045 remains unverified and is optional for v0.2.
+
+## Full private rehearsal on Windows 11
+
+The [native replay](../../../../runtime_2/platform/windows/parity.md)
+completed on build 26300 at `78965bd7b03ac964113c8f7d6b243f6fd9b83e1d`.
+The preceding rehearsal at b95669fd stopped before running the isolated
+consumer. The driver had passed the frozen-library option to replay
+instead of preparation. The corrected preparation compared the copied
+libraries against the reviewed bytes before publishing each trial.
+
+| Local evidence | SHA-256 |
+| --- | --- |
+| Wide producer inputs | `c810e76c6fd61db4c0c48e69c0b617b8062d580c57f5e830b1d208c784d300bd` |
+| Core host manifest | `8c7833845c7a2ca9bc88433d69330303bccf3aa4be2da05032b92c1ca48b77d3` |
+| Wide host manifest | `0050bd93e2bb7986947871f9f2323f377b9312d0f6a17124181a4abc8ef24709` |
+| Combined local log | `89c398644786c624a656ec583590d574906f4310db6a5ce2b1ab6f45bd6b73d6` |
+
+The audit matched 30 native files and eight notices for Core, 50 and
+17 for Wide. The isolated consumers used six and twenty explicit libraries
+from MSVC 14.44.35207 and Kit 10.0.26100.0. Both refused missing inputs.
+Wide passed the combined original and boxed applications, selector
+regeneration, rollback, recovery and detached reuse. Each mode passed
+28 independent labels plus browser attachment, cURL, FastCGI and MySQLi.
+After both build trees and SDKs were removed, all four application-only
+trials passed with System32 on PATH. The Wide applications carried their
+Connector/C DLL and used the installed WebView2 runtime.
+
+The separate clock test on `1c4334b27c853662778105fb6cb92e5d5f89bb93`
+passed clock, sleep and cooperative timer checks in both modes. Both
+nested frames retired before the timer catch. The ordinary package
+rehearsal predates this error-handling change. Repeat both procedures
+on the eventual candidate. Neither run establishes a clean Windows
+installation or redistribution permission.
