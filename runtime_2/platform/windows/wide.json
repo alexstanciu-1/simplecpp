@@ -11,6 +11,13 @@
         "binary64-power": "libucrt.lib",
         "datetime-strtotime-companion": "libucrt.lib"
       },
+      "process_shell": {
+        "target": "x86_64-pc-windows-msvc19.33.0", "mode": "rb", "chunk_bytes": 8192,
+        "external": {
+          "process_pipe_open": ["scpp_windows_pipe_open", "ptr", ["ptr", "ptr"]],
+          "process_pipe_close": ["_pclose", "i32", ["ptr"]]
+        }
+      },
       "process_peak_rss": {"sample": "process_peak_kib"},
       "process_current_rss": {"sample": "process_current_pages"},
       "services": ["datetime-utc-calendar", "datetime-local-calendar", "process-peak-rss", "process-current-rss"],

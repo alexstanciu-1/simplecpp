@@ -690,17 +690,25 @@ final class Llvm2_Target
 		$target = self::facts();
 		if (isset($target['process_shell'])) {
 			$facts = Sdk_Target::service('wide', $target)['process_shell'];
-			$mode = 'r';
+			$mode = $facts['mode'] ?? null;
+			$open = $facts['external']['process_pipe_open'][0] ?? null;
+			$close = $facts['external']['process_pipe_close'][0] ?? null;
+			if (!in_array($mode, ['r', 'rb'], true) || !is_string($open) || !is_string($close)
+				|| !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $open) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $close)) {
+				throw new \RuntimeException('Invalid SDK process pipe binding');
+			}
 		} else {
 			$source = dirname(__DIR__, 2) . '/metadata/process_shell.json';
 			$facts = json_decode((string)@file_get_contents($source), true);
 			$mode = 're';
+			$open = 'popen';
+			$close = 'pclose';
 		}
 		if ($facts !== [
 			'target'=>$target['triple'], 'mode'=>$mode, 'chunk_bytes'=>8192,
 			'external'=>[
-				'process_pipe_open'=>['popen', 'ptr', ['ptr', 'ptr']],
-				'process_pipe_close'=>['pclose', 'i32', ['ptr']],
+				'process_pipe_open'=>[$open, 'ptr', ['ptr', 'ptr']],
+				'process_pipe_close'=>[$close, 'i32', ['ptr']],
 			],
 		] || ($target['external']['filesystem_read'] ?? null) !== ['fread', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
 			|| ($target['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]) {

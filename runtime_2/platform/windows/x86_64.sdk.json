@@ -28,7 +28,7 @@
     },
     "wide": {
       "catalog": "windows/wide.json",
-      "sha256": "089d80602dfcd750945f28f54bebd682dcbf78fc5326234b9616e2bc925aa105",
+      "sha256": "e512ddc6c0b06e8a568c0d07490d835438a8a9e531cf80e33ab389cded09dacb",
       "supplemental": []
     },
     "json_locale": {
