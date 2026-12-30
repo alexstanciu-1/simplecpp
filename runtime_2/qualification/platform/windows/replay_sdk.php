@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $option = $argv[2] ?? '';
-$known = in_array($option, ['--lexical', '--datetime', '--process', '--platform'], true)
+$known = in_array($option, ['--lexical', '--datetime', '--process', '--platform', '--ui'], true)
     || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=')
     || str_starts_with($option, '--mariadb-input=') || str_starts_with($option, '--fcgi-input=');
 if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || !$known)) || !is_file($argv[1])) {
@@ -92,6 +92,10 @@ try {
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
+    if ($option === '--ui') {
+        echo invoke(['python.exe', '-B', __DIR__ . '/ui_client.py', $sdk]);
+        return;
+    }
     if (($argv[2] ?? '') === '--platform') {
         echo invoke(['python.exe', '-B', __DIR__ . '/../check_observation.py', $sdk]);
         return;

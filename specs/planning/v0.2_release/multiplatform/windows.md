@@ -943,3 +943,24 @@ both FastCGI and mysqli and passed the shared responder with cgi-fcgi.
 The Windows client allows the server 50 ms for its initial idle check
 after the reparse point appears. Windows 10 and a release package remain
 unverified. Preserve the Open Market notice verbatim for redistribution.
+
+### Native UI provider
+
+The [Win32 host](../../../../runtime_2/platform/windows/ui.c) registers its
+window class on the first successful UI thread. It validates counted UTF-8
+titles, creates real HWNDs, pumps one nonblocking message per poll and
+records the close order at WM_NCDESTROY. The existing authored Simple C++
+queue retains events, aliases and windows. The provider reuses the existing
+UI service identifier. A Windows descriptor maps it to user32.lib.
+
+On Windows 11 build 26300 with the joined import selection from f9c09886,
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --ui`
+passed in Debug and Release. The [native probe](../../../../runtime_2/platform/windows/ui_probe.c)
+verified second-thread denial, malformed and embedded-NUL title rejection,
+Unicode round-trip, a posted WM_CLOSE, repeated close and live HWND release.
+The [installed clients](../../../../runtime_2/qualification/platform/windows/ui_client.py)
+verified event order and lifetime, app exit, retained window and event
+release and rejection of a worker segment containing ui_event. The emitted
+manifest selected only the UI import role and omitted the legacy GTK and
+WebKit system markers. The executables imported only user32 and kernel32.
+A deliberately wrong-thread final release and Windows 10 remain unverified.

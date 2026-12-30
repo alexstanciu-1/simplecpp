@@ -123,6 +123,9 @@ if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/{unix_endpoint.c,unix_listener.h} "$dest/io/"
 fi
 cp -r runtime_2/ui runtime_2/webview runtime_2/publish_ui.php "$dest/"
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/{ui.c,ui_probe.c} "$dest/ui/"
+fi
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"
 cp "$dest/process/process_path.phs" "$dest/fcgi/"
 if [[ "$sdk_target" == windows-x86_64 ]]; then

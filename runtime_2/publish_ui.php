@@ -25,7 +25,13 @@ try {
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$apple = Sdk_Target::descriptor()['object']['format'] === 'macho';
-	if ($apple) {
+	$windows = Sdk_Target::descriptor()['object']['format'] === 'coff';
+	if ($windows) {
+		require_once "$root/host/llvm_coff.php";
+		$roles = [Runtime_Requirements::UI_GTK];
+		if ($webview) $roles[] = Runtime_Requirements::WEBVIEW_HOST;
+		$companions = [...Llvm_Coff::imports($roles), ...Llvm_Coff::link_flags()];
+	} elseif ($apple) {
 		$role = $webview ? Runtime_Requirements::WEBVIEW_HOST : Runtime_Requirements::UI_GTK;
 		$companions = Sdk_Target::framework_plan($role)['arguments'];
 	} else {
@@ -41,11 +47,15 @@ try {
 	$output = dirname($catalog) . "/$alias";
 	if (!is_dir($work) && !mkdir($work)) throw new \RuntimeException("Cannot stage the Runtime 2 $alias provider");
 	$command = [$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror', '-O1', '-fvisibility=hidden'];
-	if ($apple) {
+	if ($windows) {
+		$hosts = ['ui'=>__DIR__ . '/ui/ui.c'];
+		if ($webview) $hosts['webview'] = __DIR__ . '/webview/webview.c';
+		$link = [__DIR__ . '/ui/ui_probe.c'];
+	} elseif ($apple) {
 		array_push($command, '-fobjc-arc', '-fblocks');
 		$hosts = ['ui'=>__DIR__ . '/ui/host.m'];
 		if ($webview) $hosts['webview'] = __DIR__ . '/webview/host.m';
-		$link = ['-dynamiclib', '-Wl,-undefined,error'];
+		$link = ['-fPIC', '-dynamiclib', '-Wl,-undefined,error'];
 	} else {
 		$includes = getenv($webview ? 'SCPP_WEBVIEW_INCLUDE_DIRS' : 'SCPP_UI_INCLUDE_DIRS');
 		if (is_string($includes) && $includes !== '') {
@@ -62,10 +72,11 @@ try {
 		}
 		$hosts = ['ui'=>__DIR__ . '/ui/host.c'];
 		if ($webview) $hosts['webview'] = __DIR__ . '/webview/host.c';
-		$link = ['-shared', '-Wl,-z,defs'];
+		$link = ['-fPIC', '-shared', '-Wl,-z,defs'];
 	}
-	$probe = Native_Build::execute([...$command, '-fPIC', ...$link, ...array_values($hosts), ...$companions, '-o', "$work/host.so"], $work);
-	if ($probe->exit_code !== 0) throw new \RuntimeException("Incompatible Runtime 2 $alias dependency\n" . $probe->stderr);
+	$binary = $windows ? "$work/host.exe" : "$work/host.so";
+	$probe = Native_Build::execute([...$command, ...$link, ...array_values($hosts), ...$companions, '-o', $binary], $work);
+	if ($probe->exit_code !== 0 || ($windows && Native_Build::execute([$binary], $work)->exit_code !== 0)) throw new \RuntimeException("Incompatible Runtime 2 $alias dependency\n" . $probe->stderr);
 	$ir = [];
 	foreach ($hosts as $name => $host) {
 		$unit = Native_Build::execute([...$command, '-S', '-emit-llvm', $host, '-o', '-'], $work);

@@ -24,6 +24,7 @@
     "mysqli-connector-companion": "runtime-mysqli"
   },
   "import_libraries": {
+    "ui-gtk3-v1": ["user32.lib"],
     "fcgi-host-v1": ["ws2_32.lib", "advapi32.lib"],
     "curl-lifecycle-companion": ["ws2_32.lib", "normaliz.lib", "crypt32.lib", "secur32.lib", "bcrypt.lib", "iphlpapi.lib"],
     "io-unix-endpoints-v1": ["ws2_32.lib", "advapi32.lib"]
