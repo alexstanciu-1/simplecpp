@@ -830,8 +830,13 @@ trait Scalar_Calls
 			$signature->construct_into($fresh);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
 			$range = $this->function->layouts[$fresh->type]->composed_range ? $fresh->type : null;
-			if (in_array('buffer_forward_' . $fresh->type, $signature->descriptors, true)) $range = 'forward_' . $fresh->type;
-			$drop = new lowered_descriptor_drop('element_' . $fresh->type, $range);
+			foreach ($signature->bindings as $binding) {
+				if ($binding?->role === descriptor_role::forward_buffer && $binding->slot === $fresh->type) {
+					$range = 'forward_' . $binding->slot;
+					break;
+				}
+			}
+			$drop = new lowered_descriptor_drop(new lowered_descriptor(descriptor_role::element, $fresh->type), $range);
 			$this->function->instructions[] = new lowered_cleanup_local($drop, $fresh, activate_result: true);
 			++$this->next_guard;
 			if ($this->function->layouts[$fresh->type]->optional_payload !== null) {
@@ -902,7 +907,7 @@ trait Scalar_Calls
 					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
 					$index = record_projection::position($type, record_projection::binders($template));
 					$slot = $this->function->field($out, $field);
-					$commit = $this->function->projected_output($slot, $physical->projected_element($index));
+					$commit = $this->function->projected_output($slot, $physical->projected_binding($index));
 					$inputs[] = $commit->source;
 					$commits[] = $commit;
 					continue;
@@ -1149,7 +1154,7 @@ trait Scalar_Calls
 					// Acquire the parameter through the same range callback that retires a completed prefix.
 					$from = $this->record_source($operand);
 					$copy = $this->function->place($from->type);
-					$descriptor = 'element_' . $copy->type;
+					$descriptor = new lowered_descriptor(descriptor_role::element, $copy->type);
 					$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $copy, $from, $descriptor);
 					$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $copy);
 					++$this->next_guard;

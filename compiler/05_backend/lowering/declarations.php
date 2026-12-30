@@ -243,6 +243,22 @@ final class lowered_layout
 		return $children;
 	}
 
+	/** Select children of an inline snapshot in layout order. Wide or inline owners need their own header operations.
+	 * @return iterable<string,lowered_descriptor>
+	 */
+	public function descriptor_fields(): iterable
+	{
+		foreach ($this->physical_fields() as $field => [$kind]) {
+			if (in_array($field, $this->owned_subobjects, true)) continue;
+			$owner = $this->buffer_slot($field);
+			if ($owner !== null && compact_buffer::erased_owner($owner)) {
+				yield $field => lowered_descriptor::range($kind);
+			} else {
+				yield $field => new lowered_descriptor(descriptor_role::element, $owner === null ? $kind : "compact_$owner");
+			}
+		}
+	}
+
 	/** A trivial tagged aggregate can travel by value. Initialize even its inactive words. */
 	public function inert_words(): bool
 	{

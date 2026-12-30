@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/descriptor.php';
+
 /** Replacement may alias the source. Commit consumes an independent stage. Relocation starts fresh storage. */
 enum physical_operation
 {

@@ -51,6 +51,12 @@ final class lowered_element_layout extends lowered_slot_layout
 			? [0, 0] : Lowered_Declarations::integer_bounds($word);
 	}
 
+	/** METHODS */
+	public function needs_copy_provider(): bool
+	{
+		return !$this->aggregate && !$this->owner && !self::native_profile($this->copy);
+	}
+
 	/** STATIC METHODS */
 	/** Physical facts for native values reused by both emitters. @return array<string,int|bool>|null */
 	public static function native_profile(string $kind): ?array
@@ -144,7 +150,10 @@ final class lowered_element implements lowered_operation
 	public private(set) element_action $action;
 	public private(set) scalar_place $to;
 	public private(set) scalar_place $from;
-	public private(set) string $descriptor;
+	public private(set) lowered_descriptor $provider;
+	public string $descriptor {
+		get => $this->provider->name;
+	}
 	public private(set) bool $destination_parameter;
 	public private(set) bool $address_of_source;
 	public private(set) ?string $storage;
@@ -153,7 +162,7 @@ final class lowered_element implements lowered_operation
 	/** CONSTRUCTOR */
 	/** Transfers carry the resolved effect. Scalar conversions retain their own checked operation. */
 	public function __construct(element_action|physical_binding $action, scalar_place $to, scalar_place $from,
-		string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false, ?string $storage = null)
+		lowered_descriptor|string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false, ?string $storage = null)
 	{
 		$this->binding = $action instanceof physical_binding ? $action : null;
 		if ($action instanceof physical_binding) {
@@ -165,7 +174,7 @@ final class lowered_element implements lowered_operation
 		}
 		$this->to = $to;
 		$this->from = $from;
-		$this->descriptor = $descriptor;
+		$this->provider = lowered_descriptor::operand($descriptor);
 		$this->destination_parameter = $destination_parameter;
 		$this->address_of_source = $address_of_source;
 		$this->storage = $storage;
@@ -180,11 +189,12 @@ final class lowered_element implements lowered_operation
 	/** STATIC METHODS */
 	/** Bind the operation after the caller has evaluated and selected both addresses. */
 	public static function transfer(physical_operation $operation, scalar_place $to, scalar_place $from,
-		string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false,
+		lowered_descriptor|string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false,
 		?string $storage = null, bool $word = false): self
 	{
-		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $descriptor, word: $word);
-		return new self($binding, $to, $from, $binding->kind, $destination_parameter, $address_of_source, $storage);
+		$provider = lowered_descriptor::operand($descriptor);
+		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $provider->name, word: $word);
+		return new self($binding, $to, $from, $provider, $destination_parameter, $address_of_source, $storage);
 	}
 }
 
@@ -195,12 +205,15 @@ final class lowered_field_commit implements lowered_operation
 	public private(set) scalar_place $target;
 	public private(set) scalar_place $source;
 	public private(set) string $provider;
+	public private(set) lowered_descriptor $binding;
 	private bool $fallible;
 
 	/** CONSTRUCTOR */
-	public function __construct(scalar_place $target, scalar_place $source, string $provider)
+	/** The caller already owns an independent staged source. */
+	public function __construct(scalar_place $target, scalar_place $source, lowered_descriptor $provider)
 	{
-		$binding = Physical_Resolver::resolve(physical_operation::commit, physical_target::descriptor, $provider);
+		$this->binding = $provider;
+		$binding = Physical_Resolver::resolve(physical_operation::commit, physical_target::descriptor, $provider->name);
 		$this->target = $target;
 		$this->source = $source;
 		$this->provider = $binding->kind;
@@ -470,7 +483,7 @@ trait Lowered_Elements
 			$type = $value->type_def();
 			$index = $this->value($value->arguments[0]);
 			$layout = $this->buffer_layout($type, $policy->inline > 0);
-			if ($layout !== null && str_starts_with($layout, 'inline_layout')) {
+			if (($this->body_projections[$layout]->kind ?? null) === generic_projection::inline_buffer) {
 				$this->function->instructions[] = new collection_leaf('read_inline_buffer', $base, $index,
 					output: $to, stride: $this->element_descriptor($type), buffer: $layout);
 			} else {

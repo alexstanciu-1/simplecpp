@@ -106,11 +106,12 @@ IR;
 	}
 
 	/** Equatable uses value identity for floats and reads nullable payloads only when both are present. */
-	private function value_equality(string $id): string
+	private function value_equality(lowered_descriptor $binding): string
 	{
-		$kind = substr($id, strlen('equal_'));
+		$id = $binding->name;
+		$kind = $binding->slot;
 		$nullable = lowered_layout::nullable_word_name($kind);
-		if (!$nullable && $kind !== 'f64') return $this->key_operation($id);
+		if (!$nullable && $kind !== 'f64') return $this->key_operation($binding);
 		$name = "@physical.$id";
 		if (isset($this->globals[$name])) return $name;
 		$body = "define internal i64 $name(ptr %a, ptr %b) nounwind {\nentry:\n";
@@ -163,12 +164,13 @@ IR;
 	}
 
 	/** One function per demanded physical operation, independent of the mapped value. */
-	private function key_operation(string $id): string
+	private function key_operation(lowered_descriptor $binding): string
 	{
+		$id = $binding->name;
 		$name = "@physical.$id";
 		if (isset($this->globals[$name])) return $name;
-		$hash = str_starts_with($id, 'key_hash_');
-		$kind = substr($id, $hash ? 9 : 6);
+		$hash = $binding->role === descriptor_role::key_hash;
+		$kind = $binding->slot;
 		$params = $hash ? 'ptr %a' : 'ptr %a, ptr %b';
 		$body = "define internal i64 $name($params) nounwind {\nentry:\n";
 		if ($kind === 'text') {

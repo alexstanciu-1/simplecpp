@@ -1,4 +1,5 @@
 """Checked expressions and declaration visibility in a standalone installation."""
+import re
 import subprocess
 
 
@@ -29,6 +30,17 @@ def modules(check, build, module, helper):
     integer_widening(check, build, module, helper)
     integer_narrowing(check, build, module, helper)
 
+
+
+def entry_globals(folder, startup, cleanup):
+    """Managed globals in a unit with text join the entry's reverse cleanup sequence."""
+    ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+    assert '@llvm.global_dtors' not in ir and '@llvm.global_ctors' not in ir
+    entry, = re.findall(r'^define i32 @main\(.*?^}', ir, re.M | re.S)
+    assert re.findall(r'call i64 @fn_Q_startup_g_(\w+)\(\)', entry) == startup
+    retired = re.findall(r'(?:\.drop\(ptr |store ptr null, ptr )%g_(\w+)', entry)
+    assert retired[-len(cleanup):] == cleanup, retired
+    return ir
 
 
 def nullable_word_globals(check, build, helper):
@@ -91,14 +103,13 @@ def nullable_word_globals(check, build, helper):
         run = subprocess.run([report['executable'],'fail'],capture_output=True,timeout=5)
         assert (run.returncode,run.stdout,run.stderr)==(1,expected.encode(),b'body error\n'), run
         folder = helper.parent.parent/'owned_text_globals/gen'
-        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
-        assert '@llvm.global_dtors' in ir and '@llvm.global_ctors' not in ir
+        entry_globals(folder, ['prefix', 'banner'], ['banner', 'prefix'])
     finally:
         helper.write_text(original)
 
 
 def nullable_shared_owner_globals(check, build, helper):
-    """The declaring unit retires its owners after ordinary entry and tagged unwind."""
+    """Entry retires the declaring unit's owners on normal return and tagged unwind."""
     original = helper.read_text()
     try:
         helper.write_text("""
@@ -144,10 +155,8 @@ def nullable_shared_owner_globals(check, build, helper):
         run = subprocess.run([report['executable'], 'fail'], capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == (1, b'D1D2F34D4D3', b'rollback\n'), run
         folder = helper.parent.parent/'nullable_shared_owner_globals/gen'
-        units = [file.read_text() for file in folder.glob('llvm-*.ll')]
-        assert sum(unit.count('@llvm.global_dtors =') for unit in units) == 1
-        assert not any('@llvm.global_ctors' in unit for unit in units)
-        ir = '\n'.join(units)
+        label = 'Q_5_Slots_member_5_label'
+        ir = entry_globals(folder, [label], ['Q_5_Slots_member_6_second', 'Q_5_Slots_member_5_first', label])
         for slot in ('g_Q_5_Slots_member_5_first', 'g_Q_5_Slots_member_6_second'):
             assert ir.count(f'@r2.{slot} = hidden global ptr null, align 8') == 1, slot
             assert ir.count(f'@r2.{slot} = external hidden global ptr\n') == 1, slot
@@ -247,8 +256,23 @@ def synchronous_named_callables(check, build, helper):
             };
             echo $outer();
         ''', out='7', name='nested_owned_capture')
-        build('$observer function<bool()>;echo $observer();', 'owned_bool_invoke_denied',
-              reject=r'Unsupported scalar lowering: scpp\compiler\ast_call_expression')
+        report = check('''
+            class CapturedOwner {public int $id=1;}
+            function watch_empty_later(weak<CapturedOwner> $watch):function<bool()> {
+                return fn() => $watch->is_empty();
+            }
+            $observer function<bool()>;
+            if (cli_argc() === 1) {
+                $watch weak<CapturedOwner>;
+                $observer=watch_empty_later($watch);
+                echo $observer();
+                $owner=new CapturedOwner();
+                $observer=watch_empty_later(weak($owner));
+            }
+            echo $observer();
+        ''', out='truefalse', name='owned_bool_invoke')
+        run = subprocess.run([report['executable'], 'empty'], capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == (1, b'', b'empty_owner\n'), run
     finally:
         helper.write_text(original)
 
@@ -324,7 +348,8 @@ def synchronous_named_callbacks(check, build, helper):
         assert 'call { i64, i64 } @fn_callback_relay(ptr %p0, ptr ' in ir
         assert 'call { i64, i64 } %p0(ptr ' in ir
         assert 'call i64 %p0(ptr %' in ir
-        build('echo callback_word(fn(int $n):int=>$n);', 'typed_callback_lambda_denied',
+        check('echo callback_word(fn(int $n):int=>$n);', out='4', name='typed_callback_lambda')
+        build('callback_void(fn(int $n):void=>callback_print($n));', 'typed_callback_void_lambda_denied',
               reject='Runtime 2 typed callbacks require a named synchronous target')
         build('function &relay_slot(callback<int&,int&> $cb,int &$n):int {return $cb($n);}',
               'typed_callback_reference_denied', reject='extended-signature (relay_slot)')

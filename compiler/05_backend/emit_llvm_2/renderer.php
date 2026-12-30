@@ -966,7 +966,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_member_init && isset(type_registry::NULLABLE_STORAGE[$step->slot->type])) {
 			return '  call void ' . $this->nullable_ops($step->slot->type) . ".init(ptr %{$step->slot->name})\n";
 		}
-		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->provider, $id);
+		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->binding, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);

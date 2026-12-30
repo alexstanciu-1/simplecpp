@@ -253,14 +253,18 @@ enum inline_member_reset: string
 /** Private descriptor argument providing the nonthrowing drop for an acquired place. */
 final class lowered_descriptor_drop
 {
-	public private(set) string $descriptor;
+	public private(set) lowered_descriptor $provider;
+	public string $descriptor {
+		get => $this->provider->name;
+	}
 	public private(set) ?string $private_range;
 
-	public function __construct(string $descriptor, ?string $private_range = null)
+	/** The cleanup retains the same concrete or forwarded operand as the acquisition. */
+	public function __construct(lowered_descriptor|string $descriptor, ?string $private_range = null)
 	{
+		$this->provider = lowered_descriptor::operand($descriptor);
 		$operation = $private_range === null ? physical_operation::retire : physical_operation::discard;
-		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $descriptor, private_range: $private_range);
-		$this->descriptor = $binding->kind;
+		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $this->provider->name, private_range: $private_range);
 		$this->private_range = $binding->private_range;
 	}
 }

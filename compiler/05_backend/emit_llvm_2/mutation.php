@@ -58,11 +58,11 @@ IR;
 		if (isset($this->globals[$name])) return $name;
 		$ctx = $projected ? 'ptr %desc, ' : '';
 		$width = $projected ? '%width' : $stride;
-		$load = $projected ? "  %width = load i64, ptr %desc\n" . self::callback('desc', '%take', 'acquire')
-			. self::callback('desc', '%drop', 'retire') : '';
+		$load = $projected ? "  %width = load i64, ptr %desc\n" . self::callback('desc', '%take', physical_operation::acquire)
+			. self::callback('desc', '%drop', physical_operation::retire) : '';
 		if ($projected || $life) {
-			$copy = $projected ? '%take.fn(ptr %desc, ' : $this->bound_call($life, 'acquire');
-			$drop = $projected ? '%drop.fn(ptr %desc, ' : $this->bound_call($life, 'retire');
+			$copy = $projected ? '%take.fn(ptr %desc, ' : $this->bound_call($life, physical_operation::acquire);
+			$drop = $projected ? '%drop.fn(ptr %desc, ' : $this->bound_call($life, physical_operation::retire);
 			$body = "  %ok = call i1 {$copy}ptr %dst, ptr %src, i64 1)\n  br i1 %ok, label %advance, label %fail\n"
 				. "fail:\n  call void {$drop}ptr %start, i64 %i)\n  ret i1 false\n";
 		} else {

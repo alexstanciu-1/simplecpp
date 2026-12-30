@@ -1,4 +1,5 @@
 """Private acquisition, independent owner copies and projected result publication."""
+import re
 from generic_checks import bodies
 from managed_checks import LONG, FAILURE
 
@@ -381,7 +382,11 @@ def mutation_trace(case, work):
             }
         }
     ''',out=''.join(trace))
-    bodies(work,'nested_mutations',15)
+    # Eleven hash methods and four vector methods share these three generic key helpers.
+    helpers = {'runtime_hash_position', 'runtime_hash_rebuild', 'runtime_hash_vacancy'}
+    ir = bodies(work, 'nested_mutations', 11 + 4 + len(helpers))
+    actual = set(re.findall(r'^define i64 @fn_g\.(runtime_hash_[^ (]+)', ir, re.M))
+    assert actual == helpers, actual
 
 
 def optional_storage(case,work,build):

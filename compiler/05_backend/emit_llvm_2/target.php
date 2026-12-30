@@ -837,6 +837,10 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/cooperative_words.php')
 			. hash_file('sha256', __DIR__ . '/cooperative_archive.php')
 			. hash_file('sha256', __DIR__ . '/../lowering/task_frame.php')
+			. hash_file('sha256', __DIR__ . '/../lowering/descriptor.php')
+			. hash_file('sha256', __DIR__ . '/../lowering/projection_binding.php')
+			. hash_file('sha256', __DIR__ . '/../lowering/physical_binding.php')
+			. hash_file('sha256', __DIR__ . '/../lowering/physical_resolver.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));
 	}

@@ -29,28 +29,33 @@ trait Llvm2_Descriptors
 			foreach ($providers as $id) $args[] = "ptr %$id";
 			foreach ($plan->inputs as $i => $_) $args[] = "ptr %p$i";
 		} else {
-			if (count($providers) !== count($s->descriptors) || count($arguments) !== count($plan->inputs)) {
+			if (count($providers) !== count($s->bindings) || count($arguments) !== count($plan->inputs)) {
 				throw new \LogicException("Inconsistent shared signature $s->name");
 			}
-			foreach ($s->descriptors as $i => $id) {
+			foreach ($s->bindings as $i => $binding) {
 				[$slot, $kind] = $projections[$providers[$i]]->tuple();
+				if ($binding === null) {
+					$args[] = 'ptr null';
+					continue;
+				}
 				if ($kind === generic_projection::delivery) {
-					$descriptor = $s->projected_element($slot);
-					if ($id === null) throw new \LogicException('Unpaired projected delivery');
-					$args[] = 'ptr ' . $this->bound_delivery($s, $id, $descriptor);
+					$args[] = 'ptr ' . $this->bound_delivery($binding, $s->projected_binding($slot));
+					continue;
+				}
+				if ($s->forwarded) {
+					$args[] = "ptr %$binding->name";
 					continue;
 				}
 				if ($kind === generic_projection::transfer) {
-					$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->buffer_delivery($id)));
+					$args[] = 'ptr ' . $this->buffer_delivery($binding);
 					continue;
 				}
 				$limit = $plan->record?->limits[$slot] ?? null;
-				if ($limit && !$s->forwarded && $kind === generic_projection::element) {
-					[, $key] = explode('_', $id, 2);
-					$layout = $this->geometry($key);
-					if ($layout->stride > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+				if ($limit && $kind === generic_projection::element
+					&& !$this->geometry($binding->slot)->geometry->fits_shared_storage($limit)) {
+					throw new \RuntimeException("runtime_2 unsupported scratch $binding->name");
 				}
-				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->staged_scratch ? null : $plan->scratch_limit)));
+				$args[] = 'ptr ' . $this->physical_descriptor($binding, $plan->staged_scratch ? null : $plan->scratch_limit);
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}
@@ -123,18 +128,19 @@ trait Llvm2_Descriptors
 	}
 
 	/** Private delivery entries pair a checked callback with the ordinary descriptor argument. */
-	private function bound_delivery(scalar_signature $call, string $input, string $descriptor): string
+	private function bound_delivery(lowered_descriptor $input, lowered_descriptor $descriptor): string
 	{
-		if ($call->forwarded) {
+		if ($input->role === descriptor_role::parameter) {
 			$providers = $this->function->signature->shared?->record?->providers;
-			$projection = $providers[$input] ?? null;
+			$projection = $providers[$input->name] ?? null;
 			if ($projection?->kind === generic_projection::delivery
-				&& ($providers[$descriptor] ?? null)?->matches($projection->slot, generic_projection::element)) return "%$input";
-			if ($projection?->kind !== generic_projection::element || $input !== $descriptor) throw new \LogicException('Inconsistent forwarded delivery');
+				&& ($providers[$descriptor->name] ?? null)?->matches($projection->slot, generic_projection::element)) return "%$input->name";
+			if ($projection?->kind !== generic_projection::element || $input->name !== $descriptor->name) throw new \LogicException('Inconsistent forwarded delivery');
 			return $this->delivery_adapter(false);
 		}
-		$required = $input === 'element_required';
-		if ($input !== $descriptor && (!$required || $descriptor !== 'element_shared')) {
+		$required = $input->role === descriptor_role::required;
+		if ($descriptor->role !== descriptor_role::element || $input->slot !== $descriptor->slot
+			|| (!$required && $input->role !== descriptor_role::element)) {
 			throw new \LogicException('Inconsistent projected delivery');
 		}
 		return $this->delivery_adapter($required);
@@ -176,23 +182,24 @@ IR;
 	}
 
 	/** A map destroys published values in insertion order, with the ordinary per-slot lifetime. */
-	private function forward_descriptor(string $slot, lowered_slot_layout $layout): string
+	private function forward_descriptor(physical_element_binding $element, lowered_slot_layout $layout): string
 	{
+		$slot = $element->slot;
 		$name = "@physical.forward_$slot";
 		if (isset($this->globals[$name])) return $name;
-		$record = $this->records[$slot] ?? null;
+		$record = $element->record;
 		$stem = "@element.forward_$slot";
 		$this->descriptor_types();
-		if ($this->nullable_authored_payload($record)) {
+		if ($element->nullable_discard) {
 			$this->requirements->need(Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD);
-			$life = $this->element_ops($slot);
-			$retire = $this->bound_call($life, 'retire');
+			$life = $this->element_ops($element);
+			$retire = $this->bound_call($life, physical_operation::retire);
 			$discard = "call void $life.discard(ptr null, ptr %base, i64 %count)";
 		} elseif ($record?->range_source !== null && isset($this->function->destructors[$slot])
 			&& $this->supports_authored_forward_fields($record)) {
 			$this->requirements->need(Runtime_Requirements::AUTHORED_HASH_RANGE);
-			$ordinary = $this->physical_descriptor("element_$slot");
-			$retire = $this->bound_call($ordinary, 'retire');
+			$ordinary = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+			$retire = $this->bound_call($ordinary, physical_operation::retire);
 			$discard = "call void @compound.discard(ptr $ordinary, ptr %base, i64 %count)";
 			$life = $stem;
 			$this->authored_forward_operations($stem, $ordinary);
@@ -234,7 +241,7 @@ IR;
 	/** A forward range needs verified ordinary lifetimes for its inline members. */
 	private function supports_authored_forward_fields(lowered_layout $record): bool
 	{
-		$direct = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'nullable_string', 'shared'];
+		$direct = [...lowered_layout::DIRECT_WORDS, 'string', 'nullable_string', 'shared'];
 		foreach ($record->physical_fields() as [$child, $mode, $guard]) {
 			if ($mode !== lowered_layout::DIRECT_FIELD) return false;
 			if (in_array($child, $direct, true)) continue;
@@ -268,43 +275,40 @@ IR;
 	}
 
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
-	private function physical_descriptor(string $id, ?int $scratch = null): string
+	private function physical_descriptor(lowered_descriptor $binding, ?int $scratch = null): string
 	{
-		if ($id === 'inline_codec_text') return $this->compact_text_codec();
-		if ($this->trusted_sparse && $id === 'key_equal_word') return $this->key_operation('equal_word');
-		if (str_starts_with($id, 'key_hash_')) return $this->key_operation($id);
-		if (str_starts_with($id, 'equal_')) return $this->value_equality($id);
-		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
-		$forward = $role === 'buffer' && str_starts_with($slot, 'forward_');
-		if ($forward) $slot = substr($slot, 8);
-		if ($role === 'init' && isset($this->records[$slot])) {
+		$id = $binding->name;
+		$role = $binding->role;
+		$slot = $binding->slot;
+		if ($role === descriptor_role::inline_codec && $slot === 'text') return $this->compact_text_codec();
+		if ($this->trusted_sparse && $role === descriptor_role::key_equal && $slot === 'word') {
+			return $this->key_operation(new lowered_descriptor(descriptor_role::equality, $slot));
+		}
+		if ($role === descriptor_role::key_hash) return $this->key_operation($binding);
+		if ($role === descriptor_role::equality) return $this->value_equality($binding);
+		if ($role === descriptor_role::initialize && isset($this->records[$slot])) {
 			foreach ($this->records[$slot]->physical_fields() as [, $mode, $extent]) {
 				if ($mode !== 32 || $extent) throw new \RuntimeException("Unsupported compact owner $slot");
 			}
 			// Prepared owner offsets account for the entire compact record in the local frame.
 			$scratch = null;
-			$role = 'element';
-		}
-		if (!in_array($role, ['element', 'buffer'], true) || !$this->supports_slot($slot)) {
+		} elseif (!in_array($role, [descriptor_role::element, descriptor_role::buffer, descriptor_role::forward_buffer], true)) {
 			throw new \RuntimeException("runtime_2 unsupported physical projection $id");
 		}
+		if (!$this->supports_slot($slot)) throw new \RuntimeException("runtime_2 unsupported physical projection $id");
 		$layout = $this->geometry($slot);
 		if ($scratch !== null && $layout->stride > $scratch) throw new \RuntimeException("runtime_2 unsupported scratch $id");
-		if ($forward) return $this->forward_descriptor($slot, $layout);
-		$owner = compact_buffer::nested_owner($slot);
-		$record = $this->records[$slot] ?? null;
-		if ($record?->tagged_range() && $record->tagged_text_empty_case === null) return $this->tagged_composite($record, $layout);
-		if (($record && !$record->nullable_element() && $record->scalar_union_slot === null
-			&& $record->tagged_text_empty_case === null) || $slot === 'shared' || $slot === 'weak' || ($owner !== null && compact_buffer::erased_owner($owner))) {
-			return $this->composite($slot, $layout);
-		}
-		$this->requirements->need($owner === null && !$record && !self::boxed_element_slot($slot) ? "buffer-element:$slot" : 'composed-elements');
+		$element = $this->element_binding($slot);
+		if ($role === descriptor_role::forward_buffer) return $this->forward_descriptor($element, $layout);
+		if ($element->kind === physical_element_kind::tagged) return $this->tagged_composite($element->record, $layout);
+		if ($element->composed()) return $this->composite($element, $layout);
+		$this->requirements->need($element->service);
 		$width = $layout->stride;
-		$limit = $owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES;
+		$limit = $element->owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES;
 		// A record descriptor carries its full stride. Each caller already checks its private scratch budget.
-		if ((!$record && $width > $limit) || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
-		$life = $this->element_ops($slot);
-		$integer = $slot === 'i64' || self::narrow($slot) !== null;
+		if (!$layout->geometry->fits_shared_storage($element->record ? null : $limit)) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		$life = $this->element_ops($element);
+		$integer = $element->integer;
 		if ($integer && (!$layout instanceof lowered_element_layout || !in_array($width, self::INTEGER_STRIDES, true))) {
 			throw new \LogicException("Invalid Runtime 2 integer descriptor $id");
 		}
@@ -331,10 +335,10 @@ define internal i1 $life.replace(ptr %context, ptr %dst, ptr %src) {
 
 IR;
 		}
-		$trivial = compact_buffer::trivial($slot) || $record?->scalar_union_slot !== null ? 'true' : 'false';
+		$trivial = $element->trivial ? 'true' : 'false';
 		// Guarded leaves reuse the zero-member discard companion for compound rollback.
 		$companion = 'null';
-		if ($this->nullable_authored_payload($record)) {
+		if ($element->nullable_discard) {
 			$companion = "$name.companion";
 			$callback = "$life.discard_one";
 			$this->globals[$callback] = <<<IR
@@ -433,38 +437,40 @@ IR;
 	}
 
 	/** Load only the operation requested at this use. */
-	private static function callback(string $descriptor, string $id, string $op): string
+	private static function callback(string $descriptor, string $id, physical_operation $op): string
 	{
 		$index = match ($op) {
-			'acquire' => 2,
-			'retire' => 3,
-			'replace' => 4,
+			physical_operation::acquire => 2,
+			physical_operation::retire => 3,
+			physical_operation::replace => 4,
 		};
 		return "  $id.field = getelementptr %physical, ptr %$descriptor, i32 0, i32 $index\n  $id.fn = load ptr, ptr $id.field\n";
 	}
 
-	private function retire(string $descriptor, string $name, string $id): string
+	/** Concrete retirement uses the bound lifetime. A projection loads its callback from the caller. */
+	private function retire(lowered_descriptor $binding, string $name, string $id): string
 	{
-		if (str_starts_with($descriptor, 'element_')) {
-			$life = $this->element_ops(substr($descriptor, 8));
-			return $life ? "  call void {$this->bound_call($life, 'retire')}ptr %$name, i64 1)\n" : '';
+		if ($binding->role === descriptor_role::element) {
+			$life = $this->element_ops($this->element_binding($binding->slot));
+			return $life ? "  call void {$this->bound_call($life, physical_operation::retire)}ptr %$name, i64 1)\n" : '';
 		}
-		return self::callback($descriptor, $id, 'retire') . "  call void $id.fn(ptr %$descriptor, ptr %$name, i64 1)\n";
+		$descriptor = $binding->name;
+		return self::callback($descriptor, $id, physical_operation::retire) . "  call void $id.fn(ptr %$descriptor, ptr %$name, i64 1)\n";
 	}
 
 	/** A forwarded acquisition owns physical resources without publishing another source value. */
-	private function release_element_scratch(lowered_cleanup_local $action, lowered_descriptor_drop $drop, string $id): string
+	private function release_element_scratch(lowered_cleanup_local $action, lowered_descriptor $binding, string $id): string
 	{
-		$range = $drop->private_range;
-		$ordinary = $this->retire($drop->descriptor, $action->name, $id);
+		$range = $action->destructor->private_range;
+		$ordinary = $this->retire($binding, $action->name, $id);
 		if ($range === null) return $ordinary;
 		if ($action->activate_result) {
-			if (str_starts_with($range, 'forward_')) {
-				$this->physical_descriptor("buffer_$range");
+			$companion = lowered_descriptor::range($range);
+			if ($companion->role === descriptor_role::forward_buffer) {
+				$this->physical_descriptor($companion);
 				return "  call void @element.$range.discard_one(ptr %$action->name)\n";
 			}
-			$record = $this->records[$range] ?? null;
-			return $this->nullable_authored_payload($record)
+			return $this->element_binding($companion->slot)->nullable_discard
 				? "  call void {$this->nullable_ops($range)}.discard(ptr %$action->name)\n" : $ordinary;
 		}
 		$label = substr($id, 1);
@@ -490,14 +496,14 @@ IR;
 	}
 
 	/** A disjoint, fully acquired temporary changes owners once without another fallible copy. */
-	private function commit_element(scalar_place $target, scalar_place $source, string $descriptor, string $id): string
+	private function commit_element(scalar_place $target, scalar_place $source, lowered_descriptor $binding, string $id): string
 	{
 		$to = self::operand($target);
 		$from = self::operand($source);
-		$provider = "%$descriptor";
-		if (str_starts_with($descriptor, 'element_')) {
-			$provider = $this->physical_descriptor($descriptor);
-			$slot = substr($descriptor, 8);
+		$provider = "%$binding->name";
+		if ($binding->role === descriptor_role::element) {
+			$provider = $this->physical_descriptor($binding);
+			$slot = $binding->slot;
 			// A projected flag occupies one byte in scratch and a normalized word in a record.
 			if ($target->type === 'i64' && ($width = self::narrow($slot)) !== null) {
 				$extend = $slot[0] === 'i' ? 'sext' : 'zext';
@@ -508,7 +514,7 @@ IR;
 		$exchange = $this->exchange_element();
 		return "  $id.width = load i64, ptr $provider\n"
 			. "  call void $exchange(ptr $to, ptr $from, i64 $id.width)\n"
-			. $this->retire($descriptor, $source->name, $id);
+			. $this->retire($binding, $source->name, $id);
 	}
 
 	/** Fresh acquisition and assignment have different rollback obligations. */
@@ -535,27 +541,24 @@ IR;
 			return "  $word = load i64, ptr $from\n" . self::store_element_word($to, $word, "%$d", $id);
 		}
 		if ($step->action === element_action::checked) return $this->checked_element($step, $id);
-		if ($step->action === element_action::commit) return $this->commit_element($step->to, $step->from, $d, $id);
-		$op = match ($step->action) {
-			element_action::copy => 'acquire',
-			element_action::replace => 'replace',
-			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
-		};
+		$binding = $step->provider;
+		$op = $step->binding->operation;
+		if ($op === physical_operation::commit) return $this->commit_element($step->to, $step->from, $binding, $id);
 		$providers = $this->function->signature->shared?->record?->providers;
 		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
 			$element = physical_projection::name_in($providers, $providers[$d]->slot, generic_projection::element);
-			if ($op !== 'acquire' || isset($this->function->staged_storage[$step->to->name])
+			if ($op !== physical_operation::acquire || isset($this->function->staged_storage[$step->to->name])
 				|| $element === null) throw new \LogicException('Unqualified projected delivery');
 			return $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");
 		}
-		$count = $op === 'acquire' ? ', i64 1' : '';
-		if (str_starts_with($d, 'element_')) {
-			$descriptor = $this->physical_descriptor($d);
+		$count = $op === physical_operation::acquire ? ', i64 1' : '';
+		if ($binding->role === descriptor_role::element) {
+			$descriptor = $this->physical_descriptor($binding);
 			$call = $this->bound_call($descriptor, $op);
 			return "  $id.ok = call i1 {$call}ptr $to, ptr $from$count)\n" . $this->guard("$id.ok", 'allocation_failed');
 		}
 		$before = $after = '';
-		if ($op === 'acquire' && isset($this->function->staged_storage[$step->to->name])) {
+		if ($op === physical_operation::acquire && isset($this->function->staged_storage[$step->to->name])) {
 			$stage = $this->scratch_storage();
 			$before = $this->acquire_scratch($to, $stage);
 			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"

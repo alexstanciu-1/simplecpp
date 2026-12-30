@@ -8,6 +8,36 @@ require_once __DIR__ . '/physical_binding.php';
 /** Select a recipe from settled storage. The caller sequences evaluation, publication and unwind. */
 final class Physical_Resolver
 {
+	/** Bind one dense element against this function's available layouts and drop entries.
+	 * @param array<string,lowered_layout> $records
+	 * @param array<string,lowered_destructor> $destructors
+	 */
+	public static function element(string $slot, array $records, array $destructors): physical_element_binding
+	{
+		$record = $records[$slot] ?? null;
+		$owner = compact_buffer::nested_owner($slot);
+		$kind = match (true) {
+			compact_buffer::trivial($slot), $record?->scalar_union_slot !== null => physical_element_kind::trivial,
+			inline_box_type_definition::has_private_materialized() && isset(type_registry::BOXED_STORAGE[$slot]) => physical_element_kind::boxed,
+			$record?->tagged_text_empty_case !== null => physical_element_kind::tagged_text,
+			$record?->tagged_range() => physical_element_kind::tagged,
+			$slot === 'nullable_string', $record?->nullable_element() => physical_element_kind::nullable,
+			$record !== null => physical_element_kind::compound,
+			$slot === 'shared' => physical_element_kind::strong,
+			$slot === 'weak' => physical_element_kind::weak,
+			$slot === 'string' => physical_element_kind::text,
+			$slot === 'text_builder' => physical_element_kind::builder,
+			$owner !== null => physical_element_kind::dense_owner,
+			default => physical_element_kind::unavailable,
+		};
+		$discard = false;
+		if ($record?->nullable_inline_element) {
+			$payload = $record->fields['payload'];
+			$discard = isset($destructors[$payload]) || ($records[$payload]->subobject_drops ?? []) !== [];
+		}
+		return new physical_element_binding($slot, $record, $kind, $owner, $discard);
+	}
+
 	/** An ABI operand can describe a member, a native slot or an ordered descriptor parameter. */
 	public static function resolve(physical_operation $operation, physical_target $target, string $kind,
 		?lowered_layout $child = null, bool $table = false, bool $move_strings = false, bool $word = false,

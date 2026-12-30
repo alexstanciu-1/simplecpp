@@ -6,12 +6,6 @@ namespace scpp\compiler;
 /** Private boxed tables use the target's shared control and one ordered row buffer. */
 trait Llvm2_Private_Boxed_Tables
 {
-	/** Only the materialized profile supplies managed range operations for boxed slots. */
-	private static function boxed_element_slot(string $slot): bool
-	{
-		return inline_box_type_definition::has_private_materialized() && isset(type_registry::BOXED_STORAGE[$slot]);
-	}
-
 	/** Adapt the same retained slot operations to the existing range descriptor. */
 	private function boxed_element_ops(): string
 	{
@@ -443,7 +437,7 @@ define internal void @boxed.key.finish(ptr %payload, i1 %complete) {
 
 IR;
 		if ($owned) {
-			$equal = $this->key_operation('equal_text');
+			$equal = $this->key_operation(new lowered_descriptor(descriptor_role::equality, 'text'));
 			$comparison = <<<IR
 length:
   %payload = getelementptr %control, ptr %owner, i32 1

@@ -412,8 +412,9 @@ final class Scalar_Llvm
 			foreach ($fn->signature->buffers as $slot) $this->buffer_provider($slot);
 			foreach ($fn->places as $place) if ($place->buffer !== null) $this->buffer_provider($place->buffer);
 			foreach ($fn->shared_calls as $call) {
-				if (!$call->forwarded) foreach ($call->descriptors as $name)
-					if ($name !== null && str_starts_with($name, 'buffer_')) $this->buffer_provider(substr($name, 7));
+				foreach ($call->bindings as $binding) {
+					if (($range = $binding?->range_provider()) !== null) $this->buffer_provider($range);
+				}
 			}
 		}
 		$this->definitions .= $this->definition($fn);

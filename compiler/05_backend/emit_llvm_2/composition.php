@@ -15,12 +15,11 @@ trait Llvm2_Composition
 	/** @var array<string,string> Constant descriptor to statically known range operation family. */
 	private array $operations_by_descriptor = [];
 
-	/** Qualified guarded leaves can release unpublished backing without authored calls. */
-	private function nullable_authored_payload(?lowered_layout $record): bool
+	/** Destructor availability belongs to the function currently being emitted. */
+	private function element_binding(string $slot): physical_element_binding
 	{
-		if (!$record?->nullable_inline_element) return false;
-		$payload = $record->fields['payload'];
-		return isset($this->function->destructors[$payload]) || $this->records[$payload]->subobject_drops !== [];
+		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
+		return Physical_Resolver::element($slot, $this->records, $this->function->destructors ?? []);
 	}
 
 	private function descriptor_types(): void
@@ -35,9 +34,8 @@ trait Llvm2_Composition
 			if (!$this->requirements->provides('composed-elements')) return false;
 			$slot = $child;
 		}
-		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
-		return $this->requirements->provides(isset($this->records[$slot]) || self::boxed_element_slot($slot)
-			? 'composed-elements' : "buffer-element:$slot");
+		$element = $this->element_binding($slot);
+		return $element->kind !== physical_element_kind::unavailable && $this->requirements->provides($element->leaf_service);
 	}
 
 	/** Match natural LLVM struct padding, including narrow fields and final array stride. */
@@ -107,46 +105,40 @@ trait Llvm2_Composition
 	}
 
 	/** A statically bound operation can pass its constant directly. Leaf bodies ignore context. */
-	private function bound_call(string $life, string $op): string
+	private function bound_call(string $life, physical_operation $op): string
 	{
 		$stem = $this->operations_by_descriptor[$life] ?? null;
-		if (!$stem) return "$life.$op(ptr null, ";
-		if ($op === 'replace') $stem = '@compound';
-		return "$stem.$op(ptr $life, ";
+		if (!$stem) return "$life.$op->name(ptr null, ";
+		if ($op === physical_operation::replace) $stem = '@compound';
+		return "$stem.$op->name(ptr $life, ";
 	}
 
 	/** One immutable table per layout. Field offsets follow the emitted aggregate. */
-	private function composite(string $slot, lowered_slot_layout $layout): string
+	private function composite(physical_element_binding $binding, lowered_slot_layout $layout): string
 	{
+		$slot = $binding->slot;
 		$name = "@physical.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$fields = [];
 		$this->descriptor_types();
 		$this->compound_ops();
-		if ($slot === 'shared' || $slot === 'weak') {
-			$life = $this->owner_element_ops($slot === 'weak');
-		} elseif (($element = compact_buffer::dense_child($slot)) !== null) {
+		if ($binding->kind === physical_element_kind::strong || $binding->kind === physical_element_kind::weak) {
+			$life = $this->owner_element_ops($binding->kind === physical_element_kind::weak);
+		} elseif ($binding->kind === physical_element_kind::dense_owner) {
 			$life = '@compound';
-			$child = $this->physical_descriptor("element_$element");
+			$child = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, compact_buffer::child($binding->owner)));
 			$fields[] = "%member { i64 0, ptr $child, i1 true }";
 		} else {
 			$life = '@compound';
-			$r = $this->records[$slot];
+			$r = $binding->record;
 			$type = $this->record_type($r);
 			if (($drop = $this->function->destructors[$slot] ?? null) !== null) {
 				$life = $this->authored_compound_ops($drop, $type);
 			}
 			$this->globals[$name] = '';
-			foreach ($r->physical_fields() as $field => [$kind]) {
-				// Heap construction ranks occupy physical space and do not belong to an inline snapshot.
-				if (in_array($field, $r->owned_subobjects, true)) continue;
-				$key = $r->buffer_slot($field);
-				$dense = $key !== null && compact_buffer::erased_owner($key);
-				// Inline and wide fields use their own checked owner operations as an ordinary direct child.
-				$child = $dense && str_starts_with(compact_buffer::provider($key), 'forward_')
-					? $this->physical_descriptor('buffer_' . compact_buffer::provider($key))
-					: $this->physical_descriptor($key !== null && !$dense ? "element_compact_$key" : "element_$kind");
-				$dense = $dense ? 'true' : 'false';
+			foreach ($r->descriptor_fields() as $field => $provider) {
+				$child = $this->physical_descriptor($provider);
+				$dense = $provider->role === descriptor_role::element ? 'false' : 'true';
 				$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$r->indices[$field]}) to i64)";
 				$fields[] = "%member { i64 $offset, ptr $child, i1 $dense }";
 			}
@@ -237,7 +229,7 @@ IR;
 	/** The case descriptor stores offsets in the complete enum slot. */
 	private function tagged_member(string $type, int $index, string $kind): string
 	{
-		$child = $this->physical_descriptor("element_$kind");
+		$child = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $kind));
 		$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 $index) to i64)";
 		return "%member { i64 $offset, ptr $child, i1 false }";
 	}

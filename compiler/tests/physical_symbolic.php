@@ -18,6 +18,7 @@ function symbolic_client(string $source, ?library_generic $import): prepared_ent
 }
 
 putenv('SCPP_SHARED_GENERICS=unified');
+putenv('SCPP_GENERIC_VISIBILITY=shared');
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
 $a = new generic_parameter_type('T', Generic_Capabilities::ELEMENT);
@@ -33,7 +34,21 @@ if (!$first?->element() || $first->integer() || !$second?->integer() || $first->
 	throw new \RuntimeException('Binder identity or open representation was lost');
 }
 
-$plan = new shared_generic_plan('two', [0, 0], 0, true, [], destinations: [0=>0, 1=>0]);
+// Both element types use byte storage. Only the boolean locals are normalized to full words.
+$two = symbolic_client(<<<'PHS'
+	function two<T>(T &$a, T &$b):void { $a = $b; $b = $a; }
+	$a byte = 0; $b byte = 1; two<byte>($a, $b);
+	$x bool = true; $y bool = false; two<bool>($x, $y);
+	return 0;
+	PHS, null);
+$unit = (new Lowering_Publication($two))->finish()[''];
+$calls = [];
+foreach ($unit->symbols as $symbol) array_push($calls, ...($symbol->body->shared_calls ?? []));
+if (count($calls) !== 2 || $calls[1]->descriptors !== ['element_u8', 'element_i64', 'element_i64']) {
+	throw new \RuntimeException('Expected separate value and writable providers for normalized booleans');
+}
+$signature = $calls[0];
+$plan = $signature->shared;
 $demands = $plan->projections();
 if (array_keys($demands) !== ['d0', 'slot0', 'slot1'] || $demands['slot0']->destination !== 0
 	|| $demands['slot1']->destination !== 1 || $demands['slot0']->matches(0, generic_projection::element)
@@ -41,8 +56,6 @@ if (array_keys($demands) !== ['d0', 'slot0', 'slot1'] || $demands['slot0']->dest
 	throw new \RuntimeException('Equal binders merged parameter overrides or destabilized the convention');
 }
 
-$signature = new scalar_signature('two', ['view', 'view'], null, true);
-$signature->forward_providers($plan, ['element_u8', 'element_u8', 'element_u8']);
 $field = new scalar_place('compact', 'u8');
 $local = new scalar_place('normalized', 'i64');
 $left = $signature->for_destinations([$local, $field]);

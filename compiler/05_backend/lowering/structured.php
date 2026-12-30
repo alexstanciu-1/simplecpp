@@ -9,6 +9,7 @@ require_once __DIR__ . '/requirements.php';
 class lowered_slot_layout
 {
 	/** CONSTANTS */
+	public const array COPY_WIDTHS = ['copy_1'=>1, 'copy_2'=>2, 'copy_4'=>4];
 	public const int TEXT_STRIDE = type_registry::STRING_PROVIDER['size'];
 	public const int TEXT_ALIGNMENT = type_registry::STRING_PROVIDER['alignment'];
 	public const int TEXT_WORDS = type_registry::STRING_PROVIDER['words'];
@@ -65,7 +66,8 @@ class lowered_slot_layout
 
 	protected static function physical_copy(int $bytes): string
 	{
-		return $bytes === 8 ? 'word' : "copy_$bytes";
+		if ($bytes === 8) return 'word';
+		return array_search($bytes, self::COPY_WIDTHS, true) ?: throw new \LogicException("Invalid direct copy width $bytes");
 	}
 }
 
@@ -78,9 +80,8 @@ final class lowered_equality
 	public private(set) int $bits;
 
 	/** The carrier layout owns both field widths, including normalized boolean payloads. */
-	public function __construct(string $name)
+	public function __construct(string $kind)
 	{
-		$kind = substr($name, strlen('equal_'));
 		$this->carrier = lowered_layout::carrier_layout_name($kind) ? $kind : null;
 		$fields = $this->carrier ? lowered_layout::scalar_carrier($kind)->fields : [];
 		$this->presence_bits = $fields ? (int)substr($fields['present'], 1) : 0;
@@ -130,40 +131,54 @@ final class structured_unit
 
 	/** METHODS */
 	/** Intern physical arguments before their parents in every consuming unit. */
-	private function descriptor(string $kind): void
+	private function descriptor(lowered_descriptor $binding): void
+	{
+		$name = $binding->name;
+		$slot = $binding->slot;
+		if (isset($this->descriptors[$name])) return;
+		switch ($binding->role) {
+			case descriptor_role::parameter:
+			case descriptor_role::initialize:
+			case descriptor_role::buffer:
+			case descriptor_role::forward_buffer:
+				return;
+			case descriptor_role::key_equal:
+			case descriptor_role::key_hash:
+				$this->descriptors[$name] = true;
+				return;
+			case descriptor_role::equality:
+				$this->descriptors[$name] = $slot === 'text' ? true : new lowered_equality($slot);
+				return;
+			case descriptor_role::policy:
+				$this->descriptors[$name] = new table_provider($slot);
+				return;
+			case descriptor_role::required:
+				$this->descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+				$this->descriptors[$name] = true;
+				return;
+			case descriptor_role::element:
+				$layout = new lowered_element_layout($slot);
+				if ($layout->needs_copy_provider()) $this->storage_descriptor($layout->copy);
+				$this->descriptors[$name] = $layout;
+				return;
+			case descriptor_role::inline_codec:
+			case descriptor_role::storage:
+				$this->storage_descriptor($name);
+				return;
+		}
+	}
+
+	/** Reference backends publish native wrappers and their child copy entries in dependency order. */
+	private function storage_descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
-		if (($kind === 'key_equal_word') || str_starts_with($kind, 'key_hash_')) {
-			$this->descriptors[$kind] = true;
+		if ($width = lowered_slot_layout::COPY_WIDTHS[$kind] ?? null) {
+			$this->descriptors[$kind] = new lowered_slot_layout(new physical_geometry($width, $width));
 			return;
 		}
-		if (str_starts_with($kind, 'equal_')) {
-			$this->descriptors[$kind] = $kind === 'equal_text' ? true : new lowered_equality($kind);
-			return;
-		}
-		if (str_starts_with($kind, 'policy_')) {
-			$this->descriptors[$kind] = new table_provider(substr($kind, 7));
-			return;
-		}
-		if ($kind === 'element_required') {
-			$this->descriptor('element_shared');
-			$this->descriptors[$kind] = true;
-			return;
-		}
-		if (str_starts_with($kind, 'element_')) {
-			$layout = new lowered_element_layout(substr($kind, 8));
-			if (!$layout->aggregate && !$layout->owner && !lowered_element_layout::native_profile($layout->copy)) $this->descriptor($layout->copy);
-			$this->descriptors[$kind] = $layout;
-			return;
-		}
-		if (str_starts_with($kind, 'copy_')) {
-			$bytes = (int)substr($kind, 5);
-			$this->descriptors[$kind] = new lowered_slot_layout(new physical_geometry($bytes, $bytes));
-			return;
-		}
-		$layout = str_starts_with($kind, 'compact_') ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);
-		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
-		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
+		$layout = compact_buffer::nested_owner($kind) !== null ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);
+		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->storage_descriptor('word');
+		foreach ($layout?->children() ?? [] as $child) $this->storage_descriptor($child);
 		$this->descriptors[$kind] = $layout ?? true;
 	}
 
@@ -172,8 +187,11 @@ final class structured_unit
 	{
 		$this->requirements->body($body);
 		foreach ($body->shared_calls as $call) {
-			if (!$call->forwarded) $this->provider_layouts += $body->layouts;
-			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_') && !str_starts_with($kind, 'buffer_')) $this->descriptor($kind);
+			$this->requirements->shared_call($call);
+			if (!$call->forwarded) {
+				$this->provider_layouts += $body->layouts;
+				foreach ($call->bindings as $binding) if ($binding !== null) $this->descriptor($binding);
+			}
 			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);

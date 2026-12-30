@@ -164,8 +164,8 @@ check('class N{} $p ?N=new N();$w=weak($p);echo lock($w)===$p;$p=null;echo lock(
 check('class A{public virtual function f():int{return 1;}} class B extends A{} function test(A $x):bool{return $x instanceof B;} echo test(new B()),test(new A());',
       out='truefalse',name='object_identity')
 check('function seq(int $n):Iterator<int>{yield $n;} foreach(seq(4) as $v){echo $v;}',out='4',name='cursor_argument')
-build('function seq(int $n,int $m):Iterator<int>{yield $n;yield $m;} foreach(seq(4,5) as $v){echo $v;}',
-      reject='Unavailable runtime service: generator')
+check('function seq(int $n,int $m):Iterator<int>{yield $n;yield $m;} foreach(seq(4,5) as $v){echo $v;}',
+      out='45',name='cursor_two_arguments')
 check('$n=2;$g=fn(int $x):int=>$n+$x;$read=fn():int=>$n;$n=9;echo $g(1),$read();',
       out='32',name='lexical_scalar_capture')
 check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8',name='unique_storage')

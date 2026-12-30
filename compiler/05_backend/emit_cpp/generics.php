@@ -390,13 +390,16 @@ final class Cpp_Generics
 	{
 		$kind = $step->callee->output;
 		$forward = $step->callee->forwarded;
-		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
+		$args = array_map(static function (?lowered_descriptor $provider): string {
 			if ($provider === null) return 'nullptr';
-			if (str_starts_with($provider, 'buffer_')) return '&' . Scalar_Cpp::buffer_layout(substr($provider, 7));
-			if (str_starts_with($provider, 'init_r_')) return '&scpp_generic::construct_owner<' . substr($provider, 5) . '>';
-			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
-			return "&g_$provider";
-		}, $step->callee->descriptors);
+			if ($provider->role === descriptor_role::parameter) return $provider->name;
+			if (($range = $provider->range_provider()) !== null) return '&' . Scalar_Cpp::buffer_layout($range);
+			if ($provider->role === descriptor_role::initialize) {
+				$wrapper = generic_collection_layout::tryFrom($provider->slot);
+				return $wrapper ? '&scpp_generic::construct<' . $wrapper->cpp() . '>' : "&scpp_generic::construct_owner<$provider->slot>";
+			}
+			return "&g_$provider->name";
+		}, $step->callee->bindings);
 		$setup = '';
 		foreach ($inputs as $i => $input) {
 			if ($adapter = $step->callee->adapters[$i] ?? null) {

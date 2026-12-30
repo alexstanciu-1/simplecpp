@@ -116,6 +116,19 @@ final class generic_function_instance
 	}
 }
 
+/** A closed value can supply storage directly or through its managed element operations. */
+final class generic_storage_provider
+{
+	public private(set) string $slot;
+	public private(set) bool $element;
+
+	public function __construct(string $slot, bool $element = false)
+	{
+		$this->slot = $slot;
+		$this->element = $element;
+	}
+}
+
 /** A direct substitution borrows the family signature. Only the fallback needs a private declaration. */
 final class generic_call_binding implements prepared_call_target, callable_signature
 {
@@ -274,7 +287,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($plan->collection === 'rows') return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
-				if (Generic_Policy::projected_locals() && isset($plan->uses['buffer']) && !in_array(count($this->generic_arguments), $plan->inputs, true)) {
+				// A local owner has no receiver parameter. Its result binder supplies the heap or inline range.
+				if (Generic_Policy::projected_locals() && (isset($plan->uses['buffer']) || isset($plan->uses['inline-buffer']))
+					&& !in_array(count($this->generic_arguments), $plan->inputs, true)) {
 					if (!Element_Provider::range($this->generic_arguments[$plan->result])) return false;
 				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
@@ -474,12 +489,13 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** Independent copy and drop for a closed call value. Physical word slots still require their own width. */
-	public static function storage_provider(type_definition $type): ?string
+	public static function storage_provider(type_definition $type): ?generic_storage_provider
 	{
 		// Exact storage and identity preserve all bits even outside the arithmetic domain.
-		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return 'word';
-		if ($slot = Element_Provider::managed_slot($type)) return 'element_' . $slot;
-		return $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
+		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return new generic_storage_provider('word');
+		if ($slot = Element_Provider::managed_slot($type)) return new generic_storage_provider($slot, element: true);
+		$slot = $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
+		return $slot === null ? null : new generic_storage_provider($slot);
 	}
 
 	private static function copy_provider(type_definition $type): bool

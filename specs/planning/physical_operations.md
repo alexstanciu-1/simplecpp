@@ -85,8 +85,9 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | P04 | Verified | Qualification by use on 619ca4d51. |
 | P05 | Verified | Symbolic descriptions and projections on 5987e1ff4. |
 | P06 | Verified | Physical operation resolver and LLVM 2 replacement order on a9300fdc3. |
-| P07 | In progress | Descriptor generation. |
-| P08–P10 | Pending | Each awaits its preceding phase. |
+| P07 | Verified | Typed physical descriptor generation on 577b4ea53. |
+| P08 | In progress | Integer operations and casts. |
+| P09–P10 | Pending | Each awaits its preceding phase. |
 
 ### P01 evidence
 
@@ -137,3 +138,15 @@ The replacement test found an LLVM 2 ordering defect. On both direct and staged 
 On dev002 all four projected record provider/client pairs passed. Updated the lifetime probe to implement the existing private discard and live release ABI. Failed acquisition, aliasing and successful assignment passed on the C++ descriptor and extracted LLVM assignment. Both extracted probes passed separate ASan and UBSan instrumentation. Full sanitized SDKs were unavailable for the projected-record clients. The generic composition runs used the P02 ASan exception workaround.
 
 All 48 composition groups passed. The native run passed 1,144 checks including 118 checked failures. Shared and composed generics, unified records and unified generics passed, including native lifetimes, provider checks and edits. Both backends passed private rollback and 86 visible composition edits apiece. The default suite passed 1,006/1,006 including managed field writes, record reference cleanup, value copy and move. After the final storage and scratch changes, reran the default suite, generic suites, composition oracle, edits and replacement checks. All 1,420 generated C++ and LLVM files matched the native run after removing its injected sanitizer attributes.
+
+### P07 evidence
+
+Prepared storage evidence retains the slot and element requirement separately. Lowering binds each declaration-relative demand to a concrete role, a forwarded parameter or an optional absent entry. Result transport is applied separately. The binding selects nested ranges, leaf lifetime, integer bounds, private cleanup and the required service. LLVM 2 still verifies the actual field offsets, geometry, target availability and frame limits. Reference emitters spell the same private ABI. A missing required entry fails before publishing its import or dependencies.
+
+The local inline-buffer regression reproduced on b32e85f84 and 577b4ea53. The local owner check recognized only heap-buffer demand after the inline projection split. Both now require a qualified range and the existing value and frame checks. Runtime 2 shares the heap and inline bodies for the supported scalars and text. Oversized frames, wide products and compact nullable text retain specialization. C++ and LLVM 2 each printed 255 followed by the same 26-character string in the indexed inline read. The C++ check used its host-selected storage policy. Forcing the Runtime 2 projected-local policy into the C++ renderer is unsupported for inline reads and also failed on 577b4ea53.
+
+Compared twelve emitted application units (489,349 bytes) including native, integer, shared handle, composed, range and indexed cases against 577b4ea53. LLVM verification passed. Compared 123 rows of descriptor order, output facts and C++ and reference LLVM hashes. All four source and detached installed SDK checks passed on dev002, including record replacement, PairStore, keyed rollback, exports, checked Integer admission, changed metadata and warm recovery. Runtime 2 incremental and import checks reported 61 builds, 39 runs and 13 expected rejections. Separate sanitized projection and composition checks passed 41 ordinary and 16 transformed runs. The direct and staged P06 fixture matched in all four LLVM routes. The full operand projection test passed all three flavors and their revisions.
+
+All 48 composition groups passed with 1,144 native checks including 118 checked failures under the P02 host workaround. Shared and composed generics, unified records and unified generics passed. The dev002 default suite passed 1,007/1,007. After final reference-emitter changes all 1,420 generated files matched the native inputs after removing injected sanitizer attributes. The four generic suites passed again, as did 21 affected defaults including indexed_descriptor_native and runtime_operand_projection_native.
+
+The additional standalone runner exposed outdated expectations for entry-owned text, supported callable invocations, two scalar cursor arguments and the three generic hash helpers. Confirmed the behavior independently on P06 before correcting the oracles. The mutation test still checks the entire 384-step trace, uniqueness and the exact helper names. The broader standalone check.py run is tracked separately for P10. Its first checkpoint and corrected cursor case passed on the rerun.

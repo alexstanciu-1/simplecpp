@@ -33,28 +33,28 @@ IR;
 	}
 
 	/** One range lifetime per physical child, independent of the enclosing header policy. */
-	private function element_ops(string $slot): ?string
+	private function element_ops(physical_element_binding $element): ?string
 	{
-		if (compact_buffer::trivial($slot) || ($this->records[$slot]->scalar_union_slot ?? null) !== null) return null;
+		if ($element->trivial) return null;
+		$slot = $element->slot;
+		if ($element->kind === physical_element_kind::unavailable) throw new \RuntimeException("Unsupported element lifetime $slot");
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
-		if (self::boxed_element_slot($slot)) return $this->boxed_element_ops();
-		$record = $this->records[$slot] ?? null;
-		$discard = $this->nullable_authored_payload($record);
-		if ($slot === 'nullable_string' || $record?->nullable_element()) {
-			$ops = $this->nullable_ops($slot);
-			$copy = "$ops.assign";
-			$width = $this->geometry($slot)->stride;
-		} elseif ($record?->tagged_text_empty_case !== null) {
-			$ops = $this->tagged_text_slot($record);
+		if ($element->kind === physical_element_kind::boxed) return $this->boxed_element_ops();
+		$discard = $element->nullable_discard;
+		if ($element->kind === physical_element_kind::nullable || $element->kind === physical_element_kind::tagged_text) {
+			$ops = $element->kind === physical_element_kind::nullable
+				? $this->nullable_ops($slot) : $this->tagged_text_slot($element->record);
 			$copy = "$ops.assign";
 			$width = $this->geometry($slot)->stride;
 		} else {
-			$key = match ($slot) {
-				'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
-				default => compact_buffer::nested_owner($slot),
+			$key = match ($element->kind) {
+				physical_element_kind::text => $this->text_key(),
+				physical_element_kind::builder => $this->builder_key(),
+				physical_element_kind::dense_owner => $element->composed() ? null : $element->owner,
+				default => null,
 			};
-			if ($key === null || compact_buffer::erased_owner($key)) return $this->physical_descriptor("element_$slot");
+			if ($key === null) return $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
 			$ops = $this->buffer_ops($key);
 			$copy = $this->owner_copy($key, $ops);
 			$width = compact_buffer::bytes($key);
@@ -185,15 +185,16 @@ IR;
 	private function owner_copy(string $key, string $ops): string
 	{
 		$slot = compact_buffer::child($key);
-		$lifetime = $this->element_ops($slot);
+		$element = $this->element_binding($slot);
+		$lifetime = $this->element_ops($element);
 		if (!$lifetime) return $this->byte_copy($ops, $this->geometry($slot)->stride);
 		$provider = compact_buffer::provider($key);
-		$record = $this->records[$slot] ?? null;
-		if (str_starts_with($provider, 'forward_') && !$record?->nullable_inline_element) {
-			$descriptor = $this->physical_descriptor("buffer_$provider");
+		$range = lowered_descriptor::range($provider);
+		if ($range->role === descriptor_role::forward_buffer && !$element->record?->nullable_inline_element) {
+			$descriptor = $this->physical_descriptor($range);
 			$acquire = "@element.$provider.acquire(ptr $descriptor, ";
 		} else {
-			$acquire = $this->bound_call($lifetime, 'acquire');
+			$acquire = $this->bound_call($lifetime, physical_operation::acquire);
 		}
 		$name = "$ops.copy";
 		$type = $this->buffer_type($key);
@@ -229,9 +230,9 @@ IR;
 	/** @return array{string,string,string,string} Context, prologue and the two lifetime operations. */
 	private function range_binding(string $life, ?int $width /** uint32 */): array
 	{
-		if ($width !== null) return ['', '', $this->bound_call($life, 'acquire'), $this->bound_call($life, 'retire')];
-		$load = "  %stride = load i64, ptr %desc\n" . self::callback('desc', '%take', 'acquire')
-			. self::callback('desc', '%release', 'retire');
+		if ($width !== null) return ['', '', $this->bound_call($life, physical_operation::acquire), $this->bound_call($life, physical_operation::retire)];
+		$load = "  %stride = load i64, ptr %desc\n" . self::callback('desc', '%take', physical_operation::acquire)
+			. self::callback('desc', '%release', physical_operation::retire);
 		return ['ptr %desc, ', $load, '%take.fn(ptr %desc, ', '%release.fn(ptr %desc, '];
 	}
 
