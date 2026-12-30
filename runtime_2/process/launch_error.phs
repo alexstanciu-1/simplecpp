@@ -8,3 +8,12 @@ function process_launch_error(int &$code): SystemError {
     $error SystemError = { status: $status, domain: SystemErrorDomain::Posix, native_code: $code };
     return $error;
 }
+
+// Synthetic capture conditions have diagnostic text but no errno from a failed call.
+function process_native_failure(int &$code): bool {
+    if ($code >= 4294967296) {
+        $code -= 4294967296;
+        return false;
+    }
+    return $code > 0;
+}

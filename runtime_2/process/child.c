@@ -379,13 +379,17 @@ void scpp_child_drop(struct scpp_process_child *child) {
     errno = saved;
 }
 
+/* A positive diagnostic with bit 32 set has no originating errno. Negative
+   values remain reserved for allocation failure at the capture boundary. */
+#define CAPTURE_DIAGNOSTIC(code) ((INT64_C(1) << 32) | (code))
+
 char *scpp_child_capture(const struct scpp_process_child *child, int64_t standard_error, size_t *bytes, int64_t *error) {
     const int fd = standard_error ? child->err : child->out;
     struct stat status;
     *bytes = 0;
     *error = 0;
     if (fstat(fd, &status) != 0) { *error = errno; return NULL; }
-    if (status.st_size < 0 || status.st_size == INT64_MAX) { *error = EFBIG; return NULL; }
+    if (status.st_size < 0 || status.st_size == INT64_MAX) { *error = CAPTURE_DIAGNOSTIC(EFBIG); return NULL; }
     const size_t size = (size_t)status.st_size;
     if (size == 0) return NULL;
     char *copy = malloc(size + 1);
@@ -396,7 +400,7 @@ char *scpp_child_capture(const struct scpp_process_child *child, int64_t standar
         const ssize_t count = pread(fd, copy + offset, chunk, (off_t)offset);
         if (count < 0 && errno == EINTR) continue;
         if (count <= 0) {
-            *error = count < 0 ? errno : EIO;
+            *error = count < 0 ? errno : CAPTURE_DIAGNOSTIC(EIO);
             free(copy);
             return NULL;
         }

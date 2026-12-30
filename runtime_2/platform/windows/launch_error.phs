@@ -12,3 +12,8 @@ function process_launch_error(int &$diagnostic): SystemError {
     $error SystemError = { status: $status, domain: SystemErrorDomain::Win32, native_code: $code };
     return $error;
 }
+
+// Only real host failures carry a DWORD above the low diagnostic word.
+function process_native_failure(int &$code): bool {
+    return $code >= 65536;
+}

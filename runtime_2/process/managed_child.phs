@@ -39,18 +39,18 @@ class ManagedChildState {
         $status = process_child_observe($this->token, 0);
         if ($status < 0) {
             $this->lost_wait = $status === -10;
-            return process_child_failure("process_poll/waitid: " . process_child_error_text(-$status));
+            return child_operation_failure("process_poll/waitid", -$status, true);
         }
         if ($status !== 0) {
             $error = process_child_signal($this->token);
-            if ($error !== 0) { return process_child_failure("process_poll/cleanup: " . process_child_error_text($error)); }
+            if ($error !== 0) { return child_operation_failure("process_poll/cleanup", $error, true); }
             $this->signalled = true;
             $exit_code = 0;
             $signal = 0;
             $reaped = process_child_reap($this->token, 0, $exit_code, $signal);
             if ($reaped < 0) {
                 $this->lost_wait = $reaped === -10;
-                return process_child_failure("process_poll/cleanup: " . process_child_error_text(-$reaped));
+                return child_operation_failure("process_poll/cleanup", -$reaped, true);
             }
             if ($reaped !== 0) {
                 $this->exit_code = $exit_code;
@@ -61,10 +61,10 @@ class ManagedChildState {
         }
         if (!$this->signalled && $this->timeout > 0) {
             $elapsed = process_child_elapsed($this->token);
-            if ($elapsed < 0) { return process_child_failure("process_poll/clock: " . process_child_error_text(-$elapsed)); }
+            if ($elapsed < 0) { return child_operation_failure("process_poll/clock", -$elapsed, true); }
             if ($elapsed >= $this->timeout) {
                 $error = process_child_signal($this->token);
-                if ($error !== 0) { return process_child_failure("process_poll/timeout: " . process_child_error_text($error)); }
+                if ($error !== 0) { return child_operation_failure("process_poll/timeout", $error, true); }
                 $this->signalled = true;
                 $this->timed_out = true;
             }
@@ -82,7 +82,7 @@ class ManagedChildState {
                 $status = process_child_observe($this->token, 1);
                 if ($status < 0) {
                     $this->lost_wait = $status === -10;
-                    return process_child_failure("process_wait/waitid: " . process_child_error_text(-$status));
+                    return child_operation_failure("process_wait/waitid", -$status, true);
                 }
             } else {
                 process_child_delay();
@@ -97,7 +97,7 @@ class ManagedChildState {
         if ($complete) { return true; }
         if (!$this->signalled) {
             $error = process_child_signal($this->token);
-            if ($error !== 0) { return process_child_failure("process_stop/kill: " . process_child_error_text($error)); }
+            if ($error !== 0) { return child_operation_failure("process_stop/kill", $error, true); }
             $this->signalled = true;
             $this->stopped = true;
         }
@@ -112,9 +112,9 @@ class ManagedChildState {
         if ($snapshot !== null) { return $snapshot; }
         $error = 0;
         $out = process_child_capture($this->token, 0, $error);
-        if ($error !== 0) { return process_child_failure("process_result/read: " . process_child_error_text($error)); }
+        if ($error !== 0) { return child_operation_failure("process_result/read", $error, true); }
         $err = process_child_capture($this->token, 1, $error);
-        if ($error !== 0) { return process_child_failure("process_result/read: " . process_child_error_text($error)); }
+        if ($error !== 0) { return child_operation_failure("process_result/read", $error, true); }
         $result process_output = ["stdout_text"=>move($out), "stderr_text"=>move($err), "exit_code"=>$this->exit_code,
             "signal"=>$this->signal, "timed_out"=>$this->timed_out, "stopped"=>$this->stopped];
         $this->snapshot = $result;
@@ -125,7 +125,7 @@ class ManagedChildState {
         if ($this->token === 0) { return true; }
         if (!$this->locally_owned()) { return process_child_failure("process_close: inherited handle is not owned by this process"); }
         $error = $this->retire();
-        if ($error !== 0) { return process_child_failure("process_close: " . process_child_error_text($error)); }
+        if ($error !== 0) { return child_operation_failure("process_close", $error, true); }
         process_child_drop($this->token);
         $this->token = 0;
         $this->snapshot = null;
@@ -168,7 +168,7 @@ function validated_child_arguments(const string &$executable, const vector<strin
     if ($guard < 0) {
         return process_child_failure("process_start: requires default SIGCHLD disposition and exclusive ownership of child waits");
     }
-    if ($guard !== 0) { return process_child_failure("process_start/sigaction: " . process_child_error_text($guard)); }
+    if ($guard !== 0) { return child_operation_failure("process_start/sigaction", $guard, true); }
 
     $wire string = "";
     foreach ($args as $argument) {
@@ -177,6 +177,18 @@ function validated_child_arguments(const string &$executable, const vector<strin
         $wire .= "\0";
     }
     return move($wire);
+}
+
+// Keep protocol messages intact while carrying the native error on real host failures.
+function child_operation_failure(string $message, int $error, bool $append_text): Exception {
+    $code = $error;
+    if (process_native_failure($code)) {
+        $detail = process_launch_error($code);
+        if ($append_text) { $message .= ": " . process_child_error_text($code); }
+        return new SystemException($message, $detail);
+    }
+    if ($append_text) { $message .= ": " . process_child_error_text($code); }
+    return process_child_failure($message);
 }
 
 function child_start_failure(int $stage, int $error): Exception {
