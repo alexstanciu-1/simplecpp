@@ -68,6 +68,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $child) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/process/module.json', $work);
+		$session->authorize_originless_errors($session->entry->sources['managed_child.phs']);
 		$pipe = ['unit'=>'shell.phs', 'field'=>'token'];
 		$session->type_availability->bind_runtime_process_engine(handles: [
 			'process_pipe_open'=>['acquire', ['process\\ShellOutputPipe'=>$pipe + ['method'=>'open']]],

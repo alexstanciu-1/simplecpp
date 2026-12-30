@@ -75,6 +75,12 @@ Executable paths, cwd and arguments reject embedded NUL. Standard input and both
 captured outputs support binary data. Launch requires the default SIGCHLD disposition
 and exclusive ownership of child waits. Unsupported hosts return a checked error.
 
+In Runtime 2 a native failure while starting a managed child, channel or
+fragment worker produces a `SystemException`. Its status describes the
+operation and its native code preserves the original POSIX or Win32 failure
+before cleanup. The process result layout, message, empty location and prior
+destination are unchanged. Invalid arguments remain ordinary checked errors.
+
 process_poll, process_stop and process_close return result<bool>. A pending poll
 succeeds with false. A zero timeout disables timing out. Poll observes elapsed
 monotonic time and initiates termination when the timeout expires. Explicit stop

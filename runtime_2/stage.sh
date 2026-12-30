@@ -130,7 +130,7 @@ cp -r runtime_2/query runtime_2/publish_query.php "$dest/"
 cp runtime_next/src/fields/queries.phs "$dest/query/typed.phs"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"
 if [[ "$sdk_target" == windows-x86_64 ]]; then
-  cp runtime_2/platform/windows/{child.c,shell_abi.c,process_path.phs} "$dest/process/"
+  cp runtime_2/platform/windows/{child.c,shell_abi.c,process_path.phs,launch_error.phs} "$dest/process/"
   cp runtime_2/platform/windows/io_abi.c "$dest/io/abi.c"
   cp runtime_2/platform/windows/{unix_endpoint.c,unix_listener.h} "$dest/io/"
 fi

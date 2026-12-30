@@ -15,6 +15,11 @@ $missing string = $cwd . "/missing-program";
 take($proc, $error, $ok) = process_start($missing, $literal, "", 0);
 if ($ok || !str_starts_with($error->get_message(), "process_start/exec: ")
     || $error->get_file() !== "" || $error->get_line() !== 0) { return 12; }
+try { throw $error; }
+catch (SystemException $failure) {
+    if ($failure->status !== SystemStatus::NotFound || $failure->domain !== SystemErrorDomain::Posix
+        || $failure->native_code !== 2) { return 31; }
+}
 echo $error->get_message(), "|";
 $after process_output = process_result($proc);
 if ($after->stdout_text !== $first->stdout_text) { return 13; }

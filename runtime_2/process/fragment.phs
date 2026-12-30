@@ -20,7 +20,7 @@ class FragmentWorker {
         $error = 0;
         $token = 0;
         $stage = process_fragment_launch($php, "", $arguments, 1, $token, $error);
-        if ($stage !== 0) { throw process_child_failure(child_start_message($stage, $error)); }
+        if ($stage !== 0) { throw child_start_failure($stage, $error); }
         $this->token = $token;
         if ($this->line() !== "SCPP-FN/1") { $this->fail("unexpected worker version"); }
     }

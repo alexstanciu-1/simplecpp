@@ -179,13 +179,15 @@ function validated_child_arguments(const string &$executable, const vector<strin
     return move($wire);
 }
 
-function child_start_message(int $stage, int $error): string {
+function child_start_failure(int $stage, int $error): Exception {
     $operation = match ($stage) {
         1 => "/stderr", 2 => "/tempfile", 3 => "/stdin", 4 => "/rewind",
         5 => "/pipe", 6 => "/pipe-duplicate", 7 => "/signal-mask", 8 => "/fork",
         9 => "/exec", 11 => "/socketpair", 12 => "/socket-duplicate", default => "/clock",
     };
-    return "process_start" . $operation . ": " . process_child_error_text($error);
+    $code = $error;
+    $detail = process_launch_error($code);
+    return new SystemException("process_start" . $operation . ": " . process_child_error_text($code), $detail);
 }
 
 export function managed_child_start_at(const string &$executable, const vector<string> &$args, const string &$input,
@@ -196,7 +198,7 @@ export function managed_child_start_at(const string &$executable, const vector<s
     $error = 0;
     $stage = $owner->acquire($executable, $cwd, $wire, count($args), $input, $timeout_ms, $error);
     if ($stage !== 0) {
-        return process_child_failure(child_start_message($stage, $error));
+        return child_start_failure($stage, $error);
     }
     $handle process_handle;
     $handle->adopt($owner);

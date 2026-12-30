@@ -222,7 +222,13 @@ static int64_t start_child(const char *path, const char *cwd, const char *wire, 
     if (!duplicate(read_end, &handles[0]) || !duplicate(write_end, &handles[1])) goto done;
     stage = launch(child, program, line, directory, handles);
 done:
-    *error = stage > 0 ? native_error(GetLastError()) : 0;
+    // Keep the full DWORD above the legacy CRT diagnostic number across cleanup.
+    if (stage > 0) {
+        DWORD code = GetLastError();
+        *error = ((int64_t)code << 16) | native_error(code);
+    } else {
+        *error = 0;
+    }
     for (int i = 0; i < 3; ++i) release_handle(&handles[i]);
     release_handle(&read_end);
     if (mode != CAPTURE) release_handle(&write_end);

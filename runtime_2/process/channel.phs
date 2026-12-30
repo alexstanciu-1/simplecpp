@@ -6,7 +6,7 @@ class PersistentProcessChannel {
         $token = 0;
         $error = 0;
         $stage = process_channel_launch($executable, $cwd, $wire, $count, $token, $error);
-        if ($stage !== 0) { throw process_child_failure(child_start_message($stage, $error)); }
+        if ($stage !== 0) { throw child_start_failure($stage, $error); }
         $this->token = $token;
     }
 

@@ -21,6 +21,14 @@ if ($kind === "fork" || $kind === "tempfile" || $kind === "sigchld" || $kind ===
     if ($kind === "invalid" || $kind === "sigchld") { $selected = $invalid; }
     take($process, $error, $ok) = process_start("/bin/true", $selected, "", 0);
     if ($ok || $error->get_file() !== "" || $error->get_line() !== 0) { return 12; }
+    if ($kind === "fork" || $kind === "tempfile") {
+        try { throw $error; }
+        catch (SystemException $failure) {
+            if ($failure->domain !== SystemErrorDomain::Posix) { return 32; }
+            if ($kind === "fork" && $failure->native_code !== 11) { return 33; }
+            if ($kind === "tempfile" && ($failure->native_code !== 28 || $failure->status !== SystemStatus::NoSpace)) { return 34; }
+        }
+    }
     echo $error->get_message();
     return 0;
 }

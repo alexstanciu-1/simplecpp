@@ -57,6 +57,8 @@ return 0;'''
         else:
             filename = 'failures.phs' if name == 'fragment' else 'main.phs'
             source = (CASES / ('process_' + name) / filename).read_text(encoding='utf-8')
+            if name == 'child':
+                source = source.replace('SystemErrorDomain::Posix', 'SystemErrorDomain::Win32')
             source = source.replace('"/bin/sleep"', '$exe' if name == 'child' else '$worker')
         (app / 'main.phs').write_text(source, encoding='utf-8')
     shutil.copyfile(worker, work / 'worker.exe')

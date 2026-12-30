@@ -1,0 +1,10 @@
+function process_launch_error(int &$code): SystemError {
+    $status = SystemStatus::Other;
+    if ($code === 2) { $status = SystemStatus::NotFound; }
+    if ($code === 1 || $code === 13) { $status = SystemStatus::PermissionDenied; }
+    if ($code === 22) { $status = SystemStatus::InvalidArgument; }
+    if ($code === 5) { $status = SystemStatus::IoError; }
+    if ($code === 28) { $status = SystemStatus::NoSpace; }
+    $error SystemError = { status: $status, domain: SystemErrorDomain::Posix, native_code: $code };
+    return $error;
+}

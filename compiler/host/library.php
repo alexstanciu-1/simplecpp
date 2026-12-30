@@ -79,8 +79,10 @@ final class Library_Build
 				$this->preflight_json_structural($loader, $session);
 			}
 			$filesystem = $loader->runtime_filesystem_package();
-			if ($filesystem !== null || isset($session->modules['runtime-platform'])
-				|| $session->type_availability->library === 'runtime-filesystem') {
+			$process = $loader->runtime_process_package();
+			if ($filesystem !== null || $process !== null || isset($session->modules['runtime-platform'])
+				|| in_array(Runtime_Requirements::PROCESS_CHILD, $session->library_services['runtime-process'] ?? [], true)
+				|| in_array($session->type_availability->library, ['runtime-filesystem', 'runtime-process'], true)) {
 				$session->attach_system_error();
 			}
 			if ($filesystem !== null) {
@@ -113,7 +115,7 @@ final class Library_Build
 				$session->type_availability->bind_runtime_mysqli($mysqli);
 				$session->entry->dependencies['runtime-mysqli'] = $session->modules['runtime-mysqli'];
 			}
-			if (($process = $loader->runtime_process_package()) !== null) {
+			if ($process !== null) {
 				$session->type_availability->bind_runtime_process_usage($process);
 				$session->entry->dependencies['runtime-process'] = $session->modules['runtime-process'];
 			}

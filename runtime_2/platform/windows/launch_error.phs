@@ -1,0 +1,14 @@
+// The low word carries the existing CRT diagnostic. Preserve the original
+// Win32 code even when several native failures share a diagnostic.
+function process_launch_error(int &$diagnostic): SystemError {
+    $code = $diagnostic >> 16;
+    $diagnostic = $diagnostic & 65535;
+    $status = SystemStatus::Other;
+    if ($code === 2 || $code === 3 || $code === 267) { $status = SystemStatus::NotFound; }
+    if ($code === 5 || $code === 32) { $status = SystemStatus::PermissionDenied; }
+    if ($code === 87 || $code === 123 || $code === 1113) { $status = SystemStatus::InvalidArgument; }
+    if ($code === 23 || $code === 1117) { $status = SystemStatus::IoError; }
+    if ($code === 112) { $status = SystemStatus::NoSpace; }
+    $error SystemError = { status: $status, domain: SystemErrorDomain::Win32, native_code: $code };
+    return $error;
+}
