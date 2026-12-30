@@ -137,3 +137,7 @@ windows11-x86_64	native	private Core and Wide replay	all 64 Wide checks and four
 windows11-x86_64	native	clock, sleep and nested wait	Win32 failure, no-code fallback and retry passed in both modes	1c4334b2 Windows build 26300
 linux-x86_64	native	Wide clock errors	24 injected cases across four publishers passed	5fc6d878 CI 52791364216
 linux-arm64	native	Wide clock errors	24 injected cases across four publishers passed	5fc6d878 CI 52791364216
+linux-x86_64	native	relocated Core timer	typed host failure and malformed interruption passed	c61b7967 CI 52792081576
+linux-arm64	native	relocated Core timer	typed host failure and malformed interruption passed	c61b7967 CI 52792081576
+windows11-x86_64	native	post-launch process failures	wait, capture, channel and fragment plus ordinary process clients passed in both modes	c303996a Windows build 26300
+wsl2-x86_64	native	channel double failure	transfer error survived cleanup error and explicit close retry passed	c303996a WSL2

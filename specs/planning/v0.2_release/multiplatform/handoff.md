@@ -763,3 +763,37 @@ a byte lock during pin, byte and snapshot reads. The failure retained
 Win32 code 33 and the prior output. A later stale snapshot observation
 stayed an ordinary failure. The WSL2 cross-unit checks passed both modes.
 A changed snapshot observation is independent of a native read error.
+
+## Second qualification checkpoint
+
+The [Linux host archive run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52791364343)
+at 5fc6d878 passed on x86-64 and ARM64 for Core and Wide, including
+the offline package, required aliases, prerequisite lists, source
+versions and archive members. The [native Wide replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52791364216)
+also covered all four datetime publishers. The
+[cross build](https://github.com/alexstanciu-1/simplecpp/actions/runs/52791364217)
+executed on ARM64. The offline optional target replay has additional
+coverage. Require its two digests and detached source checks separately.
+
+The [Linux Core run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52792081576)
+at c61b7967 checked permanent timer failures on both architectures.
+For a focused replay use the relocated Core SDK and run
+`python3 -B runtime_2/qualification/authored_scheduler/check_installed.py --host-fault-sdk "$sdk"`.
+A caller receives the original native error after retirement of the
+suspended frames. An invalid interruption remainder stays ordinary.
+
+The [Windows rehearsal](windows.md#full-private-rehearsal-on-windows-11)
+passed on the local Windows 11 host at 78965bd7. Follow-up checks on
+c303996a passed the installed process clients in Debug and Release,
+including typed wait, capture, channel and fragment errors. The local
+WSL2 channel replay checked transfer failure followed by failure during
+cleanup. The caller saw the original transfer failure, and the worker
+was reaped. Explicit close remained retryable through another alias.
+These focused results do not replace the frozen package replay.
+
+For the next native Windows trial use the [candidate procedure](../../../../runtime_2/platform/windows/parity.md)
+and the separate clock check. Also stage a fresh Windows SDK and use
+`runtime_2/qualification/platform/windows/replay_sdk.sh "$stage" --process`.
+The process driver runs the injected provider in its own copy before
+the ordinary clients. Keep the clean-host checks and distribution
+review open. The [roadmap](roadmap.md) lists the evidence for a freeze.
