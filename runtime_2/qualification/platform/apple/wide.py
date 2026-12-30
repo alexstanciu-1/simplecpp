@@ -108,10 +108,21 @@ echo dt_format_iso_utc($epoch);
         (work / 'empty').touch()
         urls = [(work / file).as_uri() for file in ('payload', 'absent', 'empty')]
         client('transfer', fixtures / 'curl/transfer', urls, expected=None)
-    for family in ('mysqli', 'ui'):
-        publish(family, '--activate')
+    if publish('mysqli', '--activate'):
+        mysql = work / 'offline-mysql'
+        mysql.mkdir()
+        shutil.copyfile(fixtures / 'mysqli/module.json', mysql / 'module.json')
+        (mysql / 'main.phs').write_text(r'''$db = new mysqli("invalid\0host", "", "", "", 0, "");
+if ($db->connect_errno === 0 || $db->connect_error !== "invalid connection arguments") { return 1; }
+echo "verified";
+''')
+        record('mysqli_run', [sdk / 'scpp', 'run', mysql, '--release'], b'verified')
+    publish('ui', '--activate')
     publish('webview', '--activate-webview', script='ui')
-    publish('fcgi', '--activate')
+    if publish('fcgi', '--activate'):
+        fcgi = Path(__file__).with_name('fcgi.py').resolve()
+        record('fcgi_run', [sys.executable, '-B', fcgi, sdk, fixtures / 'fcgi', work / 'fcgi-client',
+                            '/opt/homebrew/opt/fcgi/bin/cgi-fcgi'])
     shutil.copyfile(sdk / 'runtime_2/module.json', work / 'catalog.json')
     if any(records.values()):
         print('Wide publication incomplete', flush=True)
