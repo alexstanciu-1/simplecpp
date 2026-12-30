@@ -84,18 +84,21 @@ final class Llvm_Macho
 		}
 		$selection = self::plan();
 		$sdk = $selection['flags'][2];
-		$command = [$driver, ...$flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir', '-'];
-		$plan = self::invoke([...$command, ...$link, '-###'], self::PROBE)->stderr;
+		// Match the installed split jobs. Compiling and linking IR in one debug command adds dsymutil.
+		$base = [$driver, ...$flags];
+		$command = [...$base, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir', '-'];
+		$plan = self::invoke([...$command, '-c', '-o', '/dev/null', '-###'], self::PROBE)->stderr
+			. self::invoke([...$base, '/dev/null', ...$link, '-###'])->stderr;
 		preg_match_all('/^ +"([^"]+)" (.*)$/m', $plan, $jobs, \PREG_SET_ORDER);
 		if (($linker !== $selection['linker']) || (count($jobs) !== 2)
 			|| !preg_match('/clang version 18\./', $plan)
 			|| !str_contains($jobs[0][2], '"-cc1" "-triple" "' . self::TARGET . '"')
 			|| !str_contains($jobs[0][2], '"-target-cpu" "apple-m1"')
 			|| !str_ends_with($jobs[0][2], '"-x" "ir" "-"')
-			|| !preg_match('/"-o" "([^"]+\.o)"/', $jobs[0][2], $output)
+			|| !str_contains($jobs[0][2], '"-o" "/dev/null"')
 			|| ($jobs[1][1] !== $linker) || !str_contains($jobs[1][2], '"-arch" "arm64"')
 			|| !str_contains($jobs[1][2], '"-syslibroot" "' . $sdk . '"')
-			|| !str_contains($jobs[1][2], '"' . $output[1] . '"')
+			|| !str_contains($jobs[1][2], '"/dev/null"')
 			|| !str_contains($jobs[1][2], '"-lSystem"') || preg_match('/"-l(?:stdc\+\+|c\+\+|c\+\+abi)"/', $jobs[1][2])) {
 			throw new \RuntimeException("Expected macOS 15 ARM64 Clang 18 IR and Xcode linker jobs\n" . $plan);
 		}
@@ -105,10 +108,10 @@ final class Llvm_Macho
 		$context = ['target' => self::TARGET, 'version' => strtok($plan, "\n"),
 			'components' => $components, 'libraries' => $libraries];
 		$codegen = llvm_toolchain::key(['macos-ir-v1', $abi, self::TARGET, self::LAYOUT, $context,
-			str_replace($output[1], '<object>', $jobs[0][2]), $flags, getcwd()]);
+			$jobs[0][2], $flags, getcwd()]);
 		preg_match_all('/"([^"]+\.(?:a|dylib))"/', $jobs[1][2], $archives);
 		$inputs = self::components([$linker, "$sdk/usr/lib/libSystem.tbd", ...$archives[1]]);
-		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan), $inputs]);
+		$key = llvm_toolchain::key([$codegen, self::PROBE, $plan, $inputs]);
 		$record = "$cache/llvm-ir-$key";
 		if (!is_dir($cache) && !@mkdir($cache, 0777, true) && !is_dir($cache)) {
 			throw new \RuntimeException('Cannot create macOS LLVM qualification cache');
@@ -125,7 +128,7 @@ final class Llvm_Macho
 			if (@file_get_contents($record) === $key) {
 				return [$key, true, $codegen, $context];
 			}
-			self::probe($command, $link);
+			self::probe($command, $base, $link);
 			Cpp_Publication::write($record, $key);
 		}
 		finally {
@@ -137,9 +140,11 @@ final class Llvm_Macho
 	/**
 	 * Validate the IR layout and both Mach-O products before recording the qualification.
 	 * @param string[] $command
+	 * @param string[] $base
 	 * @param string[] $link
 	 */
-	private static function probe(array $command /** list<string> */, array $link /** list<string> */): void
+	private static function probe(array $command /** list<string> */, array $base /** list<string> */,
+		array $link /** list<string> */): void
 	{
 		$ir = self::invoke([...$command, '-S', '-emit-llvm', '-o', '-'], self::PROBE)->stdout;
 		if (!str_contains($ir, 'target datalayout = "' . self::LAYOUT . '"')
@@ -153,10 +158,18 @@ final class Llvm_Macho
 			if (!self::binary($file, true)) {
 				throw new \RuntimeException('Expected macOS ARM64 object');
 			}
-			self::invoke([...$command, ...$link, '-o', $file], self::PROBE);
-			clearstatcache(true, $file);
-			if (!is_executable($file) || !self::binary($file, false)) {
-				throw new \RuntimeException('Expected macOS ARM64 executable');
+			$program = Cpp_Publication::reserve('llvm-program');
+			try {
+				self::invoke([...$base, $file, ...$link, '-o', $program]);
+				clearstatcache(true, $program);
+				if (!is_executable($program) || !self::binary($program, false)) {
+					throw new \RuntimeException('Expected macOS ARM64 executable');
+				}
+			}
+			finally {
+				if (is_file($program)) {
+					unlink($program);
+				}
 			}
 		}
 		finally {
