@@ -30,8 +30,10 @@ jobs:
       - name: Publish the Runtime 2 simulator library
         run: |
           set -euo pipefail
-          export SCPP_MOBILE_CLANG="$(xcrun --sdk iphonesimulator --find clang)"
-          export SCPP_MOBILE_AR="$(xcrun --sdk iphonesimulator --find ar)"
+          llvm="$(brew --prefix llvm@18)/bin"
+          export SCPP_MOBILE_CLANG="$llvm/clang"
+          export SCPP_MOBILE_AR="$llvm/llvm-ar"
+          "$SCPP_MOBILE_CLANG" --version
           bash runtime_2/qualification/mobile/publish.sh ios-arm64-simulator "$RUNNER_TEMP/ios-sdk"
       - name: Run the app with its actual WKWebView attachment
         run: |

@@ -82,7 +82,12 @@ function embedded_check_object(string $path, string $format, string $target): vo
 
 $header = "target datalayout = \"$layout\"\ntarget triple = \"$triple\"\n";
 $probe = embedded_tool([$clang, "--target=$triple", '-x', 'c', '-S', '-emit-llvm', '-o', '-', '/dev/null'], $work);
-if (!str_contains($probe, $header)) throw new \RuntimeException('Clang does not support the selected embedded target facts');
+if (!str_contains($probe, $header)) {
+    preg_match_all('/^target (?:datalayout|triple) = .+$/m', $probe, $clang_facts);
+    $reported = implode("\n", $clang_facts[0]);
+    throw new \RuntimeException("Clang does not support the selected embedded target facts.\nExpected:\n$header"
+        . "Reported:\n$reported");
+}
 
 $config->with_storage(static function () use ($config, $facts_file, $work, $inputs, $module): void {
     $libraries = new Library_Build($config, $facts_file, "$work/dependencies", true);
