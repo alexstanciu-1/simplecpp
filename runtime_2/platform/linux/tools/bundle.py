@@ -101,7 +101,7 @@ def application_libraries(sdk, multiarch, wide):
     return names
 
 
-def bundle(sdk, root):
+def bundle(sdk, root, engine_package=None):
     php = Path("/usr/bin/php8.5")
     extensions = Path(run(php, "-n", "-r", 'echo ini_get("extension_dir");'))
     llvm = Path("/usr/lib/llvm-18/bin")
@@ -178,7 +178,7 @@ def bundle(sdk, root):
     wrapper = Path(__file__).with_name("scpp")
     data["entry_points"] = {"scpp": digest(wrapper), "scpp-selector": digest(wrapper),
                             "scpp-selector.php": digest(sdk / "scpp-selector")}
-    record_inventory(sdk, root, data, digest, package)
+    record_inventory(sdk, root, data, digest, package, engine_package)
     detach(sdk, root, data, digest)
     inventory(sdk, root, data, wide, install=True)
     verify_links(root, data, libraries)
@@ -199,9 +199,11 @@ def bundle(sdk, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
-    target = parser.parse_args().sdk.resolve(strict=True)
+    parser.add_argument("--pcre2-package", type=Path)
+    args = parser.parse_args()
+    target = args.sdk.resolve(strict=True)
     if (any(not (target / name).is_file() or (target / name).is_symlink() for name in ("scpp", "scpp-selector"))
             or (target / "host-tools").exists() or (target / "scpp-selector.php").exists()):
         raise SystemExit("Expected a fresh staged SDK")
     with tempfile.TemporaryDirectory(dir=target) as work:
-        bundle(target, Path(work))
+        bundle(target, Path(work), args.pcre2_package)

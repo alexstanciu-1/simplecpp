@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 
 def archive_index(packages):
@@ -36,7 +37,27 @@ def check_installed(name, paths):
             raise SystemExit(f"Installed file does not match dpkg record for {name}: {path}")
 
 
-def record_inventory(sdk, root, data, digest, package):
+def engine_inventory(deb, receipt, package, digest):
+    """Tie the installed static engine and notice to one indexed Ubuntu binary package."""
+    details = package(Path("/usr/include/pcre2.h")).copy()
+    name = details["name"]
+    identity = f"{name}:{details['architecture']} {details['version']}"
+    if name != "libpcre2-dev" or receipt["origin"] != identity:
+        raise ValueError("Unexpected PCRE2 producer package identity")
+    indexed = archive_index({name: details}).get(name)
+    if not indexed or digest(deb) != indexed["sha256"]:
+        raise ValueError("PCRE2 package differs from the Ubuntu archive index")
+    with tempfile.TemporaryDirectory() as work:
+        subprocess.run(["dpkg-deb", "--extract", deb, work], check=True)
+        archive, = Path(work).glob("usr/lib/*/libpcre2-8.a")
+        notice = Path(work) / "usr/share/doc/libpcre2-dev/copyright"
+        if digest(archive) != receipt["archive_sha256"] or digest(notice) != receipt["notice_sha256"]:
+            raise ValueError("Installed PCRE2 archive or notice differs from the producer package")
+    print(f"Static PCRE2 from {identity}, verified package {indexed['sha256']}")
+    return dict(details, apt_index=indexed, roles=["static-engine"])
+
+
+def record_inventory(sdk, root, data, digest, package, engine_package=None):
     packages = data["packages"]
     indexed = archive_index(packages)
     for name, details in sorted(packages.items()):
@@ -68,6 +89,8 @@ def record_inventory(sdk, root, data, digest, package):
             raise SystemExit("Expected the installed PCRE2 engine receipt and matching notice")
         data["regex"] = {"directory": str(generation.relative_to(sdk)), "engine": receipt,
                          "unicode": {"version": "14.0.0", "sha256": digest(unicode)}}
+        if engine_package:
+            data["regex"]["package"] = engine_inventory(engine_package, receipt, package, digest)
 
 
 def verify_links(root, data, libraries):
