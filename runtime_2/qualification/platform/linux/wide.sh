@@ -57,7 +57,7 @@ jq -e --slurpfile request "$fixture/module.json" '
     ($required | sort) == (["numeric","datetime","json","regex","filesystem","io","process","curl","mysqli","ui","webview","fcgi"] | sort)
     and (($required - (.modules | keys)) == [])
 ' catalog.json
-dbus-run-session -- xvfb-run -a python3 -Bu "$fixture/check.py" "$sdk" "$out/consumer" 2>&1 | tee selection.log
+xvfb-run -a dbus-run-session -- python3 -Bu "$fixture/check.py" "$sdk" "$out/consumer" 2>&1 | tee selection.log
 for profile in debug release; do
     product="consumer/boxed/build/$profile/boxed"
     readelf -h -d "$product" > "$profile.elf.txt"
