@@ -95,7 +95,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: a240f92ebb148dc575161238db706990ada1d5f2
+          ref: 8a3d7ea5aa9f187ef69f71ece65cdd5c41274d86
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -145,6 +145,7 @@ jobs:
           set -euo pipefail
           export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
           checks=apple/runtime_2/qualification/platform/apple
+          python3 -B "$checks/inventory.py" "$RUNNER_TEMP/inputs.json"
           xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
             -S -emit-llvm "$checks/symbols.c" -o "$RUNNER_TEMP/symbols.ll"
           python3 -B "$checks/wide.py" joined "$RUNNER_TEMP/ordinary" "$RUNNER_TEMP/wide"
@@ -153,6 +154,7 @@ jobs:
         with:
           name: macos-wide-inventory
           path: |
+            ${{ runner.temp }}/inputs.json
             ${{ runner.temp }}/symbols.ll
             ${{ runner.temp }}/wide/*.log
             ${{ runner.temp }}/wide/*.json
