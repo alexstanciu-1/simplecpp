@@ -59,11 +59,11 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 
 | Track | Current evidence | Evidence needed to close |
 |---|---|---|
-| R01 Runtime | Opt-in SDK qualified | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
-| R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
+| R01 Runtime | [Runtime 2 default qualified for Alpha](runtime_2_default_switch_qualification.md) | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
+| R02 LLVM | [LLVM 2 checkout and installed defaults qualified for Alpha](runtime_2_default_switch_qualification.md) | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
 | R03 Composition | [Installed composition replay](r03_results.md) | Review [R03C](r03c_results.md) for owned temporaries and fresh results. At Beta replay the empty local route list, projection inventory, split-file applications and separate oversized fallback. |
 | R04 Reliability | [R04](r04_results.md) passed 987 core and 1,057 wide. Review ten host-specific retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
-| R05 Developer workflow | [Relocated public CLI](r05_results.md) on core and wide | Review command behavior and source dependency publication. Repeat clean-host installation with the R08 package. |
+| R05 Developer workflow | [Published Alpha Core and Wide smoke](#alpha-closeout) and [relocated public CLI](r05_results.md) | Review command behavior and source dependency publication. Repeat clean-host installation with the R08 package. |
 | R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |
 | R07 Performance | Subsystem baselines | Comparable compile, execution, memory, size, allocation, generic scaling and incremental measurements reviewed |
 | R08 Distribution | SDK and source ZIP | Reproducible packages, installation, dependency manifests, documentation, release CI and distribution permissions reviewed |
@@ -87,10 +87,28 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 - [x] RT1. Prove compiler-derived metadata for managed exports, join, split, CSV and one new supported function added solely in authored source. Verify privacy, flavor parity, rollback, package invalidation and relocated consumption on C++ and LLVM.
 - [x] RT1. Repeat affected R01–R05 gates including zero application C++ compilation in supported installed LLVM builds. Track the [RT-R migration](../unified_generics/runtime_roadmap.md#direction) separately.
 - [ ] Before promoting the migration branch, reconcile its native inventory and deferred test ledger with release scope. A migration subset alone cannot qualify the release.
-- [ ] **Alpha** — R01–R05 and RT1 proof accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
+- [x] **Alpha** — R01–R05 and RT1 proof accepted. Architecture and defaults frozen, basic installation usable, known issues classified. [Published Alpha closeout](#alpha-closeout).
 - [ ] **Beta** — R06–R08 accepted. Supported surface frozen, release configuration green, applications, performance and clean installation verified.
 - [ ] **RC1** — Exact artifacts tested from a clean environment. Review known issues, compatibility notes, checksums and rollback. No unresolved release-blocking correctness issues.
 - [ ] **Final** — Integration lines reconciled, release branch reviewed, root changelog finalized, approved main commit tagged and matching assets and notes published.
+
+## Alpha closeout
+
+[Simple C++ v0.2.0-alpha.1](https://github.com/alexstanciu-1/simplecpp/releases/tag/v0.2.0-alpha.1)
+is published at `1fab511c1989b2e224c2cf413e618e5e2ecd7c85`. The
+reconciled release passed 992 default tests and all 19 installed support
+rows on dev002 at 24 jobs. [Release reconciliation](https://github.com/alexstanciu-1/simplecpp/blob/v0.2.0-alpha.1/specs/planning/v0.2_release/runtime_2_alpha_main_reconciliation.md)
+
+| Check | Result |
+| --- | --- |
+| GitHub CI on `main` | Compiler and runtime smoke passed for the exact tagged commit. [CI run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52699273417) |
+| Published Core install on dev002 | Downloaded directly from the release, checked SHA-256, and extracted into a fresh SDK directory. The ordinary LLVM 2 launcher passed project creation, checking, tests, and Debug and Release build and execution. [Published checksums](https://github.com/alexstanciu-1/simplecpp/releases/download/v0.2.0-alpha.1/SHA256SUMS) |
+| Published Wide install on dev002 | The same fresh-install and launcher checks passed. The full Wide module-selection smoke and its boxed variant passed in Debug and Release. [Published checksums](https://github.com/alexstanciu-1/simplecpp/releases/download/v0.2.0-alpha.1/SHA256SUMS) |
+
+The dev002 smoke used PHP 8.5.12 and Clang 18.1.3 with a fresh home and
+separate test projects. Both Release builds selected the sealed text archive.
+The recorded SDK file hashes matched after execution. R08 retains the broader
+Beta distribution and clean-host qualification.
 
 ## Evidence to retain per checkpoint
 
