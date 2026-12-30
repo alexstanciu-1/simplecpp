@@ -119,18 +119,19 @@ final class Sdk_Target
 			throw new \RuntimeException("Unsupported SDK service target for $name");
 		}
 		if ($name === 'json_locale') $row = ['json_locale'=>$row];
-		if ($name === 'core') {
-			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
+		if ($name === 'core' || $name === 'wide') {
+			if (($name === 'core' && ($row['workers'] ?? null) !== self::descriptor()['workers'])
+				|| !is_array($row['external'] ?? null)
 				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {
-				throw new \RuntimeException('Incompatible SDK Core selection');
+				throw new \RuntimeException('Incompatible SDK service selection');
 			}
 			foreach ($row['external'] as $role => $binding) {
 				if (($facts['external'][$role] ?? null) !== $binding || !self::identifier($binding[0] ?? null)) {
-					throw new \RuntimeException("Incompatible SDK Core binding for $role");
+					throw new \RuntimeException("Incompatible SDK service binding for $role");
 				}
 			}
 			unset($row['services'], $row['workers'], $row['external']);
-			if (!isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
+			if ($name === 'core' && !isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
 				throw new \RuntimeException('Incomplete SDK Core layout');
 			}
 		}

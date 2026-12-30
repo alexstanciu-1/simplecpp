@@ -462,6 +462,7 @@ final class Llvm2_Target
 	public static function datetime_utc(): array
 	{
 		$facts = self::facts();
+		if (isset(Sdk_Target::descriptor()['services']['wide'])) Sdk_Target::service('wide', $facts);
 		$calendar = $facts['datetime_utc'] ?? null;
 		if ($calendar !== [
 			'time_t_bytes' => 8, 'time_t_alignment' => 8, 'time_t_signed' => true,
