@@ -25,9 +25,9 @@ cat > clock/module.json <<'JSON'
 {"name":"clock","sources":["main.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["datetime"]}}}
 JSON
 cat > clock/main.phs <<'PHS'
-$before uint64 = dt_monotonic_ns();
+$before int = dt_monotonic_ms();
 dt_sleep_ms(2);
-$after uint64 = dt_monotonic_ns();
+$after int = dt_monotonic_ms();
 if ($after <= $before || dt_now() <= 0 || strlen(microtime()) < 12) { return 1; }
 echo "clock samples verified";
 PHS
@@ -44,7 +44,12 @@ for prefix in /opt/homebrew /usr/local; do
   fi
 done
 installed() {
-  isolated "$sdk/scpp" "$@"
+  if ! isolated "$sdk/scpp" "$@" 2> "$work/diagnostics"; then
+    cat "$work/diagnostics" >&2
+    return 1
+  fi
+  if grep -F 'MIB search path:' "$work/diagnostics"; then return 1; fi
+  cat "$work/diagnostics" >&2
 }
 installed targets | grep -Fx 'macos-arm64 arm64-apple-macosx15.0.0'
 installed doctor | grep -Fx "Clang $sdk/host-tools/bin/clang"

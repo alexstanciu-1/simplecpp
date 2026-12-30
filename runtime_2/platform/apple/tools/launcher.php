@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use scpp\compiler\Developer_Command;
 
+putenv($argv[1] === 'x' ? "MIBS=$argv[2]" : 'MIBS');
+$argv = array_slice($argv, 2);
 $root = dirname(__DIR__);
 $bytes = @file_get_contents(__DIR__ . '/manifest.json');
 $manifest = $bytes === false ? null : json_decode($bytes, true);
