@@ -77,6 +77,12 @@ in the SDK and Runtime 2. Prefer shared Simple C++ for adaptation and use a
 small native adapter where the platform boundary requires one. A fixed call
 target does not guarantee that a capability is currently available.
 
+Only SDK-authorized modules may use metadata-defined native types. Use
+ordinary Simple C++ declaration, field, call and move syntax. Validate handle
+ownership, record layouts and scoped byte projections under the existing
+[private native ABI contract](../../native_abi.md). Application imports do
+not grant native access.
+
 Keep CPU specialization optional. If measurements justify it, group the few
 CPU-sensitive routines in separately compiled libraries behind the same calls.
 Runtime 2 could select or load a compatible implementation while retaining a
