@@ -624,3 +624,45 @@ drives, trailing backslashes, explicit namespaces, failed paths, rollback
 and stable handle counts. A [forced collision](../../../../runtime_2/qualification/platform/windows/stage_collision.c)
 preserved existing content and reserved another name. Network UNC shares
 and a clean Windows 10 host remain untested.
+
+## Checked snapshots and read-only pins
+
+The [shared descriptor adapter](../../../../runtime_2/platform/windows/snapshot.c)
+uses the same kind and timestamp observation as the public stamp. The
+40-byte record has alignment 8. Kind is i32 at 0, mtime and size are
+i64 at 8 and 16, and the volume serial and file identifier occupy the
+words at 24 and 32. FileIdInfo identities whose upper 64 bits are nonzero
+fail with overflow. No truncated identity is published.
+
+The snapshot calls use the prefix `scpp_windows_snapshot_`.
+
+| Call | LLVM signature | Role |
+| --- | --- | --- |
+| open | i32(ptr,i32) | Read-only open with flags 128 and 2097152 combined. |
+| lstat | i32(ptr,ptr) | Inspect final entry without following a symbolic link. |
+| fstat | i32(i32,ptr) | Inspect the live descriptor. |
+| read | i64(i32,ptr,i64) | One sequential read bounded by the caller. |
+
+The handle permits shared read, write and delete. The final reparse point
+is opened directly. A symbolic-link tag fails before descriptor transfer.
+A successful transfer gives sole ownership to the caller's `_close`.
+Failures preserve the Win32 code and publish CRT errno for the existing
+bridge. Missing files and paths map to 2. The pin uses
+`scpp_windows_pin_pread` with i64(i32,ptr,i64,i64) and an explicit
+64-bit offset on every call. The native error text helper
+`scpp_windows_pin_strerror` uses ptr(i32,ptr,i64). The authored owner
+retains lifetime and repeated-read policy. Snapshot metadata comparisons,
+growth limits and partial-result rollback stay in the shared lowering.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/snapshot_check.c)
+passed on Windows 11 build 26300 with native Clang 22 and WSL Clang 18.
+Set SCPP_PROBE_SNAPSHOT_OBJECT to the Windows path of snapshot.o for
+the cross run. A replacement with identical size and timestamp had a
+different identity. A hard-link alias matched. The held pin observed
+in-place edits, timestamp changes and growth, and remained readable
+after rename and deletion. Tests checked a growth byte, pre-epoch time,
+a positioned sparse read above 4 GiB, non-inheritance and stable handle
+counts. The [failure fixture](../../../../runtime_2/qualification/platform/windows/snapshot_failure.c)
+injected a symbolic-link tag, an unrepresentable identifier and rejected
+descriptor transfer. All preserved ownership. The host denied creation
+of actual symbolic links, so live link rejection remains unverified.
