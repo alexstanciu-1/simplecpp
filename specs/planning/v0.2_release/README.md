@@ -70,6 +70,13 @@ Use static platform providers and let Runtime 2 discover capability availability
 at run time. Default application code and required runtime libraries must run
 on the target baseline regardless of the build machine's CPU.
 
+Runtime 2 names logical native services. Validated SDK target metadata binds
+each service to a qualified symbol and physical signature. Emit a direct call
+when the binding is fixed. Keep platform selection and OS-specific behavior
+in the SDK and Runtime 2. Prefer shared Simple C++ for adaptation and use a
+small native adapter where the platform boundary requires one. A fixed call
+target does not guarantee that a capability is currently available.
+
 Keep CPU specialization optional. If measurements justify it, group the few
 CPU-sensitive routines in separately compiled libraries behind the same calls.
 Runtime 2 could select or load a compatible implementation while retaining a
