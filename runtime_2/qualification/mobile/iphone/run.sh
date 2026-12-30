@@ -59,8 +59,13 @@ cp -- "$root/Info.plist" "$app/Info.plist"
 bundle_id="dev.simplecpp.runtime2.iphone-smoke.$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 minimum=${triple#arm64-apple-ios}
 minimum=${minimum%-simulator}
+# The iOS 18.0 installer rejects a plist requiring 18.0.0. Keep the LLVM
+# triple intact and omit only a redundant third zero component in the plist.
+if [[ "$minimum" =~ ^[0-9]+\.[0-9]+\.0$ ]]; then minimum=${minimum%.0}; fi
 plutil -replace CFBundleIdentifier -string "$bundle_id" "$app/Info.plist"
 plutil -insert MinimumOSVersion -string "$minimum" "$app/Info.plist"
+plutil -extract MinimumOSVersion raw -o - "$app/Info.plist" > "$reports/minimum.log"
+[[ "$(cat "$reports/minimum.log")" == 18.0 ]]
 
 # First Xcode invocations after installing a runtime can exceed 20 seconds.
 inspect_timeout=20
@@ -83,7 +88,7 @@ run_for 120 codesign --force --sign - "$app"
 # Let bootstatus start a shut-down device and wait for migration in one bounded call.
 echo "Waiting for iPhone Simulator $device (initial state $state)"
 run_for 420 xcrun simctl bootstatus "$device" -b 2>&1 | tee "$reports/boot.log"
-run_for 120 xcrun simctl install "$device" "$app"
+run_for 240 xcrun simctl install "$device" "$app"
 finish() {
   local result=$?
   if (( result != 0 )); then
