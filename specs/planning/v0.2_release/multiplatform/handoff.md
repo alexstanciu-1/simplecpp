@@ -185,3 +185,32 @@ The first [hosted Windows attempt](https://github.com/alexstanciu-1/simplecpp/ac
 stopped in the native probe before Core. Clang substituted the hosted
 MSVC version for the module target under warnings-as-errors. Keep the
 probe and SDK on the same explicit target when rerunning.
+
+## Cross-package and Windows Core checkpoint
+
+The [optional Linux ARM64 target](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751901830)
+used publisher 4720cfd and packaging 3ab7e50. Native x64 and emulated
+x64 tools produced identical ARM64 starters. The ARM64 runner verified
+the digests and ran both binaries natively. Debug SHA-256 was
+`2f9b01d6c0195f5d5f3348317f71b6b55b09669f4302eea007712d5c608bd5da`
+and Release was
+`170748e386459dd83e5aabb15abdd40466b4dbfe4eef601d5fbecee77765edfb`.
+The [package instructions](../../../../runtime_2/platform/linux/targets.md)
+describe the preassembled Core package. Independent target installation
+and removal remain open.
+
+The [Windows hosted run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52754184651)
+used joined dd96efd and harness c6fe354 on Windows Server 2025 Datacenter.
+The harness supplies the explicit target to the native probe and changes
+only the POSIX assumption about `fs_is_windows()` in a temporary fixture.
+Both modes matched all ten Core outcomes. The executable's UTF-8 manifest
+and digest were checked with non-ASCII arguments and environment text.
+The run required real file, directory and dangling symlinks. Keep this
+supplementary evidence distinct from Windows 10 and Windows 11 execution.
+The joined workflow now checks out a single revision for both harness and SDK.
+
+The [Apple regex run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52753250003)
+on a240f92 verified PCRE2 10.49 input hashes, notice and static archive
+publication, and the callback client. The new Darwin realpath symbol
+passed Core. The Mach-O link input fixture can run independently on WSL
+with `bash runtime_2/qualification/platform/companions/check.sh`.
