@@ -7,6 +7,14 @@
 #include <string.h>
 #else
 #define GENERIC_READ 0x80000000UL
+#define GENERIC_WRITE 0x40000000UL
+#define OPEN_ALWAYS 4
+#define LOCKFILE_FAIL_IMMEDIATELY 1
+#define LOCKFILE_EXCLUSIVE_LOCK 2
+#define ERROR_LOCK_VIOLATION 33
+#define _O_CREAT 256
+#define _O_RDWR 2
+#define EAGAIN 11
 #define ERROR_FILE_NOT_FOUND 2
 #define ERROR_PATH_NOT_FOUND 3
 #define ERROR_ACCESS_DENIED 5
@@ -29,6 +37,8 @@
 typedef struct { unsigned char Identifier[16]; } FILE_ID_128;
 typedef struct { uint64_t VolumeSerialNumber; FILE_ID_128 FileId; } FILE_ID_INFO;
 typedef struct { uintptr_t Internal, InternalHigh; DWORD Offset, OffsetHigh; HANDLE hEvent; } OVERLAPPED;
+__declspec(dllimport) BOOL __stdcall LockFileEx(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED *);
+__declspec(dllimport) BOOL __stdcall UnlockFileEx(HANDLE, DWORD, DWORD, DWORD, OVERLAPPED *);
 __declspec(dllimport) BOOL __stdcall ReadFile(HANDLE, void *, DWORD, DWORD *, OVERLAPPED *);
 __declspec(dllimport) void __stdcall SetLastError(DWORD);
 int _open_osfhandle(intptr_t, int);
@@ -83,13 +93,13 @@ static int file_error(DWORD error)
     return failure(code, error);
 }
 
-static DWORD open_entry(const char *path, DWORD access, HANDLE *entry)
+static DWORD open_entry(const char *path, DWORD access, DWORD creation, DWORD flags, HANDLE *entry)
 {
     win_path name;
     DWORD error = win_path_prepare(&name, path, path ? strlen(path) : 0);
     if (!error) {
         *entry = CreateFileW(name.text, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                             OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+                             creation, FILE_FLAG_BACKUP_SEMANTICS | flags, NULL);
         if (*entry == INVALID_HANDLE_VALUE) error = GetLastError();
     }
     win_path_release(&name);
@@ -117,7 +127,7 @@ int scpp_windows_snapshot_lstat(const char *path, file_observation *out)
 {
     if (!out) return file_error(ERROR_INVALID_PARAMETER);
     HANDLE entry;
-    DWORD error = open_entry(path, FILE_READ_ATTRIBUTES, &entry);
+    DWORD error = open_entry(path, FILE_READ_ATTRIBUTES, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, &entry);
     if (error) return file_error(error);
     file_observation fresh;
     error = observe(entry, &fresh);
@@ -136,11 +146,13 @@ int scpp_windows_snapshot_fstat(int fd, file_observation *out)
     return error ? file_error(error) : 0;
 }
 
-int scpp_windows_snapshot_open(const char *path, int flags)
+static int open_descriptor(const char *path, int flags)
 {
-    if (flags != (_O_NOINHERIT | FILE_FLAG_OPEN_REPARSE_POINT)) return file_error(ERROR_INVALID_PARAMETER);
+    DWORD access = GENERIC_READ;
+    if (flags & _O_RDWR) access |= GENERIC_WRITE;
+    DWORD no_follow = flags & FILE_FLAG_OPEN_REPARSE_POINT;
     HANDLE entry;
-    DWORD error = open_entry(path, GENERIC_READ, &entry);
+    DWORD error = open_entry(path, access, flags & _O_CREAT ? OPEN_ALWAYS : OPEN_EXISTING, no_follow, &entry);
     if (error) return file_error(error);
     FILE_ATTRIBUTE_TAG_INFO info;
     if (!GetFileInformationByHandleEx(entry, FileAttributeTagInfo, &info, sizeof info)) {
@@ -148,18 +160,57 @@ int scpp_windows_snapshot_open(const char *path, int flags)
         CloseHandle(entry);
         return file_error(error);
     }
-    if ((info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && info.ReparseTag == IO_REPARSE_TAG_SYMLINK) {
+    if (no_follow && (info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && info.ReparseTag == IO_REPARSE_TAG_SYMLINK) {
         CloseHandle(entry);
         return failure(ELOOP, ERROR_CANT_ACCESS_FILE);
     }
     // A successful transfer gives sole ownership to the caller's _close.
     _set_doserrno(0);
-    int descriptor = _open_osfhandle((intptr_t)entry, _O_RDONLY | _O_BINARY | _O_NOINHERIT);
+    int descriptor = _open_osfhandle((intptr_t)entry, (flags & _O_RDWR) | _O_BINARY | _O_NOINHERIT);
     if (descriptor >= 0) return descriptor;
     int code = errno;
     _get_doserrno(&error);
     CloseHandle(entry);
-    return failure(code, error);
+    return failure(code ? code : EIO, error);
+}
+
+int scpp_windows_snapshot_open(const char *path, int flags)
+{
+    if (flags != (_O_NOINHERIT | FILE_FLAG_OPEN_REPARSE_POINT)) return file_error(ERROR_INVALID_PARAMETER);
+    return open_descriptor(path, flags);
+}
+
+_Static_assert(_O_RDWR == 2 && _O_CREAT == 256 && EAGAIN == 11 &&
+               LOCKFILE_FAIL_IMMEDIATELY == 1 && LOCKFILE_EXCLUSIVE_LOCK == 2, "lock ABI");
+
+int scpp_windows_lock_open(const char *path, int flags, int mode)
+{
+    // Access checks and permissions come from the parent directory's security descriptor.
+    int allowed = _O_NOINHERIT | _O_CREAT | _O_RDWR | FILE_FLAG_OPEN_REPARSE_POINT;
+    if ((flags & ~allowed) || !(flags & _O_NOINHERIT) || mode != 438) return file_error(ERROR_INVALID_PARAMETER);
+    return open_descriptor(path, flags);
+}
+
+int scpp_windows_lock_apply(int fd, int operation)
+{
+    // The authored owner requests shared (1), exclusive (2), nonblocking (4) or unlock (8).
+    if (fd < 0 || (operation != 1 && operation != 2 && operation != 5 && operation != 6 && operation != 8))
+        return file_error(ERROR_INVALID_PARAMETER);
+    intptr_t raw = _get_osfhandle(fd);
+    if (raw == -1) return -1;
+    // Lock a single byte beyond ordinary file contents so access to data stays independent.
+    OVERLAPPED range = {0};
+    range.OffsetHigh = 0x7fffffff;
+    if (operation == 8) {
+        if (UnlockFileEx((HANDLE)raw, 0, 1, 0, &range)) return 0;
+        return file_error(GetLastError());
+    }
+    DWORD flags = operation & 2 ? LOCKFILE_EXCLUSIVE_LOCK : 0;
+    if (operation & 4) flags |= LOCKFILE_FAIL_IMMEDIATELY;
+    if (LockFileEx((HANDLE)raw, flags, 0, 1, 0, &range)) return 0;
+    DWORD error = GetLastError();
+    if ((operation & 4) && error == ERROR_LOCK_VIOLATION) return failure(EAGAIN, error);
+    return file_error(error);
 }
 
 static int64_t read_bytes(int fd, void *out, uint64_t count, OVERLAPPED *position)
