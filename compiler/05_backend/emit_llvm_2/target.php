@@ -598,13 +598,21 @@ final class Llvm2_Target
 		return $clock;
 	}
 
-	/** Match the verified Linux resource-usage record and the single observation call.
-	 * @return array{selector:int,record_size:int,record_alignment:int,peak_offset:int,peak_size:int,peak_signed:bool}
+	/** Match one qualified peak observation or the direct resource-usage record.
+	 * @return array{sample:string}|array{selector:int,record_size:int,record_alignment:int,peak_offset:int,peak_size:int,peak_signed:bool}
 	 */
 	public static function process_peak_rss(): array
 	{
 		$facts = self::facts();
 		$usage = $facts['process_peak_rss'] ?? null;
+		if (isset($usage['sample'])) {
+			$wide = Sdk_Target::service('wide', $facts);
+			if ($usage !== ($wide['process_peak_rss'] ?? null) || $usage !== ['sample'=>'process_peak_kib']
+				|| $facts['external'][$usage['sample']] !== ['scpp_apple_peak_kib', 'i64', []]) {
+				throw new \RuntimeException('Incompatible SDK peak RSS sample');
+			}
+			return $usage;
+		}
 		if ($usage !== [
 			'selector' => 0, 'record_size' => 144, 'record_alignment' => 8,
 			'peak_offset' => 32, 'peak_size' => 8, 'peak_signed' => true,
@@ -614,13 +622,21 @@ final class Llvm2_Target
 		return $usage;
 	}
 
-	/** Match the verified page query and fixed-format Linux stream observation.
-	 * @return array{page_size_selector:int,word_size:int,word_alignment:int}
+	/** Match the signed resident-page observation and its output word.
+	 * @return array{sample:string}|array{page_size_selector:int,word_size:int,word_alignment:int}
 	 */
 	public static function process_current_rss(): array
 	{
 		$facts = self::facts();
 		$layout = $facts['process_current_rss'] ?? null;
+		if (isset($layout['sample'])) {
+			$wide = Sdk_Target::service('wide', $facts);
+			if ($layout !== ($wide['process_current_rss'] ?? null) || $layout !== ['sample'=>'process_current_pages']
+				|| $facts['external'][$layout['sample']] !== ['scpp_apple_current_pages', 'i64', ['ptr']]) {
+				throw new \RuntimeException('Incompatible SDK current RSS sample');
+			}
+			return $layout;
+		}
 		$external = $facts['external'];
 		if ($layout !== ['page_size_selector' => 30, 'word_size' => 8, 'word_alignment' => 8]
 			|| ($external['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
@@ -633,16 +649,22 @@ final class Llvm2_Target
 	}
 
 	/**
-	 * Qualify the fixed Linux popen mode with the existing counted stdio readers.
+	 * Qualify the selected popen mode with the existing counted stdio readers.
 	 * @return array{target:string,mode:string,chunk_bytes:int,external:array<string,array{string,string,list<string>}>}
 	 */
 	public static function process_shell(): array
 	{
 		$target = self::facts();
-		$source = dirname(__DIR__, 2) . '/metadata/process_shell.json';
-		$facts = json_decode((string)@file_get_contents($source), true);
+		if (isset($target['process_shell'])) {
+			$facts = Sdk_Target::service('wide', $target)['process_shell'];
+			$mode = 'r';
+		} else {
+			$source = dirname(__DIR__, 2) . '/metadata/process_shell.json';
+			$facts = json_decode((string)@file_get_contents($source), true);
+			$mode = 're';
+		}
 		if ($facts !== [
-			'target'=>$target['triple'], 'mode'=>'re', 'chunk_bytes'=>8192,
+			'target'=>$target['triple'], 'mode'=>$mode, 'chunk_bytes'=>8192,
 			'external'=>[
 				'process_pipe_open'=>['popen', 'ptr', ['ptr', 'ptr']],
 				'process_pipe_close'=>['pclose', 'i32', ['ptr']],
