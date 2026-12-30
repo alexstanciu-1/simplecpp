@@ -46,7 +46,7 @@ def reject(stage, sdk, manifest, php):
     print('Rejected existing SDK and wrong WebView provider selection')
 
 
-def core(sdk, work, php):
+def core(work, launcher):
     app = work / 'core'
     app.mkdir()
     (app / 'module.json').write_text(json.dumps({'name': 'core', 'sources': ['main.phs'], 'general_api': True,
@@ -58,11 +58,27 @@ $read string = fs_get("sample.bin");
 if ($read !== $data || !fs_remove("sample.bin") || !fs_is_windows()) return 1;
 echo $read;''')
     for flags in ([], ['--release']):
-        exe = Path(os.fsdecode(run([*php, sdk / 'scpp', 'build', app, *flags], work)))
+        exe = Path(os.fsdecode(run([*launcher, 'build', app, *flags], work)))
         run([exe], work, b'symbol=A+B\0{"symbol":"A B"}')
         assert not (work / 'sample.bin').exists()
         assert not (exe.parent / 'libmariadb.dll').exists()
     print('Core JSON, query, binary filesystem and cleanup verified in both modes')
+
+
+def wide(sdk, work):
+    profile = work / 'browser profile'
+    os.environ['WEBVIEW2_USER_DATA_FOLDER'] = str(profile)
+    os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--disable-background-networking --no-first-run'
+    try:
+        subprocess.run([sys.executable, '-B', CASES / 'wide_selection/check.py', sdk, work / 'clients'], cwd=work, check=True, timeout=240)
+    finally:
+        for _ in range(50):
+            if not profile.exists():
+                break
+            try:
+                shutil.rmtree(profile)
+            except OSError:
+                time.sleep(.1)
 
 
 def check(stage, installed, manifest):
@@ -80,23 +96,11 @@ def check(stage, installed, manifest):
         assert receipt['profile'] == 'wide' and receipt['webview_provider'] == 'webview2'
         assert receipt['manifest_sha256'] == sha256(manifest.read_bytes()).hexdigest()
         assert receipt['inputs'] == json.loads(manifest.read_bytes())['inputs']
-        profile = work / 'browser profile'
-        os.environ['WEBVIEW2_USER_DATA_FOLDER'] = str(profile)
-        os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--disable-background-networking --no-first-run'
-        try:
-            subprocess.run([sys.executable, '-B', CASES / 'wide_selection/check.py', sdk, work / 'clients'], cwd=work, check=True, timeout=240)
-        finally:
-            for _ in range(50):
-                if not profile.exists():
-                    break
-                try:
-                    shutil.rmtree(profile)
-                except OSError:
-                    time.sleep(.1)
+        wide(sdk, work)
     else:
         assert receipt['profile'] == 'core' and receipt['webview_provider'] is None
         assert not receipt['inputs'] and receipt['manifest_sha256'] is None
-        core(sdk, work, php)
+        core(work, [*php, sdk / 'scpp'])
         print(run([sys.executable, '-B', CASES / 'platform/check_webview.py', sdk], work).decode())
 
 

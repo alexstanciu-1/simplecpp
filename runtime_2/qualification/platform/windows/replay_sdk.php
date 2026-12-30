@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 $option = $argv[2] ?? '';
+$pack = $argc === 4 && str_starts_with($argv[3], '--host-notices=')
+    && ($option === '--install-core' || str_starts_with($option, '--wide-input='));
 $known = in_array($option, ['--install-core', '--lexical', '--datetime', '--process', '--platform', '--ui'], true)
     || str_starts_with($option, '--wide-input=') || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=')
     || str_starts_with($option, '--mariadb-input=') || str_starts_with($option, '--fcgi-input=')
     || str_starts_with($option, '--webview2-input=');
-if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || !$known)) || !is_file($argv[1])) {
+if (PHP_OS_FAMILY !== 'Windows' || (!$pack && $argc !== 2 && ($argc !== 3 || !$known)) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
@@ -94,7 +96,11 @@ try {
         $params = $option === '--install-core' ? [] : [$option];
         invoke([...$php, "$sdk/install_windows.php", "$root/installed", ...$params]);
         echo "Native Windows SDK installed\n";
-        echo invoke(['python.exe', '-B', __DIR__ . '/installed.py', $sdk, "$root/installed", ...$params]);
+        if ($pack) {
+            echo invoke(['python.exe', '-B', __DIR__ . '/host_pack.py', "$root/installed", substr($argv[3], strlen('--host-notices='))]);
+        } else {
+            echo invoke(['python.exe', '-B', __DIR__ . '/installed.py', $sdk, "$root/installed", ...$params]);
+        }
         return;
     }
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);

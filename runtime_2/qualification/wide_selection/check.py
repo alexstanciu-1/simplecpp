@@ -53,7 +53,7 @@ def inspect(sdk, project, mode, modules):
         receipt = json.loads((generation / 'runtime-dlls.json').read_bytes())
         assert generation / (receipt['archive_sha256'] + '.a') in set(map(Path, manifest['link_inputs']))
         assert sha256((products[0].parent / 'libmariadb.dll').read_bytes()).hexdigest() == receipt['files'][0]['sha256']
-        headers = subprocess.check_output(['llvm-readobj', '--file-headers', '--coff-imports', products[0]], timeout=15)
+        headers = subprocess.check_output([os.environ.get('SCPP_TEST_READOBJ', 'llvm-readobj'), '--file-headers', '--coff-imports', products[0]], timeout=15)
         assert b'IMAGE_FILE_MACHINE_AMD64' in headers and b'Magic: 0x20B' in headers
         names = set(re.findall(rb'^  name: (\S+)', headers.lower(), re.M))
         assert {b'kernel32.dll', b'user32.dll'} <= names, names
@@ -86,6 +86,8 @@ def main():
     assert not (sdk / 'compiler/05_backend/emit_cpp').exists()
 
     launcher = ['php', '-n', sdk / 'scpp'] if os.name == 'nt' else [sdk / 'scpp']
+    if os.name == 'nt' and (sdk / 'scpp.cmd').is_file():
+        launcher = [sdk / 'scpp.cmd']
     for name, prefix, expected in (('original', '', b''), ('boxed', BOXED, BOXED_OUTPUT)):
         project = work / name
         project.mkdir()

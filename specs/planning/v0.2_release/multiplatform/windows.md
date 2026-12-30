@@ -1075,3 +1075,60 @@ unused import. The separate offline MariaDB replay covers actual DLL use.
 
 This exercises installed host tools on Windows 11. Windows 10 execution,
 self-contained build tools and redistribution approval remain separate.
+
+## Private Windows host pack
+
+The [offline packager](../../../../runtime_2/platform/windows/tools/bundle.py)
+takes an installed Core or Wide SDK, a directory of reviewed notices, and
+a fresh destination. It copies the compiler, published runtime, API generator,
+selector and installation receipt. Publisher scratch directories and third-party
+development trees stay outside the pack. It uses native Python 3.11 or newer
+on the packaging machine. A normal project needs neither Python nor PHP,
+Clang, LLD, llvm-ar or Ninja on the caller's PATH.
+
+The [input record](../../../../runtime_2/platform/windows/tools/inputs.json)
+pins the observed bytes of PHP 8.5.4 ZTS, LLVM 22.1.3, Ninja 1.13.2, the
+app-local VC143 runtime and their notices. The four upstream notice URLs
+identify the files to supply as `clang.txt`, `lld.txt`, `llvm.txt` and
+`ninja.txt`. PHP's license and redist readme come from the installed PHP
+directory. The VC files come from the locally installed x64 VC143 redist
+and the Visual Studio 2022 notices directory. The packager makes no network
+requests. The hashes identify this private trial and do not authenticate
+the vendor installers or authorize distribution.
+
+```powershell
+python runtime_2/platform/windows/tools/bundle.py "installed Wide" NOTICES "private Wide"
+& ".\private Wide\scpp.cmd" doctor
+```
+
+The [launcher](../../../../runtime_2/platform/windows/tools/launcher.php)
+uses the bundled PHP with `-n`. It checks the package manifest and recorded
+file hashes, including notices, before entering the developer command.
+Only the compiler searches the bundled tool directory. Child applications
+inherit the caller's PATH. The manifest records external x64 MSVC startup
+libraries, Windows SDK UCRT and UM libraries, and the per-provider imports.
+A configured LIB can supply those directories. In the tested default
+configuration, vswhere and the installed Windows Kits locate the libraries.
+WebView2 execution still needs the desktop browser runtime.
+
+For native replay from WSL, add the host notice directory to the installer
+checks. Each trial builds a new pack and removes it when verification ends.
+
+```bash
+bash runtime_2/qualification/platform/windows/replay_sdk.sh CORE --install-core --host-notices=NOTICES
+bash runtime_2/qualification/platform/windows/replay_sdk.sh WIDE --wide-input=INPUTS/wide.json --host-notices=NOTICES
+```
+
+On the 4c908687 base, native Windows 11 build 26300 passed relocated
+Core and Wide runs with System32 alone on PATH and no inherited LIB or
+INCLUDE. Doctor selected the bundled Clang. A new project's `run` saw
+exactly that caller PATH, `test` passed, and the executable ran after
+retiring the SDK. Core completed its binary filesystem, JSON and query
+checks. The original and boxed twelve-module clients matched in both
+profiles. The replay refused a missing notice source, a removed bundled
+Ninja even with another copy on PATH, and a removed LLVM license.
+
+The developer command still uses the installed platform libraries. This
+trial leaves Windows 10, a clean host, authentication of installer origins
+and the redistribution review open. All trial files stayed in private
+scratch storage.
