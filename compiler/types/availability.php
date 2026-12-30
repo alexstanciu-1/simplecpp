@@ -1276,9 +1276,7 @@ final class type_availability
 	public function bind_runtime_filesystem_access(array $handles): void
 	{
 		$text = type_string::instance();
-		$read = type_registry::specialize('result', $text);
-		$write = type_registry::specialize('result', type_int64::instance());
-		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null || $read === null || $write === null) {
+		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null) {
 			throw new \LogicException('Expected an unbound Runtime 2 filesystem publisher');
 		}
 		$word = type_int64::instance();
@@ -1310,8 +1308,9 @@ final class type_availability
 			$word, 'filesystem.scan_compare', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_scan_swap'] = new runtime_function('filesystem_scan_swap', [$names, $word, $word],
 			type_void::instance(), 'filesystem.scan_swap', '', reference_mask: 1, service_name: 'filesystem-scan-bridge');
-		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot', [$text, $word, $word],
-			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
+		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot',
+			[$text, $word, $word, $word, $word, $word], $text, 'filesystem.snapshot', '', reference_mask: 56,
+			const_reference_mask: 1, service_name: 'filesystem-snapshot');
 		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path',
 			[$text, $word, $word, $word], $text, 'filesystem.stage', '', reference_mask: 14,
 			const_reference_mask: 1, service_name: 'filesystem-stage');

@@ -6,44 +6,6 @@ namespace scpp\compiler;
 /** Native stdio integration for the trusted readonly text filesystem provider. */
 trait Llvm2_Filesystem
 {
-	/** Deliver only an ordinary text-result alternative to the local result slot. */
-	private function filesystem_text_call(lowered_runtime_call $step, string $id): string
-	{
-		$path = $step->arguments[0]->value;
-		$result = $step->result;
-		$service = match ($step->operation) {
-			'filesystem.snapshot' => 'filesystem-snapshot',
-		};
-		if ($result?->type !== 'result_string' || !$path instanceof scalar_place || $path->type !== 'string'
-			|| ($step->declaration[0] ?? null) !== $service) {
-			throw new \LogicException('Unqualified Runtime 2 filesystem text operation');
-		}
-		$input = 'ptr ' . self::operand($path);
-		if ($step->operation === 'filesystem.snapshot') {
-			if (count($step->arguments) !== 3) throw new \LogicException('Unqualified Runtime 2 filesystem snapshot arguments');
-			foreach (array_slice($step->arguments, 1) as $argument) {
-				if ($argument->kind !== 'int' || $argument->value instanceof scalar_place) {
-					throw new \LogicException('Unqualified Runtime 2 filesystem snapshot word');
-				}
-				$input .= ', i64 ' . self::operand($argument->value);
-			}
-		}
-		if (!isset($this->globals[$step->operation])) {
-			match ($step->operation) {
-				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
-			};
-		}
-		$type = $this->text_result_type();
-		$destination = self::operand($result);
-		$label = substr($id, 1);
-		$delivery = Llvm2_Return::text_result();
-		return "  $id.payload = getelementptr $type, ptr $destination, i32 0, i32 1\n"
-			. "  $id = call i64 @{$step->operation}(ptr $id.payload, $input)\n"
-			. $delivery->check($id)
-			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-			. $this->propagate($id) . "$label.ok:\n  store i64 $id, ptr $destination\n";
-	}
-
 	/** @return list<string> Writable diagnostic output operands. */
 	private static function filesystem_words(lowered_runtime_call $step, int $offset): array
 	{
@@ -472,29 +434,6 @@ validate:
 IR;
 	}
 
-	/** Allocate an ordinary filesystem error with an unspecified origin. */
-	private function filesystem_error_helper(): void
-	{
-		if (isset($this->globals['filesystem.error'])) return;
-		$this->root_error_ops();
-		$empty_text = $this->text_input('');
-		$alloc_failed = self::diagnostic('allocation_failed');
-		$status = self::pack_owner('%error.state', '%owner', false);
-		$this->globals['filesystem.error'] = <<<IR
-define internal i64 @filesystem.error(ptr %message) {
-entry:
-  %owner = call ptr @root.error.make(ptr %message, ptr $empty_text, i64 0)
-  %allocated = icmp ne ptr %owner, null
-  br i1 %allocated, label %failed, label %allocate.failed
-failed:
-$status  ret i64 %error.state
-allocate.failed:
-  ret i64 $alloc_failed
-}
-
-IR;
-	}
-
 	/** Read a provider's saved path failure before dropping any temporary. */
 	private function filesystem_path_failure(): string
 	{
@@ -544,26 +483,34 @@ IR;
 	private function filesystem_owned_text(lowered_runtime_call $step, string $id): string
 	{
 		$path = $step->arguments[0]->value;
-		[$service, $outputs] = match ($step->operation) {
-			'filesystem.realpath' => ['filesystem-realpath', 1],
-			'filesystem.stage' => ['filesystem-stage', 3],
-			'filesystem.read' => ['filesystem-read', 3],
+		[$service, $inputs, $outputs] = match ($step->operation) {
+			'filesystem.realpath' => ['filesystem-realpath', 0, 1],
+			'filesystem.stage' => ['filesystem-stage', 0, 3],
+			'filesystem.snapshot' => ['filesystem-snapshot', 2, 3],
+			'filesystem.read' => ['filesystem-read', 0, 3],
 		};
-		if (($step->declaration[0] ?? null) !== $service || count($step->arguments) !== 1 + $outputs
+		if (($step->declaration[0] ?? null) !== $service || count($step->arguments) !== 1 + $inputs + $outputs
 			|| !$path instanceof scalar_place || $path->type !== 'string' || $step->result?->type !== 'string') {
 			throw new \LogicException('Unqualified Runtime 2 path operation');
 		}
-		$args = [self::operand($step->result), self::operand($path)];
-		array_push($args, ...self::filesystem_words($step, 1));
+		$args = ['ptr ' . self::operand($step->result), 'ptr ' . self::operand($path)];
+		foreach (array_slice($step->arguments, 1, $inputs) as $argument) {
+			if ($argument->kind !== 'int' || $argument->value instanceof scalar_place) {
+				throw new \LogicException('Expected a filesystem input word');
+			}
+			$args[] = 'i64 ' . self::operand($argument->value);
+		}
+		foreach (self::filesystem_words($step, 1 + $inputs) as $word) $args[] = 'ptr ' . $word;
 		if (!isset($this->globals[$step->operation])) {
 			match ($step->operation) {
 				'filesystem.realpath' => $this->filesystem_realpath_helper(),
 				'filesystem.stage' => $this->filesystem_stage_helper(),
+				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
 				'filesystem.read' => $this->filesystem_read_helper(),
 			};
 		}
 		$label = substr($id, 1);
-		return "  $id = call i64 @{$step->operation}(ptr " . implode(', ptr ', $args) . ")\n  $id.failed = icmp ne i64 $id, 0\n"
+		return "  $id = call i64 @{$step->operation}(" . implode(', ', $args) . ")\n  $id.failed = icmp ne i64 $id, 0\n"
 			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. $this->propagate($id) . "$label.ok:\n";
 	}

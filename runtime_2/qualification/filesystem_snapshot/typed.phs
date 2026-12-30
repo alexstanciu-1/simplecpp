@@ -1,0 +1,18 @@
+$args = cli_arguments();
+$path = $args[1];
+if (count($args) > 4) { $path .= "\0ignored"; }
+$prior = "prior";
+take($prior, $error, $ok) = fs_read_snapshot($path, (int)$args[2], (int)$args[3]);
+if ($ok || $prior !== "prior") { return 1; }
+if ($error->get_file() !== "" || $error->get_line() !== 0) { return 2; }
+try { throw $error; }
+catch (SystemException $failure) {
+    if ($failure->domain !== SystemErrorDomain::Posix) { return 3; }
+    echo $failure->get_message(), "|", $failure->native_code, "|";
+    if ($failure->status === SystemStatus::NotFound) { echo "missing"; }
+    else if ($failure->status === SystemStatus::PermissionDenied) { echo "denied"; }
+    else if ($failure->status === SystemStatus::IoError) { echo "io"; }
+    else if ($failure->status === SystemStatus::Other) { echo "other"; }
+    else { return 4; }
+}
+catch (Exception $failure) { echo $failure->get_message(), "|ordinary"; }

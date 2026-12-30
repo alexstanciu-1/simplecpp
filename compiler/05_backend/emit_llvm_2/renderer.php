@@ -1036,11 +1036,8 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['datetime.utc_calendar', 'datetime.local_calendar'], true)) {
 			return $this->datetime_calendar($step, $id);
 		}
-		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.realpath', 'filesystem.stage', 'filesystem.read'], true)) {
+		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.realpath', 'filesystem.stage', 'filesystem.read', 'filesystem.snapshot'], true)) {
 			return $this->filesystem_owned_text($step, $id);
-		}
-		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.snapshot') {
-			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::IO_UNIX) {
 			return $this->io_unix($step, $id);
