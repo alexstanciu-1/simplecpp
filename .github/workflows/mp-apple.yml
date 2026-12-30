@@ -53,7 +53,8 @@ jobs:
           xcrun simctl list devices available
           udid=$(xcrun simctl list devices available --json | jq -er '
             [.devices | to_entries[] | select(.key | contains(".iOS-18-")) |
-             .value[] | select(.isAvailable and (.name | startswith("iPhone")))] | first.udid')
+             .value[] | select(.isAvailable and (.name | startswith("iPhone")))] |
+             sort_by(.name != "iPhone SE (3rd generation)") | first.udid')
           bash "$mobile/iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$RUNNER_TEMP/ios-smoke" "$udid"
       - uses: actions/upload-artifact@v4
         if: always()

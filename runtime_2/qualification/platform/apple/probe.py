@@ -5,6 +5,7 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
 
 
 def run(*command):
@@ -42,6 +43,18 @@ def probe(sdk, triple, platform_id, floor, output):
     (output / (sdk + ".json")).write_text(data + "\n")
 
 
+def filesystem(output):
+    binary = output / 'filesystem'
+    run('xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
+        '-Wall', '-Wextra', '-Werror', Path(__file__).with_name('filesystem.c'), '-o', binary)
+    with tempfile.TemporaryDirectory(dir=output) as directory:
+        result = subprocess.check_output([binary], cwd=directory, text=True, timeout=15)
+        if list(Path(directory).iterdir()):
+            raise SystemExit('Filesystem probe left a directory entry')
+    print(result, flush=True)
+    (output / 'filesystem.json').write_text(result)
+
+
 def audit_providers(output):
     """Report unmodified Linux probe compatibility without claiming provider support."""
     root = Path(__file__).resolve().parents[3]
@@ -68,3 +81,4 @@ if __name__ == "__main__":
     probe("iphoneos", "arm64-apple-ios18.0.0", "IOS", "18.0", output)
     probe("iphonesimulator", "arm64-apple-ios18.0.0-simulator", "IOSSIMULATOR", "18.0", output)
     audit_providers(output)
+    filesystem(output)
