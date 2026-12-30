@@ -35,6 +35,14 @@ try {
         }
         'PASS borrowed binary stdin/out/err, 15 modes, sparse offsets, EOF, aliases and cleanup'
     }
+    $endpoint = "$windows\unix_endpoint.c"
+    Invoke-Checked clang @flags -Wno-unused-command-line-argument -O1 -fvisibility=hidden -S -emit-llvm $endpoint -o endpoint.ll
+    foreach ($source in $endpoint, 'endpoint.ll') {
+        Invoke-Checked clang @flags "$PSScriptRoot\unix_check.c" $source -lws2_32 -ladvapi32 -o endpoint.exe
+        Invoke-Checked .\endpoint.exe
+    }
+    Invoke-Checked clang @flags "-I$windows" "$PSScriptRoot\unix_failure.c" -lws2_32 -ladvapi32 -o unix-failure.exe
+    Invoke-Checked .\unix-failure.exe
 } finally {
     Pop-Location
     Remove-Item -LiteralPath $root -Recurse -Force
