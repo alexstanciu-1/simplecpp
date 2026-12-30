@@ -30,7 +30,8 @@ jobs:
           persist-credentials: false
       - name: Install producer tools
         run: |
-          sudo add-apt-repository --yes ppa:ondrej/php
+          sudo sed -i -E 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo add-apt-repository --yes --enable-source ppa:ondrej/php
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends --reinstall php8.5-cli php8.5-common clang-18 llvm-18 lld-18 \
             libclang-cpp18 libllvm18 libc6-dev libgcc-13-dev ninja-build rsync jq strace qemu-user-static
@@ -48,6 +49,8 @@ jobs:
         run: |
           jq -e '(.review.unindexed_packages == []) and
             (all(.packages[]; .apt_index.sha256 | test("^[a-f0-9]{64}$")))' "$RUNNER_TEMP/host/evidence/manifest.json"
+      - name: Match package source versions and archive members
+        run: bash runtime_2/qualification/platform/linux/tool-sources.sh "$RUNNER_TEMP/host/Relocated tools" "$RUNNER_TEMP/host/evidence"
       - name: Retain text evidence only
         if: always()
         uses: actions/upload-artifact@v4
@@ -55,6 +58,8 @@ jobs:
           name: host-tools-${{ matrix.runner }}-${{ matrix.profile }}
           path: |
             ${{ runner.temp }}/host/evidence/manifest.json
+            ${{ runner.temp }}/host/evidence/source-inventory.json
+            ${{ runner.temp }}/host/evidence/source-receipt.json
             ${{ runner.temp }}/host/evidence/SHA256SUMS
             ${{ runner.temp }}/host/evidence/tool-checksums.txt
             ${{ runner.temp }}/host/evidence/packages.txt
