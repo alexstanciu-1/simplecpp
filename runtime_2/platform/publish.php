@@ -33,21 +33,23 @@ if ($descriptor['object']['format'] !== 'elf') {
     $facts['external'] = array_intersect_key($source['external'], array_flip([
         'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
     ]));
-    if (isset($descriptor['services']['core'])) {
-        $binding = $descriptor['services']['core'];
+    foreach (['core', 'wide'] as $group) {
+        $binding = $descriptor['services'][$group] ?? null;
+        if ($binding === null) continue;
         $file = $binding['catalog'];
         $directory = $argv[1] . '/runtime_2/platform';
-        if (!preg_match('~^[a-z0-9_]+/core\.json$~D', $file)
-            || !mkdir(dirname("$directory/$file"), 0755, true) || !copy(__DIR__ . "/$file", "$directory/$file")
+        if (!preg_match('~^[a-z0-9_]+/(core|wide)\.json$~D', $file) || basename($file) !== "$group.json"
+            || (!is_dir(dirname("$directory/$file")) && !mkdir(dirname("$directory/$file"), 0755, true))
+            || !copy(__DIR__ . "/$file", "$directory/$file")
             || hash_file('sha256', "$directory/$file") !== $binding['sha256']) {
-            throw new RuntimeException('Cannot stage the Core service catalog');
+            throw new RuntimeException('Cannot stage the SDK service catalog');
         }
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
-        $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing Core service profile');
+        $core = $catalog['targets'][$descriptor['triple']] ?? throw new RuntimeException('Missing SDK service profile');
         $facts['external'] = array_replace($facts['external'], $core['external']);
         $facts['services'] = array_values(array_unique(array_merge($facts['services'], $core['services'])));
-        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock']));
-        Sdk_Target::service('core', $facts);
+        $facts += array_intersect_key($core, array_flip(['worker_host', 'worker_startup_status', 'datetime_clock', 'datetime_utc']));
+        Sdk_Target::service($group, $facts);
     }
     if ($descriptor['object']['format'] === 'macho') {
         $file = 'apple/filesystem.json';
@@ -89,9 +91,12 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['odr_comdat'] = true;
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
-        array_push($facts['services'], 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        array_push($facts['services'], 'filesystem-mutation', 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
         foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
             $facts['external'][$binding] = $source['external'][$binding];
+        }
+        foreach ($descriptor['services']['filesystem']['mutations'] as $name => $binding) {
+            $facts['external']["filesystem_$name"] = $binding;
         }
         $facts['external']['filesystem_open'] = $descriptor['services']['filesystem']['open'];
         $facts['external']['filesystem_status'] = $descriptor['services']['filesystem']['status'];
@@ -100,7 +105,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
         $facts['filesystem_status'] = $catalog['targets'][$descriptor['triple']]['filesystem_status'];
         Sdk_Target::service('filesystem', $facts);
-        foreach (['output', 'stamp', 'file', 'clock', 'workers'] as $name) {
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

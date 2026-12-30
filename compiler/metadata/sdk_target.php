@@ -6,6 +6,17 @@ namespace scpp\compiler;
 /** Select the installed SDK's physical facts independently of the current application. */
 final class Sdk_Target
 {
+	private static ?string $sysroot = null;
+
+	/** The trusted SDK launcher may relocate the descriptor's absolute target paths once. */
+	public static function select_sysroot(string $root): void
+	{
+		if (self::$sysroot !== null || self::native() || !self::buildable() || !is_dir($root) || realpath($root) !== $root) {
+			throw new \RuntimeException('Expected a fresh installed cross sysroot');
+		}
+		self::$sysroot = $root;
+	}
+
 	/** @return array<string,mixed> */
 	public static function descriptor(): array
 	{
@@ -38,15 +49,28 @@ final class Sdk_Target
 		if (isset($filesystem['status']) || isset($filesystem['open'])) {
 			$status = $filesystem['status'] ?? null;
 			$open = $filesystem['open'] ?? null;
-			if (($filesystem['exports'] ?? null) !== [
-				'fs_basename', 'fs_dirname', 'fs_is_windows', 'fs_get', 'file_get_contents', 'fs_put', 'file_put_contents',
-				'fs_exists', 'fs_is_file', 'fs_is_dir', 'fs_is_link', 'fs_size', 'fs_mtime', 'filesize', 'filemtime', 'fs_file_stamp',
-			]
+			$exports = $filesystem['exports'] ?? null;
+			if (!is_array($exports) || !array_is_list($exports) || !array_all($exports, self::identifier(...))
+				|| count(array_unique($exports)) !== count($exports)
+				|| array_diff(['fs_basename', 'fs_dirname', 'fs_get', 'fs_put', 'fs_file_stamp'], $exports)
 				|| !is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
 				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($status)
 				|| !is_string($status[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_status$/D', $status[0])
 				|| $status !== [$status[0], 'i32', ['ptr', 'i64', 'i32', 'ptr', 'ptr', 'ptr']]) {
 				throw new \RuntimeException('Invalid SDK filesystem status binding');
+			}
+			$mutations = $filesystem['mutations'] ?? [];
+			if (!is_array($mutations)) throw new \RuntimeException('Expected SDK filesystem mutation roles');
+			foreach ($mutations as $name => $binding) {
+				$inputs = match ($name) {
+					'mkdir', 'rmdir', 'remove', 'unlink', 'touch' => ['ptr'],
+					'rename', 'copy' => ['ptr', 'ptr'],
+					default => throw new \RuntimeException('Unknown SDK filesystem mutation'),
+				};
+				if (!is_string($binding[0] ?? null) || !preg_match("/^scpp_[a-z0-9_]+_$name$/D", $binding[0])
+					|| $binding !== [$binding[0], 'i32', $inputs]) {
+					throw new \RuntimeException("Invalid SDK filesystem mutation binding for $name");
+				}
 			}
 		}
 		return $descriptor = $row;
@@ -106,18 +130,19 @@ final class Sdk_Target
 			throw new \RuntimeException("Unsupported SDK service target for $name");
 		}
 		if ($name === 'json_locale') $row = ['json_locale'=>$row];
-		if ($name === 'core') {
-			if (($row['workers'] ?? null) !== self::descriptor()['workers'] || !is_array($row['external'] ?? null)
+		if ($name === 'core' || $name === 'wide') {
+			if (($name === 'core' && ($row['workers'] ?? null) !== self::descriptor()['workers'])
+				|| !is_array($row['external'] ?? null)
 				|| !is_array($row['services'] ?? null) || array_diff($row['services'], $facts['services'] ?? [])) {
-				throw new \RuntimeException('Incompatible SDK Core selection');
+				throw new \RuntimeException('Incompatible SDK service selection');
 			}
 			foreach ($row['external'] as $role => $binding) {
 				if (($facts['external'][$role] ?? null) !== $binding || !self::identifier($binding[0] ?? null)) {
-					throw new \RuntimeException("Incompatible SDK Core binding for $role");
+					throw new \RuntimeException("Incompatible SDK service binding for $role");
 				}
 			}
 			unset($row['services'], $row['workers'], $row['external']);
-			if (!isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
+			if ($name === 'core' && !isset($row['worker_host'], $row['worker_startup_status'], $row['datetime_clock'])) {
 				throw new \RuntimeException('Incomplete SDK Core layout');
 			}
 		}
@@ -172,7 +197,17 @@ final class Sdk_Target
 		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');
 		$cross = $target['cross'];
 		foreach (['sysroot', 'gcc_toolchain', 'headers'] as $name) {
-			if (!is_string($cross[$name] ?? null) || !str_starts_with($cross[$name], '/') || !is_dir($cross[$name])) {
+			if (!$headers && $name === 'headers') continue;
+			$path = $cross[$name] ?? null;
+			if (!is_string($path) || !str_starts_with($path, '/')) {
+				throw new \RuntimeException("Invalid SDK cross toolchain directory for $name");
+			}
+			if (self::$sysroot !== null) {
+				$path = self::$sysroot . rtrim($path, '/');
+				if (realpath($path) !== $path) throw new \RuntimeException("Invalid packaged toolchain directory for $name");
+			}
+			$cross[$name] = $path;
+			if (!is_dir($path)) {
 				throw new \RuntimeException("Missing SDK cross toolchain directory for $name");
 			}
 		}

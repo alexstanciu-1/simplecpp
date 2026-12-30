@@ -344,7 +344,14 @@ IR;
 			$arguments[] = 'ptr ' . self::operand($path);
 		}
 		if (!isset($this->globals[$step->operation])) {
-			if ($step->operation === 'filesystem.touch') $this->filesystem_touch_helper();
+			$name = substr($step->operation, strlen('filesystem.'));
+			$direct = Sdk_Target::descriptor()['services']['filesystem']['mutations'][$name] ?? null;
+			if ($direct !== null) {
+				if ((Llvm2_Target::facts()['external']["filesystem_$name"] ?? null) !== $direct) {
+					throw new \RuntimeException("Mismatched filesystem mutation binding for $name");
+				}
+				$this->filesystem_mutation_helper($step->operation, "filesystem_$name", $two_paths, true);
+			} elseif ($step->operation === 'filesystem.touch') $this->filesystem_touch_helper();
 			elseif ($step->operation === 'filesystem.copy') $this->filesystem_copy_helper();
 			else $this->filesystem_mutation_helper($step->operation, $target, $two_paths);
 		}
@@ -355,7 +362,7 @@ IR;
 	}
 
 	/** Validate the borrowed bytes of every pathname before calling libc. */
-	private function filesystem_mutation_helper(string $operation, string $target, bool $rename): void
+	private function filesystem_mutation_helper(string $operation, string $target, bool $two_paths, bool $paths_only = false): void
 	{
 		$this->filesystem_path_helper();
 		$host = $this->external($target);
@@ -363,7 +370,7 @@ IR;
 		$arguments = 'ptr %first';
 		$validation = '';
 		$valid = '%first.valid';
-		if ($rename) {
+		if ($two_paths) {
 			$parameters .= ', ptr %second.owner';
 			$arguments .= ', ptr %second';
 			$validation = <<<IR
@@ -373,7 +380,7 @@ IR;
 
 IR;
 			$valid = '%paths.valid';
-		} elseif ($operation === 'filesystem.mkdir') {
+		} elseif (!$paths_only && $operation === 'filesystem.mkdir') {
 			$mode_type = Llvm2_Target::filesystem_status()['mode_bytes'] === 2 ? 'i16 zeroext' : 'i32';
 			$arguments .= ", $mode_type " . Llvm2_Target::filesystem_mkdir_mode();
 		}

@@ -19,15 +19,16 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        profile: [core, wide]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 269caead5efdbfb275ddfc49d1ad002018f7aaac
+          ref: 80772290bb6a7676ccb3d94651485306b5ddb7e7
           path: publisher
           persist-credentials: false
       - name: Install producer tools
@@ -35,13 +36,19 @@ jobs:
           sudo add-apt-repository --yes ppa:ondrej/php
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends --reinstall php8.5-cli php8.5-common clang-18 llvm-18 lld-18 ninja-build rsync
+      - name: Install Wide producer libraries
+        if: matrix.profile == 'wide'
+        run: |
+          sudo apt-get install -y --no-install-recommends jq pkg-config \
+            libcurl4-openssl-dev libmariadb-dev libpcre2-dev libfcgi-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev
       - name: Build locally and replay inside a fresh offline Ubuntu image
-        run: bash runtime_2/qualification/platform/linux/tool-prepare.sh publisher "$RUNNER_TEMP/host"
+        run: bash runtime_2/qualification/platform/linux/tool-prepare.sh publisher "$RUNNER_TEMP/host" "${{ matrix.profile }}"
       - name: Retain text evidence only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: host-tools-${{ matrix.runner }}
+          name: host-tools-${{ matrix.runner }}-${{ matrix.profile }}
           path: |
             ${{ runner.temp }}/host/evidence/manifest.json
             ${{ runner.temp }}/host/evidence/SHA256SUMS

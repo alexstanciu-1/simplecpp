@@ -18,7 +18,13 @@
   "cpu": "apple-m1",
   "json_locale": {"numeric_mask": 16, "free_result": "i32"},
   "workers": {"spin_hint": "arm-yield", "mutex_bytes": 64},
+  "stdio": {"stdin": "__stdinp", "stdout": "__stdoutp", "stderr": "__stderrp"},
   "services": {
+    "wide": {
+      "catalog": "apple/wide.json",
+      "sha256": "342b457bc8359aeedff949c52ec2816f2796af4ee33fa5d55a348c6e782a3cae",
+      "supplemental": []
+    },
     "filesystem": {
       "catalog": "apple/filesystem.json",
       "sha256": "862207240b9e8205ec906650f0296e80c0451f2d4fd834776940ea409581af43",
