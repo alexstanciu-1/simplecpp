@@ -105,3 +105,48 @@ Keep these toolchain-specific inputs distinct when qualifying IR.
 | timespec size and CLOCK_MONOTONIC | 16, 6 |
 | O_CREAT, O_EXCL, O_NOFOLLOW, AT_FDCWD | 512, 2048, 256, -2 |
 | EAGAIN, ENOTSUP | 35, 45 |
+
+## Native authored replay
+
+[Run 52742462807](https://github.com/alexstanciu-1/simplecpp/actions/runs/52742462807)
+at `5d8b03c171597fffbfb1c9cdc22a46b8358356cf` included shared target
+pin `1630a3e`. The private macOS archive linked into an AppKit process.
+A real WKWebView attached to the window and detached again. The authored
+reports matched NeedsHost → Available → NeedsHost with text, vector,
+checked failure, retry and exactly one cleanup each. One script message
+arrived on the main thread from the view's local main frame. This measures
+attachment and one-way delivery. Full UI event ordering, navigation, reply
+invalidation and installed Core and Wide profiles remain open.
+
+The [filesystem probe](../../../../runtime_2/qualification/platform/apple/filesystem.c)
+passed on the macOS runner. It reserved an empty file, checked exclusive
+creation, rejected a final symlink, observed contention through a hard link
+and acquired the lock after release. A descriptor retained the four original
+bytes across replacement and unlink, including a zero and a byte above 127.
+The working directory was empty on return. The probe exercises native calls
+directly. Authored lock flags, error conversion, checked snapshot validation,
+case and Unicode behavior and cleanup under injected failures remain open.
+
+[Successful receipts](https://github.com/alexstanciu-1/simplecpp/actions/runs/52742462807/artifacts/18237092219)
+record macOS 15.8.3 ARM64, PHP 8.5.14, Homebrew LLVM 18.1.8 and Xcode
+16.4 with Apple Clang 17.0.0. The unsigned device app linked against the
+iPhoneOS 18.5 SDK with IOS 18.0 in LC_BUILD_VERSION. The signed Simulator
+app ran on an iPhone SE (third generation) with iOS 18.5 and passed all
+three observations and cleanup checks. Both archives rejected the opposite
+platform. The run did not exercise an iOS 18.0 runtime or a physical phone.
+
+The native and Linux cross-build archive SHA-256 values matched for all
+three targets. These hashes cover the private fixture only.
+
+| Target | SHA-256 |
+| --- | --- |
+| macos-arm64 | `df7adac16091dad4b07b0d48708c8cb60dd13dac99070ae5c0a404f2aa41b6f5` |
+| ios-arm64-device | `41ae6fca8778d13e3cd9a6f190b2e1eadcc498efd62d770cd968ea8626cfd13d` |
+| ios-arm64-simulator | `8303b43e22b91f3104279f5d41121c896e13d6ab224779341dd85e9ee8e7d3a6` |
+
+The native audit compiled five of 23 unmodified C sources with the selected
+SDK headers and warnings as errors. These were io/abi.c, process/shell_abi.c
+and all three curl sources. The remaining diagnostics include missing
+third-party headers as well as incompatible declarations and constants.
+Darwin lock contention yielded 35, compared with 11 in the local Linux
+control. The authored lock path currently branches on 11.
