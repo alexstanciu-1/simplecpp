@@ -35,6 +35,7 @@ sdk="$work/moved workspace/sdk"
 (cd "$sdk" && /usr/bin/shasum -a 256 -c SHA256SUMS > "$work/verified.log")
 # Exercise the installed source-service rollback on a separate writable tree.
 env -i PATH=/usr/bin:/bin HOME="$work/home" "$python" -B "$checks/platform/check_observation.py" "$work/sdk"
+env -i PATH=/usr/bin:/bin HOME="$work/home" "$python" -B "$checks/platform/check_system_error.py" "$work/sdk"
 env -i PATH=/usr/bin:/bin HOME="$work/home" "$python" -B "$tools/runtime_test.py" "$work/sdk" "$checks/wide_selection" "$work/closure"
 chmod -R a-w "$sdk"
 env -i PATH= HOME="$work/home" "$sdk/scpp" targets | tee targets.txt

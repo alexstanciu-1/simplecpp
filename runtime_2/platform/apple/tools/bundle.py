@@ -79,9 +79,10 @@ class Package:
                     record['notices'].append(str(relative))
         if not record['notices'] and formula == 'sqlite':
             # SQLite publishes its dedication in the installed public header.
-            notice = (keg / 'include/sqlite3.h').read_bytes().split(b'*/', 1)[0]
-            if notice.startswith(b'/*') and b'public domain' in notice.lower() and len(notice) < 4096:
-                (dest / 'sqlite3-header.txt').write_bytes(notice + b'*/\n')
+            with (keg / 'include/sqlite3.h').open('rb') as header:
+                notice = header.read(4096).lstrip().split(b'*/', 1)[0].split(b'********', 1)[0]
+            if notice.startswith(b'/*') and b'disclaims copyright to this source code' in notice.lower():
+                (dest / 'sqlite3-header.txt').write_bytes(notice.rstrip() + b'\n*/\n')
                 record['notices'].append('sqlite3-header.txt')
                 record['notice_source'] = 'include/sqlite3.h'
         if not record['notices'] and key == 'tidy-html5/5.8.0' and os.environ.get('SCPP_TIDY_NOTICE'):
