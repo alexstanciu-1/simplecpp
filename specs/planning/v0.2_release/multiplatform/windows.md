@@ -436,3 +436,31 @@ only System32 on PATH. It passed on Windows 11 build 26300 with the joined
 4a09fd0 stage rejected a Windows archive path during LLVM input validation.
 The same cases passed on Linux with the Windows sources selected explicitly.
 This isolates the authored behavior from public filesystem module selection.
+
+## Windows filesystem predicates and measurements
+
+The [status adapter](../../../../runtime_2/platform/windows/stamp.c) exports
+`scpp_windows_file_status` as `i32(ptr,i64,i32,ptr,ptr,ptr)`. Pass the
+UTF-8 span, no-follow flag and three disjoint writable slots for i32 kind,
+i64 whole Unix seconds and i64 byte size. Zero means success. On failure
+the Win32 code survives cleanup and all three outputs remain unchanged.
+The existing stamp ABI delegates to the following lookup.
+
+Use flag zero for target predicates and measurements. A successful lookup
+means the target exists. Kind 1 denotes a regular file, 2 a directory,
+3 a symbolic link and 0 another kind. The caller accepts size only for
+kind 1 and accepts mtime for any successful target. Use flag one for
+`is_link`. Only the final component opens as a reparse point. One handle
+provides both metadata fields and, for an inspected reparse point, the
+tag that distinguishes symbolic links from junctions.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/status_check.c)
+runs under probe.ps1 with the same SCPP_PROBE_STAMP_OBJECT override.
+Native Clang 22 and WSL Clang 18 objects passed on Windows 11 build 26300.
+Both observed a hard-linked regular file, pre-epoch mtime, a directory,
+and a live junction with an accessible child. After target removal the
+junction retained directory kind on entry inspection and following failed
+with ERROR_FILE_NOT_FOUND. Invalid paths, unsupported metadata on NUL
+and invalid output slots preserved prior values. Handle counts remained
+stable. CreateSymbolicLinkW reported ERROR_PRIVILEGE_NOT_HELD. File,
+directory and dangling symbolic-link cases remain conditional and unverified.
