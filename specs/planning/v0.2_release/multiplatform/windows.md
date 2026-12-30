@@ -238,3 +238,30 @@ This covers the tested static C startup and monolithic LLVM binaries.
 Both tools imported only system DLLs on this installation. Other startup
 models, LLVM builds relying on separately loaded compiler DLLs, large
 COFF BigObj files and the installed SDK build flow require further checks.
+
+## Windows publication without symlink privileges
+
+Run `php -n runtime_2/qualification/platform/windows/host_publication.php`
+with native LLVM tools and Ninja. The Windows 11 run used a fresh scratch
+project. The private llvm-current file selects an immutable directory
+under llvm-generations. The developer command copies program.exe to a
+staged sibling of the public output and replaces it on success. A private
+receipt records the output digest. Library copies publish the selected
+interface and its hashed archives before switching module.json.
+
+The first executable returned 17. An incomplete generation did not move
+the pointer. Replacement of the public executable failed while the old
+image was running, preserved status 17 and succeeded with status 29 after
+the process exited. Replaying a superseded generation was rejected.
+Rebuilding restored a deleted public copy. A user-modified file survived
+both a refused replacement and cleanup. An unrelated library file survived
+cleanup. This fixture exercises the host helpers with real compiled images.
+Full developer-command integration requires the shared dispatch hooks.
+
+Ninja with only LLVM, Ninja and System32 in PATH failed the POSIX archive
+rule at CreateProcess. Direct llvm-ar invocation succeeded. Windows PHP
+escapeshellarg replaced literal percent, exclamation and embedded quote
+characters with spaces. Quoting arguments for the Windows C runtime and
+escaping Ninja dollars preserved all fixture arguments including empty
+strings, trailing backslashes and quotes. Archive callers must ensure stale
+members cannot survive an input-set change.
