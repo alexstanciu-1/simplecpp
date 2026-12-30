@@ -10,6 +10,7 @@ import tempfile
 from bundle import digest, package, target_identity
 from inventory import archive_index, check_installed
 from target_package import compiler_identity
+from notices import inventory
 
 
 def service_inputs(destination, manifest):
@@ -39,10 +40,13 @@ def service_inputs(destination, manifest):
         check_installed(name, [source])
         shutil.copyfile(source, target_lib / soname)
         notice = (Path("/usr/share/doc") / name / "copyright").resolve(strict=True)
-        check_installed(package(notice)["name"], [notice])
+        notice_owner = package(notice)
+        check_installed(notice_owner["name"], [notice])
         copied = destination / "notices" / f"{name}.copyright"
         shutil.copyfile(notice, copied)
-        packages[name] = dict(owner, notice={"path": str(copied.relative_to(destination)), "sha256": digest(copied)})
+        packages[name] = dict(owner, roles=["cross-link"], notice={
+            "path": str(copied.relative_to(destination)), "sha256": digest(copied),
+            "owner": notice_owner["name"], "version": notice_owner["version"]})
         print(f"ARM64 link input {soname} from {name} {owner['version']} {digest(source)}")
     indexed = archive_index(packages)
     for name, row in packages.items():
@@ -73,6 +77,7 @@ def assemble(core, wide, out):
                    application_libraries={name: row for name, row in manifest["application_libraries"].items()
                                           if name != "libm.so.6"})
     receipt["review"]["unindexed_packages"] += sorted(name for name, item in services.items() if not item["apt_index"])
+    inventory(out, out, receipt, True, install=True)
     receipt["files"] = {str(path.relative_to(out)): digest(path) for path in sorted(out.rglob("*")) if path.is_file()}
     (out / "target.json").write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
 

@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import shutil
 
+from notices import inventory
+
 
 def compiler_identity(sdk, digest):
     compiler = sdk / "compiler"
@@ -36,10 +38,7 @@ def detach(sdk, root, data, digest):
         receipt["packages"][package] = details
         name = f"{package}.copyright"
         (root / "notices" / name).rename(notices / name)
-        del data["notice_checksums"][name]
-    for path in (root / "notices").iterdir():
-        if path.suffix != ".copyright":
-            shutil.copyfile(path, notices / path.name)
+    inventory(target, target, receipt, False, install=True)
     for document in (data, receipt):
         document["review"] = dict(data["review"], unindexed_packages=sorted(
             name for name, row in document["packages"].items() if row["apt_index"] is None))
