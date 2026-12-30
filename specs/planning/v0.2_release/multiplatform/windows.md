@@ -188,3 +188,25 @@ relative. Windows cross-drive, cross-share and cross-server displacement
 were rejected. No UNC network operation ran. Device namespace output
 directories remain outside the compiler publisher. The incompatible
 target facts diagnostic remained at this checkpoint.
+
+## PHP compiler child processes
+
+Run `php -n runtime_2/qualification/platform/windows/host_process.php --clang`
+from a checkout on each host. The focused run passed on Linux and on the
+same Windows 11 host. Native PHP found Clang under Program Files, compiled
+C input into a spaced filename in a spaced working directory and captured
+an intentional compile error. The harness also checked quoted PATH entries,
+PATHEXT selection of native binaries, absolute executable spellings, exact
+argument boundaries and Unicode, empty and binary stdin, separate large
+stdout and stderr, and exit status 37.
+
+Windows PHP rejected nonblocking mode on anonymous pipes. The host now
+uses selectable socket descriptors for the Windows provider channel. A
+persistent worker echoed a 1.5 MiB payload while sending an additional
+1 MiB before consuming that payload. Reuse, timeout, repeated close and
+worker EOF passed. PHP's null descriptor supplied closed input even when
+the parent ran from a WSL UNC directory where opening NUL failed.
+
+These tests exercise the compiler's PHP process boundary. They do not
+qualify the Runtime 2 process module, a native Ninja build graph, shell
+commands or batch scripts.
