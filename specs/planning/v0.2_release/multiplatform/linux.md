@@ -346,3 +346,36 @@ with networking disabled. The [compiler smoke](https://github.com/alexstanciu-1/
 passed at the same revision. The proof covers three Wide services. Desktop
 execution has separate native qualification. No SDK, application or shared
 library was uploaded.
+
+## WSL2 Core archive replay
+
+The x86-64 producer used joined source
+`6e589b97cfc3d100b423eb2a8fc610f6a13bf5f6`. Ubuntu 24.04.3 LTS on kernel
+`6.6.87.2-microsoft-standard-WSL2` produced the ordinary private Core archive
+with PHP 8.5.7. Its SHA-256 was
+`fdf160e0d44919d23ffe458de9a06fa53d5fec15e4b4c3d7cd75c6fd60f87884`.
+The manifest SHA-256 was
+`7189bfa2923cb206dabe7f7861021d385776ce1d6d8e23544c556795e6bf54ff`.
+
+The [archive replay](../../../../runtime_2/qualification/platform/linux/wsl-replay.sh)
+ran as the ordinary WSL user with a fresh private home and project directory
+outside the checkout. The relocated SDK path contained spaces. The launcher
+received only HOME and no PATH. All archive and host file checksums passed.
+Doctor found the private Clang and verified the catalog. Targets listed only
+`linux-x86_64 x86_64-pc-linux-gnu`. New, build, run and test passed for the
+starter in Debug and Release. A newline appended to the host manifest caused
+a checksum refusal and preserved both executables. Restoring that one file
+from the same archive recovered doctor and the Release build.
+
+After moving the SDK away, standalone copies printed the expected line
+with an empty environment. Each needed only `libc.so.6`.
+
+| Product | SHA-256 |
+| --- | --- |
+| Debug | `f27f2276778011b1469c48345eeaafb5a9c5a56e2b6511e4d5d2573023d88120` |
+| Release | `a350e3be11147b4060f5263fb22d5b8fa2c58f3fd9ec5c5d913f3ae9ff35aa2f` |
+
+This used the producer's WSL2 guest and a separate home under the same UID.
+Host development packages were present. The guest did not establish the
+Windows host build. The local APT index lacked the two installed PHP package
+versions. No package or executable left the guest.
