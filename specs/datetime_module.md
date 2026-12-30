@@ -106,6 +106,12 @@ may move backwards. Monotonic calls use steady_clock, whose epoch is unspecified
 precision is a host property and consecutive readings may be equal. Micro/nanosecond
 results are unsigned, as required by the existing contracts.
 
+A failed desktop Runtime 2 wall-clock or monotonic read with a native code throws
+[SystemException](exceptions_v0_2.md) with the message `datetime host clock read failed`
+and the original POSIX or Win32 code. This also applies when formatting or parsing
+requires a current-time sample. A read failure without a code, an invalid sample
+and a duration outside the target range remain ordinary exceptions.
+
 Private checked duration conversion widens the count before multiplying by a unit
 ratio and checks the destination range after division. Unix seconds round down to
 the containing second, including before the epoch. Other units truncate toward zero.

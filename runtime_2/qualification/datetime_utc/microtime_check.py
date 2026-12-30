@@ -101,6 +101,7 @@ hook.write_text(r'''
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <inttypes.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -128,6 +129,7 @@ int clock_gettime(clockid_t clock, struct timespec *sample) {
     if (strcmp(mode, "failure") == 0) {
         sample->tv_sec = 99;
         sample->tv_nsec = 123;
+        errno = EIO;
         return -1;
     }
     sample->tv_sec = strtoimax(getenv("PROBE_CLOCK_SECONDS"), NULL, 10);
@@ -179,7 +181,8 @@ export function microtime(): string {
     $sample ClockSample;
     $sample->seconds = 17;
     $sample->nanos = 19;
-    read_sample($sample, false);
+    try { read_sample($sample, false); }
+    catch (\\SystemException $failure) { if ($failure->native_code !== 5) { return "wrong error"; } }
     return (string)$sample->seconds . ":" . (string)$sample->nanos;
 }
 """
