@@ -1,9 +1,10 @@
-"""Small installed Wide replay using the original preview sources and service oracles."""
+"""Installed Wide replay using every independent preview source and its original oracle."""
 
 import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import traceback
@@ -16,10 +17,6 @@ sys.path.insert(0, str(ROOT / "compiler/tests/compiler_capabilities/standard_col
 import independent_modules
 import service_clients
 
-CASES = {
-    "numeric": "numbers", "datetime": "clock", "filesystem": "files", "json": "json",
-    "io": "stream", "regex": "regex", "process": "process",
-}
 SERVICES = {"curl": "libcurl.so.4", "mysqli": "libmariadb.so.3", "fcgi": "libfcgi.so.0"}
 
 
@@ -41,18 +38,27 @@ def build(sdk, app, mode, soname=None):
     return product
 
 
-def preview_case(sdk, work, name, source, expected):
-    app = work / name
+def preview_case(sdk, work, name, label, source, expected):
+    app = work / f"preview_{name}_{label}"
     app.mkdir()
-    (app / "main.phs").write_text(source)
+    helpers = independent_modules.mysqli.HELPERS if (name, label) == ("mysqli", "sentinels") else ()
+    if (name, label) == ("process", "fragments"):
+        # Resolve the fixture's worker and PHP against the relocated SDK.
+        source = source.replace(shutil.which("php"), str(sdk / "host-tools/bin/php"))
+        source = source.replace(str(ROOT / "compiler/host/fragment_worker.php"),
+                                str(sdk / "compiler/host/fragment_worker.php"))
+    files = {"main.phs": source, **dict(helpers)}
+    for path, content in files.items():
+        (app / path).write_text(content)
     (app / "module.json").write_text(json.dumps(dict(name="app", entry="main.phs", general_api=True,
-        sources=["main.phs"], dependencies={"runtime": {"modules": [name]}})))
+        sources=list(files), dependencies={"runtime": {"modules": [name]}})))
     for mode in ("debug", "release"):
         product = build(sdk, app, mode)
-        result = subprocess.run([product], capture_output=True, timeout=15, cwd=product.parent)
-        if (result.returncode, result.stdout, result.stderr) != (0, expected.encode(), b""):
-            raise ValueError((mode, result))
-        print(f"PASS {mode} {name}.{CASES[name]}", flush=True)
+        if callable(expected):
+            expected(product)
+        else:
+            independent_modules.execute(product, expected)
+        print(f"PASS {mode} {name}.{label}", flush=True)
 
 
 def service(sdk, work, name):
@@ -69,31 +75,36 @@ def main(sdk, work):
         raise SystemExit("Preview oracles require Python assertions")
     work.mkdir()
     required = json.loads((QUALIFICATION / "wide_selection/module.json").read_text())["dependencies"]["runtime"]["modules"]
-    expected = set(CASES) | set(SERVICES) | {"ui", "webview"}
+    cases = list(independent_modules.cases())
+    expected = {name for name, *_ in cases}
     available = json.loads((sdk / "runtime_2/module.json").read_bytes())["modules"]
     if set(required) != expected or not expected.issubset(available):
         raise ValueError("Incomplete installed Wide selection")
-    sources = {module: (source, output) for module, label, source, output in independent_modules.cases()
-               if CASES.get(module) == label}
-    if set(sources) != set(CASES):
-        raise ValueError("Missing original preview fixture")
+    if len(cases) != len({(name, label) for name, label, *_ in cases}):
+        raise ValueError("Duplicate original preview fixture")
     failed = []
-    for name in [*SERVICES, *CASES, "webview", "wide_selection"]:
+
+    def check(label, run, *args):
         try:
-            if name in SERVICES:
-                service(sdk, work, name)
-            elif name in CASES:
-                preview_case(sdk, work, name, *sources[name])
-            else:
-                subprocess.run([sys.executable, "-Bu", QUALIFICATION / name / "check.py", sdk, work / name],
-                               timeout=210, check=True)
-                print("PASS", name, "original desktop oracle", flush=True)
+            run(*args)
         except (AssertionError, OSError, RuntimeError, ValueError, subprocess.SubprocessError):
-            failed.append(name)
+            failed.append(label)
             traceback.print_exc()
+
+    def desktop(name):
+        subprocess.run([sys.executable, "-Bu", QUALIFICATION / name / "check.py", sdk, work / name],
+                       timeout=210, check=True)
+        print("PASS", name, "original desktop oracle", flush=True)
+
+    for name in SERVICES:
+        check(name, service, sdk, work, name)
+    for name, label, source, output in cases:
+        check(f"{name}.{label}", preview_case, sdk, work, name, label, source, output)
+    for name in ("webview", "wide_selection"):
+        check(name, desktop, name)
     if failed:
         raise SystemExit(f"Failed installed Wide witnesses: {failed}")
-    print("All twelve Wide modules exercised on", platform.machine(), flush=True)
+    print(f"All twelve Wide modules exercised on {platform.machine()}, {len(cases)} preview rows in both modes", flush=True)
 
 
 if __name__ == "__main__":
