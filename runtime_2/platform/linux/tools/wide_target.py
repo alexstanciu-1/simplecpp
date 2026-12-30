@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 from bundle import digest, package, target_identity
-from inventory import archive_index, check_installed
+from inventory import ARM64_SERVICES, archive_index, check_installed
 from target_package import compiler_identity
 from notices import inventory
 
@@ -18,10 +18,7 @@ def service_inputs(destination, manifest):
     # actual ARM64 ELF for linking, without its transitive desktop environment.
     libraries = manifest["application_libraries"]
     target_lib = destination / "sysroot/usr/aarch64-linux-gnu/lib"
-    expected = {"libm.so.6", "libcurl.so.4", "libfcgi.so.0", "libmariadb.so.3", "libgtk-3.so.0",
-                "libglib-2.0.so.0", "libgobject-2.0.so.0", "libgio-2.0.so.0", "libjson-glib-1.0.so.0",
-                "libjavascriptcoregtk-4.1.so.0", "libwebkit2gtk-4.1.so.0"}
-    if set(libraries) != expected:
+    if set(libraries) != ARM64_SERVICES | {"libm.so.6"}:
         raise SystemExit(f"Unexpected Wide companion set: {sorted(libraries)}")
     packages = {}
     for soname, observed in sorted(libraries.items()):

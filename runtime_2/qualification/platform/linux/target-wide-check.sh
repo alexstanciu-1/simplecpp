@@ -51,9 +51,16 @@ if [[ $phase == cross ]]; then
     mkdir transfer
     tar -xzf scpp-linux-arm64-target-wide.tar.gz -C transfer
 fi
-python3 -B "$tools/source_review.py" transfer/wide > wide-sources.json
-# Drop a single service from the receipt without altering the intact files or archive.
+python3 -B "$tools/source_review.py" transfer/wide --core linux-arm64 > wide-sources.json
+jq '{inputs,receipt_sha256,unindexed_packages,sources:(.sources|keys),runtime_notices}' wide-sources.json
+# Hard-link the immutable inputs. Replace the receipt separately for each negative fixture.
 cp -al transfer/wide incomplete
+# First retain the payload but change only the source-package version. The
+# independent Core comparison must catch this even though all ELF hashes match.
+jq '.packages["libc6-arm64-cross"].source_version += ".wrong"' transfer/wide/target.json > incomplete-receipt
+mv incomplete-receipt incomplete/target.json
+if python3 -B "$tools/source_review.py" incomplete --core linux-arm64 > negative.log 2>&1; then exit 1; fi
+grep -F 'Changed Core input in Wide: packages' negative.log
 jq 'del(.application_libraries["libcurl.so.4"])' transfer/wide/target.json > incomplete-receipt
 mv incomplete-receipt incomplete/target.json
 docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \

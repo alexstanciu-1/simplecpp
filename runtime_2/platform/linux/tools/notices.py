@@ -17,8 +17,10 @@ def sha(path):
 
 def runtime_notices(sdk, wide):
     result = {}
+    published_sources = {}
     for module, source, published in [
         ("regex", "regex/LICENSE.unicode.txt", "LICENSE.unicode.txt"),
+        ("datetime-date", "datetime/timelib/LICENSE.rst", "LICENSE.timelib.rst"),
         ("datetime-strtotime", "datetime/timelib/LICENSE.rst", "LICENSE.timelib.rst"),
     ]:
         # The detached Wide target contains only the published libraries.
@@ -32,6 +34,9 @@ def runtime_notices(sdk, wide):
             raise ValueError(f"Unexpected {module} generation")
         path = base / generation / published
         checksum = sha(path)
+        # A detached Wide SDK has both timelib publications and no source tree.
+        if published_sources.setdefault(source, checksum) != checksum:
+            raise ValueError(f"Different publications of the same notice: {source}")
         if source in result and result[source] != checksum:
             raise ValueError(f"Source and published notices differ for {module}")
         result[path.relative_to(sdk).as_posix()] = checksum

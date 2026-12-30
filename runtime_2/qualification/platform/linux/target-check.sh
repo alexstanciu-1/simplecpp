@@ -15,6 +15,8 @@ cd "$work"
 tar -xzf package/scpp-linux-x86_64-core.tar.gz
 [[ ! -e scpp/host-tools/sysroot && -z $(ls -A scpp/targets) ]]
 tar -xzf package/scpp-linux-arm64-target-core.tar.gz
+python3 -B "$lane/../../../platform/linux/tools/source_review.py" linux-arm64 > core-sources.json
+jq '{inputs,receipt_sha256,unindexed_packages,sources:(.sources|keys),runtime_notices}' core-sources.json
 mkdir image products
 cp package/packages.txt "$lane/target-consume.sh" image/
 docker build --platform linux/amd64 -t scpp-consumer -f "$lane/target-consumer.Dockerfile" image

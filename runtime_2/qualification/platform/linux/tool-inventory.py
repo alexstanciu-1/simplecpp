@@ -12,7 +12,7 @@ from bundle import libraries
 from inventory import verify_links
 from notices import inventory
 from wide_target import service_inputs
-from source_review import digest, payload, review, source_files
+from source_review import detached_files, digest, payload, review, source_files
 
 
 def reject(reason, call):
@@ -52,6 +52,12 @@ def check(sdk):
             raise ValueError("Detached payload does not match package inventory")
         if any(data["files"].get("notices/" + name) != checksum for name, checksum in data["notice_checksums"].items()):
             raise ValueError("Untracked ARM64 notice")
+        incomplete = deepcopy(data)
+        del incomplete["files"]["notices/" + next(iter(data["notice_checksums"]))]
+        reject("Unexpected detached members", lambda: detached_files(sdk, incomplete, False))
+        incomplete = deepcopy(data)
+        del incomplete["bundled"]["sysroot/usr/aarch64-linux-gnu/lib/crtn.o"]
+        reject("Incomplete ARM64 cross sysroot", lambda: payload(sdk, incomplete, True))
         print("Detached ARM64 Core packages:", *sorted(data["packages"]))
         print("Detached ARM64 notices:", *sorted(data["notice_checksums"]))
         return
@@ -67,7 +73,7 @@ def check(sdk):
     if wide and not data["regex"]["package"]["apt_index"]["sha256"]:
         raise ValueError("Missing PCRE2 package evidence")
     required = {"datetime/timelib/LICENSE.rst", "regex/LICENSE.unicode.txt"}
-    if not required.issubset(data["runtime_notices"]) or len(data["runtime_notices"]) != (5 if wide else 2):
+    if not required.issubset(data["runtime_notices"]) or len(data["runtime_notices"]) != (6 if wide else 2):
         raise ValueError("Missing engine or source notice")
     incomplete = deepcopy(data)
     del incomplete["external"]["libc.so.6"]

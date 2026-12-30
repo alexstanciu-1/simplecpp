@@ -116,3 +116,24 @@ on native ARM64 in an offline Ubuntu image with the curl runtime. The final
 job compares the native x86-64 cross builds to the native ARM64 references.
 Only digests cross jobs. The fixture exercises PCRE2 replacement, JSON and curl
 handles. Desktop execution has separate native qualification.
+
+## Offline receipt comparison
+
+Use the extracted directories from the same qualification run. The checker
+reads files locally and never fetches or executes target binaries.
+
+```sh
+python3 -B runtime_2/platform/linux/tools/source_review.py linux-arm64 > core-sources.json
+python3 -B runtime_2/platform/linux/tools/source_review.py wide --core linux-arm64 > wide-sources.json
+```
+
+The check compares each extracted tree against its receipt, including the
+compiler identity, source notices, package notices and private link inputs.
+The Wide target retains all fifteen Core sysroot inputs and adds ten ARM64
+service libraries. Core package and source versions, compiler and host pins,
+and copied notices must match. Both published timelib notices and the
+published Unicode notice must match the corresponding Core source notices.
+The replay keeps the two reports on the runner and logs their source versions,
+unindexed binary package names and receipt digests. Source archive contents
+remain unchecked unless a separately verified directory is supplied through
+`--sources`. A successful comparison establishes internal consistency only.

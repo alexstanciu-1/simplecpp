@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import tempfile
 
-from inventory import package, record_inventory, verify_links
+from inventory import ARM64_SYSROOT, package, record_inventory, verify_links
 from notices import inventory
 from target_package import desktop_identity, detach
 
@@ -63,12 +63,7 @@ def cross_target(sdk, files, data):
         raise SystemExit("Expected the ARM64 target for a Linux x86-64 host")
     # Keep Ubuntu's directory layout. LLD resolves absolute paths in its libc script
     # beneath --sysroot when the script is itself inside that sysroot.
-    inputs = {
-        "/usr/aarch64-linux-gnu/lib": ("Scrt1.o", "crti.o", "crtn.o", "libc_nonshared.a", "libpthread.a",
-                                       "libc.so", "libc.so.6", "libm.so.6", "ld-linux-aarch64.so.1", "libgcc_s.so.1"),
-        "/usr/lib/gcc-cross/aarch64-linux-gnu/13": ("crtbegin.o", "crtbeginS.o", "crtendS.o", "libgcc.a", "libgcc_s.so"),
-    }
-    for directory, names in inputs.items():
+    for directory, names in ARM64_SYSROOT.items():
         for name in names:
             files[f"sysroot{directory}/{name}"] = Path(directory) / name
     data["optional"] = {"linux-arm64": {

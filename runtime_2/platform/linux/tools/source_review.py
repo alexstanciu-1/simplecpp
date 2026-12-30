@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 
+from inventory import ARM64_SERVICES, ARM64_SYSROOT
 from notices import inventory
 
 
@@ -48,11 +49,14 @@ def payload(root, data, detached):
     if {row["package"] for row in files.values()} != set(data["packages"]):
         raise ValueError("Bundled package list differs from payload")
     if detached:
+        expected = {f"sysroot{directory}/{name}" for directory, names in ARM64_SYSROOT.items() for name in names}
+        if set(files) != expected:
+            raise ValueError("Incomplete ARM64 cross sysroot")
         services = data.get("service_packages", {})
         owners = set()
         for soname, row in data.get("application_libraries", {}).items():
             owner = row["package"]["name"]
-            if any(services[owner][k] != v for k, v in row["package"].items()):
+            if owner not in services or any(services[owner].get(k) != v for k, v in row["package"].items()):
                 raise ValueError(f"Incorrect companion source identity: {soname}")
             owners.add(owner)
             path = "sysroot/usr/aarch64-linux-gnu/lib/" + soname
@@ -93,13 +97,72 @@ def payload(root, data, detached):
     return len(files)
 
 
-def review(sdk, sources=None):
+def detached_files(root, data, wide):
+    """Check the unpacked target, including notices excluded from the host-tools checksums."""
+    if (data["format"] not in ("scpp-linux-arm64-core-v1", "scpp-linux-arm64-wide-v1")
+            or data["triple"] != "aarch64-unknown-linux-gnu"):
+        raise ValueError("Unexpected detached target identity")
+    members = data["files"]
+    actual = set()
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Symlink in detached target: {path}")
+        if path.is_file() and path != root / "target.json":
+            actual.add(path.relative_to(root).as_posix())
+    if actual != set(members):
+        raise ValueError(f"Unexpected detached members: {sorted(actual ^ set(members))}")
+    # payload() already hashes every member of the private sysroot.
+    for name in sorted(actual):
+        if not name.startswith("sysroot/") and digest(root / name) != members[name]:
+            raise ValueError(f"Changed detached member: {name}")
+    identity = {"compiler/metadata/installed-target.json", "compiler/metadata/linux-arm64.json",
+                "compiler/generated/fundamentals.json", "compiler/host/developer.php", "compiler/metadata/sdk_target.php"}
+    if data["identity"] != {name: members[name] for name in identity}:
+        raise ValueError("Changed detached compiler identity")
+    if len(data["runtime_notices"]) != (4 if wide else 2):
+        raise ValueError("Incomplete detached runtime notices")
+    for name, checksum in data["notice_checksums"].items():
+        if members.get("notices/" + name) != checksum:
+            raise ValueError(f"Detached notice absent from payload: {name}")
+    if any(members.get(name) != checksum for name, checksum in data["runtime_notices"].items()):
+        raise ValueError("Detached runtime notice absent from payload")
+    if wide:
+        libraries = data["application_libraries"]
+        if set(libraries) != ARM64_SERVICES or any(row["package"]["architecture"] != "arm64" for row in libraries.values()):
+            raise ValueError("Expected ten detached ARM64 companions")
+    elif any(key in data for key in ("application_libraries", "service_packages", "regex")):
+        raise ValueError("Unexpected Wide dependency in detached Core")
+
+
+def compare_core(data, core):
+    """Reconcile the Wide expansion with the exact independently unpacked Core target."""
+    if data["format"] != "scpp-linux-arm64-wide-v1" or core["format"] != "scpp-linux-arm64-core-v1":
+        raise ValueError("Expected an ARM64 Wide and Core pair")
+    for key in ("bundled", "packages", "compiler_sha256", "host", "triple"):
+        if data[key] != core[key]:
+            raise ValueError(f"Changed Core input in Wide: {key}")
+    for key in ("common_license_sources", "notice_checksums"):
+        if any(data[key].get(name) != row for name, row in core[key].items()):
+            raise ValueError(f"Missing Core notice in Wide: {key}")
+    original = {Path(name).name: checksum for name, checksum in core["runtime_notices"].items()}
+    for name, checksum in data["runtime_notices"].items():
+        source = {"LICENSE.timelib.rst": "LICENSE.rst", "LICENSE.unicode.txt": "LICENSE.unicode.txt"}.get(Path(name).name)
+        if source and original.get(source) != checksum:
+            raise ValueError(f"Different Core source and Wide runtime notices: {name}")
+
+
+def review(sdk, sources=None, core=None):
     detached = (sdk / "target.json").is_file()
     root = sdk if detached else sdk / "host-tools"
     data = json.loads((root / ("target.json" if detached else "manifest.json")).read_bytes())
     wide = data["format"] == "scpp-linux-arm64-wide-v1" if detached else data["profile"] == "wide"
     inventory(sdk, root, data, wide, install=False)
     count = payload(root, data, detached)
+    if detached:
+        detached_files(root, data, wide)
+    if core is not None:
+        review(core)
+        compare_core(data, json.loads((core / "target.json").read_bytes()))
     groups = {}
 
     def record(row, role):
@@ -137,6 +200,8 @@ def review(sdk, sources=None):
         identity = f"{engine['name']}:{engine['architecture']} {engine['version']}"
         if receipt != regex["engine"] or receipt["origin"] != identity or not engine["apt_index"]:
             raise ValueError("Mismatched PCRE2 package")
+        if regex["unicode"]["sha256"] != data["runtime_notices"][regex["directory"] + "/LICENSE.unicode.txt"]:
+            raise ValueError("Changed Unicode notice identity")
         record(engine, "static-engine")
     return {"format": "scpp-linux-source-review-v1", "inputs": count, "sources": groups,
             "receipt_sha256": digest(root / ("target.json" if detached else "manifest.json")),
@@ -147,5 +212,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
     parser.add_argument("--sources", type=Path, help="Local directory of source descriptors and their archives")
+    parser.add_argument("--core", type=Path, help="Compare detached Wide with its extracted Core target")
     args = parser.parse_args()
-    print(json.dumps(review(args.sdk.resolve(strict=True), args.sources), indent=2, sort_keys=True))
+    print(json.dumps(review(args.sdk.resolve(strict=True), args.sources, args.core), indent=2, sort_keys=True))

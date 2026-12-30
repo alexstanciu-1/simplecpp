@@ -9,6 +9,16 @@ import subprocess
 import tempfile
 
 
+ARM64_SYSROOT = {
+    "/usr/aarch64-linux-gnu/lib": ("Scrt1.o", "crti.o", "crtn.o", "libc_nonshared.a", "libpthread.a",
+                                   "libc.so", "libc.so.6", "libm.so.6", "ld-linux-aarch64.so.1", "libgcc_s.so.1"),
+    "/usr/lib/gcc-cross/aarch64-linux-gnu/13": ("crtbegin.o", "crtbeginS.o", "crtendS.o", "libgcc.a", "libgcc_s.so"),
+}
+ARM64_SERVICES = {"libcurl.so.4", "libfcgi.so.0", "libmariadb.so.3", "libgtk-3.so.0",
+                  "libglib-2.0.so.0", "libgobject-2.0.so.0", "libgio-2.0.so.0", "libjson-glib-1.0.so.0",
+                  "libjavascriptcoregtk-4.1.so.0", "libwebkit2gtk-4.1.so.0"}
+
+
 @functools.cache
 def package(path):
     def query(*args):
