@@ -576,3 +576,33 @@ At c619b7e1, both [Ubuntu architectures](https://github.com/alexstanciu-1/simple
 and both [Windows Server images](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774923114)
 reported all ten invalid bindings rejected and publication restored. Both
 Windows jobs also matched all ten Core outcomes in Debug and Release.
+
+## Shared package tools and stream ownership
+
+The Android publisher, SDK compiler identity and offline transaction now
+live under [platform/tools](../../../../runtime_2/platform/tools). The Linux
+and Windows launchers keep their own locking and host prerequisites. The
+first combined detached ARM64 run loaded both the host and selected
+compiler's Host_Path class. fccf51db defers the host dependency and adds
+a discovery check before any compiler loads. All five jobs in the
+[package rerun](https://github.com/alexstanciu-1/simplecpp/actions/runs/52775994598)
+passed, including detached ARM64 Core and four offline native profiles.
+Track the emulated Wide producer and native ARM64 comparison separately.
+
+The [Linux Wide replay](linux_wide.md) qualified all twelve providers on
+both architectures at 8baed78c. It was integrated as 9016bcd8. A fresh
+Windows 11 private Wide pack at 9016bcd8 passed original and boxed clients,
+selector recovery and detached execution in both modes. Standalone
+execution survived SDK retirement. The [Windows kit](../../../../runtime_2/platform/windows/consumer.md)
+describes the external inputs and remaining clean-guest check.
+
+04751344 extends the private handle check to file stream pointer tokens
+with a zero sentinel. The publisher binds eleven operations to StreamState.
+The authored owner handles close and borrowed standard stream flushing.
+Seven invalid receiver, storage and operation edits were rejected and
+publication recovered on WSL2. On dev002 the existing public I/O replay
+passed Debug and Release for lifecycle, byte, line, position, CSV, standard
+streams and detached stdout. Generation
+`67307f70d265192ad4b075268f3a554b23942ce1c14f4b10a94b6202c1709d24`
+matched the WSL2 publication. The replay uses the serial I/O fixture
+driver. It is separate from the complete 24-job Linux release suite.

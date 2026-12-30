@@ -82,3 +82,11 @@ linux-x86_64	native	private descriptor ownership	10 rejected mutations and catal
 linux-arm64	native	private descriptor ownership	10 rejected mutations and catalog recovery	c619b7e1 CI 52774922831
 windows-server-2022-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 Windows Core cases in both modes	c619b7e1 CI 52774923114
 windows-server-2025-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 Windows Core cases in both modes	c619b7e1 CI 52774923114
+linux-x86_64	native	offline Core and Wide after installer integration	relocated packages, indexed origins and notices passed	fccf51db CI 52775994598
+linux-arm64	native	offline Core and Wide after installer integration	relocated packages, indexed origins and notices passed	fccf51db CI 52775994598
+linux-x86_64	linux-arm64	detached Core regression	selection before compiler loading, native cross build, rollback and removal passed	fccf51db CI 52775994598
+linux-x86_64	native	all twelve Wide providers	installed Debug and Release, real local services and WebView passed	8baed78c CI 52775315650
+linux-arm64	native	all twelve Wide providers	installed Debug and Release, real local services and WebView passed	8baed78c CI 52775315650
+windows11-x86_64	native	relocated Wide after shared installer	original, boxed, selector rollback, detached client and standalone execution passed	9016bcd8 Windows build 26300
+wsl2-x86_64	native	opaque stream ownership	seven rejected edits and publication recovery	04751344
+linux-x86_64	native	installed public stream operations	lifecycle, bytes, lines, position, CSV, standard streams and detached stdout passed in both modes	04751344 dev002
