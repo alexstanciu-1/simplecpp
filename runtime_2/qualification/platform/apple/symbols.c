@@ -40,3 +40,6 @@ REFERENCE(rmdir);
 REFERENCE(fread);
 REFERENCE(fwrite);
 REFERENCE(ferror);
+REFERENCE(stdin);
+REFERENCE(stdout);
+REFERENCE(stderr);

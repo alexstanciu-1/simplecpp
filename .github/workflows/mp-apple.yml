@@ -1,7 +1,8 @@
 name: Apple platform qualification
 on:
+  workflow_dispatch:
   push:
-    branches: [codex/v02-platform-apple]
+    branches: [codex/v02-mp-apple-check]
     paths:
       - '.github/workflows/mp-apple.yml'
       - 'runtime_2/qualification/platform/apple/**'
@@ -12,6 +13,7 @@ permissions:
   contents: read
 jobs:
   apple:
+    if: ${{ !startsWith(github.event.head_commit.message, '[macOS SDK]') }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -83,18 +85,12 @@ jobs:
 
   staged-sdk:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          path: apple
-          sparse-checkout: runtime_2/qualification/platform/apple
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
           path: joined
-          ref: 6f583147cddb24f5ea01d3261245b636e8869f2c
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -109,11 +105,11 @@ jobs:
           if [[ ! -x "$(brew --prefix coreutils)/libexec/gnubin/realpath" ]]; then
             HOMEBREW_NO_AUTO_UPDATE=1 brew install coreutils
           fi
-          bash apple/runtime_2/qualification/platform/apple/sdk.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/stage" \
+          bash joined/runtime_2/qualification/platform/apple/sdk.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/stage" \
             2>&1 | tee "$RUNNER_TEMP/stage.log"
       - name: Inventory the joined Core publishers
         if: ${{ !cancelled() }}
-        run: bash apple/runtime_2/qualification/platform/apple/core.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/core"
+        run: bash joined/runtime_2/qualification/platform/apple/core.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/core"
       - name: Install ordinary Core and execute the frozen fixture
         if: ${{ !cancelled() }}
         run: |
@@ -123,7 +119,7 @@ jobs:
           sdk="$RUNNER_TEMP/ordinary"
           bash joined/runtime_2/stage.sh "$sdk" --target=macos-arm64 --boxed-sdk --cooperative-async --threaded-workers \
             2>&1 | tee "$RUNNER_TEMP/ordinary.log"
-          python3 -B apple/runtime_2/qualification/platform/apple/frozen.py joined "$sdk" "$RUNNER_TEMP/frozen" \
+          python3 -B joined/runtime_2/qualification/platform/apple/frozen.py joined "$sdk" "$RUNNER_TEMP/frozen" \
             2>&1 | tee "$RUNNER_TEMP/frozen.log"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -138,3 +134,33 @@ jobs:
             ${{ runner.temp }}/core/*.tsv
             ${{ runner.temp }}/core/*.txt
             ${{ runner.temp }}/core/*.json
+      - name: Inventory Darwin Wide publishers and consumers
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
+          checks=joined/runtime_2/qualification/platform/apple
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for formula in fcgi mariadb-connector-c; do
+            if ! brew list --versions "$formula" >/dev/null; then
+              if ! brew install --force-bottle "$formula" >"$RUNNER_TEMP/$formula.log" 2>&1; then
+                cat "$RUNNER_TEMP/$formula.log"
+              fi
+            fi
+          done
+          python3 -B "$checks/inventory.py" "$RUNNER_TEMP/inputs.json"
+          xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
+            -S -emit-llvm "$checks/symbols.c" -o "$RUNNER_TEMP/symbols.ll"
+          python3 -B "$checks/wide.py" joined "$RUNNER_TEMP/ordinary" "$RUNNER_TEMP/wide"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-wide-inventory
+          path: |
+            ${{ runner.temp }}/fcgi.log
+            ${{ runner.temp }}/mariadb-connector-c.log
+            ${{ runner.temp }}/inputs.json
+            ${{ runner.temp }}/symbols.ll
+            ${{ runner.temp }}/wide/*.log
+            ${{ runner.temp }}/wide/*.json
+            ${{ runner.temp }}/wide/*.txt
