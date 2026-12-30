@@ -1,5 +1,6 @@
 name: Apple platform qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-mp-apple-check]
@@ -22,7 +23,7 @@ permissions:
   contents: read
 jobs:
   apple:
-    if: ${{ !startsWith(github.event.head_commit.message, '[macOS SDK]') }}
+    if: github.ref != 'refs/heads/codex/v02-mp-apple-check' || !startsWith(github.event.head_commit.message, '[macOS SDK]')
     runs-on: macos-15
     timeout-minutes: 20
     steps:

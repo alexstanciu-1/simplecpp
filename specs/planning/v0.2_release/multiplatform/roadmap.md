@@ -34,3 +34,19 @@ Desktop Wide includes numeric, datetime, json, regex, filesystem, io,
 process, curl, mysqli, ui, webview and fcgi. Preserve the existing limited
 async surface. Escalate changes to public semantics, support reductions,
 major dependencies and paid infrastructure for review.
+
+## MP-08 hosted replay
+
+Push the candidate commit to `codex/v02-mp-replay` to run the
+[joined replay](../../../../.github/workflows/platform-replay.yml).
+The caller uses eleven local workflow references at the candidate revision.
+The individual development branches retain their focused triggers. Use
+the replay run's full head SHA and record each job result, including
+runner cancellations and any retry. Check the jobs inside each workflow
+for missing platforms. A successful aggregate alone cannot establish
+the complete release matrix.
+
+Match that revision with native Windows 11 execution, WSL2, the dev002
+24-job regression suite and the distribution review. Record any difference
+in the source revision of a package or executable and rerun affected checks
+before making the go/no-go recommendation.

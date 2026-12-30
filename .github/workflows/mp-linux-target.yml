@@ -1,6 +1,7 @@
 name: Linux offline optional ARM64 target
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-linux-command, codex/v02-linux-cache, codex/v02-mp-target-check]

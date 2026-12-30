@@ -1,5 +1,6 @@
 name: Linux installed Wide provider replay
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-linux-parity]

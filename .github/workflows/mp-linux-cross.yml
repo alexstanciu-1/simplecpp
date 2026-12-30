@@ -1,6 +1,7 @@
 name: Linux x86-64 to ARM64 cross qualification
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-mp-linux-check]

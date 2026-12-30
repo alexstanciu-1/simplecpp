@@ -644,3 +644,22 @@ on retry with the same staged input. The dev002 installed filesystem replay
 passed, including NUL rejection, negative timestamps, symlinks, archive
 recovery and all four unchanged queue-report cases. This focused driver
 uses serial fixtures. The 24-job frozen suite remains open.
+
+## Scalar metadata and parallel replay
+
+At a67dcaa9 the new authored size and modification time checks exposed a
+source location for errors that previously returned an empty filename
+and line zero. The dev002 fixture caught this on the directory case.
+6e589b97 grants the original behavior only to the publisher's metadata
+unit. The ordinary client still records its own file and line. WSL2
+and Windows 11 build 26300 both passed the two-mode cross-unit check
+for lock, stamp, size and mtime. The installed dev002 replay matched all
+19 scalar metadata rows for both general and PHP names, including
+prior values, false sentinels, large sizes and negative timestamps.
+
+[Linux host packages](https://github.com/alexstanciu-1/simplecpp/actions/runs/52779360427)
+passed the expanded input and notice checks at 1c6203e6 on both
+architectures. The [source inventory](linux_sources.md) distinguishes
+these checks from source archive and redistribution review.
+5dcd2f89 lets the two Linux target runners work independently. A final
+job compares both pairs of executable digests.

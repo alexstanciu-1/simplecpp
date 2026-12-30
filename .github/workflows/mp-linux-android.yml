@@ -1,5 +1,6 @@
 name: Linux offline embedded Android targets
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-linux-android, codex/v02-mp-android-check]

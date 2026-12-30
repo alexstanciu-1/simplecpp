@@ -103,3 +103,8 @@ wsl2-x86_64	native	private stream owner proof	owned file lifecycle, alias invali
 wsl2-x86_64	native	file stamp failure	typed POSIX error and prior destination passed both modes	e073d678
 windows11-x86_64	native	file stamp failure	typed Win32 error and prior destination passed both modes	e073d678 Windows build 26300
 linux-x86_64	native	installed filesystem replay	file stamp, predicates, scalar metadata, paths, mutations and four queue CLI cases passed	e073d678 dev002
+linux-x86_64	native	host input and notice checks	Core and Wide offline replay passed	1c6203e6 CI 52779360427
+linux-arm64	native	host input and notice checks	Core and Wide offline replay passed	1c6203e6 CI 52779360427
+linux-x86_64	native	scalar metadata	19 general and PHP rows matched, full installed filesystem replay passed	6e589b97 dev002
+wsl2-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97
+windows11-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97 Windows build 26300

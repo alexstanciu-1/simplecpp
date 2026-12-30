@@ -1,5 +1,6 @@
 name: Android desktop cross qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-mp-android-check]

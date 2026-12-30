@@ -1,6 +1,7 @@
 name: Linux relocated host tools
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-linux-command, codex/v02-linux-inventory, codex/v02-mp-linux-package-check]

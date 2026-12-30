@@ -1,6 +1,7 @@
 name: Runtime 2 Linux ABI feasibility
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-platform-linux, codex/v02-mp-sdk-check, codex/v02-mp-linux-check]

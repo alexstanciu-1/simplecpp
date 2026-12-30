@@ -1,6 +1,7 @@
 name: Windows native Core qualification
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [codex/v02-platform-windows, codex/v02-mp-windows-check]
