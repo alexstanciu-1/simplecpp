@@ -78,7 +78,8 @@ def bundle(sdk, root):
     notices.mkdir()
     for name in sorted(data["packages"]):
         shutil.copyfile(Path("/usr/share/doc") / name / "copyright", notices / f"{name}.copyright")
-    shutil.copyfile("/usr/share/common-licenses/Apache-2.0", notices / "Apache-2.0")
+    for license_name in ("Apache-2.0", "LGPL", "LGPL-2", "LGPL-2.1"):
+        shutil.copyfile(Path("/usr/share/common-licenses") / license_name, notices / license_name)
     data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
                        "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
     for alias, target in data["aliases"].items():
@@ -96,6 +97,7 @@ def bundle(sdk, root):
         f"{digest(path)}  {path.relative_to(root)}\n" for path in sorted(root.rglob("*"))
         if path.is_file() and not path.is_symlink()) + "".join(
             f"{value}  ../{name}\n" for name, value in data["entry_points"].items()))
+    root.chmod(0o755)
     root.rename(sdk / "host-tools")
     (sdk / "scpp").rename(sdk / "scpp.php")
     shutil.copyfile(Path(__file__).with_name("scpp"), sdk / "scpp")
