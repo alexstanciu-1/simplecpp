@@ -1,0 +1,77 @@
+name: Linux x86-64 to ARM64 cross qualification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-platform-linux]
+    paths:
+      - '.github/workflows/mp-linux-cross.yml'
+      - 'runtime_2/qualification/platform/linux/cross*'
+      - 'runtime_2/qualification/platform/linux/probe.c'
+      - 'runtime_2/qualification/platform/linux/stamp.c'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      checksum: ${{ steps.bundle.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6415599c4b59ce5687ee92f74627d440caa97da0
+          path: publisher
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Install Ubuntu cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils rsync jq
+      - name: Cross-compile ARMv8-A executables
+        id: bundle
+        run: |
+          bash runtime_2/qualification/platform/linux/cross-build.sh publisher bundle
+          echo "checksum=$(sha256sum bundle/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-cross-arm64
+          path: |
+            bundle/authored
+            bundle/filesystem
+            bundle/SHA256SUMS
+            bundle/manifest.json
+            bundle/*.txt
+
+  execute:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: runtime_2/qualification/platform/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-cross-arm64
+          path: bundle
+      - name: Run exact cross-built bytes on native ARM64
+        env:
+          CHECKSUM: ${{ needs.build.outputs.checksum }}
+        run: bash runtime_2/qualification/platform/linux/cross-run.sh bundle "$CHECKSUM"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-cross-arm64-observations
+          path: |
+            bundle/reports.jsonl
+            bundle/filesystem.json
