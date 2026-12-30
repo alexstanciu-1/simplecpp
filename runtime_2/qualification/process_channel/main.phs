@@ -110,6 +110,19 @@ $exe = $mode === "eof" ? "/bin/true" : "/bin/sleep";
 $arguments = $mode === "eof" ? $none : $patient;
 $channel process_channel = process_channel_open($exe, $arguments, "");
 $alias = $channel;
+if ($mode === "close-error") {
+    try { $channel->close(); return 31; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 1
+            || $failure->status !== SystemStatus::PermissionDenied) { return 32; }
+        echo $failure->get_message(), "|";
+    }
+    $alias->renew(1000);
+    $alias->close();
+    $channel->close();
+    echo "retried";
+    return 0;
+}
 if ($mode === "progress") {
     $channel->renew(1000);
     $output = $alias->step("two", $sent);
@@ -135,7 +148,7 @@ try {
     echo $expected->get_message(), "|";
     if ($prior !== "prior" || $sent !== 0) { return 16; }
 }
-if ($native !== ($mode === "write-error" || $mode === "read-error" || $mode === "poll-error")) { return 30; }
+if ($native !== ($mode === "write-error" || $mode === "read-error" || $mode === "read-close-error" || $mode === "poll-error")) { return 30; }
 try { $channel->renew(10); return 17; }
 catch (Exception $expected) {
     if ($expected->get_message() !== "process_channel: invalid, inherited or closed channel") { return 18; }

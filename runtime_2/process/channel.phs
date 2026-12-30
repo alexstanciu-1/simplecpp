@@ -67,7 +67,13 @@ class PersistentProcessChannel {
             $delivered = true;
             return move($output);
         } finally {
-            if (!$delivered) { $this->close(); }
+            if (!$delivered) {
+                // A throwing close would replace the pending transfer failure.
+                // Drop retries retirement if the first close left the token owned.
+                $token = $this->token;
+                $this->token = 0;
+                if (process_child_close_token($token) !== 0) { process_child_drop($token); }
+            }
         }
     }
 
