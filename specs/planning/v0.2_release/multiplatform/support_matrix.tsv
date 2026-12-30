@@ -50,3 +50,4 @@ linux-arm64	native	Core and Wide	installed replays passed	d8870916 CI 5276653047
 windows11-x86_64	native	private Core and Wide host pack	relocated offline clients, System32 PATH, missing tools and notices refused, standalone execution after SDK retirement	5c5bd9d9 Windows build 26300 with MSVC and Windows SDK libraries
 wsl2-x86_64	native	clock record output	109 conversion and failure checks, record mismatch, staged write rollback, microtime and catalog recovery	2947d366
 windows11-x86_64	native	typed microtime	Debug and Release installed calendar, clock and datetime callers	5f2a0ba5 Windows build 26300
+windows11-x86_64	native	typed clock provider	installed datetime and numeric replay passed in Debug and Release	2947d366 Windows build 26300

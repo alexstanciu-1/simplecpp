@@ -436,5 +436,5 @@ On WSL2, run clock_check.py, clock_catalog_check.py and microtime_check.py
 from runtime_2/qualification/datetime_utc against independent fresh stages
 with text published. The relocated 109 checks, provider removal, mismatched
 fields, failed partial writes, hidden service, rollback, restored publication
-and catalog recovery passed. Native Windows passed the first microtime
-change. Track the expanded clock provider separately.
+and catalog recovery passed. Windows 11 build 26300 passed the installed
+Debug and Release datetime and numeric replay on 2947d366 as well.
