@@ -11,8 +11,15 @@ final class Boxed_Json_Source
 		if (!inline_box_type_definition::has_private_json_probe()) throw new \LogicException('Expected an opt-in boxed JSON SDK');
 		if (!is_dir($destination) && !mkdir($destination, recursive: true)) throw new \RuntimeException("Cannot prepare $destination");
 		$target = Llvm2_Target::facts()['triple'];
-		$abi = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-			'-fsyntax-only', __DIR__ . '/boxed_number_abi.c'], $destination);
+		$locale = Llvm2_Target::json_locale();
+		$free = match ($locale['free_result']) {
+			'void' => 'void',
+			'i32' => 'int',
+			default => throw new \LogicException('Unqualified JSON locale disposal'),
+		};
+		$abi = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target",
+			'-std=c17', '-Wall', '-Wextra', '-Werror', '-DSCPP_JSON_NUMERIC_MASK=' . $locale['numeric_mask'],
+			'-DSCPP_JSON_FREE_RESULT=' . $free, '-fsyntax-only', __DIR__ . '/boxed_number_abi.c'], $destination);
 		if ($abi->exit_code !== 0) throw new \RuntimeException("Incompatible JSON decimal ABI\n" . $abi->stderr);
 
 		$files = ['document_number.phs', 'document_string.phs', 'document_lexical.phs'];
