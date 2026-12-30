@@ -10,6 +10,10 @@ The [PHS application language review](v03_application_language_review.md)
 connects the capability work to application examples, v0.3 language decisions
 and the v0.2 hotfix inventory.
 
+The [PHS compiler investigation](phs_compiler_investigation.md) examines native
+compiler storage, incremental builds, worker safety and self-hosting on Runtime 2
+and LLVM 2.
+
 ## 1. User-defined types and collections
 
 Start with a coverage matrix for the existing [Box and PairStore fixtures](../../compiler/tests/compiler_capabilities/libraries/records.inc).
