@@ -204,12 +204,33 @@ final class Sdk_Target
 		return $sdk;
 	}
 
-	/** Resolve only catalogued link stubs inside the selected developer SDK.
+	/** Resolve the selected link input from the validated service catalog.
 	 * @param array<string,mixed> $facts Staged target and service data.
 	 */
-	public static function system_stub(string $service, array $facts /** array<string,mixed> */): string
+	public static function system_library(string $service, array $facts /** array<string,mixed> */): string
 	{
-		$stubs = self::service('wide', $facts)['system_stubs'] ?? [];
+		$wide = self::service('wide', $facts);
+		$library = $wide['dynamic_libraries'][$service] ?? null;
+		if ($library !== null) {
+			$name = $library['name'] ?? null;
+			$directories = $library['directories'] ?? null;
+			if (!is_string($name) || !preg_match('/^lib[A-Za-z0-9_]+[.][0-9]+[.]dylib$/D', $name)
+				|| !is_array($directories) || !array_is_list($directories) || !$directories) {
+				throw new \RuntimeException("Invalid SDK library selection for $service");
+			}
+			require_once __DIR__ . '/../host/llvm_macho.php';
+			foreach ($directories as $directory) {
+				if (!is_string($directory) || !preg_match('~^(/[a-zA-Z0-9_-]+)+$~D', $directory)) {
+					throw new \RuntimeException("Invalid SDK library directory for $service");
+				}
+				$path = realpath("$directory/$name");
+				if (!$path) continue;
+				if (!Llvm_Macho::library($path, $name)) throw new \RuntimeException("Incompatible SDK library for $service");
+				return $path;
+			}
+			throw new \RuntimeException("Missing SDK library for $service");
+		}
+		$stubs = $wide['system_stubs'] ?? [];
 		$name = $stubs[$service] ?? null;
 		if (!is_string($name) || !preg_match('/^lib[A-Za-z0-9_]+(?:[.][0-9]+)*[.]tbd$/D', $name)) {
 			throw new \RuntimeException("Missing SDK link stub for $service");

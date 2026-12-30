@@ -29,12 +29,24 @@ final class Llvm_Macho
 	/** Require a thin ARM64 Mach-O with exactly one macOS 15.0 build version. */
 	public static function binary(string $path, bool $object): bool
 	{
+		return self::image($path, $object ? 1 : 2, null);
+	}
+
+	/** Require a versioned dylib install name and a deployment target compatible with the SDK baseline. */
+	public static function library(string $path, string $name): bool
+	{
+		return self::image($path, 6, $name);
+	}
+
+	/** Check the Mach-O CPU, file type and load command boundaries before consuming target facts. */
+	private static function image(string $path, int $type, ?string $name): bool
+	{
 		if (!is_file($path) || is_link($path)) {
 			return false;
 		}
 		$header = @file_get_contents($path, false, null, 0, 32);
 		if (($header === false) || (strlen($header) !== 32)
-			|| (substr($header, 0, 16) !== pack('V4', 0xfeedfacf, 0x0100000c, 0, $object ? 1 : 2))) {
+			|| (substr($header, 0, 16) !== pack('V4', 0xfeedfacf, 0x0100000c, 0, $type))) {
 			return false;
 		}
 		[$count, $length] = array_values(unpack('V2', $header, 16));
@@ -47,6 +59,7 @@ final class Llvm_Macho
 		}
 		$offset = 0;
 		$found = false;
+		$identity = false;
 		for ($index = 0; $index < $count; ++$index)
 		{
 			if (($offset + 8) > $length) {
@@ -57,14 +70,25 @@ final class Llvm_Macho
 				return false;
 			}
 			if ($command === 0x32) {
-				if ($found || ($size < 24) || (substr($data, $offset + 8, 8) !== pack('V2', 1, 15 << 16))) {
+				if ($found || $size < 24) return false;
+				[$platform, $minimum] = array_values(unpack('V2', $data, $offset + 8));
+				if ($platform !== 1 || !$minimum || ($name === null ? $minimum !== (15 << 16) : $minimum > (15 << 16))) {
 					return false;
 				}
 				$found = true;
 			}
+			if ($command === 0x0d) {
+				if ($identity || $name === null || $size < 24) return false;
+				$start = unpack('V', $data, $offset + 8)[1];
+				if ($start < 24 || $start >= $size) return false;
+				$bytes = substr($data, $offset + $start, $size - $start);
+				$end = strpos($bytes, "\0");
+				if ($end === false || basename(substr($bytes, 0, $end)) !== $name) return false;
+				$identity = true;
+			}
 			$offset += $size;
 		}
-		return $found && ($offset === $length);
+		return $found && ($name === null || $identity) && ($offset === $length);
 	}
 
 	/**

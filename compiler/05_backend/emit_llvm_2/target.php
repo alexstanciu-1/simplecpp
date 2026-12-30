@@ -427,7 +427,7 @@ final class Llvm2_Target
 	{
 		[$service, , $name, $soname, $label] = self::SYSTEM_COMPANIONS[$marker]
 			?? throw new \RuntimeException('Unknown Runtime 2 system companion');
-		if (Sdk_Target::descriptor()['object']['format'] === 'macho') return Sdk_Target::system_stub($service, self::facts());
+		if (Sdk_Target::descriptor()['object']['format'] === 'macho') return Sdk_Target::system_library($service, self::facts());
 		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
 		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
 		if ($facts !== [
