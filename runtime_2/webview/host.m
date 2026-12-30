@@ -138,12 +138,13 @@ static int open_asset(int root, NSString *path) {
         controller != self.view.configuration.userContentController || !app_url(message.frameInfo.request.URL) ||
         ![message.body isKindOfClass:NSString.class]) return;
     NSData *bytes = [message.body dataUsingEncoding:NSUTF8StringEncoding];
+    if (!bytes.length) return;
     id input = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:NULL];
     if (![input isKindOfClass:NSDictionary.class]) return;
     NSNumber *number = input[@"id"];
     NSString *command = input[@"command"];
     if (![number isKindOfClass:NSNumber.class] || number.longLongValue <= 0 ||
-        strcmp(number.objCType, @encode(BOOL)) == 0 || number.doubleValue != (double)number.longLongValue ||
+        strchr("cB", number.objCType[0]) != NULL || number.doubleValue != (double)number.longLongValue ||
         ![command isKindOfClass:NSString.class] || [command rangeOfString:@"\0"].location != NSNotFound) return;
     NSString *payload = serialize(input[@"payload"]);
     if (!payload) return;
@@ -269,11 +270,11 @@ void *scpp_webview_host_event_take(void *token) {
         SCPPObservation *event = page.events.firstObject;
         if (!event) return NULL;
         /* UTF8String may point into the current autorelease pool. Pin bytes until event_drop. */
-        event->uriBytes = strdup(event.uri.UTF8String);
-        event->messageBytes = strdup(event.message.UTF8String);
-        event->commandBytes = strdup(event.command.UTF8String ?: "");
-        event->payloadBytes = strdup(event.payload.UTF8String ?: "null");
-        if (!event->uriBytes || !event->messageBytes || !event->commandBytes || !event->payloadBytes) abort();
+        if (!event->uriBytes) event->uriBytes = strdup(event.uri.UTF8String ?: "");
+        if (!event->messageBytes) event->messageBytes = strdup(event.message.UTF8String ?: "");
+        if (!event->commandBytes) event->commandBytes = strdup(event.command.UTF8String ?: "");
+        if (!event->payloadBytes) event->payloadBytes = strdup(event.payload.UTF8String ?: "null");
+        if (!event->uriBytes || !event->messageBytes || !event->commandBytes || !event->payloadBytes) return NULL;
         [page.events removeObjectAtIndex:0];
         return (__bridge_retained void *)event;
     }
