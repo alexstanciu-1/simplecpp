@@ -112,6 +112,7 @@ cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive
 if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/{utf8.manifest,companion_input.php} "$dest/runtime_2/platform/windows/"
   cp runtime_2/platform/windows/tools/install.php "$dest/install_windows.php"
+  cp runtime_2/platform/windows/tools/generator_publication.php "$dest/compiler/host/"
   cp runtime_2/platform/windows/boxed_number_abi.c "$dest/json/"
   cp runtime_2/platform/windows/utc_abi.c "$dest/datetime/"
   cp runtime_2/platform/windows/clock.c "$dest/datetime/clock_abi.c"

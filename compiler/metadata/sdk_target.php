@@ -378,6 +378,8 @@ final class Sdk_Target
 			return $flags;
 		}
 		$flags = ['-march=' . $target['cpu']];
+		// Omit the wall-clock COFF timestamp so restoring the same IR reproduces the library.
+		if ($target['object']['format'] === 'coff') $flags[] = '-mno-incremental-linker-compatible';
 		if (self::native()) {
 			if ($headers && $target['object']['format'] === 'coff') {
 				require_once __DIR__ . '/../host/llvm_coff.php';

@@ -319,7 +319,15 @@ Unchanged builds reuse the published tree. Missing or edited published files
 trigger regeneration. Failed execution or missing required outputs preserve
 the previous tree and stop the build.
 
-The output directory must be a dedicated top-level name. The compiler atomically
-switches its symlink to a complete snapshot under `.scpp-generations/`. Old
-snapshots remain available to concurrent readers. To clear this build cache
-between builds, remove the generated symlink and its cache directory together.
+The output directory must be a dedicated top-level name. The compiler publishes
+complete snapshots under `.scpp-generations/`. On POSIX the output symlink
+switches atomically to the selected snapshot. The Windows SDK instead installs
+a directory containing `.scpp-current`. It atomically replaces this file with
+the module-relative snapshot path. A Windows tool reading the generated plan
+directly should read the file once, then open `plan.json` in that snapshot.
+Source names and structured diagnostics retain the declared output directory
+on both hosts. Older snapshots remain available to concurrent readers.
+
+Between builds, clear the cache by removing the generated symlink or the
+Windows pointer file and its empty directory, then the private snapshots.
+Preserve any unrelated files in the output directory.

@@ -124,7 +124,7 @@ final class Selector_Generator
 	{
 		if (!self::relative($path) || !isset($inputs[$path])) throw new \RuntimeException("Undeclared selector input: $path");
 		$real = realpath($path);
-		if ($real === false || !str_starts_with($real, getcwd() . '/') || !is_file($real)
+		if ($real === false || !Host_Path::contains_file(getcwd(), $real) || !is_file($real)
 			|| ($bytes = @file_get_contents($real)) === false) throw new \RuntimeException("Cannot read declared selector input: $path");
 		return $bytes;
 	}

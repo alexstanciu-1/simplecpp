@@ -13,6 +13,8 @@ final class module_definition
 	public array $sources /** array<string,flavor> */;
 	/** @var array<string,string> Verified generated source digests by logical path. */
 	public array $source_digests /** array<string,string> */ = [];
+	/** @var array<string,string> Physical source locations keyed by generated module-relative path. */
+	public array $generated_paths /** array<string,string> */ = [];
 	/** @var list<string> */
 	public array $dependencies /** list<string> */;
 	public ?string $entry;
@@ -165,7 +167,7 @@ final class Program_Loader
 			self::require_relative($path);
 			flavor::require_source_path($path, $flavor);
 			$unit = new source_unit($module, $path, $flavor, $qualified || $module->dependencies !== [],
-				$input->source_digests[$path] ?? null);
+				$input->source_digests[$path] ?? null, $input->generated_paths[$path] ?? null);
 			if ($disk) {
 				$resolved = self::disk_path($unit);
 				if (isset($physical[$resolved])) {

@@ -1132,3 +1132,54 @@ The developer command still uses the installed platform libraries. This
 trial leaves Windows 10, a clean host, authentication of installer origins
 and the redistribution review open. All trial files stayed in private
 scratch storage.
+
+## Installed selector generation
+
+Windows stages select a [generator publication service](../../../../runtime_2/platform/windows/tools/generator_publication.php)
+alongside the installed developer commands. The service runs the reserved
+selector through the current PHP binary with `-n` and uses a native null
+input stream. Other allowlisted executables still receive the inventory and
+output arguments directly. The shared [manifest loader](../../../../compiler/01_prepare_inputs/manifest.php)
+tracks the logical path separately from the physical snapshot selected by
+the service. The [module documentation](../../../../compiler/docs/modules.md#pre-discovery-source-generator)
+describes the Windows pointer and POSIX symlink layouts.
+
+The [archive check](../../../../runtime_2/qualification/platform/projection_archive.py)
+used Clang and llvm-ar 18 to prepare a small exported symbol for x86-64
+ELF, Win64 COFF and arm64 Mach-O. It accepted each matching archive and
+rejected wrong formats, wrong machine numbers and a missing export.
+The target descriptor supplies the format and machine. GNU indices serve
+ELF and COFF, and the BSD symbol table supplies Mach-O offsets. This
+cross-check runs on Linux and does not attest execution on a Mac.
+
+Clang's default incremental-linker compatibility wrote a wall-clock COFF
+timestamp. On repeated selector publication this changed the archive hash
+despite identical restored IR. The Windows target disables that option.
+Clang 18 cross-compilation showed a zero timestamp with this flag, and
+native LLVM 22.1.3 restored the original Windows projection archive.
+
+The [Windows replay](../../../../runtime_2/qualification/platform/windows/selector.py)
+is part of the Wide host pack check. It uses the shared Invoice fixture
+and a second Simple C++ generator to check logical diagnostic paths and
+recovery. The Invoice consumer reads the installed archive after a selection
+edit and again after restoring the old selection. A failed selector keeps
+the previous pointer and library. The test removes the model, selection
+and generated snapshots from their original paths before building the
+detached client.
+
+A focused Linux Module_Loader check passed initial symlink publication,
+unchanged reuse, a changed source, rollback, project capture and access
+to the prior snapshot. The legacy `compiler/tests/project_generator.py`
+could not start its project build in the private checkout because the
+standard SDK selection was absent.
+
+The relocated private Wide pack passed the Windows 11 check after the
+archive fix at 85a3a305 and the Windows publication changes. Both Debug and
+Release reused the unchanged generation, relinked an existing application
+after removing CustomerName, rejected a missing field, restored the exact
+interface and archive, preserved unrelated files and ran the detached
+Invoice consumer. The separate failing generator reported
+`report/generated/helper.phs` and recovered on the next build. All four
+ordinary Wide clients still matched. The replay used LLVM 22.1.3 and
+System32 alone on PATH. Windows 10 and other native Clang versions remain
+unverified for this change.

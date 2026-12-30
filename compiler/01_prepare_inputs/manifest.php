@@ -179,6 +179,7 @@ final class Module_Loader
 			$flavor = $this->source_flavor($file, $definition->type);
 			if ($flavor === null) continue;
 			$definition->sources[$file] ??= $flavor;
+			$definition->generated_paths[$file] = Generator_Publication::source($file, $published_target);
 			if ($library) $definition->source_digests[$file] = $digest;
 		}
 		ksort($definition->sources, \SORT_STRING);
@@ -835,7 +836,7 @@ final class Module_Loader
 		$protected = array_fill_keys(array_keys($this->documents), true);
 		$sources = [];
 		foreach ($module->sources as $unit) {
-			$protected[realpath($root . '/' . $unit->path)] = true;
+			$protected[realpath($unit->disk_path)] = true;
 			$sources[$unit->path] = $unit->flavor->value;
 		}
 		$modules = [$module->name => (object) $sources];

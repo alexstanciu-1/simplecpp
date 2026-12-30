@@ -64,6 +64,7 @@ echo $path;''')
     print('Relocated doctor, targets, new, run and test passed. The application saw only System32.', flush=True)
     if manifest['profile'] == 'wide':
         wide(sdk, work)
+        subprocess.run([sys.executable, '-B', Path(__file__).with_name('selector.py'), sdk], cwd=work, check=True, timeout=360)
     else:
         core(work, [launcher])
     sdk.rename(work / 'retired')

@@ -650,11 +650,11 @@ final class source_unit
 
 	/** @param ?string $content_digest The host's pin for an installed source. */
 	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false,
-		public private(set) ?string $content_digest = null)
+		public private(set) ?string $content_digest = null, ?string $physical_path = null)
 	{
 		$this->owner = \WeakReference::create($module);
 		$this->key = $qualified ? $module->name . '/' . $path : $path;
-		$this->disk_path = $module->root . '/' . $path;
+		$this->disk_path = $module->root . '/' . ($physical_path ?? $path);
 		$this->path = $path;
 		$this->flavor = $flavor;
 	}
