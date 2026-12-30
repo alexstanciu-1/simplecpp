@@ -10,10 +10,39 @@ scpp=(env -i PATH= "$sdk/scpp")
 arm=--target=linux-arm64
 cd /tmp
 (cd "$sdk/host-tools" && sha256sum --check SHA256SUMS)
+manager=(env -i PATH= "$sdk/host-tools/manage-target")
+"${scpp[@]}" targets | cmp - <(printf 'linux-x86_64 x86_64-pc-linux-gnu\n')
+"${scpp[@]}" new starter
+native=$("${scpp[@]}" build starter)
+sha256sum "$native" > original-native
+if "${scpp[@]}" doctor "$arm" >bad-log 2>&1; then exit 1; fi
+grep -F 'Expected an installed SDK target' bad-log
+"${manager[@]}" add /candidate
+sha256sum --check original-native
+cp "$sdk/targets/selection.json" installed
+cp -r /candidate /tmp/revision
+sed -i 's/"compiler_sha256":/"wrong_compiler":/' revision/target.json
+if "${manager[@]}" add revision >bad-log 2>&1; then exit 1; fi
+grep -F 'Incompatible ARM64 target and host SDK' bad-log
+cmp installed "$sdk/targets/selection.json"
+cp /candidate/target.json revision/
+input=sysroot/usr/aarch64-linux-gnu/lib/libc.so
+echo bad >> "revision/$input"
+if "${manager[@]}" add revision >bad-log 2>&1; then exit 1; fi
+grep -F 'Target file checksum mismatch' bad-log
+cmp installed "$sdk/targets/selection.json"
+if compgen -G "$sdk/targets/.install-*" >/dev/null; then exit 1; fi
+cp "/candidate/$input" "revision/$input"
+# A byte-distinct receipt with identical contents exercises replacement and rollback.
+echo >> revision/target.json
+"${manager[@]}" add revision
+if cmp -s installed "$sdk/targets/selection.json"; then exit 1; fi
+"${manager[@]}" rollback
+id=$(sha256sum /candidate/target.json | cut -d' ' -f1)
+grep -F "\"active\":\"$id\"" "$sdk/targets/selection.json"
 "${scpp[@]}" targets | cmp - <(printf 'linux-x86_64 x86_64-pc-linux-gnu\nlinux-arm64 aarch64-unknown-linux-gnu\n')
 "${scpp[@]}" doctor
 "${scpp[@]}" doctor "$arm"
-"${scpp[@]}" new starter
 for bad in '--target=../../other' '--target=unknown' '--target='; do
     if "${scpp[@]}" build starter "$bad" >bad-log 2>&1; then exit 1; fi
     grep -F 'Expected an installed SDK target' bad-log
@@ -44,3 +73,11 @@ for profile in debug release; do
     [[ ! -L starter/build/$profile-linux-arm64/starter && ! -e starter/.scpp/$profile-linux-arm64/compiler ]]
 done
 echo 'Native and ARM64 caches, execution gate and target-specific cleanup verified'
+"${manager[@]}" remove
+"${scpp[@]}" targets | cmp - <(printf 'linux-x86_64 x86_64-pc-linux-gnu\n')
+if "${scpp[@]}" build starter "$arm" >bad-log 2>&1; then exit 1; fi
+grep -F 'Expected an installed SDK target' bad-log
+[[ $(ls -A "$sdk/targets") == selection.json ]]
+sha256sum --check native-checksums
+"${scpp[@]}" run starter | cmp - <(printf 'Hello, world!\n')
+echo 'Offline add, identity refusal, interrupted staging, rollback and removal passed'

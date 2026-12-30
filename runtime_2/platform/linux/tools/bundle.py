@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 from inventory import record_inventory
+from target_package import detach
 
 
 def run(*args):
@@ -159,7 +160,7 @@ def bundle(sdk, root):
         shutil.copyfile(Path("/usr/share/common-licenses") / license_name, notices / license_name)
     data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
                        "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
-    if "optional" in data:
+    if data["machine"] == "x86_64" and not wide:
         data["aliases"]["ld.lld-18"] = "ld.lld"
     for alias, target in data["aliases"].items():
         (root / "bin" / alias).symlink_to(target)
@@ -170,11 +171,13 @@ def bundle(sdk, root):
     data["prerequisites"] = sorted({"libc-bin", "coreutils", "diffutils", "tzdata", "bash", "dash"} |
                                    {row["package"]["name"] for row in data["external"].values()} |
                                    {row["package"]["name"] for row in data["application_libraries"].values()})
-    shutil.copyfile(Path(__file__).with_name("launcher.php"), root / "launcher.php")
+    for entry in ("launcher.php", "host.php"):
+        shutil.copyfile(Path(__file__).with_name(entry), root / entry)
     wrapper = Path(__file__).with_name("scpp")
     data["entry_points"] = {"scpp": digest(wrapper), "scpp-selector": digest(wrapper),
                             "scpp-selector.php": digest(sdk / "scpp-selector")}
     record_inventory(sdk, root, data, digest, package)
+    detach(sdk, root, data, digest)
     (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
     (root / "packages.txt").write_text("\n".join(data["prerequisites"]) + "\n")
     (root / "SHA256SUMS").write_text("".join(

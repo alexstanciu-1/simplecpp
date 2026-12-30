@@ -12,14 +12,17 @@ docker run --rm --platform linux/amd64 --network=none --user "$(id -u):$(id -g)"
     -v "$work:/work" scpp-producer bash /tools/package.sh --with-linux-arm64 /work/package /source
 cd "$work"
 (cd package && sha256sum --check SHA256SUMS)
-tar -xzf package/scpp-linux-x86_64-core-arm64.tar.gz
+tar -xzf package/scpp-linux-x86_64-core.tar.gz
+[[ ! -e scpp/host-tools/sysroot && -z $(ls -A scpp/targets) ]]
+tar -xzf package/scpp-linux-arm64-target-core.tar.gz
 mkdir image products
 cp package/packages.txt "$lane/target-consume.sh" image/
 docker build --platform linux/amd64 -t scpp-consumer -f "$lane/target-consumer.Dockerfile" image
 docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
     --user "$(id -u):$(id -g)" --tmpfs /tmp:exec,mode=1777 \
     --mount "type=bind,src=$work/scpp,dst=/opt/SDK trial,readonly" \
-    -v "$work/products:/products" scpp-consumer
+    --mount "type=bind,src=$work/scpp/targets,dst=/opt/SDK trial/targets" \
+    -v "$work/linux-arm64:/candidate:ro" -v "$work/products:/products" scpp-consumer
 cd products
 for product in starter-debug starter-release; do
     readelf -h -l -d "$product" > "$product.elf"

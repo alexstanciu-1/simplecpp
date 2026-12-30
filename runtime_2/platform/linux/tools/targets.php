@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+/** Readers hold the directory lock for the lifetime of a foreign compile. */
+function target_lock(int $mode)
+{
+    $base = dirname(__DIR__) . '/targets';
+    $handle = realpath($base) === $base ? @fopen($base, 'r') : false;
+    if (!$handle || !flock($handle, $mode)) throw new RuntimeException('Cannot lock the packaged target directory');
+    return $handle;
+}
+
+function target_selection(string $base): array
+{
+    $path = "$base/selection.json";
+    if (!file_exists($path) && !is_link($path)) return ['active'=>null, 'previous'=>null];
+    if (!is_file($path) || is_link($path)) throw new RuntimeException('Invalid target selection file');
+    $row = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+    if (!is_array($row) || array_keys($row) !== ['active', 'previous']) throw new RuntimeException('Invalid target selection');
+    foreach ($row as $id) {
+        if ($id !== null && (!is_string($id) || !preg_match('/^[a-f0-9]{64}$/D', $id))) {
+            throw new RuntimeException('Invalid installed target identity');
+        }
+    }
+    return $row;
+}
+
+/** Check that a separate package belongs to this host, catalog and exact compiler. */
+function target_record(string $directory, array $host, string $id): array
+{
+    $path = "$directory/target.json";
+    if (realpath($path) !== $path || !is_file($path)) throw new RuntimeException('Missing ARM64 target manifest');
+    $bytes = file_get_contents($path);
+    if (hash('sha256', $bytes) !== $id) throw new RuntimeException('Unexpected ARM64 manifest checksum');
+    $row = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+    if (is_array($row['host'] ?? null)) ksort($row['host']);
+    ksort($host['native']);
+    if (($row['format'] ?? null) !== 'scpp-linux-arm64-core-v1'
+        || ($row['triple'] ?? null) !== 'aarch64-unknown-linux-gnu'
+        || ($row['compiler_sha256'] ?? null) !== $host['compiler_sha256']
+        || ($row['host'] ?? null) !== $host['native'] || !is_array($row['files'] ?? null)
+        || !isset($row['files']['sysroot/usr/aarch64-linux-gnu/lib/libc.so.6'])) {
+        throw new RuntimeException('Incompatible ARM64 target and host SDK');
+    }
+    foreach (['compiler/metadata/installed-target.json', 'compiler/metadata/linux-arm64.json',
+        'compiler/generated/fundamentals.json', 'compiler/host/developer.php', 'compiler/metadata/sdk_target.php'] as $name) {
+        $hash = $row['identity'][$name] ?? null;
+        if (!$hash || ($row['files'][$name] ?? null) !== $hash
+            || (str_ends_with($name, '.php') && $host['native'][$name] !== $hash)
+            || realpath("$directory/$name") !== "$directory/$name" || hash_file('sha256', "$directory/$name") !== $hash) {
+            throw new RuntimeException('Incompatible ARM64 compiler or catalog');
+        }
+    }
+    $descriptor = json_decode(file_get_contents("$directory/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
+    if (($descriptor['id'] ?? null) !== 'linux-arm64' || ($descriptor['triple'] ?? null) !== $row['triple']) {
+        throw new RuntimeException('Incompatible ARM64 target descriptor');
+    }
+    return $row;
+}

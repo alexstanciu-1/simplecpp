@@ -88,7 +88,8 @@ through native runtime packages. The desktop test uses a virtual display and
 session bus in the isolated container. These test services do not ship.
 
 An [optional ARM64 target](../targets.md) supplies a private link sysroot on
-Linux x86-64. The native packages do not include it.
+Linux x86-64. Its independent archive can be added, rolled back and removed
+with the package-local `host-tools/manage-target` helper.
 
 Clang C/C++ resource headers,
 optional PHP modules and the retained service remain outside this package
