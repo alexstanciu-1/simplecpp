@@ -706,7 +706,7 @@ final class Llvm2_Target
 		$status = self::filesystem_layout()['filesystem_status'];
 		$adapter = Sdk_Target::descriptor()['services']['filesystem']['status'] ?? null;
 		if ($adapter !== null) {
-			if (($facts['external']['filesystem_status'] ?? null) !== $adapter || $status['stat_bytes'] !== 24
+			if (($facts['external']['filesystem_status'] ?? null) !== $adapter || $status['stat_bytes'] !== 40
 				|| $status['stat_alignment'] !== 8 || $status['word_alignment'] !== 8 || $status['mode_bytes'] !== 4
 				|| $status['mode_offset'] !== 0 || $status['mtime_seconds_offset'] !== 8 || $status['size_offset'] !== 16) {
 				throw new \RuntimeException('Incompatible SDK file status projection');
@@ -728,6 +728,17 @@ final class Llvm2_Target
 		$facts = self::facts();
 		$snapshot = self::filesystem_layout()['filesystem_snapshot'];
 		$external = $facts['external'];
+		$bindings = Sdk_Target::descriptor()['services']['filesystem']['external'] ?? [];
+		if (isset($bindings['filesystem_snapshot_open'])) {
+			foreach (['open', 'lstat', 'fstat', 'read', 'close', 'errno'] as $name) {
+				$role = "filesystem_snapshot_$name";
+				if (($external[$role] ?? null) !== $bindings[$role]) throw new \RuntimeException("Invalid snapshot binding $role");
+			}
+			if ($snapshot['device_offset'] !== 24 || $snapshot['inode_offset'] !== 32 || $snapshot['identity_alignment'] !== 8) {
+				throw new \RuntimeException('Incompatible SDK file identity projection');
+			}
+			return $snapshot + self::filesystem_status();
+		}
 		if (($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
 			|| ($external['filesystem_snapshot_lstat'] ?? null) !== ['lstat', 'i32', ['ptr', 'ptr']]
 			|| ($external['filesystem_snapshot_fstat'] ?? null) !== ['fstat', 'i32', ['i32', 'ptr']]
@@ -740,26 +751,29 @@ final class Llvm2_Target
 	}
 
 	/**
-	 * Supplemental Linux signatures checked by the pin publisher.
+	 * Supplemental target signatures checked by the pin publisher.
 	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
 	 */
 	public static function filesystem_pin_external(): array
 	{
-		$result = Sdk_Target::descriptor()['services']['filesystem']['strerror_result'] ?? 'ptr';
+		$service = Sdk_Target::descriptor()['services']['filesystem'];
+		$result = $service['strerror_result'] ?? 'ptr';
 		if (!in_array($result, ['ptr', 'i32'], true)) throw new \RuntimeException('Invalid pin error ABI');
 		return [
-			'pin_pread'=>['pread', 'i64', ['i32', 'ptr', 'i64', 'i64']],
-			'pin_strerror'=>['strerror_r', $result, ['i32', 'ptr', 'i64']],
+			'pin_pread'=>$service['external']['pin_pread'] ?? ['pread', 'i64', ['i32', 'ptr', 'i64', 'i64']],
+			'pin_strerror'=>$service['external']['pin_strerror'] ?? ['strerror_r', $result, ['i32', 'ptr', 'i64']],
 			'pin_strlen'=>['strlen', 'i64', ['ptr']],
 		];
 	}
 
 	/**
-	 * Supplemental Linux signatures checked by the lock publisher.
+	 * Supplemental target signatures checked by the lock publisher.
 	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
 	 */
 	public static function filesystem_lock_external(): array
 	{
+		$bindings = Sdk_Target::descriptor()['services']['filesystem']['external'] ?? [];
+		if (isset($bindings['lock_open'])) return array_intersect_key($bindings, array_flip(['lock_open', 'lock_flock', 'lock_getpid']));
 		return ['lock_flock'=>['flock', 'i32', ['i32', 'i32']], 'lock_getpid'=>['getpid', 'i32', []]];
 	}
 
@@ -786,7 +800,8 @@ final class Llvm2_Target
 	 */
 	public static function filesystem_lock(): array /** array<string,int32> */
 	{
-		return self::filesystem_layout()['filesystem_lock'] + self::filesystem_copy();
+		$layout = self::filesystem_layout()['filesystem_lock'];
+		return $layout + (isset($layout['open_create']) ? self::filesystem_snapshot() : self::filesystem_copy());
 	}
 
 	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */

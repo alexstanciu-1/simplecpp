@@ -189,6 +189,35 @@ $canonical string = fs_realpath("sorted\\λ");
 if (fs_basename($canonical) !== "λ" || !fs_is_file($canonical)) { return 44; }
 $staged string = fs_stage("sorted\\");
 if (!str_starts_with($staged,"sorted/.scpp-stage-") || !fs_is_file($staged) || !fs_remove($staged)) { return 45; }
+$bytes string = "A\0B" . str_repeat("x", 40000);
+$written int = fs_put("sorted/λ", $bytes);
+$when int = fs_mtime("sorted/λ");
+$snapshot string = fs_read_snapshot("sorted/λ", $when, $written);
+if ($snapshot !== $bytes || is_success(fs_read_snapshot("sorted/λ", $when, $written + 1))) { return 47; }
+$pin file_pin_handle = fs_pin_open("sorted/λ");
+$alias = $pin;
+if (!fs_rename("sorted/λ", "sorted/moved") || !fs_touch("sorted/λ")) { return 48; }
+if (!fs_pin_matches($pin, "sorted/moved") || fs_pin_matches($pin, "sorted/λ")) { return 49; }
+take($pin, $error, $ok) = fs_pin_open("sorted");
+if ($ok || !fs_pin_present($pin) || !fs_remove("sorted/moved")) { return 50; }
+$held string = fs_pin_read($alias);
+if ($held !== $bytes || fs_pin_read($pin) !== $bytes) { return 51; }
+$absent file_pin_handle = fs_pin_open("missing");
+if (fs_pin_present($absent) || !fs_pin_matches($absent, "missing")) { return 52; }
+// Windows completes pending deletion after the last open handle closes.
+$pin = $absent;
+$alias = $absent;
+$owner = fs_lock_empty();
+$other = fs_lock_empty();
+$locked bool = fs_lock_try($owner, "sorted/lock");
+$busy bool = fs_lock_try($other, "sorted/lock", true);
+if (!$locked || $busy) { return 53; }
+$heldAlias = $owner;
+$transferred file_lock_handle = fs_lock_transfer($heldAlias);
+if (!(bool)fs_lock_release($owner) || (bool)fs_lock_try($other, "sorted/lock")) { return 54; }
+if (!(bool)fs_lock_release($transferred) || !(bool)fs_lock_wait($other, "sorted/lock", true)) { return 55; }
+if (!(bool)fs_lock_try($owner, "sorted/lock", true) || !(bool)fs_lock_release($owner)) { return 56; }
+if (!(bool)fs_lock_release($other) || !fs_remove("sorted/lock")) { return 57; }
 if (!fs_remove("sorted/λ") || !fs_remove("sorted/A") || !fs_rmdir("sorted")) { return 46; }
 return 0;
 PHS, $lexical);

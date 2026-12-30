@@ -6,8 +6,16 @@
         "record_length_offset": 0, "record_length_bytes": 2, "record_length_alignment": 2,
         "name_offset": 2, "errno_bytes": 4, "errno_alignment": 4
       },
+      "filesystem_lock": {
+        "open_readwrite": 2, "open_create": 256, "create_mode": 438, "would_block": 11
+      },
+      "filesystem_snapshot": {
+        "device_offset": 24, "inode_offset": 32, "identity_alignment": 8,
+        "open_readonly": 0, "open_close_on_exec": 128, "open_no_follow": 2097152,
+        "open_nonblocking": 0, "errno_alignment": 4, "interrupted": 4
+      },
       "filesystem_status": {
-        "stat_bytes": 24, "stat_alignment": 8, "mode_offset": 0, "mode_bytes": 4,
+        "stat_bytes": 40, "stat_alignment": 8, "mode_offset": 0, "mode_bytes": 4,
         "mtime_seconds_offset": 8, "size_offset": 16, "word_alignment": 8,
         "no_follow": 1, "type_mask": 3, "regular": 1, "directory": 2, "symbolic_link": 3
       }

@@ -30,12 +30,8 @@
     },
     "filesystem": {
       "catalog": "windows/filesystem.json",
-      "sha256": "36bae7157b37e88966865ac0d7b4a9878562a22e1ab12bc1fd3d1e09d3e1f56f",
+      "sha256": "41d123524c7359b4c567d19c3c10f0d9a3a64be649a04848e11d497de6514fbe",
       "supplemental": [],
-      "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents",
-                  "fs_exists", "fs_is_file", "fs_is_dir", "fs_is_link", "fs_size", "fs_mtime", "filesize", "filemtime", "fs_file_stamp",
-                  "fs_mkdir", "fs_rmdir", "fs_remove", "unlink", "fs_touch", "fs_rename", "fs_copy",
-                  "fs_scan", "scandir", "fs_realpath", "realpath", "fs_stage"],
       "errno": "_errno",
       "stage_separator_flag": true,
       "external": {
@@ -45,6 +41,16 @@
         "filesystem_scan_errno": ["_errno", "ptr", []],
         "filesystem_realpath": ["scpp_windows_realpath", "ptr", ["ptr", "ptr"]],
         "filesystem_stage_reserve": ["scpp_windows_stage_reserve", "i32", ["ptr", "i32"]],
+        "filesystem_snapshot_open": ["scpp_windows_snapshot_open", "i32", ["ptr", "i32"]],
+        "filesystem_snapshot_lstat": ["scpp_windows_snapshot_lstat", "i32", ["ptr", "ptr"]],
+        "filesystem_snapshot_fstat": ["scpp_windows_snapshot_fstat", "i32", ["i32", "ptr"]],
+        "filesystem_snapshot_read": ["scpp_windows_snapshot_read", "i64", ["i32", "ptr", "i64"]],
+        "filesystem_snapshot_errno": ["_errno", "ptr", []],
+        "lock_open": ["scpp_windows_lock_open", "i32", ["ptr", "i32", "i32"]],
+        "lock_flock": ["scpp_windows_lock_apply", "i32", ["i32", "i32"]],
+        "lock_getpid": ["GetCurrentProcessId", "i32", []],
+        "pin_pread": ["scpp_windows_pin_pread", "i64", ["i32", "ptr", "i64", "i64"]],
+        "pin_strerror": ["scpp_windows_pin_strerror", "ptr", ["i32", "ptr", "i64"]],
         "filesystem_snapshot_close": ["_close", "i32", ["i32"]]
       },
       "mutations": {

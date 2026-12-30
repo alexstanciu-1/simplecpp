@@ -49,11 +49,7 @@ final class Sdk_Target
 		if (isset($filesystem['status']) || isset($filesystem['open'])) {
 			$status = $filesystem['status'] ?? null;
 			$open = $filesystem['open'] ?? null;
-			$exports = $filesystem['exports'] ?? null;
-			if (!is_array($exports) || !array_is_list($exports) || !array_all($exports, self::identifier(...))
-				|| count(array_unique($exports)) !== count($exports)
-				|| array_diff(['fs_basename', 'fs_dirname', 'fs_get', 'fs_put', 'fs_file_stamp'], $exports)
-				|| !is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
+			if (!is_array($open) || !is_string($open[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_open$/D', $open[0])
 				|| $open !== [$open[0], 'ptr', ['ptr', 'ptr']] || !is_array($status)
 				|| !is_string($status[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+_file_status$/D', $status[0])
 				|| $status !== [$status[0], 'i32', ['ptr', 'i64', 'i32', 'ptr', 'ptr', 'ptr']]) {
@@ -63,6 +59,12 @@ final class Sdk_Target
 				'filesystem_scan_open'=>['ptr', ['ptr']], 'filesystem_scan_next'=>['ptr', ['ptr']],
 				'filesystem_scan_close'=>['i32', ['ptr']], 'filesystem_scan_errno'=>['ptr', []],
 				'filesystem_realpath'=>['ptr', ['ptr', 'ptr']], 'filesystem_stage_reserve'=>['i32', ['ptr', 'i32']],
+				'filesystem_snapshot_open'=>['i32', ['ptr', 'i32']], 'filesystem_snapshot_lstat'=>['i32', ['ptr', 'ptr']],
+				'filesystem_snapshot_fstat'=>['i32', ['i32', 'ptr']], 'filesystem_snapshot_read'=>['i64', ['i32', 'ptr', 'i64']],
+				'filesystem_snapshot_errno'=>['ptr', []], 'pin_pread'=>['i64', ['i32', 'ptr', 'i64', 'i64']],
+				'lock_open'=>['i32', ['ptr', 'i32', 'i32']], 'lock_flock'=>['i32', ['i32', 'i32']],
+				'lock_getpid'=>['i32', []],
+				'pin_strerror'=>['ptr', ['i32', 'ptr', 'i64']],
 				'filesystem_snapshot_close'=>['i32', ['i32']],
 			];
 			if (!is_array($filesystem['external'] ?? null) || count($filesystem['external']) !== count($signatures)) {
