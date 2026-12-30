@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lane=$(realpath "$(dirname "$0")")
+publisher=$(realpath "${1:?expected source checkout}")
+work=$(realpath -m "${2:?expected fresh work directory}")
+mkdir "$work"
+echo "Runner $(uname -m), package host x86_64, application target aarch64"
+git -C "$publisher" rev-parse HEAD
+docker build --platform linux/amd64 -t scpp-producer -f "$lane/target-producer.Dockerfile" "$lane"
+docker run --rm --platform linux/amd64 --network=none --user "$(id -u):$(id -g)" \
+    -v "$publisher:/source:ro" -v "$(realpath "$lane/../../../platform/linux/tools"):/tools:ro" \
+    -v "$work:/work" scpp-producer bash /tools/package.sh --with-linux-arm64 /work/package /source
+cd "$work"
+(cd package && sha256sum --check SHA256SUMS)
+tar -xzf package/scpp-linux-x86_64-core-arm64.tar.gz
+mkdir image products
+cp package/packages.txt "$lane/target-consume.sh" image/
+docker build --platform linux/amd64 -t scpp-consumer -f "$lane/target-consumer.Dockerfile" image
+docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+    --user "$(id -u):$(id -g)" --tmpfs /tmp:exec,mode=1777 \
+    --mount "type=bind,src=$work/scpp,dst=/opt/SDK trial,readonly" \
+    -v "$work/products:/products" scpp-consumer
+cd products
+for product in starter-debug starter-release; do
+    readelf -h -l -d "$product" > "$product.elf"
+    grep -Eq 'Machine: +AArch64' "$product.elf"
+    grep -F 'Requesting program interpreter: /lib/ld-linux-aarch64.so.1' "$product.elf"
+    [[ $(sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p' "$product.elf") == libc.so.6 ]]
+done
+sha256sum starter-debug starter-release | tee SHA256SUMS
+case $(uname -m) in
+    x86_64)
+        echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "${GITHUB_OUTPUT:?}"
+        ;;
+    aarch64)
+        echo "${NATIVE_X64_DIGEST:?}  SHA256SUMS" | sha256sum --check
+        sha256sum --check SHA256SUMS
+        for product in starter-debug starter-release; do
+            env -i "./$product" | cmp - <(printf 'Hello, world!\n')
+            echo "Native ARM64 execution matched: $product"
+        done
+        sha256sum --check SHA256SUMS
+        ;;
+    *) exit 2 ;;
+esac

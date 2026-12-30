@@ -51,6 +51,37 @@ def link_inputs(files, multiarch):
         files[str(relative / name)] = Path("/usr/lib") / multiarch / name
 
 
+def target_identity(target, identifier):
+    return {name: digest(target / name) for name in (
+        "compiler/metadata/installed-target.json", f"compiler/metadata/{identifier}.json",
+        "compiler/generated/fundamentals.json", "compiler/host/developer.php", "compiler/metadata/sdk_target.php")}
+
+
+def cross_target(sdk, files, data):
+    target = sdk / "targets/linux-arm64"
+    if not target.is_dir():
+        return
+    receipt = target / "compiler/metadata/installed-target.json"
+    target_data = json.loads(receipt.read_text())
+    if (platform.machine() != "x86_64" or target_data["id"] != "linux-arm64"
+            or target_data["triple"] != "aarch64-unknown-linux-gnu"):
+        raise SystemExit("Expected the ARM64 target for a Linux x86-64 host")
+    # Keep Ubuntu's directory layout. LLD resolves absolute paths in its libc script
+    # beneath --sysroot when the script is itself inside that sysroot.
+    inputs = {
+        "/usr/aarch64-linux-gnu/lib": ("Scrt1.o", "crti.o", "crtn.o", "libc_nonshared.a", "libpthread.a",
+                                       "libc.so", "libc.so.6", "libm.so.6", "ld-linux-aarch64.so.1", "libgcc_s.so.1"),
+        "/usr/lib/gcc-cross/aarch64-linux-gnu/13": ("crtbegin.o", "crtbeginS.o", "crtendS.o", "libgcc.a", "libgcc_s.so"),
+    }
+    for directory, names in inputs.items():
+        for name in names:
+            files[f"sysroot{directory}/{name}"] = Path(directory) / name
+    data["optional"] = {"linux-arm64": {
+        "triple": target_data["triple"],
+        "identity": target_identity(target, "linux-arm64"),
+    }}
+
+
 def wide_libraries(sdk, multiarch):
     # Use the same versioned ELF names as the compiler, without development symlinks.
     names = {}
@@ -90,6 +121,11 @@ def bundle(sdk, root):
         data["links"][target] = dependencies
     multiarch = platform.machine() + "-linux-gnu"
     link_inputs(files, multiarch)
+    host = {"x86_64": "linux-x86_64", "aarch64": "linux-arm64"}[platform.machine()]
+    if json.loads((sdk / "compiler/metadata/installed-target.json").read_text())["id"] != host:
+        raise SystemExit("Package host and native target disagree")
+    data["native"] = target_identity(sdk, host)
+    cross_target(sdk, files, data)
     wide = "webview" in json.loads((sdk / "runtime_2/module.json").read_text())["modules"]
     data["profile"] = "wide" if wide else "core"
     data["application_libraries"] = wide_libraries(sdk, multiarch) if wide else {}
@@ -100,7 +136,7 @@ def bundle(sdk, root):
         data["packages"][name] = owner
         destination = root / target
         destination.parent.mkdir(parents=True, exist_ok=True)
-        if source.name == "libc.so":
+        if source.name == "libc.so" and not target.startswith("sysroot/"):
             # Use LLD's exact-file search for the adjacent static archive, retaining
             # the distribution script's native loader and libc.so.6 paths.
             original = source.read_text()
@@ -121,6 +157,8 @@ def bundle(sdk, root):
         shutil.copyfile(Path("/usr/share/common-licenses") / license_name, notices / license_name)
     data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
                        "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
+    if "optional" in data:
+        data["aliases"]["ld.lld-18"] = "ld.lld"
     for alias, target in data["aliases"].items():
         (root / "bin" / alias).symlink_to(target)
     data["php"] = json.loads(run(root / "bin/php", "-n", "-d", "extension=" + str(root / "extensions/ctype.so"),
