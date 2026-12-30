@@ -23,7 +23,7 @@ def check(installed, notices):
     run(command, work)
     sdk = work / 'moved pack'
     source.rename(sdk)
-    verify(sdk.resolve(), frozen=False)
+    verify(sdk.resolve())
     launcher = sdk / 'scpp.cmd'
     host = sdk / 'host-tools'
     manifest = json.loads((host / 'manifest.json').read_bytes())

@@ -52,7 +52,7 @@ def upstream(directory, inputs, sdk):
                 raise ValueError(f'WebView2 member mismatch: {key}')
 
 
-def verify(sdk, frozen=True):
+def verify(sdk):
     host = sdk / 'host-tools'
     check(host / 'inputs.json', digest(TOOLS / 'inputs.json'))
     inputs = read(TOOLS / 'inputs.json')
@@ -72,8 +72,7 @@ def verify(sdk, frozen=True):
     pins = inputs['sha256'].copy()
     required = {}
     if install['profile'] == 'wide':
-        if frozen:
-            check(sdk / 'windows-inputs/wide.json', digest(HERE / 'wide-pins.json'))
+        check(sdk / 'windows-inputs/wide.json', digest(HERE / 'wide-pins.json'))
         companions(sdk, required, inputs, install)
         pins.update({name: row['sha256'] for name, row in inputs['wide_notices'].items()})
     for name, pin in pins.items():
