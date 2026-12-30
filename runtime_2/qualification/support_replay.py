@@ -180,6 +180,15 @@ def stage_info(sdk, profile, inputs, object_format):
     selected_text = generated / 'text.json'
     if selected_text.is_file():
         private['text'] = digest(selected_text)
+        index = generated / f"text-{private['text']}.O2.native.json"
+        if index.exists() or index.is_symlink():
+            pin = json.loads(member(generated, index.name).read_bytes())
+            archive = pin['sha256']
+            if (pin['format'] != 'runtime2-text-elf-sections-O2-v1' or pin['provider'] != private['text']
+                    or pin['abi'] != json.loads(selected_text.read_bytes())['abi']
+                    or not PIN.fullmatch(archive) or digest(member(generated, f'text-{archive}.a')) != archive):
+                raise ValueError(f'Damaged Release text archive under {generated}')
+            private['text_release'] = dict(selection=digest(index), archive=archive)
     generated_profile = json.loads(fundamental.read_bytes())
     target_facts = digest(sdk / 'compiler/metadata/linux-x86_64.json')
     if generated_profile['target'] != target_facts:
@@ -215,6 +224,14 @@ def artifact_record(app, executable, variant):
         if archive.suffix != '.a' or not PIN.fullmatch(archive.stem) or digest(archive) != archive.stem:
             raise ValueError(f'Unverified archive input: {archive}')
         archives[filename] = archive.stem
+    if text := data.get('runtime_text_archive'):
+        native = json.loads((executable.parent / 'build.json').read_bytes())
+        filename, = (path for path, sha in native['plan']['inputs']
+                     if sha == text['sha256'] and Path(path).name == f'text-{sha}.a')
+        archive = Path(filename)
+        if archive.is_symlink() or digest(archive) != text['sha256']:
+            raise ValueError(f'Unverified canonical text archive: {archive}')
+        archives[filename] = text['sha256']
     result = subprocess.run(['readelf', '-d', executable], capture_output=True, check=True, text=True, timeout=10)
     needed = re.findall(r'\(NEEDED\).*?\[(.*?)\]', result.stdout)
     if 'libc.so.6' not in needed or any(name.startswith(('libstdc++', 'libc++')) for name in needed):

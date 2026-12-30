@@ -54,6 +54,13 @@ contract fingerprint. A module selects the standalone numeric declarations with
 transport for local values, synchronous authored calls and PHP `echo`. The
 fingerprint uses the canonical text bytes and the dependency links no archive.
 
+The Core and Wide installers compile the canonical text provider once into a
+sectioned archive for ordinary `scpp build --release` applications. The
+launcher selects it when lowering requires the provider and verifies its
+generation and digest before linking. Release bundles retain the provider IR
+for sanitizer and allocation-failure probes. Debug and SDKs without a Release
+archive index compile that IR as part of the application build.
+
 The pilot covers synchronous scalar functions, variables, ordinary direct
 calls, branch and loop control, integer operations, selected binary64
 operations, checked conversions, checked integral powers and integer output.
