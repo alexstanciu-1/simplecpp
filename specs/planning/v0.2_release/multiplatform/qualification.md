@@ -4,8 +4,10 @@ Doc Status: planning
 
 The candidate is `eb2d46ed884ce5f74eb4695acae1dfc2e9281c47` on
 `codex/v02-multiplatform`. The [hosted replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594)
-uses that exact revision. Retain the job list and confirm the named
-steps with check_replay.py before reporting a pass.
+uses that exact revision. Attempt 3 passed all 30 hosted jobs and the
+[aggregate check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163443900362).
+The local replay of `check_replay.py` verified the full commit, runner
+labels and required steps against the latest job list.
 
 ## Joined replay
 
@@ -17,7 +19,44 @@ Windows Server checks supplement Windows 11.
 and [Apple mobile job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412609336)
 never acquired hosted ARM64 runners. The aggregate failed as expected.
 Attempt 2 lost both jobs to the same capacity limit. Attempt 3 acquired both
-runners on the same SHA.
+runners on the same SHA. The iPhone app reported NeedsHost, Available
+and NeedsHost in order. The staged SDK verified macOS 15.8.3 on ARM64,
+including the combined Wide selection and typed file errors in both modes.
+
+### 30 hosted jobs verified
+
+| Job | Runner |
+| --- | --- |
+| [apple / apple](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438553320) | macos-15 |
+| [apple / staged-sdk](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438554033) | macos-15 |
+| [apple-tools / package](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438555829) | macos-15 |
+| [desktop-android / build (macos-15, darwin)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438636648) | macos-15 |
+| [desktop-android / build (windows-2025, windows)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438656891) | windows-2025 |
+| [desktop-android / emulator (darwin, 33)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438558696) | ubuntu-24.04 |
+| [desktop-android / emulator (darwin, 35)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438558868) | ubuntu-24.04 |
+| [desktop-android / emulator (windows, 33)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438558524) | ubuntu-24.04 |
+| [desktop-android / emulator (windows, 35)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438558055) | ubuntu-24.04 |
+| [linux / probe (ubuntu-24.04, x86_64)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438556712) | ubuntu-24.04 |
+| [linux / probe (ubuntu-24.04-arm, aarch64)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438653376) | ubuntu-24.04-arm |
+| [linux-android / installed (33, core)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438645552) | ubuntu-24.04 |
+| [linux-android / installed (35, core)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438556316) | ubuntu-24.04 |
+| [linux-android / installed (35, wide)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438628394) | ubuntu-24.04 |
+| [linux-cross / build](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438645957) | ubuntu-24.04 |
+| [linux-cross / execute](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438557242) | ubuntu-24.04-arm |
+| [linux-parity / installed (ubuntu-24.04)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438617862) | ubuntu-24.04 |
+| [linux-parity / installed (ubuntu-24.04-arm)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438641547) | ubuntu-24.04-arm |
+| [linux-target / compare](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438558265) | ubuntu-24.04 |
+| [linux-target / native-arm64](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438650631) | ubuntu-24.04-arm |
+| [linux-target / native-x64](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438556039) | ubuntu-24.04 |
+| [linux-tools / detached](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438637112) | ubuntu-24.04 |
+| [linux-tools / host (ubuntu-24.04, core)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438554879) | ubuntu-24.04 |
+| [linux-tools / host (ubuntu-24.04, wide)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438622299) | ubuntu-24.04 |
+| [linux-tools / host (ubuntu-24.04-arm, core)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438657278) | ubuntu-24.04-arm |
+| [linux-tools / host (ubuntu-24.04-arm, wide)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438556588) | ubuntu-24.04-arm |
+| [linux-wide / wide (ubuntu-24.04)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438609761) | ubuntu-24.04 |
+| [linux-wide / wide (ubuntu-24.04-arm)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438612131) | ubuntu-24.04-arm |
+| [windows / windows (windows-2022)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438639353) | windows-2022 |
+| [windows / windows (windows-2025)](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163438638533) | windows-2025 |
 
 ## Package receipts and distribution gates
 

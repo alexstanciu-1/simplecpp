@@ -159,3 +159,7 @@ windows11-x86_64	native	private Core and Wide	64 Wide checks, both worker waits,
 windows11-x86_64	android-arm64-api33	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
 windows11-x86_64	android-x86_64-api33	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
 windows11-x86_64	android-x86_64-api35	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
+hosted	joined	all 30 jobs and evidence validator	passed on attempt 3	eb2d46ed CI 52793520594
+macos-arm64	native	staged Core and Wide	passed on macOS 15.8.3	eb2d46ed CI 52793520594
+macos-arm64	ios-arm64-simulator	WebView lifecycle	passed on 18.x, minimum tracked separately	eb2d46ed CI 52793520594
+macos-arm64	ios-arm64-device	device link	passed, no physical execution claim	eb2d46ed CI 52793520594
