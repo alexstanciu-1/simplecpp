@@ -50,6 +50,7 @@ sdk="$out/installed Wide"
 bash "$publisher/runtime_2/stage.sh" "$out/staging" "--target=$target" --boxed-sdk --wide "--pcre2-input=$out/pcre2.json" 2>&1 | tee stage.log
 mv "$out/staging" "$sdk"
 "$sdk/scpp" doctor "--target=$target" | tee doctor.txt
+python3 -B "$publisher/runtime_2/qualification/platform/check_handles.py" "$sdk" php --streams
 cp "$sdk/runtime_2/module.json" catalog.json
 fixture="$publisher/runtime_2/qualification/wide_selection"
 jq -e --slurpfile request "$fixture/module.json" '

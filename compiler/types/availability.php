@@ -1166,8 +1166,29 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the trusted stream publisher admits tokens for its shared payload. */
-	public function bind_runtime_io_stream_owner(): void
+	/** @param array<string,runtime_function> $operations
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	private function bind_handle_operations(array &$operations, array $handles, int $empty): void
+	{
+		foreach ($handles as $name => [$effect, $owners]) {
+			$key = 'func:' . $name;
+			$binding = $operations[$key] ?? throw new \LogicException('Unknown native handle binding');
+			$operation = new native_handle_operation($binding, $effect, $owners, $empty);
+			foreach ($owners as $owner => $plan) {
+				$method = $plan['method'];
+				if (isset($this->native_handle_methods[$owner][$method])) throw new \LogicException('Duplicate SDK handle method');
+				$this->native_handle_methods[$owner][$method] = $operation;
+			}
+			$operations[$key] = $operation;
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-native-handles-v1|' . json_encode([$empty, $handles], JSON_THROW_ON_ERROR));
+	}
+
+	/** Only the trusted stream publisher admits tokens for its shared payload.
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	public function bind_runtime_io_stream_owner(array $handles = []): void
 	{
 		$service = match ($this->library) {
 			'runtime-io' => Runtime_Requirements::IO_STREAM,
@@ -1217,6 +1238,8 @@ final class type_availability
 				$truth, 'io.stream_error', '', service_name: $service),
 		];
 		if ($service === Runtime_Requirements::IO_STREAM) {
+			if (!$handles) throw new \LogicException('Expected private stream handle bindings');
+			$this->bind_handle_operations($this->runtime_io_stream_owner, $handles, 0);
 			foreach (['stdin', 'stdout', 'stderr'] as $name) {
 				$role = 'io_host_' . $name;
 				$this->runtime_io_stream_owner["func:$role"] = new runtime_function($role, [],
@@ -1325,18 +1348,7 @@ final class type_availability
 				$parameters, $result, 'filesystem.lock_' . $operation, '', const_reference_mask: $borrow_mask,
 				synchronous_reader: true, service_name: Runtime_Requirements::FILE_LOCK);
 		}
-		foreach ($handles as $name => [$effect, $owners]) {
-			$key = 'func:' . $name;
-			$binding = $this->runtime_filesystem_operations[$key] ?? throw new \LogicException('Unknown descriptor binding');
-			$operation = new native_handle_operation($binding, $effect, $owners);
-			foreach ($owners as $owner => $plan) {
-				$method = $plan['method'];
-				if (isset($this->native_handle_methods[$owner][$method])) throw new \LogicException('Duplicate SDK handle method');
-				$this->native_handle_methods[$owner][$method] = $operation;
-			}
-			$this->runtime_filesystem_operations[$key] = $operation;
-		}
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage-v4|' . json_encode($handles, JSON_THROW_ON_ERROR));
+		$this->bind_handle_operations($this->runtime_filesystem_operations, $handles, -1);
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */

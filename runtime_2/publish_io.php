@@ -49,7 +49,13 @@ try {
 		$session = $libraries->session($source, $work);
 		$session->bind_io_stream(standard: true, unix: true);
 		$session->authorize_field_failures($session->entry->sources['csv_format.phs']);
-		$session->type_availability->bind_runtime_io_stream_owner();
+		$handles = [];
+		foreach (['open'=>'acquire', 'close'=>'close', 'read'=>'read', 'getc'=>'line', 'write'=>'write',
+			'seek'=>'seek', 'clear'=>'clear_error', 'tell'=>'tell', 'flush'=>'flush', 'eof'=>'eof', 'error'=>'error'] as $name => $method) {
+			$effect = match ($name) { 'open'=>'acquire', 'close'=>'close', default=>'borrow' };
+			$handles['io_host_stream_' . $name] = [$effect, ['StreamState'=>['unit'=>'stream.phs', 'field'=>'token', 'method'=>$method]]];
+		}
+		$session->type_availability->bind_runtime_io_stream_owner($handles);
 		$session->type_availability->bind_runtime_unix_endpoints();
 		return $libraries->publish($session, $work, $output, unix_ir: $unix->stdout);
 	});
