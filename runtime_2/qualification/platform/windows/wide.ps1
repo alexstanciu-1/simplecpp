@@ -45,6 +45,8 @@ try {
     Invoke-Checked .\unix-failure.exe
     Invoke-Checked clang @flags "$PSScriptRoot\child_check.c" "$windows\child.c" -o child-check.exe
     Invoke-Checked .\child-check.exe
+    Invoke-Checked clang @flags "-I$windows" "$PSScriptRoot\child_failure_check.c" -o child-failure.exe
+    Invoke-Checked .\child-failure.exe
 } finally {
     Pop-Location
     Remove-Item -LiteralPath $root -Recurse -Force

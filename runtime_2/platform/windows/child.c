@@ -19,7 +19,7 @@ typedef struct {
     char *bytes;
 } child_state;
 
-static int native_error(DWORD code)
+static int crt_diagnostic(DWORD code)
 {
     switch (code) {
         case ERROR_FILE_NOT_FOUND: case ERROR_PATH_NOT_FOUND: case ERROR_DIRECTORY: return ENOENT;
@@ -33,6 +33,17 @@ static int native_error(DWORD code)
         case ERROR_BROKEN_PIPE: case ERROR_NO_DATA: return EPIPE;
         default: return EIO;
     }
+}
+
+// Keep synthetic statuses untagged. Only a failed native call contributes a DWORD.
+static int64_t packed_error(DWORD code, int diagnostic)
+{
+    return ((int64_t)code << 16) | diagnostic;
+}
+
+static int64_t native_error(DWORD code)
+{
+    return packed_error(code, crt_diagnostic(code));
 }
 
 static WCHAR *wide(const char *text)
@@ -222,13 +233,7 @@ static int64_t start_child(const char *path, const char *cwd, const char *wire, 
     if (!duplicate(read_end, &handles[0]) || !duplicate(write_end, &handles[1])) goto done;
     stage = launch(child, program, line, directory, handles);
 done:
-    // Keep the full DWORD above the legacy CRT diagnostic number across cleanup.
-    if (stage > 0) {
-        DWORD code = GetLastError();
-        *error = ((int64_t)code << 16) | native_error(code);
-    } else {
-        *error = 0;
-    }
+    *error = stage > 0 ? native_error(GetLastError()) : 0;
     for (int i = 0; i < 3; ++i) release_handle(&handles[i]);
     release_handle(&read_end);
     if (mode != CAPTURE) release_handle(&write_end);
@@ -342,8 +347,10 @@ char *scpp_child_capture(const child_state *child, int64_t standard_error, size_
     for (size_t offset = 0; offset < length;) {
         size_t left = length - offset;
         DWORD read;
-        if (!ReadFile(file, copy + offset, left > 1048576 ? 1048576 : (DWORD)left, &read, NULL) || !read) {
-            *error = EIO;
+        BOOL received = ReadFile(file, copy + offset, left > 1048576 ? 1048576 : (DWORD)left, &read, NULL);
+        if (!received || !read) {
+            // Capture historically reports EIO for both a failed read and an unexpected short EOF.
+            *error = received ? EIO : packed_error(GetLastError(), EIO);
             free(copy);
             return NULL;
         }
@@ -405,14 +412,19 @@ int64_t scpp_fragment_stderr(child_state *child)
     return read;
 }
 
+static int64_t receive_error(DWORD code)
+{
+    return code == ERROR_BROKEN_PIPE ? 0 : -native_error(code);
+}
+
 int64_t scpp_channel_receive(child_state *child)
 {
     DWORD available, read;
     if (!PeekNamedPipe(child->out, NULL, 0, NULL, &available, NULL))
-        return GetLastError() == ERROR_BROKEN_PIPE ? 0 : -native_error(GetLastError());
+        return receive_error(GetLastError());
     if (!available) return -11;
     if (!ReadFile(child->out, child->bytes, available > 65536 ? 65536 : available, &read, NULL))
-        return GetLastError() == ERROR_BROKEN_PIPE ? 0 : -native_error(GetLastError());
+        return receive_error(GetLastError());
     child->bytes[read] = 0;
     return read;
 }

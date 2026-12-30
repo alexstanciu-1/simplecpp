@@ -50,8 +50,10 @@ int main(int argc, char **argv)
     DWORD before = 0, after;
     for (int i = 0; i <= 6; ++i) {
         int64_t token = 37, error;
-        CHECK(scpp_child_start(program, "", "arg", 3, 1, "", 0, &token, &error) == 9 && error == EINVAL && token == 37);
-        CHECK(scpp_child_start(program, "", "\xff", 2, 1, "", 0, &token, &error) == 9 && error == EILSEQ && token == 37);
+        CHECK(scpp_child_start(program, "", "arg", 3, 1, "", 0, &token, &error) == 9 &&
+              error == (((int64_t)ERROR_INVALID_PARAMETER << 16) | EINVAL) && token == 37);
+        CHECK(scpp_child_start(program, "", "\xff", 2, 1, "", 0, &token, &error) == 9 &&
+              error == (((int64_t)ERROR_NO_UNICODE_TRANSLATION << 16) | EILSEQ) && token == 37);
         CHECK(scpp_child_start(".\\scpp-nonexistent.exe", "", "", 0, 0, "", 0, &token, &error) == 9 && token == 37);
         CHECK(!launch(program, canary));
         CHECK(!scpp_child_start(program, "", "0", 2, 1, "", 0, &token, &error));
