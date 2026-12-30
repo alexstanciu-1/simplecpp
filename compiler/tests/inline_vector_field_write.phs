@@ -1,0 +1,31 @@
+struct Quantity {
+    public int $qty = 2;
+    public int $other = 42;
+}
+
+struct Item {
+    public Quantity $details;
+}
+
+function item_index(int &$calls):int {
+    $calls+=1;
+    return 0;
+}
+
+function update_fields(vector<Item> &$items, int &$calls):int {
+    ($items[item_index($calls)])->details->qty = 5;
+    $compound = ($items[item_index($calls)]->details->qty += 3);
+    $prior = $items[item_index($calls)]->details->qty++;
+    $next = ++$items[item_index($calls)]->details->qty;
+    --$items[item_index($calls)]->details->qty;
+    return $compound*100+$prior*10+$next;
+}
+
+$value Item;
+$items vector<Item> = [$value];
+$copy vector<Item> = $items;
+$calls=0;
+$result=update_fields($items,$calls);
+$after=$items[0];
+echo $value->details->qty,":",$copy[0]->details->qty,":",$after->details->qty,":",$after->details->other,":",$calls,":",$result;
+return 8;

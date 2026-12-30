@@ -166,7 +166,8 @@ check('class A{public virtual function f():int{return 1;}} class B extends A{} f
 check('function seq(int $n):Iterator<int>{yield $n;} foreach(seq(4) as $v){echo $v;}',out='4',name='cursor_argument')
 build('function seq(int $n,int $m):Iterator<int>{yield $n;yield $m;} foreach(seq(4,5) as $v){echo $v;}',
       reject='Unavailable runtime service: generator')
-build('$n=2;$g=fn(int $x):int=>$n+$x;echo $g(1);',reject='Unavailable in runtime_2: closures')
+check('$n=2;$g=fn(int $x):int=>$n+$x;$read=fn():int=>$n;$n=9;echo $g(1),$read();',
+      out='32',name='lexical_scalar_capture')
 check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8',name='unique_storage')
 check('global $s string="x";echo $s;',out='x',name='inline_initialized_global_text')
 build('global $s string="abcdefghijklmnopqrstuvwxyz";echo $s;',reject='owned text global startup')

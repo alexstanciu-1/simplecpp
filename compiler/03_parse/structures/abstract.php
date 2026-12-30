@@ -612,7 +612,7 @@ abstract class ast_field_owner extends ast_node
 	}
 }
 
-/** Await and nullsafe expressions admitted by the dedicated discard statement. */
+/** An effectful expression admitted by the dedicated discard statement. */
 abstract class ast_discardable_expression extends ast_expression {
 }
 

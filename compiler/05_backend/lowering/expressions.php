@@ -111,7 +111,7 @@ trait Scalar_Expressions
 				$receiver instanceof ast_cast_expression && $receiver->checked_inline_result,
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
 				$retain_shared => $this->collection_place($receiver),
-				default => $this->reference($receiver),
+				default => $this->assignable_place($receiver),
 			};
 		} else {
 			if ($retain_shared && $access === record_access::checked_shared) $access = record_access::temporary_shared;
@@ -121,11 +121,25 @@ trait Scalar_Expressions
 		return $this->function->field($base, $field->field);
 	}
 
+	/** Materialize a prepared destination without turning an ordinary indexed read into a write. */
+	private function assignable_place(ast_expression $expression): scalar_place
+	{
+		if (!$expression instanceof ast_index_expression || !$expression->writable_vector_element) return $this->reference($expression);
+		$source = $expression->receiver;
+		$container = $this->assignable_place($source);
+		$index = $this->value($expression->index);
+		$type = $source->type_def();
+		if (!$type instanceof vector_type_definition) return $this->projected_slot($container, $source, $index, 'buffer_list');
+		$slot = $this->function->temporary_place($this->sequence_type($type));
+		$this->sequence_op(sequence_action::select, $type, $container, $slot, $index);
+		return $slot;
+	}
+
 	/** Use the prepared lifetime policy when a write selects its field. */
 	private function field_write_destination(ast_field_expression|ast_name_expression $field): scalar_place
 	{
 		return $field instanceof ast_field_expression && $field->write_selection === field_write_selection::retain_before_rhs
-			? $this->record_field_place($field, retain_shared: true) : $this->reference($field);
+			? $this->record_field_place($field, retain_shared: true) : $this->assignable_place($field);
 	}
 
 	/** A detached scalar can finish the receiver's temporary lifetime at the read. */
@@ -254,6 +268,9 @@ trait Scalar_Expressions
 			&& in_array($value->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) return $this->coalesce_hash_word($value);
 		if ($value instanceof ast_this_expression && $value->type_def() instanceof enum_type_definition) return $this->function->load($this->reference($value));
 		if ($value instanceof ast_update_expression && $value->update::class === ast_update_statement::class) return $this->update_local($value->update);
+		if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
+			return $this->coalescing_index_update($value->update, consume: true);
+		}
 		if ($value instanceof ast_property_write_expression) return $this->numeric_field_write_value($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& ($this->carrier_name($value->left->type_def()) !== null || self::error_type($value->left->type_def()) === 'result_int64'

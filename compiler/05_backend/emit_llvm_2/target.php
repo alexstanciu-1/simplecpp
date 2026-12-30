@@ -36,6 +36,7 @@ final class Llvm2_Target
 	private static ?string $embedded_target = null;
 	private static ?string $target_bytes = null;
 
+	/** STATIC METHODS */
 	/** Select an allowlisted target before the private embedded publisher reads any facts. */
 	public static function select_embedded(string $target): void
 	{
@@ -51,7 +52,6 @@ final class Llvm2_Target
 		return self::$target_bytes ??= Embedded_Target::bytes(self::$embedded_target);
 	}
 
-	/** STATIC METHODS */
 	/** Validate the selected target against the compiler catalog. @return array<string,mixed> */
 	public static function facts(?string $path = null): array
 	{

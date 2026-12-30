@@ -31,6 +31,23 @@ write. A lookup or empty-owner failure skips the RHS. If the RHS throws, its
 earlier effects stand and the assignment performs no store. The ordinary
 field visibility and readonly rules apply.
 
+## PHP shared fields and numeric compounds through indexed owners
+
+A checked vector or hash lookup can also select a shared owner for a direct
+store to a shared class field, including a nullable field, or for an admitted
+numeric compound assignment. A compound assignment snapshots the old field
+value before evaluating the RHS and follows the compound update rules below.
+
+## PHP scalar field writes through inline vector elements
+
+A checked index into a writable vector can select an inline struct for a
+scalar field store, numeric compound, increment or decrement. A chain of
+inline fields projects into the selected element. Check the index once
+before the RHS and write the final field in place. If the compiler cannot
+prove the selected element survives through the store, reject the write.
+The ordinary readonly, visibility, conversion and result snapshot rules
+apply.
+
 ## Typed hash and boxed keyed writes (2026-11-12)
 
 For a typed hash, `mixed`, or `dynamic` keyed write, native C++ call-argument order applies
@@ -140,6 +157,22 @@ scalar element's operator and write-back rules.
 The AST and prepared facts retain compound-assignment intent and its selected
 operator/conversions. Direct C++ `+=` is permitted only when equivalent ordering,
 conversion and lifetime are established; it is not the general lowering contract.
+
+## Postfix update of an indexed coalescing assignment
+
+PHP permits `($table[$key] ??= $fallback)++` and the corresponding `--` on
+a writable hash entry of type `int`, including a hash reached through a
+writable indexed path. Evaluate reached keys once and use their saved
+values for the conditional store and postfix update. An existing counter
+skips the fallback. A missing counter initializes first, then the update
+uses that entry. A missing intermediate entry follows the ordinary checked
+lookup rule.
+
+The fallback must preserve the selected destination through initialization.
+If evaluation, conversion or insertion fails, the postfix update does not
+run. The postfix result is the counter value immediately before the
+increment or decrement, including the initialized value on the missing
+branch.
 
 ## Lowering
 

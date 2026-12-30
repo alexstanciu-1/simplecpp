@@ -21,8 +21,26 @@ local = '$o=$owners[0]; $o->values[0]=7; echo $h->values[0]; return 8;'
 def targets(work):
     store = ('function writeBoth(vector<Holder> $owners):void { $owners[0]->values[0]=4; '
              'echo $owners[0]->values[0]; ($owners[0])->values[0]=5; }')
-    main = controls + 'writeBoth($owners); echo $h->values[0];' + local
-    revisions(work, 'php', {'main': main, 'api': store, 'model': model}, [(None, None, b'36457')])
+    main = controls + 'writeBoth($owners); echo $h->values[0]; updateFields();' + local
+    fields = ('class Note { public int $id = 41; } '
+              'class Item { public int $qty = 2; public ?Note $note; }')
+    api = """
+        function itemIndex(int &$calls):int { $calls+=1; return 0; }
+        function swapItem(vector<Item> &$items, Item $original, Item $next):int {
+            $items[0]=$next; $original->qty=100; return 3;
+        }
+        function updateFields():void {
+            $original=new Item(); $next=new Item(); $next->qty=90; $calls=0;
+            $items vector<Item> = [$original];
+            $items[0]->qty+=3;
+            $items[0]->note=new Note();
+            echo $items[0]->qty,":",$items[0]->note->id,"|";
+            $items[itemIndex($calls)]->qty+=swapItem($items,$original,$next);
+            echo $calls,":",$original->qty,"/",$items[0]->qty,"|";
+        }
+    """
+    revisions(work, 'php', {'main': main, 'api': store + api, 'model': model + fields},
+              [(None, None, b'36455:41|1:8/90|7')])
 
 
 def replacement(work):
@@ -197,9 +215,28 @@ def admission(work):
         ('model', model, b'')])
 
 
+def inline_vector(work):
+    source = Path(__file__).with_name('inline_vector_field_write.phs').read_text()
+    first_function = source.index('function item_index')
+    model = source[:first_function]
+    body = source[first_function:]
+    readonly = model.replace('public int $qty', 'public readonly int $qty')
+    replacement = 'function replace_item(vector<Item> &$items):int { $other Item; $items[0]=$other; return 5; }'
+    removal = 'function remove_items(vector<Item> &$items):int { clean($items); return 5; }'
+    replace = replacement + body.replace('->details->qty = 5;', '->details->qty = replace_item($items);')
+    remove = removal + body.replace('->details->qty += 3)', '->details->qty += remove_items($items))')
+    unstable = 'Cannot prove the selected inline vector element survives the right-hand side'
+    revisions(work, 'php', {'main': body, 'model': model}, [
+        (None, None, b'2:2:9:42:5:890'),
+        ('model', readonly, 'Cannot modify readonly property qty'),
+        ('model', None, 'Unknown or unsupported type: Item'),
+        ('model', model, b'2:2:9:42:5:890'),
+        ('main', replace, unstable), ('main', remove, unstable)])
+
+
 with TemporaryDirectory(prefix='indexed-owner-target-') as tmp:
     cases = {'targets': targets, 'replacement': replacement, 'lifetime': lifetime, 'admission': admission, 'append': append}
-    cases.update(mutations=mutations, mutation_access=mutation_access, hash_reinsert=hash_reinsert, hash_missing=hash_missing, hash_inline=hash_inline)
+    cases.update(inline_vector=inline_vector, mutations=mutations, mutation_access=mutation_access, hash_reinsert=hash_reinsert, hash_missing=hash_missing, hash_inline=hash_inline)
     case = sys.argv[1] if len(sys.argv) > 1 else 'targets'
     if case.startswith('missing_'):
         missing(Path(tmp), case)

@@ -377,6 +377,36 @@ final class Type_Resolution
 		return $type->result === type_int64::instance() && Library_Inline_Record::is_process_output($input);
 	}
 
+	/** The direct lexical word ABI carries scalars without an owning argument slot. */
+	public static function lexical_word_transport(type_definition $type): bool
+	{
+		return $type->integer_value_bits() !== null
+			|| in_array($type->scalar_kind(), [value_kind::boolean, value_kind::floating], true);
+	}
+
+	/** Words, text and retained handles have synchronous lexical value delivery. */
+	public static function lexical_value_transport(type_definition $type): bool
+	{
+		if (self::lexical_word_transport($type) || $type->scalar_kind() === value_kind::string) return true;
+		$owner = Resolved_Value::record_owner($type);
+		return $owner !== null && Resolved_Value::storage_mode($owner) === value_storage_mode::shared
+			&& !$owner->payload->exception_descendant();
+	}
+
+	/** A lexical entry receives a snapshot or a borrowed slot from its enclosing scope. */
+	public static function lexical_capture_transport(ast_lambda_expression $lambda): bool
+	{
+		if ($lambda->type_def()->borrows_receiver) return false;
+		foreach ($lambda->captures as $capture) {
+			$type = $capture->type_def();
+			if ($capture->by_reference) {
+				if (!self::lexical_value_transport($type)) return false;
+			} elseif (!$type->supports_value_copy()
+				|| (!self::lexical_value_transport($type) && !self::authored_value_call_collection($type))) return false;
+		}
+		return true;
+	}
+
 	/** Standard provider applications retain the published collection signature permissions. */
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{

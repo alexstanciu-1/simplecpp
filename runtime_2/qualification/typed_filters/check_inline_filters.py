@@ -1,4 +1,4 @@
-"""Qualify direct capture-free predicates over the three audited collection shapes."""
+"""Qualify synchronous lexical predicates and the audited capture-free inputs."""
 
 import argparse
 import json
@@ -97,8 +97,6 @@ def verify_recovery(sdk, work, mode, flags, app, program, entry, units):
 def verify_denials(sdk, work):
     node = 'class Node {public int $n = 1;} $items vector<Node> = [new Node()]; '
     sequence = b'sequence_filter requires a canonical scalar vector or hash'
-    reject(sdk, work / 'captured', node + '$limit=0; sequence_filter($items, fn(Node $node):bool => $node->n>$limit);', sequence)
-    reject(sdk, work / 'stored', node + '$keep=fn(Node $node):bool => $node->n>0; sequence_filter($items,$keep);', sequence)
     reject(sdk, work / 'mapped', node + 'sequence_map($items,fn(Node $node):int => $node->n);',
            b'sequence_map requires a canonical scalar vector or hash')
     reject(sdk, work / 'php-alias', node + 'array_filter($items,fn(Node $node):bool => $node->n>0);',
@@ -115,7 +113,73 @@ def verify_denials(sdk, work):
     reject(sdk, work / 'implicit-receiver',
            'class Node {public int $n = 1; public function select(vector<Node> $items):int {'
            'return count(sequence_filter($items,fn(Node $node):bool => $node->n > $this->n));}}',
-           b'This collection filter requires a capture-free predicate')
+           b'Unavailable lexical capture transport for sequence_filter')
+
+
+def verify_capture_transport(sdk, app, flags):
+    app.mkdir()
+    (app / 'module.json').write_text(json.dumps({'name': 'captured_filters', 'sources': ['main.phs'], 'general_api': True}))
+    declarations = """
+        class Item {
+            public int $qty;
+            public function __construct(int $qty) { $this->qty=$qty; }
+        }
+        class Rule {
+            public int $minimum;
+            public function __construct(int $minimum) { $this->minimum=$minimum; }
+            public function accepts(int $qty):bool { return $qty >= $this->minimum; }
+        }
+        $minimum=2;
+        $read=fn():int=>$minimum;
+        $minimum=9;
+        if ($read() !== 2) { return 1; }
+    """
+    sources = [declarations]
+    for element, items, quantity in (
+        ('int', '[1,2,3]', '$item'),
+        ('Item', '[new Item(1),new Item(2),new Item(3)]', '$item->qty'),
+    ):
+        for mode, prefix, comparison in (
+            ('empty', '', '2'),
+            ('word', '$minimum=2;', '$minimum'),
+            ('counter', '$minimum=2; $visits=0;', '$minimum'),
+            ('owner_copy', '$rule=new Rule(2);', '$rule->minimum'),
+            ('owner_borrow', '$rule=new Rule(2);', '$rule->minimum'),
+            ('method', '$rule=new Rule(2);', None),
+        ):
+            for local in (False, True):
+                parameter = f'{element} $item'
+                predicate = f'{quantity}>={comparison}' if comparison else f'$rule->accepts({quantity})'
+                if mode == 'counter':
+                    callback = f'function({parameter}) use ($minimum,&$visits):bool {{++$visits;return {predicate};}}'
+                elif mode == 'owner_borrow':
+                    callback = f'function({parameter}) use (&$rule):bool {{return {predicate};}}'
+                else:
+                    callback = f'fn({parameter}):bool=>{predicate}'
+                expected = 'count($kept) === 2 && $kept[0] === $items[1] && $kept[1] === $items[2]'
+                prefix_local = ''
+                if local:
+                    prefix_local = f'$keep={callback};'
+                    if mode in ('owner_copy', 'method'):
+                        prefix_local += '$rule=new Rule(9);'
+                    elif mode == 'owner_borrow':
+                        prefix_local += '$rule=new Rule(3);'
+                        expected = 'count($kept) === 1 && $kept[0] === $items[2]'
+                    callback = '$keep'
+                visits = 'if ($visits !== 3) { return false; }' if mode == 'counter' else ''
+                name = f'filter_{element}_{mode}_{"local" if local else "inline"}'
+                sources.append(f"""
+                    function {name}():bool {{
+                        $items vector<{element}> = {items};
+                        {prefix}{prefix_local}
+                        $kept=collection_filter($items,{callback});
+                        {visits}
+                        return {expected};
+                    }}
+                    if (!{name}()) {{ echo '{name}'; return 2; }}
+                """)
+    (app / 'main.phs').write_text('\n'.join(sources) + "echo 'captures passed';")
+    observe(build(sdk, app, flags), b'captures passed')
 
 
 def verify(sdk, work):
@@ -126,6 +190,7 @@ def verify(sdk, work):
     assert compiled.returncode == 0, compiled
     verify_denials(sdk, work)
     for mode, flags in PROFILES:
+        verify_capture_transport(sdk, work / f'{mode}-captured', flags)
         app = work / f'{mode}-warm'
         shutil.copytree(FIXTURE, app)
         program = build(sdk, app, flags)

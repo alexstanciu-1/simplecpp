@@ -713,8 +713,8 @@ final class ast_isset_expression extends ast_expression
 	}
 }
 
-/** A complete assignment RHS that consumes the value of a local update. */
-final class ast_update_expression extends ast_expression
+/** The detached value of a local update or a grouped coalescing indexed update. */
+final class ast_update_expression extends ast_discardable_expression
 {
 	public function __construct(public private(set) ast_update_statement $update)
 	{
@@ -724,7 +724,8 @@ final class ast_update_expression extends ast_expression
 
 	public function settle_update(): void
 	{
-		$this->settle_value($this->update->local_def()->type_def(), null);
+		$type = $this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def();
+		$this->settle_value($type, null);
 	}
 
 	public function reset_preparation(): void

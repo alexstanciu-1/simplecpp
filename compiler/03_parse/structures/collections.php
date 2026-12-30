@@ -137,6 +137,8 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	public private(set) ?ast_collection_call $position_probe = null;
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
+	/** Prepared fact: this inline vector element can supply storage for its enclosing write. */
+	public private(set) bool $writable_vector_element = false;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after ]. */
@@ -154,8 +156,15 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		$this->position_probe = $probe;
 	}
 
+	public function select_writable_vector_element(): void
+	{
+		$this->writable_vector_element = true;
+	}
+
+	/** Retire indexed access and writable element facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
+		$this->writable_vector_element = false;
 		$this->position_probe = null;
 		$this->collection_call = null;
 		parent::reset_preparation();
@@ -441,12 +450,16 @@ final class ast_index_update extends ast_update_statement
 	/** Native owning indexed target; receiver and key are evaluated once. */
 	public private(set) ast_index_expression $target;
 
+	/** A grouped conditional write owns the target when the update consumes its destination. */
+	public private(set) ?ast_index_compound $coalescing_write;
+
 	/** $start/$end: token positions including the update operator and statement delimiter. */
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression $target,
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression|ast_index_compound $target,
 		update_operator $operator, bool $postfix)
 	{
 		parent::__construct($start, $end, '', $operator, $postfix);
-		$this->target = $target;
+		$this->coalescing_write = $target instanceof ast_index_compound ? $target : null;
+		$this->target = $this->coalescing_write?->target ?? $target;
 		$target->attach($this, observe: true);
 	}
 }

@@ -72,7 +72,7 @@ final class ast_await_expression extends ast_discardable_expression
 	}
 }
 
-/** Discard an awaited call or a nullsafe invocation at a statement boundary. */
+/** Discard the result of an admitted effectful expression at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
 	public private(set) ast_discardable_expression $value;
@@ -204,8 +204,8 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared by-value snapshots for a qualified owned regex callable. */
 	public private(set) bool $regex_capture_snapshot = false;
 
-	/** Prepared use as a direct lexical callback in a synchronous canonical collection transform. */
-	public private(set) bool $lexical_collection_callback = false;
+	/** Prepared lexical transport for direct invocation or a synchronous collection callback. */
+	public private(set) bool $lexical_capture_call = false;
 
 	/** Prepared direct invocation of a qualified inferred collection reader. */
 	public private(set) bool $direct_collection_call = false;
@@ -271,9 +271,9 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->regex_capture_snapshot = true;
 	}
 
-	public function settle_lexical_collection_callback(): void
+	public function settle_lexical_capture_call(): void
 	{
-		$this->lexical_collection_callback = true;
+		$this->lexical_capture_call = true;
 	}
 
 	/** Keep this inferred callable on its existing lexical call path. */
@@ -288,7 +288,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		parent::reset_preparation();
 		$this->borrowed_writes = [];
 		$this->regex_capture_snapshot = false;
-		$this->lexical_collection_callback = false;
+		$this->lexical_capture_call = false;
 		$this->direct_collection_call = false;
 		$this->conversion = value_conversion::identity;
 	}
