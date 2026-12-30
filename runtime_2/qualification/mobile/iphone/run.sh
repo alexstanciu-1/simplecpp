@@ -62,20 +62,23 @@ minimum=${minimum%-simulator}
 plutil -replace CFBundleIdentifier -string "$bundle_id" "$app/Info.plist"
 plutil -insert MinimumOSVersion -string "$minimum" "$app/Info.plist"
 
-sysroot=$(run_for 20 xcrun --sdk iphonesimulator --show-sdk-path)
+# First Xcode invocations after installing a runtime can exceed 20 seconds.
+inspect_timeout=20
+if [[ "$policy" == minimum ]]; then inspect_timeout=120; fi
+sysroot=$(run_for "$inspect_timeout" xcrun --sdk iphonesimulator --show-sdk-path)
 run_for 120 xcrun --sdk iphonesimulator clang -target "$triple" -isysroot "$sysroot" \
   -fobjc-arc -Wall -Wextra -Werror -I"$sdk" "$root/main.m" "$archive" \
   -framework Foundation -framework UIKit -framework WebKit \
   -Xlinker -map -Xlinker "$output/link-map.log" -o "$executable"
 python3 -B "$root/verify.py" simulator-binary "$executable"
-run_for 20 xcrun vtool -show-build "$executable" > "$reports/simulator-build.log"
+run_for "$inspect_timeout" xcrun vtool -show-build "$executable" > "$reports/simulator-build.log"
 grep -F "$archive(" "$output/link-map.log" > "$output/linked-archive.log"
-run_for 20 xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
+run_for "$inspect_timeout" xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
 if grep -Eq 'libc\+\+|libstdc\+\+' "$output/libraries.log"; then
   echo 'Unexpected direct C++ dependency' >&2
   exit 1
 fi
-run_for 30 codesign --force --sign - "$app"
+run_for 120 codesign --force --sign - "$app"
 # A newly imported runtime can spend more than 30 seconds starting CoreSimulator.
 # Let bootstatus start a shut-down device and wait for migration in one bounded call.
 echo "Waiting for iPhone Simulator $device (initial state $state)"

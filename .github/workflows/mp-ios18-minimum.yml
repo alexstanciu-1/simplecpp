@@ -59,6 +59,9 @@ jobs:
             xcodebuild -downloadPlatform iOS -exportPath "$downloads" -buildVersion 18.0
             dmg=$(python3 -c 'from pathlib import Path; import sys; image, = Path(sys.argv[1]).rglob("*.dmg"); print(image)' "$downloads")
             xcodebuild -importPlatform "$dmg"
+            # Drop only the export created above after CoreSimulator registers its copy.
+            rm -- "$dmg"
+            df -h "$RUNNER_TEMP"
             for attempt in {1..30}; do
               runtime=$(runtime_id)
               if [[ -n "$runtime" ]]; then break; fi
