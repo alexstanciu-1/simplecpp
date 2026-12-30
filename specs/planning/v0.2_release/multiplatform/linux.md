@@ -438,3 +438,33 @@ No host packages were changed or binaries uploaded.
 | --- | --- |
 | Wide Debug | `98e387bea19d34dfe9c4e279338b14e71b4d7881dccba27f8fd6eaeb62980537` |
 | Wide Release | `2018c128a20335fb107a3e28cedded0e84f7c21cb880aefc58681cf2ffe1ee77` |
+
+### Detached ARM64 Core on the Wide host
+
+The native x64 jobs in [52784397832](https://github.com/alexstanciu-1/simplecpp/actions/runs/52784397832)
+and [52785370790](https://github.com/alexstanciu-1/simplecpp/actions/runs/52785370790)
+accepted both identities and then failed the first ARM64 link with
+`Native executable not found: ld.lld-18`. Before `56601ee`, only Core
+created the versioned alias. The ARM64 SDK descriptor names that alias.
+The producer now checks that both x64 profiles resolve it to the private
+linker and can invoke LLD 18 without PATH.
+
+The same WSL2 guest reproduced the failure with the Wide archive above
+and passed with a rebuilt archive at `56601ee` (SHA-256
+`75396651baa91648e342ef047570acc0524971bb9308b8327cb641b12f1275de`).
+The host manifests differed only by the new alias. Both offline trials
+installed the very same detached ARM64 Core archive (SHA-256
+`1a551d792bb1a9ee2c82740f810f9c751c804fe25249e05abca085d7dca1bba7`)
+from the ordinary cross producer with cached Ubuntu cross packages.
+The consumers had no host LLVM, GCC libraries, system headers or cross sysroot.
+
+On the fixed host the ARM64 doctor passed. Both starter links emitted AArch64
+ELFs with only libc in DT_NEEDED. ARM64 Core refused runtime::regex and the
+native Wide service printed `{"route":"c"}|closed`. Removing the target left
+the original native Release starter checksum and output intact in both trials.
+This x64 check inspected the ARM64 executables without executing them.
+
+| ARM64 product | SHA-256 |
+| --- | --- |
+| Debug | `2f9b01d6c0195f5d5f3348317f71b6b55b09669f4302eea007712d5c608bd5da` |
+| Release | `170748e386459dd83e5aabb15abdd40466b4dbfe4eef601d5fbecee77765edfb` |
