@@ -18,7 +18,7 @@ typedef void *HANDLE;
 #define FILE_ATTRIBUTE_REPARSE_POINT 0x400
 #define IO_REPARSE_TAG_SYMLINK 0xa000000cUL
 #define ERROR_ARITHMETIC_OVERFLOW 534
-typedef enum { FileDispositionInfo = 4, FileAttributeTagInfo = 9 } FILE_INFO_BY_HANDLE_CLASS;
+typedef enum { FileDispositionInfo = 4, FileAttributeTagInfo = 9, FileFullDirectoryInfo = 14 } FILE_INFO_BY_HANDLE_CLASS;
 typedef struct { DWORD FileAttributes, ReparseTag; } FILE_ATTRIBUTE_TAG_INFO;
 typedef struct { DWORD dwLowDateTime, dwHighDateTime; } FILETIME;
 typedef struct _BY_HANDLE_FILE_INFORMATION {

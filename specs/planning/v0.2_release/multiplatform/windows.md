@@ -581,3 +581,46 @@ directory touch, unchanged access time and binary contents, actual
 directories rejected by unlink, empty directory removal, nonempty
 directory rejection and stable handle counts. Directory symbolic-link
 mutation remains unverified under the host's current permissions.
+
+## Directory enumeration, canonical paths and staging
+
+The [scan cursor](../../../../runtime_2/platform/windows/scan.c) owns a
+directory handle and an aligned FileFullDirectoryInfo batch. The three
+symbols scpp_windows_scan_open, scpp_windows_scan_next and
+scpp_windows_scan_close take one pointer each. Open and next return a
+pointer. Close returns i32 status. The borrowed record lasts until the
+next read or close. Its two-byte length at offset 0 includes the UTF-8
+name at offset 2 and its terminator. On a null read the four-byte CRT
+errno at `_errno()` distinguishes EOF (zero) from error. GetLastError
+retains the native failure. The bridge owns dot filtering, copying and
+discarding the partial vector. The authored scan owns byte sorting.
+
+The [resolver](../../../../runtime_2/platform/windows/realpath.c) binds
+`scpp_windows_realpath` as `ptr(ptr,ptr)`. The second argument is null.
+The caller frees the result using the same CRT. It opens the target and
+resolves the final path through the handle. Ordinary DOS and UNC paths
+use forward slashes. Explicit namespace paths retain namespace syntax.
+
+The [reservation](../../../../runtime_2/platform/windows/stage.c) binds
+`scpp_windows_stage_reserve` as `i32(ptr,i32)` for the desktop Beta
+extension. The writable template ends in `.scpp-stage-XXXXXX`. Pass 1
+when the emitter inserted a slash and 0 when it was already present.
+This distinguishes a bare relative drive from its absolute root. On
+success remeasure the terminated path after normalization, close the
+non-inheritable descriptor with `_close` and use scpp_windows_unlink for
+rollback if sealing or result copying fails. A failed reservation returns
+−1 and leaves the input unchanged. The existing public specification
+still describes POSIX-only success.
+
+The [directory checks](../../../../runtime_2/qualification/platform/windows/directory_check.c)
+passed on Windows 11 build 26300 with native and WSL-built objects.
+Set SCPP_PROBE_DIRECTORY_OBJECTS to the Windows folder containing
+scan.o, stage.o, realpath.o and mutation.o for the cross run. A 122-entry
+fixture crossed batches, including a 300-byte UTF-8 name, decomposed
+spelling and a supplementary character. An isolated UTF-16 surrogate
+after earlier entries caused an error. Cleanup and retry succeeded.
+Physical resolution followed a junction. Staging covered relative
+drives, trailing backslashes, explicit namespaces, failed paths, rollback
+and stable handle counts. A [forced collision](../../../../runtime_2/qualification/platform/windows/stage_collision.c)
+preserved existing content and reserved another name. Network UNC shares
+and a clean Windows 10 host remain untested.
