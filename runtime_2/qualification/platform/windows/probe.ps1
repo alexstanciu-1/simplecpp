@@ -18,8 +18,12 @@ try {
         if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
         if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
     }
-    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'path.c', 'path.h') {
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
+    }
+    $windows = Join-Path $PSScriptRoot '..\..\..\platform\windows'
+    foreach ($file in 'path.h', 'stamp.c') {
+        Copy-Item -LiteralPath (Join-Path $windows $file) -Destination $root
     }
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
     Invoke-Checked clang --version
@@ -32,13 +36,23 @@ try {
     $target = $ir -match "^target (triple|datalayout) ="
     if (!($target -match "x86_64-pc-windows-msvc") -or !($target -match "e-m:w-")) { throw "Incorrect ABI" }
     (Get-Content caller.ll) -replace "^; TARGET$", ($target -join "`n") | Set-Content caller.ll -Encoding Ascii
-    Invoke-Checked clang @flags -c provider.c filesystem.c path.c caller.ll
-    Invoke-Checked llvm-ar rcs provider.lib provider.o filesystem.o path.o
+    Invoke-Checked clang @flags -c provider.c filesystem.c caller.ll
+    Invoke-Checked llvm-ar rcs provider.lib provider.o filesystem.o
     Invoke-Checked clang @flags -fuse-ld=lld caller.o provider.lib -o check.exe
     $pe = Invoke-Checked llvm-readobj --file-headers --coff-imports check.exe
     $pe | Select-String 'Machine:|^  Name:|SubsystemVersion:'
     if (!($pe -match 'IMAGE_FILE_MACHINE_AMD64')) { throw 'Incorrect target' }
     Invoke-Checked .\check.exe
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c stamp.c -o stamp.o
+    $stamps = @('stamp.o')
+    if ($env:SCPP_PROBE_STAMP_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_STAMP_OBJECT -Destination "$root\stamp-cross.o"
+        $stamps += 'stamp-cross.o'
+    }
+    foreach ($object in $stamps) {
+        Invoke-Checked clang @flags -fuse-ld=lld stamp_check.c $object -o stamp.exe
+        Invoke-Checked .\stamp.exe
+    }
     $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
     Copy-Item -LiteralPath $provider -Destination $root
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'output_check.c') -Destination $root
