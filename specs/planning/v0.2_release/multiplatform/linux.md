@@ -179,6 +179,41 @@ The GCC copyright file contains the runtime library exception. These records
 do not establish redistribution permission. Version locking, authenticated
 distribution and corresponding source retention remain open.
 
+### Dependency and notice audit
+
+At `d4a0ff1` the [five inventory jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774166206)
+and [compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774166103)
+passed. The [distribution inventory](../../../../runtime_2/platform/linux/distribution.md)
+distinguishes host tools, target link files and external application
+dependencies. Relocated Core and Wide on both architectures loaded the
+bundled LLVM and Clang libraries. The remaining host libraries resolved
+outside the package. Core also records libm for numeric power operations.
+Each host test rejected a missing license text, an unclassified host
+dependency and an incomplete prerequisite list.
+
+The [ARM64 Wide service input check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774166206/job/163346286567)
+verified the ten versioned link files from eight Ubuntu packages. Their
+copyright files referenced nine common license texts. The previous fixed
+list omitted `CC0-1.0`, `LGPL-3`, `MPL-1.1` and `MPL-2.0`. The updated
+inventory follows the references and checks the contents. Removing
+`LGPL-3` from the test copy failed verification. The
+[detached Core check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774166206/job/163346285935)
+verified independent notices for the four ARM64 cross packages.
+
+The Wide jobs verified the exact Ubuntu `libpcre2-dev` 10.42-4ubuntu2.2
+download against the APT index. They re-extracted the package and compared
+the engine and notice against the installed Runtime 2 receipt. The package
+SHA-256 values were as follows.
+
+| Input | SHA-256 |
+| --- | --- |
+| [amd64](https://github.com/alexstanciu-1/simplecpp/actions/runs/52774166206/job/163346286763) | `572714fe3fbe1b49ffb4c5a483223c663a51948e0d8590add1620917326f3d21` |
+| arm64 | `1081629151e484aa09e77fc74c2f10b86ebc476295da80278f0c78d90b83e96a` |
+
+The audit also tracks timelib and Unicode source notices and published
+copies. The checks cover explicit file references in the Ubuntu notices.
+They do not resolve licensing or source delivery decisions for a release.
+
 ### Consumer boundary
 
 The package still expects Ubuntu's loader, libc, libgcc_s, shell, core
