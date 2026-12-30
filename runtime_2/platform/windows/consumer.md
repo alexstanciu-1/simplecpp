@@ -38,10 +38,14 @@ native Python 3.11 or later. The consumer uses Windows PowerShell.
 $vc = 'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\lib\x64'
 $kit = 'C:\Program Files (x86)\Windows Kits\10\Lib\10.0.26100.0'
 $trial = 'C:\scratch\Core trial'
-python.exe -B runtime_2/qualification/platform/windows/guest.py 'C:\private Core' $vc "$kit\ucrt\x64" "$kit\um\x64" $trial --replay
+python.exe -B runtime_2/qualification/platform/windows/guest.py 'C:\private Core' $vc "$kit\ucrt\x64" "$kit\um\x64" $trial --frozen --replay
 ```
 
-Repeat with the private Wide pack and a new trial directory. Omit
+Repeat with the private Wide pack and a new trial directory.
+The `--frozen` switch checks the copied files against
+[the library pins](../../qualification/platform/windows/guest-pins.json).
+Use the same reviewed inputs for both profiles. Other local toolset
+experiments can omit the switch and record their own trial hashes. Omit
 `--replay` to prepare a guest-only trial. Use `--without-browser` for
 a Wide trial where the consumer has no WebView2 runtime. By default
 the Wide replay expects normal attachment after testing a deliberately
@@ -72,6 +76,47 @@ and tests missing library failures. It exercises target listing, doctor,
 project creation, Debug and Release application output and tests. The
 Wide case selects all twelve modules, checks Connector/C deployment
 and verifies browser capability changes and profile ownership.
+
+## Validate a prepared offline guest
+
+For a prepared Windows 11 x64 desktop guest, use a standard user,
+Windows PowerShell x64, writable temporary storage and an interactive
+desktop. The target CPU must support x86-64-v2. Present one prepared
+`inputs` directory read-only at `C:\Trial`. No Python, PHP, compiler,
+Visual Studio, Kit installation, network access or repository checkout
+is needed in the guest. The SDK and explicit libraries are inside the
+trial. Use an existing offline guest with no active network adapters.
+Guest preflight checks the desktop OS, architecture, ambient tools,
+developer environment and adapter status. It records whether a system
+VC runtime is present. For independent evidence of app-local VC startup,
+retain a run where the reported system runtime is absent.
+
+On a prepared guest run the following in x64 Windows PowerShell.
+The generated Sandbox configuration runs the same command automatically.
+
+```powershell
+Set-Location C:\Trial
+$check = [scriptblock]::Create((Get-Content -Raw -LiteralPath '.\clean_consumer.ps1'))
+& $check -Kit $pwd -RequireCleanGuest
+```
+
+With a Wide trial in a guest that lacks WebView2, append
+`-WithoutBrowser` to the last command, or prepare the trial with
+`guest.py --without-browser` for Sandbox. A separate Wide run with an
+existing WebView2 engine exercises real attachment and cache retirement.
+Record the guest OS, PowerShell version, reported VC runtime state,
+library hashes, test results and which browser condition was observed.
+Keep the guest inputs private and local. The script does not change
+machine policy, install prerequisites or configure networking.
+
+The reference builder used Windows 11 Pro 10.0.26300, Windows PowerShell
+5.1.26100.10248, native Python 3.14.3, the MSVC and Kit versions shown
+above and WebView2 159.0.4402.78 for the observed browser load. The
+private package includes PHP 8.5.4 ZTS, LLVM 22.1.3, Ninja 1.13.2 and
+VC143 x64 runtime 14.44.35112.1. These are observed versions for replay.
+The OS and browser versions are not proposed minimums. The builder had
+a system VC runtime and developer tools, so an independent offline guest
+run remains outstanding.
 
 ## Evidence
 

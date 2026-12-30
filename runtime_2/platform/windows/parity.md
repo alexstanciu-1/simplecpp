@@ -131,12 +131,15 @@ variables to the full 40-character commit ID and existing absolute WSL paths.
 Use a mounted Windows Python executable with assertions and the native pipe
 API. Supply the reviewed Wide manifest beside its five input directories,
 the six external notice texts and the archive directory described in
-[the inventory](inventory.md).
+[the inventory](inventory.md). Set `vc_x64` to the MSVC 14.44.35207
+`lib/x64` directory and `kit_lib` to the Windows Kits
+`10/Lib/10.0.26100.0` directory containing `ucrt/x64` and `um/x64`.
 
 ```sh
 bash runtime_2/qualification/platform/windows/replay_candidate.sh "$candidate" \
     --python "$windows_python" --wide "$wide_json" \
-    --notices "$notices" --upstream "$archives" --smoke
+    --notices "$notices" --upstream "$archives" \
+    --vc "$vc_x64" --kit "$kit_lib" --smoke
 ```
 
 The [entry point](../../qualification/platform/windows/replay_candidate.sh)
@@ -144,9 +147,9 @@ requires its own contents to match the supplied Git commit. It exports
 the compiler, tools and runtime trees directly from that commit. It
 creates disposable directories under WSL and the native Windows temporary
 directory. The smoke checks the reviewed manifest and provider files,
-vendor archive hashes, native tool and notice pins, PowerShell observer
-syntax, all 28 case labels, both source stages, native extraction and
-installer syntax. It never starts the database or builds an application.
+vendor archive hashes, native tool and notice pins, the six Core and
+twenty Wide library hashes, PowerShell observer syntax, all 28 case
+labels, both source stages, native extraction and installer syntax. It never starts the database or builds an application.
 
 For the approved candidate replay omit `--smoke`. Keep both output
 streams in the local qualification log and preserve the exit status.
@@ -158,7 +161,10 @@ Use a short native temporary path to fit the FastCGI socket name.
 The full run installs and packages fresh Core and Wide SDKs, checks
 strict provenance against the exported candidate and original archives,
 and exercises relocated tools, project commands, combined clients and
-the selector. Wide adds provider isolation, all 28 independent labels
+the selector. Each profile also prepares a private trial with
+`guest.py --frozen --replay` and verifies the PHP loader and real Release
+link with `link_inputs.py`. These local checks never launch a guest.
+Wide adds provider isolation, all 28 independent labels
 in each mode, browser attachment, curl, FastCGI and the private database
 oracle in Debug and Release. The driver retires both producer trees
 before launching the [application-only checks](consumer.md).
