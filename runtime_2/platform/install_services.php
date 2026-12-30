@@ -11,6 +11,9 @@ $modules = json_decode(file_get_contents($catalog), true, flags: JSON_THROW_ON_E
 $directory = "$root/runtime_2/platform";
 if (!copy(__DIR__ . '/system_error.phs', "$directory/system_error.phs")) throw new RuntimeException('Cannot stage system errors');
 $target['system_error_source'] = hash_file('sha256', "$directory/system_error.phs");
+if ($target['id'] === 'windows-x86_64') {
+    $target['webview_provider'] = $argv[2] === 'true' ? 'webview2' : null;
+}
 $files = [];
 foreach (['observation.json', 'observation.h', 'observation.phs'] as $name) {
     $data = file_get_contents(__DIR__ . "/$name");

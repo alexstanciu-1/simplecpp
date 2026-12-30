@@ -964,3 +964,46 @@ release and rejection of a worker segment containing ui_event. The emitted
 manifest selected only the UI import role and omitted the legacy GTK and
 WebKit system markers. The executables imported only user32 and kernel32.
 A deliberately wrong-thread final release and Windows 10 remain unverified.
+
+### WebView2 provider and capability observation
+
+Stage with
+`bash runtime_2/stage.sh STAGE --target=windows-x86_64 --with-webview-provider`.
+The stage records `webview_provider` as `webview2` and compiles the
+optional attachment observation before SDK fingerprinting. A Windows
+source stage without this option records null and reports NotInSdk.
+The [input capture](../../../../runtime_2/qualification/platform/windows/webview_input.py)
+checks the local Microsoft.Web.WebView2 1.0.4022.49 NuGet archive against
+its SHA-512 before selecting WebView2.h, the x64 static loader, LICENSE.txt
+and NOTICE.txt. No vendor binaries are stored in the repository.
+
+The [C provider](../../../../runtime_2/platform/windows/webview.c) uses
+WebView2 COM interfaces on the UI thread, pumps setup completions, and
+creates a fresh InPrivate profile per page. The Runtime 2 source keeps
+the reply tickets and delivered events. The app-only handler confines
+requests to a synthetic HTTPS origin, checks file containment through
+open handles and installs a content security policy. A website gets
+neither this handler nor the command bridge. JSON conversion uses the
+Windows.Data.Json C ABI. Ordinary applications require an installed
+WebView2 runtime. No WebView2 loader DLL, C++ runtime DLL or VCRUNTIME
+import appeared in the checked executables.
+
+On Windows 11 build 26300 with the UI and 65254a55 header changes,
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --webview2-input=PATH/input.json`
+passed in Debug and Release. The [replay](../../../../runtime_2/qualification/platform/windows/webview_client.py)
+verified the loader, notices and service selection, retained ready event,
+HTML messaging, single-use replies, evaluation, replacement, local script,
+rejection of a junction escaping the asset root, and a loopback website
+observing that window.scpp was undefined. Closing a window with pending
+navigation detached the view. Platform-only clients observed NeedsHost
+without the browser provider linked. The shared attachment fixture observed
+NeedsHost, Available, duplicate rejection and NeedsHost again. The Core
+`--platform` replay reported NotInSdk in both profiles. The browser test
+used a disposable profile and no external website.
+
+Windows 10, systems lacking the WebView2 runtime, arbitrary browser crashes
+and redistribution approval remain unverified. Setup waits up to fifteen
+seconds per asynchronous creation step. Normal application launches use
+a process-specific WebView2 data folder in temporary storage unless the
+host overrides the browser data folder. Browser cache cleanup outside the
+isolated replay remains a packaging consideration.

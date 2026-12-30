@@ -11,6 +11,15 @@ if [[ ${1:-} == --target=* ]]; then
   sdk_target=${1#--target=}
   shift
 fi
+with_webview=false
+if [[ ${1:-} == --with-webview-provider ]]; then
+  if [[ "$sdk_target" != windows-x86_64 || $# != 1 ]]; then
+    echo '--with-webview-provider requires a Windows source stage' >&2
+    exit 1
+  fi
+  with_webview=true
+  shift
+fi
 sdk_profile=()
 activate_boxed=false
 activate_wide=false
@@ -52,7 +61,7 @@ if (( $# )); then
       ;;
   esac
   if ! $activate_boxed && ! $activate_async; then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--target=ID] [--boxed-sdk [--wide] [--cooperative-async] [--pcre2-input=/absolute/input.json] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
+    echo 'Usage: stage.sh NEW_DIRECTORY [--target=ID] [--with-webview-provider | --boxed-sdk [--wide] [--cooperative-async] [--pcre2-input=/absolute/input.json] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
     exit 1
   fi
   if $activate_boxed; then
@@ -96,7 +105,8 @@ cp runtime_2/qualification/rollback.py "$dest/"
 mkdir "$dest/runtime_2"
 cp runtime_2/module.json runtime_2/numeric.module.json "$dest/runtime_2/"
 "$php_driver" runtime_2/platform/publish.php "$dest" "$sdk_target"
-"$php_driver" runtime_2/platform/install_services.php "$dest" "$activate_wide"
+if $activate_wide; then with_webview=true; fi
+"$php_driver" runtime_2/platform/install_services.php "$dest" "$with_webview"
 cp -r runtime_2/collections "$dest/runtime_2/"
 cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive.php runtime_2/json runtime_2/publish_json.php runtime_2/publish_json_structural.php runtime_2/publish_json_document.php runtime_2/filesystem runtime_2/publish_filesystem.php runtime_2/fields runtime_2/publish_fields.php runtime_2/datetime runtime_2/publish_datetime_utc.php runtime_2/publish_datetime_clock.php runtime_2/publish_datetime_date.php runtime_2/publish_datetime_strtotime.php "$dest/"
 if [[ "$sdk_target" == windows-x86_64 ]]; then
@@ -125,6 +135,9 @@ fi
 cp -r runtime_2/ui runtime_2/webview runtime_2/publish_ui.php "$dest/"
 if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/{ui.c,ui_probe.c} "$dest/ui/"
+  if $with_webview; then
+    cp runtime_2/platform/windows/{webview.c,webview_json.h,webview_assets.h,path.h} "$dest/webview/"
+  fi
 fi
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"
 cp "$dest/process/process_path.phs" "$dest/fcgi/"

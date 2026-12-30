@@ -9,13 +9,14 @@ final class Windows_Companion_Input
 	private const array HEADERS = [
 		'curl'=>['curl.h', 'curlver.h', 'easy.h', 'header.h', 'mprintf.h', 'multi.h', 'options.h',
 			'stdcheaders.h', 'system.h', 'typecheck-gcc.h', 'urlapi.h', 'websockets.h'],
+		'webview2'=>['WebView2.h'],
 		'fcgi'=>['fcgiapp.h'],
 		'mariadb'=>['errmsg.h', 'ma_list.h', 'ma_pvio.h', 'ma_tls.h', 'mariadb_com.h', 'mariadb_ctype.h',
 			'mariadb_dyncol.h', 'mariadb_rpl.h', 'mariadb_stmt.h', 'mariadb_version.h', 'mysql.h', 'mysqld_error.h'],
 	];
 
 	private function __construct(public private(set) string $archive, public private(set) string $include,
-		private string $kind, private string $origin, private string $notice, private ?string $dll)
+		private string $kind, private string $origin, private string $notice, private ?string $dll, private ?string $attribution)
 	{
 	}
 
@@ -47,12 +48,14 @@ final class Windows_Companion_Input
 			$dll = self::pinned($root, 'libmariadb.dll', $input['dll']['sha256'] ?? null);
 			Library_Build::write("$work/libmariadb.dll", $dll);
 		}
-		return new self($file, $include, $kind, $origin, $notice, $dll);
+		$attribution = $kind === 'webview2'
+			? self::pinned($root, $input['attribution']['path'] ?? null, $input['attribution']['sha256'] ?? null) : null;
+		return new self($file, $include, $kind, $origin, $notice, $dll, $attribution);
 	}
 
 	private static function pinned(string $root, mixed $name, mixed $pin): string
 	{
-		if (!is_string($name) || !preg_match('~^(?:(?:curl|fcgi|mariadb)/)?[a-zA-Z0-9._-]+$~D', $name)
+		if (!is_string($name) || !preg_match('~^(?:(?:curl|fcgi|mariadb|webview2)/)?[a-zA-Z0-9._-]+$~D', $name)
 			|| !is_string($pin) || !preg_match('/^[0-9a-f]{64}$/D', $pin)) throw new \RuntimeException('Expected pinned companion file');
 		$path = realpath("$root/$name");
 		$bytes = $path && Host_Path::contains_file($root, $path) && is_file($path) ? @file_get_contents($path) : false;
@@ -68,6 +71,10 @@ final class Windows_Companion_Input
 		Library_Build::write("$generation/LICENSE.$kind.txt", $this->notice);
 		$receipt = ['format'=>"runtime-2-$kind-notice-v1", 'origin'=>$this->origin,
 			'archive_sha256'=>basename($this->archive, '.a'), 'notice_sha256'=>hash('sha256', $this->notice)];
+		if ($this->attribution !== null) {
+			Library_Build::write("$generation/NOTICE.$kind.txt", $this->attribution);
+			$receipt['attribution_sha256'] = hash('sha256', $this->attribution);
+		}
 		Library_Build::write("$generation/$kind-notice.json", json_encode($receipt, JSON_THROW_ON_ERROR) . "\n");
 		if ($this->dll !== null) {
 			Library_Build::write("$generation/libmariadb.dll", $this->dll);

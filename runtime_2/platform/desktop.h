@@ -9,10 +9,18 @@ extern char *getenv(const char *);
 #endif
 #endif
 
+#if defined(SCPP_WITH_WEBVIEW) && defined(_WIN32)
+extern int64_t scpp_webview_host_attached(void);
+int64_t scpp_platform_no_view(void) { return 0; }
+#pragma comment(linker, "/alternatename:scpp_webview_host_attached=scpp_platform_no_view")
+#endif
+
 __attribute__((visibility("hidden"))) int64_t scpp_platform_webview(void)
 {
 #if !defined(SCPP_WITH_WEBVIEW)
     return -2;
+#elif defined(_WIN32)
+    return scpp_webview_host_attached();
 #elif defined(__APPLE__) || defined(__linux__)
     if (scpp_webview_host_attached && scpp_webview_host_attached()) return 1;
 #if defined(__linux__)

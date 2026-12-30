@@ -19,11 +19,13 @@
   "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
   "runtime_dlls": {"mysqli-connector-companion": ["libmariadb.dll"]},
   "static_companions": {
+    "webview-host-v1": "runtime-ui",
     "fcgi-host-v1": "runtime-fcgi",
     "curl-lifecycle-companion": "runtime-curl",
     "mysqli-connector-companion": "runtime-mysqli"
   },
   "import_libraries": {
+    "webview-host-v1": ["ole32.lib", "advapi32.lib", "shell32.lib", "version.lib", "runtimeobject.lib", "shlwapi.lib", "comctl32.lib"],
     "ui-gtk3-v1": ["user32.lib"],
     "fcgi-host-v1": ["ws2_32.lib", "advapi32.lib"],
     "curl-lifecycle-companion": ["ws2_32.lib", "normaliz.lib", "crypt32.lib", "secur32.lib", "bcrypt.lib", "iphlpapi.lib"],

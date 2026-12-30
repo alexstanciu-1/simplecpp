@@ -12,9 +12,13 @@ require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
+const WEBVIEW_INPUT_OPTION = '--webview2-input=';
+
 try {
-	if ($argc !== 2 || !in_array($argv[1], ['--activate', '--activate-webview'], true)) {
-		throw new \RuntimeException('Usage: publish_ui.php --activate|--activate-webview');
+	$windows = Sdk_Target::descriptor()['object']['format'] === 'coff';
+	$needs_loader = $windows && ($argv[1] ?? '') === '--activate-webview';
+	if (($needs_loader ? $argc !== 3 || !str_starts_with($argv[2], WEBVIEW_INPUT_OPTION) : $argc !== 2) || !in_array($argv[1], ['--activate', '--activate-webview'], true)) {
+		throw new \RuntimeException('Usage: publish_ui.php --activate|--activate-webview [--webview2-input=RECEIPT]');
 	}
 	$webview = $argv[1] === '--activate-webview';
 	$alias = $webview ? 'webview' : 'ui';
@@ -25,7 +29,7 @@ try {
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$apple = Sdk_Target::descriptor()['object']['format'] === 'macho';
-	$windows = Sdk_Target::descriptor()['object']['format'] === 'coff';
+	$input = null;
 	if ($windows) {
 		require_once "$root/host/llvm_coff.php";
 		$roles = [Runtime_Requirements::UI_GTK];
@@ -49,7 +53,16 @@ try {
 	$command = [$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror', '-O1', '-fvisibility=hidden'];
 	if ($windows) {
 		$hosts = ['ui'=>__DIR__ . '/ui/ui.c'];
-		if ($webview) $hosts['webview'] = __DIR__ . '/webview/webview.c';
+		if ($webview) {
+			if ((Sdk_Target::descriptor()['webview_provider'] ?? null) !== 'webview2') {
+				throw new \RuntimeException('Expected a Windows stage with --with-webview-provider');
+			}
+			require_once __DIR__ . '/runtime_2/platform/windows/companion_input.php';
+			$input = Windows_Companion_Input::stage('webview2', substr($argv[2], strlen(WEBVIEW_INPUT_OPTION)), $work);
+			array_push($command, '-isystem', $input->include . '/webview2');
+			$hosts['webview'] = __DIR__ . '/webview/webview.c';
+			$companions[] = $input->archive;
+		}
 		$link = [__DIR__ . '/ui/ui_probe.c'];
 	} elseif ($apple) {
 		array_push($command, '-fobjc-arc', '-fblocks');
@@ -97,11 +110,14 @@ try {
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = Sdk_Target::path();
 	$config->bind_sdk($facts, $prepared);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $ir, $source, $webview) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $ir, $source, $webview, $input) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
 		$session->type_availability->bind_runtime_ui_host();
 		if ($webview) $session->type_availability->bind_runtime_webview_host();
+		if ($input !== null) {
+			$session->entry->dependencies['runtime-webview2-loader'] = new module('runtime-webview2-loader', $work, artifacts: [$input->archive]);
+		}
 		return $libraries->publish($session, $work, $prepared, ui_ir: $ir['ui'], webview_ir: $ir['webview'] ?? null);
 	});
 	$pin = basename(dirname($report['interface']));
@@ -114,6 +130,7 @@ try {
 	foreach ([$report['interface'], ...$package->artifacts] as $file) {
 		Library_Build::write("$generation/" . basename($file), file_get_contents($file));
 	}
+	$input?->publish_notice($generation);
 	library_package::load($output, 'runtime-ui', $pin, Llvm2_Target::abi());
 	Library_Build::write("$output/module.json", file_get_contents("$prepared/module.json"));
 	$runtime['modules'][$alias] = $alias;
