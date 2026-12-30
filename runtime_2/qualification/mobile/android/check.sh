@@ -181,15 +181,14 @@ timeout 60 "$adb" -s "$serial" install "$apk" > "$work/app-install.log" 2>&1
 device shell am start -W -n "$package/.ScppMobileSmokeActivity" > "$work/app-launch.log" 2>&1
 
 deadline=$((SECONDS + 60))
-until device exec-out run-as "$package" cat files/report.json > "$work/report.pending" 2>/dev/null \
-    && [[ -s "$work/report.pending" ]]; do
+until device shell -T run-as "$package" test -s files/report.json > /dev/null 2>&1; do
     if (( SECONDS >= deadline )) || ! kill -0 "$emulator_pid" 2>/dev/null; then
         echo "Android app did not publish its smoke report; see $work/logcat.txt" >&2
         exit 1
     fi
     sleep 1
 done
-mv -- "$work/report.pending" "$work/report.json"
+device shell -T run-as "$package" cat files/report.json > "$work/report.json"
 python3 - "$work/report.json" <<'PY'
 import json
 from pathlib import Path
@@ -200,6 +199,6 @@ if report.get("complete") is not True:
     sys.exit(f"Android Activity failed: {report}")
 PY
 for phase in initial attached detached; do
-    device exec-out run-as "$package" cat "files/$phase.json" > "$work/$phase.json"
+    device shell -T run-as "$package" cat "files/$phase.json" > "$work/$phase.json"
 done
 python3 -B "$here/verify.py" "$work"
