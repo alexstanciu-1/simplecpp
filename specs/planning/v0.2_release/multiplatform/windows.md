@@ -735,3 +735,34 @@ native Clang 22 and WSL Clang 18 objects passed native checks of a
 touched 16 MiB allocation, page size and peak retention after release.
 The [catalog](../../../../runtime_2/platform/windows/wide.json) is a draft
 until selected and validated by the installed SDK.
+
+## Owned and borrowed byte streams
+
+The [stream opener](../../../../runtime_2/platform/windows/file.c) reuses the
+UTF-16 conversion and sharing policy of the whole-file opener. It maps
+all fifteen admitted mode spellings to binary, non-inheritable UCRT
+streams. The whole-file entry retains its three-mode restriction.
+The [standard stream lookup](../../../../runtime_2/platform/windows/stdio.c)
+borrows the UCRT object for descriptor index 0, 1 or 2 and sets byte
+mode on attached descriptors. Closing wrappers remains authored policy.
+The [draft roles](../../../../runtime_2/platform/windows/io.json) select
+64-bit positioning and the existing word formatter.
+
+[wide.ps1](../../../../runtime_2/qualification/platform/windows/wide.ps1)
+runs in a VS x64 developer prompt. Set SCPP_PROBE_RSS_OBJECT and the
+SCPP_PROBE_FILE_OBJECT and SCPP_PROBE_STDIO_OBJECT pair to absolute
+Windows paths for the additional cross-built passes. On Windows 11
+build 26300 native Clang 22 and freestanding Clang 18 objects preserved
+NUL, CRLF, LF, Ctrl-Z and UTF-8 bytes through redirected stdin, stdout
+and stderr. The [fixture](../../../../runtime_2/qualification/platform/windows/io_check.c)
+also passed all modes, append after seek, EOF reset, failed seek, sparse
+position above 4 GiB, non-inheritance and stable handle counts. The
+existing whole-file checks passed with both objects.
+
+The Unix endpoint part of publish_io.php requires separate qualification.
+It currently compiles a POSIX socket implementation and binds the Unix
+roles unconditionally. A Windows provider must own Winsock startup,
+non-inheritable socket creation, deadline waits, timeouts, error mapping,
+bound path identity, access rules and cleanup. The close lowering must
+preserve a full SOCKET and use closesocket. The existing i32 descriptor
+truncation and filesystem close apply to POSIX descriptors.
