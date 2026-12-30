@@ -91,6 +91,20 @@ uses an exception channel. Preserve existing result layouts, sentinels and
 ordinary outcomes, including successful false on try-lock contention.
 Providers translate native errors in the context of the operation.
 
+Keep the [filesystem contract](../../filesystem_module.md) and extend it
+to desktop targets. Use ordinary strings with UTF-8 for portable paths.
+Preserve non-UTF-8 POSIX names byte for byte. Windows accepts both separators
+for ordinary paths, converts to UTF-16 in its provider and rejects invalid
+UTF-8 through the operation's failure channel. Return ordinary paths with
+forward slashes. Preserve root and namespace meaning, including UNC paths.
+On POSIX a backslash remains a filename byte. Respect filesystem case rules
+and preserve spelling without implicit Unicode normalization.
+
+Share lexical path logic in Simple C++ and keep it separate from physical
+resolution. Preserve exact file bytes, whole Unix seconds for public timestamps
+and ascending byte order for scans. Qualify staging, locks, pins and checked
+snapshots on each desktop target, including alias behavior and failure cleanup.
+
 Keep CPU specialization optional. If measurements justify it, group the few
 CPU-sensitive routines in separately compiled libraries behind the same calls.
 Runtime 2 could select or load a compatible implementation while retaining a
