@@ -735,5 +735,31 @@ The managed launch checks at cbe73b33 preserve the original error and
 previous handle. The filesystem checks through 04d8a140 cover canonical
 paths, staging, directory enumeration and byte operations. Linux and
 Windows 11 verified that a missing parent remains POSIX 2 or Win32 3,
-including the originless message. Confirm the snapshot follow-up before
+including the originless message. Repeat these checks as part of
 the frozen replay. Keep the public Windows 10 qualification experimental.
+
+## First joined run disposition
+
+At 138ebf66 the hosted replay ended with 25 passing jobs of 30. The
+separate evidence job rejected the incomplete matrix. Two Apple jobs
+were cancelled before runner assignment. The other three open jobs were
+the Apple package, the native x86-64 Linux target builder, and the digest
+comparison that depends on both Linux builders.
+
+* [Apple package](https://github.com/alexstanciu-1/simplecpp/actions/runs/52785370790/job/163384600887)
+  passed all 62 independent Wide client checks including FastCGI and
+  MySQLi. The first Invoice selector publication timed out at 30 seconds.
+  At 0586f765 only the Darwin selector harness increases its cold
+  publication timeout to 120 seconds and reports elapsed time. Require
+  the selector and rollback checks to complete before closing the job.
+* [Linux cross build](https://github.com/alexstanciu-1/simplecpp/actions/runs/52785370790/job/163384600242)
+  verified the Wide host identity for both detached profiles. The
+  offline consumer failed to resolve ld.lld-18. The native ARM64 job
+  passed. Repeat both and compare all executable digests after repairing
+  the missing tool alias in the x86-64 Wide host package.
+
+At b95669fd the Windows 11 build 26300 Debug and Release checks exercised
+a byte lock during pin, byte and snapshot reads. The failure retained
+Win32 code 33 and the prior output. A later stale snapshot observation
+stayed an ordinary failure. The WSL2 cross-unit checks passed both modes.
+A changed snapshot observation is independent of a native read error.

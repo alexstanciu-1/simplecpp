@@ -129,3 +129,7 @@ linux-x86_64	native	support preflight	18 of 19 passed, E06 missing baseline flag
 linux-x86_64	native	focused E06	instrumented providers and clients passed	38ab80d2 dev002
 linux-x86_64	native	installed filesystem	sanitizers and 19 pathname rows passed	38ab80d2 dev002
 windows11-x86_64	native	typed file failures	read write and staging retained original native error	38ab80d2 Windows build 26300
+macos-arm64	native	independent Wide	62 client checks passed, separate selector publication timed out	138ebf66 CI 52785370790
+linux-x86_64	linux-arm64	Wide host offline link	missing ld.lld-18, digest comparison skipped	138ebf66 CI 52785370790
+windows11-x86_64	native	snapshot failure	Win32 33 retained, stale observation ordinary in both modes	b95669fd Windows build 26300
+wsl2-x86_64	native	typed filesystem	cross-unit snapshot checks passed in both modes	b95669fd WSL2
