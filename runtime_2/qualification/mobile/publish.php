@@ -79,6 +79,12 @@ function embedded_check_object(string $path, string $format, string $target, str
         'aarch64', 'arm64' => 183,
         default => throw new \RuntimeException('Unsupported embedded machine'),
     };
+    if ($format === 'coff') {
+        if ($machine !== 62 || substr($header, 0, 2) !== "\x64\x86" || substr($header, 16, 2) !== "\x00\x00") {
+            throw new \RuntimeException("Wrong COFF object for $target");
+        }
+        return;
+    }
     $valid = $format === 'elf'
         ? substr($header, 0, 7) === "\x7fELF\x02\x01\x01" && substr($header, 16, 4) === pack('vv', 1, $machine)
         : $machine === 183 && substr($header, 0, 8) === "\xcf\xfa\xed\xfe\x0c\x00\x00\x01" && substr($header, 12, 4) === "\x01\x00\x00\x00";
@@ -120,17 +126,18 @@ $config->with_storage(static function () use ($config, $facts_file, $work, $inpu
     Library_Build::write("$work/text.ll", Llvm2_Target::text()['ir']);
 });
 
+$codegen = $format === 'coff' ? ['-march=x86-64-v2'] : ['-fPIC'];
 $objects = [];
 foreach (glob("$work/*.ll") as $ir_file) {
     $ir = file_get_contents($ir_file);
     if (!str_contains($ir, $header)) throw new \RuntimeException('Incompatible embedded LLVM input target');
     $object = basename($ir_file, '.ll') . '.o';
-    embedded_tool([$clang, "--target=$triple", '-fPIC', '-O2', '-Werror=override-module', '-c', $ir_file, '-o', $object], $work);
+    embedded_tool([$clang, "--target=$triple", ...$codegen, '-O2', '-Werror=override-module', '-c', $ir_file, '-o', $object], $work);
     embedded_check_object("$work/$object", $format, $target, $triple);
     $objects[] = $object;
 }
 $host = 'embedded_smoke.o';
-embedded_tool([$clang, "--target=$triple", '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC',
+embedded_tool([$clang, "--target=$triple", '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', ...$codegen,
     '-O2', '-c', "$inputs/embedded_smoke.c", '-o', $host], $work);
 embedded_check_object("$work/$host", $format, $target, $triple);
 $objects[] = $host;

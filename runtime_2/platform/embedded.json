@@ -30,6 +30,12 @@
       "triple": "arm64-apple-ios18.0.0",
       "layout": "e-m:o-i64:64-i128:128-n32:64-S128",
       "format": "macho"
+    },
+    "windows-x86_64": {
+      "triple": "x86_64-pc-windows-msvc19.33.0",
+      "layout": "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+      "format": "coff",
+      "data_model": "LLP64"
     }
   }
 }
