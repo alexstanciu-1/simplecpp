@@ -766,3 +766,34 @@ non-inheritable socket creation, deadline waits, timeouts, error mapping,
 bound path identity, access rules and cleanup. The close lowering must
 preserve a full SOCKET and use closesocket. The existing i32 descriptor
 truncation and filesystem close apply to POSIX descriptors.
+
+## Windows Unix-domain socket boundary
+
+The [native endpoint](../../../../runtime_2/platform/windows/unix_endpoint.c)
+reuses the existing eight scpp_unix entry points and adds
+`scpp_unix_close` as void(i64). Use the full SOCKET value. Each live
+endpoint holds one Winsock startup reference through closesocket.
+The hosted IR build requires Windows SDK headers, ws2_32.lib and
+advapi32.lib. Startup, bind, connect, accept and ownership failures
+keep the existing -1 sentinel. Only WSAEINTR becomes the authored
+retry code 4. Timeout seconds must fit a DWORD after conversion to
+milliseconds. Names are UTF-8 paths up to 107 bytes excluding NUL.
+
+Before listen the bound entry receives a protected DACL with a single
+allow entry for the process user. Cleanup opens the reparse point,
+checks the AF_UNIX tag, volume and file index, and marks that same
+handle for deletion. This observation covers the local NTFS scratch
+directory. Bind and opening the new path are separate Win32 operations.
+A failure to reopen the new entry can leave a stale socket file.
+Use a private parent directory for the qualification.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/unix_check.c)
+passed both direct native and emitted LLVM IR builds on Windows 11
+build 26300. It checked the DACL and process SID, non-inheritance,
+duplicate listen, zero and fractional waits, timeout and retry,
+Unicode names, binary bytes, EOF, closing the listener before peers,
+ordinary file and socket replacements, repeated handle counts and
+final Winsock cleanup. The [denial fixture](../../../../runtime_2/qualification/platform/windows/unix_failure.c)
+also verified rollback if DACL assignment fails. Only local AF_UNIX
+sockets were created. Installed application replay and Windows 10
+remain separate checks.
