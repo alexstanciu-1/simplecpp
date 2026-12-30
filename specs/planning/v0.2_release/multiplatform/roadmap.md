@@ -1,0 +1,31 @@
+Doc Status: planning
+
+# Beta SDK platform milestones
+
+The [agreed baselines and service contracts](../README.md#beta-platform-baselines)
+govern every lane. The [handoff](handoff.md) records ownership and recovery.
+A successful probe qualifies only its stated boundary.
+
+| Step | Evidence required to close |
+| --- | --- |
+| MP-01 | Inventory host assumptions, all twelve Wide modules, native toolchains and relevant historical implementations for each platform. |
+| MP-02 | Validate SDK target facts, logical services and trusted native types. Reject incompatible catalogs and unauthorized application use. |
+| MP-03 | Build, link and execute a native application through each desktop toolchain. Inspect its objects and dependencies. |
+| MP-04 | Replay installed Core on each desktop target. Include ownership, error delivery, threading and limited async. |
+| MP-05 | Match Linux Wide on every desktop. Exercise each module and the combined profile with real providers. |
+| MP-06 | Verify host and target pairs separately. Run WebView transitions on iPhone Simulator and Android API 33 and 35. Link device builds. |
+| MP-07 | Move each self-contained SDK to a clean host. Check offline target installation, doctor, target listing, cache isolation, notices and checksums. |
+| MP-08 | Freeze one joined revision. Replay the matrix and Linux regression suite, reconcile failures and document limitations. Bring a go/no-go for review before merging. |
+
+## Qualification rules
+
+Record the source revision, host, target, tool versions, profile, command,
+result and evidence location. Keep build, link and execution results separate.
+A newer OS run cannot establish the minimum. Use focused local tests, native
+platform CI and dev002 at 24 jobs for long Linux tests. Keep the published
+Alpha support statement unchanged until qualification.
+
+Desktop Wide includes numeric, datetime, json, regex, filesystem, io,
+process, curl, mysqli, ui, webview and fcgi. Preserve the existing limited
+async surface. Escalate changes to public semantics, support reductions,
+major dependencies and paid infrastructure for review.
