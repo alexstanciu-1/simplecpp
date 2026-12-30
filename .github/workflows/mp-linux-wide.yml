@@ -52,4 +52,5 @@ jobs:
             ${{ runner.temp }}/wide/*.txt
             ${{ runner.temp }}/wide/*.log
             ${{ runner.temp }}/wide/catalog.json
+            ${{ runner.temp }}/wide/pcre2.json
             ${{ runner.temp }}/wide/products.sha256
