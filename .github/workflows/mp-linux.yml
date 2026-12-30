@@ -4,13 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/v02-platform-linux, codex/v02-mp-sdk-check]
-    paths:
-      - '.github/workflows/mp-linux.yml'
-      - 'runtime_2/qualification/platform/linux/**'
-      - 'runtime_2/platform/**'
-      - 'compiler/**'
-      - 'runtime_2/stage.sh'
-      - 'runtime_2/publish*.php'
 
 permissions:
   contents: read

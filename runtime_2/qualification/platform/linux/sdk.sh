@@ -11,14 +11,18 @@ esac
 export SCPP_PHP_EXECUTABLE=${SCPP_PHP_EXECUTABLE:-php}
 sdk="$out/SDK with spaces"
 bash runtime_2/stage.sh "$sdk" "--target=$target"
-"$SCPP_PHP_EXECUTABLE" "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"
+"$SCPP_PHP_EXECUTABLE" "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated" --profile=private-boxed-packed-history-proof-v1
 "$SCPP_PHP_EXECUTABLE" "$sdk/publish_text.php"
 "$SCPP_PHP_EXECUTABLE" "$sdk/publish_text_archive.php" "$out/text" -O2
+"$SCPP_PHP_EXECUTABLE" "$sdk/publish_filesystem.php"
 mv "$sdk" "$out/moved SDK"
 sdk="$out/moved SDK"
 launcher="$sdk/scpp"
 "$launcher" targets | grep -F "$target "
 "$launcher" doctor --target="$target"
+cp -r runtime_2/qualification/filesystem_lock "$out/lock"
+ln -s "$out/held" "$out/alias"
+[[ "$("$launcher" run "$out/lock" -- "$out/held" "$out/alias")" == verified ]]
 project="$out/starter"
 "$launcher" new "$project"
 for opt in '' --release; do

@@ -87,8 +87,7 @@ def main():
                  "filesystem/stage_abi", "filesystem/pin_abi", "filesystem/lock_abi",
                  "io/abi", "json/boxed_number_abi", "process/current_abi",
                  "process/peak_abi", "process/shell_abi"]
-    if args.arch == "x86_64":
-        witnesses.append("filesystem/snapshot_abi")
+    witnesses.append("filesystem/snapshot_abi")
     run(*cc, "-fsyntax-only", *(RUNTIME / (name + ".c") for name in witnesses))
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)

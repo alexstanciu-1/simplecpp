@@ -26,10 +26,12 @@ try {
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 directory iteration ABI\n" . $probe->stderr);
 	}
-	Llvm2_Target::filesystem_snapshot();
+	$snapshot = Llvm2_Target::filesystem_snapshot();
 	Llvm2_Target::filesystem_touch();
 	Llvm2_Target::filesystem_copy();
 	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		'-DSCPP_STAT_BYTES=' . $snapshot['stat_bytes'], '-DSCPP_MODE_OFFSET=' . $snapshot['mode_offset'],
+		'-DSCPP_OPEN_NOFOLLOW=' . $snapshot['open_no_follow'],
 		'-fsyntax-only', __DIR__ . '/filesystem/snapshot_abi.c', __DIR__ . '/filesystem/pin_abi.c', __DIR__ . '/filesystem/lock_abi.c'], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 filesystem snapshot ABI\n" . $probe->stderr);

@@ -623,32 +623,7 @@ final class Llvm2_Target
 	private static function filesystem_layout(): array /** array<string,array<string,int32>> */
 	{
 		static $layout;
-		if ($layout !== null) {
-			return $layout;
-		}
-
-		$facts = self::facts();
-		$source = dirname(__DIR__, 3) . '/runtime_2/platform/linux/filesystem.json';
-		$bytes = @file_get_contents($source);
-		if (($bytes === false)
-			|| (hash('sha256', $bytes) !== '94ac377d310379ad23c994e00d0a20985b50f1d0f88f9cb22a988c17965dafec')) {
-			throw new \RuntimeException('Missing or incompatible Linux filesystem catalog');
-		}
-		$catalog = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
-		$triple = $facts['triple'];
-		$row = $catalog['targets'][$triple] ?? throw new \RuntimeException('Unsupported Linux filesystem target');
-		foreach ($row as $operation => $fields)
-		{
-			if (($operation === 'filesystem_lock') && ($triple === 'x86_64-pc-linux-gnu')
-				&& !array_key_exists($operation, $facts)) {
-				continue;
-			}
-			if (($facts[$operation] ?? null) !== $fields) {
-				throw new \RuntimeException('Incompatible Linux filesystem facts for ' . $operation);
-			}
-		}
-		$layout = $row;
-		return $layout;
+		return $layout ??= Sdk_Target::service('filesystem', self::facts());
 	}
 
 	/**

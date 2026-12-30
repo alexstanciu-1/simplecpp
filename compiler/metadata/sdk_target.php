@@ -54,6 +54,35 @@ final class Sdk_Target
 		return $bytes;
 	}
 
+	/**
+	 * Read a versioned service row from the installed SDK.
+	 * @param array<string,mixed> $facts
+	 * @return array<string,array<string,int>>
+	 */
+	public static function service(string $name, array $facts /** array<string,mixed> */): array
+	{
+		$binding = self::descriptor()['services'][$name] ?? null;
+		$file = $binding['catalog'] ?? null;
+		if (!is_string($file) || !preg_match('~^[a-z0-9_]+/[a-z0-9_]+\.json$~D', $file)
+			|| !is_array($binding['supplemental'] ?? null) || !array_is_list($binding['supplemental'])) {
+			throw new \RuntimeException("Missing SDK service binding for $name");
+		}
+		$bytes = @file_get_contents(dirname(__DIR__, 2) . '/runtime_2/platform/' . $file);
+		if ($bytes === false || hash('sha256', $bytes) !== ($binding['sha256'] ?? null)) {
+			throw new \RuntimeException("Incompatible SDK service catalog for $name");
+		}
+		$catalog = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		$row = $catalog['targets'][$facts['triple']] ?? null;
+		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
+			throw new \RuntimeException("Unsupported SDK service target for $name");
+		}
+		foreach ($row as $operation => $fields) {
+			if (!array_key_exists($operation, $facts) && in_array($operation, $binding['supplemental'], true)) continue;
+			if (($facts[$operation] ?? null) !== $fields) throw new \RuntimeException("Incompatible SDK facts for $operation");
+		}
+		return $row;
+	}
+
 	public static function native(): bool
 	{
 		$host = self::descriptor()['host'];
