@@ -18,12 +18,11 @@ $args = array_slice($argv, 1);
 $split = array_search('--', $args, true);
 $option = null;
 $android = null;
-$inspect = null;
-if (count($args) === 2 && in_array('doctor', $args, true)) {
-    $select = $args[0] === 'doctor' ? $args[1] : $args[0];
-    if (str_starts_with($select, '--target=android-')) $inspect = substr($select, 9);
-}
-$arm = in_array('--target=linux-arm64', array_slice($args, 0, $split === false ? null : $split), true);
+$flags = array_slice($args, 0, $split === false ? null : $split);
+$selections = array_values(array_filter($flags, static fn(string $arg): bool => str_starts_with($arg, '--target=')));
+$selected = count($selections) === 1 ? substr($selections[0], 9) : '';
+$inspect = str_starts_with($selected, 'android-') ? $selected : null;
+$arm = $selected === 'linux-arm64';
 if ($manifest['machine'] === 'x86_64' && $manifest['profile'] === 'core' && ($arm || $inspect !== null || $args === ['targets'])) {
     require_once __DIR__ . '/targets.php';
     try {
@@ -35,7 +34,10 @@ if ($manifest['machine'] === 'x86_64' && $manifest['profile'] === 'core' && ($ar
             $generation = target_selection($directory)['active'];
             if ($generation !== null) $android = android_record("$directory/$generation", $manifest, $generation);
             if ($inspect !== null) {
-                if ($android === null) throw new RuntimeException('Expected an installed Android SDK target');
+                if (!isset($android['targets'][$inspect])) throw new RuntimeException('Expected an installed Android SDK target');
+                if (count($args) !== 2 || !in_array('doctor', $args, true)) {
+                    throw new RuntimeException('Embedded Android targets use manage-target android export and an external NDK');
+                }
                 android_doctor("$directory/$generation", $android, $inspect);
                 exit(0);
             }

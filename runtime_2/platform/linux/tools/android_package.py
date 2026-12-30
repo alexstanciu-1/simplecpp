@@ -51,7 +51,7 @@ def assemble(inputs, out, compiler, targets):
 def publish(ndk, sdk, out):
     if out.exists() or out.is_symlink():
         raise SystemExit("Expected a new package directory")
-    if not re.search(r"^Pkg.Revision\s*=\s*" + re.escape(NDK) + r"\s*$",
+    if not re.search(r"^Pkg\.Revision\s*=\s*" + re.escape(NDK) + r"\s*$",
                      (ndk / "source.properties").read_text(), re.M):
         raise SystemExit(f"Expected external Android NDK {NDK}")
     compiler = compiler_identity(sdk, digest)
