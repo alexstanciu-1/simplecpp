@@ -1,13 +1,37 @@
 # Native consumer replay. Run in Windows PowerShell with a private pack and
 # the three x64 library directories. No source tree or test interpreter needed.
 param(
-    [Parameter(Mandatory)][string]$Sdk,
-    [Parameter(Mandatory)][string]$VCLib,
-    [Parameter(Mandatory)][string]$UCRTLib,
-    [Parameter(Mandatory)][string]$UMLib,
+    [Parameter(Mandatory,ParameterSetName='Explicit')][string]$Sdk,
+    [Parameter(Mandatory,ParameterSetName='Explicit')][string]$VCLib,
+    [Parameter(Mandatory,ParameterSetName='Explicit')][string]$UCRTLib,
+    [Parameter(Mandatory,ParameterSetName='Explicit')][string]$UMLib,
+    [Parameter(Mandatory,ParameterSetName='Kit')][string]$Kit,
+    [Parameter(ParameterSetName='Kit')][switch]$RequireCleanGuest,
     [switch]$WithoutBrowser
 )
 $ErrorActionPreference = 'Stop'
+if ($Kit) {
+    $Kit = (Resolve-Path -LiteralPath $Kit).Path
+    $trial = Get-Content -LiteralPath "$Kit\trial.json" -Raw | ConvertFrom-Json
+    $Sdk = Join-Path $Kit 'SDK'
+    $VCLib = $UCRTLib = $UMLib = Join-Path $Kit 'libs'
+    if ($trial.format -ne 'scpp-private-consumer-v1' -or
+        (Get-FileHash -LiteralPath "$Sdk\host-tools\manifest.json").Hash -ne $trial.manifest) {
+        throw 'Mismatched private host trial'
+    }
+}
+$tools = @('php.exe','clang.exe','lld-link.exe','llvm-ar.exe','ninja.exe','vswhere.exe','cl.exe','link.exe','rc.exe','python.exe')
+if ($RequireCleanGuest) {
+    if ((Test-Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe") -or
+        (Test-Path "${env:ProgramFiles(x86)}\Windows Kits\10\Lib") -or $env:LIB -or $env:INCLUDE) {
+        throw 'Expected a guest without a developer installation'
+    }
+    foreach ($name in $tools) {
+        if (Get-Command $name -CommandType Application -ErrorAction SilentlyContinue) { throw "Guest exposes $name" }
+    }
+    if (Get-NetAdapter | Where-Object Status -eq 'Up') { throw 'Expected offline guest networking' }
+    "Guest Windows build $([Environment]::OSVersion.Version), no active network adapters or developer tools"
+}
 $Sdk = (Resolve-Path -LiteralPath $Sdk).Path
 $launcher = Join-Path $Sdk 'scpp.cmd'
 $manifest = Get-Content -LiteralPath "$Sdk\host-tools\manifest.json" -Raw | ConvertFrom-Json
@@ -45,6 +69,7 @@ function Copy-Library {
     Copy-Item -LiteralPath $source -Destination $dest
     $digest = (Get-FileHash -LiteralPath $source).Hash
     if ((Get-FileHash -LiteralPath $dest).Hash -ne $digest) { throw "Copy failed for $Name" }
+    if ($Kit -and $trial.libraries.$Name -ne $digest) { throw "Mismatched private trial library $Name" }
     $pins[$Name] = $digest
 }
 
@@ -67,9 +92,13 @@ try {
     ${env:ProgramFiles(x86)} = Join-Path $work 'no installer'
     $env:TMP = $env:TEMP = $cache
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-background-networking --no-first-run'
-    foreach ($name in 'php.exe','clang.exe','lld-link.exe','llvm-ar.exe','ninja.exe','vswhere.exe','cl.exe') {
+    foreach ($name in $tools) {
         if (Get-Command $name -CommandType Application -ErrorAction SilentlyContinue) { throw "Unexpected ambient $name" }
     }
+    if ($Kit -and ($trial.profile -ne $manifest.profile -or
+        @($trial.libraries.PSObject.Properties).Count -ne $pins.Count)) { throw 'Unexpected trial library selection' }
+    $targets = Invoke-Checked $launcher targets
+    if ($targets -notmatch '^windows-x86_64 ') { throw "Unexpected desktop target list $targets" }
     $doctor = Invoke-Checked $launcher doctor
     if (($doctor -join ' ').Replace('/', '\') -notlike "*$Sdk\host-tools\bin\clang.exe*") { throw "Unexpected toolchain $doctor" }
     Invoke-Checked $launcher new app | Out-Null
@@ -79,6 +108,21 @@ take($path, $found) = getenv("PATH");
 if (!$found) return 1;
 echo $path;
 '@
+    foreach ($name in 'libcmt.lib','libucrt.lib','kernel32.lib') {
+        $path = Join-Path $libs $name
+        Move-Item -LiteralPath $path -Destination "$path.saved"
+        try {
+            $ErrorActionPreference = 'Continue'
+            $diagnostic = & $launcher build app 2>&1
+            if ($LASTEXITCODE -eq 0 -or ($diagnostic -join ' ') -notlike "*Missing x64 MSVC or Windows SDK startup library: $name*") {
+                throw "Unexpected startup failure $diagnostic"
+            }
+        } finally {
+            $ErrorActionPreference = 'Stop'
+            Move-Item -LiteralPath "$path.saved" -Destination $path
+        }
+    }
+    'PASS refused missing VC, UCRT and Windows SDK libraries without ambient fallback'
     Require-Output $env:PATH $launcher run app
     Invoke-Checked $launcher test app | Out-Null
     $control = Invoke-Checked $launcher build app --release

@@ -11,7 +11,7 @@ require_once __DIR__ . '/android.php';
 function target_lock(int $mode)
 {
 	$file = dirname(__DIR__) . '/targets/.lock';
-	$handle = Host_Path::is_canonical($file) && is_file($file) ? @fopen($file, 'r+b') : false;
+	$handle = Host_Path::is_canonical($file) && is_file($file) ? @fopen($file, $mode === LOCK_SH ? 'rb' : 'r+b') : false;
 	if (!$handle || !flock($handle, $mode)) throw new RuntimeException('Cannot lock the packaged target directory');
 	return $handle;
 }
