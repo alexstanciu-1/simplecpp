@@ -122,7 +122,11 @@ for integral duration representations up to 64 bits; it does not expose that typ
 Nonpositive sleeps return immediately. Positive sleeps use bounded chunks of at most
 one day so even int64-sized millisecond requests do not overflow host nanosecond
 conversion. Huge requests still mean huge waits, not a truncation or busy loop.
-Scheduler precision and interruption behavior remain host-defined.
+Desktop Runtime 2 retries an interrupted wait with its validated remainder.
+A permanent native sleep failure with a code throws `SystemException`
+with the original code and message `datetime host sleep failed`. Invalid
+remainders and failures without a code throw an ordinary exception with
+the same message. Scheduler precision remains host-defined.
 
 ## Fixed UTC behavior
 

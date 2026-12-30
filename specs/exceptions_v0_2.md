@@ -44,7 +44,8 @@ contract. Framework detail/code/cause fields have ordinary source-class semantic
 this slice adds no language-level chaining protocol.
 
 The desktop Runtime 2 SDK publishes `SystemException` with the platform,
-filesystem and process modules. This final SDK descendant initializes the root
+filesystem, process and datetime modules and with the installed cooperative
+scheduler. This final SDK descendant initializes the root
 message from its first constructor argument. A catch through `Exception`
 sees the same message as a typed catch. The SDK pins the declaration for
 both archive producers and callers. An application declaration with a
