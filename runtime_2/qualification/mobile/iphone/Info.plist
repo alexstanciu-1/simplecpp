@@ -24,6 +24,8 @@
 	<array>
 		<integer>1</integer>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

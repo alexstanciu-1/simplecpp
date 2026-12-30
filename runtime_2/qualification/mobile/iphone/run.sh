@@ -96,7 +96,8 @@ finish() {
 }
 trap finish EXIT
 container=$(run_for 60 xcrun simctl get_app_container "$device" "$bundle_id" data)
-run_for 150 xcrun simctl launch "$device" "$bundle_id" 2>&1 | tee "$output/launch.log"
+# CoreSimulatorBridge allows 300 seconds for a cold launch after migration.
+run_for 330 xcrun simctl launch "$device" "$bundle_id" 2>&1 | tee "$output/launch.log"
 
 deadline=$((SECONDS + timeout))
 until [[ -f "$container/Documents/report.json" ]]; do
