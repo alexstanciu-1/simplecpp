@@ -132,6 +132,69 @@ final class Physical_Storage
 	}
 
 	/** STATIC METHODS */
+	/** Dense string-backed enums carry an ordinal. Fields use the prepared compact storage. */
+	private static function enum_slot(enum_type_definition $type, bool $field): ?type_definition
+	{
+		if (!$type->prepared()) return null;
+		$slot = $field ? $type->storage() : $type->backing();
+		return $slot->scalar_kind() === value_kind::string ? type_int64::instance() : $slot;
+	}
+
+	/**
+	 * Describe settled physical leaves. Aggregate layout and open parameters are separate queries.
+	 * A field's addressable width can exceed the logical width of its integer.
+	 */
+	public static function describe(type_definition $type, physical_position $position): ?physical_type_description
+	{
+		$field = $position === physical_position::field;
+		$guard = 0;
+		$integer = null;
+		if ($type instanceof enum_type_definition) {
+			$integer = self::enum_slot($type, $field);
+			if ($integer === null) return null;
+			$type = $integer;
+			$field = false;
+			$representation = physical_representation::scalar;
+		}
+		elseif (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) {
+			$representation = physical_representation::handle;
+		}
+		elseif (($kind = $type instanceof native_snapshot_value ? $type->name : self::managed_kind($type)) !== null) {
+			if (!isset(type_registry::NATIVE_STORAGE[$kind]) && !isset(type_registry::BOXED_STORAGE[$kind])) return null;
+			$representation = physical_representation::opaque;
+			if ($field) $guard = self::guard_offset($kind);
+		}
+		elseif ($type instanceof record_owner_type || $type instanceof owned_callable_type) {
+			$representation = physical_representation::handle;
+		}
+		elseif ($type instanceof nullable_type_definition)
+		{
+			$payload = $type->operand_payload();
+			if ($payload->scalar_kind() === value_kind::string) {
+				$representation = $type === type_nullable_string::instance() && Generic_Policy::projected_locals()
+					? physical_representation::tagged : physical_representation::handle;
+			}
+			elseif ($payload->scalar_kind() === value_kind::boolean || $payload->scalar_kind() === value_kind::floating
+				|| $payload->integer_value_bits() !== null) $representation = physical_representation::tagged;
+			else return null;
+		}
+		elseif ($type->scalar_kind() === value_kind::string) $representation = physical_representation::opaque;
+		elseif ($type->integer_value_bits() !== null) {
+			$integer = $type;
+			$representation = physical_representation::scalar;
+		}
+		elseif ($type->scalar_kind() === value_kind::boolean || $type->scalar_kind() === value_kind::floating) {
+			$representation = physical_representation::scalar;
+		}
+		else return null;
+
+		$layout = (new self())->element($type, $field);
+		if ($layout === null) return null;
+		[$size, $alignment] = $layout;
+		$encoding = $integer === null ? null : new physical_encoding(8 * self::integer_stride($integer), $integer->integer_is_signed());
+		return new physical_type_description($representation, new physical_geometry($size, $alignment), $encoding, $guard);
+	}
+
 	/** The inline intrinsic can use a retained cell without changing standalone nullable text. */
 	public static function compact_nullable_text(buffer_type_definition $type): bool
 	{
