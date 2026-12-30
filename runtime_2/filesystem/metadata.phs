@@ -1,5 +1,11 @@
 namespace filesystem;
 
+function path_failure(string $message, int $code): \Exception {
+    if ($code <= 0) { return new \Exception($message); }
+    $error = \filesystem_stat_error($code);
+    return new \SystemException($message, $error);
+}
+
 export function size(const string &$path): result<int> {
     $mtime = 0;
     $size = 0;

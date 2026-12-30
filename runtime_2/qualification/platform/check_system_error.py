@@ -70,7 +70,7 @@ def check(sdk, work):
             finally:
                 declaration.write_bytes(original)
             verify()
-        print(mode, 'typed lock, stamp, size and mtime errors, message, prior output, missing pin and contention passed', flush=True)
+        print(mode, 'typed lock, stamp, size, mtime and realpath errors, message, prior output, missing pin and contention passed', flush=True)
 
     if sys.platform == 'win32':
         locked_pin(launch, work)

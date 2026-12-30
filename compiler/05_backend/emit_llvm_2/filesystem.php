@@ -13,7 +13,6 @@ trait Llvm2_Filesystem
 		$result = $step->result;
 		$service = match ($step->operation) {
 			'filesystem.read' => 'filesystem-read',
-			'filesystem.realpath' => 'filesystem-realpath',
 			'filesystem.snapshot' => 'filesystem-snapshot',
 			'filesystem.stage' => 'filesystem-stage',
 		};
@@ -34,7 +33,6 @@ trait Llvm2_Filesystem
 		if (!isset($this->globals[$step->operation])) {
 			match ($step->operation) {
 				'filesystem.read' => $this->filesystem_read_helper(),
-				'filesystem.realpath' => $this->filesystem_realpath_helper(),
 				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
 				'filesystem.stage' => $this->filesystem_stage_helper(),
 			};
@@ -497,11 +495,44 @@ allocate.failed:
 IR;
 	}
 
+	/** Read a provider's saved path failure before dropping any temporary. */
+	private function filesystem_path_failure(): string
+	{
+		$source = Sdk_Target::descriptor()['services']['filesystem']['external']['filesystem_path_error'] ?? null;
+		if ($source !== null) {
+			if ((Llvm2_Target::facts()['external']['filesystem_path_error'] ?? null) !== $source) {
+				throw new \RuntimeException('Mismatched filesystem error service');
+			}
+			$error = $this->external('filesystem_path_error');
+			return "  %native = call $error()\n";
+		}
+		$errno = $this->external('filesystem_snapshot_errno');
+		return "  %address = call $errno()\n  %native = load i32, ptr %address, align 4\n";
+	}
+
+	/** The provider receives owned text and an independent native code. Only acquisition failure unwinds. */
+	private function filesystem_resolve(lowered_runtime_call $step, string $id): string
+	{
+		$path = $step->arguments[0]->value;
+		$code = $step->arguments[1] ?? null;
+		if (($step->declaration[0] ?? null) !== 'filesystem-realpath' || count($step->arguments) !== 2
+			|| !$path instanceof scalar_place || $path->type !== 'string' || $step->result?->type !== 'string'
+			|| $code?->kind !== 'int_ref' || !$code->value instanceof scalar_place || $code->value->type !== 'i64') {
+			throw new \LogicException('Unqualified Runtime 2 path resolution');
+		}
+		if (!isset($this->globals[$step->operation])) $this->filesystem_realpath_helper();
+		$label = substr($id, 1);
+		return "  $id = call i64 @filesystem.realpath(ptr " . self::operand($step->result) . ', ptr ' . self::operand($path)
+			. ', ptr ' . self::operand($code->value) . ")\n  $id.failed = icmp ne i64 $id, 0\n"
+			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+			. $this->propagate($id) . "$label.ok:\n";
+	}
+
 	/** Copy a successful libc resolution before releasing it and publishing owned text. */
 	private function filesystem_realpath_helper(): void
 	{
 		$this->filesystem_path_helper();
-		$this->filesystem_error_helper();
+		$capture = $this->filesystem_path_failure();
 		$key = $this->text_key();
 		$text = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
@@ -512,16 +543,16 @@ IR;
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
 		$dot = $this->literal('.');
-		$message = $this->text_input('fs_realpath: cannot resolve path');
 		$allocation_failed = self::diagnostic('allocation_failed');
 		$this->globals['filesystem.realpath'] = <<<IR
-define internal i64 @filesystem.realpath(ptr %out, ptr %path.owner) {
+define internal i64 @filesystem.realpath(ptr %out, ptr %path.owner, ptr %code) {
 entry:
+  store i64 0, ptr %code, align 8
   %fresh = alloca $text, align 8
   %view = alloca {ptr,i64,i64}, align 8
   %path = call ptr @filesystem.path(ptr %path.owner)
   %valid = icmp ne ptr %path, null
-  br i1 %valid, label %resolve, label %error
+  br i1 %valid, label %resolve, label %invalid
 resolve:
   %first = load i8, ptr %path, align 1
   %empty = icmp eq i8 %first, 0
@@ -554,8 +585,17 @@ failed:
   call void $ops.drop(ptr %fresh)
   ret i64 %state
 error:
-  %error.state = call i64 @filesystem.error(ptr $message)
-  ret i64 %error.state
+{$capture}  %number = zext i32 %native to i64
+  %known = icmp ne i32 %native, 0
+  %reason = select i1 %known, i64 %number, i64 -1
+  store i64 %reason, ptr %code, align 8
+  br label %empty.result
+invalid:
+  store i64 -1, ptr %code, align 8
+  br label %empty.result
+empty.result:
+  call void $ops.init(ptr %out)
+  ret i64 0
 }
 
 IR;

@@ -15,3 +15,7 @@ function missing_measure(string $path, bool $size): result<int> {
     if ($size) { return fs_size($path); }
     return fs_mtime($path);
 }
+
+function missing_resolution(string $path): result<string> {
+    return fs_realpath($path);
+}

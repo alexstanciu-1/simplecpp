@@ -1,7 +1,10 @@
 namespace filesystem;
 
 export function resolve_path(const string &$path): result<string> {
-    return filesystem_resolve_path($path);
+    $code = 0;
+    $resolved = filesystem_resolve_path($path, $code);
+    if ($code !== 0) { return path_failure("fs_realpath: cannot resolve path", $code); }
+    return move($resolved);
 }
 
 export function resolve_path_or_false(const string &$path): result_or_false<string> {

@@ -50,6 +50,26 @@ for ($i = 0; $i < 2; ++$i) {
         }
     }
 }
+$resolved = "prior";
+take($resolved, $path_error, $found) = missing_resolution($missing);
+if ($found || $resolved !== "prior") { return 19; }
+try { throw $path_error; }
+catch (SystemException $failure) {
+    if ($failure->get_message() !== "fs_realpath: cannot resolve path" || $failure->status !== SystemStatus::NotFound
+        || $failure->get_file() !== "" || $failure->get_line() !== 0) { return 20; }
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 21; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 22; }
+    }
+}
+take($resolved, $invalid, $found) = missing_resolution($missing . "\0suffix");
+if ($found || $resolved !== "prior") { return 23; }
+try { throw $invalid; }
+catch (SystemException $unexpected) { return 24; }
+catch (Exception $expected) {
+    if ($expected->get_message() !== "fs_realpath: cannot resolve path") { return 25; }
+}
 $pin file_pin_handle = fs_pin_open($missing);
 if (fs_pin_present($pin)) { return 7; }
 $first = fs_lock_empty();

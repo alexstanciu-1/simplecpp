@@ -64,6 +64,7 @@
         "filesystem_scan_next": ["scpp_windows_scan_next", "ptr", ["ptr"]],
         "filesystem_scan_close": ["scpp_windows_scan_close", "i32", ["ptr"]],
         "filesystem_scan_errno": ["_errno", "ptr", []],
+        "filesystem_path_error": ["GetLastError", "i32", []],
         "filesystem_realpath": ["scpp_windows_realpath", "ptr", ["ptr", "ptr"]],
         "filesystem_stage_reserve": ["scpp_windows_stage_reserve", "i32", ["ptr", "i32"]],
         "filesystem_snapshot_open": ["scpp_windows_snapshot_open", "i32", ["ptr", "i32"]],

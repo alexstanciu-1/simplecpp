@@ -1301,8 +1301,8 @@ final class type_availability
 				'filesystem.' . $kind, '', const_reference_mask: (1 << count($parameters)) - 1,
 				synchronous_reader: true, service_name: 'filesystem-mutation');
 		}
-		$this->runtime_filesystem_operations['func:filesystem_resolve_path'] = new runtime_function('filesystem_resolve_path', [$text],
-			$read, 'filesystem.realpath', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-realpath');
+		$this->runtime_filesystem_operations['func:filesystem_resolve_path'] = new runtime_function('filesystem_resolve_path', [$text, $word],
+			$text, 'filesystem.realpath', '', reference_mask: 2, const_reference_mask: 1, service_name: 'filesystem-realpath');
 		$names = library_collection::for_identity('vector<string>');
 		$this->runtime_filesystem_operations['func:filesystem_scan_into'] = new runtime_function('filesystem_scan_into', [$names, $text],
 			$write, 'filesystem.scan_into', '', reference_mask: 1, const_reference_mask: 2, service_name: 'filesystem-scan-bridge');
