@@ -151,3 +151,37 @@ and both worker waits at 11eeb1b, predicates and metadata at a456b0e,
 JSON number conversion at e4e1ad3 and 23 filesystem exports through
 fa1427b, including mutation and UTF-8 paths. This supersedes the earlier
 status adapter wiring note. Native symlink coverage remains outstanding.
+
+## Desktop filesystem and Wide checkpoint
+
+Windows 11 build 26300 passed the installed Debug and Release replay
+at fc0a688 with all 38 public filesystem bindings. The ordinary module
+replaces the temporary Windows source subset. The focused run covered
+ordered UTF-8 scans, failed scan rollback, canonical paths, exclusive
+reservation, a 40,003-byte binary snapshot, mismatched size, pin identity
+after replacement, reads after deletion, final handle release, shared
+and exclusive contention and transfer. Release both pin aliases before
+removing the containing directory on Windows. The independent native
+lock probe at e8f9cde also checked child-process wake and unlock retry.
+Run the installed checks from WSL with the following commands.
+
+```sh
+stage=$(mktemp -d)
+bash runtime_2/stage.sh "$stage/sdk" --target=windows-x86_64
+bash runtime_2/qualification/platform/windows/replay_sdk.sh "$stage/sdk"
+```
+
+The [macOS Wide inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52752484212)
+at 4720cfd verified JSON document and reader, UTC and local calendar
+operations and Unix I/O. System math, curl, process, regex and further
+dependency-backed publishers still need native replay on the joined
+implementation. An independent native curl link alone does not qualify
+the installed module.
+
+At 8a3d7ea the WSL2 x64 fresh boxed SDK with cooperative async and
+threaded workers passed doctor, ordinary filesystem and process
+publication and the two-source lock fixture in Debug and Release.
+The first [hosted Windows attempt](https://github.com/alexstanciu-1/simplecpp/actions/runs/52753165400)
+stopped in the native probe before Core. Clang substituted the hosted
+MSVC version for the module target under warnings-as-errors. Keep the
+probe and SDK on the same explicit target when rerunning.
