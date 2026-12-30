@@ -10,17 +10,30 @@ import tempfile
 
 
 HOOK = r'''
+static int fired, channel;
 static int child_fault(const char *operation, DWORD error)
 {
-    static int fired;
     char selected[16];
     DWORD size = GetEnvironmentVariableA("SCPP_CHILD_FAILURE", selected, sizeof selected);
     if (fired || !size || size >= sizeof selected || strcmp(selected, operation)) return 0;
     fired = 1;
+    channel = GetEnvironmentVariableA("SCPP_CHANNEL_CLEANUP", NULL, 0) != 0;
     SetLastError(error);
     return 1;
 }
 
+// Fail retirement once as well. A cleanup error must not mask a pending transfer failure.
+static int failed_retirement(void)
+{
+    if (!channel) return 0;
+    if (fired == 2) { fputs("retry", stderr); return 0; }
+    fired = 2;
+    fputs("retire|", stderr);
+    SetLastError(ERROR_INVALID_PARAMETER);
+    return 1;
+}
+
+#define TerminateJobObject(...) (!failed_retirement() && TerminateJobObject(__VA_ARGS__))
 #define WaitForSingleObject(...) (child_fault("wait", 0x80000007u) ? WAIT_FAILED : WaitForSingleObject(__VA_ARGS__))
 #define ReadFile(...) (!child_fault("read", ERROR_ACCESS_DENIED) && ReadFile(__VA_ARGS__))
 '''
@@ -58,9 +71,13 @@ def verify(stage, work):
             'fragment': b'5|process_fragment: worker disconnected or timed out: tail',
         }.items():
             env = dict(os.environ, SCPP_CHILD_FAILURE='wait' if mode == 'wait' else 'read')
+            env.pop('SCPP_CHANNEL_CLEANUP', None)
+            if mode == 'channel':
+                env['SCPP_CHANNEL_CLEANUP'] = 'fail'
             child = subprocess.run([program, mode, php, fragment if mode == 'fragment' else worker],
                                    cwd=work, env=env, capture_output=True, timeout=10)
-            if (child.returncode, child.stdout, child.stderr) != (0, expected, b''):
+            trace = b'retire|retry' if mode == 'channel' else b''
+            if (child.returncode, child.stdout, child.stderr) != (0, expected, trace):
                 raise RuntimeError((profile, mode, child))
         print(profile, 'passed installed wait, capture, channel, fragment native errors and retry')
 
