@@ -58,4 +58,34 @@ if grep -q $'worker_probe\tpass' results.tsv; then
     done
   done
 fi
+check_program() {
+  local name=$1 expected=$2
+  shift 2
+  if timeout 60 "$sdk/scpp" run "$name" --release -- "$@" > "$name-run.log" 2>&1 &&
+      printf '%s' "$expected" | cmp - "$name-run.log"; then
+    printf '%s-run\tpass\n' "$name" | tee -a results.tsv
+  else
+    cat "$name-run.log"
+    printf '%s-run\tfail\n' "$name" | tee -a results.tsv
+    failed=1
+  fi
+}
+if grep -q $'cooperative\tpass' results.tsv; then
+  cp -R "$source_root/runtime_2/qualification/authored_scheduler/timers" timers
+  check_program timers OIJMP2 short
+fi
+if grep -q $'^json\tpass' results.tsv; then
+  mkdir decimal
+  cat > decimal/module.json <<'JSON'
+{"name":"decimal","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["json"]}}}
+JSON
+  cat > decimal/main.phs <<'PHS'
+$value dynamic = null;
+take($value,$error,$ok) = json_decode("[1.25,-2.5e1]");
+if (!$ok) return 1;
+echo json_encode($value);
+return 0;
+PHS
+  check_program decimal '[1.25,-25]'
+fi
 exit "$failed"
