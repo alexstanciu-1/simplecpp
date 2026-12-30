@@ -31,6 +31,14 @@ try {
 		foreach ($sources as $file) {
 			if (!copy(__DIR__ . "/filesystem/$file", "$source/$file")) throw new \RuntimeException("Cannot stage $file");
 		}
+	} elseif ((Sdk_Target::descriptor()['services']['filesystem']['probe'] ?? null) === 'filesystem_abi.c') {
+		Llvm2_Target::filesystem_directory();
+		Llvm2_Target::filesystem_touch();
+		Llvm2_Target::filesystem_lock();
+		Llvm2_Target::filesystem_stage_flags();
+		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), '-std=c17', '-Wall', '-Wextra',
+			'-Werror', '-fsyntax-only', "$source/filesystem_abi.c"], __DIR__);
+		if ($probe->exit_code !== 0) throw new \RuntimeException("Incompatible filesystem ABI\n" . $probe->stderr);
 	} else {
 		Llvm2_Target::filesystem_directory();
 		$target = Llvm2_Target::facts()['triple'];

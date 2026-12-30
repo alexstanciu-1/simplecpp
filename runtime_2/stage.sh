@@ -103,6 +103,7 @@ if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/clock.c "$dest/datetime/clock_abi.c"
   cp runtime_2/platform/windows/{lexical,platform}.phs "$dest/filesystem/"
 elif [[ "$sdk_target" == macos-arm64 ]]; then
+  cp runtime_2/platform/apple/filesystem_abi.c "$dest/filesystem/"
   cp runtime_2/platform/apple/clock.c "$dest/datetime/clock_abi.c"
 fi
 cp -r runtime_2/form runtime_2/publish_form.php "$dest/"

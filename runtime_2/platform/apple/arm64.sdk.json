@@ -19,6 +19,14 @@
   "json_locale": {"numeric_mask": 16, "free_result": "i32"},
   "workers": {"spin_hint": "arm-yield", "mutex_bytes": 64},
   "services": {
+    "filesystem": {
+      "catalog": "apple/filesystem.json",
+      "sha256": "862207240b9e8205ec906650f0296e80c0451f2d4fd834776940ea409581af43",
+      "supplemental": [],
+      "errno": "__error",
+      "strerror_result": "i32",
+      "probe": "filesystem_abi.c"
+    },
     "core": {
       "catalog": "apple/core.json",
       "sha256": "6de092f5ba9cb90500e36d45507de168b97cd4dc4e8d6e8c4c0f5a32a686e740",

@@ -50,6 +50,24 @@ if ($descriptor['object']['format'] !== 'elf') {
         Sdk_Target::service('core', $facts);
     }
     if ($descriptor['object']['format'] === 'macho') {
+        $file = 'apple/filesystem.json';
+        if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage Apple filesystem ABI');
+        $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
+        $facts += $catalog['targets'][$descriptor['triple']];
+        $facts['filesystem_mutation'] = ['mkdir_mode'=>0777];
+        foreach ($source['services'] as $name) {
+            if (str_starts_with($name, 'filesystem-')) $facts['services'][] = $name;
+        }
+        foreach ($source['external'] as $role => $binding) {
+            if (str_starts_with($role, 'filesystem_')) $facts['external'][$role] = $binding;
+        }
+        foreach (['filesystem_scan_errno', 'filesystem_snapshot_errno'] as $role) {
+            $facts['external'][$role][0] = $descriptor['services']['filesystem']['errno'];
+        }
+        foreach (['filesystem_mkdir', 'filesystem_copy_chmod'] as $role) {
+            $facts['external'][$role][2][1] = 'i16 zeroext';
+        }
+        Sdk_Target::service('filesystem', $facts);
         $flags = ['clang', ...Sdk_Target::driver_flags(true),
             '-std=c17', '-Wall', '-Wextra', '-Werror'];
         foreach ([['-fsyntax-only', __DIR__ . '/apple/pthread_abi.c'],
