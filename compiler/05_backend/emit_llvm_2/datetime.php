@@ -217,7 +217,7 @@ IR;
 			. "  store i64 $id.status, ptr $status\n  store i64 $id.word, ptr " . self::operand($step->result) . "\n";
 	}
 
-	/** Lower one qualified sleep chunk to the host helper and store its completion flag. */
+	/** Lower one qualified sleep chunk to the host helper and store its native status. */
 	private function datetime_sleep_chunk(lowered_runtime_call $step, string $id): string
 	{
 		$milliseconds = $step->arguments[0] ?? null;
@@ -229,8 +229,8 @@ IR;
 		if (!isset($this->globals['datetime.sleep_chunk'])) $this->datetime_sleep_helper(Llvm2_Target::datetime_clock());
 		$duration = self::operand($milliseconds->value);
 		$output = self::operand($result);
-		return "  $id = call i1 @datetime.sleep_chunk(i64 $duration)\n"
-			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+		return "  $id = call i64 @datetime.sleep_chunk(i64 $duration)\n"
+			. "  store i64 $id, ptr $output\n";
 	}
 
 	/**
@@ -240,8 +240,9 @@ IR;
 	private function datetime_sleep_helper(array $layout): void
 	{
 		$host = $this->external('datetime_clock_nanosleep');
+		$error = $this->datetime_native_error('sleep', '%status', '%native');
 		$this->globals['datetime.sleep_chunk'] = <<<IR
-define internal i1 @datetime.sleep_chunk(i64 %milliseconds) {
+define internal i64 @datetime.sleep_chunk(i64 %milliseconds) {
 entry:
   %prior = sub i64 %milliseconds, 1
   %bounded = icmp ult i64 %prior, 86400000
@@ -261,7 +262,7 @@ sleep:
   store i64 %seconds.next, ptr %request.seconds, align 8
   store i64 %nanos.next, ptr %request.nanos, align 8
   %status = call $host(i32 {$layout['monotonic']}, i32 0, ptr %request, ptr %remaining)
-  switch i32 %status, label %failure [
+  switch i32 %status, label %host.failed [
     i32 0, label %success
     i32 {$layout['interrupted']}, label %remainder
   ]
@@ -279,9 +280,13 @@ remainder:
   %valid = or i1 %short, %day
   br i1 %valid, label %sleep, label %failure
 success:
-  ret i1 true
+  ret i64 0
+host.failed:
+{$error}  %known = icmp sgt i64 %native, 0
+  %code = select i1 %known, i64 %native, i64 -1
+  ret i64 %code
 failure:
-  ret i1 false
+  ret i64 -1
 }
 
 IR;

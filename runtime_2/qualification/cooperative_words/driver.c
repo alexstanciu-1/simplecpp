@@ -134,6 +134,13 @@ struct tagged scpp_r2_word_read(void *frame)
     return result;
 }
 
+// This success-only qualification driver asserts every host wait completes.
+int64_t scpp_r2_word_wait_error(int64_t native)
+{
+    (void)native;
+    abort();
+}
+
 struct tagged scpp_r2_word_wait(void *root)
 {
     trace("drive enter");

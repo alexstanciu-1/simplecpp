@@ -142,13 +142,18 @@ def check_host_fault(launcher, work, *, caller_finally=False):
     shutil.copytree(ROOT / 'retirement', project)
     source = work / 'host-fault.c'
     source.write_text(r"""#include <errno.h>
+#include <stdlib.h>
 #include <time.h>
 int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, struct timespec *left)
 {
     (void)clock;
     (void)flags;
     (void)request;
-    (void)left;
+    errno = EACCES; // A direct host result must survive unrelated ambient errno.
+    if (getenv("SCPP_INVALID_REMAINDER")) {
+        *left = (struct timespec){0, 1000000000};
+        return EINTR;
+    }
     return EINVAL;
 }
 """)
@@ -170,6 +175,27 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, 
         faulted = run(native, env={'LD_PRELOAD': str(fault)})
         assert (faulted.stdout, faulted.stderr) == (b'N1N2FD2D1C[runtime_2 cooperative wait failed]caller-finally', b''), faulted
 
+    (project / 'main.phs').write_text(r"""
+$prior = 37;
+try {
+    try { $prior = async_wait(parent()); }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->status !== SystemStatus::InvalidArgument) { return 1; }
+        if ($failure->get_file() !== "" || $failure->get_line() !== 0) { return 2; }
+        echo $failure->get_message(), "|", $failure->native_code;
+    }
+    catch (Exception $failure) {
+        if ($failure->get_file() !== "" || $failure->get_line() !== 0) { return 3; }
+        echo $failure->get_message(), "|ordinary";
+    }
+} finally { echo "|prior:", $prior; }
+""")
+    for flags in ((), ('--release',)):
+        native = installed_build(launcher, project, *flags)
+        for settings, detail in (({}, b'22'), ({'SCPP_INVALID_REMAINDER': '1'}, b'ordinary')):
+            observed = run(native, env={'LD_PRELOAD': str(fault), **settings})
+            expected = b'N1N2FD2D1runtime_2 cooperative wait failed|' + detail + b'|prior:37'
+            assert (observed.stdout, observed.stderr) == (expected, b''), observed
 
 
 def stage_delivery_fixture(work):

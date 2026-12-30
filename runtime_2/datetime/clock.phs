@@ -62,8 +62,9 @@ export function monotonic_nanos(): uint64 {
 export function sleep_millis(int $millis): void {
 	while ($millis > 0) {
 		$chunk = $millis > 86400000 ? 86400000 : $millis;
-		if (!\datetime_sleep_chunk($chunk)) {
-			throw \datetime_clock_failure("datetime host sleep failed");
+		$code = \datetime_sleep_chunk($chunk);
+		if ($code !== 0) {
+			throw host_failure("datetime host sleep failed", $code);
 		}
 		$millis -= $chunk;
 	}

@@ -8,7 +8,7 @@
 
 struct tagged { int64_t value, error; };
 
-extern struct tagged authored_drive(int64_t, int64_t *, int64_t *, int64_t *);
+extern struct tagged authored_drive(int64_t, int64_t *, int64_t *, int64_t *, int64_t *);
 extern struct tagged authored_arm_timer(int64_t *, int64_t *, int64_t, int64_t);
 
 static int64_t ready, remaining, complete, initial_delay;
@@ -33,7 +33,9 @@ int main(int argc, char **argv)
 {
     (void)argv;
     initial_delay = argc == 1 ? 172800000 : INT64_MAX;
-    struct tagged result = authored_drive(41, &ready, &remaining, &complete);
+    int64_t native = 0;
+    struct tagged result = authored_drive(41, &ready, &remaining, &complete, &native);
+    assert(native == EINVAL);
     assert(result.error == 0 && result.value == 2);
     assert(resumes == 1 && calls == 2 && ready == 41 && remaining == initial_delay - 86400000 && complete == 0);
     printf("pending frame %" PRId64 ", remaining %" PRId64 ", completions %" PRId64 "\n", ready, remaining, complete);

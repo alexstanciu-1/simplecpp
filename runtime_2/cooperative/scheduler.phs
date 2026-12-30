@@ -37,7 +37,7 @@ export function take_terminal(int &$done, int &$frame_status, int &$output_statu
 }
 
 // The waiting call owns the activation storage until drive returns.
-export function drive(int $root, int &$ready, int &$delay, int &$done): int {
+export function drive(int $root, int &$ready, int &$delay, int &$done, int &$native): int {
     if ($root === 0 || $ready !== 0 || $delay !== 0 || $done !== 0) return 1;
     $ready = $root;
     while ($done === 0) {
@@ -46,7 +46,9 @@ export function drive(int $root, int &$ready, int &$delay, int &$done): int {
         $ready = 0;
         while ($delay > 0) {
             $chunk = $delay > 86400000 ? 86400000 : $delay;
-            if (!\scheduler_wait_chunk($chunk)) {
+            $code = \scheduler_wait_chunk($chunk);
+            if ($code !== 0) {
+                $native = $code > 0 ? $code : 0;
                 // Leave the selected continuation reachable for the wait owner.
                 $ready = $frame;
                 return 2;

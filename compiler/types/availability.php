@@ -1408,12 +1408,12 @@ final class type_availability
 		}
 		$word = type_int64::instance();
 		$this->runtime_cooperative_scheduler = [
-			'func:scheduler_wait_chunk' => new runtime_function('scheduler_wait_chunk', [$word], type_bool::instance(),
+			'func:scheduler_wait_chunk' => new runtime_function('scheduler_wait_chunk', [$word], $word,
 				'datetime.sleep_chunk', '', service_name: 'datetime-sleep'),
 			'func:scheduler_resume_frame' => new runtime_function('scheduler_resume_frame', [$word], type_void::instance(),
 				'cooperative.resume_frame', '', service_name: 'cooperative-frame-resume'),
 		];
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-cooperative-scheduler-probe');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-cooperative-scheduler-probe-v2');
 	}
 
 	/** Admit checked clock conversions only while publishing the private clock archive. */
@@ -1430,10 +1430,10 @@ final class type_availability
 			$bindings['func:' . $name] = new runtime_function($name, [$word, $word, $word, $word], $type,
 				'datetime.scale.' . $kind, '', reference_mask: 8, service_name: 'datetime-clock');
 		}
-		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], type_bool::instance(),
+		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], $word,
 			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');
 		$this->runtime_datetime_clock = $bindings;
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock-v2');
 	}
 
 	/** Grant only the authored date publisher access to the private calendar and clock boundary. */

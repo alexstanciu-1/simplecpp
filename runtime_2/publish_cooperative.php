@@ -36,6 +36,7 @@ try {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/cooperative', "$work/source");
 		$session->type_availability->bind_runtime_cooperative_scheduler();
+		$session->authorize_originless_errors($session->entry->sources['clock_error.phs']);
 		return $libraries->publish($session, "$work/source", "$work/ordinary");
 	});
 
@@ -46,10 +47,13 @@ try {
 		'queue_child' => [['reference', 'reference', 'value', 'value'], 'bool'],
 		'complete' => [['reference', 'value', 'reference', 'reference', 'reference', 'value', 'value'], 'bool'],
 		'take_terminal' => [['reference', 'reference', 'reference'], 'bool'],
-		'drive' => [['value', 'reference', 'reference', 'reference'], 'int64'],
+		'drive' => [['value', 'reference', 'reference', 'reference', 'reference'], 'int64'],
+		'wait_failure' => [['value'], 'bool'],
 	];
 	$bindings = [];
-	if (count($interface['functions']) !== count($roles) || $interface['services'] !== ['datetime-sleep', 'storage:i64']
+	$services = ['authored-derived-exception', 'authored-result-string', 'authored-root-result', 'authored-root-throw',
+		'canonical-string', 'datetime-sleep', 'storage:i64', 'storage:u8'];
+	if (count($interface['functions']) !== count($roles) || $interface['services'] !== $services
 		|| $interface['module'] !== 'runtime-cooperative-scheduler-probe' || $interface['target'] !== library_package::target(Llvm2_Target::abi())
 		|| count($interface['archives']) !== 1) {
 		throw new \RuntimeException('Unexpected authored Runtime 2 cooperative interface');
