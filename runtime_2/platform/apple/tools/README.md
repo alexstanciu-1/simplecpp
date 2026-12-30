@@ -76,7 +76,11 @@ PATH and a fresh home. The macOS 15 sandbox profile denies reads from
 both Homebrew prefixes and outgoing IP connections. It requires the
 system sandbox-exec utility. The script checks target discovery, doctor,
 project creation, checking and Debug and Release runs for the starter,
-a datetime client and a twelve-module Wide project. Preserve the command
+a datetime client and a twelve-module Wide project. It copies both Wide
+executables and their adjacent runtime libraries, records each dependency
+listing, moves the SDK, Wide project and build home under `retired/`,
+then runs each standalone executable with a fresh home. Preserve
+`dependencies-debug.txt`, `dependencies-release.txt` and the command
 output, OS and Xcode versions, digest and independent machine identity
 in the qualification record.
 

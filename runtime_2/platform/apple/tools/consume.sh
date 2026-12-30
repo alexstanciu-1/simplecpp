@@ -65,3 +65,28 @@ for project in starter clock wide; do
   installed run "$project" --release | grep -Fx "$message"
 done
 echo 'Isolated Apple consumer passed both profiles'
+
+# Preserve the actual executables, not the build tree's development symlinks.
+mkdir detached
+cp -R "$sdk/host-tools/runtime" detached/lib
+for mode in debug release; do
+  cp -L "wide/build/$mode/wide" "detached/$mode"
+  test ! -L "detached/$mode"
+  /usr/bin/otool -L "detached/$mode" | tee "dependencies-$mode.txt"
+  grep -F '@rpath/libfcgi.0.dylib' "dependencies-$mode.txt"
+  grep -F '@rpath/libmariadb.3.dylib' "dependencies-$mode.txt"
+  if grep -Ei 'homebrew|/usr/local/|libLLVM|libphp|libc\+\+|libstdc\+\+' "dependencies-$mode.txt"; then
+    exit 1
+  fi
+done
+# Remove the original SDK, project and cache locations before either launch.
+mkdir retired
+chmod u+w "$sdk"
+mv "$sdk" wide home retired/
+chmod a-w retired/sdk
+mkdir home
+cd detached
+for mode in debug release; do
+  isolated "$work/detached/$mode" | grep -Fx 'wide selection verified'
+  echo "Detached Wide $mode passed after SDK retirement"
+done

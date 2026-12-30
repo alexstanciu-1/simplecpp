@@ -6,6 +6,7 @@ on:
     branches:
       - codex/v02-platform-apple
       - codex/v02-mp-apple-package-check
+      - codex/v02-mp-apple-consumer-check
 permissions:
   contents: read
 jobs:
