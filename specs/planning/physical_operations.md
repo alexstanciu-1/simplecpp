@@ -1,0 +1,92 @@
+# Capability-driven physical operations
+
+Doc Status: planning
+
+Base `v0.2/develop-php` at `b32e85f84a4491d68205d126d8ed3de02e9f5c83`. Work on `codex/physical-operations`.
+The [generic contract](../metaprogramming_contract.md), [buffer contract](../buffer_storage.md) and [evaluation contract](../expression_evaluation.md) govern behavior.
+
+## Ownership and acceptance
+
+Preparation decides legality, conversions, effects and destination semantics on existing AST nodes. Derive representation evidence from metadata, target policy and settled children. A description belongs to a qualified storage position. Semantic capabilities and use-specific transport requirements remain independent. Lowering selects a binding by operation and sequences evaluation, acquisition, publication and cleanup. LLVM 2 emits primitives and checks ABI consistency. Preserve the existing shared ABI and the C++ reference path.
+
+Start each phase only after its predecessor passes review and verification. Record the revision, checks, results, unresolved cases and intentional differences below. Implementation alone leaves a phase open. Use focused PHP 8.5 checks with XDEBUG_MODE=off, lint, compiler/tools/check_style.py, and differential fixtures. For affected language slices compare a live edit, failed edit or deletion, recovery and no-op against fresh compilation in supported flavors. Check observable results, diagnostics, evaluation counts, lifetime traces and emitted bindings across concrete, specialized, shared and imported routes as applicable. Preserve stable identities, watches, pending work and source-local publication. Use dev002 for native matrices, long tests and measurements with Clang and the root default CMake presets. Run ctest --preset default -j24 there for final acceptance. Review every failure and rerun any slow default test in isolation before changing its coverage.
+
+File names below are relative to compiler/. P means 04_analyze/prepare/, L means 05_backend/lowering/, E means 05_backend/emit_llvm_2/. Suite directories are under tests/compiler_capabilities/.
+
+## P01 — Concrete leaf descriptions
+
+Add types/physical_description.php and load it in boot.php. In types/physical_storage.php expose qualified value, field and dense leaf descriptions using existing integer and provider evidence from types/definition.php and generated profiles. Retain types/sequence_header.php as header authority. Keep caches query-local. Add tests/physical_description.php and incremental coverage to root CMakeLists.txt.
+
+Pass when size, stride, alignment, guards, nullable text policies, enum storage, handles and native/boxed profiles match established consumers. Assert logical integer width independently of slot width. Check unsupported and unsettled types, edit recovery, compact_layout_native, optional_integers, integer_promotion and element_eligibility/profiles. Compare selected C++ and LLVM 2 output byte-for-byte against the base. No new per-expression state, semantic changes or ABI changes.
+
+## P02 — Concrete composition and geometry
+
+Use types/physical_storage.php, record_storage.php, struct.php, enum.php, library_projection.php and sequence_header.php for fields, tags, alternatives, reserved encodings, completion guards and buffers. Migrate L/declarations.php, structured.php, elements.php, field_places.php, sequences.php and task_frame.php. E/composition.php verifies the selected layout.
+
+Pass exact offsets, padding, empty slots, nested owners, active alternatives, inline capacity overflow, recursive handle and illegal inline cycle tests. Reject mismatched published geometry. Compare unified_composition, unified_records and element_eligibility deep, nested, nullable and budget cases across backends and check ABI parity.
+
+## P03 — Lifetime evidence and publication
+
+Complete types/physical_description.php and physical_storage.php for initialization, acquisition, live replacement, relocation, retirement and discard. Derive evidence in types/definition.php, record_storage.php, struct.php, enum.php, callback.php, library_record.php and library_opaque_record.php. In P/generics.php and element_provider.php separate foundational evidence from qualification. Preserve dependency tracking in P/incremental.php.
+
+Pass when pending, building, settled and unsupported are distinct, order-independent and cycle-safe. A type cannot ask for its own Element qualification during publication. Exercise A containing B containing C as C changes destructor, copyability and validity. Verify authored access, nullable payloads, throwing acquisition unwind, internal relocation versus public move and independent default construction. Run element_eligibility matrix, retirement, exceptions, value_storage_incremental and unified_records edits and composition lifetime tests.
+
+## P04 — Qualification by use
+
+Refactor P/element_provider.php, element_contract.php, generics.php, record_projection.php and shared_generics.php. Replace duplicated eligibility lists in types/physical_storage.php, struct.php and library_projection.php with evidence queries. Keep semantic roles separate from shape.
+
+Pass element_eligibility, generic_capabilities, composed_generics and unified_composition. Prove a large eligible record can be borrowed while failing a 24-byte fixed slot. Qualify range, projection, staged scratch, delivery, relocation and initialization separately. Test positive SDK providers and lookalike records with missing roles. Document every admission change.
+
+## P05 — Symbolic descriptions
+
+Add binder and projection references in types/physical_description.php and physical_storage.php. Use P/generics.php, shared_generics.php, record_projection.php and element_contract.php to collect demands. Bind and forward them in L/scalar_ir.php, field_places.php, function.php and calls.php. Keep ABI names at boundaries.
+
+Pass when Element and Integer promises settle without concrete layouts. Exercise independent binders, normalized caller storage, nested fields, relay calls, unused projections, stable signature order and body counts. Verify changed callee obligations invalidate callers. Require published implementations for bodyless imports and preserve valid local specialization. Run shared_generics counts, revisions, visibility, composed_generics counts, unified_records bindings and unified_generics verification.
+
+## P06 — Physical resolver
+
+Add L/physical_resolver.php and physical_binding.php. Wire function.php, scalar_ir.php, elements.php, record_values.php, stored_value.php, storage.php, owners.php, cleanup.php, effects.php, publication.php and returns.php. Selection is pure. Sequence fresh acquisition, live replacement, relocation, retirement and discard in lowering.
+
+Pass direct, intrinsic, provider, composed and descriptor bindings through the same operation entry points. Check self-assignment, aliases, failed acquisition, partial member assignment, exceptional edges, ownership transfer and reentrant writes after publication. Run shared_generics, composed_generics, unified_composition and unified_records lifetime checks plus managed_field_writes, record_references_cleanup, value_copy and value_move.
+
+## P07 — Descriptor generation
+
+Collect concrete bindings in L/physical_resolver.php, declarations.php, requirements.php and elements.php. Consume them in E/descriptors.php, composition.php, managed.php, mutation.php, ownership.php, buffers.php and target.php. Retire duplicated eligibility and identifier decoding as consumers migrate.
+
+Pass binary format, forwarding, required-entry completeness, minimal dependencies, imported calls, LLVM verification and concrete versus projected cleanup traces. Run indexed_descriptor_native, runtime_operand_projection_native, unified_composition, unified_generics and unified_records.
+
+## P08 — Integer operations and casts
+
+Use types/definition.php, conversion.php, metadata/fundamental.json and repository tools/api_generator/php/{compiler_families,render_compiler}.php for generated strategies. Reuse 03_parse/structures/{common,expressions}.php facts in P/prepare.php and generics.php. Unify L/physical_resolver.php, numeric.php, elements.php, expressions.php and function.php. Keep physical primitives in E/numeric.php and descriptors.php.
+
+Pass generic_integer, operator_discovery, arithmetic, argument order, promotion, compound, mixed and unary suites. Compare signed and unsigned widths, normalized slots, two binders, division, shifts, checked narrowing, truncation and nested width restoration. Verify single RHS evaluation and no failed write-back. Check metadata regeneration and excluded enum and transport types.
+
+## P09 — Collections and remaining capabilities
+
+1. Indexing and writable paths. Review P/destination.php, prepare.php, collection_roles.php, authored_roles.php, types/vector.php, hash.php and L/collections.php, element_collections.php, hashes.php, field_places.php. Test replacement versus insertion, missing keys, append, readonly rejection, invalidation and both branches of indexed writable coalescing assignment with single key evaluation.
+2. Iteration and algorithms. Review P/iteration_observation.php, functions.php, collection_io.php and L/foreach.php, collection_algorithms.php, callables.php, sequences.php. Test value, keyed and writable iteration, inline and local filter captures, shared method calls and output lifetime.
+3. Published roles. Review types/sdk_roles.json, library.php, library_generic.php, library_projection.php, library_record.php, host/sdk.php, metadata/publish.php, runtime/metadata/runtime.json and generator render_compiler.php. Record each retained, split, merged, removed or newly required capability. Justify compiler intrinsics for ownership, optional, result, buffer, callable, move, exception and ABI handling.
+
+Pass collection_access, unified_collections, unified_callbacks, generic_collections, runtime_collections, writable_foreach_native and scoped_element_borrows_native. Verify role absence and lookalike providers as negative controls.
+
+## P10 — Removal and final qualification
+
+Reaudit every method under 02_tokenize, 03_parse, P, L, E, types and their metadata and generator dependencies. Remove temporary parity paths, redundant shape checks, identifier parsing, duplicate arithmetic and lifetime selection, dead helpers and unused flags. Classify retained checks by syntax, semantic capability, metadata, intrinsic representation, provider or ABI responsibility.
+
+Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the owning generic, buffer and type-knowledge documents where warranted. Compare baseline and final preparation time, memory, lowering, IR size, descriptor and body counts, native build and execution under matched conditions. Verify generation retirement, selective reuse, recovery, full default suite and applicable on-demand matrices. Close only after independent review and explicit accounting for all remaining items.
+
+## Verification ledger
+
+| Phase | State | Evidence |
+| --- | --- | --- |
+| P01 | Verified | Base verified against origin/v0.2/develop-php. See evidence below. |
+| P02 | In progress | Consolidate description consumers and cover dense string ordinals. |
+| P03–P10 | Pending | Each awaits its preceding phase. |
+
+### P01 evidence
+
+Verified the physical leaf changes on b32e85f84. Local PHP lint and style (625 files) passed. Incremental PHP, C++ and JS syntax tests retained the caller across compact enum width changes, duplicate rejection, recovery, string backing and no-op. Compared six emitted C++ and LLVM 2 units for dense integers, fields and nullable text against a separate baseline (180,200 bytes identical). The staged Runtime 2 reservation gave 24-byte nullable text with alignment 8. The default generated profile correctly reports no reservation.
+
+On dev002, isolated Clang 18, libc++ and PHP 8.5.12 default builds passed compiler_style, compiler_physical_description, compiler_physical_description_incremental, compiler_optional_integers, compiler_integer_promotion and compiler_compact_layout_native (6/6). Native eligibility profiles reported two default and six numeric plus JSON entries. The JSON leaf test also passed. No source admission or emitted implementation was changed.
+
+Existing mismatch for P02. A string-backed enum uses compact field storage and dense signed 64-bit ordinals. The legacy element query takes integer_stride of string and obtains zero. Both 255 and 256 inline entries with 32-bit capacity reproduce an internal layout failure. Migrate the consumer with boundary tests and restore unconditional snapshot parity.
