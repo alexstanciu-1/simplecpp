@@ -251,6 +251,9 @@ try {
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
 		'target' => hash('sha256', $target_bytes),
 	];
+	if ($embedded_target === null && ($receipt = \scpp\compiler\Sdk_Target::fingerprint()) !== null) {
+		$stamp['sdk_target'] = $receipt;
+	}
 	if ($cooperative_words) {
 		$stamp['profile'] = 'cooperative-word-v1';
 		$stamp['registry'] = hash('sha256', $files['types/registry.php']);

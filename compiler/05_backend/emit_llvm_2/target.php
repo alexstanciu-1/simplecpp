@@ -812,6 +812,9 @@ final class Llvm2_Target
 			'catalog' => hash_file('sha256', $root . '/metadata/fundamental.json'),
 			'target' => hash('sha256', self::target_bytes()),
 		];
+		if (self::$embedded_target === null && ($receipt = Sdk_Target::fingerprint()) !== null) {
+			$published['sdk_target'] = $receipt;
+		}
 		if (async_task_binding::cooperative_words()) {
 			$published['profile'] = 'cooperative-word-v1';
 			$published['registry'] = hash_file('sha256', $root . '/generated/types/registry.php');

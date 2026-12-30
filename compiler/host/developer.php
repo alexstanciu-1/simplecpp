@@ -106,7 +106,9 @@ HELP;
 		$target = Sdk_Target::descriptor();
 		$bytes = Sdk_Target::bytes();
 		$stamp = @file_get_contents(dirname(__DIR__) . '/generated/fundamentals.json');
-		if ($stamp === false || (json_decode($stamp, true, flags: JSON_THROW_ON_ERROR)['target'] ?? null) !== hash('sha256', $bytes)) {
+		$published = $stamp === false ? null : json_decode($stamp, true, flags: JSON_THROW_ON_ERROR);
+		if (($published['target'] ?? null) !== hash('sha256', $bytes)
+			|| ($published['sdk_target'] ?? null) !== Sdk_Target::fingerprint()) {
 			throw new \RuntimeException('Republish the SDK target and generated compiler catalog together');
 		}
 		echo $target['id'], " ", $target['triple'], "\n";

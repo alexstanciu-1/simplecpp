@@ -37,6 +37,15 @@ final class Sdk_Target
 		return $descriptor = $row;
 	}
 
+	/** Bind the staged profile to its generated catalog without changing legacy checkout receipts. */
+	public static function fingerprint(): ?string
+	{
+		$path = __DIR__ . '/installed-target.json';
+		if (!file_exists($path) && !is_link($path)) return null;
+		if (is_link($path) || !is_file($path)) throw new \RuntimeException('Expected an installed target descriptor');
+		return hash_file('sha256', $path) ?: throw new \RuntimeException('Cannot read installed target descriptor');
+	}
+
 	private static function identifier(mixed $value): bool
 	{
 		return is_string($value) && preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $value) === 1;

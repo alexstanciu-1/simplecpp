@@ -49,3 +49,11 @@ grep -F 'Republish the SDK target' "$out/mismatch.log"
 cp "$out/original.json" "$sdk/compiler/generated/fundamentals.json"
 "$launcher" doctor
 python3 runtime_2/qualification/core_frozen/check.py "$sdk" "$out/core"
+descriptor="$sdk/compiler/metadata/installed-target.json"
+cp "$descriptor" "$out/descriptor.json"
+jq '.cpu = "different-baseline"' "$out/descriptor.json" > "$descriptor"
+if "$launcher" build "$project" > "$out/stale.log" 2>&1; then exit 1; fi
+grep -F 'Republish the standalone runtime_2 compiler catalog' "$out/stale.log"
+[[ "$("$product")" == 'Hello, world!' ]]
+cp "$out/descriptor.json" "$descriptor"
+[[ "$("$launcher" run "$project")" == 'Hello, world!' ]]
