@@ -122,7 +122,10 @@ if [[ -f /wide/module.json ]]; then
         ldd "$product" > wide-dependencies
         if grep -F 'not found' wide-dependencies; then exit 1; fi
         grep -E 'lib(webkit2gtk|gtk-3|json-glib|javascriptcoregtk)' wide-dependencies
-        timeout 40 xvfb-run -a dbus-run-session -- "$product" > desktop-output
+        # D-Bus may start accessibility services that also write to the session stdout.
+        timeout 40 xvfb-run -a dbus-run-session -- /bin/sh -c 'exec "$1" > desktop-output' sh "$product"
+        cat desktop-output
+        printf '\n'
         cmp desktop-output <(printf 'wide selection verified')
         echo "$profile Wide offline desktop and regex passed"
     done
