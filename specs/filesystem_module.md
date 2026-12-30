@@ -14,13 +14,21 @@ accept either separator and return forward slashes. Explicit Windows
 namespace paths retain their native separator rules. File contents
 remain byte strings on every target.
 
-On desktop Runtime 2 a native failure while opening a lock or pin
-produces a [SystemException](exceptions_v0_2.md) in the existing error
-channel. A missing pin remains a successful absent handle and nonblocking
-lock contention remains successful `false`. A missing parent during lock
-open has status `SystemStatus::NotFound`. Its native code is POSIX
-`ENOENT` or the original Windows path error. Invalid source arguments and
-other failure sites retain their existing diagnostics.
+Desktop Runtime 2 reports native lookup failures from `fs_size`,
+`fs_mtime` and `fs_file_stamp` through a failed result containing a
+[SystemException](exceptions_v0_2.md). Native lock and pin failures use
+the same error channel. For example, a missing parent directory during
+lookup or lock open has status `SystemStatus::NotFound` and carries
+POSIX `ENOENT` or the original Windows path error. A missing pin remains
+a successful absent handle. Nonblocking lock contention returns successful
+`false`.
+
+Each metadata operation follows symlinks and observes the path once.
+Only `fs_size` requires a regular file. Its rejection of a directory
+after a successful lookup is an ordinary error. An embedded NUL is also
+an ordinary argument error. The two scalar operations retain the empty
+error filename and line zero. Their PHP aliases still return the false
+sentinel on failure. Failed extraction leaves the prior output intact.
 
 | General operation | PHP spelling | General result and contract |
 | --- | --- | --- |
