@@ -18,7 +18,7 @@ try {
         if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
         if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
     }
-    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c') {
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c', 'status_check.c') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
     }
     $windows = Join-Path $PSScriptRoot '..\..\..\platform\windows'
@@ -52,6 +52,9 @@ try {
     foreach ($object in $stamps) {
         Invoke-Checked clang @flags -fuse-ld=lld stamp_check.c $object -o stamp.exe
         Invoke-Checked .\stamp.exe
+        Invoke-Checked clang @flags -Wall -Wextra -fuse-ld=lld status_check.c $object -o status.exe
+        Invoke-Checked cmd.exe /d /c 'mklink /J junction status-dir'
+        Invoke-Checked .\status.exe
     }
     Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c file.c -o file.o
     $files = @('file.o')
