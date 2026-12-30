@@ -210,3 +210,31 @@ the parent ran from a WSL UNC directory where opening NUL failed.
 These tests exercise the compiler's PHP process boundary. They do not
 qualify the Runtime 2 process module, a native Ninja build graph, shell
 commands or batch scripts.
+
+## LLVM driver and binary qualification
+
+Run `php -n runtime_2/qualification/platform/windows/host_coff.php` on
+the native host. Linux Clang can replay the AMD64 COFF header subset.
+Native Windows 11 PHP and Clang 22.1.3 passed both from an ordinary shell
+and with process-local INCLUDE and LIB imported from VsDevCmd. The IR-only
+test needed no C headers. On the ordinary shell, vswhere and the MSVC
+default tools version file located the x64 CRT. Windows Kits 10 supplied
+the newest complete ucrt/x64 and um/x64 pair in its default installation.
+A nonstandard installation can supply the x64 LIB search path.
+
+The [Windows qualifier](../../../../compiler/host/llvm_coff.php) supplies
+`-fuse-ld=lld` and explicit library search directories. Use
+`--no-default-config --target=x86_64-pc-windows-msvc19.33.0 -march=x86-64-v2`
+for both compilation and linking. Native LLD reported libcmt, oldnames,
+libvcruntime, libucrt, kernel32 and uuid. The qualification key includes
+these six libraries, driver, linker, ABI and normalized job plan. A
+different linker, v3 CPU, extra AVX2 feature or a working-directory library
+shadowing an installed startup library failed qualification. Cold and warm
+release runs agreed, and debug produced distinct compilation and link keys.
+The fixture launched the linked PE executable. Header checks rejected
+truncated files, ARM64 machine IDs, a DLL and a PE32 image.
+
+This covers the tested static C startup and monolithic LLVM binaries.
+Both tools imported only system DLLs on this installation. Other startup
+models, LLVM builds relying on separately loaded compiler DLLs, large
+COFF BigObj files and the installed SDK build flow require further checks.
