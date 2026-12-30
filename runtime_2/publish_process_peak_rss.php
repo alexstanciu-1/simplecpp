@@ -68,7 +68,13 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $child) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/process/module.json', $work);
-		$session->type_availability->bind_runtime_process_engine();
+		$pipe = ['unit'=>'shell.phs', 'field'=>'token'];
+		$session->type_availability->bind_runtime_process_engine(handles: [
+			'process_pipe_open'=>['acquire', ['process\\ShellOutputPipe'=>$pipe + ['method'=>'open']]],
+			'process_pipe_read'=>['borrow', ['process\\ShellOutputPipe'=>$pipe + ['method'=>'read']]],
+			'process_pipe_failed'=>['borrow', ['process\\ShellOutputPipe'=>$pipe + ['method'=>'failed']]],
+			'process_pipe_close'=>['close', ['process\\ShellOutputPipe'=>$pipe + ['method'=>'close']]],
+		]);
 		return $libraries->publish($session, $work, $output, process_ir: $child->stdout);
 	});
 	$generation = basename(dirname($report['interface']));

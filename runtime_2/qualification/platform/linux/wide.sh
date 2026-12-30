@@ -51,6 +51,7 @@ bash "$publisher/runtime_2/stage.sh" "$out/staging" "--target=$target" --boxed-s
 mv "$out/staging" "$sdk"
 "$sdk/scpp" doctor "--target=$target" | tee doctor.txt
 python3 -B "$publisher/runtime_2/qualification/platform/check_handles.py" "$sdk" php --streams
+python3 -B "$publisher/runtime_2/qualification/platform/check_handles.py" "$sdk" php --pipes
 cp "$sdk/runtime_2/module.json" catalog.json
 fixture="$publisher/runtime_2/qualification/wide_selection"
 jq -e --slurpfile request "$fixture/module.json" '

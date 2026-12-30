@@ -499,8 +499,10 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Grant RSS measurement and shell capture only to the trusted process publisher. */
-	public function bind_runtime_process_engine(bool $usage_only = false): void
+	/** Grant RSS measurement and shell capture only to the trusted process publisher.
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	public function bind_runtime_process_engine(bool $usage_only = false, array $handles = []): void
 	{
 		if ($this->library !== 'runtime-process' || $this->runtime_process_engine) {
 			throw new \LogicException('Expected an unbound private Runtime 2 process publisher');
@@ -516,9 +518,11 @@ final class type_availability
 				$word, 'process.current_rss_pages', '', reference_mask: 1, service_name: 'process-current-rss'),
 		];
 		if ($usage_only) {
+			if ($handles) throw new \LogicException('Unexpected pipe handles for RSS-only publication');
 			$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-rss');
 			return;
 		}
+		if (!$handles) throw new \LogicException('Expected private process pipe handle bindings');
 		$this->runtime_process_engine += [
 			'func:process_pipe_open' => new runtime_function('process_pipe_open', [$text],
 				$word, 'process.pipe_open', '', const_reference_mask: 1, synchronous_reader: true, service_name: $shell),
@@ -533,6 +537,7 @@ final class type_availability
 			'func:process_child_failure' => new runtime_function('process_child_failure', [$text],
 				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
 		];
+		$this->bind_handle_operations($this->runtime_process_engine, $handles, 0);
 		$child = Runtime_Requirements::PROCESS_CHILD;
 		$operations = [
 			'sigchld'=>[[], $word, 0],
