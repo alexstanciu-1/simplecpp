@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../metadata/sdk_target.php';
+
 require_once __DIR__ . '/../05_backend/lowering/requirements.php';
 
 /** One build's dependency traversal. Each library has an isolated ordinary preparation session. */
@@ -539,7 +541,7 @@ final class Library_Build
 		require_once __DIR__ . '/native_build.php';
 		if ($runtime_2) {
 			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O0','-g']], default_collections: true);
-			$facts ??= dirname(__DIR__) . '/metadata/linux-x86_64.json';
+			$facts ??= Sdk_Target::path();
 		} else {
 			$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
 			if ($reference) $fields['runtime_provider'] = 'native-reference';

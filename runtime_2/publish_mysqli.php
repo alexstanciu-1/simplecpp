@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
@@ -31,7 +32,7 @@ try {
 	$prepared = "$work/package";
 	$output = dirname($catalog) . '/mysqli';
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$module = match (true) {
 		inline_box_type_definition::has_private_packed_history() => 'module_boxed_retained.json',
 		inline_box_type_definition::has_private_materialized() => 'module_boxed.json',

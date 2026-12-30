@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../metadata/sdk_target.php';
+
 require_once __DIR__ . '/cli.php';
 require_once __DIR__ . '/../compiler/flavor.php';
 
@@ -29,16 +31,42 @@ HELP;
 	{
 		if (!$args || $args === ['--help'] || $args === ['help']) {
 			echo self::HELP, "\n";
+			if ($runtime_2) echo "  scpp targets\n  scpp doctor\n  --target=ID selects an installed target for check, build, run or test.\n";
 			return 0;
 		}
 		if ($args === ['--version'] || $args === ['version']) {
 			$backend = $runtime_2 ? 'LLVM 2' : 'LLVM';
-			echo "Simple C++ 0.2.0-dev\nTarget x86_64-linux\nBackend $backend\n";
+			$target = $runtime_2 ? Sdk_Target::descriptor()['display'] : 'x86_64-linux';
+			echo "Simple C++ 0.2.0-dev\nTarget $target\nBackend $backend\n";
 			return 0;
 		}
 		$split = array_search('--', $args, true);
 		$tail = $split === false ? [] : array_splice($args, $split);
 		$json = in_array('--diagnostics=json', $args, true);
+		if ($runtime_2) {
+			try {
+				$selected = null;
+				foreach ($args as $index => $argument) {
+					if (!str_starts_with($argument, '--target=')) continue;
+					if ($selected !== null) throw new \RuntimeException('Duplicate SDK target selection');
+					$selected = substr($argument, 9);
+					unset($args[$index]);
+				}
+				$args = array_values($args);
+				if ($selected !== null && ($selected !== Sdk_Target::descriptor()['id']
+					|| !in_array($args[0] ?? null, ['check', 'build', 'run', 'test', 'doctor'], true))) {
+					throw new \RuntimeException('Expected an installed SDK target and a supported command. See scpp targets.');
+				}
+				if (!$tail && ($args === ['targets'] || $args === ['doctor'])) {
+					if ($missing_sdk !== null) throw new \RuntimeException($missing_sdk);
+					return self::inspect_target($args[0] === 'doctor');
+				}
+			}
+			catch (\RuntimeException|\JsonException $error) {
+				Compiler_Cli::report_failure(new \RuntimeException($error->getMessage()), $json);
+				return 1;
+			}
+		}
 		$release = in_array('--release', $args, true);
 		$words = array_values(array_diff($args, ['--diagnostics=json', '--release']));
 		$command = array_shift($words);
@@ -67,6 +95,29 @@ HELP;
 			Compiler_Cli::report_failure($error instanceof \RuntimeException ? $error : new \RuntimeException($error->getMessage()), $json);
 			return 1;
 		}
+	}
+
+	/** Report only the installed target. An embedded qualification profile is never an SDK. */
+	private static function inspect_target(bool $doctor): int
+	{
+		$target = Sdk_Target::descriptor();
+		$bytes = Sdk_Target::bytes();
+		$stamp = @file_get_contents(dirname(__DIR__) . '/generated/fundamentals.json');
+		if ($stamp === false || (json_decode($stamp, true, flags: JSON_THROW_ON_ERROR)['target'] ?? null) !== hash('sha256', $bytes)) {
+			throw new \RuntimeException('Republish the SDK target and generated compiler catalog together');
+		}
+		echo $target['id'], " ", $target['triple'], "\n";
+		if (!$doctor) return 0;
+		if (!Sdk_Target::native()) throw new \RuntimeException('SDK target does not match the execution host');
+		require_once dirname(__DIR__) . '/boot.php';
+		require_once __DIR__ . '/native_build.php';
+		$clang = Native_Build::executable('clang');
+		$probe = Native_Build::execute([$clang, '-dumpmachine'], getcwd());
+		if ($probe->exit_code !== 0 || trim($probe->stdout) !== $target['triple']) {
+			throw new \RuntimeException('Clang default target does not match the SDK');
+		}
+		echo 'PHP ', PHP_VERSION, "\nClang ", $clang, "\nTarget catalog verified\n";
+		return 0;
 	}
 
 	/** Dispose standalone projects after execution or failure.
@@ -222,7 +273,7 @@ HELP;
 		if ($runtime_2) {
 			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>$flags, 'runtime_text_archive'=>$profile === 'release'],
 				default_collections: true);
-			$facts = dirname(__DIR__) . '/metadata/linux-x86_64.json';
+			$facts = Sdk_Target::path();
 		} else {
 			$config = Native_Build::consumer(['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++', ...$flags]]);
 			$facts = $config->sdk . '/native-layout/facts.json';

@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 
@@ -18,7 +19,7 @@ try {
 	$boxed = inline_box_type_definition::has_private_json_probe();
 	$clang = 'clang';
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: $boxed);
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$work = __DIR__ . '/json-build';
 	$output = "$catalog/json";
 	$config->bind_sdk($facts, $output);

@@ -1,0 +1,8 @@
+{
+  "revision": 1,
+  "id": "linux-x86_64",
+  "display": "x86_64-linux",
+  "host": {"family": "Linux", "machines": ["x86_64"]},
+  "triple": "x86_64-pc-linux-gnu",
+  "object": {"format": "elf", "machine": 62, "emulation": "elf_x86_64"}
+}

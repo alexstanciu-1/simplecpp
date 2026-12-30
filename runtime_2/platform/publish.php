@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+use scpp\compiler\Sdk_Target;
+
+if ($argc !== 3) throw new RuntimeException('Expected a new SDK stage and a desktop target');
+$metadata = $argv[1] . '/compiler/metadata';
+require_once "$metadata/sdk_target.php";
+$profile = match ($argv[2]) {
+    'linux-x86_64' => "$metadata/linux-x86_64.sdk.json",
+    'linux-arm64' => __DIR__ . '/linux/arm64.sdk.json',
+    default => throw new RuntimeException('Unknown desktop SDK target'),
+};
+if (file_exists("$metadata/installed-target.json") || !copy($profile, "$metadata/installed-target.json")) {
+    throw new RuntimeException('Expected a fresh SDK target directory');
+}
+$descriptor = Sdk_Target::descriptor();
+if ($descriptor['id'] !== $argv[2]) throw new RuntimeException('Mismatched desktop SDK target');
+$platform = $argv[1] . '/runtime_2/platform/linux';
+if (!mkdir($platform, 0755, true) || !copy(__DIR__ . '/linux/filesystem.json', "$platform/filesystem.json")) {
+    throw new RuntimeException('Cannot stage the Linux filesystem catalog');
+}
+$catalog = json_decode(file_get_contents("$platform/filesystem.json"), true, flags: JSON_THROW_ON_ERROR);
+$row = $catalog['targets'][$descriptor['triple']] ?? null;
+if (($catalog['revision'] ?? null) !== 1 || !is_array($row)
+    || array_keys($row) !== ['filesystem_status', 'filesystem_snapshot', 'filesystem_copy', 'filesystem_lock']) {
+    throw new RuntimeException('Missing Linux filesystem facts');
+}
+$base = json_decode(file_get_contents("$metadata/linux-x86_64.json"), true, flags: JSON_THROW_ON_ERROR);
+if ($descriptor['id'] === 'linux-arm64') {
+    $base['triple'] = $descriptor['triple'];
+    $base['layout'] = 'e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128';
+    $bytes = json_encode(array_replace($base, $row), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+    if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage target facts');
+} else {
+    unset($row['filesystem_lock']);
+    if (array_replace($base, $row) !== $base) throw new RuntimeException('Linux x86-64 filesystem catalog drift');
+}
+Sdk_Target::bytes();

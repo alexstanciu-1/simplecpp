@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Exercise the installed launcher and real application object graph for one native target.
+set -euo pipefail
+out=$(realpath -m "${1:?expected a fresh work directory}")
+mkdir "$out"
+case "$(uname -m)" in
+  x86_64) target=linux-x86_64; other=linux-arm64; machine='Advanced Micro Devices X86-64' ;;
+  aarch64) target=linux-arm64; other=linux-x86_64; machine=AArch64 ;;
+  *) exit 2 ;;
+esac
+export SCPP_PHP_EXECUTABLE=${SCPP_PHP_EXECUTABLE:-php}
+sdk="$out/SDK with spaces"
+bash runtime_2/stage.sh "$sdk" "--target=$target"
+"$SCPP_PHP_EXECUTABLE" "$sdk/compiler/metadata/publish.php" "$sdk/compiler/generated"
+"$SCPP_PHP_EXECUTABLE" "$sdk/publish_text.php"
+"$SCPP_PHP_EXECUTABLE" "$sdk/publish_text_archive.php" "$out/text" -O2
+mv "$sdk" "$out/moved SDK"
+sdk="$out/moved SDK"
+launcher="$sdk/scpp"
+"$launcher" targets | grep -F "$target "
+"$launcher" doctor --target="$target"
+project="$out/starter"
+"$launcher" new "$project"
+for opt in '' --release; do
+  product=$("$launcher" build "$project" --target="$target" ${opt:+"$opt"})
+  LC_ALL=C readelf -h -d "$product" > "$out/elf$opt.txt"
+  grep -F 'Machine:' "$out/elf$opt.txt" | grep -F "$machine"
+  if grep -Eq 'NEEDED.*(libc\+\+|libstdc\+\+)' "$out/elf$opt.txt"; then exit 1; fi
+  [[ "$(env -i "$product")" == 'Hello, world!' ]]
+  [[ "$("$launcher" run "$project" ${opt:+"$opt"})" == 'Hello, world!' ]]
+done
+for bad in "--target=$other" '--target=../uninstalled' '--target='; do
+  if "$launcher" build "$project" "$bad" > "$out/bad.log" 2>&1; then exit 1; fi
+  grep -F 'Expected an installed SDK target' "$out/bad.log"
+done
+cp "$sdk/compiler/generated/fundamentals.json" "$out/original.json"
+echo '{"target":"mismatch"}' > "$sdk/compiler/generated/fundamentals.json"
+if "$launcher" doctor > "$out/mismatch.log" 2>&1; then exit 1; fi
+grep -F 'Republish the SDK target' "$out/mismatch.log"
+cp "$out/original.json" "$sdk/compiler/generated/fundamentals.json"
+"$launcher" doctor

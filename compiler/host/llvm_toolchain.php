@@ -72,8 +72,9 @@ final class llvm_toolchain
 		else
 		{
 			$context = $this->qualify($config, $cache);
-			if (!str_contains($context['version'], 'clang version') || !preg_match('/^x86_64-.*linux-gnu$/D', $context['target'])) {
-				throw new \RuntimeException('LLVM builds require a qualified Linux x86-64 Clang driver');
+			if (!str_contains($context['version'], 'clang version') || ($config->runtime_2
+				? $context['target'] !== $layout['triple'] : !preg_match('/^x86_64-.*linux-gnu$/D', $context['target']))) {
+				throw new \RuntimeException('LLVM builds require a qualified Clang driver for the selected target');
 			}
 			$this->codegen = self::key(['llvm-text-v1', $this->driver, $context['components'], $context['target'],
 				$context['version'], $layout, $this->flags, getcwd()]);

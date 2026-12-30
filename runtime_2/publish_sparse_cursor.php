@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
@@ -21,7 +22,7 @@ function publish_sparse_archive(string $root, string $provider, string $seed): s
 	if ($count !== 1) throw new \RuntimeException('Expected one Runtime 2 sparse archive record');
 	Library_Build::write("$source/table.phs", $export . "\nfunction sparse_archive_layout():void { \$value SparseProbe<int,int>; }\n");
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']]);
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$package = "$work/package";
 	$config->bind_sdk($facts, $package);
 	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $package) {

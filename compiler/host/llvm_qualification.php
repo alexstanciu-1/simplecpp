@@ -22,19 +22,23 @@ final class Llvm_Qualification
 				throw new \RuntimeException("Unsupported LLVM driver environment: $name");
 			}
 		}
+		$runtime = str_starts_with($abi, 'runtime_2-');
+		$facts = $runtime ? Llvm2_Target::facts() : null;
+		$layout = $runtime ? $facts['layout'] : self::LAYOUT;
+		$emulation = $runtime ? Sdk_Target::descriptor()['object']['emulation'] : 'elf_x86_64';
 		$command = [$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir', '-'];
 		$plan = self::invoke([...$command, ...$tools->link, '-###'])->stderr;
 		preg_match_all('/^ +"([^"]+)" (.*)$/m', $plan, $jobs, \PREG_SET_ORDER);
 		if ((count($jobs) !== 2) || !str_contains($plan, 'clang version')
-			|| !preg_match('/^Target: (x86_64-[\w-]+-linux-gnu)$/m', $plan, $target)
+			|| !preg_match('/^Target: ([\w.-]+)$/m', $plan, $target)
+			|| (!$runtime && !preg_match('/^x86_64-[\w-]+-linux-gnu$/D', $target[1]))
 			|| !str_contains($jobs[0][2], '"-cc1" "-triple" "' . $target[1] . '"')
 			|| !str_ends_with($jobs[0][2], '"-x" "ir" "-"') || ($jobs[1][1] !== $linker)
-			|| !str_contains($jobs[1][2], '"elf_x86_64"')) {
-			throw new \RuntimeException('Expected Linux x86-64 Clang IR and linker jobs');
+			|| !str_contains($jobs[1][2], '"' . $emulation . '"')) {
+			throw new \RuntimeException('Expected matching Clang IR and linker jobs');
 		}
-		if (str_starts_with($abi, 'runtime_2-')) {
-			$facts = Llvm2_Target::facts();
-			if ($target[1] !== $facts['triple'] || self::LAYOUT !== $facts['layout']
+		if ($runtime) {
+			if ($target[1] !== $facts['triple']
 				|| preg_match('/"-l(?:stdc\+\+|c\+\+|c\+\+abi)"/', $jobs[1][2])) {
 				throw new \RuntimeException('Expected runtime_2 target with system C startup');
 			}
@@ -47,7 +51,7 @@ final class Llvm_Qualification
 		$components = self::components($tools->driver, $jobs[0][1], $libraries, $parallelism);
 		$context = ['target' => $target[1], 'version' => strtok($plan, "\n"),
 			'components' => $components, 'libraries' => $libraries];
-		$codegen = llvm_toolchain::key(['installed-ir-v2', $abi, $components, $target[1], self::LAYOUT,
+		$codegen = llvm_toolchain::key(['installed-ir-v2', $abi, $components, $target[1], $layout,
 			$context['version'], str_replace($output[1], '<object>', $jobs[0][2]), $tools->flags, getcwd()]);
 		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan),
 			llvm_toolchain::digest($linker)]);
@@ -68,7 +72,7 @@ final class Llvm_Qualification
 				return [$key, true, $codegen, $context];
 			}
 			$ir = self::invoke([...$command, '-S', '-emit-llvm', '-o', '-'])->stdout;
-			if (!str_contains($ir, 'target datalayout = "' . self::LAYOUT . '"')
+			if (!str_contains($ir, 'target datalayout = "' . $layout . '"')
 				|| !str_contains($ir, 'target triple = "' . $target[1] . '"')) {
 				throw new \RuntimeException('Incompatible LLVM IR data layout');
 			}
@@ -76,7 +80,7 @@ final class Llvm_Qualification
 			try {
 				self::invoke([...$command, ...$tools->link, '-o', $binary]);
 				if (!is_executable($binary) || !Llvm_Store::elf($binary, false)) {
-					throw new \RuntimeException('LLVM IR probe did not produce a Linux x86-64 executable');
+					throw new \RuntimeException('LLVM IR probe did not produce a matching ELF executable');
 				}
 			}
 			finally {

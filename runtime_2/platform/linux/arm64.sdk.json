@@ -1,0 +1,8 @@
+{
+  "revision": 1,
+  "id": "linux-arm64",
+  "display": "aarch64-linux",
+  "host": {"family": "Linux", "machines": ["aarch64"]},
+  "triple": "aarch64-unknown-linux-gnu",
+  "object": {"format": "elf", "machine": 183, "emulation": "aarch64linux"}
+}

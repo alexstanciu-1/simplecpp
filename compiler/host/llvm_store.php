@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../metadata/sdk_target.php';
+
 /** Project-local objects and atomic runnable generations, always under the native writer lock. */
 final class Llvm_Store
 {
@@ -163,13 +165,13 @@ final class Llvm_Store
 		return $handle;
 	}
 
-	/** Require a Linux x86-64 relocatable object, or an executable including PIE. */
+	/** Require a matching ELF relocatable object, or an executable including PIE. */
 	public static function elf(string $path, bool $object): bool
 	{
 		if (!is_file($path) || is_link($path)) return false;
 		$header = file_get_contents($path, false, null, 0, 64);
 		return strlen($header) === 64 && str_starts_with($header, "\x7fELF\x02\x01\x01")
-			&& substr($header, 18, 2) === "\x3e\x00"
+			&& substr($header, 18, 2) === pack('v', Sdk_Target::descriptor()['object']['machine'])
 			&& in_array(substr($header, 16, 2), $object ? ["\x01\x00"] : ["\x02\x00", "\x03\x00"], true);
 	}
 
