@@ -141,3 +141,13 @@ linux-x86_64	native	relocated Core timer	typed host failure and malformed interr
 linux-arm64	native	relocated Core timer	typed host failure and malformed interruption passed	c61b7967 CI 52792081576
 windows11-x86_64	native	post-launch process failures	wait, capture, channel and fragment plus ordinary process clients passed in both modes	c303996a Windows build 26300
 wsl2-x86_64	native	channel double failure	transfer error survived cleanup error and explicit close retry passed	c303996a WSL2
+linux-x86_64	native	default regression	994 of 994 passed with 24 jobs	eb2d46ed dev002
+linux-x86_64	native	installed composition	G03 and G04 passed, 10116 and 116 cases	eb2d46ed dev002
+wsl2-x86_64	native	relocated Core and Wide	offline builds and standalone passed	eb2d46ed qualification.md
+linux-x86_64	android-x86_64-api33	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+linux-x86_64	android-x86_64-api35	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+macos-arm64	android-x86_64-api33	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+macos-arm64	android-x86_64-api35	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+windows-server-2025-x86_64	android-x86_64-api33	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+windows-server-2025-x86_64	android-x86_64-api35	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+windows11-x86_64	native	installed process	ordinary and injected failures passed in both modes	eb2d46ed Windows build 26300

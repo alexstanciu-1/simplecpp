@@ -3,6 +3,9 @@ Doc Status: planning
 # Platform coordination
 
 Start from the [roadmap](roadmap.md) and [matrix](support_matrix.tsv).
+The [frozen candidate log](qualification.md) distinguishes joined SDK evidence
+from earlier rehearsals and supplemental qualification on
+`codex/v02-mp-qualification`. Keep the SDK branch pinned at eb2d46ed.
 The common base is f284df1fb169e31c2e758eeaead5638201005cd5, including
 the platform decisions above develop b32e85f84a4491d68205d126d8ed3de02e9f5c83.
 Recover from the latest pushed branches. Verify the current head and local
