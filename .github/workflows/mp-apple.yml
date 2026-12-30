@@ -95,7 +95,7 @@ jobs:
 
   staged-sdk:
     runs-on: macos-15
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,6 +131,19 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/ordinary.log"
           python3 -B joined/runtime_2/qualification/platform/apple/frozen.py joined "$sdk" "$RUNNER_TEMP/frozen" \
             2>&1 | tee "$RUNNER_TEMP/frozen.log"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Relocate the private Core package and run both standalone clients
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          if ! brew list --versions ninja >/dev/null; then brew install --force-bottle ninja; fi
+          export SCPP_TIDY_NOTICE="$RUNNER_TEMP/tidy-license.md"
+          curl --retry 3 --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/htacg/tidy-html5/5.8.0/README/LICENSE.md -o "$SCPP_TIDY_NOTICE"
+          python3 -B joined/runtime_2/qualification/platform/apple/packaged_core.py \
+            "$RUNNER_TEMP/ordinary" "$RUNNER_TEMP/packed" 2>&1 | tee "$RUNNER_TEMP/packed.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -139,6 +152,7 @@ jobs:
             ${{ runner.temp }}/stage.log
             ${{ runner.temp }}/ordinary.log
             ${{ runner.temp }}/frozen.log
+            ${{ runner.temp }}/packed.log
             ${{ runner.temp }}/stage/*.txt
             ${{ runner.temp }}/core/*.log
             ${{ runner.temp }}/core/*.tsv
