@@ -797,3 +797,23 @@ final Winsock cleanup. The [denial fixture](../../../../runtime_2/qualification/
 also verified rollback if DACL assignment fails. Only local AF_UNIX
 sockets were created. Installed application replay and Windows 10
 remain separate checks.
+
+## Installed numeric and datetime replay
+
+The Windows SDK staged from 1fc8e1b3 passed
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --datetime`
+on Windows 11 build 26300. The replay uses a scratch copy and launches
+native PHP and Python with an open, empty input file. Both profiles passed
+the fifteen numeric outcomes, widths, opaque words, power success and two
+rollback cases. The UTC, clock, date and strtotime publishers activated.
+Fresh processes with UTC0 and EST5EDT verified local formatting and
+parsing, UTC formatting at year zero, epoch minus one and the last
+second of year 9999, the wall clock, microtime and a named-zone parse.
+
+[calendar.py](../../../../runtime_2/qualification/platform/windows/calendar.py)
+checks the UCRT ABI and bundled timelib directly from an x64 development
+prompt. A second argument selects an additional freestanding calendar
+object. Native Clang 22 and WSL Clang 18 passed 240,000 month boundaries
+per timezone, including leap days and weekdays. Only UTC maps by whole
+400-year Gregorian cycles. The local calendar retains UCRT's supported
+range and returns failure for pre-epoch values.

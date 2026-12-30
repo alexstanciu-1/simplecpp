@@ -2,17 +2,19 @@
 
 declare(strict_types=1);
 
-if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || $argv[2] !== '--lexical')) || !is_file($argv[1])) {
+if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || !in_array($argv[2], ['--lexical', '--datetime'], true))) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
 /** Keep all streams binary. A text pipeline would hide CRLF translation and NUL loss. */
 function invoke(array $command, int $status = 0, ?string $diagnostic = null): string
 {
+    // Native Python duplicates inherited stdin when launching each compiler subprocess.
+    $in = tmpfile();
     $out = tmpfile();
     $err = tmpfile();
     try {
-        $child = proc_open($command, [['null'], $out, $err], $pipes);
+        $child = proc_open($command, [$in, $out, $err], $pipes);
         if (!$child) throw new RuntimeException("Cannot launch $command[0]");
         $result = proc_close($child);
         rewind($out);
@@ -29,6 +31,7 @@ function invoke(array $command, int $status = 0, ?string $diagnostic = null): st
         }
         return $stdout;
     } finally {
+        fclose($in);
         fclose($out);
         fclose($err);
     }
@@ -85,6 +88,10 @@ try {
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--profile=private-boxed-packed-history-proof-v1", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
+    if (($argv[2] ?? '') === '--datetime') {
+        echo invoke(['python.exe', '-B', __DIR__ . '/datetime_numeric.py', $sdk]);
+        return;
+    }
     if ($argc === 3) {
         require __DIR__ . '/lexical.php';
         check_lexical($sdk, $root);
