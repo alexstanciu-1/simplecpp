@@ -137,6 +137,8 @@ if [[ -n "$install_root" ]]; then
   "$php_driver" "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   "$php_driver" "$dest/publish_text.php"
   "$php_driver" "$dest/publish_text_archive.php" "$install_root/text-archive" -O2 >/dev/null
+  # The Release archive and selection are installed SDK inputs for every local consumer.
+  chmod 0644 "$dest"/compiler/generated/text-*.a "$dest"/compiler/generated/text-*.O2.native.json
   "$php_driver" "$dest/publish_sparse_cursor.php" >/dev/null
   "$php_driver" "$dest/publish_query.php" >/dev/null
   if $activate_boxed; then

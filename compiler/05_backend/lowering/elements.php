@@ -223,7 +223,7 @@ trait Lowered_Elements
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
 		$this->binders = record_projection::body_binders($fn) + ($plan->record?->temporaries ?? []);
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
-		$element = $this->binders[$plan->result] ?? null;
+		$element = $plan->result === null ? null : ($this->binders[$plan->result] ?? null);
 		$this->integer_element = $plan->record
 			? array_any($this->binders, static fn($type) => $type instanceof generic_parameter_type && $type->promises(Generic_Capabilities::INTEGER))
 			: !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
