@@ -5,10 +5,12 @@ umask 022
 tools=$(realpath "$(dirname "$0")")
 profile=core
 if [[ ${1:-} == --wide ]]; then profile=wide; shift; fi
+cross=false
+if [[ ${1:-} == --with-linux-arm64 ]]; then cross=true; shift; fi
 source_root=$(realpath "${2:-$tools/../../../..}")
 destination=$(realpath -m -s "${1:?expected a fresh package directory}")
 if [[ $# -gt 2 || -e $destination || -L $destination ]]; then
-    echo 'Usage: package.sh [--wide] NEW_DIRECTORY [SOURCE_CHECKOUT]' >&2
+    echo 'Usage: package.sh [--wide] [--with-linux-arm64] NEW_DIRECTORY [SOURCE_CHECKOUT]' >&2
     exit 2
 fi
 case $(uname -m) in
@@ -16,6 +18,10 @@ case $(uname -m) in
     aarch64) target=linux-arm64 ;;
     *) exit 2 ;;
 esac
+if $cross && [[ $target != linux-x86_64 || $profile != core ]]; then
+    echo 'The optional linux-arm64 target requires the x86-64 Core producer' >&2
+    exit 2
+fi
 export PATH="/usr/lib/llvm-18/bin:$PATH" SCPP_PHP_EXECUTABLE=php8.5
 work=$(mktemp -d -- "$(dirname "$destination")/.scpp-package.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
@@ -41,12 +47,18 @@ fi
 options+=(--cooperative-async)
 if [[ $profile == wide ]]; then options+=("--pcre2-input=$work/pcre2.json"); fi
 bash "$source_root/runtime_2/stage.sh" "$sdk" "--target=$target" "${options[@]}" --threaded-workers
+if $cross; then
+    mkdir "$sdk/targets"
+    bash "$source_root/runtime_2/stage.sh" "$sdk/targets/linux-arm64" --target=linux-arm64 "${options[@]}" --threaded-workers
+    profile+=-arm64
+fi
 python3 -B "$tools/bundle.py" "$sdk"
 # Published data must also work for a user other than the producer.
 find "$sdk" -type d -exec chmod 0755 {} +
 find "$sdk" -type f ! -perm /111 -exec chmod 0644 {} +
 find "$sdk" -type f -perm /111 -exec chmod 0755 {} +
 env -i PATH= "$sdk/scpp" doctor | grep -F "Clang $sdk/host-tools/bin/clang"
+if $cross; then env -i PATH= "$sdk/scpp" doctor --target=linux-arm64; fi
 mkdir "$work/output"
 archive="scpp-$target-$profile.tar.gz"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$work" -czf "$work/output/$archive" scpp
