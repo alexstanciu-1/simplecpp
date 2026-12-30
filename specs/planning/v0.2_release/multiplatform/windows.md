@@ -523,3 +523,31 @@ signed integer overflow fallback, NaN, negative infinity with ERANGE,
 partial exponents, embedded NUL and trailing bytes. The harness also
 matched the three LLVM declarations against the Windows locale facts.
 Full boxed codec publication remains a separate integration check.
+
+## Private Windows tool relocation
+
+The [scratch probe](../../../../runtime_2/platform/windows/tools/probe.ps1)
+accepts a tar of the staged SDK as `-StageArchive`. It copies local tools,
+records SHA-256 values and PE imports, publishes text, relocates the SDK
+and runs a fresh project through [scpp.cmd](../../../../runtime_2/platform/windows/tools/scpp.cmd).
+The probe removes its scratch directory on exit and produces no release
+artifact. The launcher prepends its own tools for the child process.
+
+Windows 11 build 26300 passed on the 4a09fd0 stage with PHP 8.5.4 ZTS,
+Clang and LLD 22.1.3, llvm-ar and Ninja 1.13.2. The incoming PATH held
+only System32 and both LIB and INCLUDE were unset. PHP ran with `-n`.
+The CLI and php8ts.dll provided JSON and tokenizer without loading any
+extension DLLs. The proof included app-local vcruntime140.dll from the
+installed x64 VC143 redist. The selected LLVM tools and Ninja imported
+only Windows system DLLs. Doctor identified the relocated Clang. A fresh
+project built, ran and tested. After moving the SDK again the resulting
+application ran with only System32 on PATH and imported only KERNEL32.dll.
+
+MSVC x64 and Windows Kits remain installed prerequisites. The compiler
+uses vswhere and the installed libraries libcmt, oldnames, libvcruntime,
+libucrt, kernel32 and uuid. The probe copies PHP license.txt and
+readme-redist-bins.txt. The installed LLVM and Ninja locations did not
+supply adjacent license files in this inventory. Obtain version-matched
+notices and review redistribution of all tool components, including the
+VC runtime, before packaging for others. A clean host and Windows 10
+remain unverified. No third-party binary is checked in.
