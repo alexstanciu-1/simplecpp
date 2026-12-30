@@ -29,9 +29,15 @@ int64_t scpp_apple_current_pages(int64_t *page_size) {
 
 /* Neither descriptor is handed to the launch path before both are marked close-on-exec. */
 static int prepare_pair(int pair[2], int channel) {
-    int flags = 1;
-    if (fcntl(pair[0], F_SETFD, FD_CLOEXEC) == 0 && fcntl(pair[1], F_SETFD, FD_CLOEXEC) == 0
-        && (!channel || setsockopt(pair[0], SOL_SOCKET, SO_NOSIGPIPE, &flags, sizeof(flags)) == 0)) return 0;
+    const int enabled = 1;
+    if (fcntl(pair[0], F_SETFD, FD_CLOEXEC) == 0 && fcntl(pair[1], F_SETFD, FD_CLOEXEC) == 0) {
+        if (!channel) return 0;
+        /* Darwin can still wait for stream send space with MSG_DONTWAIT alone.
+         * Only the parent endpoint participates in the nonblocking poll loop. */
+        const int flags = fcntl(pair[0], F_GETFL);
+        if (flags >= 0 && fcntl(pair[0], F_SETFL, flags | O_NONBLOCK) == 0
+            && setsockopt(pair[0], SOL_SOCKET, SO_NOSIGPIPE, &enabled, sizeof(enabled)) == 0) return 0;
+    }
     const int error = errno;
     (void)close(pair[0]);
     (void)close(pair[1]);
