@@ -1,11 +1,30 @@
 namespace filesystem;
 
 export function size(const string &$path): result<int> {
-    return filesystem_path_size($path);
+    $mtime = 0;
+    $size = 0;
+    $regular = 0;
+    if (str_contains($path, "\0")) { return new \Exception("fs_size: cannot determine file size"); }
+    $code = filesystem_path_stat_words($path, $mtime, $size, $regular);
+    if ($code !== 0) {
+        $error = \filesystem_stat_error($code);
+        return new \SystemException("fs_size: cannot determine file size", $error);
+    }
+    if ($regular === 0 || $size < 0) { return new \Exception("fs_size: cannot determine file size"); }
+    return $size;
 }
 
 export function mtime(const string &$path): result<int> {
-    return filesystem_path_mtime($path);
+    $mtime = 0;
+    $size = 0;
+    $regular = 0;
+    if (str_contains($path, "\0")) { return new \Exception("fs_mtime: cannot stat path"); }
+    $code = filesystem_path_stat_words($path, $mtime, $size, $regular);
+    if ($code !== 0) {
+        $error = \filesystem_stat_error($code);
+        return new \SystemException("fs_mtime: cannot stat path", $error);
+    }
+    return $mtime;
 }
 
 export function size_or_false(const string &$path): result_or_false<int> {

@@ -1077,7 +1077,6 @@ final class Llvm2_Renderer
 			return $this->filesystem_pin($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.stat_words') return $this->filesystem_stat_words($step, $id);
-		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
 		if ($step instanceof lowered_inline_keyed_box) return $this->private_boxed_initializer($step, $id);

@@ -131,23 +131,6 @@ IR;
 			. $this->propagate($delivery->state($id)) . "$label.ok:\n  store $type $id, ptr " . self::operand($result) . "\n";
 	}
 
-	/** Read file size or modification time through the qualified helper and deliver a checked word. */
-	private function filesystem_measure(lowered_runtime_call $step, string $id): string
-	{
-		$path = $step->arguments[0]->value;
-		$result = $step->result;
-		if ($result?->type !== 'result_int64' || !$path instanceof scalar_place || $path->type !== 'string') {
-			throw new \LogicException('Unqualified Runtime 2 filesystem metadata operation');
-		}
-		$size = match ($step->operation) {
-			'filesystem.size' => true,
-			'filesystem.mtime' => false,
-			default => throw new \LogicException('Unknown Runtime 2 filesystem metadata operation'),
-		};
-		if (!isset($this->globals[$step->operation])) $this->filesystem_measure_helper($step->operation, $size);
-		return $this->filesystem_word_call($step->operation, 'ptr ' . self::operand($path), $result, $id);
-	}
-
 	/** Read only the qualified field and widen its bit pattern before testing flags or identity. */
 	private static function filesystem_stat_field(string $result, string $address, int $bytes, int $bits): string
 	{
@@ -160,65 +143,11 @@ IR;
 			. "  $result = zext i$width $result.raw to i$bits";
 	}
 
-	/** Each scalar observes one following stat lookup and owns its ordinary error. */
-	private function filesystem_measure_helper(string $target, bool $size): void
-	{
-		$layout = Llvm2_Target::filesystem_status();
-		$this->filesystem_lookup_helper($layout);
-		$this->filesystem_error_helper();
-		$bytes = $layout['stat_bytes'];
-		$align = $layout['stat_alignment'];
-		$offset = $layout[$size ? 'size_offset' : 'mtime_seconds_offset'];
-		$word_align = $layout['word_alignment'];
-		$diagnostic = $this->text_input($size ? 'fs_size: cannot determine file size' : 'fs_mtime: cannot stat path');
-		$check_type = '';
-		$check_word = "  br label %success\n";
-		if ($size) {
-			$mode_offset = $layout['mode_offset'];
-			$load_mode = self::filesystem_stat_field('%mode', '%mode.addr', $layout['mode_bytes'], 32);
-			$mask = $layout['type_mask'];
-			$regular = $layout['regular'];
-			$check_type = <<<IR
-  %mode.addr = getelementptr inbounds i8, ptr %stat, i64 $mode_offset
-  $load_mode
-  %type = and i32 %mode, $mask
-  %regular = icmp eq i32 %type, $regular
-  br i1 %regular, label %measure, label %error
-measure:
-
-IR;
-			$check_word = "  %nonnegative = icmp sge i64 %value, 0\n  br i1 %nonnegative, label %success, label %error\n";
-		}
-		$delivery = Llvm2_Return::compact_word();
-		$type = $delivery->type();
-		$success = $delivery->send('0', '%value');
-		$failure = $delivery->send('%error.state', '0');
-		$return = $delivery->finish();
-		$this->globals[$target] = <<<IR
-define internal $type @$target(ptr %owner) {
-entry:
-  %stat = alloca [$bytes x i8], align $align
-  %lookup = call i32 @filesystem.lookup(ptr %owner, ptr %stat, i32 0)
-  %ok = icmp eq i32 %lookup, 0
-  br i1 %ok, label %found, label %error
-found:
-$check_type  %value.addr = getelementptr inbounds i8, ptr %stat, i64 $offset
-  %value = load i64, ptr %value.addr, align $word_align
-$check_word
-success:
-$success
-error:
-  %error.state = call i64 @filesystem.error(ptr $diagnostic)
-$failure$return}
-
-IR;
-	}
-
-	/** Deliver two scalar fields from one qualified stat object to the authored provider. */
+	/** Deliver the two fields and regular-file flag from one qualified stat object to the authored provider. */
 	private function filesystem_stat_words(lowered_runtime_call $step, string $id): string
 	{
 		$path = $step->arguments[0]->value;
-		if ($step->result?->type !== 'i64' || count($step->arguments) !== 3
+		if ($step->result?->type !== 'i64' || count($step->arguments) !== 4
 			|| ($step->declaration[0] ?? null) !== 'filesystem-measure'
 			|| !$path instanceof scalar_place || $path->type !== 'string') {
 			throw new \LogicException('Unqualified Runtime 2 filesystem stat call');
@@ -235,14 +164,21 @@ IR;
 			$layout = Llvm2_Target::filesystem_status();
 			$this->filesystem_lookup_helper($layout);
 			$bytes = $layout['stat_bytes'];
+			$load_mode = self::filesystem_stat_field('%mode', '%mode.addr', $layout['mode_bytes'], 32);
 			$this->globals[$step->operation] = <<<IR
-define internal i32 @filesystem.stat_words(ptr %owner, ptr %mtime.out, ptr %size.out) {
+define internal i32 @filesystem.stat_words(ptr %owner, ptr %mtime.out, ptr %size.out, ptr %regular.out) {
 entry:
   %status = alloca [$bytes x i8], align {$layout['stat_alignment']}
   %lookup = call i32 @filesystem.lookup(ptr %owner, ptr %status, i32 0)
   %ok = icmp eq i32 %lookup, 0
   br i1 %ok, label %success, label %failed
 success:
+  %mode.addr = getelementptr inbounds i8, ptr %status, i64 {$layout['mode_offset']}
+  $load_mode
+  %kind = and i32 %mode, {$layout['type_mask']}
+  %regular = icmp eq i32 %kind, {$layout['regular']}
+  %flag = zext i1 %regular to i64
+  store i64 %flag, ptr %regular.out
   %mtime.addr = getelementptr inbounds i8, ptr %status, i64 {$layout['mtime_seconds_offset']}
   %size.addr = getelementptr inbounds i8, ptr %status, i64 {$layout['size_offset']}
   %mtime = load i64, ptr %mtime.addr, align {$layout['word_alignment']}

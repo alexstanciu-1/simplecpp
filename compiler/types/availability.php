@@ -1284,14 +1284,9 @@ final class type_availability
 			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, [$text], type_bool::instance(),
 				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-status');
 		}
-		foreach (['size', 'mtime'] as $kind) {
-			$name = 'filesystem_path_' . $kind;
-			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, [$text], $write,
-				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-measure');
-		}
 		$word = type_int64::instance();
 		$this->runtime_filesystem_operations['func:filesystem_path_stat_words'] = new runtime_function('filesystem_path_stat_words',
-			[$text, $word, $word], $word, 'filesystem.stat_words', '', reference_mask: 6,
+			[$text, $word, $word, $word], $word, 'filesystem.stat_words', '', reference_mask: 14,
 			const_reference_mask: 1, service_name: 'filesystem-measure');
 		foreach (['rename' => [$text, $text], 'mkdir' => [$text], 'rmdir' => [$text],
 			'remove' => [$text], 'unlink' => [$text], 'touch' => [$text], 'copy' => [$text, $text]] as $kind => $parameters) {

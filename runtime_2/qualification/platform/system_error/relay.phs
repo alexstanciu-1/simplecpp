@@ -10,3 +10,8 @@ function missing_lock(string $path): result<bool> {
 function missing_stamp(string $path): result<file_stamp> {
     return fs_file_stamp($path);
 }
+
+function missing_measure(string $path, bool $size): result<int> {
+    if ($size) { return fs_size($path); }
+    return fs_mtime($path);
+}
