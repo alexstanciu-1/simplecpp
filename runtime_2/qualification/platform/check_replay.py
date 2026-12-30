@@ -38,7 +38,8 @@ def expected_jobs():
             jobs[f'linux-tools / host ({runner}, {profile})'] = (
                 runner, 'Build locally and replay inside a fresh offline Ubuntu image',
                 'Check packaged notices and actual relocated dependency closure',
-                'Verify that all bundled package versions have indexed SHA-256 digests')
+                'Verify that all bundled package versions have indexed SHA-256 digests',
+                'Match package source versions and archive members')
     for api, profile in [(33, 'core'), (35, 'core'), (35, 'wide')]:
         jobs[f'linux-android / installed ({api}, {profile})'] = (
             linux, 'Install Android offline and link the three JNI libraries',
