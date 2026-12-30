@@ -9,6 +9,21 @@ uses that exact revision. Attempt 3 passed all 30 hosted jobs and the
 The local replay of `check_replay.py` verified the full commit, runner
 labels and required steps against the latest job list.
 
+## Review disposition
+
+Hold the merge. The hosted matrix, dev002 support and regression suites,
+WSL2 trials and native Windows replay passed. Three gaps remain.
+
+1. Observe the app on iOS 18.0 with the dedicated minimum check.
+2. Run the SDKs on independent clean Windows 11 and Apple Silicon
+   consumers after arranging eligible hosts and approved private transfer.
+   Producer isolation alone cannot establish clean installation.
+3. Close the distribution gates below before public package publication.
+   The tested archives are private qualification builds.
+
+Windows 10 remains experimental and optional. No physical iPhone or
+Android device execution is claimed. Preserve the published Alpha scope.
+
 ## Joined replay
 
 Attempt 1 passed 28 of 30 jobs. These
@@ -103,6 +118,10 @@ used an iPhone-prefixed name at 913a788a and signed the app. The 30-second
 boot command expired before launch. The [next trial](https://github.com/alexstanciu-1/simplecpp/actions/runs/52801132808)
 at fc95861f uses one 420-second boot and migration limit. Require the
 observed UIKit version and all three WebView states before crediting execution.
+GitHub cancelled attempts 1, 2 and 3 of run 52801132808 after 15 minutes
+each without acquiring an ARM64 runner. The new wait remains untested on
+a Mac. Retry this run when capacity returns, retaining the exact runtime
+and comparing the app report with the selected simulator.
 
 ## Linux regression
 
