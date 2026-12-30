@@ -46,10 +46,12 @@ driver=(clang-18 --no-default-config "--target=$triple" --sysroot=/ --gcc-toolch
 "${driver[@]}" -### host.o "sdk/$archive" -o authored 2> link.txt
 "${driver[@]}" host.o "sdk/$archive" -o authored
 "${driver[@]}" probe.o stamp.o -o filesystem
-for product in authored filesystem; do
+bash "$lane/cross-sdk.sh" "$publisher" "$out"
+products=(authored filesystem starter-debug starter-release)
+for product in "${products[@]}"; do
     readelf -h -l -d "$product" > "$product.elf.txt"
     grep -Eq 'Machine: +AArch64' "$product.elf.txt"
     grep -F 'Requesting program interpreter: /lib/ld-linux-aarch64.so.1' "$product.elf.txt"
     [[ $(sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p' "$product.elf.txt") == libc.so.6 ]]
 done
-sha256sum authored filesystem | tee SHA256SUMS
+sha256sum "${products[@]}" | tee SHA256SUMS

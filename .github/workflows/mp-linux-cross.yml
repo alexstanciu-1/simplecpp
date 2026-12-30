@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 6415599c4b59ce5687ee92f74627d440caa97da0
+          ref: dbe1e3e031df49e4137f16c902c3bb1fc561a9b6
           path: publisher
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -36,7 +36,7 @@ jobs:
       - name: Install Ubuntu cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils rsync jq
+          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils rsync jq ninja-build
       - name: Cross-compile ARMv8-A executables
         id: bundle
         run: |
@@ -48,6 +48,8 @@ jobs:
           path: |
             bundle/authored
             bundle/filesystem
+            bundle/starter-debug
+            bundle/starter-release
             bundle/SHA256SUMS
             bundle/manifest.json
             bundle/*.txt
@@ -75,3 +77,4 @@ jobs:
           path: |
             bundle/reports.jsonl
             bundle/filesystem.json
+            bundle/*.stdout
