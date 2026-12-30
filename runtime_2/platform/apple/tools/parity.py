@@ -57,6 +57,18 @@ def project(folder, module, case):
     return app, expected
 
 
+def exchange(socket, body):
+    # The shared POSIX default resets PATH to /usr/bin:/bin. Only the test peer needs Homebrew.
+    client = shutil.which('cgi-fcgi')
+    assert client, 'Expected cgi-fcgi on the driver PATH'
+    environment = dict(PATH=os.defpath, REQUEST_METHOD='POST', REQUEST_URI='/receipt?k=7',
+                       QUERY_STRING='k=7', HTTP_X_PROBE='seen', CONTENT_LENGTH=str(len(body)))
+    response = subprocess.run([client, '-bind', '-connect', socket], input=body, env=environment,
+                              capture_output=True, timeout=5, check=True)
+    assert not response.stderr, response
+    return response.stdout
+
+
 def check(sdk, folder, module, case, mode):
     folder.mkdir()
     app, expected = project(folder, module, case)
@@ -82,7 +94,7 @@ def check(sdk, folder, module, case, mode):
         with private_database(database, tls=True) as sock:
             check_mysqli(binary, folder, mode, sock)
     elif module == 'fcgi':
-        check_fcgi(binary, folder)
+        check_fcgi(binary, folder, exchange=exchange)
     elif module == 'curl' and case == 'curl':
         check_curl(binary, folder, mode)
     else:
