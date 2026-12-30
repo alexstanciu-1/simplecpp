@@ -19,6 +19,15 @@ trait Llvm2_Filesystem_Stage
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
 		$measure = $this->external('c_string_length');
+		$separator = $recount = '';
+		$published = '%used';
+		if ($flags === null) {
+			// A provider may collapse an inserted separator or preserve a drive-relative spelling.
+			$flags = '%inserted';
+			$separator = "  %inserted = zext i1 %needs.slash to i32\n";
+			$recount = "  %actual = call $measure(ptr %path)\n  %published = add nuw i64 %actual, 1\n";
+			$published = '%published';
+		}
 		$allocate = $this->external('allocate');
 		$release = $this->external('release');
 		$reserve = $this->external('filesystem_stage_reserve');
@@ -72,7 +81,7 @@ prepare:
   store i8 47, ptr %after.directory, align 1
   %tail = getelementptr inbounds i8, ptr %path, i64 %prefix
   call void @llvm.memcpy.p0.p0.i64(ptr %tail, ptr $suffix, i64 $suffix_bytes, i1 false)
-  %descriptor = call $reserve(ptr %path, i32 $flags)
+$separator  %descriptor = call $reserve(ptr %path, i32 $flags)
   %reserved = icmp sge i32 %descriptor, 0
   br i1 %reserved, label %seal, label %reserve.failed
 seal:
@@ -81,8 +90,8 @@ seal:
   br i1 %sealed, label %copy, label %seal.failed
 copy:
   call void $ops.init(ptr %fresh)
-  %range.0 = insertvalue {ptr,i64,i64} poison, ptr %path, 0
-  %range.1 = insertvalue {ptr,i64,i64} %range.0, i64 %used, 1
+$recount  %range.0 = insertvalue {ptr,i64,i64} poison, ptr %path, 0
+  %range.1 = insertvalue {ptr,i64,i64} %range.0, i64 $published, 1
   %range = insertvalue {ptr,i64,i64} %range.1, i64 %used, 2
   store {ptr,i64,i64} %range, ptr %view, align 8
   %copied = call i64 $append(ptr %fresh, ptr %view)

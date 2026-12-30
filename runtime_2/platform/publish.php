@@ -92,6 +92,8 @@ if ($descriptor['object']['format'] !== 'elf') {
         $facts['external']['write'][0] = 'scpp_windows_write';
         $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
         array_push($facts['services'], 'filesystem-mutation', 'filesystem-status', 'filesystem-measure', 'filesystem-read', 'filesystem-write');
+        array_push($facts['services'], 'filesystem-scan-bridge', 'filesystem-stage', 'filesystem-realpath');
+        $facts['external'] += $descriptor['services']['filesystem']['external'];
         foreach (['filesystem_read', 'filesystem_read_error', 'filesystem_write', 'filesystem_close'] as $binding) {
             $facts['external'][$binding] = $source['external'][$binding];
         }
@@ -103,9 +105,9 @@ if ($descriptor['object']['format'] !== 'elf') {
         $file = 'windows/filesystem.json';
         if (!copy(__DIR__ . "/$file", "$directory/$file")) throw new RuntimeException('Cannot stage filesystem ABI');
         $catalog = json_decode(file_get_contents("$directory/$file"), true, flags: JSON_THROW_ON_ERROR);
-        $facts['filesystem_status'] = $catalog['targets'][$descriptor['triple']]['filesystem_status'];
+        $facts += $catalog['targets'][$descriptor['triple']];
         Sdk_Target::service('filesystem', $facts);
-        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers'] as $name) {
+        foreach (['output', 'stamp', 'file', 'mutation', 'clock', 'workers', 'scan', 'stage', 'realpath'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',

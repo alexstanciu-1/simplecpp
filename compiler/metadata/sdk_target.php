@@ -59,6 +59,21 @@ final class Sdk_Target
 				|| $status !== [$status[0], 'i32', ['ptr', 'i64', 'i32', 'ptr', 'ptr', 'ptr']]) {
 				throw new \RuntimeException('Invalid SDK filesystem status binding');
 			}
+			$signatures = [
+				'filesystem_scan_open'=>['ptr', ['ptr']], 'filesystem_scan_next'=>['ptr', ['ptr']],
+				'filesystem_scan_close'=>['i32', ['ptr']], 'filesystem_scan_errno'=>['ptr', []],
+				'filesystem_realpath'=>['ptr', ['ptr', 'ptr']], 'filesystem_stage_reserve'=>['i32', ['ptr', 'i32']],
+				'filesystem_snapshot_close'=>['i32', ['i32']],
+			];
+			if (!is_array($filesystem['external'] ?? null) || count($filesystem['external']) !== count($signatures)) {
+				throw new \RuntimeException('Incomplete filesystem service bindings');
+			}
+			foreach ($signatures as $role => $signature) {
+				$binding = $filesystem['external'][$role] ?? null;
+				if (!self::identifier($binding[0] ?? null) || $binding !== [$binding[0], ...$signature]) {
+					throw new \RuntimeException("Invalid SDK filesystem binding for $role");
+				}
+			}
 			$mutations = $filesystem['mutations'] ?? [];
 			if (!is_array($mutations)) throw new \RuntimeException('Expected SDK filesystem mutation roles');
 			foreach ($mutations as $name => $binding) {

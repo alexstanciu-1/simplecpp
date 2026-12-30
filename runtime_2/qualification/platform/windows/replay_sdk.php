@@ -180,6 +180,16 @@ if (!fs_copy("before", "移動/first") || !fs_touch("移動/first") || fs_get("�
 if (fs_copy("before", "before") || fs_rename("before", "after\0trailing")) { return 38; }
 if (!fs_rename("移動/first", "移動/second") || !unlink("移動/second") || !fs_rmdir("移動")) { return 39; }
 if (!fs_mkdir("empty") || !fs_remove("empty") || fs_exists("empty")) { return 40; }
+if (!fs_mkdir("sorted") || !fs_touch("sorted/λ") || !fs_touch("sorted/A")) { return 41; }
+$entries vector<string> = fs_scan("sorted");
+if (count($entries) !== 2 || $entries[0] !== "A" || $entries[1] !== "λ") { return 42; }
+take($entries, $error, $ok) = fs_scan("missing");
+if ($ok || count($entries) !== 2 || $entries[1] !== "λ") { return 43; }
+$canonical string = fs_realpath("sorted\\λ");
+if (fs_basename($canonical) !== "λ" || !fs_is_file($canonical)) { return 44; }
+$staged string = fs_stage("sorted\\");
+if (!str_starts_with($staged,"sorted/.scpp-stage-") || !fs_is_file($staged) || !fs_remove($staged)) { return 45; }
+if (!fs_remove("sorted/λ") || !fs_remove("sorted/A") || !fs_rmdir("sorted")) { return 46; }
 return 0;
 PHS, $lexical);
     file_put_contents('paths/main.phs', str_replace('filesystem\\', 'fs_', $lexical));

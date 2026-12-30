@@ -657,7 +657,7 @@ final class Llvm2_Target
 	private static function filesystem_errno(): string
 	{
 		$symbol = Sdk_Target::descriptor()['services']['filesystem']['errno'] ?? '__errno_location';
-		if (!in_array($symbol, ['__error', '__errno_location'], true)) throw new \RuntimeException('Unknown filesystem errno ABI');
+		if (!in_array($symbol, ['__error', '__errno_location', '_errno'], true)) throw new \RuntimeException('Unknown filesystem errno ABI');
 		return $symbol;
 	}
 
@@ -668,13 +668,16 @@ final class Llvm2_Target
 	{
 		$facts = self::facts();
 		$layout = $facts['filesystem_directory'] ?? null;
-		$offset = self::filesystem_layout()['filesystem_directory']['name_offset'] ?? 19;
+		$directory = self::filesystem_layout()['filesystem_directory'] ?? [];
+		$offset = $directory['name_offset'] ?? 19;
+		$length = $directory['record_length_offset'] ?? 16;
+		$services = Sdk_Target::descriptor()['services']['filesystem']['external'] ?? [];
 		$external = $facts['external'];
-		if ($layout !== ['record_length_offset' => 16, 'record_length_bytes' => 2, 'record_length_alignment' => 2,
+		if ($layout !== ['record_length_offset' => $length, 'record_length_bytes' => 2, 'record_length_alignment' => 2,
 			'name_offset' => $offset, 'errno_bytes' => 4, 'errno_alignment' => 4]
-			|| ($external['filesystem_scan_open'] ?? null) !== ['opendir', 'ptr', ['ptr']]
-			|| ($external['filesystem_scan_next'] ?? null) !== ['readdir', 'ptr', ['ptr']]
-			|| ($external['filesystem_scan_close'] ?? null) !== ['closedir', 'i32', ['ptr']]
+			|| ($external['filesystem_scan_open'] ?? null) !== [$services['filesystem_scan_open'][0] ?? 'opendir', 'ptr', ['ptr']]
+			|| ($external['filesystem_scan_next'] ?? null) !== [$services['filesystem_scan_next'][0] ?? 'readdir', 'ptr', ['ptr']]
+			|| ($external['filesystem_scan_close'] ?? null) !== [$services['filesystem_scan_close'][0] ?? 'closedir', 'i32', ['ptr']]
 			|| ($external['filesystem_scan_errno'] ?? null) !== [self::filesystem_errno(), 'ptr', []]
 			|| ($external['find_byte'] ?? null) !== ['memchr', 'ptr', ['ptr', 'i32', 'i64']]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 directory layout');
@@ -787,9 +790,18 @@ final class Llvm2_Target
 	}
 
 	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */
-	public static function filesystem_stage_flags(): int
+	public static function filesystem_stage_flags(): ?int
 	{
 		$facts = self::facts();
+		$services = Sdk_Target::descriptor()['services']['filesystem'];
+		if (($services['stage_separator_flag'] ?? false) === true) {
+			foreach (['filesystem_stage_reserve', 'filesystem_snapshot_close'] as $name) {
+				if (($facts['external'][$name] ?? null) !== $services['external'][$name]) {
+					throw new \RuntimeException('Incompatible SDK reservation operation');
+				}
+			}
+			return null;
+		}
 		if (($facts['external']['filesystem_stage_reserve'] ?? null) !== ['mkostemp', 'i32', ['ptr', 'i32']]
 			|| ($facts['external']['filesystem_unlink'] ?? null) !== ['unlink', 'i32', ['ptr']]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 filesystem reservation facts');
