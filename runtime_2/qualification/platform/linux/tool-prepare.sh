@@ -12,7 +12,8 @@ case ${3:-core} in
 esac
 mkdir "$work"
 cd "$work"
-bash "$lane/../../../platform/linux/tools/package.sh" "${options[@]}" "$work/package" "$source_root"
+strace -f -qq -s 4096 -e trace=execve -e status=successful -o publisher.trace \
+    bash "$lane/../../../platform/linux/tools/package.sh" "${options[@]}" "$work/package" "$source_root"
 mkdir evidence context
 git -C "$source_root" rev-parse HEAD > evidence/publisher.txt
 cp package/{manifest.json,SHA256SUMS,packages.txt} evidence/
@@ -20,6 +21,7 @@ cp package/{manifest.json,SHA256SUMS,packages.txt} evidence/
 tar -xzf package/scpp-*-"${3:-core}".tar.gz
 mv scpp "$work/Relocated tools"
 sdk="$work/Relocated tools"
+python3 -B "$lane/tool-cpu.py" "$sdk" publisher.trace | tee evidence/cpu.txt
 cp "$sdk/host-tools/SHA256SUMS" evidence/tool-checksums.txt
 cmp package/manifest.json "$sdk/host-tools/manifest.json"
 cmp package/packages.txt "$sdk/host-tools/packages.txt"

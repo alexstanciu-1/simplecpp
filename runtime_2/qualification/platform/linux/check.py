@@ -27,11 +27,21 @@ def check_host(environment, arch):
         require("wsl2" in kernel and arch == "x86_64", "Expected an x86-64 WSL2 guest")
     else:
         require("microsoft" not in kernel and "wsl" not in kernel, "WSL requires a separate run")
-    if arch == "x86_64":
-        required = set("cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2".split())
-        flags = re.findall(r"^flags\s*:\s*(.*)$", Path("/proc/cpuinfo").read_text(), re.M)
-        require(flags and all(required <= set(row.split()) for row in flags), "Missing x86-64-v2 flags")
+    check_cpu(arch, Path("/proc/cpuinfo").read_text())
     return release["PRETTY_NAME"]
+
+
+def check_cpu(arch, cpuinfo):
+    if arch == "x86_64":
+        name = "flags"
+        required = set("cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2".split())
+    else:
+        name = "Features"
+        required = {"fp", "asimd"}
+    rows = re.findall(rf"^{name}[ \t]*:[ \t]*(.*)$", cpuinfo, re.M)
+    cores = len(re.findall(r"^processor[ \t]*:", cpuinfo, re.M))
+    require(rows and len(rows) == cores and all(required <= set(row.split()) for row in rows),
+            "Missing " + BASELINES[arch] + " CPU features")
 
 
 def run(*args):
