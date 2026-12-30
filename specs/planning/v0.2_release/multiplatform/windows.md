@@ -161,3 +161,30 @@ calculation returned a parent step and the full drive path for a direct child.
 Catalog publication rejected an absolute drive path at its leading slash
 guard. These observations cover host diagnostics and leave native installed
 SDK qualification open.
+
+### Host path repair
+
+The compiler now checks the host path syntax independently of the selected
+target. The [focused test](../../../../runtime_2/qualification/platform/windows/host_path.php)
+runs with ordinary PHP on either OS. Supply a starter directory to exercise
+disk inventory with a staged compiler. For a Windows replay, use a fresh
+scratch copy containing compiler, tools/api_generator, runtime_2/platform
+and the focused test from the joined branch. Run from that copy.
+
+```powershell
+php compiler/metadata/publish.php "$PWD\compiler\generated" --embedded-target=windows-x86_64
+php compiler/metadata/publish.php "$PWD/compiler/generated" --embedded-target=windows-x86_64
+Copy-Item runtime_2/scpp ./scpp
+php scpp new "hello project"
+php runtime_2/qualification/platform/windows/host_path.php "hello project"
+php compiler/main.php parse php "hello project\main.phs"
+```
+
+For the recorded replay the Runtime 2 entry was copied to the scratch root
+as scpp, beside compiler. PHP 8.5.4 accepted publication, republication,
+parsing and the direct child inventory. Linux PHP passed with a literal
+backslash in the project directory name. Relative artifact paths stayed
+relative. Windows cross-drive, cross-share and cross-server displacement
+were rejected. No UNC network operation ran. Device namespace output
+directories remain outside the compiler publisher. The incompatible
+target facts diagnostic remained at this checkpoint.
