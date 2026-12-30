@@ -35,6 +35,7 @@ final class Embedded_Target
 		$facts = json_decode($base, true, flags: JSON_THROW_ON_ERROR);
 		$facts['triple'] = $binding['triple'];
 		$facts['layout'] = $binding['layout'];
+		if ($binding['format'] === 'coff') $facts['odr_comdat'] = true;
 		if (($binding['data_model'] ?? 'LP64') === 'LLP64') {
 			$facts['native_integers']['long'] = $facts['native_integers']['int'];
 			$facts['fixed_integers']['int64']['native_name'] = 'long long';

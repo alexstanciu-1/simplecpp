@@ -24,9 +24,10 @@ trait Llvm2_Root_Error
 		$copy = $this->owner_copy($key, $ops);
 		$allocate = $this->external('allocate');
 		unset($this->globals['root.error.declaration']);
+		$group = $this->identity_comdat('@root.error.finish');
 		$this->globals['root.error.finish'] = <<<IR
 @root.error.descriptor = private constant %owner_descriptor {ptr @root.error.finish,ptr null,ptr null}
-define linkonce_odr hidden void @root.error.finish(ptr %self, i1 %armed) {
+define linkonce_odr hidden void @root.error.finish(ptr %self, i1 %armed)$group {
   %message = getelementptr $type, ptr %self, i32 0, i32 1
   %file = getelementptr $type, ptr %self, i32 0, i32 2
   call void $ops.drop(ptr %file)
@@ -130,9 +131,10 @@ IR;
 		$this->ownership();
 		unset($this->globals['foreign.error.declaration']);
 		$allocate = $this->external('allocate');
+		$group = $this->identity_comdat('@foreign.error.finish');
 		$this->globals['foreign.error.wrap'] = <<<IR
 @foreign.error.descriptor = private constant %owner_descriptor {ptr @foreign.error.finish,ptr null,ptr null}
-define linkonce_odr hidden void @foreign.error.finish(ptr %self, i1 %armed) {
+define linkonce_odr hidden void @foreign.error.finish(ptr %self, i1 %armed)$group {
   %root = load ptr, ptr %self
   call void @release(ptr %root)
   ret void
