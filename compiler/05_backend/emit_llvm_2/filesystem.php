@@ -374,7 +374,8 @@ IR;
 IR;
 			$valid = '%paths.valid';
 		} elseif ($operation === 'filesystem.mkdir') {
-			$arguments .= ', i32 ' . Llvm2_Target::filesystem_mkdir_mode();
+			$mode_type = Llvm2_Target::filesystem_status()['mode_bytes'] === 2 ? 'i16 zeroext' : 'i32';
+			$arguments .= ", $mode_type " . Llvm2_Target::filesystem_mkdir_mode();
 		}
 		$this->globals[$operation] = <<<IR
 define internal i1 @$operation($parameters) {

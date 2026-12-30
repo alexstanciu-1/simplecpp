@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Linux descriptor copy for the qualified filesystem provider. */
+/** Native descriptor copy for the qualified filesystem provider. */
 trait Llvm2_Filesystem_Copy
 {
 	/** Compare open file identities before truncation and close both descriptors on every exit. */
@@ -22,6 +22,17 @@ trait Llvm2_Filesystem_Copy
 		$write_flags = $facts['open_writeonly'] | $facts['open_nonblocking'] | $facts['open_close_on_exec'];
 		$create_flags = $write_flags | $facts['open_create'];
 		$stat_type = "[{$facts['stat_bytes']} x i8]";
+		$mode_bytes = $facts['mode_bytes'];
+		$device_bytes = $facts['device_bytes'] ?? 8;
+		$source_path_mode = self::filesystem_stat_field('%source.path.mode', '%source.mode.addr', $mode_bytes, 32);
+		$source_mode = self::filesystem_stat_field('%source.mode', '%source.mode.addr', $mode_bytes, 32);
+		$source_dev = self::filesystem_stat_field('%source.dev', '%source.dev.addr', $device_bytes, 64);
+		$destination_path_mode = self::filesystem_stat_field('%destination.path.mode', '%destination.mode.addr', $mode_bytes, 32);
+		$destination_mode = self::filesystem_stat_field('%destination.mode', '%destination.mode.addr', $mode_bytes, 32);
+		$destination_dev = self::filesystem_stat_field('%destination.dev', '%destination.dev.addr', $device_bytes, 64);
+		$change_mode = $mode_bytes === 2
+			? "%permissions.mode = trunc i32 %permissions to i16\n  %changed = call $chmod(i32 %destination, i16 zeroext %permissions.mode)"
+			: "%changed = call $chmod(i32 %destination, i32 %permissions)";
 		$this->filesystem_copy_bytes($facts);
 		$this->globals['filesystem.copy'] = <<<IR
 define internal i1 @filesystem.copy(ptr %source.owner, ptr %destination.owner) {
@@ -41,7 +52,7 @@ inspect.paths:
   %source.exists = icmp eq i32 %source.path.status, 0
   br i1 %source.exists, label %check.source.path, label %failed
 check.source.path:
-  %source.path.mode = load i32, ptr %source.mode.addr, align {$facts['mode_bytes']}
+  $source_path_mode
   %source.path.type = and i32 %source.path.mode, {$facts['type_mask']}
   %source.path.regular = icmp eq i32 %source.path.type, {$facts['regular']}
   br i1 %source.path.regular, label %inspect.destination.path, label %failed
@@ -50,7 +61,7 @@ inspect.destination.path:
   %destination.exists = icmp eq i32 %destination.path.status, 0
   br i1 %destination.exists, label %check.destination.path, label %check.destination.missing
 check.destination.path:
-  %destination.path.mode = load i32, ptr %destination.mode.addr, align {$facts['mode_bytes']}
+  $destination_path_mode
   %destination.path.type = and i32 %destination.path.mode, {$facts['type_mask']}
   %destination.path.regular = icmp eq i32 %destination.path.type, {$facts['regular']}
   br i1 %destination.path.regular, label %open.source, label %failed
@@ -68,7 +79,7 @@ inspect.source:
   %source.stat.ok = icmp eq i32 %source.status, 0
   br i1 %source.stat.ok, label %check.source, label %close.source
 check.source:
-  %source.mode = load i32, ptr %source.mode.addr, align {$facts['mode_bytes']}
+  $source_mode
   %source.type = and i32 %source.mode, {$facts['type_mask']}
   %source.regular = icmp eq i32 %source.type, {$facts['regular']}
   br i1 %source.regular, label %open.destination, label %close.source
@@ -83,15 +94,15 @@ inspect.destination:
   %destination.stat.ok = icmp eq i32 %destination.status, 0
   br i1 %destination.stat.ok, label %check.destination, label %close.destination
 check.destination:
-  %destination.mode = load i32, ptr %destination.mode.addr, align {$facts['mode_bytes']}
+  $destination_mode
   %destination.type = and i32 %destination.mode, {$facts['type_mask']}
   %destination.regular = icmp eq i32 %destination.type, {$facts['regular']}
   %source.dev.addr = getelementptr inbounds i8, ptr %source.info, i64 {$facts['device_offset']}
   %destination.dev.addr = getelementptr inbounds i8, ptr %destination.info, i64 {$facts['device_offset']}
   %source.ino.addr = getelementptr inbounds i8, ptr %source.info, i64 {$facts['inode_offset']}
   %destination.ino.addr = getelementptr inbounds i8, ptr %destination.info, i64 {$facts['inode_offset']}
-  %source.dev = load i64, ptr %source.dev.addr, align {$facts['identity_alignment']}
-  %destination.dev = load i64, ptr %destination.dev.addr, align {$facts['identity_alignment']}
+  $source_dev
+  $destination_dev
   %source.ino = load i64, ptr %source.ino.addr, align {$facts['identity_alignment']}
   %destination.ino = load i64, ptr %destination.ino.addr, align {$facts['identity_alignment']}
   %different.dev = icmp ne i64 %source.dev, %destination.dev
@@ -102,7 +113,7 @@ check.destination:
 check.permissions:
   br i1 %destination.exists, label %permissions.set, label %resize
 permissions.set:
-  %changed = call $chmod(i32 %destination, i32 %permissions)
+  $change_mode
   %permissions.ok = icmp eq i32 %changed, 0
   br i1 %permissions.ok, label %resize, label %close.destination
 resize:
