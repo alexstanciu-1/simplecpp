@@ -32,5 +32,6 @@
   "workers": {
     "mutex_bytes": 40,
     "spin_hint": "x86-pause"
-  }
+  },
+  "library_target": "Linux-x86_64-lp64-tagged-v1"
 }

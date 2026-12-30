@@ -302,7 +302,7 @@ final class Library_Build
 		if ($session->runtime_2) require_once __DIR__ . '/../05_backend/emit_llvm_2/renderer.php';
 		elseif ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
-		library_package::check_target($this->facts);
+		library_package::check_target($this->facts, $session->runtime_2);
 		$root = self::directory($output);
 		$dir = self::directory($work . '/library-' . ($this->llvm ? 'llvm' : 'cpp'));
 		if ($root === $session->entry->root || is_file("$root/module.json") &&

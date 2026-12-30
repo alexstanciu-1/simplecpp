@@ -22,7 +22,7 @@ final class Sdk_Target
 		$host = $row['host'] ?? null;
 		$object = $row['object'] ?? null;
 		if (($row['revision'] ?? null) !== 1 || !self::identifier($row['id'] ?? null)
-			|| !self::identifier($row['cpu'] ?? null)
+			|| !self::identifier($row['cpu'] ?? null) || !self::identifier($row['library_target'] ?? null)
 			|| !self::identifier($row['display'] ?? null) || !self::identifier($row['triple'] ?? null)
 			|| !self::identifier($host['family'] ?? null) || !is_array($host['machines'] ?? null)
 			|| !array_is_list($host['machines']) || !$host['machines'] || !array_all($host['machines'], self::identifier(...))
@@ -86,6 +86,23 @@ final class Sdk_Target
 			if (($facts[$operation] ?? null) !== $fields) throw new \RuntimeException("Incompatible SDK facts for $operation");
 		}
 		return $row;
+	}
+
+	/** Validate SDK-owned adapter inputs before including their digests in the link plan.
+	 * @return list<string>
+	 */
+	public static function adapters(): array
+	{
+		$paths = [];
+		foreach (Llvm2_Target::facts()['adapter_objects'] ?? [] as $name => $digest) {
+			$path = __DIR__ . '/' . $name;
+			if (!preg_match('/^[a-z0-9_]+\.(obj|o)$/D', $name) || !is_file($path) || is_link($path)
+				|| hash_file('sha256', $path) !== $digest || !Llvm_Store::binary($path, true)) {
+				throw new \RuntimeException('Incompatible SDK adapter object');
+			}
+			$paths[] = $path;
+		}
+		return $paths;
 	}
 
 	/** A cross toolchain may build a product even when this host cannot execute it. */

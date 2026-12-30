@@ -40,5 +40,6 @@
   "workers": {
     "mutex_bytes": 48,
     "spin_hint": "arm-yield"
-  }
+  },
+  "library_target": "Linux-aarch64-lp64-tagged-v1"
 }

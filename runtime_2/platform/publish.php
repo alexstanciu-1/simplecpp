@@ -9,6 +9,7 @@ $metadata = $argv[1] . '/compiler/metadata';
 require_once "$metadata/sdk_target.php";
 $profile = match ($argv[2]) {
     'linux-x86_64' => "$metadata/linux-x86_64.sdk.json",
+    'windows-x86_64' => __DIR__ . '/windows/x86_64.sdk.json',
     'macos-arm64' => __DIR__ . '/apple/arm64.sdk.json',
     'linux-arm64' => __DIR__ . '/linux/arm64.sdk.json',
     default => throw new RuntimeException('Unknown desktop SDK target'),
@@ -32,6 +33,20 @@ if ($descriptor['object']['format'] !== 'elf') {
     $facts['external'] = array_intersect_key($source['external'], array_flip([
         'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
     ]));
+    if ($descriptor['object']['format'] === 'coff') {
+        $facts['native_integers']['long'] = $facts['native_integers']['int'];
+        $facts['fixed_integers']['int64']['native_name'] = 'long long';
+        $facts['fixed_integers']['uint64']['native_name'] = 'unsigned long long';
+        $facts['odr_comdat'] = true;
+        $facts['external']['write'][0] = 'scpp_windows_write';
+        $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
+        $adapter = "$metadata/output.obj";
+        $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
+            '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
+            __DIR__ . '/windows/output.c', '-o', $adapter], [['null'], STDOUT, STDERR], $pipes);
+        if (!$process || proc_close($process) !== 0) throw new RuntimeException('Cannot publish the Windows output adapter');
+        $facts['adapter_objects'] = ['output.obj' => hash_file('sha256', $adapter)];
+    }
     $bytes = json_encode($facts, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
     if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage native facts');
     Sdk_Target::bytes();

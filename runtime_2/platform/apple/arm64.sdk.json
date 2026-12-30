@@ -2,10 +2,19 @@
   "revision": 1,
   "id": "macos-arm64",
   "display": "arm64-macos",
-  "host": {"family": "Darwin", "machines": ["arm64"]},
+  "host": {
+    "family": "Darwin",
+    "machines": [
+      "arm64"
+    ]
+  },
   "triple": "arm64-apple-macosx15.0.0",
   "layout": "e-m:o-i64:64-i128:128-n32:64-S128",
-  "object": {"format": "macho", "machine": 16777228},
+  "object": {
+    "format": "macho",
+    "machine": 16777228
+  },
   "cpu": "apple-m1",
-  "services": {}
+  "services": {},
+  "library_target": "Darwin-arm64-lp64-tagged-v1"
 }

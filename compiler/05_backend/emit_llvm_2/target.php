@@ -178,8 +178,7 @@ final class Llvm2_Target
 	public static function io_stream_diagnostics(): array
 	{
 		$facts = self::facts();
-		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
-			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
+		$codes = self::stream_codes();
 		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
 			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
 			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
@@ -188,6 +187,13 @@ final class Llvm2_Target
 			throw new \RuntimeException('Incompatible Runtime 2 file stream ABI');
 		}
 		return $codes;
+	}
+
+	/** Reserve diagnostic codes independently of native stream availability. @return array<string,int> */
+	private static function stream_codes(): array
+	{
+		return ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
+			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
 	}
 
 	/** Keep PHP regex validation diagnostics outside the base target ABI.
@@ -272,7 +278,7 @@ final class Llvm2_Target
 		if (inline_box_type_definition::has_private_packed_history()) {
 			$codes += ['boxed_container_family_conversion'=>313, 'boxed_expected_integer'=>314];
 		}
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics()
+		$other = self::facts()['diagnostics'] + self::stream_codes()
 			+ self::io_stdio_output_diagnostic() + self::regex_preg_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting boxed JSON diagnostics');
@@ -287,7 +293,7 @@ final class Llvm2_Target
 	public static function io_unix_diagnostics(): array
 	{
 		$codes = ['Invalid Unix stream timeout'=>296, 'Cannot set Unix stream timeout'=>297, 'Cannot write service message'=>298];
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+		$other = self::facts()['diagnostics'] + self::stream_codes() + self::io_stdio_output_diagnostic()
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting Unix stream diagnostics');
@@ -303,7 +309,7 @@ final class Llvm2_Target
 	{
 		$codes = [];
 		foreach (Runtime_Requirements::MYSQLI_CURSOR_CHECKS as [$message, $code]) $codes[$message] = $code;
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+		$other = self::facts()['diagnostics'] + self::stream_codes() + self::io_stdio_output_diagnostic()
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics() + self::io_unix_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting mysqli cursor diagnostics');

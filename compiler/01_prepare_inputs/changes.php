@@ -94,7 +94,7 @@ final class Project_Changes
 	 */
 	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions /** list<string> */ = []): project_input_snapshot
 	{
-		if ($session->type_availability->interface_digest !== null) library_package::check_target($facts);
+		if ($session->type_availability->interface_digest !== null) library_package::check_target($facts, $session->runtime_2);
 		clearstatcache();
 		$files = [];
 		$modules = [];

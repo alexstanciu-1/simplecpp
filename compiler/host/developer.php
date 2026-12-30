@@ -115,7 +115,7 @@ HELP;
 		require_once dirname(__DIR__) . '/boot.php';
 		require_once __DIR__ . '/native_build.php';
 		$clang = Native_Build::executable('clang');
-		$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(), '-dumpmachine'], getcwd());
+		$probe = Native_Build::execute([$clang, '--target=' . $target['triple'], ...Sdk_Target::driver_flags(), '-dumpmachine'], getcwd());
 		if ($probe->exit_code !== 0 || trim($probe->stdout) !== $target['triple']) {
 			throw new \RuntimeException('Clang target does not match the SDK');
 		}
@@ -223,7 +223,10 @@ HELP;
 			$work = "$root/.scpp/$profile/compiler";
 			if (is_link("$root/.scpp") || is_link(dirname($work)) || is_link($work) || is_link("$work/.scpp-owned") || !is_file("$work/.scpp-owned")) continue;
 			$path = "$root/build/$profile/" . basename($root);
-			if (!is_link("$root/build") && !is_link(dirname($path)) && is_link($path)) {
+			if (DIRECTORY_SEPARATOR === '\\') {
+				require_once __DIR__ . '/windows_publication.php';
+				if (!is_link("$root/build") && !is_link(dirname($path))) Windows_Publication::clean($work, $path);
+			} elseif (!is_link("$root/build") && !is_link(dirname($path)) && is_link($path)) {
 				$target = "../../.scpp/$profile/compiler/native";
 				if (in_array(readlink($path), [$target, "$target/program"], true) && !@unlink($path)) {
 					throw new \RuntimeException("Cannot remove $path");
@@ -296,6 +299,10 @@ HELP;
 		self::directory("$root/build");
 		self::directory($dir);
 		$path = $dir . '/' . basename($root);
+		if (DIRECTORY_SEPARATOR === '\\') {
+			require_once __DIR__ . '/windows_publication.php';
+			return Windows_Publication::product($work, $path, $result['native']['executable'] ?? null);
+		}
 		$target = "../../.scpp/$profile/compiler/native" . (isset($result['native']) ? '/program' : '');
 		if (is_link($path) && readlink($path) === $target) return $path;
 		if (!@symlink($target, $path) && !(is_link($path) && readlink($path) === $target)) throw new \RuntimeException("Cannot publish $path. Check for an existing file.");

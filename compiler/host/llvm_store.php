@@ -28,7 +28,12 @@ final class Llvm_Store
 		if (is_link('program') ? readlink('program') !== 'llvm-current/program' : file_exists('program')) {
 			throw new \RuntimeException('Use a dedicated native directory for LLVM builds');
 		}
-		$this->current = is_link('llvm-current') ? readlink('llvm-current') : null;
+		if (DIRECTORY_SEPARATOR === '\\') {
+			require_once __DIR__ . '/windows_publication.php';
+			$this->current = Windows_Publication::current();
+		} else {
+			$this->current = is_link('llvm-current') ? readlink('llvm-current') : null;
+		}
 		if ($this->current === null && file_exists('llvm-current')) throw new \RuntimeException('Invalid native generation pointer');
 		$this->record = self::generation($this->current);
 		// Validate both roots before allowing a new publication to supersede either one.
@@ -88,9 +93,10 @@ final class Llvm_Store
 		if ($this->independent && (($this->record['objects'] ?? []) != $this->objects)) {
 			return false;
 		}
-		return ($this->record['link'] ?? null) === $key && is_file('llvm-current/program')
-			&& is_executable('llvm-current/program') && !is_link('llvm-current/program')
-			&& llvm_toolchain::digest('llvm-current/program') === $this->record['digest'];
+		if ($this->current === null) return false;
+		$exe = $this->current . '/' . self::product_name();
+		return ($this->record['link'] ?? null) === $key && is_file($exe) && is_executable($exe) && !is_link($exe)
+			&& llvm_toolchain::digest($exe) === $this->record['digest'];
 	}
 
 	/** The only switch visible to readers is the final same-directory rename of the current pointer.
@@ -98,19 +104,23 @@ final class Llvm_Store
 	 */
 	public function publish(string $generation, string $key, array $inputs): void
 	{
-		$exe = $generation . '/program';
+		$exe = $generation . '/' . self::product_name();
 		if (!self::binary($exe, false) || !is_executable($exe)) throw new \RuntimeException('Linker produced no executable');
 		$record = ['previous' => $this->current, 'link' => $key, 'plan' => $inputs,
 			'objects' => $this->objects, 'digest' => llvm_toolchain::digest($exe)];
 		Cpp_Publication::write($generation . '/build.json', json_encode($record, \JSON_THROW_ON_ERROR));
-		$this->expose();
-		$next = 'llvm-next-' . bin2hex(random_bytes(12));
-		if (!symlink($generation, $next)) throw new \RuntimeException('Cannot stage native generation');
-		try {
-			Cpp_Publication::replace($next, 'llvm-current');
-		}
-		finally {
-			if (is_link($next)) unlink($next);
+		if (DIRECTORY_SEPARATOR === '\\') {
+			Windows_Publication::activate($generation);
+		} else {
+			$this->expose();
+			$next = 'llvm-next-' . bin2hex(random_bytes(12));
+			if (!symlink($generation, $next)) throw new \RuntimeException('Cannot stage native generation');
+			try {
+				Cpp_Publication::replace($next, 'llvm-current');
+			}
+			finally {
+				if (is_link($next)) unlink($next);
+			}
 		}
 		$this->current = $generation;
 		$this->record = $record;
@@ -119,6 +129,7 @@ final class Llvm_Store
 	/** Restore a removed public alias without touching the binary. */
 	public function expose(): void
 	{
+		if (DIRECTORY_SEPARATOR === '\\') return;
 		if (!is_link('program') && !symlink('llvm-current/program', 'program')) throw new \RuntimeException('Cannot expose executable');
 	}
 
@@ -147,7 +158,7 @@ final class Llvm_Store
 		}
 		foreach (glob('llvm-generations/*') as $path) {
 			if ($path === $this->current || $path === $previous || is_link($path) || !self::owned($path)) continue;
-			foreach (['program', 'build.json'] as $file) {
+			foreach (['program', 'program.exe', 'program.pdb', 'build.json'] as $file) {
 				if (is_file("$path/$file") || is_link("$path/$file")) unlink("$path/$file");
 			}
 			@rmdir($path);
@@ -155,6 +166,11 @@ final class Llvm_Store
 	}
 
 	/** STATIC METHODS */
+	public static function product_name(): string
+	{
+		return DIRECTORY_SEPARATOR === '\\' ? 'program.exe' : 'program';
+	}
+
 	/** The coordinator closes this handle even if an exception trace retains the store. */
 	public static function acquire(): mixed /** file_lock_handle */
 	{

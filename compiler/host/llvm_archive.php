@@ -36,9 +36,12 @@ final class Llvm_Archive
 	private static function archive(array $objects /** array<string,string> */,
 		native_toolchain_configuration $config, llvm_toolchain $tools): bool
 	{
+		$windows = DIRECTORY_SEPARATOR === '\\';
+		if ($windows) require_once __DIR__ . '/windows_publication.php';
+		$quote = $windows ? Windows_Publication::ninja_command(...) : Native_Build::shell(...);
 		$lines = [];
 		if ($tools->threaded === null) {
-			$command = Native_Build::shell([$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir']);
+			$command = $quote([$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir']);
 			$lines = ['rule ir', '  command = ' . $command . ' -c $in -o $out'];
 		}
 		$keys = [];
@@ -89,7 +92,8 @@ final class Llvm_Archive
 			}
 		}
 		$lines[] = 'rule archive';
-		$lines[] = '  command = rm -f $out.tmp && ' . Native_Build::shell([$ar]) . ' rcs $out.tmp $in && mv $out.tmp $out';
+		$lines[] = $windows ? '  command = ' . $quote([$ar]) . ' rcs $out $in'
+			: '  command = rm -f $out.tmp && ' . $quote([$ar]) . ' rcs $out.tmp $in && mv $out.tmp $out';
 		$lines[] = 'build provider.a: archive ' . implode(' ', array_keys($objects));
 		Cpp_Publication::write('build.ninja', implode("\n", $lines) . "\n");
 		$result = Native_Build::execute([$config->ninja, '-j', (string)$config->jobs, 'provider.a'], getcwd());
