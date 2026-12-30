@@ -25,3 +25,30 @@ for name in '@rpath/libsupport.1.dylib' '/opt/homebrew/lib/libexample.3.dylib'; 
     "$linker" -arch arm64 -platform_version macos 15.0 15.0 -dylib -install_name "$name" arm64.o -o "${name##*/}"
 done
 php "$root/runtime_2/qualification/platform/companions/packaged.php" "$root"
+
+# A Wide SDK also supports platform-only clients without loading a UI object.
+cat > observation.c <<'C'
+#include <stdint.h>
+#define SCPP_WITH_WEBVIEW 1
+#include "desktop.h"
+C
+cat > view.c <<'C'
+#include <stdint.h>
+int64_t scpp_webview_host_attached(void) { return 1; }
+void attach_view(void) {}
+C
+for name in observation view; do
+    "$clang" --target=arm64-apple-macosx15.0 -ffreestanding -O2 -Wall -Wextra -Werror \
+        -I "$root/runtime_2/platform" -c "$name.c" -o "$name.o"
+    llvm-ar-18 rcs "$name.a" "$name.o"
+done
+for mode in standalone attached; do
+    extra=()
+    if [[ $mode == attached ]]; then extra=(-u _attach_view view.a); fi
+    "$linker" -arch arm64 -platform_version macos 15.0 15.0 -e _scpp_platform_webview \
+        observation.a "${extra[@]}" -o "$mode"
+    llvm-nm-18 -m "$mode" | grep '_scpp_webview_host_attached' > "$mode.binding"
+done
+grep -F 'weak external' standalone.binding
+if grep -F 'weak external' attached.binding; then exit 1; fi
+grep -F 'external _scpp_webview_host_attached' attached.binding
