@@ -72,3 +72,41 @@ jobs:
             ${{ runner.temp }}/device/device.json
             ${{ runner.temp }}/ios-smoke/reports/*.json
             ${{ runner.temp }}/ios-smoke/*.log
+
+  staged-sdk:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: apple
+          sparse-checkout: runtime_2/qualification/platform/apple
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: joined
+          ref: 172139d2621e7db6e8969755e6dd415ac616c94f
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Stage the joined SDK and execute both starter profiles
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$(brew --prefix coreutils)/libexec/gnubin/realpath" ]]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install coreutils
+          fi
+          bash apple/runtime_2/qualification/platform/apple/sdk.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/stage" \
+            2>&1 | tee "$RUNNER_TEMP/stage.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-staged-sdk
+          path: |
+            ${{ runner.temp }}/stage.log
+            ${{ runner.temp }}/stage/*.txt
