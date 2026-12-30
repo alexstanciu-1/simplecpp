@@ -26,3 +26,19 @@ Leave v0.2/develop-php untouched until the user reviews MP-08.
 MP-01 is open. The local Windows host reports Windows 11 Pro build 26300.
 The WSL2 guest is Ubuntu 24.04 x86-64. Prior mobile smoke results predate the
 new deployment matrix. Repeat them with the updated targets.
+
+## First native archive checkpoint
+
+The private fixture uses a restricted set of services. Its catalog still
+inherits unrelated Linux facts and must stay isolated from application SDK
+selection. The upcoming service catalogs must qualify each imported operation.
+The following results come from different pins and require replay on the
+joined revision.
+
+| Evidence | Result |
+| --- | --- |
+| [Linux e07f4dd with publisher 8813353](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741998009) | Native Ubuntu 24.04 x86-64 and ARM64 published and executed the authored archive. |
+| Windows 11 build 26300, publisher 55ec572 and fixture 14dd51c | Native Clang and LLD 22.1.3 ran five exact responses. The initial c30b598 link failed on duplicate builtin.finish. Explicit COMDAT preserved its cross-unit identity. The Linux x86-64 control archive remained byte-identical. |
+| [Android d1353ea](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741504099) | Both x86-64 emulator jobs passed WebView transitions. ARM64 API 33 JNI host linked. Device execution remains untested. |
+| [Apple a084b48](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741066447) | Native C probes linked. The Simulator launch timed out after installation. Keep execution open pending a successful rerun. |
+| WSL2, publisher 1630a3e and verifier 2911d28 | All six members in each iOS archive matched the platform and deployment version. Both swapped device and Simulator archives were rejected. |
