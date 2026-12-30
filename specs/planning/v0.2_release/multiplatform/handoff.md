@@ -214,3 +214,28 @@ on a240f92 verified PCRE2 10.49 input hashes, notice and static archive
 publication, and the callback client. The new Darwin realpath symbol
 passed Core. The Mach-O link input fixture can run independently on WSL
 with `bash runtime_2/qualification/platform/companions/check.sh`.
+
+## Desktop Wide checkpoint
+
+WSL2 Ubuntu 24.04.3 on kernel 6.6.87.2 ran all ten Core fixture outcomes
+in Debug and Release at 8a3d7ea. At 1fc8e1b3, a fresh ordinary install
+with --boxed-sdk --wide --cooperative-async --threaded-workers passed
+doctor, then wide_selection/check.py matched both original and boxed
+consumers in both modes. This used PHP 8.5.7, /usr/bin/clang and the
+isolated Ubuntu dependency overlay. A bare WSL host lacked GTK, WebKit
+and FastCGI development packages.
+
+Windows 11 build 26300 passed the installed I/O replay at 0eb0fc30,
+including binary streams, pointer-width local sockets and cleanup in both
+modes. The four memory usage helpers were independently activated by the
+qualification fixture. The complete process module still needs child,
+channel and shell coverage. The [Windows record](windows.md) covers the
+separate installed numeric and calendar replay at 1fc8e1b3.
+
+The [macOS inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755222110)
+at dd96efd failed overall. Numeric, JSON, calendar, regex, I/O, RSS, shell,
+curl transfer, offline Connector/C and FastCGI passed focused checks.
+Managed child delivery failed and the revision predated the desktop
+bindings. A successful combined profile is still required. The [Linux
+package record](linux.md) distinguishes offline SDK inputs from host
+runtime libraries and lists the separate target management checks.
