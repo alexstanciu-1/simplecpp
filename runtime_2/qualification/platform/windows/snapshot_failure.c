@@ -39,6 +39,9 @@ int main(void)
     int flags = _O_NOINHERIT | FILE_FLAG_OPEN_REPARSE_POINT;
     fault = 1;
     if (scpp_windows_snapshot_open("snapshot.c", flags) != -1 || errno != ELOOP) return 2;
+    if (scpp_windows_lock_open("snapshot.c", flags | _O_CREAT, 438) != -1 || errno != ELOOP) return 6;
+    // A following try-open proceeds to the injected descriptor transfer failure.
+    if (scpp_windows_lock_open("snapshot.c", _O_NOINHERIT, 438) != -1 || errno != EMFILE) return 7;
     fault = 2;
     file_observation old = {1, 0, 45, 99, 123, 456}, out = old;
     if (!scpp_windows_snapshot_lstat("snapshot.c", &out) || errno != EOVERFLOW || memcmp(&old, &out, sizeof old)) return 3;

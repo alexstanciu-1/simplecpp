@@ -666,3 +666,32 @@ counts. The [failure fixture](../../../../runtime_2/qualification/platform/windo
 injected a symbolic-link tag, an unrepresentable identifier and rejected
 descriptor transfer. All preserved ownership. The host denied creation
 of actual symbolic links, so live link rejection remains unverified.
+
+## Windows lock host
+
+The [descriptor adapter](../../../../runtime_2/platform/windows/snapshot.c)
+also exposes `scpp_windows_lock_open` as i32(ptr,i32,i32) and
+`scpp_windows_lock_apply` as i32(i32,i32). GetCurrentProcessId supplies
+i32 process identity. Open combines non-inheritance (128), no-follow
+(2097152), read-write (2) and create (256) as requested by the authored
+owner. The mode argument is 438 for compatibility. Windows uses the
+parent directory's inherited security descriptor. Blocking shared
+acquisition can create a file and still returns a read-only handle.
+
+LockFileEx coordinates one byte at offset 0x7fffffff00000000.
+Participating processes must use the same convention. Ordinary data
+access remains independent of the reserved byte. Only a nonblocking
+ERROR_LOCK_VIOLATION maps to errno 11. Unlock errors preserve ownership.
+The authored token owns aliasing, transfer and final closure.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/lock_check.c)
+passed on Windows 11 build 26300 with native and WSL-built snapshot.o.
+Two shared holders through hard-link aliases excluded a writer. Under
+the exclusive lock a separate handle could still read the binary data.
+A child process observed contention, blocked and acquired after release.
+Repeated acquisition and release kept the handle count stable. An
+[injected unlock error](../../../../runtime_2/qualification/platform/windows/lock_failure.c)
+left the lock held until retry. Injected symbolic-link metadata rejected
+waiting opens and allowed try-open to advance to descriptor transfer.
+Actual symbolic links remain unverified. Host qualification excludes the
+shared authored transfer and exception paths.

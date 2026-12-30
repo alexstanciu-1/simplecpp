@@ -99,7 +99,7 @@ try {
     Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld stage_collision.c -o collision.exe
     Invoke-Checked .\collision.exe
     Copy-Item -LiteralPath (Join-Path $windows 'snapshot.c') -Destination $root
-    foreach ($file in 'snapshot_check.c', 'snapshot_failure.c') {
+    foreach ($file in 'snapshot_check.c', 'snapshot_failure.c', 'lock_check.c', 'lock_failure.c') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
     }
     Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c snapshot.c -o snapshot.o
@@ -111,9 +111,13 @@ try {
     foreach ($object in $snapshots) {
         Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld snapshot_check.c $object -o snapshot.exe
         Invoke-Checked .\snapshot.exe
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld lock_check.c $object -o lock-check.exe
+        Invoke-Checked .\lock-check.exe
     }
     Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld snapshot_failure.c -o fail-transfer.exe
     Invoke-Checked .\fail-transfer.exe
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld lock_failure.c -o fail-unlock.exe
+    Invoke-Checked .\fail-unlock.exe
     $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
     Copy-Item -LiteralPath $provider -Destination $root
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'output_check.c') -Destination $root
