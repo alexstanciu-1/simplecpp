@@ -42,11 +42,15 @@ sha256sum scpp-linux-arm64-target-wide.tar.gz > wide.sha256
 sha256sum --check wide.sha256
 mkdir transfer
 tar -xzf scpp-linux-arm64-target-wide.tar.gz -C transfer
+# Drop a single service from the receipt without altering the intact files or archive.
+cp -al transfer/wide incomplete
+jq 'del(.application_libraries["libcurl.so.4"])' transfer/wide/target.json > incomplete-receipt
+mv incomplete-receipt incomplete/target.json
 docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
     --user "$(id -u):$(id -g)" --tmpfs /tmp:exec,mode=1777 \
     --mount "type=bind,src=$work/scpp,dst=/opt/SDK trial,readonly" \
     --mount "type=bind,src=$work/scpp/targets,dst=/opt/SDK trial/targets" \
-    -v "$work/linux-arm64:/core:ro" -v "$work/transfer/wide:/wide:ro" -v "$work/products:/products" \
+    -v "$work/incomplete:/incomplete:ro" -v "$work/linux-arm64:/core:ro" -v "$work/transfer/wide:/wide:ro" -v "$work/products:/products" \
     -v "$lane/target-wide:/project:ro" -v "$lane/target-wide-consume.sh:/consume.sh:ro" \
     --entrypoint /bin/bash scpp-consumer /consume.sh
 docker build --platform linux/arm64 -t scpp-arm64-runtime -f "$lane/target-wide-runtime.Dockerfile" "$lane"

@@ -17,10 +17,16 @@ sha256sum "$core" > core.sha256
 # A native Core SDK and a foreign Core SDK must both refuse the Wide-only request.
 if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
 if "${scpp[@]}" build service_app "$target" > core-error 2>&1; then exit 1; fi
-cat native-error core-error
+grep -Fx 'Unknown submodule: runtime::regex' native-error
+cmp native-error core-error
+cp "$sdk/targets/selection.json" installed
+if "${manager[@]}" add /incomplete > incomplete-error 2>&1; then exit 1; fi
+grep -F 'Unexpected ARM64 companion library set' incomplete-error
+cmp installed "$sdk/targets/selection.json"
 "${manager[@]}" add /wide
 "${scpp[@]}" doctor "$target"
 if "${scpp[@]}" build service_app > native-error 2>&1; then exit 1; fi
+grep -Fx 'Unknown submodule: runtime::regex' native-error
 for mode in debug release; do
     flags=()
     if [[ $mode == release ]]; then flags+=(--release); fi

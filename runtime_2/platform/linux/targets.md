@@ -36,8 +36,7 @@ before removal to discard them. Readers share a directory lock during foreign
 compilation. Updates and removal take the exclusive lock and replace the
 selection file atomically.
 
-The selector uses
-the native installation. Arguments after `--` belong to the application.
+The selector uses the native installation. Arguments after `--` belong to the application.
 Native builds retain `build/debug` and `build/release`. Foreign products and
 caches use `debug-linux-arm64` or `release-linux-arm64` under `build/` and
 `.scpp/`. Use `scpp clean demo --target=linux-arm64` to remove only that
@@ -46,9 +45,44 @@ target's managed outputs. Foreign `run` and `test` are refused.
 The private sysroot supplies the ARM64 startup objects, C runtime link inputs,
 system loader and GCC support files needed for generated LLVM IR. It includes
 no development headers. The produced ELF uses the target machine's loader
-and libc. Wide cross builds remain outside this package.
+and libc.
 
 The target workflow publishes no binary artifacts. A native x86-64 runner
-records the Debug and Release application digests. The native ARM64 runner
+records the Core Debug and Release application digests. The native ARM64 runner
 rebuilds the same applications with an emulated x86-64 package host. Only
 after their checksums match does it run both applications outside emulation.
+
+## Private Wide target
+
+Publish Wide on a native ARM64 machine with the dependencies in the
+[host tools workflow](../../../.github/workflows/mp-linux-tools.yml). Use the
+same source revision as the x86-64 host package and the unpacked ARM64 Core
+target. On that ARM64 producer, run the following from the source checkout.
+
+```sh
+bash runtime_2/platform/linux/tools/package.sh --wide /tmp/arm-native
+(cd /tmp/arm-native && sha256sum --check SHA256SUMS && tar -xzf scpp-linux-arm64-wide.tar.gz)
+python3 -B runtime_2/platform/linux/tools/wide_target.py /tmp/linux-dual/linux-arm64 /tmp/arm-native/scpp /tmp/wide
+```
+
+The target combines the native ARM64 compiler catalog, runtime archives and
+notices with the Core cross sysroot. Ten versioned link inputs come from
+the ARM64 producer's Ubuntu libraries for curl, MariaDB, FastCGI, GTK,
+WebKit, JavaScriptCore, GLib, GIO, GObject and JSON-GLib. The producer
+verifies the ELF machine, observed SHA-256 and dpkg records. The Core
+sysroot supplies libm. The target receipt records each package version, file
+hash and copyright notice. Generated applications resolve the shared
+libraries they use on the target machine. The sysroot supplies link inputs
+only. Redistribution and corresponding source review remain open.
+
+Install a trusted, unpacked Wide target with
+`./scpp/host-tools/manage-target add /tmp/wide` on the x86-64 Core host.
+Use `./scpp/host-tools/manage-target rollback` to reselect a previously
+installed ARM64 Core generation. The native host profile remains Core.
+
+The [qualification workflow](../../../.github/workflows/mp-linux-target.yml)
+runs the Wide installation and cross build under x86-64 emulation on an
+ARM64 runner. It compares both products with native ARM64 builds and runs
+the cross products in an offline ARM64 image with the curl runtime. The
+fixture exercises PCRE2 replacement, JSON and curl handles. It does not
+exercise the desktop modules or a native x86-64 Wide target installation.
