@@ -48,6 +48,7 @@ jobs:
           php -n -v
           ninja --version
           Get-Command clang, lld-link, llvm-ar, llvm-readobj, ninja, python | Select-Object Name, Source
+          Copy-Item lane/runtime_2/qualification/platform/windows/probe.ps1 joined/runtime_2/qualification/platform/windows/probe.ps1 -Force
           $log = & ./joined/runtime_2/qualification/platform/windows/probe.ps1 | Tee-Object -FilePath "$env:RUNNER_TEMP/native.txt"
           $log
           if (($log -match 'SKIP') -or !($log -match 'PASS file, directory and dangling symbolic links')) {

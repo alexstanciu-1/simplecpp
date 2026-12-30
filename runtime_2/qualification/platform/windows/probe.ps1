@@ -28,7 +28,7 @@ try {
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
     Invoke-Checked clang --version
     Invoke-Checked lld-link --version
-    $flags = @('--target=x86_64-pc-windows-msvc', '-march=x86-64-v2', '-O2', '-Werror')
+    $flags = @('--target=x86_64-pc-windows-msvc19.33.0', '-march=x86-64-v2', '-O2', '-Werror')
     Invoke-Checked clang @flags -S -emit-llvm provider.c -o provider.ll
     $ir = Get-Content provider.ll
     $ir | Select-String '^target |"target-cpu"'
