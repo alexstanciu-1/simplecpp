@@ -42,3 +42,8 @@ windows11-x86_64	native	WebView2	HTML, folder, isolated website, evaluation and 
 windows11-x86_64	native	platform_info version	10.0.26300, changed inputs rejected and restored, Core NotInSdk in both profiles	3934d415 Windows host
 wsl2-x86_64	native	platform_info version	live 6.6.87.2-microsoft-standard-WSL2 in both modes	3934d415 WSL2
 macos-arm64	native	SystemException	typed lock error and rollback, both modes	41510cc3 CI 52764836325, separate platform-only link failure
+windows11-x86_64	native	Core and Wide installer	Debug and Release installed clients, relocation, altered receipts and notices, wrong provider and existing destination	4c908687 Windows build 26300
+macos-arm64	native	standalone platform observer and Wide	staged SDK passed after optional observer link repair	bc91052e CI 52766335244
+linux-x86_64	linux-arm64	cross build and run	native execution passed after embedded publisher repair	d8870916 CI 52766530492
+linux-x86_64	native	Core and Wide	installed replays passed	d8870916 CI 52766530472 and 52766530459
+linux-arm64	native	Core and Wide	installed replays passed	d8870916 CI 52766530472 and 52766530459

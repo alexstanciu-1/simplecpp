@@ -398,3 +398,17 @@ locale probe arguments. Follow [native Linux](https://github.com/alexstanciu-1/s
 [Linux Wide](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530459),
 [Linux cross](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530492)
 and [Apple](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530482).
+
+## Joined installer and native replay
+
+The three d8870916 Linux runs above passed. The [native Apple staged SDK](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766335244)
+passed at bc91052e with the optional observer fallback. That job skipped
+the embedded fixture. Track iPhone and the separate relocated tools job
+independently.
+
+The 4c908687 Windows installer passed on Windows 11 build 26300 for
+Core and Wide. The Wide replay used companion manifest SHA-256
+`c810e76c6fd61db4c0c48e69c0b617b8062d580c57f5e830b1d208c784d300bd`.
+The original and boxed installed clients passed in Debug and Release.
+Changed receipts and notices, an incompatible provider and an existing
+destination were refused. The standalone host tools pack has a separate gate.
