@@ -627,3 +627,20 @@ separate clean-host and redistribution reviews open. The
 [Linux Android replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52776992828)
 passed all three emulator jobs. These are development results on distinct
 revisions. MP-08 still needs a frozen candidate.
+
+## File stamp and ownership replay
+
+At 2c62cdd2 a fresh private Wide pack on Windows 11 build 26300 passed
+the selector recovery and detached client checks in both modes. Standalone
+execution succeeded after the SDK was retired. The WSL2 private stream
+proof also passed both modes at 60a5b256, including closed aliases and
+ordinary false.
+
+e073d678 preserves one native lookup result through the authored file stamp
+provider. The cross-unit missing-parent case retained the previous stamp,
+the original message and POSIX code 2 on WSL2 or Win32 code 3 on Windows 11.
+Both modes passed. A WSL transport timeout before the Windows replay cleared
+on retry with the same staged input. The dev002 installed filesystem replay
+passed, including NUL rejection, negative timestamps, symlinks, archive
+recovery and all four unchanged queue-report cases. This focused driver
+uses serial fixtures. The 24-job frozen suite remains open.

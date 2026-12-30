@@ -98,3 +98,8 @@ linux-x86_64	android-x86_64	offline installed clients	Core API 33 and 35 and Wid
 wsl2-x86_64	native	standard streams	ten rejected handle edits, catalog recovery and matching publication generation	1847fc13
 wsl2-x86_64	native	cooperative CPU selection	ten unchanged Core outcomes passed in both modes	0953441b
 linux-x86_64	native	installed public stream operations	borrowed standard streams and owned file clients passed both modes	0953441b dev002
+windows11-x86_64	native	joined Wide after standard stream changes	selector rollback and standalone after retiring the SDK passed	2c62cdd2 Windows build 26300
+wsl2-x86_64	native	private stream owner proof	owned file lifecycle, alias invalidation, exact errors and unopened behavior passed both modes	60a5b256
+wsl2-x86_64	native	file stamp failure	typed POSIX error and prior destination passed both modes	e073d678
+windows11-x86_64	native	file stamp failure	typed Win32 error and prior destination passed both modes	e073d678 Windows build 26300
+linux-x86_64	native	installed filesystem replay	file stamp, predicates, scalar metadata, paths, mutations and four queue CLI cases passed	e073d678 dev002
