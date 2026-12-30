@@ -115,6 +115,7 @@ if [[ "$sdk_target" == windows-x86_64 ]]; then
   cp runtime_2/platform/windows/tools/generator_publication.php "$dest/compiler/host/"
   cp runtime_2/platform/windows/boxed_number_abi.c "$dest/json/"
   cp runtime_2/platform/windows/utc_abi.c "$dest/datetime/"
+  cp runtime_2/platform/windows/clock_error.phs "$dest/datetime/"
   cp runtime_2/platform/windows/clock.c "$dest/datetime/clock_abi.c"
   cp runtime_2/platform/windows/{lexical,platform,error}.phs runtime_2/platform/windows/{error.json,snapshot.c} "$dest/filesystem/"
 elif [[ "$sdk_target" == macos-arm64 ]]; then
@@ -150,6 +151,7 @@ cp -r runtime_2/curl runtime_2/publish_curl.php "$dest/"
 cp -r runtime_2/mysqli runtime_2/publish_mysqli.php "$dest/"
 cp -r runtime_2/workers runtime_2/publish_worker_probe.php "$dest/"
 cp -r runtime_2/cooperative runtime_2/publish_cooperative.php "$dest/"
+cp "$dest/datetime/clock_error.phs" "$dest/cooperative/"
 cp runtime_2/publish_sparse_cursor.php "$dest/"
 awk -v capacity=runtime_2/qualification/sparse/capacity.phs '
   /public function next_live\(/ {

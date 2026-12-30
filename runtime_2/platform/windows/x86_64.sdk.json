@@ -50,7 +50,7 @@
     },
     "core": {
       "catalog": "windows/core.json",
-      "sha256": "09a3e223aca1cf85d7d609d50c6d75b83a7628c9eb63e731e912bdc56799b6ec",
+      "sha256": "4bf6183ee3f1b5ed05a6d51b8179ad0082d568d5cbcf7789bb938d3925280a57",
       "supplemental": []
     },
     "filesystem": {

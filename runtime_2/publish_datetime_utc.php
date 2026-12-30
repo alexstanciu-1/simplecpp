@@ -46,6 +46,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $sample, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/datetime/formatter.module.json', $work);
+		$session->authorize_originless_errors($session->entry->sources['clock_error.phs']);
 		$session->type_availability->bind_runtime_datetime_utc_calendar();
 		$session->type_availability->bind_runtime_datetime_local_calendar();
 		$session->type_availability->bind_runtime_datetime_mktime();

@@ -49,6 +49,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $sample, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/datetime/clock.module.json', $work);
+		$session->authorize_originless_errors($session->entry->sources['clock_error.phs']);
 		$session->type_availability->bind_runtime_datetime_clock();
 		$session->authorize_native_operations($sample);
 		return $libraries->publish($session, $work, $output);

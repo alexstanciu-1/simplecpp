@@ -135,7 +135,6 @@ function date_utc_text(const string &$format, int $seconds): string {
 function date_realtime_seconds(): int {
 	$sample ClockSample;
 	$status = read_sample($sample, false);
-	if ($status === 1) {throw \datetime_date_failure("datetime host clock read failed");}
 	if ($status !== 0) {throw \datetime_date_failure("datetime host clock sample is invalid");}
 	return $sample->seconds;
 }

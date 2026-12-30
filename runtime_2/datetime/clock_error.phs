@@ -1,0 +1,11 @@
+namespace datetime;
+
+function host_failure(string $message, int $code): \Exception {
+	if ($code <= 0) { return new \Exception($message); }
+	$status = \SystemStatus::Other;
+	if ($code === 1 || $code === 13) { $status = \SystemStatus::PermissionDenied; }
+	if ($code === 22) { $status = \SystemStatus::InvalidArgument; }
+	if ($code === 5) { $status = \SystemStatus::IoError; }
+	$error \SystemError = { status: $status, domain: \SystemErrorDomain::Posix, native_code: $code };
+	return new \SystemException($message, $error);
+}

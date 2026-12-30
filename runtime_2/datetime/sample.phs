@@ -13,7 +13,7 @@ function read_sample(ClockSample &$sample, bool $monotonic): int {
 		$status = \scpp\native\time\read_realtime($sample);
 	}
 	if ($status !== 0) {
-		return 1;
+		throw host_failure("datetime host clock read failed", $status);
 	}
 	if ($sample->nanos < 0 || $sample->nanos >= 1000000000) {
 		return 2;

@@ -6,6 +6,19 @@ namespace scpp\compiler;
 /** Confine Linux calendar and clock objects to private provider boundaries. */
 trait Llvm2_Datetime
 {
+	/** Save the native code on the failed edge before any other host call. */
+	private function datetime_native_error(string $operation, string $status, string $result): string
+	{
+		$source = Llvm2_Target::datetime_error($operation)['source'];
+		if ($source === 'direct') return "  $result = sext i32 $status to i64\n";
+		$host = $this->external('datetime_clock_error');
+		if ($source === 'errno') {
+			return "  $result.address = call $host()\n  $result.code = load i32, ptr $result.address, align 4\n"
+				. "  $result = sext i32 $result.code to i64\n";
+		}
+		return "  $result.code = call $host()\n  $result = zext i32 $result.code to i64\n";
+	}
+
 	/** Call the qualified UTC or host-local calendar helper with writable scalar projections. */
 	private function datetime_calendar(lowered_runtime_call $step, string $id): string
 	{

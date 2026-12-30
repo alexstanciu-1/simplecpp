@@ -610,13 +610,35 @@ final class Llvm2_Target
 		return $layout;
 	}
 
+	/** Select the native failure channel independently of the clock selector and sample layout.
+	 * @return array{source:string,domain:string}
+	 */
+	public static function datetime_error(string $operation): array
+	{
+		$facts = self::facts();
+		$core = self::core_services();
+		$error = $facts['datetime_clock']['error'] ?? null;
+		$binding = $facts['external']['datetime_clock_error'] ?? null;
+		$name = $core ? ($binding[0] ?? null) : '__errno_location';
+		$posix = ['read'=>'errno', 'sleep'=>'direct', 'domain'=>'Posix'];
+		$native = ['read'=>'last_error', 'sleep'=>'last_error', 'domain'=>'Win32'];
+		if (!in_array($operation, ['read', 'sleep'], true)
+			|| ($error !== $posix && (!$core || $error !== $native))
+			|| $binding !== [$name, $error === $posix ? 'ptr' : 'i32', []]) {
+			throw new \RuntimeException('Incompatible Runtime 2 clock error service');
+		}
+		return ['source'=>$error[$operation], 'domain'=>$error['domain']];
+	}
+
 	/** Match the clock ABI probe and the external declaration used by the private clock archive.
 	 * @return array{realtime:int,monotonic:int,timespec_bytes:int,timespec_alignment:int,seconds_offset:int,nanos_offset:int,interrupted:int}
 	 */
 	public static function datetime_clock(): array
 	{
 		$facts = self::facts();
-		$clock = $facts['datetime_clock'] ?? null;
+		self::datetime_error('read');
+		$clock = $facts['datetime_clock'];
+		unset($clock['error']);
 		$core = self::core_services();
 		$monotonic = $core['datetime_clock']['monotonic'] ?? 1;
 		$now = $core ? $facts['external']['datetime_clock_gettime'][0] : 'clock_gettime';

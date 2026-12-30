@@ -222,11 +222,21 @@ IR;
 		$type = '%' . $stage->value->type;
 		$slot = self::operand($stage->value);
 		$label = substr($id, 1);
+		$failure = "$label.end";
+		$capture = '';
+		$value = "sext i32 $id.status to i64";
+		if ($plan['service'] === 'datetime-clock' && $step->result) {
+			$failure = "$label.failure";
+			$capture = "$failure:\n" . $this->datetime_native_error('read', "$id.status", "$id.native")
+				. "  $id.known = icmp sgt i64 $id.native, 0\n"
+				. "  $id.reason = select i1 $id.known, i64 $id.native, i64 -1\n  br label %$label.end\n";
+			$value = "phi i64 [0, %$label.commit], [$id.reason, %$failure]";
+		}
 		return "  store $type zeroinitializer, ptr $slot\n  $id.status = call $host(i32 $selector, ptr $slot)\n"
-			. "  $id.ok = icmp eq i32 $id.status, 0\n  br i1 $id.ok, label %$label.commit, label %$label.end\n"
+			. "  $id.ok = icmp eq i32 $id.status, 0\n  br i1 $id.ok, label %$label.commit, label %$failure\n"
 			. "$label.commit:\n  $id.value = load $type, ptr $slot\n  store $type $id.value, ptr " . self::operand($out->value)
-			. "\n  br label %$label.end\n$label.end:\n"
-			. ($step->result ? "  $id = sext i32 $id.status to i64\n  store i64 $id, ptr " . self::operand($step->result) . "\n" : '');
+			. "\n  br label %$label.end\n$capture$label.end:\n"
+			. ($step->result ? "  $id = $value\n  store i64 $id, ptr " . self::operand($step->result) . "\n" : '');
 	}
 
 	/** A synchronous writer can publish only the initialized prefix of the exclusive spare range. */

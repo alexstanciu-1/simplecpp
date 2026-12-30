@@ -3,7 +3,6 @@ namespace datetime;
 function strtotime_realtime_seconds(): int {
     $sample ClockSample;
     $status = read_sample($sample, false);
-    if ($status === 1) {throw \datetime_strtotime_failure("datetime host clock read failed");}
     if ($status !== 0) {throw \datetime_strtotime_failure("datetime host clock sample is invalid");}
     return $sample->seconds;
 }

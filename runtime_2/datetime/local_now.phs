@@ -4,9 +4,6 @@ namespace datetime;
 export function format_local_now(const string &$format): string {
 	$sample ClockSample;
 	$status = read_sample($sample, false);
-	if ($status === 1) {
-		throw utc_failure("datetime host clock read failed");
-	}
 	if ($status !== 0) {
 		throw utc_failure("datetime host clock sample is invalid");
 	}

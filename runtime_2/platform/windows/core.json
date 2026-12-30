@@ -10,12 +10,14 @@
       "worker_startup_status": {"resource_unavailable": 11, "operation_not_permitted": 1},
       "datetime_clock": {
         "realtime": 0, "monotonic": 1, "timespec_bytes": 16, "timespec_alignment": 8,
-        "seconds_offset": 0, "nanos_offset": 8, "interrupted": 4
+        "seconds_offset": 0, "nanos_offset": 8, "interrupted": 4,
+        "error": {"read": "last_error", "sleep": "last_error", "domain": "Win32"}
       },
       "services": ["datetime-sleep", "datetime-clock", "worker-batch-dispatch"],
       "external": {
         "environment": ["getenv", "ptr", ["ptr"]],
         "datetime_clock_nanosleep": ["scpp_windows_clock_nanosleep", "i32", ["i32", "i32", "ptr", "ptr"]],
+        "datetime_clock_error": ["GetLastError", "i32", []],
         "datetime_clock_gettime": ["scpp_windows_clock_gettime", "i32", ["i32", "ptr"]],
         "process_current_sysconf": ["scpp_windows_online_count", "i64", ["i32"]],
         "worker_wait_match": ["strcmp", "i32", ["ptr", "ptr"]],

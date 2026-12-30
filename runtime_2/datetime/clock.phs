@@ -1,9 +1,6 @@
 namespace datetime;
 
 function check_clock_status(int $status): void {
-	if ($status === 1) {
-		throw \datetime_clock_failure("datetime host clock read failed");
-	}
 	if ($status === 2) {
 		throw \datetime_clock_failure("datetime host clock sample is invalid");
 	}

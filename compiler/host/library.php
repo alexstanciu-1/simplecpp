@@ -80,9 +80,12 @@ final class Library_Build
 			}
 			$filesystem = $loader->runtime_filesystem_package();
 			$process = $loader->runtime_process_package();
+			$clocks = ['runtime-datetime-utc', 'runtime-datetime-clock', 'runtime-datetime-date', 'runtime-datetime-strtotime'];
 			if ($filesystem !== null || $process !== null || isset($session->modules['runtime-platform'])
+				|| $session->cooperative_archive_pin !== null || array_intersect_key($session->modules, array_flip($clocks))
 				|| in_array(Runtime_Requirements::PROCESS_CHILD, $session->library_services['runtime-process'] ?? [], true)
-				|| in_array($session->type_availability->library, ['runtime-filesystem', 'runtime-process'], true)) {
+				|| in_array($session->type_availability->library, ['runtime-filesystem', 'runtime-process',
+					'runtime-cooperative-scheduler-probe', ...$clocks], true)) {
 				$session->attach_system_error();
 			}
 			if ($filesystem !== null) {
