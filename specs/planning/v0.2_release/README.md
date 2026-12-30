@@ -111,6 +111,24 @@ Runtime 2 could select or load a compatible implementation while retaining a
 baseline fallback. Defer loader design, CPU dispatch and multi-executable
 packaging. No public CPU API is needed for this milestone.
 
+### SDK distribution objective
+
+Ship a self-contained development SDK for each desktop host with its native
+target included. The ordinary developer workflow should run through `scpp`
+without a separate system PHP installation. Built applications must run
+independently of the compiler and its PHP runtime.
+
+| Host or target | Packaging objective |
+| --- | --- |
+| Windows | Bundle PHP and LLVM tools. Minimize and document external Windows SDK requirements. |
+| Linux | Bundle PHP and LLVM tools where practical. List required system libraries. |
+| macOS | Bundle PHP and use qualified Apple development tools. |
+| Mobile targets | Use the host's Android NDK or Apple SDK. |
+
+Verify each bundle on a clean host and record external prerequisites,
+redistribution permissions, notices and checksums. Qualify cross-compilation
+for each supported host and target pair separately.
+
 ## Completed foundations
 
 - [K-A](../boxed_values/ka_results.md), [K-B](../boxed_values/kb_results.md) and [K-C](../boxed_values/kc_results.md) qualified boxed storage, runtime kinds and shared lowering through the post-K revision `cbf347e51`. Boxed generic use remains limited to Element.
