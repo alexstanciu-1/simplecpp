@@ -44,5 +44,46 @@ array_shift($argv);
 if ($argv[0] === 'scpp-selector') {
 	require "$root/scpp-selector.php";
 }
+$args = array_slice($argv, 1);
+$split = array_search('--', $args, true);
+$options = array_slice($args, 0, $split === false ? null : $split);
+$android = array_values(array_filter($options, static fn(string $arg): bool => str_starts_with($arg, '--target=android-')));
+$manager = $argv[0] === 'manage-target';
+$installed = null;
+if ($manager || $args === ['targets'] || $android) {
+	require_once __DIR__ . '/target_install.php';
+	require_once __DIR__ . '/android.php';
+	try {
+		$base = "$root/targets";
+		$lock = fopen(__DIR__ . '/manifest.json', 'r');
+		if (realpath($base) !== $base || !is_dir($base) || !$lock || !flock($lock, $manager ? LOCK_EX : LOCK_SH)) {
+			throw new RuntimeException('Cannot lock the packaged target directory');
+		}
+		if ($manager) {
+			if (($args[0] ?? null) !== 'android') throw new RuntimeException('Expected an Android package');
+			manage_target($argv, $manifest, true);
+			exit(0);
+		}
+		$directory = android_base($base);
+		$generation = target_selection($directory)['active'];
+		if ($generation !== null) $installed = android_record("$directory/$generation", $manifest, $generation);
+		if ($android) {
+			$target = substr($android[0], 9);
+			if (!isset($installed['targets'][$target])) throw new RuntimeException('Expected an installed Android SDK target');
+			if (count($args) !== 2 || !in_array('doctor', $args, true)) {
+				throw new RuntimeException('Embedded Android targets use manage-target android export and an external NDK');
+			}
+			android_doctor("$directory/$generation", $installed, $target);
+			exit(0);
+		}
+	} catch (Throwable $error) {
+		fwrite(STDERR, $error->getMessage() . "\n");
+		exit(1);
+	}
+}
 require_once "$root/compiler/host/developer.php";
-exit(Developer_Command::run(array_slice($argv, 1), runtime_2: true, host_tools: __DIR__ . '/bin'));
+$status = Developer_Command::run($args, runtime_2: true, host_tools: __DIR__ . '/bin');
+if ($status === 0 && $args === ['targets'] && $installed !== null) {
+	foreach (array_keys($installed['targets']) as $target) echo $target, ' ', ANDROID_TRIPLES[$target], "\n";
+}
+exit($status);

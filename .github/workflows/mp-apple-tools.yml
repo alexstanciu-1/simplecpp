@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: ${{ env.HARNESS == 'apple' && 'e4bf8b3ab3d0d62263459ecb00cfeb28beec921a' || github.sha }}
+          ref: ${{ env.HARNESS == 'apple' && 'fccf51dbf4203b1c7f9966979223ccaaddc1f286' || github.sha }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -74,6 +74,16 @@ jobs:
           bash "$HARNESS"/runtime_2/platform/apple/tools/consume.sh "$RUNNER_TEMP/package/sdk.tar.gz" \
             "$(awk '{print $1}' "$RUNNER_TEMP/package/archive.sha256")" "$RUNNER_TEMP/second workspace" \
             joined/runtime_2/qualification/wide_selection 2>&1 | tee "$RUNNER_TEMP/consumer.log"
+      - name: Qualify optional Android packages on macOS
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          if ! test -d "$ANDROID_NDK_HOME"; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;27.2.12479018'
+          fi
+          bash "$HARNESS"/runtime_2/platform/apple/tools/android.sh joined "$RUNNER_TEMP/package/retired" \
+            "$RUNNER_TEMP/android" 2>&1 | tee "$RUNNER_TEMP/android.log"
       - name: Require captured notices from all producer inputs
         if: ${{ !cancelled() }}
         run: |
@@ -95,3 +105,5 @@ jobs:
             ${{ runner.temp }}/phone/ios-smoke/reports/*.json
             ${{ runner.temp }}/selector.log
             ${{ runner.temp }}/consumer.log
+            ${{ runner.temp }}/android.log
+            ${{ runner.temp }}/android/*.sha256
