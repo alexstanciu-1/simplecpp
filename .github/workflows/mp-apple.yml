@@ -81,7 +81,9 @@ jobs:
         with:
           persist-credentials: false
           path: apple
-          sparse-checkout: runtime_2/qualification/platform/apple
+          sparse-checkout: |
+            runtime_2/qualification/platform/apple
+            compiler/host
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
