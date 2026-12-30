@@ -8,8 +8,8 @@ echo "Runner $(uname -m), package host x86_64, application target aarch64"
 git -C "$publisher" rev-parse HEAD
 docker build --platform linux/amd64 -t scpp-producer -f "$lane/target-producer.Dockerfile" "$lane"
 docker run --rm --platform linux/amd64 --network=none --user "$(id -u):$(id -g)" \
-    -v "$publisher:/source:ro" -v "$(realpath "$lane/../../../platform/linux/tools"):/tools:ro" \
-    -v "$work:/work" scpp-producer bash /tools/package.sh --with-linux-arm64 /work/package /source
+    -v "$publisher:/source:ro" \
+    -v "$work:/work" scpp-producer bash /source/runtime_2/platform/linux/tools/package.sh --with-linux-arm64 /work/package /source
 cd "$work"
 (cd package && sha256sum --check SHA256SUMS)
 tar -xzf package/scpp-linux-x86_64-core.tar.gz

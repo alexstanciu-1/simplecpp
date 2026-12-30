@@ -17,7 +17,7 @@ $sdk = 'C:\private Windows SDK'
 $packages = 'C:\scratch\Android packages'
 $env:ANDROID_NDK_HOME = 'C:\scratch\android-ndk-r27c'
 $env:SCPP_PHP_EXECUTABLE = "$sdk\host-tools\bin\php.exe"
-python.exe -B runtime_2/platform/linux/tools/android_package.py $env:ANDROID_NDK_HOME $sdk $packages
+python.exe -B runtime_2/platform/tools/android_package.py $env:ANDROID_NDK_HOME $sdk $packages
 ```
 
 ## Manage targets offline

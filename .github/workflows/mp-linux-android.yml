@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/mp-linux-android.yml'
       - 'runtime_2/platform/linux/tools/**'
+      - 'runtime_2/platform/tools/**'
       - 'runtime_2/qualification/platform/linux/android-*.sh'
 permissions:
   contents: read

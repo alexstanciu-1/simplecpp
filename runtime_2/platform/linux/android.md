@@ -20,7 +20,7 @@ Set `ANDROID_NDK_HOME` to the NDK root and `sdk` to the unpacked SDK.
 From the source root, choose a fresh output directory.
 
 ```sh
-python3 -B runtime_2/platform/linux/tools/android_package.py \
+python3 -B runtime_2/platform/tools/android_package.py \
     "$ANDROID_NDK_HOME" "$sdk" /tmp/android-packages
 ```
 

@@ -12,9 +12,9 @@ import tempfile
 
 
 HERE = Path(__file__).resolve().parent
-TARGET_TOOLS = HERE.parents[1] / 'linux/tools'
+TARGET_TOOLS = HERE.parents[1] / 'tools'
 sys.path.insert(0, str(TARGET_TOOLS))
-from target_package import compiler_identity
+from sdk_identity import compiler_identity
 
 
 def digest(path):

@@ -1,18 +1,16 @@
 """Detach a published ARM64 Core SDK from the native host package."""
 
-import hashlib
 import json
 from pathlib import Path
 import shutil
+import sys
 
 from notices import inventory
 
 
-def compiler_identity(sdk, digest):
-    compiler = sdk / "compiler"
-    sources = {path.relative_to(compiler).as_posix(): digest(path) for path in sorted(compiler.rglob("*.php"))
-               if path.relative_to(compiler).parts[0] != "generated"}
-    return hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
+TARGET_TOOLS = Path(__file__).resolve().parents[2] / "tools"
+sys.path.insert(0, str(TARGET_TOOLS))
+from sdk_identity import compiler_identity
 
 
 def detach(sdk, root, data, digest):
@@ -20,8 +18,10 @@ def detach(sdk, root, data, digest):
         return
     data["compiler_sha256"] = compiler_identity(sdk, digest)
     (sdk / "targets").mkdir(exist_ok=True)
-    for name in ("manage-target", "manage-target.php", "targets.php", "target_install.php", "android.php"):
+    for name in ("manage-target", "manage-target.php", "targets.php"):
         shutil.copy(Path(__file__).with_name(name), root / name)
+    for name in ("target_install.php", "android.php"):
+        shutil.copyfile(TARGET_TOOLS / name, root / name)
     if "optional" not in data:
         return
     target = sdk / "targets/linux-arm64"

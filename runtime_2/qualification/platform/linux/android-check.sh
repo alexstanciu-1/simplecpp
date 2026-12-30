@@ -21,7 +21,7 @@ case ${2:-core} in
     *) exit 2 ;;
 esac
 cd "$work"
-python3 -B "$root/runtime_2/platform/linux/tools/android_package.py" "$ndk" "$sdk" published
+python3 -B "$root/runtime_2/platform/tools/android_package.py" "$ndk" "$sdk" published
 mkdir packages
 for profile in baseline expanded; do
     tar -C published -czf "$profile.tar.gz" "$profile"

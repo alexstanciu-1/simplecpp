@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/mp-linux-tools.yml'
       - 'runtime_2/platform/linux/tools/**'
+      - 'runtime_2/platform/tools/**'
       - 'runtime_2/qualification/platform/linux/tool*'
 
 permissions:

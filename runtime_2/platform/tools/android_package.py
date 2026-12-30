@@ -12,9 +12,9 @@ import subprocess
 import sys
 import tempfile
 
-from target_package import compiler_identity
+from sdk_identity import compiler_identity
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 MOBILE = ROOT / "runtime_2/qualification/mobile"
 NDK = "27.2.12479018"
 TARGETS = ("android-arm64-api33", "android-x86_64-api33", "android-x86_64-api35")
