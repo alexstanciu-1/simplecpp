@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: ${{ env.HARNESS == 'apple' && '2c62cdd20f3fd64246e42ffeeea677a0641d5ad2' || github.sha }}
+          ref: ${{ env.HARNESS == 'apple' && '74a9203de687f4ca77cfbf2e0df36988dcc99845' || github.sha }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
