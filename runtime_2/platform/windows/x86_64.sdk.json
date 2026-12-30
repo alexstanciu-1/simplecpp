@@ -16,7 +16,13 @@
     "machine": 34404
   },
   "cpu": "x86-64-v2",
+  "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
   "services": {
+    "core": {
+      "catalog": "windows/core.json",
+      "sha256": "09a3e223aca1cf85d7d609d50c6d75b83a7628c9eb63e731e912bdc56799b6ec",
+      "supplemental": []
+    },
     "filesystem": {
       "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents", "fs_file_stamp"],
       "open": ["scpp_windows_file_open", "ptr", ["ptr", "ptr"]],

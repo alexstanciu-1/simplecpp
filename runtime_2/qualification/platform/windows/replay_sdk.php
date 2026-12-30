@@ -82,13 +82,38 @@ try {
     $receipt = json_decode(file_get_contents("$sdk/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
     check($receipt['id'] === $target && $receipt['cpu'] === 'x86-64-v2' && $receipt['triple'] === $triple,
         'Expected a Windows x86-64-v2 stage');
-    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated"]);
+    invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated", "--cooperative-async"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
     if ($argc === 3) {
         require __DIR__ . '/lexical.php';
         check_lexical($sdk, $root);
         return;
+    }
+    invoke([...$php, "$sdk/publish_cooperative.php", '--activate']);
+    invoke([...$php, "$sdk/publish_worker_probe.php", '--activate']);
+    mkdir('timers');
+    foreach (['main.phs', 'module.json'] as $file) {
+        check(copy(__DIR__ . "/../../authored_scheduler/timers/$file", "timers/$file"), 'Cannot stage timer case');
+    }
+    mkdir('workers');
+    check(copy(__DIR__ . '/../../../../compiler/tests/compiler_capabilities/release/workers.phs', 'workers/main.phs'),
+        'Cannot stage worker case');
+    file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
+    foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        $timer = trim(invoke([...$scpp, 'build', 'timers', ...$flags]));
+        check(invoke([$timer, 'short']) === 'OIJMP2', "Wrong $profile timer order");
+        $worker = trim(invoke([...$scpp, 'build', 'workers', ...$flags]));
+        $previous = getenv('SCPP_MT_WAIT');
+        try {
+            foreach (['active', 'sleep'] as $wait) {
+                putenv("SCPP_MT_WAIT=$wait");
+                check(invoke([$worker]) === '48|95|59|3', "Wrong $profile $wait worker output");
+            }
+        } finally {
+            putenv($previous === false ? 'SCPP_MT_WAIT' : "SCPP_MT_WAIT=$previous");
+        }
+        echo "$profile passed nested timers and active/sleep workers\n";
     }
     $targets = trim(invoke([...$scpp, 'targets']));
     $doctor = invoke([...$scpp, 'doctor', "--target=$target"]);

@@ -72,7 +72,7 @@ if ($descriptor['object']['format'] !== 'elf') {
         }
         $facts['external']['filesystem_open'] = $descriptor['services']['filesystem']['open'];
         $facts['external']['filesystem_stamp'] = $descriptor['services']['filesystem']['stamp'];
-        foreach (['output', 'stamp', 'file'] as $name) {
+        foreach (['output', 'stamp', 'file', 'clock', 'workers'] as $name) {
             $adapter = "$metadata/$name.obj";
             $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
                 '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
