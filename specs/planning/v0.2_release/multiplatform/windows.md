@@ -42,7 +42,7 @@ execution policy or installed package changed.
   only for this check. LLP64, FILE_ID_INFO, FILETIME and OVERLAPPED
   assertions passed. Clang CPU attributes cannot establish the ISA floor
   of the CRT, external libraries or the whole installed toolchain.
-* The isolated [path adapter](../../../../runtime_2/qualification/platform/windows/path.c)
+* The isolated [path adapter](../../../../runtime_2/platform/windows/path.h)
   passed two-pass sizing and short-buffer checks. It rejected oversized input,
   embedded NUL, overlong UTF-8 and unpaired UTF-16. Round trips preserved
   decomposed Unicode, drive-relative spelling, UNC roots and explicit
@@ -335,3 +335,46 @@ and private compiler directories while preserving unrelated files.
 This qualifies these named operations on the tested Windows 11 machine
 with external tools. A bundled distribution, Windows 10 execution,
 minimum CPU validation and the rest of the module matrix remain open.
+
+## Core service audit and file stamps
+
+The staged Windows catalog at `4a09fd0` lists numeric as its only runtime
+module. Its external slots cover strlen, memchr, getenv, byte output,
+termination, decimal output, allocation, release and memcmp. The standard
+output adapter does not publish an I/O module or filesystem module.
+
+* The stream publisher validates filesystem_open, filesystem_close,
+  filesystem_write and filesystem_read_error first. Preserve the authored
+  StreamState owner. A Windows open adapter needs strict UTF-8 conversion
+  and a binary mode even for a request without the b suffix. Qualify
+  _ftelli64 and _fseeki64 for position, then verify the fixed FILE operations
+  for read, write, close, clear, flush, EOF, error and getc with one CRT.
+  Borrow the actual standard streams through a function on Windows. The
+  current standard stream globals, LP64 probe, snprintf word format and
+  mandatory Unix endpoint publication are distinct blockers.
+* The filesystem publisher expects 38 exports and probes for directory
+  records, stat, snapshot, pin, locks, copy, touch and staging together.
+  The Windows stage lacks the Linux filesystem status, measure, read,
+  write, scan, realpath, mutation, snapshot and staging services. Binding
+  a single private operation leaves the full module gate in place.
+  The current filesystem/platform.phs also returns a constant false.
+* The first candidate is the existing authored filesystem_path_stat_words
+  call behind fs_file_stamp. The [adapter](../../../../runtime_2/platform/windows/stamp.c)
+  accepts a UTF-8 span and two distinct borrowed i64 output slots. Bind
+  `scpp_windows_file_stamp` as `i32(ptr,i64,ptr,ptr)` with mtime first.
+  Zero means success. On failure retain the original Win32 code and
+  leave both outputs unchanged. The caller owns portable error mapping.
+  This signature carries no file kind. The regular-file guard for fs_size
+  needs its own qualification.
+
+The primary probe builds against the native SDK. Build stamp.c with the
+same WSL flags as output.c and set `SCPP_PROBE_STAMP_OBJECT` to the Windows
+path of the object to repeat the checks with the freestanding ABI. Both
+passed on Windows 11. One handle metadata call supplied both fields.
+One tick before the Unix epoch produced −1 and 1.9999999 seconds produced
+1. Hard-link aliases reported the same sparse size of 4,294,967,303 bytes.
+A verbatim directory path over 260 UTF-16 units exercised temporary storage.
+Missing names, malformed UTF-8, embedded NUL and metadata failure on NUL
+preserved outputs and error codes. Handle counts were unchanged after 32
+iterations of success, open failure and metadata failure. No symlink or
+network share was needed. Final symlink traversal remains to be exercised.
