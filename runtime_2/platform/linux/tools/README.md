@@ -89,7 +89,9 @@ session bus in the isolated container. These test services do not ship.
 
 An [optional ARM64 target](../targets.md) supplies a private link sysroot on
 Linux x86-64. Its independent archive can be added, rolled back and removed
-with the package-local `host-tools/manage-target` helper.
+with the package-local `host-tools/manage-target` helper. Its
+[Android commands](../android.md) maintain the private embedded API 33 and
+35 targets independently. Android linking requires an external NDK.
 
 Clang C/C++ resource headers,
 optional PHP modules and the retained service remain outside this package

@@ -20,6 +20,10 @@ grep -Fx 'android-x86_64-api33 x86_64-unknown-linux-android33' baseline
 if grep -F 'api35' baseline; then exit 1; fi
 if "${scpp[@]}" doctor --target=android-arm64-api33 > no-ndk 2>&1; then exit 1; fi
 grep -F 'Set ANDROID_NDK_HOME' no-ndk
+mkdir wrong-ndk
+echo 'Pkg.Revision = 26.0.0' > wrong-ndk/source.properties
+if env -i PATH= ANDROID_NDK_HOME="$PWD/wrong-ndk" "$sdk/scpp" doctor --target=android-arm64-api33 >bad 2>&1; then exit 1; fi
+grep -F 'Set ANDROID_NDK_HOME' bad
 cp "$sdk/targets/android/selection.json" original
 cp -r /packages/expanded damaged
 printf 'stale' >> damaged/android-x86_64-api35/libscpp_embedded_smoke_v1.a
@@ -34,7 +38,7 @@ cmp original "$sdk/targets/android/selection.json"
 for target in android-arm64-api33 android-x86_64-api33 android-x86_64-api35; do
     env -i PATH= ANDROID_NDK_HOME=/ndk "$sdk/scpp" doctor "--target=$target"
     if "${scpp[@]}" run starter "--target=$target" >bad 2>&1; then exit 1; fi
-    grep -F 'Expected an installed SDK target' bad
+    grep -F 'Embedded Android targets use manage-target android export' bad
     out="/products/$target"
     "${android[@]}" export "$target" "$out"
     cmp "$out/manifest.json" "/packages/expanded/$target/manifest.json"
@@ -51,6 +55,7 @@ for target in android-arm64-api33 android-x86_64-api33 android-x86_64-api35; do
     if grep -E 'NEEDED.*\+\+' elf; then exit 1; fi
     sha256sum "$out/libscpp_mobile_smoke.so"
 done
+"${scpp[@]}" run starter --release -- --target=android-x86_64-api35 | cmp - <(printf 'Hello, world!\n')
 "${android[@]}" rollback
 "${scpp[@]}" targets | cmp - baseline
 if "${android[@]}" export android-x86_64-api35 absent; then exit 1; fi
