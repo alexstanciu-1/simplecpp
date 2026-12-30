@@ -12,12 +12,14 @@
 @interface ScppMobileSmokeSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @property (nonatomic, strong) WKWebView *webView;
+@property (nonatomic) NSUInteger observationCalls;
 - (int32_t)webViewReady;
 @end
 
 static int32_t webViewHostReady(void *context)
 {
     ScppMobileSmokeSceneDelegate *delegate = (__bridge ScppMobileSmokeSceneDelegate *)context;
+    delegate.observationCalls++;
     return [delegate webViewReady];
 }
 
@@ -35,7 +37,8 @@ static int32_t webViewHostReady(void *context)
 {
     uint8_t bytes[4096];
     size_t written = 0;
-    int32_t ready = host->webview_host_ready(host->context);
+    int32_t ready = [self webViewReady];
+    self.observationCalls = 0;
     int32_t status = scpp_embedded_smoke_v1(host, bytes, sizeof(bytes), &written);
     NSString *artifact = [phase stringByAppendingPathExtension:@"json"];
     [observations addObject:@{
@@ -44,6 +47,10 @@ static int32_t webViewHostReady(void *context)
         @"status": @(status),
         @"artifact": artifact,
     }];
+    if (self.observationCalls != 1) {
+        return [NSString stringWithFormat:@"%@ observed the native host %lu times", phase,
+                                          (unsigned long)self.observationCalls];
+    }
     if (status != 0 || written == 0 || written > sizeof(bytes)) {
         return [NSString stringWithFormat:@"%@ returned status %d and %zu bytes", phase, status, written];
     }
@@ -83,11 +90,11 @@ static int32_t webViewHostReady(void *context)
 
         failure = [self observePhase:@"attached" host:&host directory:directory observations:observations];
         [self.webView removeFromSuperview];
-        self.webView = nil;
     }
     if (failure == nil) {
         failure = [self observePhase:@"detached" host:&host directory:directory observations:observations];
     }
+    self.webView = nil;
 
     NSDictionary *receipt = @{
         @"observations": observations,

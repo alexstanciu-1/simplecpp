@@ -76,7 +76,7 @@ public final class ScppMobileSmokeActivity extends Activity {
 		int[] details = new int[3];
 		int status = nativeObserve(view, payload, details);
 		if (status != 0 || details[0] <= 0 || details[0] > payload.length
-				|| details[1] != expectedReady || details[2] == 0) {
+				|| details[1] != expectedReady || details[2] != 1) {
 			throw new IllegalStateException("Embedded probe failed at " + phase + " with status " + status);
 		}
 		String artifact = phase + ".json";
