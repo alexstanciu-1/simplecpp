@@ -146,6 +146,22 @@ final class Sdk_Target
 		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
 			throw new \RuntimeException("Unsupported SDK service target for $name");
 		}
+		if ($name === 'io') {
+			$roles = [
+				'io_standard_stream'=>['ptr', ['i32']], 'io_open'=>['ptr', ['ptr', 'ptr']],
+				'io_tell'=>['i64', ['ptr']], 'io_seek'=>['i32', ['ptr', 'i64', 'i32']],
+				'stdout_format_word'=>['i32', ['ptr', 'i64', 'ptr', 'i64']],
+			];
+			if (($row['stdio'] ?? null) !== ['stdin'=>0, 'stdout'=>1, 'stderr'=>2]
+				|| array_keys($row['external'] ?? []) !== array_keys($roles)) throw new \RuntimeException('Invalid SDK stream roles');
+			foreach ($roles as $role => $signature) {
+				$binding = $row['external'][$role];
+				if (!self::identifier($binding[0] ?? null) || $binding !== [$binding[0], ...$signature]) {
+					throw new \RuntimeException("Invalid SDK stream binding for $role");
+				}
+			}
+			return $row;
+		}
 		if ($name === 'json_locale') $row = ['json_locale'=>$row];
 		if ($name === 'core' || $name === 'wide') {
 			if (($name === 'core' && ($row['workers'] ?? null) !== self::descriptor()['workers'])
@@ -298,7 +314,13 @@ final class Sdk_Target
 			return $flags;
 		}
 		$flags = ['-march=' . $target['cpu']];
-		if (self::native()) return $flags;
+		if (self::native()) {
+			if ($headers && $target['object']['format'] === 'coff') {
+				require_once __DIR__ . '/../host/llvm_coff.php';
+				array_push($flags, ...Llvm_Coff::header_flags());
+			}
+			return $flags;
+		}
 		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');
 		$cross = $target['cross'];
 		foreach (['sysroot', 'gcc_toolchain', 'headers'] as $name) {

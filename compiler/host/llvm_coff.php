@@ -47,7 +47,7 @@ final class Llvm_Coff
 	/** Prefer a configured x64 developer prompt. Otherwise locate the installed VS and Windows Kits.
 	 * @return string[]
 	 */
-	public static function link_flags(): array /** list<string> */
+	private static function library_paths(): array /** list<string> */
 	{
 		$paths = [];
 		$lib = (string)getenv('LIB');
@@ -74,6 +74,30 @@ final class Llvm_Coff
 				}
 			}
 		}
+		return $paths;
+	}
+
+	/** Locate headers from the installed startup library versions when running outside a VS prompt.
+	 * @return string[]
+	 */
+	public static function header_flags(): array /** list<string> */
+	{
+		if ((string)getenv('INCLUDE') !== '') return [];
+		$startup = self::startup(self::library_paths());
+		$vc = dirname($startup['libcmt.lib'], 3) . '/include';
+		$kit = dirname($startup['libucrt.lib'], 5) . '/Include/' . basename(dirname($startup['libucrt.lib'], 3));
+		$flags = [];
+		foreach ([$vc, "$kit/ucrt", "$kit/shared", "$kit/um"] as $path) {
+			if (!is_dir($path)) throw new \RuntimeException("Missing Windows C headers at $path");
+			array_push($flags, '-isystem', $path);
+		}
+		return $flags;
+	}
+
+	/** @return string[] */
+	public static function link_flags(): array /** list<string> */
+	{
+		$paths = self::library_paths();
 		$flags = ['-fuse-ld=lld', '-Xlinker', '/manifest:embed', '-Xlinker', '/manifestinput:' . self::manifest()];
 		foreach (array_unique(array_map('dirname', self::startup($paths))) as $dir) $flags[] = '-L' . $dir;
 		return $flags;

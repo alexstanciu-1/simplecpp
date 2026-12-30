@@ -132,10 +132,14 @@ IR;
 		return $this->load_std_stream($declaration, $id);
 	}
 
-	/** @param array{string,string,int} $declaration Host global name, LLVM type and alignment. */
+	/** @param array{string,string,int} $declaration Host global and alignment or accessor and stream index. */
 	private function load_std_stream(array $declaration, string $id): string
 	{
 		[$stdout, $type, $alignment] = $declaration;
+		if ($type === 'accessor') {
+			$accessor = $this->external('io_standard_stream', Llvm2_Target::io_stream_external());
+			return "  $id = call $accessor(i32 $alignment)\n";
+		}
 		$this->globals[$stdout] = "@$stdout = external global $type, align $alignment\n";
 		return "  $id = load $type, ptr @$stdout, align $alignment\n";
 	}

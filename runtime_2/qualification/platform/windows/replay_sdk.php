@@ -96,6 +96,24 @@ try {
     }
     check(copy(__DIR__ . '/publish_usage.php', "$sdk/publish_usage.php"), 'Cannot stage RSS qualification');
     invoke([...$php, "$sdk/publish_usage.php"]);
+    invoke([...$php, "$sdk/publish_io.php", '--qualify-streams']);
+    mkdir('streams');
+    file_put_contents('streams/module.json', '{"name":"streams","general_api":true,"entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["io"]}}}');
+    file_put_contents('streams/main.phs', <<<'PHS'
+$stream file_stream = io_open("λ-data", "w+");
+$alias = $stream;
+$payload = "A\0B\n\r\n" . chr(26);
+$written int = io_write($alias, $payload);
+$position int = io_tell($stream);
+if ($written !== 7 || $position !== 7 || !io_rewind($stream)) { return 1; }
+$copy string = io_read($alias, 7);
+if ($copy !== $payload || !io_close($alias)) { return 2; }
+$out = io_stdout();
+if (io_write($out, $payload) !== 7) { return 3; }
+echo ":", 42, true, ":";
+if (!io_close($out)) { return 4; }
+return 0;
+PHS);
     mkdir('usage');
     file_put_contents('usage/module.json', '{"name":"usage","entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["process"]}}}');
     file_put_contents('usage/main.phs', <<<'PHS'
@@ -127,6 +145,10 @@ PHS);
         'Cannot stage worker case');
     file_put_contents('workers/module.json', '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}');
     foreach (['debug'=>[], 'release'=>['--release']] as $profile => $flags) {
+        $stream = trim(invoke([...$scpp, 'build', 'streams', ...$flags]));
+        check(invoke([$stream]) === "A\0B\n\r\n\x1a:42true:" && file_get_contents('λ-data') === "A\0B\n\r\n\x1a",
+            "Wrong $profile stream bytes");
+        echo "$profile passed binary file and standard streams\n";
         check(invoke([...$scpp, 'run', 'usage', ...$flags]) === '16777216', "Wrong $profile working set");
         echo "$profile passed process memory observations\n";
         check(invoke([...$scpp, 'run', 'decimal', ...$flags]) === '[1.25,-25]', 'Decimal round trip failed');

@@ -179,8 +179,8 @@ final class Llvm2_Target
 	{
 		$facts = self::facts();
 		$codes = self::stream_codes();
-		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
-			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
+		self::io_stream_external();
+		if (($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
 			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
 			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]
 			|| array_intersect($codes, $facts['diagnostics']) || array_intersect_key($codes, $facts['diagnostics'])) {
@@ -227,7 +227,18 @@ final class Llvm2_Target
 	 */
 	public static function io_stream_external(): array
 	{
-		return [
+		$facts = self::facts();
+		$bindings = [];
+		if (isset(Sdk_Target::descriptor()['services']['io'])) {
+			$bindings = Sdk_Target::service('io', $facts)['external'];
+			if (array_intersect_key($facts['external'], $bindings) != $bindings) {
+				throw new \RuntimeException('Mismatched installed stream declarations');
+			}
+		} elseif (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]) {
+			throw new \RuntimeException('Incompatible SDK file stream open');
+		}
+		return $bindings + [
+			'io_open'=>['fopen', 'ptr', ['ptr', 'ptr']],
 			'io_tell'=>['ftell', 'i64', ['ptr']],
 			'io_seek'=>['fseek', 'i32', ['ptr', 'i64', 'i32']],
 			'io_clear'=>['clearerr', 'void', ['ptr']],
@@ -238,10 +249,15 @@ final class Llvm2_Target
 		];
 	}
 
-	/** @return array<string,array{string,string,int}> Linux libc pointer globals checked by io/abi.c. */
+	/** @return array<string,array{string,string,int}> Pointer globals or borrowed stream accessors. */
 	public static function io_standard_streams(): array
 	{
 		$target = self::facts();
+		if (isset(Sdk_Target::descriptor()['services']['io'])) {
+			$streams = Sdk_Target::service('io', $target)['stdio'];
+			$symbol = self::io_stream_external()['io_standard_stream'][0];
+			return array_map(static fn(int $index): array => [$symbol, 'accessor', $index], $streams);
+		}
 		$streams = Sdk_Target::descriptor()['stdio'] ?? null;
 		if (!is_array($streams) || array_keys($streams) !== ['stdin', 'stdout', 'stderr']
 			|| !array_all($streams, static fn($symbol) => is_string($symbol) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $symbol))
@@ -260,6 +276,7 @@ final class Llvm2_Target
 	/** @return array[] Qualified formatting signatures keyed by role, with the symbol, return type and argument types. */
 	public static function io_stdio_external(): array
 	{
+		if (isset(Sdk_Target::descriptor()['services']['io'])) return self::io_stream_external();
 		return ['stdout_format_word'=>['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]];
 	}
 
