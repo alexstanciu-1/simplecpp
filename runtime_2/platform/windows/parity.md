@@ -164,7 +164,19 @@ strict provenance against the exported candidate and original archives,
 and exercises relocated tools, project commands, combined clients and
 the selector. Each profile also prepares a private trial with
 `guest.py --frozen --replay` and verifies the PHP loader and real Release
-link with `link_inputs.py`. These local checks never launch a guest.
+link with `link_inputs.py`. The [concurrency check](../../qualification/platform/windows/concurrency.py)
+builds nested timers and workers with only System32 on the launcher PATH,
+checks the selected archives and runs both active and sleeping worker
+waits in Debug and Release. These local checks never launch a guest.
+
+For offline Android coverage append `--ndk "$windows_ndk"` to the full
+replay with an absolute WSL path to the extracted Windows NDK r27c.
+The option has no effect on smoke. Each relocated SDK publishes both
+[target sets](android.md) using its packaged PHP, exercises installation,
+rollback and removal, and links three JNI libraries. The driver requires
+matching Core and Wide SHA-256 digests for every target. It leaves the
+external NDK intact. This check covers native linking only.
+
 Wide adds provider isolation, all 28 independent labels
 in each mode, browser attachment, curl, FastCGI and the private database
 oracle in Debug and Release. The driver retires both producer trees

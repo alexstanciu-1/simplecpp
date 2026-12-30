@@ -14,11 +14,12 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def check(sdk, packages, ndk, work):
+def check(sdk, packages, ndk, work, environment=None):
     work.mkdir()
     desktop = sdk / 'scpp.cmd'
     manager = [sdk / 'host-tools/manage-target.cmd', 'android']
-    env = dict(os.environ, PATH=str(Path(os.environ['SystemRoot']) / 'System32'))
+    env = dict(os.environ if environment is None else environment)
+    env['PATH'] = str(Path(env['SystemRoot']) / 'System32')
     env.pop('ANDROID_NDK_HOME', None)
 
     def run(*command, error=None, home=None):
@@ -106,7 +107,26 @@ def check(sdk, packages, ndk, work):
     print('Android package lifecycle preserved native Windows and exported JNI libraries')
 
 
+def trial(root, ndk):
+    """Publish and exercise both target sets inside a disposable guest.py rehearsal."""
+    from link_inputs import trial_environment, verified_trial
+
+    inputs, _, manifest = verified_trial(root)
+    sdk = inputs / 'SDK'
+    packages = root / 'packages'
+    env = trial_environment(inputs, root)
+    publisher = Path(__file__).resolve().parents[3] / 'platform/tools/android_package.py'
+    print(manifest['profile'], 'publishing offline Android targets with packaged PHP', flush=True)
+    subprocess.run([sys.executable, '-B', '-X', 'utf8', publisher, ndk, sdk, packages],
+                   env=dict(env, SCPP_PHP_EXECUTABLE=str(sdk / 'host-tools/bin/php.exe')),
+                   cwd=root, check=True)
+    check(sdk, packages, ndk, root / 'jni', env)
+
+
 if __name__ == '__main__':
     if sys.platform != 'win32' or not __debug__:
         raise RuntimeError('Expected native Python with assertions')
-    check(*(Path(arg).resolve() for arg in sys.argv[1:]))
+    if sys.argv[1:2] == ['--trial']:
+        trial(*(Path(arg).resolve(strict=True) for arg in sys.argv[2:]))
+    else:
+        check(*(Path(arg).resolve() for arg in sys.argv[1:]))

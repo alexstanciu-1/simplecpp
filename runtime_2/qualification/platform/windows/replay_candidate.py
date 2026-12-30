@@ -103,12 +103,22 @@ def private_inputs(wide, upstream):
         check(upstream / ('llvm.exe' if name == 'llvm' else name + '.zip'), record['sha256'])
 
 
+def jni_hashes(trial):
+    targets = ('android-arm64-api33', 'android-x86_64-api33', 'android-x86_64-api35')
+    return {target: digest(trial / 'jni' / target / 'libscpp_mobile_smoke.so') for target in targets}
+
+
 def replay(args):
     for name in ('wslpath', 'mariadb-install-db', 'mariadbd', 'mariadb-admin', 'openssl', '7z'):
         if not shutil.which(name):
             raise FileNotFoundError(name)
     if not __debug__:
         raise RuntimeError('Expected WSL Python with assertions')
+    if args.ndk and not args.smoke:
+        tools = args.ndk / 'toolchains/llvm/prebuilt/windows-x86_64/bin'
+        for path in (args.ndk / 'source.properties', tools / 'clang.exe', tools / 'llvm-ar.exe', tools / 'llvm-readelf.exe'):
+            if not path.is_file():
+                raise FileNotFoundError(f'Expected an extracted Windows Android NDK at {args.ndk}, missing {path.name}')
     private_inputs(args.wide, args.upstream)
     directories = (args.vc, args.kit / 'ucrt/x64', args.kit / 'um/x64')
     for profile in ('core', 'wide'):
@@ -119,6 +129,7 @@ def replay(args):
     print('Wide manifest SHA-256', digest(args.wide))
     with tempfile.TemporaryDirectory(prefix='mp8-', dir=linux(host['temp'])) as name:
         root = Path(name)
+        core_jni = None
         for profile in ('core', 'wide'):
             wide = profile == 'wide'
             print('Staging', profile)
@@ -153,6 +164,15 @@ def replay(args):
             test('guest.py', win(sdk), *map(win, directories), 'guest', '--frozen', '--replay')
             test('link_inputs.py', 'guest')
             test('concurrency.py', 'guest')
+            if args.ndk:
+                test('android.py', '--trial', 'guest', win(args.ndk))
+                hashes = jni_hashes(work / 'guest')
+                if wide:
+                    if hashes != core_jni:
+                        raise ValueError(f'Android JNI libraries differ between Core and Wide: {core_jni} vs {hashes}')
+                    print('Core and Wide JNI SHA-256 matched', hashes)
+                else:
+                    core_jni = hashes
             if wide:
                 test('provider_isolation.py', win(sdk))
                 for mode, flags in [('debug', []), ('release', ['--release'])]:
@@ -177,5 +197,6 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__)
         for option in ('python', 'wide', 'notices', 'upstream', 'vc', 'kit'):
             parser.add_argument('--' + option, type=lambda s: Path(s).resolve(strict=True), required=True)
+        parser.add_argument('--ndk', type=Path, help='Extracted Windows Android NDK r27c for the full replay')
         parser.add_argument('--smoke', action='store_true')
         replay(parser.parse_args())
