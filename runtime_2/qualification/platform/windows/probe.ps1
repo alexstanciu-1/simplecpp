@@ -116,6 +116,31 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'core_failure_check.c') -Destination $root
     Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld core_failure_check.c -o failure.exe
     Invoke-Checked .\failure.exe
+    Copy-Item -LiteralPath (Join-Path $windows 'boxed_number_abi.c') -Destination $root
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'number_check.c') -Destination $root
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'number.ll') -Destination $root
+    $locale = Get-Content -Raw (Join-Path $windows 'json_locale.json') | ConvertFrom-Json
+    $binding = $locale.targets.'x86_64-pc-windows-msvc19.33.0'
+    $declarations = Get-Content number.ll
+    if ($locale.revision -ne 1 -or $binding.numeric_category -ne 4 -or $binding.locale_bytes -ne 8) {
+        throw 'Incorrect JSON locale layout'
+    }
+    foreach ($role in 'json_locale_create', 'json_locale_free', 'json_strtod_l') {
+        $symbol, $result, $parameters = $binding.external.$role
+        $expected = "declare $result @$symbol($($parameters -join ', '))"
+        if ($declarations -cnotcontains $expected) { throw "Missing $expected" }
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fsyntax-only boxed_number_abi.c
+    Invoke-Checked clang @flags -c number.ll -o number.o
+    $decimals = @('number.o')
+    if ($env:SCPP_PROBE_NUMBER_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_NUMBER_OBJECT -Destination "$root\number-cross.o"
+        $decimals += 'number-cross.o'
+    }
+    foreach ($object in $decimals) {
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld number_check.c $object -o number.exe
+        Invoke-Checked .\number.exe
+    }
     if ($env:SCPP_PROBE_ARCHIVE) {
         $package = $env:SCPP_PROBE_ARCHIVE
         $archive = 'libscpp_embedded_smoke_v1.a'
