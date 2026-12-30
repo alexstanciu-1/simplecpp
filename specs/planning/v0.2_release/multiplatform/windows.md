@@ -265,3 +265,37 @@ characters with spaces. Quoting arguments for the Windows C runtime and
 escaping Ninja dollars preserved all fixture arguments including empty
 strings, trailing backslashes and quotes. Archive callers must ensure stale
 members cannot survive an input-set change.
+
+## Standard output and diagnostics
+
+The [native adapter](../../../../runtime_2/platform/windows/output.c) binds
+the standard descriptor roles only. It borrows the current Win32 handle
+on each call and returns the WriteFile count or −1. The existing byte
+output loop owns continuation after short writes. Descriptor values outside
+1 and 2 fail. This operation does not supply filesystem descriptor writes.
+Direct console rendering and code page behavior remain unqualified.
+
+The scalar renderer and archive dispatch use only the terminated tags
+`%ld` and `%lu` with an i64 operand. Windows long has 32 bits. The two
+closed tags select fixed-width UCRT conversion into 21 bytes. Bind
+`scpp_windows_decimal` as `i32(i32,ptr,i64)` and the bounded formatter
+`scpp_windows_format_word` as `i32(ptr,i64,ptr,i64)`. The byte service
+`scpp_windows_write` is `i64(i32,ptr,i64)`. These signatures require no
+variadic exposure or general-purpose native format parser.
+
+The main Windows probe now compiles the adapter against the Windows and
+UCRT headers. To check a WSL-built provider as well, run the following
+command in a scratch directory with the source path adjusted, then set
+`SCPP_PROBE_OUTPUT_OBJECT` to the Windows path of output.o before the probe.
+
+```bash
+clang-18 --target=x86_64-pc-windows-msvc19.33.0 -march=x86-64-v2 \
+  -ffreestanding -std=c17 -Wall -Wextra -Werror -O2 \
+  -c "$repo/runtime_2/platform/windows/output.c" -o output.o
+```
+
+Both objects passed on Windows 11. Redirected stdout and stderr preserved
+NUL, LF, CRLF and UTF-8 bytes. Missing and read-only handles failed before
+successful retry on pipes and restored standard handles. INT64_MIN and
+UINT64_MAX used exactly 20 bytes and one terminator without changing the
+next byte. Short capacity and an unsupported format failed.

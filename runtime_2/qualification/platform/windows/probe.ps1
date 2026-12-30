@@ -39,6 +39,29 @@ try {
     $pe | Select-String 'Machine:|^  Name:|SubsystemVersion:'
     if (!($pe -match 'IMAGE_FILE_MACHINE_AMD64')) { throw 'Incorrect target' }
     Invoke-Checked .\check.exe
+    $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
+    Copy-Item -LiteralPath $provider -Destination $root
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'output_check.c') -Destination $root
+    Invoke-Checked clang @flags -include windows.h -include stdlib.h -c output.c -o output.o
+    $variants = @('output.o')
+    if ($env:SCPP_PROBE_OUTPUT_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_OUTPUT_OBJECT -Destination "$root\cross.o"
+        $variants += 'cross.o'
+    }
+    foreach ($object in $variants) {
+        Invoke-Checked clang @flags -fuse-ld=lld output_check.c $object -o output.exe
+        Invoke-Checked cmd.exe /d /c 'output.exe > stdout.bin 2> stderr.bin'
+        $prefix = [byte[]](65, 0, 10, 13, 10, 206, 187)
+        $expected = @{'stdout.bin' = '-9223372036854775808'; 'stderr.bin' = '18446744073709551615'}
+        foreach ($file in $expected.Keys) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $root $file))
+            $want = $prefix + [Text.Encoding]::ASCII.GetBytes($expected[$file])
+            if ([BitConverter]::ToString($bytes) -cne [BitConverter]::ToString($want)) {
+                throw "Incorrect redirected bytes from $object in $file"
+            }
+        }
+        "PASS $object redirected bytes, failed handles, retry, signed and unsigned 64-bit decimal"
+    }
     if ($env:SCPP_PROBE_ARCHIVE) {
         $package = $env:SCPP_PROBE_ARCHIVE
         $archive = 'libscpp_embedded_smoke_v1.a'
