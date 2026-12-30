@@ -16,7 +16,8 @@ Windows Server checks supplement Windows 11.
 [The staged Apple job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412609097)
 and [Apple mobile job](https://github.com/alexstanciu-1/simplecpp/actions/runs/52793520594/job/163412609336)
 never acquired hosted ARM64 runners. The aggregate failed as expected.
-Attempt 2 requeued both missing jobs on the same SHA.
+Attempt 2 lost both jobs to the same capacity limit. Attempt 3 acquired both
+runners on the same SHA.
 
 ## macOS ARM64
 
@@ -34,8 +35,10 @@ consumer remains open.
 The [first minimum attempt](https://github.com/alexstanciu-1/simplecpp/actions/runs/52795921628)
 installed 18.0 build 22A3351. The fixture rejected its custom simulator
 name before app launch. [The retry](https://github.com/alexstanciu-1/simplecpp/actions/runs/52796694311)
-uses an iPhone-prefixed name at 913a788a. Require both the observed UIKit
-version and the three WebView states before crediting minimum execution.
+used an iPhone-prefixed name at 913a788a and signed the app. The 30-second
+boot command expired before launch. The [next trial](https://github.com/alexstanciu-1/simplecpp/actions/runs/52801132808)
+at fc95861f uses one 420-second boot and migration limit. Require the
+observed UIKit version and all three WebView states before crediting execution.
 
 ## Linux regression
 
@@ -87,6 +90,40 @@ The first two full package launches encountered WSL UtilAcceptVsock timeout 110.
 A plain version query also timed out. The complete earlier native
 rehearsal at 78965bd7 and focused later checks cannot replace this run.
 The separate clean-host and redistribution reviews remain open.
+
+The supplemental Windows replay at driver revision
+`726096319bbc723d01cc7096b38f4ba75f1d2cd2` exported the frozen SDK and
+overlaid six test drivers. Run `replay_supplement.sh` with the full
+candidate SHA and the [private inputs](../../../../runtime_2/platform/windows/parity.md)
+including the r27c Windows NDK. The guard permits retries only on the
+exact WSL timeout before Windows claims a per-operation file.
+
+| Profile | Native files | Notices | External libraries | Host tools manifest SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Core | 30 | 8 | 6 | `8a1f374f2baf41adc0cafdaef7b31fac009986668f19aea86019c6ee5a0d0cd0` |
+| Wide | 50 | 17 | 20 | `d56090f65b764899eb5b63b068b8c442ca18a7814ddfc8c2f37bf8abf6eb331d` |
+
+Both profiles checked vendor inputs, rejected missing library files and
+verified packaged PHP DLLs. These trials used MSVC 14.44.35207 and
+Windows Kit 10.0.26100.0 on the producer. Keep the clean-host check
+separate.
+
+The private native replay passed. Debug and Release each verified 28
+independent Wide clients, WebView attachment, local curl, FastCGI and
+MariaDB with TLS. Both SDKs verified nested timers and active and sleep
+worker waits in both modes. All four standalone applications ran after
+the SDKs were removed. The run did not need any handoff retries.
+Log SHA-256 `779560c591c2cf6006d4c7b62e9d1fb8c7049487fd3b72e2e4ea5192e2e02277`.
+
+Core and Wide exported identical JNI files after the offline Android
+target lifecycle. These are build comparisons on Windows 11. The
+hosted Android executions used separately produced libraries.
+
+| Target | JNI SHA-256 |
+| --- | --- |
+| ARM64 API 33 | `ea4f9ec6d565a54b08cf4247aa5290e61c44cfb82b3ff80977a808f746d71915` |
+| x86-64 API 33 | `3da50ea89e1163a21ae5967b28fc7dbb8be677dc6f669e1318e62be7d8f9312c` |
+| x86-64 API 35 | `c5c1384a724e83b184f0fff1e8986bce668881c7c9aac82a271cbecb063d6707` |
 
 ## Earlier checkpoints
 

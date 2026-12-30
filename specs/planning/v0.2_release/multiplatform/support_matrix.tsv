@@ -155,3 +155,7 @@ windows11-x86_64	native	clock, sleep and nested wait	six injected failure, fallb
 macos-arm64	native	relocated SDK and independent Wide	62 checks and detached selector passed on producer	eb2d46ed CI 52793520594 job 163412608925
 linux-x86_64	linux-arm64	offline Core and Wide	cross build matched native execution for both profiles	eb2d46ed CI 52793520594 job 163427936381
 linux-x86_64	native	installed Core and Wide matrix	19 of 19 with sanitizers, both stages unchanged	eb2d46ed dev002 report 244f2daa
+windows11-x86_64	native	private Core and Wide	64 Wide checks, both worker waits, timers and four standalone programs passed	eb2d46ed Windows build 26300 drivers 72609631
+windows11-x86_64	android-arm64-api33	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
+windows11-x86_64	android-x86_64-api33	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
+windows11-x86_64	android-x86_64-api35	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
