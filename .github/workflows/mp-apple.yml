@@ -95,7 +95,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: bccd1f4d5f3477c6dbb4c1cb0845e3e04106bdb1
+          ref: 6a505f4a9d321f467417d71449104d47a7cfa53b
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*

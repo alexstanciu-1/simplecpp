@@ -15,6 +15,9 @@
 struct scpp_process_child;
 extern int64_t scpp_child_start(const char *, const char *, const char *, size_t,
     int64_t, const char *, size_t, int64_t *, int64_t *);
+extern int64_t scpp_channel_start(const char *, const char *, const char *, size_t, int64_t, int64_t *, int64_t *);
+extern int64_t scpp_channel_send(struct scpp_process_child *, const char *, size_t, int64_t);
+extern int64_t scpp_child_close(struct scpp_process_child *);
 extern int64_t scpp_child_observe(struct scpp_process_child *, int64_t);
 extern int64_t scpp_child_signal(struct scpp_process_child *);
 extern int64_t scpp_child_reap(struct scpp_process_child *, int64_t, int64_t *, int64_t *);
@@ -97,5 +100,22 @@ int main(void) {
     scpp_child_drop(child);
     printf("live group pending %" PRId64 " stop %" PRId64 " reaped %" PRId64 " signal %" PRId64 "\n",
            pending, stop, stopped, signal);
-    return !(pending == 0 && stop == 0 && stopped == 1 && code == -1 && signal == SIGKILL);
+    if (!(pending == 0 && stop == 0 && stopped == 1 && code == -1 && signal == SIGKILL)) return 9;
+
+    /* With no reader, a full channel must yield to the authored timeout loop. */
+    stage = scpp_channel_start("/bin/sleep", "", "3", 2, 1, &token, &error);
+    if (stage != 0) return 10;
+    child = (struct scpp_process_child *)token;
+    static const char block[65536] = {0};
+    int64_t bytes = 0, sent = 0;
+    for (int i = 0; i < 128; ++i) {
+        sent = scpp_channel_send(child, block, sizeof(block), 0);
+        if (sent <= 0) break;
+        bytes += sent;
+    }
+    const int64_t running = scpp_child_observe(child, 0);
+    const int64_t closed = scpp_child_close(child);
+    printf("backpressure after %" PRId64 " bytes, send %" PRId64 " running poll %" PRId64 " close %" PRId64 "\n",
+           bytes, sent, running, closed);
+    return !(bytes > 0 && sent == -11 && running == 0 && closed == 0);
 }

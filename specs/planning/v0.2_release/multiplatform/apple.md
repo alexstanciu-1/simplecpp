@@ -319,3 +319,44 @@ the duplex check ran. UI and Webview lacked framework bindings at this
 pin. These results cover the native runner's installed libraries and an
 offline database error path. They leave live database behavior and
 redistributable dependency packaging open.
+
+### Desktop providers
+
+The [506921d inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755501387/artifacts/18244251507)
+passed every Wide publisher and all desktop clients. The
+[Mach-O test](../../../../runtime_2/qualification/platform/apple/desktop_client.py)
+checks installed interface and archive hashes before building the ordinary
+UI and Webview fixtures in Debug and Release. UI used AppKit, Foundation
+and libobjc. Webview added WebKit. Both modes passed window alias and
+close ordering, ready-event retention after early release, inline HTML,
+one-shot replies, local folder assets and transition to an HTTP loopback
+page with evaluation disabled. Webview passed alone and alongside UI.
+The only failed inventory entry was managed process execution.
+
+The native providers use main-thread AppKit ownership and separate,
+nonpersistent WKWebView configurations. App-owned content uses a registered
+scheme, a directory descriptor and a script handler. The HTTP context has
+no such handler. Public event ordering, ticket ownership, invalidation and
+view teardown decisions stay in Runtime 2.
+
+### Ordinary Wide and Darwin process evidence
+
+The [1fc8e1b inventory](https://github.com/alexstanciu-1/simplecpp/actions/runs/52757161029/artifacts/18245216638)
+passed an independent ordinary install with `--target=macos-arm64
+--boxed-sdk --wide --cooperative-async --pcre2-input=… --threaded-workers`.
+It passed installed PCRE2 notice verification and the original and boxed
+Wide selections in both Debug and Release. Each executable selected
+AppKit, Foundation, CoreFoundation, WebKit, libobjc, libSystem, libcurl.4,
+libfcgi.0 and libmariadb.3. The managed child diagnostic localized the
+failure to `process_poll/cleanup: Operation not permitted`. Duplex timed out.
+
+The [bccd1f4 replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52758292814/artifacts/18245426246)
+passed managed child capture, timeout, stop, snapshots and error rollback.
+The native witness counted one and two live group members, then one
+waitable sole leader. A group signal probe on the latter returned errno 1.
+The adapter verified a waitable leader with no other group member before
+accepting that outcome. Cleanup returned zero, reaped the leader, and
+a separate live group stopped with signal 9. XNU
+[excludes zombies when signaling an explicit group](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_sig.c#L1612-L1622)
+and [proc_listpgrppids returns a member count](https://github.com/apple-oss-distributions/xnu/blob/main/libsyscall/wrappers/libproc/libproc.c#L70-L78).
+The duplex timeout persisted on this revision.
