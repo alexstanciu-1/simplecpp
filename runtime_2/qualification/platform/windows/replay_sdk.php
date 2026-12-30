@@ -140,6 +140,7 @@ try {
         return;
     }
     if (($argv[2] ?? '') === '--process') {
+        echo invoke(['python.exe', '-B', __DIR__ . '/child_errors.py', $sdk]);
         echo invoke(['python.exe', '-B', __DIR__ . '/process.py', $sdk]);
         return;
     }
