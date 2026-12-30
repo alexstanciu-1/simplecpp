@@ -94,7 +94,8 @@ function embedded_check_object(string $path, string $format, string $target, str
 $header = "target datalayout = \"$layout\"\ntarget triple = \"$triple\"\n";
 Library_Build::write("$work/probe.c", '/* target layout */');
 $probe = embedded_tool([$clang, "--target=$triple", '-x', 'c', '-S', '-emit-llvm', '-o', '-', 'probe.c'], $work);
-if (!str_contains($probe, $header)) {
+// Windows NDK Clang may write the target header in text mode.
+if (!str_contains(str_replace("\r\n", "\n", $probe), $header)) {
     preg_match_all('/^target (?:datalayout|triple) = .+$/m', $probe, $clang_facts);
     $reported = implode("\n", $clang_facts[0]);
     throw new \RuntimeException("Clang does not support the selected embedded target facts.\nExpected:\n$header"
