@@ -1,0 +1,119 @@
+"""Run individual installed Wide clients and private service oracles on macOS."""
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import traceback
+
+
+PROFILE = '''(version 1)
+(allow default)
+(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))
+(deny network-outbound (remote ip "*:*"))'''
+CASES = (
+    'numeric.numbers', 'datetime.clock', 'filesystem.files', 'json.json', 'io.stream', 'io.csv',
+    'regex.regex', 'regex.callback_order', 'process.process', 'process.callbacks', 'process.channel',
+    'ui.ui', 'webview.webview', 'webview.attach', 'curl.curl', 'curl.headers', 'fcgi.live', 'mysqli.live',
+)
+
+
+def project(folder, module, case):
+    app = folder / 'app'
+    if case == 'live':
+        shutil.copytree(TESTS / 'fixtures/lowered_ir' / (module + '_module'), app,
+                        ignore=shutil.ignore_patterns('module.sources.json'))
+        main = app / 'main.phs'
+        main.write_text(main.read_text().replace('/proc/self/cwd', str(folder)))
+        return app, None
+    app.mkdir()
+    files = {}
+    if case == 'attach':
+        source = (FIXTURES / 'webview/ready_release.phs').read_text()
+        expected = 'ready retained'
+    elif module == 'ui':
+        source = (FIXTURES / 'ui/main.phs').read_text()
+        files['events.phs'] = (FIXTURES / 'ui/events.phs').read_text()
+        expected = 'verified'
+    else:
+        source, expected = SAMPLES[module, case]
+    if module == 'process':
+        source = source.replace('/proc/self/cwd', str(folder))
+        source = source.replace('/bin/true', '/usr/bin/true')
+    if module == 'curl':
+        source = source.replace('file:///proc/self/cwd', folder.as_uri())
+        (folder / 'receipt.bin').write_bytes(b'A\0B')
+        expected = 'headers' if case == 'headers' else None
+    if case == 'csv':
+        expected = independent_modules.streams.CSV_BYTES
+    files['main.phs'] = source
+    for name, text in files.items():
+        (app / name).write_text(text)
+    (app / 'module.json').write_text(json.dumps(dict(name='app', entry='main.phs', general_api=True,
+        sources=list(files), dependencies={'runtime': {'modules': [module]}})))
+    return app, expected
+
+
+def check(sdk, folder, module, case, mode):
+    folder.mkdir()
+    app, expected = project(folder, module, case)
+    isolated = ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', 'TZ=UTC', 'HOME=' + str(folder),
+                '/usr/bin/sandbox-exec', '-p', PROFILE]
+    flags = ['--release'] if mode == 'release' else []
+    product = Path(subprocess.check_output([*isolated, sdk / 'scpp', 'build', app, *flags],
+                                            cwd=folder, text=True, timeout=60).strip())
+    manifest = json.loads((app / '.scpp' / mode / 'compiler/generated/llvm-manifest.json').read_bytes())
+    assert not any(manifest.get(key) for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    links = subprocess.check_output(['/usr/bin/otool', '-L', product], text=True)
+    assert not any(name in links for name in ('/opt/homebrew', '/usr/local', 'libLLVM', 'libphp', 'libc++')), links
+    for owner, library in [('mysqli', '@rpath/libmariadb.3.dylib'), ('fcgi', '@rpath/libfcgi.0.dylib'),
+                           ('curl', 'libcurl.4.dylib'), ('webview', 'WebKit.framework/')]:
+        assert (library in links) == (module == owner), links
+    # The fixture process is isolated. The separate database and CGI drivers need their host tools.
+    binary = folder / 'run'
+    binary.write_text('#!/bin/sh\nexec ' + shlex.join([*isolated, str(product)]) + ' "$@"\n')
+    binary.chmod(0o700)
+    if module == 'mysqli':
+        database = folder / 'db'
+        database.mkdir()
+        with private_database(database, tls=True) as sock:
+            check_mysqli(binary, folder, mode, sock)
+    elif module == 'fcgi':
+        check_fcgi(binary, folder)
+    elif module == 'curl' and case == 'curl':
+        check_curl(binary, folder, mode)
+    else:
+        seen = subprocess.run([binary], cwd=folder, capture_output=True, timeout=30)
+        out = expected.encode() if isinstance(expected, str) else expected
+        assert (seen.returncode, seen.stdout, seen.stderr) == (0, out, b''), seen
+
+
+if __name__ == '__main__':
+    if sys.platform != 'darwin' or not __debug__:
+        raise RuntimeError('Expected native macOS Python with assertions')
+    source, sdk = (Path(arg).resolve(strict=True) for arg in sys.argv[1:3])
+    selected = sys.argv[3:] or CASES
+    assert set(selected) <= set(CASES)
+    TESTS = source / 'compiler/tests'
+    FIXTURES = source / 'runtime_2/qualification'
+    os.chdir(source)
+    sys.path[:0] = [str(TESTS / 'compiler_capabilities/standard_collections'), str(TESTS)]
+    from database_desktop_native import private_database
+    from module_services import check_curl, check_fcgi, check_mysqli
+    import independent_modules
+    SAMPLES = {(module, name): (text, expected) for module, name, text, expected in independent_modules.cases()}
+    failures = []
+    with tempfile.TemporaryDirectory(dir='/tmp', prefix='scpp-wide-') as tmp:
+        for mode in ('debug', 'release'):
+            for label in selected:
+                try:
+                    check(sdk, Path(tmp).resolve() / (mode + '-' + label), *label.split('.'), mode)
+                    print(label, mode, 'passed', flush=True)
+                except Exception:
+                    traceback.print_exc()
+                    failures.append((label, mode))
+    if failures:
+        raise SystemExit(f'Failed independent clients: {failures}')
