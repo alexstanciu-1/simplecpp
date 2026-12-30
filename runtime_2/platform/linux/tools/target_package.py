@@ -6,13 +6,17 @@ from pathlib import Path
 import shutil
 
 
-def detach(sdk, root, data, digest):
-    if data["machine"] != "x86_64" or data["profile"] != "core":
-        return
+def compiler_identity(sdk, digest):
     compiler = sdk / "compiler"
     sources = {str(path.relative_to(compiler)): digest(path) for path in sorted(compiler.rglob("*.php"))
                if path.relative_to(compiler).parts[0] != "generated"}
-    data["compiler_sha256"] = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
+
+
+def detach(sdk, root, data, digest):
+    if data["machine"] != "x86_64" or data["profile"] != "core":
+        return
+    data["compiler_sha256"] = compiler_identity(sdk, digest)
     (sdk / "targets").mkdir(exist_ok=True)
     for name in ("manage-target", "manage-target.php", "targets.php"):
         shutil.copy(Path(__file__).with_name(name), root / name)

@@ -36,7 +36,7 @@ function target_record(string $directory, array $host, string $id): array
     $row = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
     if (is_array($row['host'] ?? null)) ksort($row['host']);
     ksort($host['native']);
-    if (($row['format'] ?? null) !== 'scpp-linux-arm64-core-v1'
+    if (!in_array($row['format'] ?? null, ['scpp-linux-arm64-core-v1', 'scpp-linux-arm64-wide-v1'], true)
         || ($row['triple'] ?? null) !== 'aarch64-unknown-linux-gnu'
         || ($row['compiler_sha256'] ?? null) !== $host['compiler_sha256']
         || ($row['host'] ?? null) !== $host['native'] || !is_array($row['files'] ?? null)
@@ -50,6 +50,16 @@ function target_record(string $directory, array $host, string $id): array
             || (str_ends_with($name, '.php') && $host['native'][$name] !== $hash)
             || realpath("$directory/$name") !== "$directory/$name" || hash_file('sha256', "$directory/$name") !== $hash) {
             throw new RuntimeException('Incompatible ARM64 compiler or catalog');
+        }
+    }
+    $wide = $row['format'] === 'scpp-linux-arm64-wide-v1';
+    $catalog = json_decode(file_get_contents("$directory/runtime_2/module.json"), true, flags: JSON_THROW_ON_ERROR);
+    if ($wide !== isset($catalog['modules']['webview']) || ($wide && empty($row['application_libraries']))) {
+        throw new RuntimeException('Incompatible ARM64 module profile');
+    }
+    foreach ($row['application_libraries'] ?? [] as $soname => $library) {
+        if (($row['files']["sysroot/usr/aarch64-linux-gnu/lib/$soname"] ?? null) !== $library['sha256']) {
+            throw new RuntimeException('Incorrect ARM64 companion library checksum');
         }
     }
     $descriptor = json_decode(file_get_contents("$directory/compiler/metadata/installed-target.json"), true, flags: JSON_THROW_ON_ERROR);
