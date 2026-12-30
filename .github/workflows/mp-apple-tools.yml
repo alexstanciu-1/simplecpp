@@ -12,6 +12,7 @@ jobs:
     if: github.ref != 'refs/heads/codex/v02-platform-apple' || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[macOS tools]')
     runs-on: macos-15
     env:
+      PARITY_ONLY: ${{ github.ref == 'refs/heads/codex/v02-platform-apple' && startsWith(github.event.head_commit.message, '[macOS tools] [parity]') }}
       HARNESS: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/v02-platform-apple' && 'apple' || 'joined' }}
     timeout-minutes: 20
     steps:
@@ -28,7 +29,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: ${{ env.HARNESS == 'apple' && 'fccf51dbf4203b1c7f9966979223ccaaddc1f286' || github.sha }}
+          ref: ${{ env.HARNESS == 'apple' && '2c62cdd20f3fd64246e42ffeeea677a0641d5ad2' || github.sha }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -55,12 +56,13 @@ jobs:
           bash "$HARNESS"/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
             2>&1 | tee "$RUNNER_TEMP/package.log"
       - name: Restore and link detached iPhone packages
+        if: env.PARITY_ONLY != 'true'
         run: |
           set -euo pipefail
           bash "$HARNESS"/runtime_2/qualification/mobile/iphone/package.sh joined "$RUNNER_TEMP/package/retired" "$RUNNER_TEMP/phone" \
             2>&1 | tee "$RUNNER_TEMP/phone.log"
       - name: Verify the installed selector and detached ARM64 archive
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.PARITY_ONLY != 'true' }}
         run: |
           set -euo pipefail
           sdk="$RUNNER_TEMP/package/retired"
@@ -68,14 +70,14 @@ jobs:
             "$HARNESS"/runtime_2/platform/apple/tools/selector_test.py joined "$sdk" "$RUNNER_TEMP/selector" \
             2>&1 | tee "$RUNNER_TEMP/selector.log"
       - name: Replay archive without Homebrew or outgoing IP connections
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.PARITY_ONLY != 'true' }}
         run: |
           set -euo pipefail
           bash "$HARNESS"/runtime_2/platform/apple/tools/consume.sh "$RUNNER_TEMP/package/sdk.tar.gz" \
             "$(awk '{print $1}' "$RUNNER_TEMP/package/archive.sha256")" "$RUNNER_TEMP/second workspace" \
             joined/runtime_2/qualification/wide_selection 2>&1 | tee "$RUNNER_TEMP/consumer.log"
       - name: Qualify optional Android packages on macOS
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.PARITY_ONLY != 'true' }}
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
@@ -84,6 +86,16 @@ jobs:
           fi
           bash "$HARNESS"/runtime_2/platform/apple/tools/android.sh joined "$RUNNER_TEMP/package/retired" \
             "$RUNNER_TEMP/android" 2>&1 | tee "$RUNNER_TEMP/android.log"
+      - name: Verify independent Wide modules and private services
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install --force-bottle --skip-post-install mariadb@11.4
+          export PATH="$(brew --prefix mariadb@11.4)/bin:$(brew --prefix fcgi)/bin:$PATH"
+          mariadbd --version
+          python3 -B "$HARNESS"/runtime_2/platform/apple/tools/parity.py joined "$RUNNER_TEMP/package/retired" \
+            2>&1 | tee "$RUNNER_TEMP/parity.log"
       - name: Require captured notices from all producer inputs
         if: ${{ !cancelled() }}
         run: |
@@ -107,3 +119,4 @@ jobs:
             ${{ runner.temp }}/consumer.log
             ${{ runner.temp }}/android.log
             ${{ runner.temp }}/android/*.sha256
+            ${{ runner.temp }}/parity.log
