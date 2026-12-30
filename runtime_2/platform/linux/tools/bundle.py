@@ -148,7 +148,8 @@ def bundle(sdk, root, engine_package=None, desktop_core=None):
         shutil.copyfile(Path("/usr/share/doc") / name / "copyright", notices / f"{name}.copyright")
     data["aliases"] = {"ld": "ld.lld", "ar": "llvm-ar", "ldd": "/usr/bin/ldd",
                        "mv": "/usr/bin/mv", "rm": "/usr/bin/rm"}
-    if data["machine"] == "x86_64" and not wide:
+    # Both desktop profiles can receive the detached ARM64 target after packaging.
+    if data["machine"] == "x86_64":
         data["aliases"]["ld.lld-18"] = "ld.lld"
     for alias, target in data["aliases"].items():
         (root / "bin" / alias).symlink_to(target)

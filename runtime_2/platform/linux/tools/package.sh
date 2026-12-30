@@ -68,6 +68,11 @@ find "$sdk" -type d -exec chmod 0755 {} +
 find "$sdk" -type f ! -perm /111 -exec chmod 0644 {} +
 find "$sdk" -type f -perm /111 -exec chmod 0755 {} +
 env -i PATH= "$sdk/scpp" doctor | grep -F "Clang $sdk/host-tools/bin/clang"
+if [[ $target == linux-x86_64 ]]; then
+    linker=$(jq -er '.cross.linker' "$source_root/runtime_2/platform/linux/arm64.sdk.json")
+    [[ $(readlink "$sdk/host-tools/bin/$linker") == ld.lld ]]
+    env -i PATH= "$sdk/host-tools/bin/$linker" --version | grep -F 'LLD 18.'
+fi
 mkdir "$work/output"
 if $cross; then
     mv "$sdk/targets/linux-arm64" "$work/"
