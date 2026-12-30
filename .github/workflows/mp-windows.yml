@@ -64,4 +64,6 @@ jobs:
         run: |
           python -B joined/runtime_2/qualification/platform/windows/frozen.py joined "$env:RUNNER_TEMP/sdk" "$env:RUNNER_TEMP/core"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B joined/runtime_2/qualification/platform/check_handles.py "$env:RUNNER_TEMP/sdk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B joined/runtime_2/qualification/platform/windows/utf8.py "$env:RUNNER_TEMP/sdk"

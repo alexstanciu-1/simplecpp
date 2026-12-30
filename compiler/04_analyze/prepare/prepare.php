@@ -60,6 +60,7 @@ final class Preparation
 	private ?Bound_Slots $bound_slots = null;
 	/** @var list<ast_call_expression>|null Allocated only for a host-authorized runtime unit. */
 	private ?array $observation_calls = null;
+	private ?native_handle_operation $handle_operation = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
 	private array $position_indexes /** list<ast_call_expression> */ = [];
 	private bool $unknown_initializers = false;
@@ -157,6 +158,13 @@ final class Preparation
 			$this->body($syntax->statements, $syntax->source(),
 				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,
 				$syntax);
+			$methods = $syntax->lexical_root()->type_availability->native_handle_methods;
+			if ($methods && $syntax->parent->parent instanceof ast_record_declaration) {
+				$expected = $methods[$syntax->parent->parent->name()][$syntax->parent->short_name] ?? null;
+				if ($expected !== $this->handle_operation) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Missing native SDK handle operation in owner method');
+				}
+			}
 			if ($this->bound_slots !== null) $this->bound_slots->verify($syntax);
 			if ($this->observation_calls) runtime_byte_operation::verify($syntax, $this->observation_calls);
 			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
@@ -166,6 +174,7 @@ final class Preparation
 			$this->bound_slots = null;
 			$this->position_indexes = [];
 			$this->observation_calls = null;
+			$this->handle_operation = null;
 			$this->guards = [];
 			$this->guard_reads = [];
 			$this->constructor_initialization = null;
@@ -4434,6 +4443,13 @@ final class Preparation
 		if ($alias !== null) $runtime = $target;
 		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions), $alias !== null,
 			regex_rule_readers: $rule_readers);
+		if ($runtime instanceof native_handle_operation) {
+			$runtime->check($call, $this->owner->parent, $this->enclosing_lambda !== null);
+			if ($this->handle_operation !== null) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Duplicate native SDK handle operation in owner method');
+			}
+			$this->handle_operation = $runtime;
+		}
 		if ($runtime instanceof runtime_byte_operation) {
 			if ($this->enclosing_lambda !== null) throw new diagnostic($call->source(), $call->byte_start(), 'Byte observation cannot escape through a closure');
 			runtime_byte_operation::check($this->owner, $call);

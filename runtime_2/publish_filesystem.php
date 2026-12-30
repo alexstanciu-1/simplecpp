@@ -70,7 +70,17 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $source) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
-		$session->type_availability->bind_runtime_filesystem_access();
+		$pin = ['unit'=>'pin.phs', 'field'=>'descriptor'];
+		$lock = ['unit'=>'lock.phs', 'field'=>'descriptor'];
+		$session->type_availability->bind_runtime_filesystem_access([
+			'filesystem_pin_host_open'=>['acquire', ['FilePinState'=>$pin + ['method'=>'acquire']]],
+			'filesystem_lock_host_open'=>['acquire', ['FileLockState'=>$lock + ['method'=>'open']]],
+			'filesystem_pin_host_fstat'=>['borrow', ['FilePinState'=>$pin + ['method'=>'identity'], 'FileLockState'=>$lock + ['method'=>'identity']]],
+			'filesystem_pin_host_read'=>['borrow', ['FilePinState'=>$pin + ['method'=>'read']]],
+			'filesystem_lock_host_apply'=>['borrow', ['FileLockState'=>$lock + ['method'=>'apply']]],
+			'filesystem_lock_host_close'=>['close', ['FileLockState'=>$lock + ['method'=>'release']]],
+			'filesystem_pin_host_close'=>['drop', ['FilePinState'=>$pin + ['method'=>'__destruct'], 'FileLockState'=>$lock + ['method'=>'__destruct']]],
+		]);
 		if (isset(Sdk_Target::descriptor()['services']['filesystem']['status'])) {
 			$session->authorize_native_operations(native_abi_package::scalar_services("$source/error.json", "$source/snapshot.c"));
 		}

@@ -150,6 +150,8 @@ final class type_availability
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
 	private array $runtime_filesystem_operations = [];
+	/** @var array<string,array<string,native_handle_operation>> One declared service site per private owner method. */
+	public private(set) array $native_handle_methods = [];
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
@@ -1239,8 +1241,10 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the installation publisher supplies the private Linux filesystem adapters. */
-	public function bind_runtime_filesystem_access(): void
+	/** Only the installation publisher supplies the private filesystem operations.
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	public function bind_runtime_filesystem_access(array $handles): void
 	{
 		$text = type_string::instance();
 		$read = type_registry::specialize('result', $text);
@@ -1321,7 +1325,18 @@ final class type_availability
 				$parameters, $result, 'filesystem.lock_' . $operation, '', const_reference_mask: $borrow_mask,
 				synchronous_reader: true, service_name: Runtime_Requirements::FILE_LOCK);
 		}
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage-v3');
+		foreach ($handles as $name => [$effect, $owners]) {
+			$key = 'func:' . $name;
+			$binding = $this->runtime_filesystem_operations[$key] ?? throw new \LogicException('Unknown descriptor binding');
+			$operation = new native_handle_operation($binding, $effect, $owners);
+			foreach ($owners as $owner => $plan) {
+				$method = $plan['method'];
+				if (isset($this->native_handle_methods[$owner][$method])) throw new \LogicException('Duplicate SDK handle method');
+				$this->native_handle_methods[$owner][$method] = $operation;
+			}
+			$this->runtime_filesystem_operations[$key] = $operation;
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage-v4|' . json_encode($handles, JSON_THROW_ON_ERROR));
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */

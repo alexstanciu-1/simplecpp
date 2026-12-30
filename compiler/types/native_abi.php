@@ -4,6 +4,45 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../host/path.php';
 
+/** A signed descriptor belongs to one private SDK object. Only the owner may invoke its native operations. */
+final class native_handle_operation extends runtime_function
+{
+	/** @param array<string,array{unit:string,field:string,method:string}> $owners */
+	public function __construct(runtime_function $binding, private string $effect, private array $owners)
+	{
+		if (!$owners || !in_array($effect, ['acquire', 'borrow', 'close', 'drop'], true)
+			|| ($effect === 'acquire' ? $binding->return_type_def() : ($binding->parameters[0] ?? null)) !== type_int64::instance()
+			|| !$binding->synchronous_reader || $binding->is_reference(0)) {
+			throw new \LogicException('Invalid native descriptor signature');
+		}
+		parent::__construct($binding->name(), $binding->parameters, $binding->return_type_def(), $binding->symbol, $binding->header,
+			reference_mask: $binding->reference_mask, const_reference_mask: $binding->const_reference_mask,
+			synchronous_reader: true, service_name: $binding->service_name);
+	}
+
+	/** Check the nominal receiver before passing its physical word to existing lowering. */
+	public function check(ast_call_expression $call, ast_function_declaration $method, bool $closure): void
+	{
+		$owner = $method->parent;
+		$plan = $owner instanceof ast_record_declaration ? ($this->owners[$owner->name()] ?? null) : null;
+		$field = $plan ? ($owner->fields[$plan['field']] ?? null) : null;
+		$site = $call->parent;
+		$operand = $this->effect === 'acquire'
+			? ($site instanceof ast_field_assignment && $site->value === $call ? $site->target : null)
+			: ($call->arguments[0] ?? null);
+		if (!$field || !$field->is_private || $field->type_def() !== type_int64::instance()
+			|| $field->initializer?->constant() !== -1 || $owner->kind !== record_kind::class_type
+			|| $owner->base_reference || $owner->generic_origin || $owner->exported || !$owner->method('__destruct')
+			|| $closure || $method->is_async || generator_type_definition::produces($method) || !$method->has_receiver()
+			|| ($this->effect === 'drop') !== $method->is_destructor() || $method->short_name !== $plan['method']
+			|| $owner->root() !== $call->root() || basename($call->source()->path) !== $plan['unit']
+			|| !$operand instanceof ast_field_expression || !$operand->receiver instanceof ast_this_expression
+			|| $operand->field_record?->declaration !== $owner || $operand->field !== $plan['field']) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Expected the private SDK handle owner for native ' . $this->effect);
+		}
+	}
+}
+
 /** Verified C signature and source projections. Only the SDK loader creates these bindings. */
 final class native_abi_function extends runtime_function
 {

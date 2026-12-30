@@ -1,23 +1,26 @@
-function filesystem_lock_apply(int $descriptor, int $operation): int {
-    $status = 4;
-    while ($status === 4) {
-        $status = filesystem_lock_host_apply($descriptor, $operation);
-    }
-    return $status;
-}
-
 class FileLockState {
     private int $descriptor = -1;
     private int $process = 0;
     private bool $held = false;
 
     public function open(const string &$path, int $flags): int {
-        $opened = -4;
-        while ($opened === -4) {
-            $opened = filesystem_lock_host_open($path, $flags);
+        if ($this->descriptor >= 0) { return 0; }
+        do {
+            $this->descriptor = filesystem_lock_host_open($path, $flags);
+        } while ($this->descriptor === -4);
+        return $this->descriptor < 0 ? -$this->descriptor : 0;
+    }
+
+    public function identity(int &$device, int &$inode, int &$regular): int {
+        return filesystem_pin_host_fstat($this->descriptor, $device, $inode, $regular);
+    }
+
+    public function apply(int $operation): int {
+        $status = 4;
+        while ($status === 4) {
+            $status = filesystem_lock_host_apply($this->descriptor, $operation);
         }
-        if ($opened >= 0) { $this->descriptor = $opened; }
-        return $opened;
+        return $status;
     }
 
     public function bind_process(): void {
@@ -38,16 +41,16 @@ class FileLockState {
         if (!$this->active()) { return true; }
         if (!$this->owned_here()) { return new Exception("cannot release inherited lock"); }
 
-        $status = filesystem_lock_apply($this->descriptor, 8);
+        $status = $this->apply(8);
         if ($status !== 0) {
             $failure = filesystem_host_error($status);
             return new SystemException("lock release: " . filesystem_pin_host_message($status), $failure);
         }
 
-        $descriptor = $this->descriptor;
+        // The native close returns a status even when it consumes the descriptor on failure.
+        $status = filesystem_lock_host_close($this->descriptor);
         $this->descriptor = -1;
         $this->held = false;
-        $status = filesystem_lock_host_close($descriptor);
         if ($status !== 0) {
             $failure = filesystem_close_error($status);
             return new SystemException("lock close: " . filesystem_pin_host_message($status), $failure);
@@ -67,7 +70,7 @@ class FileLockState {
         if ($this->descriptor < 0) { return; }
         $saved = filesystem_lock_host_errno();
         if ($this->held && $this->owned_here()) {
-            filesystem_lock_apply($this->descriptor, 8);
+            $this->apply(8);
         }
         filesystem_pin_host_close($this->descriptor);
         filesystem_lock_host_restore_errno($saved);
@@ -88,15 +91,15 @@ struct file_lock_handle {
         if ($wait || !$shared) { $flags |= filesystem_lock_host_open_create(); }
         $owner = new FileLockState();
         $opened = $owner->open($path, $flags);
-        if ($opened < 0) {
-            $failure = filesystem_host_error(-$opened);
-            return new SystemException("lock open: " . filesystem_pin_host_message(-$opened), $failure);
+        if ($opened !== 0) {
+            $failure = filesystem_host_error($opened);
+            return new SystemException("lock open: " . filesystem_pin_host_message($opened), $failure);
         }
 
         $device = 0;
         $inode = 0;
         $regular = 0;
-        $status = filesystem_pin_host_fstat($opened, $device, $inode, $regular);
+        $status = $owner->identity($device, $inode, $regular);
         if ($status !== 0) {
             $failure = filesystem_host_error($status);
             return new SystemException("lock stat: " . filesystem_pin_host_message($status), $failure);
@@ -106,7 +109,7 @@ struct file_lock_handle {
         $owner->bind_process();
         $operation = $shared ? 1 : 2;
         if (!$wait) { $operation |= 4; }
-        $status = filesystem_lock_apply($opened, $operation);
+        $status = $owner->apply($operation);
         if (!$wait && $status === filesystem_lock_host_would_block()) { return false; }
         if ($status !== 0) {
             $failure = filesystem_host_error($status);
