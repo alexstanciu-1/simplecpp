@@ -271,3 +271,36 @@ The WSL2 run at ab54ba60 also matched all ten Core outcomes in each mode.
 The isolated embedded test is `python3 runtime_2/qualification/mobile/check_services.py`.
 It rejects a private import from a second source unit and a mismatched native
 return type. Run this focused test on Linux x86-64.
+
+## Desktop services and deployment
+
+The [new observation replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52759689479)
+at 40ea70bf passed iPhone Simulator and Android API 33 and 35. SDK-owned
+source now queries OS and architecture itself. The embedded host still
+provides readiness for the duration of a call.
+
+On Windows 11 build 26300 the coordinator staged 7185a1b8 and replayed
+the pinned PCRE2, JSON, static curl and platform checks separately in
+fresh native directories. Both modes passed, including receipt rollback,
+callback substitution, document, reader and structural clients, lifecycle
+and local file transfers. No TLS connection or live database was tested.
+
+At f968087f the ordinary desktop platform module gained
+`capability_status(RuntimeCapability::WebView)`. On WSL2 the fresh Core
+SDK reported NotInSdk. Wide without a display reported Unavailable. With
+Xvfb and GTK, the same SDK reported NeedsHost, Available after attaching
+a view, Available after a failed second attachment and NeedsHost again
+after close. Both profiles passed. Run
+`python3 runtime_2/qualification/platform/check_webview.py SDK` on each
+fresh SDK with a virtual display for Linux Wide. Display environment
+presence alone cannot establish that the display server will accept a
+connection. Native Apple and Windows capability replay remains open.
+
+The Windows DLL publication fixture uses Clang and LLD to produce a PE
+executable and a tiny DLL on Linux. Run
+`bash runtime_2/qualification/platform/windows/dll_product.sh`. With
+fa9c78fe the test verified reuse, rejected an altered private DLL, preserved
+the prior product and retained a user-edited file during clean. Products
+requiring DLLs use a versioned directory with program.exe and the DLLs
+published together. The launcher prints the selected executable path.
+The Connector/C application still needs its own native Windows replay.
