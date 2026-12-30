@@ -68,3 +68,10 @@ jobs:
           python -B joined/runtime_2/qualification/platform/check_handles.py "$env:RUNNER_TEMP/sdk"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B joined/runtime_2/qualification/platform/windows/utf8.py "$env:RUNNER_TEMP/sdk"
+      - name: Verify native filesystem errors, cleanup and retry
+        shell: pwsh
+        run: |
+          foreach ($check in 'platform/check_system_error.py', 'platform/windows/file_errors.py', 'filesystem_scan/native_errors.py') {
+            python -B "joined/runtime_2/qualification/$check" "$env:RUNNER_TEMP/sdk"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

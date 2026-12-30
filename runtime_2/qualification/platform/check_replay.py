@@ -50,7 +50,9 @@ def expected_jobs():
             jobs[f'desktop-android / emulator ({host}, {api})'] = (
                 linux, 'Provision emulator and inspect the host-linked library in the app')
     for runner in ['windows-2022', 'windows-2025']:
-        jobs[f'windows / windows ({runner})'] = (runner, 'Publish Core and compare all frozen results on Windows')
+        jobs[f'windows / windows ({runner})'] = (
+            runner, 'Publish Core and compare all frozen results on Windows',
+            'Verify native filesystem errors, cleanup and retry')
     return jobs
 
 

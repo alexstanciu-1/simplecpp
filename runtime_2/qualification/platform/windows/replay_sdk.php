@@ -117,6 +117,8 @@ try {
     if (($argv[2] ?? '') === '--platform') {
         invoke([...$php, "$sdk/publish_filesystem.php"]);
         echo invoke(['python.exe', '-B', __DIR__ . '/../check_system_error.py', $sdk]);
+        echo invoke(['python.exe', '-B', __DIR__ . '/file_errors.py', $sdk]);
+        echo invoke(['python.exe', '-B', __DIR__ . '/../../filesystem_scan/native_errors.py', $sdk]);
         echo invoke(['python.exe', '-B', __DIR__ . '/../check_observation.py', $sdk]);
         echo invoke(['python.exe', '-B', __DIR__ . '/../check_webview.py', $sdk]);
         return;
