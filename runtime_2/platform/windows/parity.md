@@ -201,3 +201,11 @@ cooperative client. Each client checks Win32 code 4, a high-bit DWORD,
 failure without a native code, invalid parameters and a real retry.
 The timer client also checks that both frames retire before the catch.
 The injected SDK is discarded and never used for the ordinary package run.
+
+For a frozen SDK that predates the extra observers, use
+`replay_supplement.sh` in place of `replay_candidate.sh` with the same
+arguments. It exports the SDK from the supplied ancestor commit and
+overlays four committed Python test drivers. Its log identifies both
+revisions. It rejects compiler, runtime or tool changes between them,
+excluding qualification files and this procedure. The ordinary candidate
+driver always runs its own revision's tests.
