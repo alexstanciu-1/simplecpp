@@ -125,6 +125,6 @@ if __name__ == '__main__':
     parser.add_argument('--replay', action='store_true', help='Also replay locally with an isolated process environment')
     args = parser.parse_args()
     prepare(args.sdk.resolve(), args.vc.resolve(), args.ucrt.resolve(), args.um.resolve(), args.destination.resolve(),
-            args.without_browser)
+            args.without_browser, frozen=args.frozen)
     if args.replay:
-        replay(args.destination.resolve(), args.without_browser, args.frozen)
+        replay(args.destination.resolve(), args.without_browser)
