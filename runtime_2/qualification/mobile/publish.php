@@ -22,7 +22,7 @@ $facts_file = "$compiler/generated/target.json";
 $facts = Llvm2_Target::facts($facts_file);
 $triple = $facts['triple'];
 $layout = $facts['layout'];
-$format = Embedded_Target::TARGETS[$target][2] ?? 'elf';
+$format = $target === 'linux-x86_64' ? 'elf' : Embedded_Target::binding($target)['format'];
 
 $config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O2'], 'runtime_sources'=>['collections']]);
 $inputs = "$work/source";
@@ -70,13 +70,18 @@ function embedded_tool(array $arguments, string $work): string
 }
 
 /** Validate the type of every input before publishing the archive. */
-function embedded_check_object(string $path, string $format, string $target): void
+function embedded_check_object(string $path, string $format, string $target, string $triple): void
 {
     $header = file_get_contents($path, length: 32);
     if (!is_string($header) || strlen($header) !== 32) throw new \RuntimeException('Incomplete embedded object');
+    $machine = match (strstr($triple, '-', true)) {
+        'x86_64' => 62,
+        'aarch64', 'arm64' => 183,
+        default => throw new \RuntimeException('Unsupported embedded machine'),
+    };
     $valid = $format === 'elf'
-        ? substr($header, 0, 7) === "\x7fELF\x02\x01\x01" && substr($header, 16, 4) === "\x01\x00\x3e\x00"
-        : substr($header, 0, 8) === "\xcf\xfa\xed\xfe\x0c\x00\x00\x01" && substr($header, 12, 4) === "\x01\x00\x00\x00";
+        ? substr($header, 0, 7) === "\x7fELF\x02\x01\x01" && substr($header, 16, 4) === pack('vv', 1, $machine)
+        : $machine === 183 && substr($header, 0, 8) === "\xcf\xfa\xed\xfe\x0c\x00\x00\x01" && substr($header, 12, 4) === "\x01\x00\x00\x00";
     if (!$valid) throw new \RuntimeException("Wrong object format or architecture for $target");
 }
 
@@ -121,13 +126,13 @@ foreach (glob("$work/*.ll") as $ir_file) {
     if (!str_contains($ir, $header)) throw new \RuntimeException('Incompatible embedded LLVM input target');
     $object = basename($ir_file, '.ll') . '.o';
     embedded_tool([$clang, "--target=$triple", '-fPIC', '-O2', '-Werror=override-module', '-c', $ir_file, '-o', $object], $work);
-    embedded_check_object("$work/$object", $format, $target);
+    embedded_check_object("$work/$object", $format, $target, $triple);
     $objects[] = $object;
 }
 $host = 'embedded_smoke.o';
 embedded_tool([$clang, "--target=$triple", '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC',
     '-O2', '-c', "$inputs/embedded_smoke.c", '-o', $host], $work);
-embedded_check_object("$work/$host", $format, $target);
+embedded_check_object("$work/$host", $format, $target, $triple);
 $objects[] = $host;
 $archive = 'libscpp_embedded_smoke_v1.a';
 embedded_tool([$ar, 'rcs', "bundle/$archive", ...$objects], $work);

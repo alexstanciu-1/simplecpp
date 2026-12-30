@@ -3,13 +3,9 @@
 set -euo pipefail
 
 if [[ $# != 2 || -e "$2" || -L "$2" ]]; then
-    echo 'Usage: publish.sh {ios-arm64-simulator|android-x86_64-api35|linux-x86_64} FRESH_OUTPUT_DIRECTORY' >&2
+    echo 'Usage: publish.sh TARGET FRESH_OUTPUT_DIRECTORY' >&2
     exit 1
 fi
-case "$1" in
-    ios-arm64-simulator|android-x86_64-api35|linux-x86_64) ;;
-    *) echo "Unknown embedded qualification target: $1" >&2; exit 1 ;;
-esac
 source_dir=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$source_dir/../../.." && pwd)
 output_parent=$(cd "$(dirname "$2")" && pwd)
@@ -31,9 +27,10 @@ else
     exit 1
 fi
 
-mkdir -p "$work/runtime_2" "$work/tools" "$work/source" "$work/bundle"
+mkdir -p "$work/runtime_2/platform" "$work/tools" "$work/source" "$work/bundle"
 rsync -a --exclude=/generated/ --exclude=/tests/ --exclude=/docs/ "$repo/compiler/" "$work/compiler/"
 cp -R "$repo/tools/api_generator" "$work/tools/"
+cp "$repo/runtime_2/platform/embedded.json" "$work/runtime_2/platform/"
 cp -R "$repo/runtime_2/collections" "$work/runtime_2/"
 cp -R "$repo/runtime_2/string" "$work/string"
 cp "$repo/runtime_2/"{module.json,numeric.module.json} "$work/runtime_2/"
