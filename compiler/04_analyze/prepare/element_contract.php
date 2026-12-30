@@ -398,8 +398,8 @@ final class Element_Contract
 				&& $this->operation($s->value);
 			if ($s instanceof ast_index_compound) {
 				$this->replacement = $this->slot_access = true;
-				return $s->target->receiver->type_def() instanceof vector_type_definition && $s->target->type_def()->promises(Generic_Capabilities::INTEGER)
-					&& in_array($s->operator, type_registry::INTEGER_ARITHMETIC, true)
+				return $s->target->receiver->type_def() instanceof vector_type_definition
+					&& $s->target->type_def() instanceof generic_parameter_type && $s->target->type_def()->supports_compound($s->operator)
 					&& $this->expression($s->target) && $this->delivery($s->value);
 			}
 			if ($s instanceof ast_index_assignment || $s instanceof ast_append_statement) {
@@ -518,8 +518,8 @@ final class Element_Contract
 			}
 			if ($type === $this->element || ($this->record && $type instanceof generic_parameter_type && $s->operator)) {
 				$this->replacement = true;
-				if ($s->operator) return $type instanceof generic_parameter_type && $type->promises(Generic_Capabilities::INTEGER)
-					&& in_array($s->operator, type_registry::INTEGER_ARITHMETIC, true) && $this->delivery($s->value);
+				if ($s->operator) return $type instanceof generic_parameter_type && $type->supports_compound($s->operator)
+					&& $this->delivery($s->value);
 				if (!$this->element->promises(Generic_Capabilities::ELEMENT) || !$this->delivery($s->value)) return false;
 				++$this->slots;
 			} elseif ($type !== type_registry::integer() || !$this->expression($s->value)) return false;
@@ -666,8 +666,12 @@ final class Element_Contract
 			$binder = $target instanceof generic_parameter_type ? $target : $source;
 			if (!$binder instanceof generic_parameter_type || !$binder->promises(Generic_Capabilities::INTEGER)
 				|| (!$this->record && $binder !== $this->element)
-				|| !in_array($target, [$binder, type_registry::integer()], true)
-				|| !in_array($source, [$binder, type_registry::integer()], true)) return false;
+				|| !match ($value->conversion()) {
+					value_conversion::identity => $target === $source,
+					value_conversion::integer_checked => $target === $binder,
+					value_conversion::integer_widen => $source === $binder,
+					default => false,
+				}) return false;
 			return $target === $binder ? $this->delivery($value->operand) : $this->expression($value->operand);
 		}
 		if ($value instanceof ast_call_expression) {

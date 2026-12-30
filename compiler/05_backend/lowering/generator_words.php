@@ -227,7 +227,7 @@ trait Generator_Words
 		}
 		if ($expr instanceof ast_cast_expression && $expr->operand->type_def() === type_string::instance()) return true;
 		if ($expr::class !== ast_binary_expression::class && $expr::class !== ast_assignment_statement::class) return false;
-		if ($expr->operator === null || in_array($expr->operator, [binary_operator::add, binary_operator::subtract, binary_operator::multiply], true)) return false;
+		if ($expr->operator === null || type_registry::integer_operation($expr->operator) === integer_strategy::arithmetic) return false;
 		if ($expr instanceof ast_assignment_statement && !Lowered_Declarations::word_value($expr->local_def()->type_def())) return false;
 		foreach ($this->frame_bindings($expr) as $binding) {
 			$type = $binding->type_def();
@@ -303,7 +303,7 @@ trait Generator_Words
 			return new generator_word_binary(scalar_opcode::subtract, 0, $this->word_expression($e->operand, $capture));
 		}
 		if ($e::class === ast_binary_expression::class && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
-			if (in_array($e->operator, [binary_operator::divide, binary_operator::remainder], true) && $e->execution_type() === type_int64::instance())
+			if (type_registry::integer_operation($e->operator) === integer_strategy::quotient && $e->execution_type() === type_int64::instance())
 				return new generator_integer_division($this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture),
 					$e->operator === binary_operator::remainder);
 			return new generator_word_binary(self::word_operator($e->operator, $e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
@@ -351,12 +351,8 @@ trait Generator_Words
 	/** Select the integer opcode for a prepared generator expression. */
 	private static function word_operator(binary_operator $op, ast_node $site): scalar_opcode
 	{
-		return match ($op) {
-			binary_operator::add => scalar_opcode::add,
-			binary_operator::subtract => scalar_opcode::subtract,
-			binary_operator::multiply => scalar_opcode::multiply,
-			default => Scalar_Lowering::unsupported($site),
-		};
+		if (type_registry::integer_operation($op) !== integer_strategy::arithmetic) Scalar_Lowering::unsupported($site);
+		return Physical_Resolver::integer($op, type_registry::integer())->primitive;
 	}
 
 	/** Lower a scalar assignment or prepared field write at the current resume state. */

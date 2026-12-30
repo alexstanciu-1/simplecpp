@@ -1658,11 +1658,8 @@ abstract class type_definition
 		if ($this !== $right && ($this instanceof generic_parameter_type || $right instanceof generic_parameter_type)) {
 			$left_binder = $this instanceof generic_parameter_type;
 			$binder = $left_binder ? $this : $right;
-			if (($left_binder ? $right : $this) !== type_registry::integer() || !$binder->integer_operation($operator)) return null;
-			if ($left_binder) $left_conversion = value_conversion::integer_widen;
-			else $right_conversion = value_conversion::integer_widen;
-			if ($compound && $left_binder) $write_back = value_conversion::integer_checked;
-			return $execution = type_registry::integer();
+			if (($left_binder ? $right : $this) !== type_registry::integer() || !$binder->promises(Generic_Capabilities::INTEGER)) return null;
+			return $execution = type_registry::integer_promotion($operator, $compound, $left_binder, $left_conversion, $right_conversion, $write_back);
 		}
 		if ($this !== $right || $operator === binary_operator::power) {
 			$execution = type_registry::numeric_promotion($this, $right, $operator, $compound, $left_conversion, $right_conversion, $write_back);
@@ -1921,12 +1918,13 @@ abstract class type_definition
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
 		}
-		if (($this instanceof generic_parameter_type || $source instanceof generic_parameter_type)
-			&& in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination, conversion_context::compound_write_back], true)) {
-			if ($this instanceof generic_parameter_type && $this->promises(Generic_Capabilities::INTEGER)
-				&& $source === type_registry::integer()) return value_conversion::integer_checked;
-			if ($source instanceof generic_parameter_type && $source->promises(Generic_Capabilities::INTEGER)
-				&& $this === type_registry::integer()) return value_conversion::integer_widen;
+		if ($this instanceof generic_parameter_type || $source instanceof generic_parameter_type) {
+			$to_binder = $this instanceof generic_parameter_type;
+			$binder = $to_binder ? $this : $source;
+			if (($to_binder ? $source : $this) === type_registry::integer() && $binder->promises(Generic_Capabilities::INTEGER)) {
+				$conversion = type_registry::integer_conversion($context, $to_binder);
+				if ($conversion !== null) return $conversion;
+			}
 		}
 		if ($this instanceof aggregate_result_type_definition && $source !== $this && !$source instanceof carrier_sentinel_type_definition) {
 			if ($this->consumes_payload() && $value instanceof ast_name_expression && $source === $this->payload_type) {

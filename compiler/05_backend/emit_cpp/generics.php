@@ -362,9 +362,9 @@ final class Cpp_Generics
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			$unused = $plan->record?->has_sparse() ? '[[maybe_unused]] ' : '';
+			// An ABI projection may be needed only by the caller, even for a dense shared body.
 			foreach ($plan->projections() as $name => $projection) {
-				$params[] = $unused . self::parameter($projection->kind, $headers) . " $name";
+				$params[] = '[[maybe_unused]] ' . self::parameter($projection->kind, $headers) . " $name";
 			}
 			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';

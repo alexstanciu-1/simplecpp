@@ -254,31 +254,6 @@ final class Llvm2_Renderer
 		return $result . (in_array('...', $types, true) ? " $args" : '') . " @$name";
 	}
 
-	/** Apply the prepared integer width before narrowing. */
-	private function bounds(string $word, int $bits /** uint8 */ = 32, bool $signed = true, bool $entry = true): string
-	{
-		[$lo, $hi] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
-		$id = '%bounds.' . $this->next++;
-		$this->requirements->need($entry ? 'entry' : 'checked-word');
-		return "  $id.lo = icmp sge i64 $word, $lo\n  $id.hi = icmp sle i64 $word, $hi\n"
-			. "  $id = and i1 $id.lo, $id.hi\n"
-			. $this->guard($id, $entry ? 'Entry return is outside native int range' : 'integer_cast_out_of_range');
-	}
-
-	/** Convert binary64 bits only after proving the requested integer range. */
-	private function float_to_integer(string $id, string $a, int $bits /** uint8 */, bool $signed, ?\Closure $guard = null): string
-	{
-		// Exclude NaN and out-of-word values before fptosi. Narrow only after truncation toward zero.
-		$this->requirements->need('checked-word');
-		$text = "  $id.fp = bitcast i64 $a to double\n"
-			. "  $id.lo = fcmp oge double $id.fp, 0xC3E0000000000000\n"
-			. "  $id.hi = fcmp olt double $id.fp, 0x43E0000000000000\n"
-			. "  $id.ok = and i1 $id.lo, $id.hi\n"
-			. ($guard === null ? $this->guard("$id.ok", 'integer_cast_out_of_range') : $guard("$id.ok", 'integer_cast_out_of_range'))
-			. "  $id = fptosi double $id.fp to i64\n";
-		return $text . ($bits === 64 ? '' : $this->bounds($id, $bits, $signed, false));
-	}
-
 	/** Direct inline records carry their actual LLVM type beside the ordinary failure word. */
 	private function result_layout(scalar_signature $s): Llvm2_Return
 	{
@@ -759,28 +734,11 @@ final class Llvm2_Renderer
 			case scalar_opcode::string_size:
 				return $this->text_call('size_of', [$a], $step->result);
 			case scalar_opcode::checked_integer:
-				if ($args[1] === 8 && !$args[2]) $this->requirements->need('checked-byte');
-				return $this->bounds($a, $args[1], (bool)$args[2], false) . "  $id = add i64 $a, 0\n";
 			case scalar_opcode::float_to_integer:
-				return $this->float_to_integer($id, $a, $args[1], (bool)$args[2]);
 			case scalar_opcode::truncate_integer:
 			case scalar_opcode::shift_left:
 			case scalar_opcode::shift_right:
-				$bits = $args[1];
-				$extend = $args[2] ? 'sext' : 'zext';
-				$text = '';
-				if ($step->op !== scalar_opcode::truncate_integer) {
-					$this->requirements->need('checked-shifts');
-					$count = self::operand($args[3]);
-					$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($args[2] ? 'ashr' : 'lshr');
-					$text = "  $id.ok = icmp ult i64 $count, $bits\n" . $this->guard("$id.ok", 'shift_count_out_of_range');
-					if ($bits === 64) return $text . "  $id = $op i64 $a, $count\n";
-					$text .= "  $id.input = trunc i64 $a to i$bits\n  $id.count = trunc i64 $count to i$bits\n"
-						. "  $id.raw = $op i$bits $id.input, $id.count\n";
-				} else {
-					$text = "  $id.raw = trunc i64 $a to i$bits\n";
-				}
-				return $text . "  $id = $extend i$bits $id.raw to i64\n";
+				return $this->integer_width_operation($step, $id, $a);
 			case scalar_opcode::exit_check:
 				return $this->bounds($a) . "  $id = add i64 $a, 0\n";
 			case scalar_opcode::echo_php_bool:

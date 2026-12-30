@@ -272,6 +272,80 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
     }
 }
 
+/** Select physical operations from validated integer rows. Source admission still belongs to the operand pair. */
+function compilerIntegerStrategy(array $row, string $operator): ?string {
+    if ($row['result'] !== 'int64') return null;
+    return match ($row['lowering']) {
+        'zero_checked_divide', 'zero_checked_remainder' => 'quotient',
+        'checked_shift' => 'shift',
+        'native' => in_array($operator, ['bit_and', 'bit_or', 'bit_xor'], true) ? 'bitwise' : 'arithmetic',
+        default => null,
+    };
+}
+
+/** Intersect the actual permissions in both directions. Split rows can authorize disjoint operator subsets. */
+function compilerIntegerFamily(object $compiler, array $definitions, array $types, array $binary, array $promotions, array $conversions): array {
+    $groups = $operators = $pairs = $compounds = [];
+    foreach ($binary['int64'] ?? [] as $op => $row) {
+        $strategy = compilerIntegerStrategy($row, $op);
+        if ($strategy === null) continue;
+        $groups[$strategy][] = "binary_operator::$op";
+        if ($strategy === 'arithmetic' || $strategy === 'quotient') $operators[] = $op;
+    }
+    foreach ($promotions as $left => $rows) foreach ($rows as $row) {
+        if ($row['execution'] !== 'int64' || $row['result'] !== 'int64') continue;
+        $right = $row['right'];
+        if ($left !== 'int64' && $right !== 'int64') continue;
+        if ($row[$left === 'int64' ? 'right_conversion' : 'left_conversion'] !== 'integer_widen') continue;
+        foreach ($row['operators'] as $op) $pairs[$left][$right][] = $op;
+        if ($row['write_back'] === ($right === 'int64' ? 'integer_checked' : 'identity')) {
+            foreach ($row['compound_operators'] as $op) $compounds[$left][$right][] = $op;
+        }
+    }
+    $contexts = ['explicit_cast', 'typed_destination', 'compound_write_back'];
+    $toBinder = $fromBinder = $contexts;
+    $commonMax = PHP_INT_MAX;
+    $writable = $wordWrites = $operators;
+    foreach ($definitions as $name => $definition) {
+        if ($definition['strategy'] !== 'integer') continue;
+        $commonMax = min($commonMax, PHP_INT_MAX >> (63 - digits($types[$name])));
+        $same = $compiler->arithmetic->$name ?? null;
+        $operators = array_intersect($operators, array_keys((array) ($same->operators ?? [])));
+        if (!($same->compound ?? false)) {
+            $writable = [];
+            if ($name === 'int64') $wordWrites = [];
+        }
+        if ($name === 'int64') continue;
+        $operators = array_intersect($operators, $pairs[$name]['int64'] ?? [], $pairs['int64'][$name] ?? []);
+        $writable = array_intersect($writable, $compounds[$name]['int64'] ?? []);
+        $wordWrites = array_intersect($wordWrites, $compounds['int64'][$name] ?? []);
+        $in = $conversions['int64:' . $name] ?? null;
+        $out = $conversions[$name . ':int64'] ?? null;
+        $toBinder = array_intersect($toBinder, ($in['operation'] ?? null) === 'checked_integer' ? $in['contexts'] : []);
+        $fromBinder = array_intersect($fromBinder, ($out['operation'] ?? null) === 'integer_widen' ? $out['contexts'] : []);
+    }
+    $strategies = $casts = '';
+    foreach ($groups as $strategy => $cases) {
+        $strategies .= "\t\t\t" . implode(', ', $cases) . " => integer_strategy::$strategy,\n";
+    }
+    foreach ($contexts as $context) {
+        $in = in_array($context, $toBinder, true) ? 'value_conversion::integer_checked' : 'null';
+        $out = in_array($context, $fromBinder, true) ? 'value_conversion::integer_widen' : 'null';
+        if ($in !== $out) $casts .= "\t\t\tconversion_context::$context => \$to_binder ? $in : $out,\n";
+    }
+    $unsupported = array_diff($operators, $wordWrites);
+    $reverse = $unsupported ? "\n\t\tif (\$compound && !\$left_binder && in_array(\$operator, ["
+        . implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $unsupported)) . "], true)) return null;" : '';
+    return [
+        '@integer_reverse_limit@' => $reverse,
+        '@integer_common_max@' => (string)$commonMax,
+        '@integer_compounds@' => var_export($operators !== [] && !array_diff($operators, $writable), true),
+        '@integer_arithmetic@' => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $operators)),
+        '@integer_strategies@' => $strategies,
+        '@integer_conversions@' => $casts,
+    ];
+}
+
 /** Replace complete validated family groups, preserving the writable side of compound promotion. */
 function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions): string {
     $families = [];

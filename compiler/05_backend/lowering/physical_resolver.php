@@ -8,6 +8,61 @@ require_once __DIR__ . '/physical_binding.php';
 /** Select a recipe from settled storage. The caller sequences evaluation, publication and unwind. */
 final class Physical_Resolver
 {
+	/** Select a word primitive only for an admitted arithmetic domain. Floating and transport recipes stay native. */
+	public static function integer(binary_operator $op, type_definition $execution, ?lowered_descriptor $descriptor = null,
+		bool $shared_word = false): ?physical_integer_binding
+	{
+		$strategy = type_registry::integer_operation($op);
+		if (!$strategy) return null;
+		if ($execution instanceof generic_parameter_type) {
+			if (!$execution->integer_operation($op)) return null;
+			if ($descriptor?->role !== descriptor_role::parameter) throw new \LogicException('Missing Integer execution projection');
+		} elseif ($descriptor || !$execution->integer_fits_int64() || !type_registry::is_numeric_scalar($execution)) return null;
+		$restore = $descriptor !== null || Lowered_Declarations::subword_integer($execution);
+		// A projected multiplication and a uint32 product can exceed signed i64 before width restoration.
+		$wrap = $shared_word || $descriptor !== null;
+		$primitive = match ($strategy) {
+			integer_strategy::arithmetic => match ($op) {
+				binary_operator::add => $wrap ? scalar_opcode::wrapping_add : scalar_opcode::add,
+				binary_operator::subtract => $wrap ? scalar_opcode::wrapping_subtract : scalar_opcode::subtract,
+				binary_operator::multiply => $wrap || $restore ? scalar_opcode::wrapping_multiply : scalar_opcode::multiply,
+			},
+			integer_strategy::bitwise => match ($op) {
+				binary_operator::bit_and => scalar_opcode::bit_and,
+				binary_operator::bit_or => scalar_opcode::bit_or,
+				binary_operator::bit_xor => scalar_opcode::bit_xor,
+			},
+			integer_strategy::quotient => $op,
+			integer_strategy::shift => $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right,
+		};
+		return new physical_integer_binding($primitive, $execution, $descriptor,
+			$restore && $strategy !== integer_strategy::shift ? self::cast_primitive(scalar_opcode::truncate_integer, $descriptor) : null);
+	}
+
+	/** Restoration discards high bits. A checked conversion must instead fail before any destination write. */
+	public static function integer_cast(scalar_opcode $op, type_definition $target, ?lowered_descriptor $descriptor = null): physical_integer_binding
+	{
+		if ($target instanceof generic_parameter_type) {
+			if (!$target->promises(Generic_Capabilities::INTEGER) || $descriptor?->role !== descriptor_role::parameter) {
+				throw new \LogicException('Missing Integer conversion projection');
+			}
+		} elseif ($descriptor || !$target->integer_fits_int64() || !type_registry::is_numeric_scalar($target)) {
+			throw new \LogicException('Invalid integer conversion');
+		}
+		return new physical_integer_binding(self::cast_primitive($op, $descriptor), $target, $descriptor);
+	}
+
+	/** The same truncation restores a calculated result and implements a standalone width-preserving update. */
+	private static function cast_primitive(scalar_opcode $op, ?lowered_descriptor $descriptor): scalar_opcode|element_action
+	{
+		return match ($op) {
+			scalar_opcode::checked_integer => $descriptor ? element_action::checked : $op,
+			scalar_opcode::truncate_integer => $descriptor ? element_action::truncate : $op,
+			scalar_opcode::float_to_integer => $descriptor ? throw new \LogicException('Unsupported projected conversion') : $op,
+			default => throw new \LogicException('Invalid integer conversion'),
+		};
+	}
+
 	/** Bind one dense element against this function's available layouts and drop entries.
 	 * @param array<string,lowered_layout> $records
 	 * @param array<string,lowered_destructor> $destructors

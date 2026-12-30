@@ -216,21 +216,13 @@ trait Scalar_Expressions
 			return $this->function->load($word);
 		}
 		if ($this->compares_elements($value)) return $this->truth_word($value);
-		if ($this->integer_element && $value instanceof ast_cast_expression) {
-			$input = $this->value($value->operand);
-			if (!$value->type_def() instanceof generic_parameter_type || $value->conversion() !== value_conversion::integer_checked) return $input;
-			$word = $this->function->place();
-			$this->function->store($word, $input);
-			$this->function->instructions[] = new lowered_element(element_action::checked, $this->function->place('element'), $word, $this->element_descriptor($value->type_def()));
-			return $input;
+		if ($value instanceof ast_cast_expression && ($this->integer_element($value->type_def())
+			|| $this->integer_element($value->operand->type_def()))) {
+			return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 		}
-		if ($this->function->signature->shared && $value instanceof ast_binary_expression
-			&& in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)
-			&& ($this->integer_element || $value->execution_type() === type_registry::integer())) {
-			$left = $this->value($value->left);
-			return $this->element_calculation($value->operator, $left, $this->value($value->right), $value->execution_type());
+		if ($this->integer_element($value->type_def())) {
+			return $value instanceof ast_binary_expression ? $this->numeric_binary($value) : $this->element_word($value);
 		}
-		if ($this->integer_element && $value->type_def() instanceof generic_parameter_type) return $this->element_word($value);
 		if (($moved = self::moved_source($value)) !== null)
 			return $this->value($moved);
 		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {

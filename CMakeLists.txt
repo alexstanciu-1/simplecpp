@@ -561,6 +561,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_physical_abi COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_abi.php)
   add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php)
   add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
+  add_test(NAME compiler_physical_integer COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_integer.php)
   scpp_fixture_test(physical_operations concrete shared)
   add_test(NAME compiler_physical_symbolic COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_symbolic.php)
   add_test(NAME compiler_physical_symbolic_incremental COMMAND ${PHP_EXECUTABLE}

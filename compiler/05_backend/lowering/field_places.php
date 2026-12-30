@@ -118,7 +118,7 @@ trait Lowered_Field_Places
 			$value = $value->collection_call;
 		if ($target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER)
 			&& ($value->type_def() !== $target || $value instanceof ast_binary_expression || $value instanceof ast_cast_expression)) {
-			$this->checked_element($to, $value, $this->descriptor_for($target));
+			$this->checked_element($to, $value, $target);
 			return;
 		}
 		if ($value instanceof ast_index_expression) {

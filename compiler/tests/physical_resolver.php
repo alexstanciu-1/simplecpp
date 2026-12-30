@@ -144,4 +144,46 @@ $unpublished = new lowered_layout('Unknown', ['s'=>'string'], managed_value: tru
 check_resolution($discard, $member, 'sequence', $intrinsic, physical_primitive::release, false,
 	['private_range'=>'Unknown', 'child'=>$unpublished]);
 
+// The execution domain determines width restoration. The destination independently selects checked conversion.
+$word = type_registry::integer();
+$byte = type_uint8::instance();
+$short = type_int16::instance();
+$parameter = new generic_parameter_type('T', Generic_Capabilities::INTEGER);
+$second = new lowered_descriptor(descriptor_role::parameter, 'd1');
+foreach ([
+	[$word, binary_operator::add, scalar_opcode::add, 64, true, null],
+	[$byte, binary_operator::bit_xor, scalar_opcode::bit_xor, 8, false, scalar_opcode::truncate_integer],
+	[$short, binary_operator::shift_right, scalar_opcode::shift_right, 16, true, null],
+	[type_uint32::instance(), binary_operator::multiply, scalar_opcode::wrapping_multiply, 32, false, scalar_opcode::truncate_integer],
+	[$short, binary_operator::divide, binary_operator::divide, 16, true, scalar_opcode::truncate_integer],
+	[$parameter, binary_operator::subtract, scalar_opcode::wrapping_subtract, null, null, element_action::truncate],
+	[$parameter, binary_operator::remainder, binary_operator::remainder, null, null, element_action::truncate],
+] as [$type, $op, $primitive, $bits, $signed, $restore]) {
+	$projection = $type === $parameter ? $second : null;
+	$calculation = Physical_Resolver::integer($op, $type, $projection);
+	if ($calculation?->primitive !== $primitive || $calculation->bits !== $bits || $calculation->signed !== $signed
+		|| $calculation->restore !== $restore || $calculation->descriptor !== $projection) {
+		throw new \RuntimeException("Wrong integer calculation for $type->name $op->name");
+	}
+}
+$checked = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $parameter, $second);
+if ($checked->primitive !== element_action::checked || $checked->descriptor !== $second
+	|| Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $short)->primitive !== scalar_opcode::checked_integer
+	|| Physical_Resolver::integer(binary_operator::add, $word, shared_word: true)->primitive !== scalar_opcode::wrapping_add) {
+	throw new \RuntimeException('Integer conversion and shared word calculation must retain their own domains');
+}
+$element = new generic_parameter_type('U', Generic_Capabilities::ELEMENT);
+if (Physical_Resolver::integer(binary_operator::add, $element, $second)
+	|| Physical_Resolver::integer(binary_operator::shift_left, $parameter, $second)
+	|| Physical_Resolver::integer(binary_operator::add, type_uint64::instance())
+	|| Physical_Resolver::integer(binary_operator::add, type_float64::instance())) {
+	throw new \RuntimeException('Invalid Integer provider');
+}
+try {
+	Physical_Resolver::integer(binary_operator::add, $parameter);
+	throw new \RuntimeException('Integer calculation acquired an implicit binder');
+} catch (\LogicException $error) {
+	if ($error->getMessage() !== 'Missing Integer execution projection') throw $error;
+}
+
 echo "Physical resolver passed\n";

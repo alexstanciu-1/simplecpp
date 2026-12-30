@@ -15,6 +15,15 @@ enum value_kind: int
 	@value_kinds@
 }
 
+/** Physical behavior of an admitted normalized integer operation. */
+enum integer_strategy
+{
+	case arithmetic;
+	case bitwise;
+	case quotient;
+	case shift;
+}
+
 /** Direct source-name registration; no runtime metadata parsing, descriptor lookup or per-use allocation. */
 final class type_registry
 {
@@ -138,6 +147,34 @@ final class type_registry
 			if ($minimum >= $type::MINIMUM && $maximum <= $type::MAXIMUM) return $type::instance();
 		}
 		return self::integer();
+	}
+
+	/** Classify a prepared operation independently of the destination width. */
+	public static function integer_operation(binary_operator $operator): ?integer_strategy
+	{
+		return match ($operator) {
+@integer_strategies@			default => null,
+		};
+	}
+
+	/** One Integer binder and the canonical integer word, in either order. */
+	public static function integer_promotion(binary_operator $operator, bool $compound, bool $left_binder,
+		?int &$left_conversion, ?int &$right_conversion, ?int &$write_back): ?type_definition
+	{
+		if (!in_array($operator, self::INTEGER_ARITHMETIC, true)) return null;
+		if ($compound && $left_binder && !self::INTEGER_COMPOUNDS) return null;@integer_reverse_limit@
+		$left_conversion = $left_binder ? value_conversion::integer_widen : value_conversion::identity;
+		$right_conversion = $left_binder ? value_conversion::identity : value_conversion::integer_widen;
+		$write_back = $compound && $left_binder ? value_conversion::integer_checked : value_conversion::identity;
+		return self::integer();
+	}
+
+	/** Only authorize conversions available to every Integer substitution. */
+	public static function integer_conversion(conversion_context $context, bool $to_binder): ?int /** ?uint16 */
+	{
+		return match ($context) {
+@integer_conversions@			default => null,
+		};
 	}
 
 @numeric_promotion@

@@ -196,7 +196,7 @@ final class Scalar_Function_Lowering
 		$this->sequence_return_storage = $result instanceof dense_storage_type ? $result : null;
 		if ($signature?->shared && !$signature->shared->fixed_result && !$signature->shared->optional
 			&& Physical_Storage::symbolic($result, $this->binders)?->element()
-			&& !$this->integer_element && $body instanceof ast_function_body) {
+			&& !$this->integer_element($result) && $body instanceof ast_function_body) {
 			$this->result_local = Last_Use_Transfer::fresh_result($body);
 		}
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (Lowered_Declarations::integer_word_storage($result) !== null
@@ -511,8 +511,8 @@ final class Scalar_Function_Lowering
 				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer, target: $statement->type_def());
 				continue;
 			}
-			if ($this->integer_element && ($statement instanceof ast_index_compound || ($statement::class === ast_assignment_statement::class
-				&& $statement->operator && $statement->local_def()->type_def() instanceof generic_parameter_type))) {
+			if (($statement instanceof ast_index_compound && $this->integer_element($statement->target->type_def()))
+				|| ($statement::class === ast_assignment_statement::class && $statement->operator && $this->integer_element($statement->local_def()->type_def()))) {
 				$this->element_compound($statement);
 				continue;
 			}

@@ -188,42 +188,30 @@ IR;
 		if ($plan->floating) {
 			if ($plan->integer) {
 				$text .= "  br i1 $id.both.int, label %$label.word, label %$label.real\n$label.word:\n"
-					. $this->private_boxed_integer_calculation($plan->operator, $id, $out, $tags['int64'])
+					. $this->private_boxed_integer_calculation($step->integer, $id, $out, $tags['int64'])
 					. "  br label %$label.done\n$label.real:\n";
 			}
 			$text .= $this->private_boxed_float_calculation($plan->operator, $id, $out, $tags['float64'], $step->preserve_kind);
 		} else {
 			$text .= $this->guard("$id.both.int", 'boxed_scalar_kind')
-				. $this->private_boxed_integer_calculation($plan->operator, $id, $out, $tags['int64']);
+				. $this->private_boxed_integer_calculation($step->integer, $id, $out, $tags['int64']);
 		}
 		return $plan->text || ($plan->integer && $plan->floating)
 			? $text . "  br label %$label.done\n$label.done:\n" : $text;
 	}
 
 	/** Apply the qualified signed-word operator and preserve its tag. */
-	private function private_boxed_integer_calculation(binary_operator $op, string $id, string $out, int $tag /** uint8 */): string
+	private function private_boxed_integer_calculation(scalar_opcode|binary_operator $op, string $id, string $out, int $tag /** uint8 */): string
 	{
 		$name = substr($id, 1);
 		$args = ["$name.left.word", "$name.right.word"];
-		if ($op === binary_operator::remainder || $op === binary_operator::divide) {
+		if ($op instanceof binary_operator) {
 			$text = $this->quotient("$id.integer", "$id.left.word", "$id.right.word", $op === binary_operator::remainder, false);
 		} else {
-			$instruction = match ($op) {
-				binary_operator::add => scalar_opcode::add,
-				binary_operator::subtract => scalar_opcode::subtract,
-				binary_operator::multiply => scalar_opcode::multiply,
-				binary_operator::bit_and => scalar_opcode::bit_and,
-				binary_operator::bit_or => scalar_opcode::bit_or,
-				binary_operator::bit_xor => scalar_opcode::bit_xor,
-				binary_operator::shift_left => scalar_opcode::shift_left,
-				binary_operator::shift_right => scalar_opcode::shift_right,
-				binary_operator::power => scalar_opcode::integer_power,
-				default => throw new LogicException('Unqualified boxed integer calculation'),
-			};
-			if ($op === binary_operator::shift_left || $op === binary_operator::shift_right) {
+			if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
 				$args = [$args[0], 64, 1, $args[1]];
-			} elseif ($op === binary_operator::power) $this->requirements->need('checked-power');
-			$text = $this->instruction(new scalar_instruction($instruction, "$name.integer", $args, null));
+			} elseif ($op === scalar_opcode::integer_power) $this->requirements->need('checked-power');
+			$text = $this->instruction(new scalar_instruction($op, "$name.integer", $args, null));
 		}
 		return $text . self::private_boxed_pack("$id.int.result", "$id.integer", $tag, $out);
 	}

@@ -92,3 +92,24 @@ final class physical_binding
 		$this->private_range = $private_range;
 	}
 }
+
+/** An integer calculation has either a fixed execution width or one identified caller projection. */
+final class physical_integer_binding
+{
+	public private(set) scalar_opcode|binary_operator|element_action $primitive;
+	public private(set) ?lowered_descriptor $descriptor;
+	public private(set) ?int $bits /** ?uint8 */;
+	public private(set) ?bool $signed;
+	public private(set) scalar_opcode|element_action|null $restore;
+
+	/** A quotient retains its operator because both variants share a checked IR instruction. */
+	public function __construct(scalar_opcode|binary_operator|element_action $primitive, type_definition $type,
+		?lowered_descriptor $descriptor, scalar_opcode|element_action|null $restore = null)
+	{
+		$this->primitive = $primitive;
+		$this->descriptor = $descriptor;
+		$this->signed = $descriptor ? null : $type->integer_is_signed();
+		$this->bits = $descriptor ? null : $type->integer_value_bits() + (int)$this->signed;
+		$this->restore = $restore;
+	}
+}

@@ -82,10 +82,19 @@ final class lowered_inline_box_path_store implements lowered_operation
 /** Calculate into private storage with a same-kind write-back. */
 final class lowered_inline_box_calculation implements lowered_operation
 {
+	public private(set) scalar_opcode|binary_operator|null $integer;
+
+	/** The reached integer arm uses the ordinary signed word. Power has its own checked service. */
 	public function __construct(public private(set) inline_box_calculation_plan $plan, public private(set) scalar_place $left,
 		public private(set) scalar_place $right, public private(set) scalar_place $result, public private(set) ?scalar_place $text,
 		public private(set) bool $preserve_kind = true)
 	{
+		$this->integer = match (true) {
+			!$plan->integer => null,
+			$plan->operator === binary_operator::power => scalar_opcode::integer_power,
+			default => Physical_Resolver::integer($plan->operator, type_registry::integer())?->primitive
+				?? throw new \LogicException('Unqualified boxed integer calculation'),
+		};
 	}
 
 	public function may_throw(): bool

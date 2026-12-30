@@ -84,6 +84,10 @@ trait Lowered_Numeric
 			if ($conversion === value_conversion::floating_boolean) $value = $this->function->define(scalar_opcode::bit_and, [$value, PHP_INT_MAX]);
 			return $this->function->define(scalar_opcode::is_zero, [$this->function->define(scalar_opcode::is_zero, [$value])]);
 		}
+		if ($conversion === value_conversion::integer_checked && $this->integer_element($target)) {
+			$this->checked_integer_store($target, $this->function->place('element'), $value);
+			return $value;
+		}
 		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::subword_integer($target)
 			&& $input->integer_fits_int64()) {
 			return $this->integer_instruction(scalar_opcode::checked_integer, $target, $value);
@@ -101,14 +105,28 @@ trait Lowered_Numeric
 		return $this->function->load($out);
 	}
 
-	/** Carry the prepared representation through conversion, truncation and bounded shifts. */
-	private function integer_instruction(scalar_opcode $op, type_definition $type, int|string $word /** int64|string */,
-		int|string|null $count /** int64|string|null */ = null): string
+	/** Bind the actual execution parameter. Independent Integer parameters can use different widths. */
+	private function integer_projection(type_definition $type): ?lowered_descriptor
 	{
-		$signed = (int)$type->integer_is_signed();
-		$args = [$word, $type->integer_value_bits() + $signed, $signed];
-		if ($count !== null) $args[] = $count;
-		return $this->function->define($op, $args);
+		return $type instanceof generic_parameter_type
+			? new lowered_descriptor(descriptor_role::parameter, $this->element_descriptor($type)) : null;
+	}
+
+	/** Emit a conversion of an already captured word without evaluating the operand again. */
+	private function integer_instruction(scalar_opcode $op, type_definition $type, int|string $word /** int64|string */): string
+	{
+		$binding = Physical_Resolver::integer_cast($op, $type);
+		return $this->function->define($binding->primitive, [$word, $binding->bits, (int)$binding->signed]);
+	}
+
+	/** Check the declared domain before storing at the possibly wider caller stride. */
+	private function checked_integer_store(type_definition $target, scalar_place $to, int|string $value,
+		?string $storage = null, bool $destination = false): void
+	{
+		$binding = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $target, $this->integer_projection($target));
+		$word = $this->function->place();
+		$this->function->store($word, $value);
+		$this->function->instructions[] = new lowered_element($binding->primitive, $to, $word, $binding->descriptor, $destination, storage: $storage);
 	}
 
 	private static function narrow_integer(type_definition $type): bool
@@ -237,11 +255,6 @@ trait Lowered_Numeric
 			$write = fn() => $this->function->store($slot, $this->word_operand($type, $site->value, $conversion));
 			if ($conversion === value_conversion::identity) $write();
 			else $this->scoped($write);
-		} elseif (($site->conversion() | $site->left_conversion() | $site->write_back()) === value_conversion::identity
-			&& $site->execution_type()->numeric_execution_strategy($site->operator) === numeric_execution::integer_word) {
-			$old = $this->function->load($slot);
-			$value = $this->function->define(self::integer_word_opcode($site->operator), [$old, $this->value($site->value)]);
-			$this->function->store($slot, $value);
 		} else {
 			$this->scalar_compound($site, $slot, $type);
 		}
@@ -262,11 +275,18 @@ trait Lowered_Numeric
 		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
 		$execution = $site->execution_type();
 		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
-		[$left_type, $old] = $this->numeric_argument($execution, $target, $site->left_conversion(), $old);
-		[$right_type, $rhs] = $this->numeric_input($execution, $site->value, $site->conversion());
-		$result = $this->calculated_word($site, $execution, $left_type, $right_type, $old, $rhs);
+		$result = $this->compound_word($site, $target, $old);
 		$this->function->store($slot, $this->convert_word($target, $execution, $write_back, $result));
 		if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
+	}
+
+	/** The destination has been selected and read. Evaluate the RHS once before the separate write-back. */
+	private function compound_word(ast_assignment_statement $site, type_definition $target, int|string $old): string
+	{
+		$execution = $site->execution_type();
+		[$left_type, $old] = $this->numeric_argument($execution, $target, $site->left_conversion(), $old);
+		[$right_type, $rhs] = $this->numeric_input($execution, $site->value, $site->conversion());
+		return $this->calculated_word($site, $execution, $left_type, $right_type, $old, $rhs);
 	}
 
 	/** Apply the generated unary operation after evaluating or extracting its operand once. */
@@ -330,11 +350,6 @@ trait Lowered_Numeric
 	/** Evaluate operands once in order and emit the prepared word instruction or numeric adapter. */
 	private function numeric_binary(ast_binary_expression $site): string
 	{
-		if ($site->numeric_execution === numeric_execution::integer_word) {
-			$left = $this->value($site->left);
-			$right = $this->value($site->right);
-			return $this->function->define(self::integer_word_opcode($site->operator), [$left, $right]);
-		}
 		$execution = $site->execution_type();
 		[$left_type, $left] = $this->numeric_input($execution, $site->left, $site->left_conversion);
 		[$right_type, $right] = $this->numeric_input($execution, $site->right, $site->right_conversion);
@@ -350,28 +365,33 @@ trait Lowered_Numeric
 		int|string|lowered_runtime_argument $right /** int64|string|lowered_runtime_argument */): string
 	{
 		$op = $site->operator;
-		if ($execution->numeric_execution_strategy($op) === numeric_execution::integer_word) {
-			return $this->function->define(self::integer_word_opcode($op), [$left, $right]);
-		}
-		if ($execution->integer_fits_int64() && in_array($op, [binary_operator::shift_left, binary_operator::shift_right], true)) {
-			// Qualify checked shifts as a family even when one emitter can inline the operation.
-			$this->requirements?->need('checked-shifts', $op->name);
-			$shift = $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right;
-			return $this->integer_instruction($shift, $execution, $left, $right);
-		}
-		if (Lowered_Declarations::subword_integer($execution)) {
-			// A normalized subword fits signed i64, including its quotient. Multiplication
-			// may exceed that range, so keep its low bits without signed overflow.
-			$word = type_registry::integer();
-			if ($word->numeric_execution_strategy($op) === numeric_execution::integer_word) {
-				$opcode = $op === binary_operator::multiply ? scalar_opcode::wrapping_multiply : self::integer_word_opcode($op);
-				return $this->preserve_width($execution, $this->function->define($opcode, [$left, $right]));
-			}
-			if ($op === binary_operator::divide || $op === binary_operator::remainder) {
-				return $this->preserve_width($execution, $this->numeric_operation($op, $word, $left, $right));
-			}
+		if (!$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
+			$binding = Physical_Resolver::integer($op, $execution, $this->integer_projection($execution),
+				$this->function->signature->shared !== null && $execution === type_registry::integer());
+			if ($binding) return $this->integer_calculation($binding, $left, $right);
 		}
 		return $this->numeric_operation($op, $execution, $left, $right, $site, $left_type, $right_type);
+	}
+
+	/** Restore the prepared execution width before an enclosing conversion or arithmetic operation. */
+	private function integer_calculation(physical_integer_binding $binding, int|string $left, int|string $right): string
+	{
+		$op = $binding->primitive;
+		if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
+			$this->requirements?->need('checked-shifts', $op->name);
+			return $this->function->define($op, [$left, $binding->bits, (int)$binding->signed, $right]);
+		}
+		$value = $op instanceof binary_operator ? $this->function->quotient($left, $right, $op === binary_operator::remainder)
+			: $this->function->define($op, [$left, $right]);
+		if ($binding->restore === null) return $value;
+		if ($binding->restore === scalar_opcode::truncate_integer) {
+			return $this->function->define($binding->restore, [$value, $binding->bits, (int)$binding->signed]);
+		}
+		$word = $this->function->place();
+		$this->function->store($word, $value);
+		$slot = $this->function->place('element');
+		$this->function->instructions[] = new lowered_element($binding->restore, $slot, $word, $binding->descriptor);
+		return $this->element_load($slot, $binding->descriptor);
 	}
 
 	/** One physical arithmetic service per calculation, independent of the destination.
@@ -413,12 +433,6 @@ trait Lowered_Numeric
 				return $this->function->define($opcode, [$left, $right]);
 			}
 		}
-		// Prepared signed words share the checked quotient used by descriptor calculations.
-		if (($op === binary_operator::divide || $op === binary_operator::remainder)
-			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
-			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
-			return $this->function->quotient($left, $right, $op === binary_operator::remainder);
-		}
 		if ($this->requirements?->provides('binary64-arithmetic')
 			&& ($op === binary_operator::compare || $result->scalar_kind() === value_kind::floating)
 			&& $left instanceof lowered_runtime_argument && $left->kind === 'float64_bits'
@@ -449,18 +463,5 @@ trait Lowered_Numeric
 		$floating = $result->scalar_kind() === value_kind::floating;
 		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $op : null);
 		return $this->function->load($out);
-	}
-
-	/** Translate the operations selecting the integer-word strategy to private IR. */
-	private static function integer_word_opcode(binary_operator $operator): scalar_opcode
-	{
-		return match ($operator) {
-			binary_operator::add => scalar_opcode::add,
-			binary_operator::subtract => scalar_opcode::subtract,
-			binary_operator::multiply => scalar_opcode::multiply,
-			binary_operator::bit_and => scalar_opcode::bit_and,
-			binary_operator::bit_or => scalar_opcode::bit_or,
-			binary_operator::bit_xor => scalar_opcode::bit_xor,
-		};
 	}
 }

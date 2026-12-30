@@ -86,8 +86,9 @@ Update compiler/docs/{types,generated_lowering,ast_model,arithmetic}.md and the 
 | P05 | Verified | Symbolic descriptions and projections on 5987e1ff4. |
 | P06 | Verified | Physical operation resolver and LLVM 2 replacement order on a9300fdc3. |
 | P07 | Verified | Typed physical descriptor generation on 577b4ea53. |
-| P08 | In progress | Integer operations and casts. |
-| P09–P10 | Pending | Each awaits its preceding phase. |
+| P08 | Verified | Metadata-driven Integer operations, casts and shared calculations on 3acaf87e8. |
+| P09 | In progress | Collection capabilities and published roles. |
+| P10 | Pending | Final audit and qualification follow P09. |
 
 ### P01 evidence
 
@@ -150,3 +151,13 @@ Compared twelve emitted application units (489,349 bytes) including native, inte
 All 48 composition groups passed with 1,144 native checks including 118 checked failures under the P02 host workaround. Shared and composed generics, unified records and unified generics passed. The dev002 default suite passed 1,007/1,007. After final reference-emitter changes all 1,420 generated files matched the native inputs after removing injected sanitizer attributes. The four generic suites passed again, as did 21 affected defaults including indexed_descriptor_native and runtime_operand_projection_native.
 
 The additional standalone runner exposed outdated expectations for entry-owned text, supported callable invocations, two scalar cursor arguments and the three generic hash helpers. Confirmed the behavior independently on P06 before correcting the oracles. The mutation test still checks the entire 384-step trace, uniqueness and the exact helper names. The broader standalone check.py run is tracked separately for P10. Its first checkpoint and corrected cursor case passed on the rerun.
+
+### P08 evidence
+
+Generated the Integer operation categories, mixed promotion and cast permissions from validated operator, promotion and conversion rows. The binder promises only operations common to its members. Existing expression facts carry execution and conversion decisions. Concrete and projected arithmetic share one lowering path. Execution width, checked destination width and physical slot stride remain distinct. The LLVM 2 boxed integer arm and generator resume path consume selected primitives. Power retains its checked service. Mixed Element and Integer inputs exposed an unused C++ descriptor parameter under -Werror. Definition parameters now permit unused projections without changing the ABI.
+
+Regenerated both catalogs. The reduced and asymmetric generator cases passed. Tests reject enum and opaque uint64 substitutions and cross-binder arithmetic. Incremental changes swapped executing binders, promoted them, introduced a bad operand, removed the declaration and recovered. Resident and fresh outputs agreed across four entry flavors and both reference emitters. Runtime 2 differential checks observed equivalent behavior with changes to temporary numbering. Focused native probes covered shifts, unary operations, nested width restoration, boxed arithmetic and generator resume.
+
+On dev002 all 1,008 defaults passed after fixing two style markers. This included arithmetic, mixed, unary, compound and promotion suites. The full Clang 18 argument order run passed at -O2. Generic Integer passed all eight backend and visibility combinations, including 35 shared definitions and five failure cases. Operator discovery passed on C++ and LLVM. Shared and composed generics, unified records and unified generics passed with the P02 sanitizer workaround. The staged scalar checks reported 52 builds, 35 runs and 17 expected rejections. Import and incremental checks reported 61 builds, 39 runs and 13 expected rejections. The instrumented projection and composition checks passed 41 ordinary and 16 transformed runs.
+
+Run python3 -B compiler/tests/physical_integer.py STANDALONE_STAGE build/clang/runtime2-sdk/current after publishing the standalone metadata and text. Concrete and shared C++ and Runtime 2 and the installed shared launcher all passed five observations each. The two descriptor orders produced 54 and 25398. The effectful RHS advanced once, yielding 253|3 on success and preserving 250|9 on failed narrowing or division. Forcing all sharing off on the installed launcher rejects the default RuntimeVector provider's read-only summary. The isolated stage permits the concrete control without that provider. The low-level build driver with explicit providers also differs from the installed launcher's default collection generation.

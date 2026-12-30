@@ -64,6 +64,11 @@ final class generic_parameter_type extends type_definition
 		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_ARITHMETIC, true);
 	}
 
+	public function numeric_execution_strategy(binary_operator $operator): ?numeric_execution
+	{
+		return $this->integer_operation($operator) ? numeric_execution::native_word : null;
+	}
+
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
 		if ($right === $this && $this->integer_operation($operator)) return $this;

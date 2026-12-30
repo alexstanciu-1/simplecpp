@@ -393,6 +393,15 @@ requireThat(str_contains($limitedFiles['types/registry.php'], 'binary_operator::
 requireThat(!str_contains($limitedFiles['types/carriers.php'], 'value_conversion::numeric_floating')
     && str_contains($limitedFiles['types/carriers.php'], 'new prepared_peer_equality($comparator, null)'),
     'Removing scalar promotion must preserve only mixed strict peer equality');
+// Word lowering is wider than the common source-level Integer promise.
+$integerRegistry = $limitedFiles['types/registry.php'];
+requireThat(str_contains($integerRegistry, 'INTEGER_ARITHMETIC = [binary_operator::subtract]')
+    && str_contains($integerRegistry, 'binary_operator::subtract => integer_strategy::arithmetic')
+    && str_contains($integerRegistry, '=> integer_strategy::bitwise')
+    && str_contains($integerRegistry, '=> integer_strategy::shift')
+    && !str_contains($integerRegistry, '=> integer_strategy::quotient')
+    && str_contains($files['types/registry.php'], 'binary_operator::divide, binary_operator::remainder => integer_strategy::quotient'),
+    'Integer promise and concrete word strategies did not follow reduced operator families');
 foreach (['int64', 'uint8'] as $identity) {
     $generated = $limitedFiles['types/' . $identity . '.php'];
     $strategy = $identity === 'int64' ? 'integer_word' : 'native_word';
@@ -466,6 +475,25 @@ foreach ($asymmetric->compiler->promotions as $row) {
     $row->compound_operators = array_values(array_diff($row->compound_operators ?? [], $removed));
 }
 $asymmetricFiles = renderCompiler($asymmetric, $facts);
+// A conversion permission can disappear in only one direction. Promotions use their own proof.
+$oneWay = clone $limitedGroup;
+$oneWay->compiler = compilerFamilyPlan($limitedGroup, $definitions, $integerTypes);
+unset($oneWay->compiler->three_way);
+foreach ($oneWay->compiler->promotions as $row) {
+    $row->operators = array_values(array_diff($row->operators, ['compare']));
+    if ($row->left === 'int64' && $row->right === 'uint8') $row->compound_operators = [];
+}
+conversion_row($oneWay, 'int64', 'uint8')->contexts = ['typed_destination', 'compound_write_back'];
+conversion_row($oneWay, 'uint8', 'int64')->contexts = ['explicit_cast', 'compound_write_back'];
+$oneWayRegistry = renderCompiler($oneWay, $facts)['types/registry.php'];
+requireThat(str_contains($oneWayRegistry, 'conversion_context::explicit_cast => $to_binder ? null : value_conversion::integer_widen')
+    && str_contains($oneWayRegistry, 'conversion_context::typed_destination => $to_binder ? value_conversion::integer_checked : null')
+    && str_contains($oneWayRegistry, 'INTEGER_ARITHMETIC = [binary_operator::subtract]')
+    && str_contains($oneWayRegistry, 'INTEGER_COMPOUNDS = true')
+    && str_contains($oneWayRegistry, 'if ($compound && !$left_binder && in_array($operator, [binary_operator::subtract], true)) return null;'),
+    'Integer casts, promotions and directional write-back must be independent');
+requireThat(str_contains($asymmetricFiles['types/registry.php'], 'INTEGER_ARITHMETIC = []'),
+    'A missing reverse promotion retained a universal Integer operation');
 // Exact fallback rows live beside the common family resolver, including those used by peers.
 $promotionBody = static function (array $files): string {
     $source = $files['types/registry.php'];

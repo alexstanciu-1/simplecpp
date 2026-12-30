@@ -107,10 +107,63 @@ function check_symbolic_edits(string $root, flavor $flavor, bool $llvm): void
 	}
 }
 
+/** Changing the executing binder must restore its own width even when the ABI is unchanged. */
+function check_integer_edits(string $root, flavor $flavor, bool $llvm): void
+{
+	if (!is_dir($root)) mkdir($root, 0777, true);
+	$main = 'main.' . $flavor->source_extension();
+	$manifest = ['entry'=>$main, 'sources'=>[$main, 'bridge.phs', 'width.phs'], 'dependencies'=>['runtime'=>['modules'=>['numeric']]]];
+	file_put_contents("$root/module.json", json_encode($manifest, JSON_THROW_ON_ERROR));
+	file_put_contents("$root/$main", $flavor === flavor::python ? "return run_width()\n" : 'return run_width();');
+	file_put_contents("$root/bridge.phs", 'function run_width():int {$x byte = 250; $y int8 = 120; return width<byte,int8>($x,$y);}');
+	$leaf = 'function width<A,B>(const A &$a,const B &$b):int where A:Integer,B:Integer {return BODY;}';
+	$project = new Incremental_Project($root, "$root/resident", new entry_target(31), llvm: $llvm);
+	$stamp = time();
+	$last = [];
+	$original = null;
+	foreach (['($a+$a)+100*($b+$b)', '($b+$b)+100*($a+$a)', '($b+10)+($a+10)', '$a+$b', null, '($a+$a)+100*($b+$b)'] as $index => $body) {
+		file_put_contents("$root/width.phs", $body === null ? '' : str_replace('BODY', $body, $leaf));
+		touch("$root/width.phs", ++$stamp);
+		$fresh = "$root/fresh-$index";
+		$errors = [];
+		foreach ([$project, new Incremental_Project($root, $fresh, new entry_target(31), llvm: $llvm)] as $build) {
+			try {
+				$build->run();
+			}
+			catch (diagnostic|diagnostic_group $error) {
+				if ($index !== 3 && $index !== 4) throw $error;
+				$errors[] = $error->getMessage();
+				continue;
+			}
+			if ($index === 3 || $index === 4) throw new \RuntimeException('Expected an invalid Integer edit');
+			$file = $build->session()->entry->sources['width.phs']->ast;
+			$fn = array_find($file->functions(), static fn(ast_function_declaration $fn): bool => $fn->name() === 'width');
+			if (!$fn->shared_plan) throw new \RuntimeException('Lost shared Integer body');
+		}
+		$units = symbolic_units("$root/resident");
+		if ($errors) {
+			if ($errors[0] !== $errors[1] || $last !== $units) throw new \RuntimeException('Stale Integer failure');
+			continue;
+		}
+		if (!str_contains(implode('', $units), $llvm ? 'call void @scpp_g_width(' : 'scpp_g_width(&g_element_')) {
+			throw new \RuntimeException("No shared call at $root revision $index");
+		}
+		if (!$units || $units !== symbolic_units($fresh) || $units === $last) throw new \RuntimeException("Stale width at $root revision $index");
+		$original ??= $units;
+		$last = $units;
+	}
+	if ($last !== $original || $project->run()['emitted_sources']) throw new \RuntimeException('Integer recovery changed output');
+}
+
 putenv('SCPP_SHARED_GENERICS=unified');
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 foreach (['cpp', 'llvm'] as $backend) {
 	foreach ([flavor::php, flavor::cpp, flavor::js, flavor::python] as $flavor) {
+		$compact = Generic_Policy::select_compact(true);
+		$projected = Generic_Policy::select_projected_locals(true);
+		check_integer_edits("$argv[1]/integer/$backend/$flavor->name", $flavor, $backend === 'llvm');
+		Generic_Policy::select_projected_locals($projected);
+		Generic_Policy::select_compact($compact);
 		check_symbolic_edits("$argv[1]/$backend/$flavor->name", $flavor, $backend === 'llvm');
 	}
 }
