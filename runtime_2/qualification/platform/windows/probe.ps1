@@ -76,6 +76,44 @@ try {
         Invoke-Checked clang @flags -fuse-ld=lld mutation_check.c $object -o mutation.exe
         Invoke-Checked .\mutation.exe
     }
+    foreach ($unit in 'scan', 'stage', 'realpath') {
+        Copy-Item -LiteralPath (Join-Path $windows "$unit.c") -Destination $root
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c "$unit.c" -o "$unit.o"
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'directory_check.c') -Destination $root
+    $directories = @('native')
+    if ($env:SCPP_PROBE_DIRECTORY_OBJECTS) { $directories += 'cross' }
+    foreach ($variant in $directories) {
+        $inputs = @()
+        foreach ($unit in 'scan', 'stage', 'realpath', 'mutation') {
+            if ($variant -eq 'cross') {
+                Copy-Item -LiteralPath (Join-Path $env:SCPP_PROBE_DIRECTORY_OBJECTS "$unit.o") -Destination "$root\$unit-wsl.o"
+                $inputs += "$unit-wsl.o"
+            } else { $inputs += "$unit.o" }
+        }
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld directory_check.c @inputs -o directory.exe
+        Invoke-Checked cmd.exe /d /c 'mklink /J view names'
+        Invoke-Checked .\directory.exe
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'stage_collision.c') -Destination $root
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld stage_collision.c -o collision.exe
+    Invoke-Checked .\collision.exe
+    Copy-Item -LiteralPath (Join-Path $windows 'snapshot.c') -Destination $root
+    foreach ($file in 'snapshot_check.c', 'snapshot_failure.c') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c snapshot.c -o snapshot.o
+    $snapshots = @('snapshot.o')
+    if ($env:SCPP_PROBE_SNAPSHOT_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_SNAPSHOT_OBJECT -Destination "$root\snapshot-cross.o"
+        $snapshots += 'snapshot-cross.o'
+    }
+    foreach ($object in $snapshots) {
+        Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld snapshot_check.c $object -o snapshot.exe
+        Invoke-Checked .\snapshot.exe
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -fuse-ld=lld snapshot_failure.c -o fail-transfer.exe
+    Invoke-Checked .\fail-transfer.exe
     $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
     Copy-Item -LiteralPath $provider -Destination $root
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'output_check.c') -Destination $root

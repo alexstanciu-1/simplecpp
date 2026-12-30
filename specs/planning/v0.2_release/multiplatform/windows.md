@@ -581,3 +581,88 @@ directory touch, unchanged access time and binary contents, actual
 directories rejected by unlink, empty directory removal, nonempty
 directory rejection and stable handle counts. Directory symbolic-link
 mutation remains unverified under the host's current permissions.
+
+## Directory enumeration, canonical paths and staging
+
+The [scan cursor](../../../../runtime_2/platform/windows/scan.c) owns a
+directory handle and an aligned FileFullDirectoryInfo batch. The three
+symbols scpp_windows_scan_open, scpp_windows_scan_next and
+scpp_windows_scan_close take one pointer each. Open and next return a
+pointer. Close returns i32 status. The borrowed record lasts until the
+next read or close. Its two-byte length at offset 0 includes the UTF-8
+name at offset 2 and its terminator. On a null read the four-byte CRT
+errno at `_errno()` distinguishes EOF (zero) from error. GetLastError
+retains the native failure. The bridge owns dot filtering, copying and
+discarding the partial vector. The authored scan owns byte sorting.
+
+The [resolver](../../../../runtime_2/platform/windows/realpath.c) binds
+`scpp_windows_realpath` as `ptr(ptr,ptr)`. The second argument is null.
+The caller frees the result using the same CRT. It opens the target and
+resolves the final path through the handle. Ordinary DOS and UNC paths
+use forward slashes. Explicit namespace paths retain namespace syntax.
+
+The [reservation](../../../../runtime_2/platform/windows/stage.c) binds
+`scpp_windows_stage_reserve` as `i32(ptr,i32)` for the desktop Beta
+extension. The writable template ends in `.scpp-stage-XXXXXX`. Pass 1
+when the emitter inserted a slash and 0 when it was already present.
+This distinguishes a bare relative drive from its absolute root. On
+success remeasure the terminated path after normalization, close the
+non-inheritable descriptor with `_close` and use scpp_windows_unlink for
+rollback if sealing or result copying fails. A failed reservation returns
+−1 and leaves the input unchanged. The existing public specification
+still describes POSIX-only success.
+
+The [directory checks](../../../../runtime_2/qualification/platform/windows/directory_check.c)
+passed on Windows 11 build 26300 with native and WSL-built objects.
+Set SCPP_PROBE_DIRECTORY_OBJECTS to the Windows folder containing
+scan.o, stage.o, realpath.o and mutation.o for the cross run. A 122-entry
+fixture crossed batches, including a 300-byte UTF-8 name, decomposed
+spelling and a supplementary character. An isolated UTF-16 surrogate
+after earlier entries caused an error. Cleanup and retry succeeded.
+Physical resolution followed a junction. Staging covered relative
+drives, trailing backslashes, explicit namespaces, failed paths, rollback
+and stable handle counts. A [forced collision](../../../../runtime_2/qualification/platform/windows/stage_collision.c)
+preserved existing content and reserved another name. Network UNC shares
+and a clean Windows 10 host remain untested.
+
+## Checked snapshots and read-only pins
+
+The [shared descriptor adapter](../../../../runtime_2/platform/windows/snapshot.c)
+uses the same kind and timestamp observation as the public stamp. The
+40-byte record has alignment 8. Kind is i32 at 0, mtime and size are
+i64 at 8 and 16, and the volume serial and file identifier occupy the
+words at 24 and 32. FileIdInfo identities whose upper 64 bits are nonzero
+fail with overflow. No truncated identity is published.
+
+The snapshot calls use the prefix `scpp_windows_snapshot_`.
+
+| Call | LLVM signature | Role |
+| --- | --- | --- |
+| open | i32(ptr,i32) | Read-only open with flags 128 and 2097152 combined. |
+| lstat | i32(ptr,ptr) | Inspect final entry without following a symbolic link. |
+| fstat | i32(i32,ptr) | Inspect the live descriptor. |
+| read | i64(i32,ptr,i64) | One sequential read bounded by the caller. |
+
+The handle permits shared read, write and delete. The final reparse point
+is opened directly. A symbolic-link tag fails before descriptor transfer.
+A successful transfer gives sole ownership to the caller's `_close`.
+Failures preserve the Win32 code and publish CRT errno for the existing
+bridge. Missing files and paths map to 2. The pin uses
+`scpp_windows_pin_pread` with i64(i32,ptr,i64,i64) and an explicit
+64-bit offset on every call. The native error text helper
+`scpp_windows_pin_strerror` uses ptr(i32,ptr,i64). The authored owner
+retains lifetime and repeated-read policy. Snapshot metadata comparisons,
+growth limits and partial-result rollback stay in the shared lowering.
+
+The [fixture](../../../../runtime_2/qualification/platform/windows/snapshot_check.c)
+passed on Windows 11 build 26300 with native Clang 22 and WSL Clang 18.
+Set SCPP_PROBE_SNAPSHOT_OBJECT to the Windows path of snapshot.o for
+the cross run. A replacement with identical size and timestamp had a
+different identity. A hard-link alias matched. The held pin observed
+in-place edits, timestamp changes and growth, and remained readable
+after rename and deletion. Tests checked a growth byte, pre-epoch time,
+a positioned sparse read above 4 GiB, non-inheritance and stable handle
+counts. The [failure fixture](../../../../runtime_2/qualification/platform/windows/snapshot_failure.c)
+injected a symbolic-link tag, an unrepresentable identifier and rejected
+descriptor transfer. All preserved ownership. The host denied creation
+of actual symbolic links, so live link rejection remains unverified.

@@ -22,7 +22,8 @@ try {
 	$selection = Sdk_Target::descriptor()['services']['filesystem']['exports'] ?? null;
 	$source = __DIR__ . '/filesystem';
 	if ($selection !== null) {
-		$sources = ['lexical.phs', 'platform.phs', 'read.phs', 'write.phs', 'predicates.phs', 'metadata.phs', 'mutation.phs', 'stamp.phs'];
+		$sources = ['lexical.phs', 'platform.phs', 'read.phs', 'write.phs', 'predicates.phs', 'metadata.phs', 'mutation.phs',
+			'stamp.phs', 'scan.phs', 'scan_names.phs', 'realpath.phs', 'stage.phs'];
 		$source = __DIR__ . '/filesystem-selected';
 		if (!is_dir($source) && !mkdir($source)) throw new \RuntimeException('Cannot stage filesystem sources');
 		Library_Build::write("$source/module.json", json_encode([

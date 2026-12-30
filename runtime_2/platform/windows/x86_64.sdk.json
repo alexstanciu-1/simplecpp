@@ -30,11 +30,23 @@
     },
     "filesystem": {
       "catalog": "windows/filesystem.json",
-      "sha256": "7db332c4ba8a92b21ea89b64eacb37965aed00c21ad7ccb982ad0c6f9b7ab9a1",
+      "sha256": "36bae7157b37e88966865ac0d7b4a9878562a22e1ab12bc1fd3d1e09d3e1f56f",
       "supplemental": [],
       "exports": ["fs_basename", "fs_dirname", "fs_is_windows", "fs_get", "file_get_contents", "fs_put", "file_put_contents",
                   "fs_exists", "fs_is_file", "fs_is_dir", "fs_is_link", "fs_size", "fs_mtime", "filesize", "filemtime", "fs_file_stamp",
-                  "fs_mkdir", "fs_rmdir", "fs_remove", "unlink", "fs_touch", "fs_rename", "fs_copy"],
+                  "fs_mkdir", "fs_rmdir", "fs_remove", "unlink", "fs_touch", "fs_rename", "fs_copy",
+                  "fs_scan", "scandir", "fs_realpath", "realpath", "fs_stage"],
+      "errno": "_errno",
+      "stage_separator_flag": true,
+      "external": {
+        "filesystem_scan_open": ["scpp_windows_scan_open", "ptr", ["ptr"]],
+        "filesystem_scan_next": ["scpp_windows_scan_next", "ptr", ["ptr"]],
+        "filesystem_scan_close": ["scpp_windows_scan_close", "i32", ["ptr"]],
+        "filesystem_scan_errno": ["_errno", "ptr", []],
+        "filesystem_realpath": ["scpp_windows_realpath", "ptr", ["ptr", "ptr"]],
+        "filesystem_stage_reserve": ["scpp_windows_stage_reserve", "i32", ["ptr", "i32"]],
+        "filesystem_snapshot_close": ["_close", "i32", ["i32"]]
+      },
       "mutations": {
         "mkdir": ["scpp_windows_mkdir", "i32", ["ptr"]],
         "rmdir": ["scpp_windows_rmdir", "i32", ["ptr"]],
