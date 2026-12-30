@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Qualify native Win64 Clang IR jobs and the static MSVC C startup selected by LLD. */
+final class Llvm_Coff
+{
+	private const TRIPLE = 'x86_64-pc-windows-msvc19.33.0';
+	private const LAYOUT = 'e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128';
+	private const PROBE = "define i32 @main() { ret i32 0 }\n";
+	private const STARTUP = ['libcmt.lib', 'oldnames.lib', 'libvcruntime.lib', 'libucrt.lib', 'kernel32.lib', 'uuid.lib'];
+
+	/** Check the COFF header and section table, including the PE32+ wrapper for an executable. */
+	public static function binary(string $path, bool $object): bool
+	{
+		if (!is_file($path) || is_link($path)) return false;
+		$file = @fopen($path, 'rb');
+		if ($file === false) return false;
+		try {
+			$offset = 0;
+			if (!$object) {
+				$dos = fread($file, 64);
+				if ($dos === false || strlen($dos) !== 64 || !str_starts_with($dos, 'MZ')) return false;
+				$offset = unpack('V', $dos, 60)[1];
+				if ($offset < 64 || fseek($file, $offset) !== 0 || fread($file, 4) !== "PE\0\0") return false;
+				$offset += 4;
+			}
+			$header = fread($file, 20);
+			if ($header === false || strlen($header) !== 20) return false;
+			$info = unpack('vmachine/vsections/x12/voptional/vflags', $header);
+			if ($info['machine'] !== 0x8664 || !$info['sections'] || ($info['flags'] & 0x2000)
+				|| $offset + 20 + $info['optional'] + 40 * $info['sections'] > fstat($file)['size']) return false;
+			if ($object) return $info['optional'] === 0 && !($info['flags'] & 2);
+			return ($info['flags'] & 2) !== 0 && $info['optional'] >= 112 && fread($file, 2) === "\x0b\x02";
+		}
+		finally {
+			fclose($file);
+		}
+	}
+
+	/** Prefer a configured x64 developer prompt. Otherwise locate the installed VS and Windows Kits.
+	 * @return string[]
+	 */
+	public static function link_flags(): array /** list<string> */
+	{
+		$paths = [];
+		$lib = (string)getenv('LIB');
+		if ($lib !== '') {
+			foreach (explode(';', $lib) as $path) {
+				if ($path !== '' && is_dir($path)) $paths[] = $path;
+			}
+		} else {
+			$programs = (string)getenv('ProgramFiles(x86)');
+			$where = "$programs/Microsoft Visual Studio/Installer/vswhere.exe";
+			if (!is_file($where)) throw new \RuntimeException('Expected VS C++ x64 tools or a configured LIB');
+			$installation = trim(self::invoke([$where, '-latest', '-products', '*', '-requires',
+				'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath', '-utf8'])->stdout);
+			$version = trim((string)@file_get_contents("$installation/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt"));
+			if (!$installation || !preg_match('/^\d+\.\d+\.\d+$/D', $version)) throw new \RuntimeException('Missing MSVC x64 tools');
+			$paths[] = "$installation/VC/Tools/MSVC/$version/lib/x64";
+			$kits = glob("$programs/Windows Kits/10/Lib/10.*", \GLOB_ONLYDIR) ?: [];
+			rsort($kits, \SORT_NATURAL);
+			foreach ($kits as $kit) {
+				if (is_file("$kit/ucrt/x64/libucrt.lib") && is_file("$kit/um/x64/kernel32.lib")) {
+					$paths[] = "$kit/ucrt/x64";
+					$paths[] = "$kit/um/x64";
+					break;
+				}
+			}
+		}
+		$flags = ['-fuse-ld=lld'];
+		foreach (array_unique(array_map('dirname', self::startup($paths))) as $dir) $flags[] = '-L' . $dir;
+		return $flags;
+	}
+
+	/** @param string[] $paths
+	 * @return array<string,string>
+	 */
+	private static function startup(array $paths /** list<string> */): array /** array<string,string> */
+	{
+		$result = [];
+		foreach (self::STARTUP as $name) {
+			foreach ($paths as $dir) {
+				if (is_file("$dir/$name") && ($path = realpath("$dir/$name")) !== false) {
+					$result[$name] = $path;
+					continue 2;
+				}
+			}
+			throw new \RuntimeException("Missing x64 MSVC or Windows SDK startup library: $name");
+		}
+		return $result;
+	}
+
+	/** @param string[] $flags
+	 * @param string[] $link
+	 * @return array{string,bool,string,array<string,mixed>}
+	 */
+	public static function qualify(string $driver, array $flags /** list<string> */, array $link /** list<string> */,
+		string $cache, string $abi, string $linker): array /** array{string,bool,string,array<string,mixed>} */
+	{
+		clearstatcache(true);
+		foreach (['CCC_OVERRIDE_OPTIONS', 'CL', '_CL_', 'LINK', '_LINK_'] as $name) {
+			if ((string)getenv($name) !== '') throw new \RuntimeException("Unsupported LLVM driver environment: $name");
+		}
+		$command = [$driver, ...$flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir', '-'];
+		$plan = str_replace("\r\n", "\n", self::invoke([...$command, ...$link, '-###'])->stderr);
+		preg_match_all('/^ +"([^"]+)" (.*)$/m', $plan, $jobs, \PREG_SET_ORDER);
+		if (count($jobs) !== 2 || !str_starts_with($plan, 'clang version ')
+			|| !str_contains($plan, "\nTarget: " . self::TRIPLE . "\n")
+			|| !str_starts_with($jobs[0][2], '"-cc1" "-triple" "' . self::TRIPLE . '"')
+			|| str_contains($jobs[0][2], '"-target-feature"')
+			|| !str_contains($jobs[0][2], '"-target-cpu" "x86-64-v2"')
+			|| !str_ends_with($jobs[0][2], '"-x" "ir" "-"')
+			|| !preg_match('/"-o" "([^"]+\.o)"/', $jobs[0][2], $output)
+			|| !str_contains($jobs[1][2], '"' . $output[1] . '"')
+			|| !str_contains($jobs[1][2], '"-defaultlib:libcmt"')
+			|| !str_contains($jobs[1][2], '"-defaultlib:oldnames"')) {
+			throw new \RuntimeException('Expected Win64 Clang IR and static C startup');
+		}
+		$compiler = self::job_path($jobs[0][1]);
+		$selected = self::job_path($jobs[1][1]);
+		if ($compiler !== realpath($driver) || $selected !== realpath($linker)
+			|| strtolower(basename($selected)) !== 'lld-link.exe') {
+			throw new \RuntimeException('Unexpected Win64 compiler or linker');
+		}
+		$dirs = [];
+		foreach ($link as $option) {
+			if (str_starts_with($option, '-L')) $dirs[] = substr($option, 2);
+		}
+		$startup = self::startup($dirs);
+		// Check search precedence even on a cache hit. LLD checks its current directory first.
+		preg_match_all('/"[-\/]libpath:([^"]+)"/i', $jobs[1][2], $search);
+		$paths = [getcwd()];
+		foreach ($search[1] as $path) $paths[] = str_replace('\\\\', '\\', $path);
+		if ($startup !== self::startup($paths)) throw new \RuntimeException('Shadowed Windows C startup library');
+		$components = [$compiler => llvm_toolchain::digest($compiler)];
+		$context = ['target'=>self::TRIPLE, 'version'=>strtok($plan, "\n"), 'components'=>$components, 'libraries'=>[]];
+		$codegen = llvm_toolchain::key(['installed-coff-v1', $abi, $context, self::LAYOUT, $flags,
+			str_replace($output[1], '<object>', $jobs[0][2]), getcwd()]);
+		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan),
+			$selected, llvm_toolchain::digest($selected), $startup, array_map(llvm_toolchain::digest(...), $startup)]);
+		if (!is_dir($cache) && !@mkdir($cache, 0777, true) && !is_dir($cache)) {
+			throw new \RuntimeException('Cannot create LLVM qualification cache');
+		}
+		$record = "$cache/llvm-coff-$key";
+		$lock = @fopen("$record.lock", 'c');
+		if (!$lock) throw new \RuntimeException('Cannot open LLVM qualification lock');
+		try {
+			if (!flock($lock, \LOCK_EX)) throw new \RuntimeException('Cannot lock LLVM qualification record');
+			if (@file_get_contents($record) === $key) return [$key, true, $codegen, $context];
+			self::probe($command, $link, $startup, $cache);
+			Cpp_Publication::write($record, $key);
+		}
+		finally {
+			fclose($lock);
+		}
+		return [$key, false, $codegen, $context];
+	}
+
+	/** Clang prints escaped Windows paths and may omit the executable extension. */
+	private static function job_path(string $printed): string
+	{
+		$path = str_replace('\\\\', '\\', $printed);
+		if (!str_ends_with(strtolower($path), '.exe')) $path .= '.exe';
+		return realpath($path) ?: throw new \RuntimeException("Missing Clang job binary: $path");
+	}
+
+	/** @param string[] $command
+	 * @param string[] $link
+	 * @param array<string,string> $startup
+	 */
+	private static function probe(array $command /** list<string> */, array $link /** list<string> */,
+		array $startup /** array<string,string> */, string $cache): void
+	{
+		$ir = self::invoke([...$command, '-S', '-emit-llvm', '-o', '-'])->stdout;
+		if (!str_contains($ir, 'target datalayout = "' . self::LAYOUT . '"')
+			|| !str_contains($ir, 'target triple = "' . self::TRIPLE . '"')) {
+			throw new \RuntimeException('Incompatible Win64 LLVM IR layout');
+		}
+		$base = $cache . '/probe-' . bin2hex(random_bytes(12));
+		try {
+			self::invoke([...$command, '-c', '-o', "$base.o"]);
+			if (!self::binary("$base.o", true)) throw new \RuntimeException('Expected an AMD64 COFF object');
+			$result = self::invoke([...$command, ...$link, '-Wl,/verbose', '-o', "$base.exe"]);
+			if (!self::binary("$base.exe", false)) throw new \RuntimeException('Expected an AMD64 PE32+ executable');
+			preg_match_all('/^lld-link: Reading (.+\.lib)\r?$/mi', $result->stderr . $result->stdout, $matches);
+			$observed = array_map('realpath', $matches[1]);
+			if (array_diff($startup, $observed) || array_diff($observed, $startup)) {
+				throw new \RuntimeException('Unexpected Windows C startup library selection');
+			}
+		}
+		finally {
+			foreach (['.o', '.exe', '.pdb'] as $suffix) {
+				if (is_file($base . $suffix)) unlink($base . $suffix);
+			}
+		}
+	}
+
+	/** @param string[] $command */
+	private static function invoke(array $command /** list<string> */): native_process_result
+	{
+		$result = Native_Build::execute($command, getcwd(), self::PROBE);
+		if ($result->exit_code !== 0) throw new \RuntimeException('Win64 LLVM qualification failed: ' . $result->stderr);
+		return $result;
+	}
+}

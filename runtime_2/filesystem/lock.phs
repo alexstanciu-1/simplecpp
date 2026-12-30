@@ -80,10 +80,10 @@ struct file_lock_handle {
     }
 
     public function acquire(const string &$path, bool $shared, bool $wait): result<bool> {
-        $flags = 524288 | 2048;
-        if ($wait) { $flags |= 131072; }
-        if (!$shared) { $flags |= 2; }
-        if ($wait || !$shared) { $flags |= 64; }
+        $flags = filesystem_lock_host_open_base();
+        if ($wait) { $flags |= filesystem_lock_host_open_no_follow(); }
+        if (!$shared) { $flags |= filesystem_lock_host_open_readwrite(); }
+        if ($wait || !$shared) { $flags |= filesystem_lock_host_open_create(); }
         $owner = new FileLockState();
         $opened = $owner->open($path, $flags);
         if ($opened < 0) {

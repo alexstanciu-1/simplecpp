@@ -18,6 +18,11 @@ trait Llvm2_Filesystem_Pin
 		}
 		if ($step->result?->type !== 'i64') throw new \LogicException('Expected a file lock host result');
 		$out = self::operand($step->result);
+		$layout = Llvm2_Target::filesystem_lock();
+		if (in_array($role, ['open_base', 'open_no_follow', 'open_readwrite', 'open_create'], true)) {
+			$flag = $role === 'open_base' ? $layout['open_close_on_exec'] | $layout['open_nonblocking'] : $layout[$role];
+			return "  store i64 $flag, ptr $out\n";
+		}
 		$external = Llvm2_Target::filesystem_lock_external();
 		if ($role === 'errno') {
 			return "  $id.errno = call $errno()\n  $id.code = load i32, ptr $id.errno, align 4\n"
@@ -33,7 +38,7 @@ trait Llvm2_Filesystem_Pin
 			$host = $this->external('filesystem_snapshot_open');
 			$flags = self::operand($step->arguments[1]->value);
 			$text = $this->view($first, $id) . "  $id.flags = trunc i64 $flags to i32\n"
-				. "  $id.raw = call $host(ptr $id.data, i32 $id.flags, i32 438)\n"
+				. "  $id.raw = call $host(ptr $id.data, i32 $id.flags, i32 {$layout['create_mode']})\n"
 				. "  $id.value = sext i32 $id.raw to i64\n";
 		} else {
 			$descriptor = self::operand($first);

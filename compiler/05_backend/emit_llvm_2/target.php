@@ -57,7 +57,7 @@ final class Llvm2_Target
 	{
 		static $facts;
 		$facts ??= json_decode(self::target_bytes(), true, flags: JSON_THROW_ON_ERROR);
-		if ((self::$embedded_target === null && (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64'))
+		if ((self::$embedded_target === null && !Sdk_Target::buildable())
 			|| ($path !== null && json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR) !== $facts)) {
 			throw new \RuntimeException('Incompatible runtime_2 target facts');
 		}
@@ -178,8 +178,7 @@ final class Llvm2_Target
 	public static function io_stream_diagnostics(): array
 	{
 		$facts = self::facts();
-		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
-			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
+		$codes = self::stream_codes();
 		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
 			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
 			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
@@ -188,6 +187,13 @@ final class Llvm2_Target
 			throw new \RuntimeException('Incompatible Runtime 2 file stream ABI');
 		}
 		return $codes;
+	}
+
+	/** Reserve diagnostic codes independently of native stream availability. @return array<string,int> */
+	private static function stream_codes(): array
+	{
+		return ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
+			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
 	}
 
 	/** Keep PHP regex validation diagnostics outside the base target ABI.
@@ -236,11 +242,13 @@ final class Llvm2_Target
 	public static function io_standard_streams(): array
 	{
 		$target = self::facts();
-		if ($target['triple'] !== 'x86_64-pc-linux-gnu'
+		$streams = Sdk_Target::descriptor()['stdio'] ?? null;
+		if (!is_array($streams) || array_keys($streams) !== ['stdin', 'stdout', 'stderr']
+			|| !array_all($streams, static fn($symbol) => is_string($symbol) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $symbol))
 			|| array_intersect(self::io_stdio_output_diagnostic(), $target['diagnostics'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 standard stream ABI');
 		}
-		return ['stdin'=>['stdin', 'ptr', 8], 'stdout'=>['stdout', 'ptr', 8], 'stderr'=>['stderr', 'ptr', 8]];
+		return array_map(static fn(string $symbol): array => [$symbol, 'ptr', 8], $streams);
 	}
 
 	/** @return int[] Tagged status codes indexed by diagnostic text. */
@@ -270,7 +278,7 @@ final class Llvm2_Target
 		if (inline_box_type_definition::has_private_packed_history()) {
 			$codes += ['boxed_container_family_conversion'=>313, 'boxed_expected_integer'=>314];
 		}
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics()
+		$other = self::facts()['diagnostics'] + self::stream_codes()
 			+ self::io_stdio_output_diagnostic() + self::regex_preg_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting boxed JSON diagnostics');
@@ -285,7 +293,7 @@ final class Llvm2_Target
 	public static function io_unix_diagnostics(): array
 	{
 		$codes = ['Invalid Unix stream timeout'=>296, 'Cannot set Unix stream timeout'=>297, 'Cannot write service message'=>298];
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+		$other = self::facts()['diagnostics'] + self::stream_codes() + self::io_stdio_output_diagnostic()
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting Unix stream diagnostics');
@@ -301,7 +309,7 @@ final class Llvm2_Target
 	{
 		$codes = [];
 		foreach (Runtime_Requirements::MYSQLI_CURSOR_CHECKS as [$message, $code]) $codes[$message] = $code;
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+		$other = self::facts()['diagnostics'] + self::stream_codes() + self::io_stdio_output_diagnostic()
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics() + self::io_unix_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting mysqli cursor diagnostics');
@@ -422,7 +430,7 @@ final class Llvm2_Target
 		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
 		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
 		if ($facts !== [
-			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, 62],
+			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, Sdk_Target::descriptor()['object']['machine']],
 		]) throw new \RuntimeException("Incompatible Runtime 2 $label target facts");
 		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $facts['target'],
 			"-print-file-name=$soname"], $directory);
@@ -508,8 +516,9 @@ final class Llvm2_Target
 			'worker_condition_wake_all' => ['pthread_cond_broadcast', 'i32', ['ptr']],
 			'process_current_sysconf' => ['sysconf', 'i64', ['i32']],
 		];
-		if ($layout !== [
-			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => 40, 'mutex_alignment' => 8,
+		$mutex = Sdk_Target::descriptor()['workers']['mutex_bytes'] ?? null;
+		if (!in_array($mutex, [40, 48], true) || $layout !== [
+			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => $mutex, 'mutex_alignment' => 8,
 			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => 84,
 		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>11, 'operation_not_permitted'=>1]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 worker storage');
@@ -615,19 +624,26 @@ final class Llvm2_Target
 		return $layout;
 	}
 
-	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
+	/**
+	 * Check the selected file operations together before emitting any record access.
+	 * The original x86-64 target bytes omit the supplemental lock constants.
+	 * @return array[] Qualified integer fields grouped by filesystem operation.
+	 */
+	private static function filesystem_layout(): array /** array<string,array<string,int32>> */
+	{
+		static $layout;
+		return $layout ??= Sdk_Target::service('filesystem', self::facts());
+	}
+
+	/**
+	 * Match the qualified glibc stat object and fstatat call on the selected Linux target.
 	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
 	public static function filesystem_status(): array
 	{
 		$facts = self::facts();
-		$status = $facts['filesystem_status'] ?? null;
-		if ($status !== [
-			'stat_bytes' => 144, 'stat_alignment' => 8, 'mode_offset' => 24, 'mode_bytes' => 4,
-			'size_offset' => 48, 'mtime_seconds_offset' => 88, 'word_alignment' => 8,
-			'current_directory' => -100, 'no_follow' => 256, 'type_mask' => 61440,
-			'regular' => 32768, 'directory' => 16384, 'symbolic_link' => 40960,
-		] || ($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
+		$status = self::filesystem_layout()['filesystem_status'];
+		if (($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
 			throw new \RuntimeException('Incompatible runtime_2 filesystem status layout');
 		}
 		return $status;
@@ -640,13 +656,9 @@ final class Llvm2_Target
 	public static function filesystem_snapshot(): array
 	{
 		$facts = self::facts();
-		$snapshot = $facts['filesystem_snapshot'] ?? null;
+		$snapshot = self::filesystem_layout()['filesystem_snapshot'];
 		$external = $facts['external'];
-		if ($snapshot !== [
-			'device_offset' => 0, 'inode_offset' => 8, 'identity_alignment' => 8,
-			'open_readonly' => 0, 'open_close_on_exec' => 524288, 'open_no_follow' => 131072,
-			'open_nonblocking' => 2048, 'errno_alignment' => 4, 'interrupted' => 4,
-		] || ($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
+		if (($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
 			|| ($external['filesystem_snapshot_lstat'] ?? null) !== ['lstat', 'i32', ['ptr', 'ptr']]
 			|| ($external['filesystem_snapshot_fstat'] ?? null) !== ['fstat', 'i32', ['i32', 'ptr']]
 			|| ($external['filesystem_snapshot_read'] ?? null) !== ['read', 'i64', ['i32', 'ptr', 'i64']]
@@ -686,15 +698,23 @@ final class Llvm2_Target
 	public static function filesystem_copy(): array
 	{
 		$facts = self::facts();
-		$copy = $facts['filesystem_copy'] ?? null;
+		$copy = self::filesystem_layout()['filesystem_copy'];
 		$external = $facts['external'];
-		if ($copy !== ['open_writeonly'=>1, 'open_create'=>64, 'no_entry'=>2, 'permission_mask'=>4095]
-			|| ($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
+		if (($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
 			|| ($external['filesystem_copy_chmod'] ?? null) !== ['fchmod', 'i32', ['i32', 'i32']]
 			|| ($external['write'] ?? null) !== ['write', 'i64', ['i32', 'ptr', 'i64']]) {
 			throw new \RuntimeException('Incompatible Runtime 2 filesystem copy facts');
 		}
 		return $copy + self::filesystem_snapshot();
+	}
+
+	/**
+	 * Share the qualified open flags and identity layout with the advisory lock provider.
+	 * @return int[] Target-specific access flags and creation mode indexed by field.
+	 */
+	public static function filesystem_lock(): array /** array<string,int32> */
+	{
+		return self::filesystem_layout()['filesystem_lock'] + self::filesystem_copy();
 	}
 
 	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */
@@ -792,6 +812,9 @@ final class Llvm2_Target
 			'catalog' => hash_file('sha256', $root . '/metadata/fundamental.json'),
 			'target' => hash('sha256', self::target_bytes()),
 		];
+		if (self::$embedded_target === null && ($receipt = Sdk_Target::fingerprint()) !== null) {
+			$published['sdk_target'] = $receipt;
+		}
 		if (async_task_binding::cooperative_words()) {
 			$published['profile'] = 'cooperative-word-v1';
 			$published['registry'] = hash_file('sha256', $root . '/generated/types/registry.php');

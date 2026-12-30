@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../metadata/sdk_target.php';
+
 /** Project-local objects and atomic runnable generations, always under the native writer lock. */
 final class Llvm_Store
 {
@@ -26,7 +28,12 @@ final class Llvm_Store
 		if (is_link('program') ? readlink('program') !== 'llvm-current/program' : file_exists('program')) {
 			throw new \RuntimeException('Use a dedicated native directory for LLVM builds');
 		}
-		$this->current = is_link('llvm-current') ? readlink('llvm-current') : null;
+		if (DIRECTORY_SEPARATOR === '\\') {
+			require_once __DIR__ . '/windows_publication.php';
+			$this->current = Windows_Publication::current();
+		} else {
+			$this->current = is_link('llvm-current') ? readlink('llvm-current') : null;
+		}
 		if ($this->current === null && file_exists('llvm-current')) throw new \RuntimeException('Invalid native generation pointer');
 		$this->record = self::generation($this->current);
 		// Validate both roots before allowing a new publication to supersede either one.
@@ -53,7 +60,7 @@ final class Llvm_Store
 	/** Complete objects survive subsequent failures, including failed links. */
 	public function accept(string $temporary, string $path): void
 	{
-		if (!self::elf($temporary, true)) {
+		if (!self::binary($temporary, true)) {
 			throw new \RuntimeException('Invalid LLVM object: ' . $temporary);
 		}
 		$digest = llvm_toolchain::digest($temporary);
@@ -86,9 +93,10 @@ final class Llvm_Store
 		if ($this->independent && (($this->record['objects'] ?? []) != $this->objects)) {
 			return false;
 		}
-		return ($this->record['link'] ?? null) === $key && is_file('llvm-current/program')
-			&& is_executable('llvm-current/program') && !is_link('llvm-current/program')
-			&& llvm_toolchain::digest('llvm-current/program') === $this->record['digest'];
+		if ($this->current === null) return false;
+		$exe = $this->current . '/' . self::product_name();
+		return ($this->record['link'] ?? null) === $key && is_file($exe) && is_executable($exe) && !is_link($exe)
+			&& llvm_toolchain::digest($exe) === $this->record['digest'];
 	}
 
 	/** The only switch visible to readers is the final same-directory rename of the current pointer.
@@ -96,19 +104,23 @@ final class Llvm_Store
 	 */
 	public function publish(string $generation, string $key, array $inputs): void
 	{
-		$exe = $generation . '/program';
-		if (!self::elf($exe, false) || !is_executable($exe)) throw new \RuntimeException('Linker produced no executable');
+		$exe = $generation . '/' . self::product_name();
+		if (!self::binary($exe, false) || !is_executable($exe)) throw new \RuntimeException('Linker produced no executable');
 		$record = ['previous' => $this->current, 'link' => $key, 'plan' => $inputs,
 			'objects' => $this->objects, 'digest' => llvm_toolchain::digest($exe)];
 		Cpp_Publication::write($generation . '/build.json', json_encode($record, \JSON_THROW_ON_ERROR));
-		$this->expose();
-		$next = 'llvm-next-' . bin2hex(random_bytes(12));
-		if (!symlink($generation, $next)) throw new \RuntimeException('Cannot stage native generation');
-		try {
-			Cpp_Publication::replace($next, 'llvm-current');
-		}
-		finally {
-			if (is_link($next)) unlink($next);
+		if (DIRECTORY_SEPARATOR === '\\') {
+			Windows_Publication::activate($generation);
+		} else {
+			$this->expose();
+			$next = 'llvm-next-' . bin2hex(random_bytes(12));
+			if (!symlink($generation, $next)) throw new \RuntimeException('Cannot stage native generation');
+			try {
+				Cpp_Publication::replace($next, 'llvm-current');
+			}
+			finally {
+				if (is_link($next)) unlink($next);
+			}
 		}
 		$this->current = $generation;
 		$this->record = $record;
@@ -117,6 +129,7 @@ final class Llvm_Store
 	/** Restore a removed public alias without touching the binary. */
 	public function expose(): void
 	{
+		if (DIRECTORY_SEPARATOR === '\\') return;
 		if (!is_link('program') && !symlink('llvm-current/program', 'program')) throw new \RuntimeException('Cannot expose executable');
 	}
 
@@ -145,7 +158,7 @@ final class Llvm_Store
 		}
 		foreach (glob('llvm-generations/*') as $path) {
 			if ($path === $this->current || $path === $previous || is_link($path) || !self::owned($path)) continue;
-			foreach (['program', 'build.json'] as $file) {
+			foreach (['program', 'program.exe', 'program.pdb', 'build.json'] as $file) {
 				if (is_file("$path/$file") || is_link("$path/$file")) unlink("$path/$file");
 			}
 			@rmdir($path);
@@ -153,6 +166,11 @@ final class Llvm_Store
 	}
 
 	/** STATIC METHODS */
+	public static function product_name(): string
+	{
+		return DIRECTORY_SEPARATOR === '\\' ? 'program.exe' : 'program';
+	}
+
 	/** The coordinator closes this handle even if an exception trace retains the store. */
 	public static function acquire(): mixed /** file_lock_handle */
 	{
@@ -163,13 +181,28 @@ final class Llvm_Store
 		return $handle;
 	}
 
-	/** Require a Linux x86-64 relocatable object, or an executable including PIE. */
+	/** Verify the target machine and artifact kind at every publication boundary. */
+	public static function binary(string $path, bool $object): bool
+	{
+		$format = Sdk_Target::descriptor()['object']['format'];
+		if ($format === 'macho') {
+			require_once __DIR__ . '/llvm_macho.php';
+			return Llvm_Macho::binary($path, $object);
+		}
+		if ($format === 'coff') {
+			require_once __DIR__ . '/llvm_coff.php';
+			return Llvm_Coff::binary($path, $object);
+		}
+		return self::elf($path, $object);
+	}
+
+	/** Require a matching ELF relocatable object, or an executable including PIE. */
 	public static function elf(string $path, bool $object): bool
 	{
 		if (!is_file($path) || is_link($path)) return false;
 		$header = file_get_contents($path, false, null, 0, 64);
 		return strlen($header) === 64 && str_starts_with($header, "\x7fELF\x02\x01\x01")
-			&& substr($header, 18, 2) === "\x3e\x00"
+			&& substr($header, 18, 2) === pack('v', Sdk_Target::descriptor()['object']['machine'])
 			&& in_array(substr($header, 16, 2), $object ? ["\x01\x00"] : ["\x02\x00", "\x03\x00"], true);
 	}
 

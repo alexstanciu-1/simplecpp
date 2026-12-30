@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/05_backend/lowering/requirements.php";
 require_once "$root/05_backend/emit_llvm_2/text_archive.php";
 require_once "$root/host/native_build.php";
@@ -26,7 +27,7 @@ $provider = Llvm2_Target::text();
 $unit = Llvm2_Target::text_generation();
 Cpp_Publication::write("$work/$unit.ll", $provider['ir']);
 Llvm_Archive::build($work, ["$unit.o"=>"$unit.ll"], native_toolchain_configuration::runtime_text_publisher($optimization),
-    "$root/metadata/linux-x86_64.json");
+    Sdk_Target::path());
 $archive = file_get_contents("$work/provider.a");
 if ($archive === false) throw new \RuntimeException('Cannot read canonical text archive');
 echo Llvm2_Text_Archive::publish($archive, $optimization), "\n";

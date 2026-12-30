@@ -5,18 +5,23 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/target.php';
 
-/** Own the optional ELF archive published from a sealed canonical text provider. */
+/** Own the optional native archive published from a sealed canonical text provider. */
 final class Llvm2_Text_Archive
 {
-	private const array FORMATS = [
-		'-O1' => 'runtime2-text-elf-sections-O1-v1',
-		'-O2' => 'runtime2-text-elf-sections-O2-v1',
-	];
+	/** @return array<string,string> */
+	private static function formats(): array
+	{
+		$format = Sdk_Target::descriptor()['object']['format'];
+		return [
+			'-O1' => "runtime2-text-$format-sections-O1-v1",
+			'-O2' => "runtime2-text-$format-sections-O2-v1",
+		];
+	}
 
 	/** Keep Release IR available to tools that rebuild the bundle for instrumentation. */
 	public static function retains_ir(mixed $record): bool
 	{
-		return is_array($record) && ($record['format'] ?? null) === self::FORMATS['-O2'];
+		return is_array($record) && ($record['format'] ?? null) === self::formats()['-O2'];
 	}
 
 	/** Read only the optional selection. A scalar-only build does not load the provider. */
@@ -45,8 +50,8 @@ final class Llvm2_Text_Archive
 	public static function path(mixed $record, ?string $optimization = null): string
 	{
 		if (!is_array($record) || array_keys($record) !== ['format', 'abi', 'provider', 'sha256']
-			|| !in_array($record['format'], self::FORMATS, true)
-			|| ($optimization !== null && $record['format'] !== self::FORMATS[$optimization])
+			|| !in_array($record['format'], self::formats(), true)
+			|| ($optimization !== null && $record['format'] !== self::formats()[$optimization])
 			|| $record['abi'] !== Llvm2_Target::abi()
 			|| $record['provider'] !== Llvm2_Target::text_generation()
 			|| !is_string($record['sha256']) || !preg_match('/^[a-f0-9]{64}$/D', $record['sha256'])) {
@@ -65,7 +70,7 @@ final class Llvm2_Text_Archive
 	{
 		$generation = Llvm2_Target::text_generation();
 		$digest = hash('sha256', $bytes);
-		$record = ['format'=>self::FORMATS[$optimization], 'abi'=>Llvm2_Target::abi(), 'provider'=>$generation, 'sha256'=>$digest];
+		$record = ['format'=>self::formats()[$optimization], 'abi'=>Llvm2_Target::abi(), 'provider'=>$generation, 'sha256'=>$digest];
 		$file = self::artifact($digest);
 		Cpp_Publication::write($file, $bytes);
 		self::path($record);

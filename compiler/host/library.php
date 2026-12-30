@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../metadata/sdk_target.php';
+
 require_once __DIR__ . '/../05_backend/lowering/requirements.php';
 
 /** One build's dependency traversal. Each library has an isolated ordinary preparation session. */
@@ -300,7 +302,7 @@ final class Library_Build
 		if ($session->runtime_2) require_once __DIR__ . '/../05_backend/emit_llvm_2/renderer.php';
 		elseif ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
-		library_package::check_target($this->facts);
+		library_package::check_target($this->facts, $session->runtime_2);
 		$root = self::directory($output);
 		$dir = self::directory($work . '/library-' . ($this->llvm ? 'llvm' : 'cpp'));
 		if ($root === $session->entry->root || is_file("$root/module.json") &&
@@ -539,7 +541,7 @@ final class Library_Build
 		require_once __DIR__ . '/native_build.php';
 		if ($runtime_2) {
 			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O0','-g']], default_collections: true);
-			$facts ??= dirname(__DIR__) . '/metadata/linux-x86_64.json';
+			$facts ??= Sdk_Target::path();
 		} else {
 			$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
 			if ($reference) $fields['runtime_provider'] = 'native-reference';

@@ -26,3 +26,77 @@ Leave v0.2/develop-php untouched until the user reviews MP-08.
 MP-01 is open. The local Windows host reports Windows 11 Pro build 26300.
 The WSL2 guest is Ubuntu 24.04 x86-64. Prior mobile smoke results predate the
 new deployment matrix. Repeat them with the updated targets.
+
+## First native archive checkpoint
+
+The private fixture uses a restricted set of services. Its catalog still
+inherits unrelated Linux facts and must stay isolated from application SDK
+selection. The upcoming service catalogs must qualify each imported operation.
+The following results come from different pins and require replay on the
+joined revision.
+
+| Evidence | Result |
+| --- | --- |
+| [Linux e07f4dd with publisher 8813353](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741998009) | Native Ubuntu 24.04 x86-64 and ARM64 published and executed the authored archive. |
+| Windows 11 build 26300, publisher 55ec572 and fixture 14dd51c | Native Clang and LLD 22.1.3 ran five exact responses. The initial c30b598 link failed on duplicate builtin.finish. Explicit COMDAT preserved its cross-unit identity. The Linux x86-64 control archive remained byte-identical. |
+| [Android d1353ea](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741504099) | Both x86-64 emulator jobs passed WebView transitions. ARM64 API 33 JNI host linked. Device execution remains untested. |
+| [Apple a084b48](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741066447) | Native C probes linked. The Simulator launch timed out after installation. Keep execution open pending a successful rerun. |
+| WSL2, publisher 1630a3e and verifier 2911d28 | All six members in each iOS archive matched the platform and deployment version. Both swapped device and Simulator archives were rejected. |
+
+## Desktop launchers and installed profiles
+
+The [Linux](linux.md), [Apple](apple.md) and [Windows](windows.md) inventories
+cover all twelve Wide modules. The matrix distinguishes focused execution
+from the full support replay. Check each workflow's publisher revision
+when reproducing worker evidence.
+
+- [Linux Core c49b28e](https://github.com/alexstanciu-1/simplecpp/actions/runs/52744250111)
+  used the ordinary boxed SDK with cooperative async and threaded workers.
+  Both architectures matched all ten Core fixture outcomes in Debug and
+  Release after relocation. Active and sleep modes ran the same worker
+  application. ARM64 previously failed at the x86 pause intrinsic. It now
+  uses the ARM yield hint and checks the 48-byte mutex against host headers.
+- [Linux Wide 661925f](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745190624)
+  used c49b28e. The twelve-module request passed on both CPUs for original
+  and boxed consumers in both build modes. Pair the PCRE2 header, archive
+  and notice from one package. The GTK fixture requires the accessibility bus.
+  Live services and the full support replay remain open.
+- [Linux cross afc163f](https://github.com/alexstanciu-1/simplecpp/actions/runs/52744069698)
+  used dbe1e3e. The x86-64 host compiled the staged SDK starter and refused
+  foreign execution. The ARM64 runner verified the transferred digests and
+  executed both products with only libc required directly.
+- [Apple 5d8b03c](https://github.com/alexstanciu-1/simplecpp/actions/runs/52742462807)
+  closed the earlier cold launch failure. The macOS AppKit and iOS 18
+  Simulator apps ran WebView attachment transitions. The unsigned device
+  application linked. The separate [combined mobile run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52741504099)
+  passed the Simulator and both Android emulator jobs at d1353ea.
+- Windows 11 build 26300 at 4a09fd0 ran the ordinary scalar and text starter
+  and tests with native PHP 8.5.4 and LLVM 22.1.3. Stage the Windows files
+  in WSL using the Windows target, then publish the compiler catalog, text
+  and text archive with native PHP. The independent replay checked direct
+  PE execution, exact redirected bytes, failed rebuild retention, retry
+  and cleanup. Windows 10 and the full desktop module profiles remain open.
+
+Next qualify the ordinary macOS starter, expand the non-Linux providers and
+publish relocatable host tools. Keep platform probe archives separate from
+the ordinary SDK. Use the joined Linux check branch to test the same source
+for the scripts and the installed SDK. Reserve full Linux matrices for dev002.
+
+## Joined replay at 08b5994
+
+All three Linux workflows consumed the same source revision, including the
+new platform-specific library identities. The [Core jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816809)
+and [Wide jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816780)
+passed on native Ubuntu 24.04 x86-64 and ARM64. The [cross jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816783)
+built on x86-64 and executed the transferred products on ARM64. The
+[compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52745816766)
+also passed. These are focused results before the installation descriptor
+fingerprint change at 21bd9a0. They do not substitute for MP-08.
+
+The Windows replay is now in
+[replay_sdk.sh](../../../../runtime_2/qualification/platform/windows/replay_sdk.sh).
+From WSL stage a fresh directory with `bash runtime_2/stage.sh "$sdk" --target=windows-x86_64`
+and pass that directory to the script. It uses the native Windows PHP
+installation and a private copy. The first independent replay at 4a09fd0
+checked Debug and Release byte output, the PE import table, build recovery,
+and protection of unrelated files on clean.

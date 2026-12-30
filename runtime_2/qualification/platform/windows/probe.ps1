@@ -1,0 +1,119 @@
+# Run from native Windows PowerShell with LLVM, VS C++ tools and Windows SDK installed.
+$ErrorActionPreference = 'Stop'
+$root = Join-Path ([IO.Path]::GetTempPath()) ("scpp windows " + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $root | Out-Null
+function Invoke-Checked {
+    param($tool)
+    & $tool @args
+    if ($LASTEXITCODE -ne 0) { throw "$tool failed ($LASTEXITCODE)" }
+}
+$oldInclude, $oldLib = $env:INCLUDE, $env:LIB
+Push-Location $root
+try {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $vs = Invoke-Checked $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    $dev = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+    $settings = Invoke-Checked cmd.exe /d /c "call `"$dev`" -no_logo -arch=x64 -host_arch=x64 && set"
+    foreach ($line in $settings) {
+        if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
+        if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
+    }
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
+    }
+    $windows = Join-Path $PSScriptRoot '..\..\..\platform\windows'
+    foreach ($file in 'path.h', 'stamp.c', 'file.c') {
+        Copy-Item -LiteralPath (Join-Path $windows $file) -Destination $root
+    }
+    Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
+    Invoke-Checked clang --version
+    Invoke-Checked lld-link --version
+    $flags = @('--target=x86_64-pc-windows-msvc', '-march=x86-64-v2', '-O2', '-Werror')
+    Invoke-Checked clang @flags -S -emit-llvm provider.c -o provider.ll
+    $ir = Get-Content provider.ll
+    $ir | Select-String '^target |"target-cpu"'
+    if (!($ir -match '"target-cpu"="x86-64-v2"')) { throw 'Incorrect CPU baseline' }
+    $target = $ir -match "^target (triple|datalayout) ="
+    if (!($target -match "x86_64-pc-windows-msvc") -or !($target -match "e-m:w-")) { throw "Incorrect ABI" }
+    (Get-Content caller.ll) -replace "^; TARGET$", ($target -join "`n") | Set-Content caller.ll -Encoding Ascii
+    Invoke-Checked clang @flags -c provider.c filesystem.c caller.ll
+    Invoke-Checked llvm-ar rcs provider.lib provider.o filesystem.o
+    Invoke-Checked clang @flags -fuse-ld=lld caller.o provider.lib -o check.exe
+    $pe = Invoke-Checked llvm-readobj --file-headers --coff-imports check.exe
+    $pe | Select-String 'Machine:|^  Name:|SubsystemVersion:'
+    if (!($pe -match 'IMAGE_FILE_MACHINE_AMD64')) { throw 'Incorrect target' }
+    Invoke-Checked .\check.exe
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c stamp.c -o stamp.o
+    $stamps = @('stamp.o')
+    if ($env:SCPP_PROBE_STAMP_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_STAMP_OBJECT -Destination "$root\stamp-cross.o"
+        $stamps += 'stamp-cross.o'
+    }
+    foreach ($object in $stamps) {
+        Invoke-Checked clang @flags -fuse-ld=lld stamp_check.c $object -o stamp.exe
+        Invoke-Checked .\stamp.exe
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c file.c -o file.o
+    $files = @('file.o')
+    if ($env:SCPP_PROBE_FILE_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_FILE_OBJECT -Destination "$root\file-cross.o"
+        $files += 'file-cross.o'
+    }
+    foreach ($object in $files) {
+        Invoke-Checked clang @flags -fuse-ld=lld file_check.c $object -o file.exe
+        Invoke-Checked .\file.exe
+    }
+    $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
+    Copy-Item -LiteralPath $provider -Destination $root
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'output_check.c') -Destination $root
+    Invoke-Checked clang @flags -include windows.h -include stdlib.h -c output.c -o output.o
+    $variants = @('output.o')
+    if ($env:SCPP_PROBE_OUTPUT_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_OUTPUT_OBJECT -Destination "$root\cross.o"
+        $variants += 'cross.o'
+    }
+    foreach ($object in $variants) {
+        Invoke-Checked clang @flags -fuse-ld=lld output_check.c $object -o output.exe
+        Invoke-Checked cmd.exe /d /c 'output.exe > stdout.bin 2> stderr.bin'
+        $prefix = [byte[]](65, 0, 10, 13, 10, 206, 187)
+        $expected = @{'stdout.bin' = '-9223372036854775808'; 'stderr.bin' = '18446744073709551615'}
+        foreach ($file in $expected.Keys) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $root $file))
+            $want = $prefix + [Text.Encoding]::ASCII.GetBytes($expected[$file])
+            if ([BitConverter]::ToString($bytes) -cne [BitConverter]::ToString($want)) {
+                throw "Incorrect redirected bytes from $object in $file"
+            }
+        }
+        "PASS $object redirected bytes, failed handles, retry, signed and unsigned 64-bit decimal"
+    }
+    if ($env:SCPP_PROBE_ARCHIVE) {
+        $package = $env:SCPP_PROBE_ARCHIVE
+        $archive = 'libscpp_embedded_smoke_v1.a'
+        foreach ($file in 'manifest.json', 'embedded_smoke.h', $archive) {
+            Copy-Item -LiteralPath (Join-Path $package $file) -Destination $root
+        }
+        $manifest = Get-Content -Raw manifest.json | ConvertFrom-Json
+        $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+        if ($manifest.target -cne 'windows-x86_64' -or
+            $manifest.triple -cne 'x86_64-pc-windows-msvc19.33.0' -or
+            $manifest.object_format -cne 'coff' -or $manifest.archive -cne $archive -or
+            $manifest.abi -cnotmatch '^runtime_2-[0-9a-f]{64}$' -or $manifest.sha256 -cne $hash) {
+            throw 'Windows Runtime 2 archive manifest mismatch'
+        }
+        "Archive SHA256 $hash ABI $($manifest.abi)"
+        $caller = Join-Path $PSScriptRoot '..\..\mobile\check_host.c'
+        Copy-Item -LiteralPath $caller -Destination $root
+        Invoke-Checked clang @flags -UNDEBUG -fuse-ld=lld check_host.c $archive -o runtime.exe
+        Invoke-Checked .\runtime.exe
+    }
+    if ($env:SCPP_PROBE_WEBVIEW2) {
+        $native = Join-Path $env:SCPP_PROBE_WEBVIEW2 'build\native'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desktop.c') -Destination $root
+        Invoke-Checked clang @flags -fuse-ld=lld -isystem "$native\include" desktop.c "$native\x64\WebView2LoaderStatic.lib" -luser32 -lole32 -ladvapi32 -lshell32 -lversion -o desktop.exe
+        Invoke-Checked .\desktop.exe
+    }
+} finally {
+    $env:INCLUDE, $env:LIB = $oldInclude, $oldLib
+    Pop-Location
+    Remove-Item -LiteralPath $root -Recurse -Force
+}

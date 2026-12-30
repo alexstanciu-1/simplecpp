@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Select the installed SDK's physical facts independently of the current application. */
+final class Sdk_Target
+{
+	/** @return array<string,mixed> */
+	public static function descriptor(): array
+	{
+		static $descriptor;
+		if ($descriptor !== null) return $descriptor;
+		$path = __DIR__ . '/installed-target.json';
+		if (!file_exists($path) && !is_link($path)) {
+			// A checkout and the older standalone Linux SDK predate installation receipts.
+			$path = __DIR__ . '/linux-x86_64.sdk.json';
+		}
+		$bytes = @file_get_contents($path);
+		if ($bytes === false) throw new \RuntimeException('Missing SDK target descriptor');
+		$row = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		$host = $row['host'] ?? null;
+		$object = $row['object'] ?? null;
+		if (($row['revision'] ?? null) !== 1 || !self::identifier($row['id'] ?? null)
+			|| !self::identifier($row['cpu'] ?? null) || !self::identifier($row['library_target'] ?? null)
+			|| !self::identifier($row['display'] ?? null) || !self::identifier($row['triple'] ?? null)
+			|| !self::identifier($host['family'] ?? null) || !is_array($host['machines'] ?? null)
+			|| !array_is_list($host['machines']) || !$host['machines'] || !array_all($host['machines'], self::identifier(...))
+			|| !is_int($object['machine'] ?? null) || !match ($object['format'] ?? null) {
+				'elf' => $object['machine'] >= 1 && $object['machine'] <= 65535 && self::identifier($object['emulation'] ?? null),
+				'macho' => $object['machine'] === 0x0100000c,
+				'coff' => $object['machine'] === 0x8664,
+				default => false,
+			}) {
+			throw new \RuntimeException('Invalid SDK target descriptor');
+		}
+		return $descriptor = $row;
+	}
+
+	/** Bind the staged profile to its generated catalog without changing legacy checkout receipts. */
+	public static function fingerprint(): ?string
+	{
+		$path = __DIR__ . '/installed-target.json';
+		if (!file_exists($path) && !is_link($path)) return null;
+		if (is_link($path) || !is_file($path)) throw new \RuntimeException('Expected an installed target descriptor');
+		return hash_file('sha256', $path) ?: throw new \RuntimeException('Cannot read installed target descriptor');
+	}
+
+	private static function identifier(mixed $value): bool
+	{
+		return is_string($value) && preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $value) === 1;
+	}
+
+	public static function path(): string
+	{
+		return __DIR__ . '/' . self::descriptor()['id'] . '.json';
+	}
+
+	/** Check the selected file against the installed target without changing its fingerprint. */
+	public static function bytes(): string
+	{
+		$bytes = @file_get_contents(self::path());
+		$facts = $bytes === false ? null : json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		if (($facts['triple'] ?? null) !== self::descriptor()['triple'] || ($facts['schema'] ?? null) !== 1
+			|| ($facts['pointer_bytes'] ?? null) !== 8 || ($facts['char_bits'] ?? null) !== 8) {
+			throw new \RuntimeException('Incompatible SDK target facts');
+		}
+		return $bytes;
+	}
+
+	/**
+	 * Read a versioned service row from the installed SDK.
+	 * @param array<string,mixed> $facts
+	 * @return array<string,array<string,int>>
+	 */
+	public static function service(string $name, array $facts /** array<string,mixed> */): array
+	{
+		$binding = self::descriptor()['services'][$name] ?? null;
+		$file = $binding['catalog'] ?? null;
+		if (!is_string($file) || !preg_match('~^[a-z0-9_]+/[a-z0-9_]+\.json$~D', $file)
+			|| !is_array($binding['supplemental'] ?? null) || !array_is_list($binding['supplemental'])) {
+			throw new \RuntimeException("Missing SDK service binding for $name");
+		}
+		$bytes = @file_get_contents(dirname(__DIR__, 2) . '/runtime_2/platform/' . $file);
+		if ($bytes === false || hash('sha256', $bytes) !== ($binding['sha256'] ?? null)) {
+			throw new \RuntimeException("Incompatible SDK service catalog for $name");
+		}
+		$catalog = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		$row = $catalog['targets'][$facts['triple']] ?? null;
+		if (($catalog['revision'] ?? null) !== 1 || !is_array($row) || !$row || $facts['triple'] !== self::descriptor()['triple']) {
+			throw new \RuntimeException("Unsupported SDK service target for $name");
+		}
+		foreach ($row as $operation => $fields) {
+			if (!array_key_exists($operation, $facts) && in_array($operation, $binding['supplemental'], true)) continue;
+			if (($facts[$operation] ?? null) !== $fields) throw new \RuntimeException("Incompatible SDK facts for $operation");
+		}
+		return $row;
+	}
+
+	/** Validate SDK-owned adapter inputs before including their digests in the link plan.
+	 * @return list<string>
+	 */
+	public static function adapters(): array
+	{
+		$paths = [];
+		foreach (Llvm2_Target::facts()['adapter_objects'] ?? [] as $name => $digest) {
+			$path = __DIR__ . '/' . $name;
+			if (!preg_match('/^[a-z0-9_]+\.(obj|o)$/D', $name) || !is_file($path) || is_link($path)
+				|| hash_file('sha256', $path) !== $digest || !Llvm_Store::binary($path, true)) {
+				throw new \RuntimeException('Incompatible SDK adapter object');
+			}
+			$paths[] = $path;
+		}
+		return $paths;
+	}
+
+	/** A cross toolchain may build a product even when this host cannot execute it. */
+	public static function buildable(): bool
+	{
+		if (self::native()) return true;
+		$cross = self::descriptor()['cross'] ?? null;
+		return ($cross['family'] ?? null) === PHP_OS_FAMILY && is_array($cross['machines'] ?? null)
+			&& in_array(php_uname('m'), $cross['machines'], true);
+	}
+
+	/** @return list<string> Trusted driver inputs shared by native objects, archives and links. */
+	public static function driver_flags(bool $headers = false): array
+	{
+		$target = self::descriptor();
+		if ($target['object']['format'] === 'macho') return ['--target=' . $target['triple'], '-mcpu=' . $target['cpu']];
+		$flags = ['-march=' . $target['cpu']];
+		if (self::native()) return $flags;
+		if (!self::buildable()) throw new \RuntimeException('No installed toolchain for this host and target');
+		$cross = $target['cross'];
+		foreach (['sysroot', 'gcc_toolchain', 'headers'] as $name) {
+			if (!is_string($cross[$name] ?? null) || !str_starts_with($cross[$name], '/') || !is_dir($cross[$name])) {
+				throw new \RuntimeException("Missing SDK cross toolchain directory for $name");
+			}
+		}
+		array_push($flags, '--target=' . $target['triple'], '--sysroot=' . $cross['sysroot'],
+			'--gcc-toolchain=' . $cross['gcc_toolchain']);
+		if ($headers) array_push($flags, '-nostdlibinc', '-isystem', $cross['headers']);
+		return $flags;
+	}
+
+	public static function native(): bool
+	{
+		$host = self::descriptor()['host'];
+		return PHP_OS_FAMILY === $host['family'] && in_array(php_uname('m'), $host['machines'], true);
+	}
+}

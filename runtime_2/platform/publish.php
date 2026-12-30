@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+use scpp\compiler\Sdk_Target;
+
+if ($argc !== 3) throw new RuntimeException('Expected a new SDK stage and a desktop target');
+$metadata = $argv[1] . '/compiler/metadata';
+require_once "$metadata/sdk_target.php";
+$profile = match ($argv[2]) {
+    'linux-x86_64' => "$metadata/linux-x86_64.sdk.json",
+    'windows-x86_64' => __DIR__ . '/windows/x86_64.sdk.json',
+    'macos-arm64' => __DIR__ . '/apple/arm64.sdk.json',
+    'linux-arm64' => __DIR__ . '/linux/arm64.sdk.json',
+    default => throw new RuntimeException('Unknown desktop SDK target'),
+};
+if (file_exists("$metadata/installed-target.json") || !copy($profile, "$metadata/installed-target.json")) {
+    throw new RuntimeException('Expected a fresh SDK target directory');
+}
+$descriptor = Sdk_Target::descriptor();
+if ($descriptor['id'] !== $argv[2]) throw new RuntimeException('Mismatched desktop SDK target');
+if ($descriptor['object']['format'] !== 'elf') {
+    // Bootstrap the scalar and text catalog without inheriting Linux service layouts.
+    $source = json_decode(file_get_contents("$metadata/linux-x86_64.json"), true, flags: JSON_THROW_ON_ERROR);
+    $common = ['fixed_integers', 'native_integers', 'double', 'schema', 'char_bits', 'pointer_bytes',
+        'owner_control', 'scalar_cursor', 'cli_helpers', 'return_abi', 'diagnostics', 'inline_boxed_scalars',
+        'nullable_storage', 'text'];
+    $facts = array_intersect_key($source, array_flip($common));
+    $facts['triple'] = $descriptor['triple'];
+    $facts['layout'] = $descriptor['layout'];
+    $facts['services'] = array_values(array_filter($source['services'], static fn(string $name): bool =>
+        !preg_match('/^(datetime-|filesystem-|process-|worker-|regex-)/D', $name)));
+    $facts['external'] = array_intersect_key($source['external'], array_flip([
+        'c_string_length', 'find_byte', 'environment', 'write', 'terminate', 'decimal', 'allocate', 'release', 'compare',
+    ]));
+    if ($descriptor['object']['format'] === 'coff') {
+        $facts['native_integers']['long'] = $facts['native_integers']['int'];
+        $facts['fixed_integers']['int64']['native_name'] = 'long long';
+        $facts['fixed_integers']['uint64']['native_name'] = 'unsigned long long';
+        $facts['odr_comdat'] = true;
+        $facts['external']['write'][0] = 'scpp_windows_write';
+        $facts['external']['decimal'] = ['scpp_windows_decimal', 'i32', ['i32', 'ptr', 'i64']];
+        $adapter = "$metadata/output.obj";
+        $process = proc_open(['clang', '--target=' . $descriptor['triple'], '-march=' . $descriptor['cpu'],
+            '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-c',
+            __DIR__ . '/windows/output.c', '-o', $adapter], [['null'], STDOUT, STDERR], $pipes);
+        if (!$process || proc_close($process) !== 0) throw new RuntimeException('Cannot publish the Windows output adapter');
+        $facts['adapter_objects'] = ['output.obj' => hash_file('sha256', $adapter)];
+    }
+    $bytes = json_encode($facts, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+    if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage native facts');
+    Sdk_Target::bytes();
+    exit(0);
+}
+$platform = $argv[1] . '/runtime_2/platform/linux';
+if (!mkdir($platform, 0755, true) || !copy(__DIR__ . '/linux/filesystem.json', "$platform/filesystem.json")) {
+    throw new RuntimeException('Cannot stage the Linux filesystem catalog');
+}
+$catalog = json_decode(file_get_contents("$platform/filesystem.json"), true, flags: JSON_THROW_ON_ERROR);
+$row = $catalog['targets'][$descriptor['triple']] ?? null;
+if (($catalog['revision'] ?? null) !== 1 || !is_array($row)
+    || array_keys($row) !== ['filesystem_status', 'filesystem_snapshot', 'filesystem_copy', 'filesystem_lock']) {
+    throw new RuntimeException('Missing Linux filesystem facts');
+}
+$base = json_decode(file_get_contents("$metadata/linux-x86_64.json"), true, flags: JSON_THROW_ON_ERROR);
+if ($descriptor['id'] === 'linux-arm64') {
+    // The target packages share Linux service names. Check each selected DSO at link time.
+    foreach (glob("$metadata/*.json") as $file) {
+        $service = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+        if (($service['target'] ?? null) !== $base['triple']) continue;
+        if (isset($service['elf']) && $service['elf'] === [2, 1, 3, 62] && isset($service['soname'])) {
+            $service['elf'][3] = $descriptor['object']['machine'];
+        } elseif (basename($file) !== 'process_shell.json') {
+            throw new RuntimeException('Unexpected Linux service layout ' . basename($file));
+        }
+        $service['target'] = $descriptor['triple'];
+        $serialized = json_encode($service, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+        if (file_put_contents($file, $serialized) !== strlen($serialized)) throw new RuntimeException('Cannot stage Linux service');
+    }
+    $base['worker_host']['mutex_bytes'] = $descriptor['workers']['mutex_bytes'];
+    $base['triple'] = $descriptor['triple'];
+    $base['layout'] = 'e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128';
+    $bytes = json_encode(array_replace($base, $row), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
+    if (file_put_contents(Sdk_Target::path(), $bytes) !== strlen($bytes)) throw new RuntimeException('Cannot stage target facts');
+} else {
+    unset($row['filesystem_lock']);
+    if (array_replace($base, $row) !== $base) throw new RuntimeException('Linux x86-64 filesystem catalog drift');
+}
+Sdk_Target::bytes();

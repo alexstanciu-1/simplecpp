@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Scpp\Api;
 
 require_once __DIR__ . '/embedded_target.php';
+require_once __DIR__ . '/../host/path.php';
 
 $generator = dirname(__DIR__, 2) . '/tools/api_generator/php';
 foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compiler', 'render_sequences', 'render_modules'] as $module) {
@@ -31,7 +32,7 @@ try {
 	$boxed_tables = $boxed_string_keys || $profile === '--profile=private-boxed-table-v1';
 	$inline_boxes = $boxed_tables || $profile === '--profile=inline-boxed-scalars-v1';
 	requireThat($argc >= 2 && count($selection) <= 1 && (!$selection || $inline_boxes || ($word_probe && !$installed_async))
-		&& str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
+		&& \scpp\compiler\Host_Path::is_absolute($argv[1]) && basename($argv[1]) === 'generated',
 		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1|--profile=inline-boxed-scalars-v1|--profile=private-boxed-table-v1|--profile=private-boxed-string-keys-v2|--profile=private-boxed-text-v3|--profile=private-boxed-json-proof-v1|--profile=private-boxed-materialized-proof-v1|--profile=private-boxed-packed-history-proof-v1] [--cooperative-async]');
 	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
@@ -250,6 +251,9 @@ try {
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
 		'target' => hash('sha256', $target_bytes),
 	];
+	if ($embedded_target === null && ($receipt = \scpp\compiler\Sdk_Target::fingerprint()) !== null) {
+		$stamp['sdk_target'] = $receipt;
+	}
 	if ($cooperative_words) {
 		$stamp['profile'] = 'cooperative-word-v1';
 		$stamp['registry'] = hash('sha256', $files['types/registry.php']);

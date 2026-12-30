@@ -1,0 +1,37 @@
+{
+  "revision": 1,
+  "id": "linux-x86_64",
+  "display": "x86_64-linux",
+  "host": {
+    "family": "Linux",
+    "machines": [
+      "x86_64"
+    ]
+  },
+  "triple": "x86_64-pc-linux-gnu",
+  "object": {
+    "format": "elf",
+    "machine": 62,
+    "emulation": "elf_x86_64"
+  },
+  "services": {
+    "filesystem": {
+      "catalog": "linux/filesystem.json",
+      "sha256": "94ac377d310379ad23c994e00d0a20985b50f1d0f88f9cb22a988c17965dafec",
+      "supplemental": [
+        "filesystem_lock"
+      ]
+    }
+  },
+  "cpu": "x86-64-v2",
+  "stdio": {
+    "stdin": "stdin",
+    "stdout": "stdout",
+    "stderr": "stderr"
+  },
+  "workers": {
+    "mutex_bytes": 40,
+    "spin_hint": "x86-pause"
+  },
+  "library_target": "Linux-x86_64-lp64-tagged-v1"
+}

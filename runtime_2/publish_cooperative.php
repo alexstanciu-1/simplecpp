@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
@@ -26,7 +27,7 @@ try {
 	$work = "$prefix/build-" . bin2hex(random_bytes(8));
 	if (!mkdir($work)) throw new \RuntimeException('Cannot stage private Runtime 2 cooperative archive');
 
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$clang = Native_Build::executable('clang');
 	$ar = Native_Build::executable('ar');
 	$config = native_toolchain_configuration::scalar_target(['cxx' => $clang, 'flags' => ['-O1']]);

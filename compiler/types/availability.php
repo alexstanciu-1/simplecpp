@@ -1296,6 +1296,10 @@ final class type_availability
 				const_reference_mask: $borrow_mask, synchronous_reader: true, service_name: $pin);
 		}
 		$lock_roles = [
+			'open_base'=>[[], $word, 0],
+			'open_no_follow'=>[[], $word, 0],
+			'open_readwrite'=>[[], $word, 0],
+			'open_create'=>[[], $word, 0],
 			'open'=>[[$text, $word], $word, 1],
 			'apply'=>[[$word, $word], $word, 0],
 			'close'=>[[$word], $word, 0],
@@ -1309,7 +1313,7 @@ final class type_availability
 				$parameters, $result, 'filesystem.lock_' . $operation, '', const_reference_mask: $borrow_mask,
 				synchronous_reader: true, service_name: Runtime_Requirements::FILE_LOCK);
 		}
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage-v2');
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */

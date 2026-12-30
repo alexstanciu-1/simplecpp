@@ -63,7 +63,7 @@ final class Llvm_Build
 				$compiled = hrtime(true);
 				$cpp = $config->llvm_independent ? [] : Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
 				$objects = [...array_values($plan->planned), ...$cpp];
-				$libraries = $config->runtime_2 ? [] : [$tools->support];
+				$libraries = $config->runtime_2 ? Sdk_Target::adapters() : [$tools->support];
 				if ($config->llvm_independent && !$config->runtime_2) {
 					$libraries[] = $sdk . '/independent.a';
 				}
@@ -97,7 +97,7 @@ final class Llvm_Build
 				if ($link) {
 					if (!mkdir($generation)) throw new \RuntimeException('Cannot stage executable');
 					$result = Native_Build::execute([$tools->driver, ...$tools->flags, ...$objects, ...$group,
-						...$tools->link, '-o', $generation . '/program'], getcwd());
+						...$tools->link, '-o', $generation . '/' . Llvm_Store::product_name()], getcwd());
 					if ($result->exit_code !== 0) throw new \RuntimeException('LLVM link failed: ' . $result->stdout . $result->stderr);
 					if ($tools->link_plan($ordered, $libraries, $group) !== $inputs) {
 						throw new \RuntimeException('Native inputs changed during link, retry');
@@ -112,7 +112,7 @@ final class Llvm_Build
 				$store->retire($success);
 			}
 			$end = hrtime(true);
-			return ['exit_code' => 0, 'executable' => getcwd() . '/program', 'qualification_key' => $tools->qualification,
+			return ['exit_code' => 0, 'executable' => DIRECTORY_SEPARATOR === '\\' ? Windows_Publication::executable() : getcwd() . '/program', 'qualification_key' => $tools->qualification,
 				'imported' => $tools->threaded?->imported ?? 0, 'executor' => $config->llvm_executor, 'worker_ms' => (object)$timers,
 				'qualification_cached' => $tools->cached, 'compiled' => array_keys($plan->dirty),
 				'reused' => count($plan->planned) - count($plan->dirty), 'cpp_objects' => count($cpp),

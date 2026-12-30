@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
@@ -31,7 +32,7 @@ try {
 	$ir = Native_Build::execute([...$command, '-S', '-emit-llvm', $host, '-o', '-'], $work);
 	if ($ir->exit_code !== 0 || $ir->stdout === '') throw new \RuntimeException("Incompatible Runtime 2 FastCGI host ABI\n" . $ir->stderr);
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$config->bind_sdk($facts, $prepared);
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $ir) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);

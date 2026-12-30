@@ -56,7 +56,7 @@ final class Selector_Generator
 		if (!mkdir($schema, 0700, true)) throw new \RuntimeException('Cannot stage the selector schema');
 		try {
 			self::copy_model($inputs, $model, $schema);
-			$facts = dirname(__DIR__) . '/metadata/linux-x86_64.json';
+			$facts = Sdk_Target::path();
 			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']], default_collections: true);
 			$config->bind_sdk($facts, "$scratch/sdk");
 			$config->with_storage(static function () use ($config, $facts, $schema, $scratch, $output, $statement, $configuration): void {

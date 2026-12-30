@@ -1,0 +1,410 @@
+# Native Windows feasibility and remaining Wide work
+
+Doc Status: planning
+
+MP-01 evidence against `f284df1fb`. The [Beta baseline](../README.md#beta-platform-baselines)
+requires the same provider on Windows 10 22H2 build 19045 and Windows 11,
+x86-64-v2. Only a native Windows 11 feasibility probe has run. The Linux
+SDK, installed Windows compiler, generated Simple C++ applications and
+Windows 10 execution are separate gates.
+
+## Replay
+
+Run [probe.ps1](../../../../runtime_2/qualification/platform/windows/probe.ps1)
+from a native Windows shell that permits local scripts. Require LLVM tools in
+PATH and VS C++ tools with the x64 SDK. The script uses a new directory under
+TEMP and removes it on exit. Set the optional package root to include desktop
+checks. Omitting it only checks the ABI and files.
+
+```powershell
+$env:SCPP_PROBE_WEBVIEW2 = Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.4022.49'
+.\runtime_2\qualification\platform\windows\probe.ps1
+```
+
+This host disabled script files. We passed the same commands to native
+PowerShell with the source directory supplied explicitly from WSL2. No
+execution policy or installed package changed.
+
+* Windows 11 Pro 10.0.26300, Ryzen 5 PRO 4650G. PHP 8.5.4 ZTS x64
+  with ast, Ninja and LLVM installed. PHP extensions do not supply a
+  qualified native SDK for applications. No standalone CMake in PATH.
+* Clang and LLD 22.1.3, VS Community 2022 tools 14.44.35207, SDK
+  10.0.26100.0. Default Clang could not find windows.h. Importing
+  INCLUDE and LIB from VsDevCmd for the process worked. The driver
+  reported `x86_64-pc-windows-msvc19.33.0` and
+  `e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`.
+  The shorter triple in handwritten IR caused an override diagnostic.
+  The probe takes the target lines from the C compilation and keeps
+  warnings fatal. Production should verify these against SDK facts.
+* At `-O2 -march=x86-64-v2`, a handwritten LLVM caller linked to
+  an llvm-ar COFF archive and passed pointer, wide integer, binary64,
+  signed i32 and stack argument checks. PE AMD64 imported KERNEL32.dll
+  only for this check. LLP64, FILE_ID_INFO, FILETIME and OVERLAPPED
+  assertions passed. Clang CPU attributes cannot establish the ISA floor
+  of the CRT, external libraries or the whole installed toolchain.
+* The isolated [path adapter](../../../../runtime_2/platform/windows/path.h)
+  passed two-pass sizing and short-buffer checks. It rejected oversized input,
+  embedded NUL, overlong UTF-8 and unpaired UTF-16. Round trips preserved
+  decomposed Unicode, drive-relative spelling, UNC roots and explicit
+  backslash namespace prefixes. These are string checks only. No network
+  shares or devices were opened. Both separator
+  spellings reached a non-BMP filename. Exact bytes including NUL and
+  CRLF survived. Separate hard-link handles shared a volume and file ID.
+  LockFileEx on a high byte beyond the data returned ERROR_LOCK_VIOLATION
+  for contention and allowed ordinary reads and subsequent reacquisition.
+  A pinned handle read the old bytes after rename and recreation.
+  Windows byte locks are mandatory over their range. A reserved range
+  needs explicit review for large files, cross-process use and aliases.
+* A message-only window, STA initialization and static WebView2 loader
+  from Microsoft.Web.WebView2 1.0.4022.49 reported runtime 159.0.4402.78.
+  Controller creation, rendering, navigation, messaging and missing-runtime
+  behavior remain untested. Runtime presence alone cannot establish readiness.
+
+## Integration blockers
+
+[Native ABI](../../../native_abi.md) qualification needs distinct target
+facts. `compiler/05_backend/emit_llvm_2/target.php` selects Linux and
+system companions by soname. `compiler/host/llvm_qualification.php`,
+`llvm_toolchain.php` and `llvm_threaded.php` assume Linux jobs, ELF or
+specific Clang versions. Bind COFF symbols, archive selection, compiler
+and linker identity, startup, CRT ownership, allocation pairs, callbacks,
+tagged exits and worker transport before admitting the Windows package.
+Check Windows process quoting, paths with spaces, diagnostics, executable
+suffixes and the driver cache on an installed SDK. Keep native errors
+with their original domain and code before cleanup. Translate contention
+to successful false. Preserve public result and sentinel channels.
+
+The [twelve profiles](../llvm_module_profiles.md) below reference active
+Runtime 2 sources. These are porting tasks. None has passed a Windows
+installed application replay.
+
+| Module | Native boundary and pending check |
+| --- | --- |
+| numeric | Recheck narrow signed and unsigned arguments, full-width hash output and binary64 transport through generated code. |
+| datetime | Replace Linux clock selectors, clock_nanosleep and gmtime_r from clock_abi.c and utc_abi.c. Qualify monotonic time, UTC range and timelib. |
+| filesystem | Replace stat, dirent, pread, flock and openat assumptions. Check reparse points, UNC and namespace paths, embedded NUL, case, scan order, FILETIME conversion, snapshot identity, stage commit and failure cleanup. |
+| io | abi.c assumes LP64 ftell/fseek and stream globals. Check binary streams, 64-bit positioning and the Unix endpoint protocol separately. |
+| json | boxed_number_abi.c assumes GNU locale_t and strtod_l. Verify explicit C-locale conversion, range and boxed callbacks. |
+| regex | Rebuild abi.c against a pinned PCRE2-8 library. Test offset widths, named captures, callbacks and JIT availability. |
+| process | Replace child.c poll, signals and waitpid. Check UTF-16 argv quoting, inherited handle allowlist, concurrent pipes, exit, shell and peak working set units. |
+| curl | Replace pthread initialization and check long-valued options on LLP64. Verify binary bodies, headers, TLS backend and trust source. |
+| mysqli | lifecycle.c requires 64-bit unsigned long. Check 32-bit Connector/C lengths before conversion, bind layouts, locale, retained slots and TLS. |
+| ui | Replace GTK and pthread host with a UI-thread Win32 queue. Check alias close, event lifetime, polling and shutdown. |
+| webview | Replace WebKitGTK, JSON-GLib and Unix descriptors. Test isolated website contexts, privileged local assets, cancellation and callback release. |
+| fcgi | host.c uses libfcgi, Unix sockets, poll and pthreads. Qualify listener and request ownership, timeouts, headers and close on Windows. |
+
+Keep external dependencies isolated until versions, redistribution permissions,
+notices, checksums and CRT compatibility are verified. Test bundled PHP and
+LLVM on a clean host and run applications without either tool. Record SDK
+and VS prerequisites separately from runtime DLLs.
+
+## Historical evidence
+
+Verified the [archive](../../../../v0.1/README.md) SHA-256
+`8159926c00b7cb3d372e0312284deab61d6455e080204d0ba38ddea09cdf26b1`
+before extraction. Under the ignored unpacked tree, `runtime/include/modules/ui/ui.cpp`
+used STA initialization and Win32 windows. The sibling Webview implementation
+retained COM interfaces and registered navigation, message and title callbacks.
+`tests/native/{ui,webview}_smoke_windows.cpp` and `.github/workflows/ci.yml`
+show MSVC smoke builds, NuGet static or DLL loader selection, a project build
+and a timed desktop run with screenshot capture. The workflow used a floating
+runner and package. `install/windows.cmd` requested winget dependencies,
+repo installation and a fresh PHP ast check. These are historical comparison
+points only. No installer ran and no archived implementation was imported.
+
+## Runtime 2 archive replay
+
+Use the joined source at `9eca7d9` or later for the common desktop caller
+and publisher. On WSL2 publish into a fresh output directory and export
+its Windows path for the native PowerShell probe.
+
+```bash
+export SCPP_MOBILE_CLANG=clang-18
+bash runtime_2/qualification/mobile/publish.sh windows-x86_64 "$work/windows"
+wslpath -w "$work/windows"
+```
+
+```powershell
+$env:SCPP_PROBE_ARCHIVE = 'C:\absolute\path\to\windows'
+.\runtime_2\qualification\platform\windows\probe.ps1
+```
+
+The archive at `c30b598` failed native LLD linking with duplicate
+`builtin.finish` definitions. COFF weak symbols appeared in all three
+observation objects and text.o. After explicit COMDAT selection at
+`55ec572`, the native link and run passed using
+[check_host.c](../../../../runtime_2/qualification/mobile/check_host.c) from
+`14dd51c` with assertions enabled. The harness compared the manifest's
+target, triple, format, ABI spelling, archive name and archive SHA-256
+before linking. The observed archive SHA-256 was
+`c72e593276ee5afdbe4fd5a5a1cbe12acc0ccc7beb85a50ba8306acd82503c75`,
+ABI `runtime_2-cc85c5aa669269ca145f709f07b9dad2d959d2a37e49141f9f7657edc30c1863`.
+
+Null arguments, bad version and short capacity preserved the outputs.
+All five Windows/X86_64 observations matched byte for byte. Status moved
+through NeedsHost, Available, NeedsHost, Unavailable and Unavailable with
+the callback absent on the last call. Text, vector, checked failure and
+retry flags were true, cleanup count was one and OS version was null.
+These were injected readiness values. The separate desktop check queries
+the installed browser runtime.
+
+## Native PHP host diagnostic
+
+Using the Windows embedded catalog generated on WSL at `c30b598`, PHP
+8.5.4 ZTS in a temporary Windows directory with spaces ran the Runtime 2
+entry, created a starter and parsed its main.phs as a relative path and
+an absolute drive path with both separator spellings. Version still reported
+Linux and check rejected incompatible Runtime 2 target facts.
+Program_Loader::inventory rejected the existing main.phs because disk_path
+compared a backslash realpath with a slash-terminated root. The displacement
+calculation returned a parent step and the full drive path for a direct child.
+Catalog publication rejected an absolute drive path at its leading slash
+guard. These observations cover host diagnostics and leave native installed
+SDK qualification open.
+
+### Host path repair
+
+The compiler now checks the host path syntax independently of the selected
+target. The [focused test](../../../../runtime_2/qualification/platform/windows/host_path.php)
+runs with ordinary PHP on either OS. Supply a starter directory to exercise
+disk inventory with a staged compiler. For a Windows replay, use a fresh
+scratch copy containing compiler, tools/api_generator, runtime_2/platform
+and the focused test from the joined branch. Run from that copy.
+
+```powershell
+php compiler/metadata/publish.php "$PWD\compiler\generated" --embedded-target=windows-x86_64
+php compiler/metadata/publish.php "$PWD/compiler/generated" --embedded-target=windows-x86_64
+Copy-Item runtime_2/scpp ./scpp
+php scpp new "hello project"
+php runtime_2/qualification/platform/windows/host_path.php "hello project"
+php compiler/main.php parse php "hello project\main.phs"
+```
+
+For the recorded replay the Runtime 2 entry was copied to the scratch root
+as scpp, beside compiler. PHP 8.5.4 accepted publication, republication,
+parsing and the direct child inventory. Linux PHP passed with a literal
+backslash in the project directory name. Relative artifact paths stayed
+relative. Windows cross-drive, cross-share and cross-server displacement
+were rejected. No UNC network operation ran. Device namespace output
+directories remain outside the compiler publisher. The incompatible
+target facts diagnostic remained at this checkpoint.
+
+## PHP compiler child processes
+
+Run `php -n runtime_2/qualification/platform/windows/host_process.php --clang`
+from a checkout on each host. The focused run passed on Linux and on the
+same Windows 11 host. Native PHP found Clang under Program Files, compiled
+C input into a spaced filename in a spaced working directory and captured
+an intentional compile error. The harness also checked quoted PATH entries,
+PATHEXT selection of native binaries, absolute executable spellings, exact
+argument boundaries and Unicode, empty and binary stdin, separate large
+stdout and stderr, and exit status 37.
+
+Windows PHP rejected nonblocking mode on anonymous pipes. The host now
+uses selectable socket descriptors for the Windows provider channel. A
+persistent worker echoed a 1.5 MiB payload while sending an additional
+1 MiB before consuming that payload. Reuse, timeout, repeated close and
+worker EOF passed. PHP's null descriptor supplied closed input even when
+the parent ran from a WSL UNC directory where opening NUL failed.
+
+These tests exercise the compiler's PHP process boundary. They do not
+qualify the Runtime 2 process module, a native Ninja build graph, shell
+commands or batch scripts.
+
+## LLVM driver and binary qualification
+
+Run `php -n runtime_2/qualification/platform/windows/host_coff.php` on
+the native host. Linux Clang can replay the AMD64 COFF header subset.
+Native Windows 11 PHP and Clang 22.1.3 passed both from an ordinary shell
+and with process-local INCLUDE and LIB imported from VsDevCmd. The IR-only
+test needed no C headers. On the ordinary shell, vswhere and the MSVC
+default tools version file located the x64 CRT. Windows Kits 10 supplied
+the newest complete ucrt/x64 and um/x64 pair in its default installation.
+A nonstandard installation can supply the x64 LIB search path.
+
+The [Windows qualifier](../../../../compiler/host/llvm_coff.php) supplies
+`-fuse-ld=lld` and explicit library search directories. Use
+`--no-default-config --target=x86_64-pc-windows-msvc19.33.0 -march=x86-64-v2`
+for both compilation and linking. Native LLD reported libcmt, oldnames,
+libvcruntime, libucrt, kernel32 and uuid. The qualification key includes
+these six libraries, driver, linker, ABI and normalized job plan. A
+different linker, v3 CPU, extra AVX2 feature or a working-directory library
+shadowing an installed startup library failed qualification. Cold and warm
+release runs agreed, and debug produced distinct compilation and link keys.
+The fixture launched the linked PE executable. Header checks rejected
+truncated files, ARM64 machine IDs, a DLL and a PE32 image.
+
+This covers the tested static C startup and monolithic LLVM binaries.
+Both tools imported only system DLLs on this installation. Other startup
+models, LLVM builds relying on separately loaded compiler DLLs, large
+COFF BigObj files and the installed SDK build flow require further checks.
+
+## Windows publication without symlink privileges
+
+Run `php -n runtime_2/qualification/platform/windows/host_publication.php`
+with native LLVM tools and Ninja. The Windows 11 run used a fresh scratch
+project. The private llvm-current file selects an immutable directory
+under llvm-generations. The developer command copies program.exe to a
+staged sibling of the public output and replaces it on success. A private
+receipt records the output digest. Library copies publish the selected
+interface and its hashed archives before switching module.json.
+
+The first executable returned 17. An incomplete generation did not move
+the pointer. Replacement of the public executable failed while the old
+image was running, preserved status 17 and succeeded with status 29 after
+the process exited. Replaying a superseded generation was rejected.
+Rebuilding restored a deleted public copy. A user-modified file survived
+both a refused replacement and cleanup. An unrelated library file survived
+cleanup. This fixture exercises the host helpers with real compiled images.
+Full developer-command integration requires the shared dispatch hooks.
+
+Ninja with only LLVM, Ninja and System32 in PATH failed the POSIX archive
+rule at CreateProcess. Direct llvm-ar invocation succeeded. Windows PHP
+escapeshellarg replaced literal percent, exclamation and embedded quote
+characters with spaces. Quoting arguments for the Windows C runtime and
+escaping Ninja dollars preserved all fixture arguments including empty
+strings, trailing backslashes and quotes. Archive callers must ensure stale
+members cannot survive an input-set change.
+
+## Standard output and diagnostics
+
+The [native adapter](../../../../runtime_2/platform/windows/output.c) binds
+the standard descriptor roles only. It borrows the current Win32 handle
+on each call and returns the WriteFile count or −1. The existing byte
+output loop owns continuation after short writes. Descriptor values outside
+1 and 2 fail. This operation does not supply filesystem descriptor writes.
+Direct console rendering and code page behavior remain unqualified.
+
+The scalar renderer and archive dispatch use only the terminated tags
+`%ld` and `%lu` with an i64 operand. Windows long has 32 bits. The two
+closed tags select fixed-width UCRT conversion into 21 bytes. Bind
+`scpp_windows_decimal` as `i32(i32,ptr,i64)` and the bounded formatter
+`scpp_windows_format_word` as `i32(ptr,i64,ptr,i64)`. The byte service
+`scpp_windows_write` is `i64(i32,ptr,i64)`. These signatures require no
+variadic exposure or general-purpose native format parser.
+
+The main Windows probe now compiles the adapter against the Windows and
+UCRT headers. To check a WSL-built provider as well, run the following
+command in a scratch directory with the source path adjusted, then set
+`SCPP_PROBE_OUTPUT_OBJECT` to the Windows path of output.o before the probe.
+
+```bash
+clang-18 --target=x86_64-pc-windows-msvc19.33.0 -march=x86-64-v2 \
+  -ffreestanding -std=c17 -Wall -Wextra -Werror -O2 \
+  -c "$repo/runtime_2/platform/windows/output.c" -o output.o
+```
+
+Both objects passed on Windows 11. Redirected stdout and stderr preserved
+NUL, LF, CRLF and UTF-8 bytes. Missing and read-only handles failed before
+successful retry on pipes and restored standard handles. INT64_MIN and
+UINT64_MAX used exactly 20 bytes and one terminator without changing the
+next byte. Short capacity and an unsupported format failed.
+
+## Staged SDK on Windows 11
+
+The joined stage at `4a09fd0` passed the
+[WSL to Windows replay](../../../../runtime_2/qualification/platform/windows/replay_sdk.sh).
+From the joined checkout, use a fresh WSL directory and the native tools
+listed above, including php.exe, Ninja, llvm-readobj and tar.exe.
+
+```bash
+work=$(mktemp -d)
+bash runtime_2/stage.sh "$work/sdk" --target=windows-x86_64
+bash runtime_2/qualification/platform/windows/replay_sdk.sh "$work/sdk"
+```
+
+The WSL stage had these SHA-256 receipts before native publication.
+
+| File under compiler/metadata | SHA-256 |
+| --- | --- |
+| installed-target.json | `bc2aa5766255ff29d27de95ce41e52c8211ef3f607b1c7babf51cd8dc11f5554` |
+| windows-x86_64.json | `1b7aded6a7d2d2d75f405207c982be1156635e05ce948833c8c69323e1112de7` |
+| output.obj | `19e19db67262b18ae7c9b505c8afb0ec74529e6dec505a25ccc54da0f034e1de` |
+
+The harness copied the stage into fresh native storage. PHP 8.5.4 with
+`-n` published metadata, text and the optimized text archive. Targets and
+doctor verified the installed target. A new spaced project passed check,
+build, run and test in both profiles. Direct launches with System32 alone
+in PATH preserved the expected bytes, including NUL, UTF-8, LF and a
+negative integer outside 32 bits. All four PE32+ AMD64 products imported
+only KERNEL32.dll. An invalid edit produced a structured diagnostic and
+left the previous hash and behavior intact. Correcting it changed the
+output in both profiles. Clean removed the application and test products
+and private compiler directories while preserving unrelated files.
+
+This qualifies these named operations on the tested Windows 11 machine
+with external tools. A bundled distribution, Windows 10 execution,
+minimum CPU validation and the rest of the module matrix remain open.
+
+## Core service audit and file stamps
+
+The staged Windows catalog at `4a09fd0` lists numeric as its only runtime
+module. Its external slots cover strlen, memchr, getenv, byte output,
+termination, decimal output, allocation, release and memcmp. The standard
+output adapter does not publish an I/O module or filesystem module.
+
+* The stream publisher validates filesystem_open, filesystem_close,
+  filesystem_write and filesystem_read_error first. Preserve the authored
+  StreamState owner. A Windows open adapter needs strict UTF-8 conversion
+  and a binary mode even for a request without the b suffix. Qualify
+  _ftelli64 and _fseeki64 for position, then verify the fixed FILE operations
+  for read, write, close, clear, flush, EOF, error and getc with one CRT.
+  Borrow the actual standard streams through a function on Windows. The
+  current standard stream globals, LP64 probe, snprintf word format and
+  mandatory Unix endpoint publication are distinct blockers.
+* The filesystem publisher expects 38 exports and probes for directory
+  records, stat, snapshot, pin, locks, copy, touch and staging together.
+  The Windows stage lacks the Linux filesystem status, measure, read,
+  write, scan, realpath, mutation, snapshot and staging services. Binding
+  a single private operation leaves the full module gate in place.
+  The current filesystem/platform.phs also returns a constant false.
+* The first candidate is the existing authored filesystem_path_stat_words
+  call behind fs_file_stamp. The [adapter](../../../../runtime_2/platform/windows/stamp.c)
+  accepts a UTF-8 span and two distinct borrowed i64 output slots. Bind
+  `scpp_windows_file_stamp` as `i32(ptr,i64,ptr,ptr)` with mtime first.
+  Zero means success. On failure retain the original Win32 code and
+  leave both outputs unchanged. The caller owns portable error mapping.
+  This signature carries no file kind. The regular-file guard for fs_size
+  needs its own qualification.
+
+The primary probe builds against the native SDK. Build stamp.c with the
+same WSL flags as output.c and set `SCPP_PROBE_STAMP_OBJECT` to the Windows
+path of the object to repeat the checks with the freestanding ABI. Both
+passed on Windows 11. One handle metadata call supplied both fields.
+One tick before the Unix epoch produced −1 and 1.9999999 seconds produced
+1. Hard-link aliases reported the same sparse size of 4,294,967,303 bytes.
+A verbatim directory path over 260 UTF-16 units exercised temporary storage.
+Missing names, malformed UTF-8, embedded NUL and metadata failure on NUL
+preserved outputs and error codes. Handle counts were unchanged after 32
+iterations of success, open failure and metadata failure. No symlink or
+network share was needed. Final symlink traversal remains to be exercised.
+
+## Whole-file reads and writes
+
+The [open adapter](../../../../runtime_2/platform/windows/file.c) binds
+`scpp_windows_file_open` as `ptr(ptr,ptr)`. The caller rejects interior
+NUL before lending terminated UTF-8 paths and an exact `rb`, `wb` or
+`ab` mode. On a null return, capture `errno` through `*_errno()` and
+`_get_doserrno(&native)` immediately on the same thread, before making
+other calls. Conversion and open failures preserve both across cleanup.
+The native code can be zero for a CRT-only failure.
+
+The returned FILE belongs to the caller. Bind `fread` and `fwrite` with
+64-bit size_t and use `ferror` and `fclose` from the same CRT. Close once
+on every path and check close before reporting write success. The
+[filesystem contract](../../../filesystem_module.md) permits ordinary
+concurrent access. The non-inheritable binary open uses `_SH_DENYNO`
+for read and write sharing. An existing exclusive handle can block open.
+This makes no guarantee about rename or delete while open.
+
+The [probe](../../../../runtime_2/qualification/platform/windows/file_check.c)
+passed on Windows 11 build 26300 with native Clang 22 and a WSL Clang 18
+object. Build file.c with the stamp.c flags and set `SCPP_PROBE_FILE_OBJECT`
+to its Windows object path for the second run. Exact bytes survived
+truncation, append, empty output, 8192, 8193 and 16387 byte transfers.
+Fixtures include NUL, CRLF, control-Z, invalid UTF-8 data and a Unicode
+filename. Tests checked malformed paths, missing parents, invalid modes,
+long path errors, sharing conflicts, read failure versus EOF, buffered
+close failure and retry. Handle counts stayed steady over 32 iterations.
+The probe covers the private adapter and CRT calls. Full module publication
+and general stream modes remain separate work.

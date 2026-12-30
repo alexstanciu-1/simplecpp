@@ -1,0 +1,45 @@
+{
+  "revision": 1,
+  "id": "linux-arm64",
+  "display": "aarch64-linux",
+  "host": {
+    "family": "Linux",
+    "machines": [
+      "aarch64"
+    ]
+  },
+  "triple": "aarch64-unknown-linux-gnu",
+  "object": {
+    "format": "elf",
+    "machine": 183,
+    "emulation": "aarch64linux"
+  },
+  "services": {
+    "filesystem": {
+      "catalog": "linux/filesystem.json",
+      "sha256": "94ac377d310379ad23c994e00d0a20985b50f1d0f88f9cb22a988c17965dafec",
+      "supplemental": []
+    }
+  },
+  "cpu": "armv8-a",
+  "stdio": {
+    "stdin": "stdin",
+    "stdout": "stdout",
+    "stderr": "stderr"
+  },
+  "cross": {
+    "family": "Linux",
+    "machines": [
+      "x86_64"
+    ],
+    "linker": "ld.lld-18",
+    "sysroot": "/",
+    "gcc_toolchain": "/usr",
+    "headers": "/usr/aarch64-linux-gnu/include"
+  },
+  "workers": {
+    "mutex_bytes": 48,
+    "spin_hint": "arm-yield"
+  },
+  "library_target": "Linux-aarch64-lp64-tagged-v1"
+}

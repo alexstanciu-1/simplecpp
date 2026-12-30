@@ -36,6 +36,14 @@ final class llvm_toolchain
 		$this->driver = Native_Build::executable($config->cxx);
 		$this->flags = $config->flags;
 		$this->link = $config->link_flags;
+		$format = $config->runtime_2 ? Sdk_Target::descriptor()['object']['format'] : 'elf';
+		if ($format !== 'elf') {
+			$this->native_driver($format, $config, $gc_sections);
+			return;
+		}
+		if ($config->runtime_2 && $config->llvm_executor !== 'threaded') {
+			array_push($this->flags, ...Sdk_Target::driver_flags());
+		}
 		if ($gc_sections) $this->link[] = '-Wl,--gc-sections';
 		$linker = null;
 		foreach ($this->link as $i => $option) {
@@ -54,7 +62,8 @@ final class llvm_toolchain
 			$this->link[$i] = '--ld-path=' . $linker;
 		}
 		if ($linker === null) {
-			$linker = Native_Build::executable('ld');
+			$linker = Native_Build::executable($config->runtime_2 && !Sdk_Target::native()
+				? Sdk_Target::descriptor()['cross']['linker'] : 'ld');
 			$this->link[] = '--ld-path=' . $linker;
 		}
 		$this->link_files[] = $linker;
@@ -72,8 +81,9 @@ final class llvm_toolchain
 		else
 		{
 			$context = $this->qualify($config, $cache);
-			if (!str_contains($context['version'], 'clang version') || !preg_match('/^x86_64-.*linux-gnu$/D', $context['target'])) {
-				throw new \RuntimeException('LLVM builds require a qualified Linux x86-64 Clang driver');
+			if (!str_contains($context['version'], 'clang version') || ($config->runtime_2
+				? $context['target'] !== $layout['triple'] : !preg_match('/^x86_64-.*linux-gnu$/D', $context['target']))) {
+				throw new \RuntimeException('LLVM builds require a qualified Clang driver for the selected target');
 			}
 			$this->codegen = self::key(['llvm-text-v1', $this->driver, $context['components'], $context['target'],
 				$context['version'], $layout, $this->flags, getcwd()]);
@@ -86,6 +96,36 @@ final class llvm_toolchain
 	}
 
 	/** METHODS */
+	/** Qualify the SDK-selected object format before accepting any reusable native inputs. */
+	private function native_driver(string $format, native_toolchain_configuration $config, bool $gc_sections): void
+	{
+		require_once __DIR__ . '/llvm_store.php';
+		if (!$config->llvm_independent || $config->llvm_executor === 'threaded' || $this->link) {
+			throw new \RuntimeException('Expected an independent SDK driver with its installed linker');
+		}
+		$cache = $config->cache ?? 'qualification';
+		if ($format === 'macho') {
+			require_once __DIR__ . '/llvm_macho.php';
+			$plan = Llvm_Macho::plan();
+			$linker = $plan['linker'];
+			$this->flags = ['--no-default-config', ...$plan['flags'], ...$this->flags];
+			$this->link = $plan['link'];
+			if ($gc_sections) $this->link[] = '-Wl,-dead_strip';
+			$qualifier = Llvm_Macho::class;
+		} else {
+			require_once __DIR__ . '/llvm_coff.php';
+			$linker = Native_Build::executable('lld-link');
+			$this->flags = ['--no-default-config', '--target=' . Sdk_Target::descriptor()['triple'],
+				...Sdk_Target::driver_flags(), ...$this->flags];
+			$this->link = Llvm_Coff::link_flags();
+			$qualifier = Llvm_Coff::class;
+		}
+		$this->link_files[] = $linker;
+		[$this->qualification, $this->cached, $this->codegen, $context] = $qualifier::qualify(
+			$this->driver, $this->flags, $this->link, $cache, Llvm2_Target::abi(), $linker);
+		if ($context['target'] !== Llvm2_Target::facts()['triple']) throw new \RuntimeException('Incompatible SDK driver target');
+	}
+
 	/** Explicitly bound supported driver inputs. Response files and plugins can hide undeclared dependencies. */
 	private function validate_flags(): void
 	{
