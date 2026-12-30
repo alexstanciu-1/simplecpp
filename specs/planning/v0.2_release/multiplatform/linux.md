@@ -189,6 +189,42 @@ JSON-GLib, curl, MariaDB and FastCGI runtime libraries. Native C/C++
 development, the retained service, third-party SDK headers and a complete
 installed regression matrix remain separate.
 
+### Optional Android targets on Linux x86-64
+
+At `a4c0d73`, the [API 33](https://github.com/alexstanciu-1/simplecpp/actions/runs/52771896259/job/163338514261)
+and [API 35](https://github.com/alexstanciu-1/simplecpp/actions/runs/52771896259/job/163338513839)
+jobs each published and installed the [private embedded targets](../../../../runtime_2/platform/linux/android.md).
+The [compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52771896505)
+passed at the same revision. Each offline consumer started with a packaged
+x86-64 Core SDK and a separate Linux ARM64 target. It added both Android API
+33 ABIs, rejected a damaged archive and a mismatched ABI, and installed an
+expanded package with the API 35 emulator profile. It listed and inspected
+the installed targets, exported the JNI inputs, rolled back and removed
+Android while preserving both Linux products and the Linux selection.
+
+The NDK was mounted read-only. Doctor rejected a missing NDK and the wrong
+revision. External NDK 27.2.12479018 linked the exported archive and JNI
+adapter for each target without a C++ runtime dependency. Both runners
+reproduced the same linked library hashes.
+
+| Target | JNI library SHA-256 |
+| --- | --- |
+| android-arm64-api33 | `9145cb55b6bbdcf206645ed4c3fe9b7a6e718330d6ed15c24bce2bbcc7096f77` |
+| android-x86_64-api33 | `7f8e9ce9c843b3b0f2732c23a38354b49156809429c7152d9f1ab9a4b8d32539` |
+| android-x86_64-api35 | `18f3a2a177f89092b7d7d4d683706b6cd66e414701b8129f8a80806a13d1c56d` |
+
+The two x86-64 static archives shared a digest. Their different ABI records
+and target triples matter for selection. Each emulator ran its exact linked
+library in the Activity. Both reported `NeedsHost → Available → NeedsHost`
+with text, vector, failure, retry and exactly-once cleanup checks. Two
+earlier runs on a shared runner exited with status 11 in the second
+emulator step. The logs did not identify a cause. Each API now runs on
+its own runner. No binaries left the jobs.
+
+ARM64 has link evidence only. Physical devices, a general embedded entry
+contract, and package integration with other desktop launchers remain open.
+The target set carries no host binaries or absolute installation paths.
+
 ### Optional ARM64 Core target on x86-64
 
 The [integrated cross check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52754562016)
