@@ -708,3 +708,32 @@ clients per mode. Require a completed rerun. The Android cross replay
 at f44b1dc3 passed Windows-produced applications on API 33 and 35.
 The Mac producer was cancelled twice before providing application
 artifacts, so those two emulator results remain open.
+
+## Joined preflight and native failures
+
+The [independent Linux replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52783592687)
+at 7e1fb71f passed all 28 cases in both profiles on both architectures,
+plus live cURL, MySQLi and FastCGI. The [first joined replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52785370790)
+at 138ebf66 passed all Android host builds and API 33 and 35 emulator
+runs, including the previously missing Mac-produced JNI libraries.
+The Apple simulator job was cancelled before it acquired a runner.
+The Windows orchestration smoke verified the new 6 and 20 external library
+pins at this revision. The [WSL2 run](linux.md) covered the relocated
+Wide SDK, masked host development tools and standalone binaries.
+
+On dev002 the ordinary Core and Wide packages at 835a789a passed 18 of
+19 support rows. The five E06 sanitizer checks stopped at the Debug
+command comparison. The retained Ninja rule included the required
+`-march=x86-64-v2` flag. The verifier at ca1201df requires that exact
+flag and the matching target, and still compares rebuilt member hashes.
+At 38ab80d2 the focused E06 replay passed with both callers and providers
+instrumented. The installed filesystem replay with sanitizers passed on
+that same revision, including 19 pathname rows. This pair of runs does
+not constitute a complete 19-row result on one commit.
+
+The managed launch checks at cbe73b33 preserve the original error and
+previous handle. The filesystem checks through 04d8a140 cover canonical
+paths, staging, directory enumeration and byte operations. Linux and
+Windows 11 verified that a missing parent remains POSIX 2 or Win32 3,
+including the originless message. Confirm the snapshot follow-up before
+the frozen replay. Keep the public Windows 10 qualification experimental.

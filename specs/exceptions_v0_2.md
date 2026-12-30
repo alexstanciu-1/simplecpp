@@ -43,8 +43,8 @@ overriding the native root's implementation. Root-typed access still uses the ro
 contract. Framework detail/code/cause fields have ordinary source-class semantics;
 this slice adds no language-level chaining protocol.
 
-The desktop Runtime 2 SDK publishes `SystemException` with the platform
-and filesystem modules. This final SDK descendant initializes the root
+The desktop Runtime 2 SDK publishes `SystemException` with the platform,
+filesystem and process modules. This final SDK descendant initializes the root
 message from its first constructor argument. A catch through `Exception`
 sees the same message as a typed catch. The SDK pins the declaration for
 both archive producers and callers. An application declaration with a

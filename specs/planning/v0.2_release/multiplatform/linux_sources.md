@@ -27,11 +27,19 @@ The check rejected a missing bundled Clang record, a changed Clang input
 digest, a missing Apache license text and missing or altered test source
 members. The source descriptor fixture exercised a version with an epoch.
 
-## Open evidence
+## Hosted verification
 
-The local APT index lacked the installed versions of php8.5-cli and
-php8.5-common. This machine had no configured source indices or matching
-source archive collection. No real source archives or signatures were
-verified. Exact package retention, authenticated source availability and
-review of project and vendor notices remain open. The ARM64 and Wide
-assemblies need fresh qualification with the expanded manifests.
+At 6ccd1d80 the [host tools replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52784161739)
+passed on Ubuntu 24.04 x86-64 and ARM64 for both Core and Wide. Each
+producer enabled source indexes, derived exact source names and versions
+from the relocated package, and used APT to download those versions.
+The offline checker matched each descriptor, member size and SHA-256.
+Core fetched 283 MB and Wide fetched 285 MB on each architecture.
+The job retains the inventory and receipt as text. It never uploads the
+source archives or SDK.
+
+The earlier local machine lacked matching PHP indexes. The hosted check
+establishes availability for those four specific builds only. Archive
+retention, independent signature review and the redistribution review of
+the project and vendor inputs remain open. The detached targets have
+separate inventories and require their own evidence.

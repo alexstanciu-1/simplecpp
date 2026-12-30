@@ -17,7 +17,13 @@ remain byte strings on every target.
 Desktop Runtime 2 reports native lookup failures from `fs_size`,
 `fs_mtime` and `fs_file_stamp` through a failed result containing a
 [SystemException](exceptions_v0_2.md). Native lock and pin failures use
-the same error channel. For example, a missing parent directory during
+the same error channel. This also covers native failures during
+`fs_realpath`, directory enumeration in `fs_scan`, reservation or sealing
+in `fs_stage`, and opening, reading or writing files in `fs_get` and
+`fs_put`. Capture the failure before cleanup. A later close or unlink
+cannot replace the original error. Invalid inputs such as embedded NUL
+remain ordinary checked failures. The PHP aliases retain their false
+sentinels. For example, a missing parent directory during
 lookup or lock open has status `SystemStatus::NotFound` and carries
 POSIX `ENOENT` or the original Windows path error. A missing pin remains
 a successful absent handle. Nonblocking lock contention returns successful
